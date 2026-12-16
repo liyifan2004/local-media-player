@@ -1,0 +1,128 @@
+/*
+[INPUT]: 依赖 Compose（Composable、getValue、setValue、mutableStateOf、remember）、foundation（Column/FlowRow/Row/Spacer/fillMaxWidth/height/Arrangement、ExperimentalLayoutApi）、Material3（MaterialTheme、Text）、domain（AbRepeatError、AbRepeatPolicy、AbRepeatState）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 internal 可组合 AbRepeatSection 与文件内私有 abRepeatErrorLabel
+[POS]: ui/player 队列弹层的 A-B 循环控制区：显示 A/B 点时间、当前位置与设为 A 点/设为 B 点/清除循环按钮，B 点设置失败时内联校验错误提示；由 QueueSheetContent 调用，不持有跨条目状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.liyifan.oneframe.domain.AbRepeatError
+import com.liyifan.oneframe.domain.AbRepeatPolicy
+import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AbRepeatSection(
+    state: AbRepeatState,
+    currentPositionMs: Long,
+    durationMs: Long,
+    onSetA: () -> Unit,
+    onSetB: () -> Unit,
+    onClearAb: () -> Unit,
+) {
+    val formatter: (Long) -> String = ::formatPlaybackTime
+    val knownDuration = durationMs.takeIf { it > 0L }
+    var attemptedB by remember(state.aMs) { mutableStateOf(false) }
+    val pendingError = if (attemptedB && state.aMs != null && state.bMs == null) {
+        AbRepeatPolicy.validateB(state, currentPositionMs, knownDuration)
+    } else {
+        null
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "A-B 循环",
+            style = MaterialTheme.typography.titleMedium,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "选择片段后将循环播放 A 到 B 之间内容",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "A 点 ${AbRepeatPolicy.formatPoint(state.aMs, formatter)}",
+                style = MaterialTheme.typography.labelLarge.tabular(),
+                color = if (state.aMs != null) appColors.accent else appColors.textSecondary,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "B 点 ${AbRepeatPolicy.formatPoint(state.bMs, formatter)}",
+                style = MaterialTheme.typography.labelLarge.tabular(),
+                color = if (state.bMs != null) appColors.accent else appColors.textSecondary,
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "当前位置 ${formatPlaybackTime(currentPositionMs)}",
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        ) {
+            SheetTextAction(
+                text = "设为 A 点",
+                enabled = true,
+                onClick = onSetA,
+            )
+            SheetTextAction(
+                text = "设为 B 点",
+                enabled = state.aMs != null,
+                onClick = {
+                    attemptedB = true
+                    onSetB()
+                },
+            )
+            SheetTextAction(
+                text = "清除循环",
+                enabled = state.aMs != null || state.bMs != null,
+                onClick = onClearAb,
+            )
+        }
+        if (pendingError != null) {
+            Text(
+                text = abRepeatErrorLabel(pendingError),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.error,
+            )
+        }
+    }
+}
+
+private fun abRepeatErrorLabel(error: AbRepeatError): String = when (error) {
+    AbRepeatError.NO_A_POINT -> "请先设置 A 点"
+    AbRepeatError.INVALID_POSITION -> "当前位置无效"
+    AbRepeatError.EXCEEDS_DURATION -> "B 点超出媒体时长"
+    AbRepeatError.TOO_CLOSE_TO_A -> "B 点需距 A 点至少 1 秒"
+}

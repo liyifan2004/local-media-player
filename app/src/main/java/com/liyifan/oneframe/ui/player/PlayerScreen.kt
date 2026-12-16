@@ -1,24 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.Intent、android.content.pm.ActivityInfo、android.net.Uri、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（OpenInNew、PhotoCamera、Repeat、Share、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaFileSharePolicy、MediaType、PipAspectPolicy、PlaybackSharePolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PlayerMediaFileActions（MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally）、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS、showPlaybackError、clearPlaybackError
+[INPUT]: 依赖 android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标（Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture、PlayerMediaFileActions、PlayerScreenSessionEffects（PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect、PlayerEngineEffects）、PlayerScreenMediaCallbacks（capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally）、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS、showPlaybackError、clearPlaybackError
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，按 settings.subtitleSize/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式并随设置变化重组、驱动通知权限、亮屏与系统栏、播放页屏幕方向（按 settings.playerOrientation 经 findActivity 设置 requestedOrientation：AUTO→UNSPECIFIED、LANDSCAPE→SENSOR_LANDSCAPE、PORTRAIT→SENSOR_PORTRAIT，PiP 中跳过，离开组合恢复进入前方向）、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用（读取 settings 中三个播放手势开关透传给 PlayerScreenLayout 与 PlayerGestureHost）、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复；准备前经 clearPlaybackError 清除错误遮罩）、经 showPlaybackError 把 PlaybackException 经 PlaybackErrorPolicy 归类为友好文案与截断详情显示错误遮罩、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示）、「分享播放时间点」回调（按 PlaybackSharePolicy 生成纯文本并经 ACTION_SEND 选择器分享，失败弹 HUD「无法打开分享」）、「分享文件」回调（按 MediaFileSharePolicy 解析 MIME，ACTION_SEND + EXTRA_STREAM + ClipData 授权并经选择器分享，失败 HUD「无法分享此媒体」）以及「用其他应用打开」回调（ACTION_VIEW + setDataAndType + ClipData 授权并经选择器打开，无可用应用 HUD「没有可用的应用打开此媒体」，启动失败 HUD「无法打开此媒体」），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染（队列弹层透传 state.shuffleEnabled 与 viewModel::toggleShuffle）；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，按 settings.subtitleSize/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式并随设置变化重组、驱动通知权限、亮屏与系统栏、播放页屏幕方向与 PiP 视频状态（见 PlayerScreenSessionEffects）、PiP 进出、手势与进度副作用（读取 settings 中三个播放手势开关透传给 PlayerScreenLayout 与 PlayerGestureHost）、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复；准备前经 clearPlaybackError 清除错误遮罩）、经 showPlaybackError 把 PlaybackException 经 PlaybackErrorPolicy 归类为友好文案与截断详情显示错误遮罩、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调、「分享播放时间点」回调、「分享文件」回调以及「用其他应用打开」回调（文件动作实现见 PlayerScreenMediaCallbacks），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染（队列弹层透传 state.shuffleEnabled 与 viewModel::toggleShuffle）；视觉、手势、动作、外挂字幕、状态容器、会话副作用、媒体回调与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import android.content.Context
-import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.net.Uri
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -34,21 +26,15 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.LockBackAction
-import com.liyifan.oneframe.domain.MediaFileSharePolicy
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.PipAspectPolicy
-import com.liyifan.oneframe.domain.PlaybackSharePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
-import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
@@ -101,50 +87,12 @@ internal fun PlayerScreen(
     val trackUiState = rememberPlayerTrackUiState(player, item.id)
     val isVideo = item.mediaType == MediaType.VIDEO
     val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
-    DisposableEffect(activity) {
-        val targetActivity = activity
-        val initialOrientation = targetActivity?.requestedOrientation
-        onDispose {
-            if (targetActivity != null &&
-                initialOrientation != null &&
-                !targetActivity.isFinishing &&
-                !targetActivity.isDestroyed
-            ) {
-                targetActivity.requestedOrientation = initialOrientation
-            }
-        }
-    }
-    LaunchedEffect(activity, settings.playerOrientation, isInPip) {
-        val targetActivity = activity ?: return@LaunchedEffect
-        if (isInPip) return@LaunchedEffect
-        targetActivity.requestedOrientation =
-            settings.playerOrientation.toRequestedOrientation()
-    }
-    DisposableEffect(player, item.id, isVideo) {
-        if (isVideo) {
-            val initialSize = player.videoSize
-            PipModeState.setVideoPlayback(
-                active = true,
-                videoWidth = initialSize.width,
-                videoHeight = initialSize.height,
-            )
-            val listener = object : Player.Listener {
-                override fun onVideoSizeChanged(videoSize: VideoSize) {
-                    PipModeState.setVideoAspectRatio(
-                        PipAspectPolicy.computeAspectRatio(videoSize.width, videoSize.height),
-                    )
-                }
-            }
-            player.addListener(listener)
-            onDispose {
-                player.removeListener(listener)
-                PipModeState.clearVideoPlayback()
-            }
-        } else {
-            PipModeState.clearVideoPlayback()
-            onDispose { }
-        }
-    }
+    PlayerOrientationEffects(
+        activity = activity,
+        orientation = settings.playerOrientation,
+        isInPip = isInPip,
+    )
+    PlayerVideoPipEffects(player = player, itemId = item.id, isVideo = isVideo)
 
     val ui = rememberPlayerScreenState(item, settings, engine)
     val captureScope = rememberCoroutineScope()
@@ -202,131 +150,52 @@ internal fun PlayerScreen(
     }
 
     val onCaptureFrame: () -> Unit = {
-        if (!ui.isCapturing) {
-            val targetView = playerView
-            if (targetView == null) {
-                showHud(PlayerHud(Icons.Rounded.PhotoCamera, PlayerCapture.UNAVAILABLE_MESSAGE))
-            } else {
-                ui.isCapturing = true
-                PlayerCapture.captureFrame(
-                    context = context,
-                    playerView = targetView,
-                    title = item.title,
-                    scope = captureScope,
-                    onResult = { result ->
-                        ui.isCapturing = false
-                        val message = when (result) {
-                            is CaptureResult.Success -> result.message
-                            is CaptureResult.Failure -> result.message
-                        }
-                        showHud(PlayerHud(Icons.Rounded.PhotoCamera, message))
-                    },
-                )
-            }
-        }
+        capturePlayerFrame(
+            context = context,
+            playerView = playerView,
+            title = item.title,
+            ui = ui,
+            scope = captureScope,
+            showHud = showHud,
+        )
     }
 
     val onSharePlaybackPosition: () -> Unit = {
-        val shareTitle = item.title
-        val shareFileName = item.fileName
-        val shareDurationMs = ui.durationMs.takeIf { it > 0L } ?: item.durationMs
-        val shareText = PlaybackSharePolicy.buildShareText(
-            title = shareTitle,
-            fileName = shareFileName,
-            relativePath = item.relativePath,
+        sharePlaybackPosition(
+            context = context,
+            activity = activity,
+            item = item,
             positionMs = ui.currentPositionMs,
-            durationMs = shareDurationMs,
+            durationMs = ui.durationMs,
+            showHud = showHud,
         )
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, shareText)
-            putExtra(
-                Intent.EXTRA_SUBJECT,
-                PlaybackSharePolicy.shareSubject(shareTitle, shareFileName),
-            )
-        }
-        val chooser = Intent.createChooser(sendIntent, PlaybackSharePolicy.CHOOSER_TITLE)
-        val shareContext: Context = activity ?: context
-        if (activity == null) {
-            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val result = runCatching { shareContext.startActivity(chooser) }
-        if (result.isFailure) {
-            showHud(PlayerHud(Icons.Rounded.Share, "无法打开分享"))
-        }
     }
 
-    val resolveMediaMimeType: (Uri) -> String = { uri ->
-        val detectedMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
-        MediaFileSharePolicy.resolveMimeType(detectedMime, item.mediaType)
-    }
     val onShareMediaFile: () -> Unit = {
-        val uri = Uri.parse(item.uri)
-        val mimeType = resolveMediaMimeType(uri)
-        val subject = MediaFileSharePolicy.shareSubject(item.title, item.fileName)
-        val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
-        if (outcome == MediaFileActionOutcome.FAILED) {
-            showHud(PlayerHud(Icons.Rounded.Share, "无法分享此媒体"))
-        }
+        shareMediaFile(
+            context = context,
+            activity = activity,
+            item = item,
+            showHud = showHud,
+        )
     }
     val onOpenMediaExternally: () -> Unit = {
-        val uri = Uri.parse(item.uri)
-        val mimeType = resolveMediaMimeType(uri)
-        when (val outcome = launchOpenMediaExternally(context, activity, uri, mimeType)) {
-            MediaFileActionOutcome.STARTED -> Unit
-            MediaFileActionOutcome.NO_HANDLER -> showHud(
-                PlayerHud(Icons.AutoMirrored.Rounded.OpenInNew, "没有可用的应用打开此媒体"),
-            )
-            MediaFileActionOutcome.FAILED -> showHud(
-                PlayerHud(Icons.AutoMirrored.Rounded.OpenInNew, "无法打开此媒体"),
-            )
-        }
+        openMediaExternally(
+            context = context,
+            activity = activity,
+            item = item,
+            showHud = showHud,
+        )
     }
 
-    DisposableEffect(context) {
-        val accessibilityManager =
-            context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        if (accessibilityManager == null) {
-            onDispose { }
-        } else {
-            ui.touchExplorationEnabled = accessibilityManager.isTouchExplorationEnabled
-            val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
-                ui.touchExplorationEnabled = enabled
-            }
-            accessibilityManager.addTouchExplorationStateChangeListener(listener)
-            onDispose {
-                accessibilityManager.removeTouchExplorationStateChangeListener(listener)
-            }
-        }
-    }
+    AccessibilityTouchExplorationEffect(context = context, ui = ui)
 
-    LaunchedEffect(isInPip) {
-        if (isInPip) {
-            ui.pipWasActive = true
-            if (PlayerLockPolicy.shouldUnlockOnPipEnter(isInPip)) {
-                ui.isControlsLocked = false
-                ui.lockOverlayVisible = false
-            }
-            if (ui.longPressHolding) {
-                ui.longPressHolding = false
-                player.setPlaybackSpeed(itemUi.speed)
-            }
-            ui.controlsVisible = false
-            ui.hudVisible = false
-            ui.speedSheetVisible = false
-            ui.volumeSheetVisible = false
-            ui.timerSheetVisible = false
-            ui.tracksSheetVisible = false
-            ui.brightnessSheetVisible = false
-            ui.queueSheetVisible = false
-            ui.verticalMode = VerticalMode.NONE
-            ui.isDraggingSeek = false
-        } else if (ui.pipWasActive) {
-            ui.pipWasActive = false
-            ui.controlsVisible = true
-            ui.interactionTick++
-        }
-    }
+    PlayerPipTransitionEffect(
+        isInPip = isInPip,
+        player = player,
+        itemUi = itemUi,
+        ui = ui,
+    )
 
     NotificationPermissionEffect(context)
 
@@ -345,34 +214,7 @@ internal fun PlayerScreen(
         onBrightnessResolved = { resolved -> ui.brightnessValue = resolved },
     )
 
-    LaunchedEffect(engine) {
-        engine.applyVolumeLevel(ui.volumeLevel)
-    }
-
-    val initialEqualizerEnabled = remember { settings.equalizerEnabled }
-    val initialEqualizerPreset = remember { settings.equalizerPreset }
-    val initialEqualizerValues = remember { settings.equalizerBandValues }
-    LaunchedEffect(engine) {
-        runCatching {
-            engine.restoreEqualizerState(
-                enabled = initialEqualizerEnabled,
-                preset = initialEqualizerPreset,
-                bandValues = initialEqualizerValues,
-            )
-        }
-        ui.equalizerSupported = runCatching { engine.isEqualizerAvailable() }.getOrDefault(false)
-        ui.equalizerEnabled = engine.isEqualizerEnabled()
-        ui.equalizerPreset = engine.currentEqualizerPreset()
-        ui.equalizerValues = engine.currentEqualizerBandValues()
-    }
-
-    LaunchedEffect(ui.isPlaying) {
-        if (ui.isPlaying) {
-            val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            if (supported) ui.equalizerSupported = true
-            if (engine.isEqualizerEnabled()) ui.equalizerEnabled = true
-        }
-    }
+    PlayerEngineEffects(engine = engine, settings = settings, ui = ui)
 
     LaunchedEffect(item.id) {
         subtitleState.resetForItem()
@@ -591,10 +433,4 @@ internal fun PlayerScreen(
         onShareMediaFile = onShareMediaFile,
         onOpenMediaExternally = onOpenMediaExternally,
     )
-}
-
-private fun PlayerOrientationOption.toRequestedOrientation(): Int = when (this) {
-    PlayerOrientationOption.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    PlayerOrientationOption.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-    PlayerOrientationOption.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
 }
