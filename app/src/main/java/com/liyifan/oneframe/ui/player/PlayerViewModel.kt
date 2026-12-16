@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、NaturalOrder
-[OUTPUT]: 导出 PlayerViewModel 与 PlayerUiState
-[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），管理上一次/下一个/重播切换与各自的续播起点，接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、RepeatMode、NaturalOrder
+[OUTPUT]: 导出 PlayerViewModel 与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
+[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点，接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.NaturalOrder
+import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.RepeatMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,9 +32,21 @@ data class PlayerUiState(
     val currentIndex: Int = 0,
     val startPositionMs: Long = 0L,
     val playRequestId: Int = 0,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
 ) {
-    val hasPrevious: Boolean get() = currentIndex > 0
-    val hasNext: Boolean get() = currentIndex in 0 until siblings.lastIndex
+    val hasPrevious: Boolean
+        get() = PlaybackQueuePolicy.resolvePreviousIndex(
+            currentIndex = currentIndex,
+            size = siblings.size,
+            repeatMode = repeatMode,
+        ) != null
+    val hasNext: Boolean
+        get() = PlaybackQueuePolicy.resolveNextIndex(
+            currentIndex = currentIndex,
+            size = siblings.size,
+            repeatMode = repeatMode,
+            userInitiated = true,
+        ) != null
     val nextItem: MediaItemEntity? get() = siblings.getOrNull(currentIndex + 1)
     val previousItem: MediaItemEntity? get() = siblings.getOrNull(currentIndex - 1)
 }
@@ -91,12 +105,34 @@ class PlayerViewModel(
         repository.saveProgressInBackground(current.id, persistable)
     }
 
+    fun setRepeatMode(mode: RepeatMode) {
+        _uiState.update { it.copy(repeatMode = mode) }
+    }
+
     fun playNext() {
-        switchToIndex(_uiState.value.currentIndex + 1)
+        val state = _uiState.value
+        val nextIndex = PlaybackQueuePolicy.resolveNextIndex(
+            currentIndex = state.currentIndex,
+            size = state.siblings.size,
+            repeatMode = state.repeatMode,
+            userInitiated = true,
+        ) ?: return
+        switchToIndex(nextIndex)
     }
 
     fun playPrevious() {
-        switchToIndex(_uiState.value.currentIndex - 1)
+        val state = _uiState.value
+        val previousIndex = PlaybackQueuePolicy.resolvePreviousIndex(
+            currentIndex = state.currentIndex,
+            size = state.siblings.size,
+            repeatMode = state.repeatMode,
+        ) ?: return
+        switchToIndex(previousIndex)
+    }
+
+    /** 队列弹层点击条目时切换到指定索引；越界忽略。 */
+    fun playIndex(index: Int) {
+        switchToIndex(index)
     }
 
     fun replayCurrent() {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout、PipModeState；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、PipAspectPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
+[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout、PipModeState；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、PipAspectPolicy、PlaybackQueuePolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖；播放暂停采用乐观更新并给轻触觉反馈；顶栏画中画入口按 ExoPlayer 视频尺寸经 PipAspectPolicy 计算宽高比，订阅 PipModeState 在 PiP 中隐藏全部控制层与手势层、退出后恢复；底部亮度入口打开亮度弹层实时调整窗口亮度并可恢复跟随系统；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖并关闭队列弹层；播放暂停采用乐观更新并给轻触觉反馈；播放结束经 handlePlaybackEnded 调用 PlaybackQueuePolicy 按循环模式自动切下一集或重播当前项，定时停止播完或队列无下一项时显示 EndedOverlay；顶栏播放队列入口与 QueueSheetContent 支持查看同目录队列、切换条目与切换循环模式；顶栏画中画入口按 ExoPlayer 视频尺寸经 PipAspectPolicy 计算宽高比，订阅 PipModeState 在 PiP 中隐藏全部控制层与手势层、退出后恢复；底部亮度入口打开亮度弹层实时调整窗口亮度并可恢复跟随系统；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,6 +69,7 @@ import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PipAspectPolicy
+import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -166,6 +167,7 @@ internal fun PlayerScreen(
     var timerSheetVisible by remember { mutableStateOf(false) }
     var tracksSheetVisible by remember { mutableStateOf(false) }
     var brightnessSheetVisible by remember { mutableStateOf(false) }
+    var queueSheetVisible by remember { mutableStateOf(false) }
     var volumeLevel by remember { mutableFloatStateOf(settings.appVolumeLevel) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekPositionMs by remember { mutableStateOf(0L) }
@@ -193,6 +195,7 @@ internal fun PlayerScreen(
     val timerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracksSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val brightnessSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var pipWasActive by remember { mutableStateOf(false) }
     LaunchedEffect(isInPip) {
@@ -209,6 +212,7 @@ internal fun PlayerScreen(
             timerSheetVisible = false
             tracksSheetVisible = false
             brightnessSheetVisible = false
+            queueSheetVisible = false
             verticalMode = VerticalMode.NONE
             isDraggingSeek = false
         } else if (pipWasActive) {
@@ -323,6 +327,7 @@ internal fun PlayerScreen(
         bufferedPositionMs = state.startPositionMs
         durationMs = item.durationMs
         tracksSheetVisible = false
+        queueSheetVisible = false
         resetTrackSelection(player)
         engine.applyVolumeLevel(volumeLevel)
         engine.prepareAndPlay(
@@ -344,6 +349,34 @@ internal fun PlayerScreen(
         },
     )
 
+    fun handlePlaybackEnded() {
+        viewModel.recordPosition(player.duration, player.duration)
+        if (endedBySleepTimer) {
+            isEnded = true
+            controlsVisible = true
+            hudVisible = false
+            interactionTick++
+            return
+        }
+        val nextIndex = PlaybackQueuePolicy.resolveNextIndex(
+            currentIndex = state.currentIndex,
+            size = state.siblings.size,
+            repeatMode = state.repeatMode,
+            userInitiated = false,
+        )
+        when {
+            nextIndex == null -> {
+                isEnded = true
+                controlsVisible = true
+                hudVisible = false
+                interactionTick++
+            }
+
+            nextIndex == state.currentIndex -> viewModel.replayCurrent()
+            else -> viewModel.playIndex(nextIndex)
+        }
+    }
+
     PlayerPlaybackLifecycleEffect(
         player = player,
         lifecycleOwner = lifecycleOwner,
@@ -355,13 +388,7 @@ internal fun PlayerScreen(
             showHud(PlayerHud(Icons.Rounded.Timer, "当前媒体已播完，定时停止"))
         },
         onRecordPosition = { position, duration -> viewModel.recordPosition(position, duration) },
-        onPlaybackEnded = {
-            isEnded = true
-            controlsVisible = true
-            hudVisible = false
-            interactionTick++
-            viewModel.recordPosition(player.duration, player.duration)
-        },
+        onPlaybackEnded = { handlePlaybackEnded() },
         onPlayerError = { message ->
             playbackErrorMessage = message
             controlsVisible = true
@@ -409,6 +436,7 @@ internal fun PlayerScreen(
         onAutoHide = { controlsVisible = false },
         tracksSheetVisible = tracksSheetVisible,
         brightnessSheetVisible = brightnessSheetVisible,
+        queueSheetVisible = queueSheetVisible,
     )
 
     HudAutoHideEffect(hudVisible = hudVisible, revision = hudRevision) {
@@ -428,6 +456,7 @@ internal fun PlayerScreen(
         longPressHolding = longPressHolding,
         tracksSheetVisible = tracksSheetVisible,
         brightnessSheetVisible = brightnessSheetVisible,
+        queueSheetVisible = queueSheetVisible,
         isInPip = isInPip,
     )
 
@@ -846,6 +875,11 @@ internal fun PlayerScreen(
                 },
                 showPipButton = isVideo,
                 onPipClick = enterPip,
+                showQueue = state.siblings.size > 1,
+                onQueueClick = {
+                    queueSheetVisible = true
+                    touchControls()
+                },
             )
         }
 
@@ -978,6 +1012,25 @@ internal fun PlayerScreen(
                 brightnessValue = resolveSystemBrightness(context)
             },
             onBrightnessClose = closeBrightnessSheet,
+            queueSheetVisible = queueSheetVisible,
+            queueSheetState = queueSheetState,
+            onQueueDismiss = {
+                queueSheetVisible = false
+                touchControls()
+            },
+            queueItems = state.siblings,
+            currentMediaId = item.id,
+            onSelectQueueIndex = { index ->
+                if (index != state.currentIndex) {
+                    viewModel.recordPosition(player.currentPosition, player.duration)
+                    viewModel.playIndex(index)
+                }
+            },
+            repeatMode = state.repeatMode,
+            onRepeatModeChange = { mode ->
+                viewModel.setRepeatMode(mode)
+                touchControls()
+            },
         )
     }
 }

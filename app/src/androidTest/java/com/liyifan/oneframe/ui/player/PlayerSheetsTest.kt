@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent、domain.SleepTimerOption 与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时 3 个仪器测试）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType 与 JUnit4 断言
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择 4 个仪器测试）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
@@ -129,4 +132,57 @@ class PlayerSheetsTest {
         composeRule.onNode(hasText("关闭定时") and hasClickAction()).assertDoesNotExist()
         row.assertIsNotSelected()
     }
+
+    @Test
+    fun queue_sheet_shows_progress_highlights_current_and_selects_item() {
+        val items = listOf(
+            queueItem(1L, "第一集", 60_000L),
+            queueItem(2L, "第二集", 90_000L),
+            queueItem(3L, "第三集", 120_000L),
+        )
+        var selectedIndex = -1
+        var chosenMode: RepeatMode? = null
+        composeRule.setContent {
+            OneFrameTheme {
+                var mode by remember { mutableStateOf(RepeatMode.OFF) }
+                QueueSheetContent(
+                    items = items,
+                    currentMediaId = 2L,
+                    repeatMode = mode,
+                    onRepeatModeChange = {
+                        mode = it
+                        chosenMode = it
+                    },
+                    onSelectIndex = { selectedIndex = it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("播放队列").assertIsDisplayed()
+        composeRule.onNodeWithText("同目录同类型 · 共 3 个").assertIsDisplayed()
+        composeRule.onNodeWithText("正在播放").assertIsDisplayed()
+        composeRule.onNodeWithText("01:30").assertIsDisplayed()
+
+        composeRule.onNode(hasText("列表循环") and isSelectable()).performClick()
+        assertEquals(RepeatMode.ALL, chosenMode)
+        composeRule.onNode(hasText("列表循环") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText("单曲循环") and isSelectable()).assertIsNotSelected()
+
+        composeRule.onNode(hasText("第二集") and hasClickAction()).performClick()
+        assertEquals(1, selectedIndex)
+    }
+
+    private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity =
+        MediaItemEntity(
+            id = id,
+            folderId = 1L,
+            uri = "file:///test/$id.mp3",
+            title = title,
+            fileName = "$title.mp3",
+            mediaType = MediaType.AUDIO,
+            durationMs = durationMs,
+            sizeBytes = 1024L,
+            relativePath = "$title.mp3",
+            parentPath = "",
+            addedAt = 0L,
+        )
 }

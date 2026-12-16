@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏在有音轨/字幕选项时显示「音轨与字幕」入口、视频时显示「画中画」按钮；底部工具行提供亮度/音量/倍速三个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏提供「播放队列」48dp 入口（showQueue 控制，仅多条目时显示）、有音轨/字幕选项时的「音轨与字幕」入口、视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速三个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
@@ -103,6 +104,8 @@ fun TopBarOverlay(
     onTracksClick: () -> Unit = {},
     showPipButton: Boolean = false,
     onPipClick: () -> Unit = {},
+    showQueue: Boolean = false,
+    onQueueClick: () -> Unit = {},
 ) {
     val directory = item.displayDirectory()
     val foreground = if (withScrim) Color.White else appColors.textPrimary
@@ -141,7 +144,15 @@ fun TopBarOverlay(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "打开所在目录",
+                        onClick = onOpenDirectory,
+                    )
                     .padding(horizontal = Spacing.s4),
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
                     text = item.title,
@@ -184,6 +195,18 @@ fun TopBarOverlay(
                 )
             }
         }
+        if (showQueue) {
+            IconButton(
+                onClick = onQueueClick,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.QueueMusic,
+                    contentDescription = "播放队列",
+                    tint = actionTint,
+                )
+            }
+        }
         if (item.mediaType == MediaType.VIDEO) {
             IconButton(onClick = onCycleResize) {
                 Icon(
@@ -205,12 +228,14 @@ fun TopBarOverlay(
                 }
             }
         }
-        IconButton(onClick = onOpenDirectory) {
-            Icon(
-                imageVector = Icons.Rounded.FolderOpen,
-                contentDescription = "打开所在目录",
-                tint = actionTint,
-            )
+        if (!showTitle) {
+            IconButton(onClick = onOpenDirectory) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = "打开所在目录",
+                    tint = actionTint,
+                )
+            }
         }
     }
 }

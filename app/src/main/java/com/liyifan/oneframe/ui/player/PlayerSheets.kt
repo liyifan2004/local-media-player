@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll；依赖 ui.components.ChoiceChip；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice）与 ui.theme
-[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent 与装配五个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；PlayerScreen 传入可见性、SheetState 与提交回调。
+[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
+[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent、QueueSheetContent 与装配六个 ModalBottomSheet 的 PlayerSheetsHost
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip 与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState 与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -57,12 +59,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -767,6 +773,123 @@ private fun TrackOptionRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QueueSheetContent(
+    items: List<MediaItemEntity>,
+    currentMediaId: Long,
+    repeatMode: RepeatMode,
+    onRepeatModeChange: (RepeatMode) -> Unit,
+    onSelectIndex: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "播放队列",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "同目录同类型 · 共 ${items.size} 个",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            RepeatMode.entries.forEach { mode ->
+                ChoiceChip(
+                    text = mode.labelZh,
+                    selected = mode == repeatMode,
+                    onClick = { onRepeatModeChange(mode) },
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        if (items.isEmpty()) {
+            Text(
+                text = "当前队列为空",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                itemsIndexed(items) { index, queueItem ->
+                    QueueItemRow(
+                        title = queueItem.title,
+                        durationMs = queueItem.durationMs,
+                        isCurrent = queueItem.id == currentMediaId,
+                        onClick = { onSelectIndex(index) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueItemRow(
+    title: String,
+    durationMs: Long,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = "播放此条",
+                onClick = onClick,
+            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (isCurrent) appColors.accent else appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (isCurrent) {
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = "正在播放",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = appColors.accent,
+                )
+            }
+        }
+        Spacer(Modifier.width(Spacing.s8))
+        Text(
+            text = formatDuration(durationMs),
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = if (isCurrent) appColors.accent else appColors.textSecondary,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerSheetsHost(
@@ -801,6 +924,14 @@ fun PlayerSheetsHost(
     onBrightnessChange: (Float) -> Unit = {},
     onFollowSystemBrightness: () -> Unit = {},
     onBrightnessClose: () -> Unit = {},
+    queueSheetVisible: Boolean = false,
+    queueSheetState: SheetState? = null,
+    onQueueDismiss: () -> Unit = {},
+    queueItems: List<MediaItemEntity> = emptyList(),
+    currentMediaId: Long = -1L,
+    onSelectQueueIndex: (Int) -> Unit = {},
+    repeatMode: RepeatMode = RepeatMode.OFF,
+    onRepeatModeChange: (RepeatMode) -> Unit = {},
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -887,6 +1018,28 @@ fun PlayerSheetsHost(
                 onAudioSelect = onAudioSelect,
                 onSubtitleSelect = onSubtitleSelect,
                 onClose = onTracksDismiss,
+            )
+        }
+    }
+    if (queueSheetVisible) {
+        val resolvedQueueSheetState = queueSheetState
+            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onQueueDismiss,
+            sheetState = resolvedQueueSheetState,
+            containerColor = appColors.surface,
+            shape = sheetShape,
+            dragHandle = dragHandle,
+        ) {
+            QueueSheetContent(
+                items = queueItems,
+                currentMediaId = currentMediaId,
+                repeatMode = repeatMode,
+                onRepeatModeChange = onRepeatModeChange,
+                onSelectIndex = { index ->
+                    onQueueDismiss()
+                    onSelectQueueIndex(index)
+                },
             )
         }
     }
