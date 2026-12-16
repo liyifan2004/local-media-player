@@ -50,8 +50,9 @@
 - v0.2.0 检查 releases/latest 重定向：与远端同版本 → 「已是最新版本」；断网 → 「网络不可用，无法检查更新」。
 - v0.2.0 自动更新链路：发现新版本 → Wi‑Fi 自动下载 → 弹出「新版本已就绪」→ 设置卡显示「立即更新到 vX」→ 首次点击「立即更新」跳到系统「安装未知应用」设置，授权后返回自动拉起系统安装器，确认框显示「一格 / Do you want to update this app?」。
 - v0.2.1（新包名 `com.liyifan.oneframe`）公开发布后，从 releases/latest 下载安装并检查更新：显示「当前版本 v0.2.1 / 已是最新版本」；WorkManager 周期任务经 `dumpsys jobscheduler` 确认注册。
+- v0.3.0 已发布：八套浅深主题与首轮交互优化；Release 资产 `app-release.apk` 已上传，releases/latest 重定向指向 v0.3.0。
 
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=3 / versionName=0.2.1`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=4 / versionName=0.3.0`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
