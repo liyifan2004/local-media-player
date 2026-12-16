@@ -181,4 +181,13 @@
     <string name="player_duration_hours">%1$d h</string>
     <string name="player_duration_minutes">%1$d min</string>
     <string name="player_duration_seconds">%1$d s</string>
+    <string name="player_time_unknown">Duration unknown</string>
+    <string name="player_untitled_media">Untitled Media</string>
+    <string name="player_share_position_body">I\'m watching %1$s on OneFrame\nProgress %2$s / %3$s\nLocation %4$s</string>
+    <string name="player_share_position_body_no_location">I\'m watching %1$s on OneFrame\nProgress %2$s / %3$s</string>
+    <string name="player_share_position_subject">Share playback position for %1$s</string>
+    <string name="player_share_file_subject">Share %1$s</string>
+    <string name="player_channel_mono">Mono</string>
+    <string name="player_channel_stereo">Stereo</string>
+    <string name="player_channel_count">%1$d channels</string>
 </resources>

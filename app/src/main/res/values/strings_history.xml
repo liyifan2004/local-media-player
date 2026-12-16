@@ -32,6 +32,11 @@
     <string name="history_mark_watched">标记为已看完</string>
     <string name="history_reset_progress">重置观看进度</string>
     <string name="history_remove_from_history">从历史中移除</string>
+    <string name="history_date_today">今天</string>
+    <string name="history_date_yesterday">昨天</string>
+    <string name="history_date_unknown">未知时间</string>
+    <string name="history_date_month_day_format">%1$d月%2$d日</string>
+    <string name="history_date_full_date_format">%1$d年%2$d月%3$d日</string>
     <string name="history_date_header_count">%1$d 条</string>
     <string name="history_date_header_pane_title">%1$s，%2$d 条</string>
     <string name="history_location_root">根目录</string>

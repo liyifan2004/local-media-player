@@ -181,4 +181,13 @@
     <string name="player_duration_hours">%1$d 小时</string>
     <string name="player_duration_minutes">%1$d 分钟</string>
     <string name="player_duration_seconds">%1$d 秒</string>
+    <string name="player_time_unknown">时长未知</string>
+    <string name="player_untitled_media">未命名媒体</string>
+    <string name="player_share_position_body">我正在用一格播放《%1$s》\n进度 %2$s / %3$s\n位置 %4$s</string>
+    <string name="player_share_position_body_no_location">我正在用一格播放《%1$s》\n进度 %2$s / %3$s</string>
+    <string name="player_share_position_subject">分享《%1$s》播放时间点</string>
+    <string name="player_share_file_subject">分享《%1$s》</string>
+    <string name="player_channel_mono">单声道</string>
+    <string name="player_channel_stereo">立体声</string>
+    <string name="player_channel_count">%1$d 声道</string>
 </resources>

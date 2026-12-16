@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType、PlaybackSharePolicy）、R.string.player_capture_* 与 player_hud_* 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_* 与 player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
 [OUTPUT]: 导出 internal capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数（失败经 showHud 弹对应 HUD）
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 在组合内把上下文、当前条目、PlayerView 与 showHud 绑定为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调，函数体从播放页抽出、行为不变，失败 HUD 与选择器标题经字符串资源本地化；不持有状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 在组合内把上下文、当前条目、PlayerView 与 showHud 绑定为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调，函数体从播放页抽出、行为不变；分享正文/主题、失败 HUD 与选择器标题均经 PlayerShareText 与字符串资源按当前语言生成；不持有状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaFileSharePolicy
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.domain.PlaybackSharePolicy
 import kotlinx.coroutines.CoroutineScope
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -71,7 +70,8 @@ internal fun sharePlaybackPosition(
     val shareTitle = item.title
     val shareFileName = item.fileName
     val shareDurationMs = durationMs.takeIf { it > 0L } ?: item.durationMs
-    val shareText = PlaybackSharePolicy.buildShareText(
+    val shareText = PlayerShareText.buildSharePositionBody(
+        context = context,
         title = shareTitle,
         fileName = shareFileName,
         relativePath = item.relativePath,
@@ -83,7 +83,7 @@ internal fun sharePlaybackPosition(
         putExtra(Intent.EXTRA_TEXT, shareText)
         putExtra(
             Intent.EXTRA_SUBJECT,
-            PlaybackSharePolicy.shareSubject(shareTitle, shareFileName),
+            PlayerShareText.buildSharePositionSubject(context, shareTitle, shareFileName),
         )
     }
     val chooser = Intent.createChooser(
@@ -113,7 +113,7 @@ internal fun shareMediaFile(
 ) {
     val uri = Uri.parse(item.uri)
     val mimeType = resolveMediaMimeType(context, uri, item.mediaType)
-    val subject = MediaFileSharePolicy.shareSubject(item.title, item.fileName)
+    val subject = PlayerShareText.buildShareFileSubject(context, item.title, item.fileName)
     val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
     if (outcome == MediaFileActionOutcome.FAILED) {
         showHud(

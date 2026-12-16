@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 资源
+[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
 [OUTPUT]: 导出 internal 可组合 MediaInfoSection 与文件内私有 MediaInfoRow、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（视频时「保存当前画面」、始终「分享播放时间点」「分享文件」「用其他应用打开」48dp 按钮，含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案与时长详述均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
+[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（视频时「保存当前画面」、始终「分享播放时间点」「分享文件」「用其他应用打开」48dp 按钮，含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaInfoPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.TrackFormatSelection
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -139,29 +140,29 @@ internal fun MediaInfoSection(
                 stringResource(R.string.player_media_info_not_started)
             },
         )
-        val techSummary = MediaInfoPolicy.formatTrackSummary(
-            video = techInfo.video,
-            audio = techInfo.audio,
-        )
+        val videoTechLine = techInfo.video?.let {
+            MediaInfoPolicy.formatVideoTechLine(it.width, it.height, it.mimeType, it.bitrateBps)
+        }
+        val audioTechLine = localizedAudioTechLine(techInfo.audio)
         if (item.mediaType == MediaType.VIDEO) {
-            if (techSummary.videoLine != null || techInfo.tracksLoaded) {
+            if (videoTechLine != null || techInfo.tracksLoaded) {
                 MediaInfoRow(
                     label = stringResource(R.string.player_media_info_video),
-                    value = techSummary.videoLine?.let { localizeUnknown(it, unknownLabel) }
+                    value = videoTechLine?.let { localizeUnknown(it, unknownLabel) }
                         ?: unknownLabel,
                 )
             }
-            if (techSummary.audioLine != null || techInfo.tracksLoaded) {
+            if (audioTechLine != null || techInfo.tracksLoaded) {
                 MediaInfoRow(
                     label = stringResource(R.string.player_media_info_audio),
-                    value = techSummary.audioLine?.let { localizeUnknown(it, unknownLabel) }
+                    value = audioTechLine?.let { localizeUnknown(it, unknownLabel) }
                         ?: unknownLabel,
                 )
             }
-        } else if (techSummary.audioLine != null || techInfo.tracksLoaded) {
+        } else if (audioTechLine != null || techInfo.tracksLoaded) {
             MediaInfoRow(
                 label = stringResource(R.string.player_media_info_audio),
-                value = techSummary.audioLine?.let { localizeUnknown(it, unknownLabel) }
+                value = audioTechLine?.let { localizeUnknown(it, unknownLabel) }
                     ?: unknownLabel,
             )
         }
@@ -348,6 +349,31 @@ private fun MediaInfoRow(label: String, value: String) {
 
 private fun localizeUnknown(value: String, unknownLabel: String): String =
     if (value == MediaInfoPolicy.UNKNOWN_LABEL) unknownLabel else value
+
+@Composable
+private fun localizedAudioTechLine(audio: TrackFormatSelection?): String? {
+    if (audio == null) return null
+    val channelLabel = if (audio.channelCount > 0) {
+        localizedChannelLabel(audio.channelCount)
+    } else {
+        null
+    }
+    val parts = buildList {
+        audio.mimeType?.takeIf { it.isNotBlank() }?.let { add(MediaInfoPolicy.codecLabel(it)) }
+        if (channelLabel != null) add(channelLabel)
+        if (audio.sampleRateHz > 0) add(MediaInfoPolicy.formatSampleRate(audio.sampleRateHz))
+        if (audio.bitrateBps > 0L) add(MediaInfoPolicy.formatBitrate(audio.bitrateBps))
+    }
+    return parts.joinToString(" · ").ifEmpty { MediaInfoPolicy.UNKNOWN_LABEL }
+}
+
+@Composable
+private fun localizedChannelLabel(channelCount: Int): String = when {
+    channelCount <= 0 -> MediaInfoPolicy.UNKNOWN_LABEL
+    channelCount == 1 -> stringResource(R.string.player_channel_mono)
+    channelCount == 2 -> stringResource(R.string.player_channel_stereo)
+    else -> stringResource(R.string.player_channel_count, channelCount)
+}
 
 @Composable
 private fun formatDurationVerboseLocalized(durationMs: Long): String {
