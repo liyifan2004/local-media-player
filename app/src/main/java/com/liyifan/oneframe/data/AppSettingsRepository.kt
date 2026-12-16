@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放与应用内音量；snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言；snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,6 +39,12 @@ class AppSettingsRepository(context: Context) {
             backgroundPlayback = settings.backgroundPlayback,
             longPressSpeed = SettingsCodec.parseLongPressSpeed(settings.longPressSpeed),
             appVolumeLevel = SettingsCodec.parseAppVolumeLevel(settings.appVolumeLevel),
+            preferredAudioLanguage = SettingsCodec.parseLanguagePreference(
+                settings.preferredAudioLanguage,
+            ),
+            preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(
+                settings.preferredSubtitleLanguage,
+            ),
         )
     }
 
@@ -66,6 +72,20 @@ class AppSettingsRepository(context: Context) {
 
     fun setAppVolumeLevel(level: Float) =
         update { it.copy(appVolumeLevel = SettingsCodec.parseAppVolumeLevel(level)) }
+
+    fun setPreferredAudioLanguage(languageCode: String) =
+        update {
+            it.copy(
+                preferredAudioLanguage = SettingsCodec.parseLanguagePreference(languageCode),
+            )
+        }
+
+    fun setPreferredSubtitleLanguage(languageCode: String) =
+        update {
+            it.copy(
+                preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(languageCode),
+            )
+        }
 
     private fun readSettings(): AppSettings {
         val rawDoubleTapStep = if (preferences.contains(KEY_DOUBLE_TAP_STEP)) {
@@ -113,6 +133,12 @@ class AppSettingsRepository(context: Context) {
                     null
                 },
             ),
+            preferredAudioLanguage = SettingsCodec.parseLanguagePreference(
+                preferences.getString(KEY_PREFERRED_AUDIO_LANGUAGE, null),
+            ),
+            preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(
+                preferences.getString(KEY_PREFERRED_SUBTITLE_LANGUAGE, null),
+            ),
         )
     }
 
@@ -134,6 +160,8 @@ class AppSettingsRepository(context: Context) {
             .putBoolean(KEY_BACKGROUND_PLAYBACK, next.backgroundPlayback)
             .putFloat(KEY_LONG_PRESS_SPEED, next.longPressSpeed)
             .putFloat(KEY_APP_VOLUME, next.appVolumeLevel)
+            .putString(KEY_PREFERRED_AUDIO_LANGUAGE, next.preferredAudioLanguage)
+            .putString(KEY_PREFERRED_SUBTITLE_LANGUAGE, next.preferredSubtitleLanguage)
             .apply()
         _settings.value = next
     }
@@ -149,5 +177,7 @@ class AppSettingsRepository(context: Context) {
         const val KEY_BACKGROUND_PLAYBACK = "background_playback"
         const val KEY_LONG_PRESS_SPEED = "long_press_speed"
         const val KEY_APP_VOLUME = "app_volume_level"
+        const val KEY_PREFERRED_AUDIO_LANGUAGE = "preferred_audio_language"
+        const val KEY_PREFERRED_SUBTITLE_LANGUAGE = "preferred_subtitle_language"
     }
 }

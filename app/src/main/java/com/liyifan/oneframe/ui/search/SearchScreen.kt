@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、图标、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaType）
-[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、FilterChips、SearchResultList、SearchResultRow 与 StateMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；结果上方 ChoiceChip 分段筛选（全部/视频/音频/未看完），结果行展示缩略图、标题、所在目录、类型/时长/续播进度；空查询、加载、无结果、筛选无结果与错误均给出明确状态与救援动作。
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Star/StarBorder/Close）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaType）
+[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、FilterChips、RecentSearches、SearchResultList、SearchResultRow、清空历史确认 AlertDialog 与 StateMessage）
+[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 ChoiceChip 分段筛选（全部/视频/音频/未看完），结果行展示缩略图、标题、所在目录、类型/时长/续播进度与 48dp 收藏星标；空查询、加载、无结果、筛选无结果与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,17 +31,25 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +59,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
@@ -89,6 +99,11 @@ fun SearchRoute(
         onFilterSelect = viewModel::onFilterSelect,
         onRetry = viewModel::retry,
         onPlayItem = onPlayItem,
+        onHistorySelect = viewModel::onHistorySelect,
+        onRemoveHistoryItem = viewModel::removeHistoryItem,
+        onClearHistory = viewModel::clearHistory,
+        onToggleFavorite = viewModel::toggleFavorite,
+        onMessageShown = viewModel::consumeMessage,
     )
 }
 
@@ -102,17 +117,31 @@ private fun SearchScreen(
     onFilterSelect: (MediaSearchFilter) -> Unit,
     onRetry: () -> Unit,
     onPlayItem: (Long) -> Unit,
+    onHistorySelect: (String) -> Unit,
+    onRemoveHistoryItem: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
+    onMessageShown: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
         keyboardController?.show()
+    }
+    LaunchedEffect(uiState.message) {
+        val message = uiState.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        onMessageShown()
     }
     val normalizedQuery = MediaSearchPolicy.normalizeQuery(uiState.query)
 
     Scaffold(
         containerColor = appColors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 AppTopBar(title = "搜索", onBack = onBack)
@@ -149,11 +178,24 @@ private fun SearchScreen(
                     .weight(1f),
             ) {
                 when (val phase = uiState.phase) {
-                    SearchPhase.Idle -> StateMessage(
-                        icon = Icons.Rounded.Search,
-                        title = "搜索媒体库",
-                        description = "输入标题或文件名关键词，在已导入的媒体库中查找视频与音频。",
-                    )
+                    SearchPhase.Idle -> if (normalizedQuery.isEmpty() && uiState.history.isNotEmpty()) {
+                        RecentSearches(
+                            history = uiState.history,
+                            onSelect = { query ->
+                                onHistorySelect(query)
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                            onRemove = onRemoveHistoryItem,
+                            onClear = { showClearHistoryDialog = true },
+                        )
+                    } else {
+                        StateMessage(
+                            icon = Icons.Rounded.Search,
+                            title = "搜索媒体库",
+                            description = "输入标题或文件名关键词，在已导入的媒体库中查找视频与音频。",
+                        )
+                    }
 
                     SearchPhase.Loading -> Box(
                         modifier = Modifier.fillMaxSize(),
@@ -191,8 +233,133 @@ private fun SearchScreen(
                         SearchResultList(
                             items = phase.items,
                             onPlayItem = onPlayItem,
+                            onToggleFavorite = onToggleFavorite,
                         )
                     }
+                }
+            }
+        }
+    }
+
+    if (showClearHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryDialog = false },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = "清空搜索历史？",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = "最近搜索列表将被清空，不影响媒体库。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onClearHistory()
+                        showClearHistoryDialog = false
+                    },
+                ) {
+                    Text("清空", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryDialog = false }) {
+                    Text("取消", color = appColors.textSecondary)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RecentSearches(
+    history: List<String>,
+    onSelect: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screenHorizontal,
+            end = AppSpacing.screenHorizontal,
+            top = Spacing.s8,
+            bottom = AppSpacing.screenBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+    ) {
+        item {
+            Text(
+                text = "最近搜索",
+                style = MaterialTheme.typography.titleMedium,
+                color = appColors.textPrimary,
+                modifier = Modifier.padding(
+                    start = Spacing.s8,
+                    bottom = Spacing.s4,
+                ),
+            )
+        }
+        items(
+            items = history,
+            key = { it.lowercase() },
+        ) { query ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = "搜索历史") { onSelect(query) }
+                    .padding(start = Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = appColors.textTertiary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(AppSpacing.controlGap))
+                Text(
+                    text = query,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { onRemove(query) },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "删除搜索历史「$query」",
+                        tint = appColors.textTertiary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.s4),
+                contentAlignment = Alignment.Center,
+            ) {
+                TextButton(onClick = onClear) {
+                    Text(
+                        text = "清空历史",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textSecondary,
+                    )
                 }
             }
         }
@@ -372,6 +539,7 @@ private fun StateMessage(
 private fun SearchResultList(
     items: List<SearchResultItem>,
     onPlayItem: (Long) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -390,6 +558,7 @@ private fun SearchResultList(
             SearchResultRow(
                 result = result,
                 onClick = { onPlayItem(result.item.id) },
+                onToggleFavorite = { onToggleFavorite(result.item) },
             )
         }
     }
@@ -399,6 +568,7 @@ private fun SearchResultList(
 private fun SearchResultRow(
     result: SearchResultItem,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     val item = result.item
     val durationMs = item.durationMs
@@ -474,6 +644,17 @@ private fun SearchResultRow(
                 color = if (hasProgress) appColors.textSecondary else appColors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = if (item.isFavorite) "取消收藏" else "收藏",
+                tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
+                modifier = Modifier.size(24.dp),
             )
         }
     }

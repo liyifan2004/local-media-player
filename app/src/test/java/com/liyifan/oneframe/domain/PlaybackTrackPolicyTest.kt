@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlaybackTrackPolicy 与同文件 domain.TrackDescriptor/TrackChoice/TrackIndex
-[OUTPUT]: 导出 PlaybackTrackPolicyTest（语言映射、声道标签、音轨/字幕标签、排序去重、字幕关闭选项与 id 解析测试）
-[POS]: domain 层播放轨道规则的单元测试。锁定中文语言映射、未知语言回退、标签组合、重复标签后缀与关闭字幕选项语义。
+[OUTPUT]: 导出 PlaybackTrackPolicyTest（语言映射、语言代码归一与偏好匹配、偏好标签、声道标签、音轨/字幕标签、排序去重、字幕关闭选项、设置语言偏好解析与 id 解析测试）
+[POS]: domain 层播放轨道规则的单元测试。锁定中文语言映射、未知语言回退、zh-Hans/chi/zho 等语言偏好匹配与空偏好不覆盖默认、标签组合、重复标签后缀与关闭字幕选项语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -165,5 +165,90 @@ class PlaybackTrackPolicyTest {
         assertNull(PlaybackTrackPolicy.parseTrackId("a:b"))
         assertNull(PlaybackTrackPolicy.parseTrackId("-1:0"))
         assertNull(PlaybackTrackPolicy.parseTrackId("0:-2"))
+    }
+
+    @Test
+    fun normalize_language_tag_canonicalizes_aliases_and_variants() {
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("zh"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("zh-Hans"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("ZH_HANT"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("chi"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("zho"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("cmn"))
+        assertEquals("zh", PlaybackTrackPolicy.normalizeLanguageTag("yue"))
+        assertEquals("en", PlaybackTrackPolicy.normalizeLanguageTag("en-US"))
+        assertEquals("en", PlaybackTrackPolicy.normalizeLanguageTag("eng"))
+        assertEquals("ja", PlaybackTrackPolicy.normalizeLanguageTag("jpn"))
+        assertEquals("fr", PlaybackTrackPolicy.normalizeLanguageTag("fr-FR"))
+        assertNull(PlaybackTrackPolicy.normalizeLanguageTag(null))
+        assertNull(PlaybackTrackPolicy.normalizeLanguageTag("  "))
+        assertNull(PlaybackTrackPolicy.normalizeLanguageTag("und"))
+        assertNull(PlaybackTrackPolicy.normalizeLanguageTag("unknown"))
+    }
+
+    @Test
+    fun language_codes_equivalent_matches_variants_and_rejects_missing() {
+        assertTrue(PlaybackTrackPolicy.languageCodesEquivalent("zh-Hans", "zh"))
+        assertTrue(PlaybackTrackPolicy.languageCodesEquivalent("chi", "zho"))
+        assertTrue(PlaybackTrackPolicy.languageCodesEquivalent("eng", "en-US"))
+        assertTrue(PlaybackTrackPolicy.languageCodesEquivalent("jpn", "ja"))
+        assertFalse(PlaybackTrackPolicy.languageCodesEquivalent("zh", "en"))
+        assertFalse(PlaybackTrackPolicy.languageCodesEquivalent(null, "zh"))
+        assertFalse(PlaybackTrackPolicy.languageCodesEquivalent("zh", ""))
+        assertFalse(PlaybackTrackPolicy.languageCodesEquivalent("und", "zh"))
+    }
+
+    @Test
+    fun matches_language_preference_with_empty_preference_never_overrides_default() {
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("en", null))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("en", ""))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("en", "   "))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference(null, null))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference(null, ""))
+    }
+
+    @Test
+    fun matches_language_preference_accepts_chinese_and_english_aliases() {
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("zh-Hans", "zh"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("chi", "zh"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("zho", "zh"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("zh-Hant", "zho"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("eng", "en"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("en-US", "en"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("jpn", "ja"))
+        assertTrue(PlaybackTrackPolicy.matchesLanguagePreference("ja-JP", "ja"))
+    }
+
+    @Test
+    fun matches_language_preference_rejects_other_or_missing_track_language() {
+        assertFalse(PlaybackTrackPolicy.matchesLanguagePreference("en", "zh"))
+        assertFalse(PlaybackTrackPolicy.matchesLanguagePreference("ja", "en"))
+        assertFalse(PlaybackTrackPolicy.matchesLanguagePreference(null, "zh"))
+        assertFalse(PlaybackTrackPolicy.matchesLanguagePreference("", "zh"))
+        assertFalse(PlaybackTrackPolicy.matchesLanguagePreference("und", "zh"))
+    }
+
+    @Test
+    fun preferred_language_label_maps_supported_codes_and_falls_back() {
+        assertEquals("跟随默认", PlaybackTrackPolicy.preferredLanguageLabel(null))
+        assertEquals("跟随默认", PlaybackTrackPolicy.preferredLanguageLabel(""))
+        assertEquals("中文", PlaybackTrackPolicy.preferredLanguageLabel("zh"))
+        assertEquals("中文", PlaybackTrackPolicy.preferredLanguageLabel("zho"))
+        assertEquals("英语", PlaybackTrackPolicy.preferredLanguageLabel("EN"))
+        assertEquals("日语", PlaybackTrackPolicy.preferredLanguageLabel("jpn"))
+        assertEquals("跟随默认", PlaybackTrackPolicy.preferredLanguageLabel("fr"))
+    }
+
+    @Test
+    fun settings_codec_parses_language_preferences_to_canonical_codes() {
+        assertEquals("", SettingsCodec.parseLanguagePreference(null))
+        assertEquals("", SettingsCodec.parseLanguagePreference(""))
+        assertEquals("zh", SettingsCodec.parseLanguagePreference("zh-Hans"))
+        assertEquals("zh", SettingsCodec.parseLanguagePreference("chi"))
+        assertEquals("en", SettingsCodec.parseLanguagePreference("eng"))
+        assertEquals("ja", SettingsCodec.parseLanguagePreference("jpn"))
+        assertEquals("", SettingsCodec.parseLanguagePreference("fr"))
+        assertEquals("", AppSettings().preferredAudioLanguage)
+        assertEquals("", AppSettings().preferredSubtitleLanguage)
     }
 }

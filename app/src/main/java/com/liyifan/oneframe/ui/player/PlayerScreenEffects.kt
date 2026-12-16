@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）与 kotlinx.coroutines delay/isActive
-[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开时暂停）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
+[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开时暂停）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides），以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
+import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.TrackChoice
@@ -469,6 +470,23 @@ fun selectSubtitleChoice(player: Player, id: String?) {
 @androidx.annotation.OptIn(UnstableApi::class)
 fun selectAudioChoice(player: Player, id: String) {
     applyTrackOverride(player, id, C.TRACK_TYPE_AUDIO)
+}
+
+/** 写入首选音轨/字幕语言并保留既有 overrides；空偏好清空为 null（跟随默认）。 */
+@androidx.annotation.OptIn(UnstableApi::class)
+fun applyTrackLanguagePreferences(
+    player: Player,
+    preferredAudioLanguage: String?,
+    preferredSubtitleLanguage: String?,
+) {
+    val audioLanguage = SettingsCodec.parseLanguagePreference(preferredAudioLanguage)
+        .takeIf { it.isNotEmpty() }
+    val subtitleLanguage = SettingsCodec.parseLanguagePreference(preferredSubtitleLanguage)
+        .takeIf { it.isNotEmpty() }
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setPreferredAudioLanguage(audioLanguage)
+        .setPreferredTextLanguage(subtitleLanguage)
+        .build()
 }
 
 /** 切集时清除当前会话的音轨/字幕覆盖并恢复字幕默认启用。 */

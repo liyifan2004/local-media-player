@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 TrackDescriptor、TrackChoice、TrackIndex 与 PlaybackTrackPolicy（轨道 id 生成/解析、语言与声道标签映射、音轨/字幕选项构建、排序、去重与关闭字幕选项）
-[POS]: domain 层的播放轨道规则。PlayerScreenEffects 把 Media3 Tracks 转成 TrackDescriptor 后交给它生成可读选项；PlayerSheets 渲染音轨/字幕弹层。
+[OUTPUT]: 导出 TrackDescriptor、TrackChoice、TrackIndex 与 PlaybackTrackPolicy（轨道 id 生成/解析、语言代码归一与偏好匹配、偏好语言中文标签、语言与声道标签映射、音轨/字幕选项构建、排序、去重与关闭字幕选项）
+[POS]: domain 层的播放轨道规则。PlayerScreenEffects 把 Media3 Tracks 转成 TrackDescriptor 后交给它生成可读选项，并用偏好匹配规则决定轨道选择参数；PlayerSheets 渲染音轨/字幕弹层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,7 +39,20 @@ data class TrackIndex(
 
 object PlaybackTrackPolicy {
     const val CLOSED_SUBTITLES_LABEL: String = "关闭字幕"
+    const val FOLLOW_DEFAULT_LABEL: String = "跟随默认"
     private const val LABEL_SEPARATOR = " · "
+
+    private val NORMALIZED_LANGUAGE_ALIASES: Map<String, String> = mapOf(
+        "zh" to "zh",
+        "chi" to "zh",
+        "zho" to "zh",
+        "cmn" to "zh",
+        "yue" to "zh",
+        "en" to "en",
+        "eng" to "en",
+        "ja" to "ja",
+        "jpn" to "ja",
+    )
 
     private val LANGUAGE_NAMES: Map<String, String> = mapOf(
         "zh" to "中文",
@@ -113,6 +126,38 @@ object PlaybackTrackPolicy {
         val primary = normalized.substringBefore('-').substringBefore('_')
         if (primary.isEmpty()) return null
         return LANGUAGE_NAMES[primary] ?: normalized
+    }
+
+    /** 将媒体语言标签归一为小写基础语言码（zh-Hans/chi/zho → zh，eng → en，jpn → ja）；空、und、unknown 返回 null。 */
+    fun normalizeLanguageTag(tag: String?): String? {
+        val normalized = tag?.trim()?.lowercase(Locale.ROOT) ?: return null
+        if (normalized.isEmpty()) return null
+        val primary = normalized.replace('_', '-').substringBefore('-')
+        if (primary.isEmpty() || primary == "und" || primary == "unknown") return null
+        return NORMALIZED_LANGUAGE_ALIASES[primary] ?: primary
+    }
+
+    /** 两个语言标签归一后是否等价；任一侧为空或无法归一返回 false。 */
+    fun languageCodesEquivalent(trackLanguage: String?, preferredLanguage: String?): Boolean {
+        val track = normalizeLanguageTag(trackLanguage) ?: return false
+        val preferred = normalizeLanguageTag(preferredLanguage) ?: return false
+        return track == preferred
+    }
+
+    /** 轨道语言是否匹配偏好：偏好为空/null 时返回 true（不覆盖默认）；轨道语言缺失时仅在无偏好下匹配。 */
+    fun matchesLanguagePreference(trackLanguage: String?, preferredLanguage: String?): Boolean {
+        if (preferredLanguage.isNullOrBlank()) return true
+        val preferred = normalizeLanguageTag(preferredLanguage) ?: return true
+        val track = normalizeLanguageTag(trackLanguage) ?: return false
+        return track == preferred
+    }
+
+    /** 首选语言码对应的中文标签；空值或未知码回退「跟随默认」。 */
+    fun preferredLanguageLabel(code: String?): String = when (normalizeLanguageTag(code)) {
+        "zh" -> "中文"
+        "en" -> "英语"
+        "ja" -> "日语"
+        else -> FOLLOW_DEFAULT_LABEL
     }
 
     fun channelLabel(channelCount: Int): String? = when {

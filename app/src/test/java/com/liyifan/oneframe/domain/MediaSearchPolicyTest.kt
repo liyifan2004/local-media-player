@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSearchPolicy、MediaSearchFilter、MediaType
-[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤与位置标签测试）
-[POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件与目录标签边界。
+[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤、位置标签与搜索历史规范化/去重/限制/删除/编解码测试）
+[POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件、目录标签与最近搜索历史边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -110,5 +110,67 @@ class MediaSearchPolicyTest {
     fun buildLocationLabel_falls_back_to_root() {
         assertEquals("根目录", MediaSearchPolicy.buildLocationLabel("", ""))
         assertEquals("根目录", MediaSearchPolicy.buildLocationLabel("  ", " / "))
+    }
+
+    @Test
+    fun normalizeHistoryQuery_trims_and_returns_null_for_blank() {
+        assertEquals("movie", MediaSearchPolicy.normalizeHistoryQuery("  movie  "))
+        assertNull(MediaSearchPolicy.normalizeHistoryQuery(""))
+        assertNull(MediaSearchPolicy.normalizeHistoryQuery("   \t\n "))
+    }
+
+    @Test
+    fun updateHistory_puts_new_query_first_and_trims_it() {
+        val updated = MediaSearchPolicy.updateHistory(listOf("电影", "music"), "  anime  ")
+        assertEquals(listOf("anime", "电影", "music"), updated)
+    }
+
+    @Test
+    fun updateHistory_deduplicates_case_insensitively_and_moves_existing_to_front() {
+        val updated = MediaSearchPolicy.updateHistory(listOf("Movie", "music", "movie"), "MOVIE")
+        assertEquals(listOf("MOVIE", "music"), updated)
+    }
+
+    @Test
+    fun updateHistory_ignores_blank_query_and_limit_defaults_to_ten() {
+        val history = listOf("a", "b")
+        assertEquals(history, MediaSearchPolicy.updateHistory(history, "   "))
+        val overflow = (1..12).map { "q$it" }
+        val limited = MediaSearchPolicy.updateHistory(overflow, "new")
+        assertEquals(10, limited.size)
+        assertEquals("new", limited.first())
+        assertEquals("q9", limited.last())
+        assertEquals(emptyList<String>(), MediaSearchPolicy.updateHistory(history, "x", maxItems = 0))
+    }
+
+    @Test
+    fun removeHistory_removes_matching_entry_case_insensitively_and_keeps_others() {
+        assertEquals(
+            listOf("beta", "gamma"),
+            MediaSearchPolicy.removeHistory(listOf("Alpha", "beta", "gamma"), "  alpha "),
+        )
+        assertEquals(
+            listOf("beta"),
+            MediaSearchPolicy.removeHistory(listOf("beta"), "  "),
+        )
+    }
+
+    @Test
+    fun encodeHistory_then_decodeHistory_round_trips_queries_with_escapes_and_unicode() {
+        val history = listOf("第一集", "line1\\line2", "a\nb", "带\\反斜杠\t值")
+        val encoded = MediaSearchPolicy.encodeHistory(history)
+        assertEquals(history, MediaSearchPolicy.decodeHistory(encoded))
+        assertEquals(history.size, encoded.lines().size)
+    }
+
+    @Test
+    fun decodeHistory_handles_null_empty_malformed_and_duplicates() {
+        assertEquals(emptyList<String>(), MediaSearchPolicy.decodeHistory(null))
+        assertEquals(emptyList<String>(), MediaSearchPolicy.decodeHistory(""))
+        assertEquals(
+            listOf("keep", "second"),
+            MediaSearchPolicy.decodeHistory(" keep \n\nsecond\nSECOND"),
+        )
+        assertEquals(listOf("bad\\"), MediaSearchPolicy.decodeHistory("bad\\"))
     }
 }

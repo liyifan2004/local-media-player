@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、LibraryBackup、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
+[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、PlaybackTrackPolicy、LibraryBackup、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 回调）与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 oneframe-settings.json）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup）、媒体库备份导出（CreateDocument 写 oneframe-library-backup.json，仅含 URI/进度/最近播放/收藏）与导入（OpenDocument 限 512KB 读取、按 URI 匹配恢复），通过 Snackbar 与状态文案反馈结果；LocalMediaRepository 未注入时媒体库备份按钮禁用。
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、首选音轨语言与首选字幕语言 ChoiceChip 分段（跟随默认/中文/英语/日语，追加到「播放与手势」卡）、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 oneframe-settings.json）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup）、媒体库备份导出（CreateDocument 写 oneframe-library-backup.json，仅含 URI/进度/最近播放/收藏）与导入（OpenDocument 限 512KB 读取、按 URI 匹配恢复），通过 Snackbar 与状态文案反馈结果；LocalMediaRepository 未注入时媒体库备份按钮禁用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,6 +67,7 @@ import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -242,6 +243,8 @@ fun SettingsRoute(
         onSpeedScopeSelect = repository::setSpeedScope,
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
         onLongPressSpeedChange = repository::setLongPressSpeed,
+        onPreferredAudioLanguageSelect = repository::setPreferredAudioLanguage,
+        onPreferredSubtitleLanguageSelect = repository::setPreferredSubtitleLanguage,
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
         updateManager = LocalUpdateManager.current,
@@ -270,6 +273,8 @@ private fun SettingsScreen(
     onSpeedScopeSelect: (SpeedApplyScope) -> Unit,
     onDoubleTapStepSelect: (Long) -> Unit,
     onLongPressSpeedChange: (Float) -> Unit,
+    onPreferredAudioLanguageSelect: (String) -> Unit,
+    onPreferredSubtitleLanguageSelect: (String) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onBackgroundPlaybackChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
@@ -375,6 +380,20 @@ private fun SettingsScreen(
                     LongPressInfoRow(
                         longPressSpeed = settings.longPressSpeed,
                         onLongPressSpeedChange = onLongPressSpeedChange,
+                    )
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    LanguagePreferenceSection(
+                        title = "首选音轨语言",
+                        subtitle = "播放时优先匹配对应语言的音轨，跟随默认则使用媒体自带标记",
+                        selectedCode = settings.preferredAudioLanguage,
+                        onSelect = onPreferredAudioLanguageSelect,
+                    )
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    LanguagePreferenceSection(
+                        title = "首选字幕语言",
+                        subtitle = "播放时优先匹配对应语言的内嵌字幕，跟随默认则使用媒体自带标记",
+                        selectedCode = settings.preferredSubtitleLanguage,
+                        onSelect = onPreferredSubtitleLanguageSelect,
                     )
                 }
             }
@@ -821,6 +840,29 @@ private fun LongPressInfoRow(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LanguagePreferenceSection(
+    title: String,
+    subtitle: String,
+    selectedCode: String,
+    onSelect: (String) -> Unit,
+) {
+    SettingLabel(title = title, subtitle = subtitle)
+    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+        SettingsCodec.PREFERRED_LANGUAGE_CODES.forEach { code ->
+            ChoiceChip(
+                text = PlaybackTrackPolicy.preferredLanguageLabel(code),
+                selected = selectedCode == code,
+                onClick = { onSelect(code) },
+                shape = MaterialTheme.shapes.small,
+                expand = true,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

@@ -134,7 +134,7 @@ fun AppNavHost(
         composable(Routes.SEARCH) {
             SearchRoute(
                 viewModel = viewModel(
-                    factory = SearchViewModel.factory(dependencies.repository),
+                    factory = SearchViewModel.factory(dependencies.repository, application),
                 ),
                 onBack = { navController.popBackStack() },
                 onPlayItem = { mediaId ->
