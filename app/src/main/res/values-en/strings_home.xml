@@ -69,4 +69,11 @@
     <string name="home_network_error_insecure_scheme">Only HTTPS links are supported. Change http:// to https://.</string>
     <string name="home_network_error_unsupported_scheme">Only HTTPS links are supported</string>
     <string name="home_network_error_missing_host">Link is missing a host address</string>
+    <string name="home_network_history_title">Recent &amp; Favorites</string>
+    <string name="home_network_recent">Recent</string>
+    <string name="home_network_favorite">Favorite</string>
+    <string name="home_network_unfavorite">Remove favorite</string>
+    <string name="home_network_remove_entry">Remove this entry</string>
+    <string name="home_network_clear_recent">Clear recent</string>
+    <string name="home_network_empty_hint">Played network addresses appear here so you can reuse or favorite them.</string>
 </resources>

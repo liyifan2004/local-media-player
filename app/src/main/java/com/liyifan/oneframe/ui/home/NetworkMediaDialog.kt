@@ -1,21 +1,35 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/键盘选项、Material3（AlertDialog、OutlinedTextField、Text、TextButton）、runtime、focus、semantics、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError）；依赖 ui.theme（appColors、Spacing）
-[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog 与 internal networkUrlErrorMessage
-[POS]: ui/home 的网络媒体入口弹窗。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交后经回调返回去除首尾空白的链接并关闭，无效时禁用播放按钮。
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（Icons.Rounded.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore
+[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
+[POS]: ui/home 的网络媒体入口弹窗。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -28,9 +42,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -39,7 +55,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.NetworkUrlError
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -71,13 +89,41 @@ internal fun NetworkMediaDialog(
     val canPlay = trimmed.isNotEmpty() && validation == null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val submit = {
-        val checked = NetworkMediaPolicy.validateNetworkUrl(url)
+    val context = LocalContext.current
+    val historyStore = remember(context) {
+        SharedPreferencesNetworkMediaHistoryStore(context.applicationContext)
+    }
+    var entries by remember(historyStore) {
+        mutableStateOf(NetworkMediaHistoryPolicy.sortEntries(historyStore.load()))
+    }
+    val persistHistory: (List<NetworkMediaEntry>) -> Unit = { updated ->
+        entries = updated
+        runCatching { historyStore.save(updated) }
+    }
+    val playUrl: (String, String?, MediaType?) -> Unit = { targetUrl, existingTitle, existingType ->
+        val checked = NetworkMediaPolicy.validateNetworkUrl(targetUrl)
         if (checked == null) {
-            onPlay(url.trim())
+            val normalized = targetUrl.trim()
+            val now = System.currentTimeMillis()
+            val entry = NetworkMediaEntry(
+                url = normalized,
+                title = existingTitle?.takeIf { it.isNotBlank() }
+                    ?: NetworkMediaPolicy.titleFromUrl(normalized),
+                mediaType = existingType ?: NetworkMediaPolicy.mediaTypeFromUrl(normalized),
+                lastUsedAt = now,
+            )
+            persistHistory(NetworkMediaHistoryPolicy.updateRecent(entries, entry))
+            onPlay(normalized)
             onDismiss()
         }
     }
+    val submit = {
+        val checked = NetworkMediaPolicy.validateNetworkUrl(url)
+        if (checked == null) {
+            playUrl(url.trim(), null, null)
+        }
+    }
+    val hasRecent = entries.any { !it.isFavorite }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -96,7 +142,7 @@ internal fun NetworkMediaDialog(
             )
         },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
@@ -157,6 +203,66 @@ internal fun NetworkMediaDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
+                Spacer(Modifier.height(Spacing.s12))
+                if (entries.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.home_network_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_network_history_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = appColors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (hasRecent) {
+                            TextButton(
+                                onClick = {
+                                    persistHistory(
+                                        NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries),
+                                    )
+                                },
+                                modifier = Modifier.heightIn(min = Spacing.s48),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.home_network_clear_recent),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = appColors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = Spacing.s176)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        entries.forEach { entry ->
+                            NetworkMediaHistoryRow(
+                                entry = entry,
+                                onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
+                                onToggleFavorite = {
+                                    persistHistory(
+                                        NetworkMediaHistoryPolicy.toggleFavorite(entries, entry.url),
+                                    )
+                                },
+                                onRemove = {
+                                    persistHistory(
+                                        NetworkMediaHistoryPolicy.removeEntry(entries, entry.url),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -184,4 +290,78 @@ internal fun NetworkMediaDialog(
             }
         },
     )
+}
+
+@Composable
+private fun NetworkMediaHistoryRow(
+    entry: NetworkMediaEntry,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.s48),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = Spacing.s48)
+                .clickable(onClick = onPlay)
+                .padding(vertical = Spacing.s4),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        if (entry.isFavorite) R.string.home_network_favorite else R.string.home_network_recent,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (entry.isFavorite) appColors.accent else appColors.textTertiary,
+                    fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                Spacer(Modifier.width(Spacing.s4))
+                Text(
+                    text = entry.title.ifBlank { NetworkMediaPolicy.titleFromUrl(entry.url) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textPrimary,
+                    fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = entry.url,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier.size(Spacing.s48),
+        ) {
+            Icon(
+                imageVector = if (entry.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = stringResource(
+                    if (entry.isFavorite) R.string.home_network_unfavorite else R.string.home_network_favorite,
+                ),
+                tint = if (entry.isFavorite) appColors.accent else appColors.textSecondary,
+            )
+        }
+        IconButton(
+            onClick = onRemove,
+            modifier = Modifier.size(Spacing.s48),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = stringResource(R.string.home_network_remove_entry),
+                tint = appColors.textSecondary,
+            )
+        }
+    }
 }

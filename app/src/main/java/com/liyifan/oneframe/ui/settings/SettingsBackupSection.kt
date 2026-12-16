@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup 与 domain.LibraryBackup；依赖 R.string 的 settings_* 字符串资源；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
-[OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）与 rememberSettingsBackupControls 可组合函数
-[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
+[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、domain.LibraryBackup 与 domain.BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
+[OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）、rememberSettingsBackupControls 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
+[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；解码失败按 BackupDecodeError 与可选 fieldName/position 映射中英资源，未知类型回退原 message；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.AppSettingsBackup
+import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.domain.LibraryBackup
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,8 @@ import kotlinx.coroutines.withContext
 
 private const val BACKUP_FILE_NAME = "oneframe-settings.json"
 private const val LIBRARY_BACKUP_FILE_NAME = "oneframe-library-backup.json"
+private const val SETTINGS_BACKUP_LIMIT_LABEL = "64KB"
+private const val LIBRARY_BACKUP_LIMIT_LABEL = "512KB"
 
 internal class SettingsBackupControls(
     val backupMessage: String?,
@@ -98,7 +101,12 @@ internal fun rememberSettingsBackupControls(
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        val raw = readBackupText(context, uri, AppSettingsBackup.MAX_BYTES, "64KB")
+                        val raw = readBackupText(
+                            context,
+                            uri,
+                            AppSettingsBackup.MAX_BYTES,
+                            SETTINGS_BACKUP_LIMIT_LABEL,
+                        )
                         AppSettingsBackup.decode(raw)
                     }
                 }
@@ -110,7 +118,7 @@ internal fun rememberSettingsBackupControls(
                                 reportBackupResult(context.getString(R.string.settings_backup_import_success))
                             }
                             is AppSettingsBackup.DecodeResult.Failure -> {
-                                reportBackupResult(decoded.message)
+                                reportBackupResult(settingsBackupErrorMessage(context, decoded))
                             }
                         }
                     },
@@ -165,7 +173,12 @@ internal fun rememberSettingsBackupControls(
             scope.launch {
                 val decoded = withContext(Dispatchers.IO) {
                     runCatching {
-                        val raw = readBackupText(context, uri, LibraryBackup.MAX_BYTES, "512KB")
+                        val raw = readBackupText(
+                            context,
+                            uri,
+                            LibraryBackup.MAX_BYTES,
+                            LIBRARY_BACKUP_LIMIT_LABEL,
+                        )
                         LibraryBackup.decode(raw)
                     }
                 }
@@ -218,7 +231,7 @@ internal fun rememberSettingsBackupControls(
                                 )
                             }
                             is LibraryBackup.DecodeResult.Failure -> {
-                                reportLibraryBackupResult(result.message)
+                                reportLibraryBackupResult(libraryBackupErrorMessage(context, result))
                             }
                         }
                     },
@@ -248,6 +261,67 @@ internal fun rememberSettingsBackupControls(
             libraryImportLauncher.launch(arrayOf("*/*"))
         },
     )
+}
+
+internal fun settingsBackupErrorMessage(
+    context: Context,
+    failure: AppSettingsBackup.DecodeResult.Failure,
+): String = when (failure.errorKind) {
+    BackupDecodeError.EMPTY -> context.getString(R.string.settings_backup_error_empty)
+    BackupDecodeError.FILE_TOO_LARGE -> context.getString(
+        R.string.settings_backup_error_file_too_large_format,
+        SETTINGS_BACKUP_LIMIT_LABEL,
+    )
+    BackupDecodeError.INVALID_JSON -> context.getString(R.string.settings_backup_error_invalid_json)
+    BackupDecodeError.UNSUPPORTED_VERSION -> context.getString(
+        R.string.settings_backup_error_settings_version_format,
+        AppSettingsBackup.VERSION,
+    )
+    BackupDecodeError.FIELD_TYPE_ERROR -> failure.fieldName?.let { field ->
+        context.getString(R.string.settings_backup_error_field_type_format, field)
+    } ?: failure.message
+    else -> failure.message
+}
+
+internal fun libraryBackupErrorMessage(
+    context: Context,
+    failure: LibraryBackup.DecodeResult.Failure,
+): String = when (failure.errorKind) {
+    BackupDecodeError.EMPTY -> context.getString(R.string.settings_backup_error_empty)
+    BackupDecodeError.FILE_TOO_LARGE -> context.getString(
+        R.string.settings_backup_error_file_too_large_format,
+        LIBRARY_BACKUP_LIMIT_LABEL,
+    )
+    BackupDecodeError.INVALID_JSON -> context.getString(R.string.settings_backup_error_invalid_json)
+    BackupDecodeError.INVALID_JSON_ROOT -> context.getString(
+        R.string.settings_backup_error_invalid_json_root,
+    )
+    BackupDecodeError.UNSUPPORTED_VERSION -> context.getString(
+        R.string.settings_backup_error_library_version_format,
+        LibraryBackup.VERSION,
+    )
+    BackupDecodeError.MISSING_ITEMS -> context.getString(
+        R.string.settings_backup_error_missing_items,
+    )
+    BackupDecodeError.FIELD_TYPE_ERROR -> failure.fieldName?.let { field ->
+        context.getString(R.string.settings_backup_error_field_type_format, field)
+    } ?: failure.message
+    BackupDecodeError.FIELD_VALUE_INVALID -> failure.fieldName?.let { field ->
+        context.getString(R.string.settings_backup_error_field_value_format, field)
+    } ?: failure.message
+    BackupDecodeError.ENTRY_NOT_OBJECT -> failure.position?.let { position ->
+        context.getString(R.string.settings_backup_error_entry_not_object_format, position)
+    } ?: failure.message
+    BackupDecodeError.ENTRY_MISSING_URI -> failure.position?.let { position ->
+        context.getString(R.string.settings_backup_error_entry_missing_uri_format, position)
+    } ?: failure.message
+    BackupDecodeError.ENTRY_EMPTY_URI -> failure.position?.let { position ->
+        context.getString(R.string.settings_backup_error_entry_empty_uri_format, position)
+    } ?: failure.message
+    BackupDecodeError.ENTRY_STRUCTURE_INVALID -> context.getString(
+        R.string.settings_backup_error_entry_structure,
+    )
+    else -> failure.message
 }
 
 private fun writeBackupText(context: Context, uri: Uri, text: String) {

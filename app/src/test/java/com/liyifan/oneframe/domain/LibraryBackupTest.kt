@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 LibraryBackupTest（27 个用例：v2 全字段含标签 round-trip、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围）
+[OUTPUT]: 导出 LibraryBackupTest（28 个用例：v2 全字段含标签 round-trip、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围、BackupDecodeError/fieldName/position 分类）
 [POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=2 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags，兼容 v1 解码）、512KB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -584,5 +584,38 @@ class LibraryBackupTest {
         assertTrue(
             !LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf("", "bad/name"))),
         )
+    }
+
+    @Test
+    fun decode_failures_expose_structured_error_kinds() {
+        assertEquals(BackupDecodeError.EMPTY, decodeFailure("   ").errorKind)
+        val oversized = "{\"version\":1,\"items\":[],\"padding\":\"" +
+            "a".repeat(LibraryBackup.MAX_BYTES) + "\"}"
+        assertEquals(BackupDecodeError.FILE_TOO_LARGE, decodeFailure(oversized).errorKind)
+        assertEquals(BackupDecodeError.INVALID_JSON, decodeFailure("not json").errorKind)
+        assertEquals(BackupDecodeError.INVALID_JSON_ROOT, decodeFailure("[]").errorKind)
+        assertEquals(
+            BackupDecodeError.UNSUPPORTED_VERSION,
+            decodeFailure("""{"version":3,"items":[]}""").errorKind,
+        )
+        assertEquals(
+            BackupDecodeError.MISSING_ITEMS,
+            decodeFailure("""{"version":1}""").errorKind,
+        )
+        val itemsTypeError = decodeFailure("""{"version":1,"items":{}}""")
+        assertEquals(BackupDecodeError.FIELD_TYPE_ERROR, itemsTypeError.errorKind)
+        assertEquals("items", itemsTypeError.fieldName)
+        val valueError = decodeFailure("""{"version":1,"items":[{"uri":"u","positionMs":1.5}]}""")
+        assertEquals(BackupDecodeError.FIELD_VALUE_INVALID, valueError.errorKind)
+        assertEquals("positionMs", valueError.fieldName)
+        val notObject = decodeFailure("""{"version":1,"items":[42]}""")
+        assertEquals(BackupDecodeError.ENTRY_NOT_OBJECT, notObject.errorKind)
+        assertEquals(1, notObject.position)
+        val missingUri = decodeFailure("""{"version":1,"items":[{"positionMs":5}]}""")
+        assertEquals(BackupDecodeError.ENTRY_MISSING_URI, missingUri.errorKind)
+        assertEquals(1, missingUri.position)
+        val blankUri = decodeFailure("""{"version":1,"items":[{"uri":"   "}]}""")
+        assertEquals(BackupDecodeError.ENTRY_EMPTY_URI, blankUri.errorKind)
+        assertEquals(1, blankUri.position)
     }
 }

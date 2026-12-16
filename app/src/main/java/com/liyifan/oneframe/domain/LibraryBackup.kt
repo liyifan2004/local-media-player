@@ -1,6 +1,6 @@
 /*
 [INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化与 NaturalOrder 自然排序
-[OUTPUT]: 导出 LibraryBackupEntry（含 tags）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=2、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting）
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=2、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
 [POS]: domain 层的媒体库备份纯规则。v2 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite 与 tags（始终输出 tags 数组），不包含文件名与路径；decode 兼容 v1（tags 为空）与 v2（tags 缺失/null 视为空、元素必须是字符串、按 TagPolicy 规范化并忽略非法/空/超长、去重后自然排序并截断 32 个），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏或标签任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,7 +29,12 @@ object LibraryBackup {
 
     sealed interface DecodeResult {
         data class Success(val entries: List<LibraryBackupEntry>) : DecodeResult
-        data class Failure(val message: String) : DecodeResult
+        data class Failure(
+            val message: String,
+            val errorKind: BackupDecodeError = BackupDecodeError.UNKNOWN,
+            val fieldName: String? = null,
+            val position: Int? = null,
+        ) : DecodeResult
     }
 
     data class MergePlan(
@@ -61,35 +66,59 @@ object LibraryBackup {
     }
 
     fun decode(raw: String): DecodeResult {
-        if (raw.isBlank()) return DecodeResult.Failure("备份文件为空")
+        if (raw.isBlank()) {
+            return DecodeResult.Failure("备份文件为空", BackupDecodeError.EMPTY)
+        }
         if (raw.length > MAX_BYTES || raw.toByteArray(Charsets.UTF_8).size > MAX_BYTES) {
-            return DecodeResult.Failure("备份文件超过 512KB 上限")
+            return DecodeResult.Failure("备份文件超过 512KB 上限", BackupDecodeError.FILE_TOO_LARGE)
         }
         val root = try {
             JsonParser(raw).parse()
         } catch (error: LibraryJsonFormatException) {
-            return DecodeResult.Failure("备份文件不是有效的 JSON")
+            return DecodeResult.Failure("备份文件不是有效的 JSON", BackupDecodeError.INVALID_JSON)
         }
         if (root !is LibraryJsonObjectValue) {
-            return DecodeResult.Failure("备份文件不是有效的 JSON：根节点必须是对象")
+            return DecodeResult.Failure(
+                "备份文件不是有效的 JSON：根节点必须是对象",
+                BackupDecodeError.INVALID_JSON_ROOT,
+            )
         }
         val version = (root.entries["version"] as? LibraryJsonNumber)?.value
         if (version == null || (version != 1.0 && version != 2.0)) {
-            return DecodeResult.Failure("不支持的备份版本，仅支持 v1 与 v$VERSION")
+            return DecodeResult.Failure(
+                "不支持的备份版本，仅支持 v1 与 v$VERSION",
+                BackupDecodeError.UNSUPPORTED_VERSION,
+            )
         }
         val versionNumber = version.toInt()
         val itemsValue = root.entries["items"]
-            ?: return DecodeResult.Failure("备份文件缺少条目列表")
+            ?: return DecodeResult.Failure("备份文件缺少条目列表", BackupDecodeError.MISSING_ITEMS)
         val items = itemsValue as? LibraryJsonArrayValue
-            ?: return DecodeResult.Failure("备份字段类型错误：items")
+            ?: return DecodeResult.Failure(
+                message = "备份字段类型错误：items",
+                errorKind = BackupDecodeError.FIELD_TYPE_ERROR,
+                fieldName = "items",
+            )
         return try {
             DecodeResult.Success(decodeEntries(items.items, versionNumber))
         } catch (error: LibraryFieldTypeException) {
-            DecodeResult.Failure("备份字段类型错误：${error.field}")
+            DecodeResult.Failure(
+                message = "备份字段类型错误：${error.field}",
+                errorKind = BackupDecodeError.FIELD_TYPE_ERROR,
+                fieldName = error.field,
+            )
         } catch (error: LibraryFieldValueException) {
-            DecodeResult.Failure("备份字段值无效：${error.field}")
+            DecodeResult.Failure(
+                message = "备份字段值无效：${error.field}",
+                errorKind = BackupDecodeError.FIELD_VALUE_INVALID,
+                fieldName = error.field,
+            )
         } catch (error: LibraryEntryStructureException) {
-            DecodeResult.Failure(error.message ?: "备份条目格式错误")
+            DecodeResult.Failure(
+                message = error.message ?: "备份条目格式错误",
+                errorKind = error.kind,
+                position = error.position,
+            )
         }
     }
 
@@ -158,14 +187,26 @@ object LibraryBackup {
         items.forEachIndexed { index, item ->
             val position = index + 1
             val obj = item as? LibraryJsonObjectValue
-                ?: throw LibraryEntryStructureException("备份条目格式错误：第 $position 条不是对象")
+                ?: throw LibraryEntryStructureException(
+                    kind = BackupDecodeError.ENTRY_NOT_OBJECT,
+                    position = position,
+                    message = "备份条目格式错误：第 $position 条不是对象",
+                )
             val uri = when (val rawUri = obj.entries["uri"]) {
-                null -> throw LibraryEntryStructureException("备份条目缺少 uri：第 $position 条")
+                null -> throw LibraryEntryStructureException(
+                    kind = BackupDecodeError.ENTRY_MISSING_URI,
+                    position = position,
+                    message = "备份条目缺少 uri：第 $position 条",
+                )
                 is LibraryJsonString -> rawUri.value
                 else -> throw LibraryFieldTypeException("uri")
             }
             if (uri.isBlank()) {
-                throw LibraryEntryStructureException("备份条目 uri 为空：第 $position 条")
+                throw LibraryEntryStructureException(
+                    kind = BackupDecodeError.ENTRY_EMPTY_URI,
+                    position = position,
+                    message = "备份条目 uri 为空：第 $position 条",
+                )
             }
             val positionMs = obj.entries["positionMs"].optionalWholeLong("positionMs") ?: 0L
             val lastPlayedAt = when (val rawPlayedAt = obj.entries["lastPlayedAt"]) {
@@ -227,7 +268,11 @@ private class LibraryFieldTypeException(val field: String) : Exception()
 
 private class LibraryFieldValueException(val field: String) : Exception()
 
-private class LibraryEntryStructureException(message: String) : Exception(message)
+private class LibraryEntryStructureException(
+    val kind: BackupDecodeError,
+    val position: Int? = null,
+    message: String,
+) : Exception(message)
 
 private fun LibraryJsonValue?.optionalWholeLong(field: String): Long? = when (this) {
     null -> null

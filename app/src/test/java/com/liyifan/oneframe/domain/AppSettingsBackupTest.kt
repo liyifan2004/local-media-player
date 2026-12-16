@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -594,5 +594,29 @@ class AppSettingsBackupTest {
     fun files_over_size_limit_are_rejected() {
         val oversized = "{\"version\":1,\"padding\":\"" + "a".repeat(AppSettingsBackup.MAX_BYTES) + "\"}"
         assertTrue(decodeFailure(oversized).message.contains("64KB"))
+    }
+
+    @Test
+    fun decode_failures_expose_structured_error_kinds() {
+        assertEquals(
+            BackupDecodeError.EMPTY,
+            decodeFailure("   ").errorKind,
+        )
+        val oversized = "{\"version\":1,\"padding\":\"" + "a".repeat(AppSettingsBackup.MAX_BYTES) + "\"}"
+        assertEquals(
+            BackupDecodeError.FILE_TOO_LARGE,
+            decodeFailure(oversized).errorKind,
+        )
+        assertEquals(
+            BackupDecodeError.INVALID_JSON,
+            decodeFailure("not json").errorKind,
+        )
+        assertEquals(
+            BackupDecodeError.UNSUPPORTED_VERSION,
+            decodeFailure("""{"version":3}""").errorKind,
+        )
+        val typeError = decodeFailure("""{"version":2,"fontScale":"large"}""")
+        assertEquals(BackupDecodeError.FIELD_TYPE_ERROR, typeError.errorKind)
+        assertEquals("fontScale", typeError.fieldName)
     }
 }

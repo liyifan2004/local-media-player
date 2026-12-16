@@ -1,0 +1,293 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 ui.home.NetworkMediaEntry、NetworkMediaHistoryPolicy、NetworkMediaHistoryCodec；依赖 domain.MediaType
+[OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则与编解码测试）
+[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、排序规则，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.home
+
+import com.liyifan.oneframe.domain.MediaType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NetworkMediaHistoryTest {
+
+    private fun entry(
+        url: String,
+        title: String = "标题",
+        type: MediaType? = MediaType.VIDEO,
+        favorite: Boolean = false,
+        lastUsedAt: Long = 0L,
+    ) = NetworkMediaEntry(
+        url = url,
+        title = title,
+        mediaType = type,
+        isFavorite = favorite,
+        lastUsedAt = lastUsedAt,
+    )
+
+    @Test
+    fun normalizeUrl_trims_valid_and_rejects_invalid() {
+        assertEquals("https://example.com/a.mp4", NetworkMediaHistoryPolicy.normalizeUrl("  https://example.com/a.mp4  "))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl(""))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl("   "))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl("http://example.com/a.mp4"))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl("ftp://example.com/a.mp4"))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl("not a url"))
+        assertNull(NetworkMediaHistoryPolicy.normalizeUrl("https://example.com/a b.mp4"))
+    }
+
+    @Test
+    fun updateRecent_adds_new_entry_at_top_and_updates_existing() {
+        val first = entry("https://example.com/one.mp4", title = "一", lastUsedAt = 100L)
+        val second = entry("https://example.com/two.mp4", title = "二", lastUsedAt = 200L)
+        val updated = NetworkMediaHistoryPolicy.updateRecent(listOf(first), second)
+        assertEquals(listOf("https://example.com/two.mp4", "https://example.com/one.mp4"), updated.map { it.url })
+
+        val revisited = NetworkMediaHistoryPolicy.updateRecent(
+            updated,
+            entry("https://example.com/one.mp4", title = "一·新", lastUsedAt = 300L),
+        )
+        assertEquals(2, revisited.size)
+        assertEquals("https://example.com/one.mp4", revisited.first().url)
+        assertEquals("一·新", revisited.first().title)
+        assertEquals(300L, revisited.first().lastUsedAt)
+    }
+
+    @Test
+    fun updateRecent_deduplicates_host_case_but_keeps_path_case() {
+        val upperHost = entry("https://EXAMPLE.COM/Video.mp4", title = "大写主机", lastUsedAt = 100L)
+        val lowerHost = entry("https://example.com/Video.mp4", title = "小写主机", lastUsedAt = 200L)
+        val merged = NetworkMediaHistoryPolicy.updateRecent(listOf(upperHost), lowerHost)
+        assertEquals(1, merged.size)
+        assertEquals(lowerHost.url, merged.single().url)
+        assertEquals(200L, merged.single().lastUsedAt)
+
+        val otherPath = entry("https://example.com/video.mp4", title = "小写路径", lastUsedAt = 300L)
+        val twoPaths = NetworkMediaHistoryPolicy.updateRecent(merged, otherPath)
+        assertEquals(2, twoPaths.size)
+        assertEquals(otherPath.url, twoPaths.first().url)
+    }
+
+    @Test
+    fun updateRecent_ignores_invalid_entry_and_keeps_existing() {
+        val existing = listOf(entry("https://example.com/one.mp4", lastUsedAt = 10L))
+        val updated = NetworkMediaHistoryPolicy.updateRecent(
+            existing,
+            entry("http://example.com/two.mp4", lastUsedAt = 20L),
+        )
+        assertEquals(existing.map { it.url }, updated.map { it.url })
+    }
+
+    @Test
+    fun updateRecent_preserves_favorite_and_limits_recent_to_ten() {
+        val favorite = entry("https://example.com/fav.mp4", favorite = true, lastUsedAt = 1L)
+        var entries = NetworkMediaHistoryPolicy.updateRecent(emptyList(), favorite)
+        for (index in 1..12) {
+            entries = NetworkMediaHistoryPolicy.updateRecent(
+                entries,
+                entry("https://example.com/$index.mp4", lastUsedAt = 1000L + index),
+            )
+        }
+        assertEquals(11, entries.size)
+        val favoriteEntry = entries.first()
+        assertEquals(favorite.url, favoriteEntry.url)
+        assertTrue(favoriteEntry.isFavorite)
+        val recent = entries.filterNot { it.isFavorite }
+        assertEquals(NetworkMediaHistoryPolicy.MAX_RECENT, recent.size)
+        assertEquals("https://example.com/12.mp4", recent.first().url)
+        assertEquals("https://example.com/3.mp4", recent.last().url)
+    }
+
+    @Test
+    fun updateRecent_playing_favorite_keeps_favorite_flag() {
+        val favorite = entry("https://example.com/fav.mp4", favorite = true, lastUsedAt = 10L)
+        val updated = NetworkMediaHistoryPolicy.updateRecent(
+            listOf(favorite),
+            entry("https://example.com/fav.mp4", title = "新标题", lastUsedAt = 20L),
+        )
+        assertTrue(updated.single().isFavorite)
+        assertEquals("新标题", updated.single().title)
+    }
+
+    @Test
+    fun updateRecent_zero_limit_keeps_only_favorites() {
+        val favorite = entry("https://example.com/fav.mp4", favorite = true, lastUsedAt = 1L)
+        val recent = entry("https://example.com/recent.mp4", lastUsedAt = 2L)
+        val updated = NetworkMediaHistoryPolicy.clearRecentKeepFavorites(listOf(favorite, recent))
+        assertEquals(listOf(favorite.url), updated.map { it.url })
+    }
+
+    @Test
+    fun toggleFavorite_flips_existing_and_pins_to_top() {
+        val older = entry("https://example.com/older.mp4", lastUsedAt = 10L)
+        val newer = entry("https://example.com/newer.mp4", lastUsedAt = 20L)
+        val favorited = NetworkMediaHistoryPolicy.toggleFavorite(listOf(newer, older), older.url)
+        assertEquals(listOf(older.url, newer.url), favorited.map { it.url })
+        assertTrue(favorited.first().isFavorite)
+
+        val unfavorited = NetworkMediaHistoryPolicy.toggleFavorite(favorited, older.url)
+        assertEquals(listOf(newer.url, older.url), unfavorited.map { it.url })
+        assertTrue(unfavorited.none { it.isFavorite })
+    }
+
+    @Test
+    fun toggleFavorite_adds_new_favorite_entry_for_valid_url() {
+        val result = NetworkMediaHistoryPolicy.toggleFavorite(emptyList(), " https://cdn.example.com/a.mp4 ")
+        val added = result.single()
+        assertEquals("https://cdn.example.com/a.mp4", added.url)
+        assertTrue(added.isFavorite)
+        assertEquals("a.mp4", added.title)
+        assertEquals(MediaType.VIDEO, added.mediaType)
+
+        val invalid = NetworkMediaHistoryPolicy.toggleFavorite(emptyList(), "http://example.com/a.mp4")
+        assertTrue(invalid.isEmpty())
+    }
+
+    @Test
+    fun removeEntry_removes_by_normalized_url_key() {
+        val entries = listOf(
+            entry("https://EXAMPLE.COM/one.mp4", lastUsedAt = 10L),
+            entry("https://example.com/two.mp4", lastUsedAt = 20L),
+        )
+        val removed = NetworkMediaHistoryPolicy.removeEntry(entries, " https://example.com/one.mp4 ")
+        assertEquals(listOf("https://example.com/two.mp4"), removed.map { it.url })
+    }
+
+    @Test
+    fun clearRecentKeepFavorites_keeps_only_favorites() {
+        val favorites = listOf(
+            entry("https://example.com/fav-1.mp4", favorite = true, lastUsedAt = 10L),
+            entry("https://example.com/fav-2.mp4", favorite = true, lastUsedAt = 30L),
+        )
+        val recents = listOf(
+            entry("https://example.com/recent.mp4", lastUsedAt = 40L),
+        )
+        val cleared = NetworkMediaHistoryPolicy.clearRecentKeepFavorites(favorites + recents)
+        assertEquals(listOf(favorites[1].url, favorites[0].url), cleared.map { it.url })
+        assertTrue(cleared.all { it.isFavorite })
+    }
+
+    @Test
+    fun sortEntries_orders_favorites_then_recent_then_natural_title() {
+        val entries = listOf(
+            entry("https://example.com/b.mp4", title = "第10集", lastUsedAt = 50L),
+            entry("https://example.com/a.mp4", title = "第2集", lastUsedAt = 50L),
+            entry("https://example.com/recent.mp4", title = "最近", lastUsedAt = 80L),
+            entry("https://example.com/fav-old.mp4", title = "旧收藏", favorite = true, lastUsedAt = 1L),
+            entry("https://example.com/fav-new.mp4", title = "新收藏", favorite = true, lastUsedAt = 30L),
+        )
+        val sorted = NetworkMediaHistoryPolicy.sortEntries(entries)
+        assertEquals(
+            listOf(
+                "https://example.com/fav-new.mp4",
+                "https://example.com/fav-old.mp4",
+                "https://example.com/recent.mp4",
+                "https://example.com/a.mp4",
+                "https://example.com/b.mp4",
+            ),
+            sorted.map { it.url },
+        )
+    }
+
+    @Test
+    fun codec_round_trip_preserves_fields_types_and_special_title() {
+        val entries = listOf(
+            entry(
+                url = "https://example.com/video.mp4?token=AbC",
+                title = "A|B\\C\nD\rE · 中文",
+                type = MediaType.VIDEO,
+                favorite = true,
+                lastUsedAt = 1_700_000_000_123L,
+            ),
+            entry(
+                url = "https://example.com/audio.mp3",
+                title = "音乐",
+                type = MediaType.AUDIO,
+                favorite = false,
+                lastUsedAt = 42L,
+            ),
+            entry(
+                url = "https://example.com/unknown",
+                title = "未知类型",
+                type = null,
+                favorite = false,
+                lastUsedAt = 0L,
+            ),
+        )
+        val encoded = NetworkMediaHistoryCodec.encode(entries)
+        assertTrue(encoded.none { it == '\n' || it == '\r' })
+        assertEquals(entries, NetworkMediaHistoryCodec.decode(encoded))
+    }
+
+    @Test
+    fun codec_decode_bad_data_returns_empty_list() {
+        assertTrue(NetworkMediaHistoryCodec.decode(null).isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("   ").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v2|0").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|abc").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|-1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|2|https://example.com/a|t|v|0|1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|0|extra").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|http://example.com/a|t|v|0|1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|t|x|0|1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|t|v|2|1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|t|v|0|abc").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|t|v|0|-1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|bad\\q|v|0|1").isEmpty())
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|1|https://example.com/a|t|v|0|1\n").isEmpty())
+        val tooMany = (0..NetworkMediaHistoryCodec.MAX_ENTRIES).joinToString("|") {
+            "https://example.com/$it|t|v|0|1"
+        }
+        assertTrue(NetworkMediaHistoryCodec.decode("v1|${NetworkMediaHistoryCodec.MAX_ENTRIES + 1}|$tooMany").isEmpty())
+    }
+
+    @Test
+    fun codec_decode_rejects_data_over_max_encoded_length() {
+        val raw = "v1|1|https://example.com/a|t|v|0|1" + "x".repeat(NetworkMediaHistoryCodec.MAX_ENCODED_LENGTH)
+        assertTrue(raw.length > NetworkMediaHistoryCodec.MAX_ENCODED_LENGTH)
+        assertTrue(NetworkMediaHistoryCodec.decode(raw).isEmpty())
+    }
+
+    @Test
+    fun codec_encode_skips_invalid_urls_and_caps_entries() {
+        val invalid = entry("http://example.com/bad.mp4", title = "坏")
+        val many = (0 until NetworkMediaHistoryCodec.MAX_ENTRIES + 12).map {
+            entry("https://example.com/$it.mp4", title = "条$it", lastUsedAt = it.toLong())
+        }
+        val encoded = NetworkMediaHistoryCodec.encode(listOf(invalid) + many)
+        val decoded = NetworkMediaHistoryCodec.decode(encoded)
+        assertEquals(NetworkMediaHistoryCodec.MAX_ENTRIES, decoded.size)
+        assertTrue(decoded.none { it.url == invalid.url })
+        assertEquals(many.take(NetworkMediaHistoryCodec.MAX_ENTRIES).map { it.url }, decoded.map { it.url })
+    }
+
+    @Test
+    fun codec_encode_drops_trailing_entries_to_fit_max_encoded_length() {
+        val longTitle = "长".repeat(NetworkMediaHistoryPolicy.MAX_TITLE_LENGTH)
+        val longPath = "a".repeat(1900)
+        val entries = (0 until NetworkMediaHistoryCodec.MAX_ENTRIES).map {
+            entry("https://example.com/$longPath/$it.mp4", title = longTitle, lastUsedAt = it.toLong())
+        }
+        val encoded = NetworkMediaHistoryCodec.encode(entries)
+        assertTrue(encoded.length <= NetworkMediaHistoryCodec.MAX_ENCODED_LENGTH)
+        val decoded = NetworkMediaHistoryCodec.decode(encoded)
+        assertTrue(decoded.isNotEmpty())
+        assertTrue(decoded.size < entries.size)
+        assertEquals(entries.take(decoded.size).map { it.url }, decoded.map { it.url })
+    }
+
+    @Test
+    fun codec_clamps_title_and_keeps_entries_decodable() {
+        val longTitle = "标".repeat(NetworkMediaHistoryPolicy.MAX_TITLE_LENGTH + 30)
+        val encoded = NetworkMediaHistoryCodec.encode(
+            listOf(entry("https://example.com/a.mp4", title = longTitle)),
+        )
+        val decoded = NetworkMediaHistoryCodec.decode(encoded)
+        assertEquals(NetworkMediaHistoryPolicy.MAX_TITLE_LENGTH, decoded.single().title.length)
+    }
+}
