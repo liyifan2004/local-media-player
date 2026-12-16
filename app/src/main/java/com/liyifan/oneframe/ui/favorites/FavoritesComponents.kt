@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
-[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）
-[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary、HomeLibraryPolicy）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
+[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
+[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签把 HomeLibraryPolicy.favoriteLocationLabel 的「媒体库」回退映射为资源并保留目录路径；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HistoryPolicy
+import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -141,7 +142,7 @@ internal fun FavoritesGroupList(
         groups.forEach { group ->
             item(key = "header-${group.key}") {
                 SectionHeader(
-                    title = group.locationLabel,
+                    title = favoriteLocationText(group.locationLabel),
                     meta = stringResource(
                         R.string.favorites_group_item_count,
                         group.entries.size,
@@ -240,7 +241,7 @@ private fun FavoriteRow(
                 )
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = entry.locationLabel,
+                    text = favoriteLocationText(entry.locationLabel),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                     maxLines = 1,
@@ -271,6 +272,16 @@ private fun FavoriteRow(
         }
     }
 }
+
+private val FAVORITE_LOCATION_LIBRARY_RAW = HomeLibraryPolicy.favoriteLocationLabel("", "")
+
+@Composable
+private fun favoriteLocationText(rawLabel: String): String =
+    if (rawLabel == FAVORITE_LOCATION_LIBRARY_RAW) {
+        stringResource(R.string.favorites_location_library)
+    } else {
+        rawLabel
+    }
 
 @Composable
 internal fun favoritesFilterLabel(filter: FavoritesFilter): String = stringResource(

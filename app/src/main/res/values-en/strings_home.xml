@@ -33,6 +33,10 @@
     <string name="home_favorites">Favorites</string>
     <string name="home_favorites_count_format">%1$d items</string>
     <string name="home_play_action">Play</string>
+    <string name="home_favorite_location_library">Media Library</string>
+    <string name="home_favorite_type_video">Video</string>
+    <string name="home_favorite_type_audio">Audio</string>
+    <string name="home_favorite_meta_format">%1$s · %2$s</string>
     <string name="home_recent_watched_format">Watched %1$s</string>
     <string name="home_recent_finished">Finished</string>
     <string name="home_clear_recent_dialog_title">Clear Recently Played?</string>

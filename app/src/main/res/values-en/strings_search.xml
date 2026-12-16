@@ -41,6 +41,7 @@
     <string name="search_play_action">Play</string>
     <string name="search_result_meta_progress">%1$s · Watched %2$s / %3$s</string>
     <string name="search_result_meta_duration">%1$s · %2$s</string>
+    <string name="search_location_root">Root Folder</string>
     <string name="search_favorite_add">Add to Favorites</string>
     <string name="search_favorite_remove">Remove from Favorites</string>
     <string name="search_active_filter_wrapped">“%1$s”</string>

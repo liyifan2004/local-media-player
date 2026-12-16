@@ -48,6 +48,10 @@
     <string name="player_replay">Replay</string>
     <string name="player_playback_problem">Playback Problem</string>
     <string name="player_error_detail_format">Details: %1$s</string>
+    <string name="player_error_file_unavailable">Unable to access the media file. It may have been moved or deleted.</string>
+    <string name="player_error_unsupported_format">This device cannot decode this media format.</string>
+    <string name="player_error_read_failed">There was a problem reading the media. Please try again.</string>
+    <string name="player_error_unknown">Playback ran into a problem. Please try again.</string>
     <string name="player_retry_playback">Retry Playback</string>
     <string name="player_media_load_failed">Unable to Load Media</string>
     <string name="player_action_done">Done</string>

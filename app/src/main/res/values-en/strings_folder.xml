@@ -88,6 +88,11 @@
     <string name="folder_media_meta_duration">%1$s · %2$s</string>
     <string name="folder_media_type_video">Video</string>
     <string name="folder_media_type_audio">Audio</string>
+    <string name="folder_list_meta_added_format">Added %1$s</string>
+    <string name="folder_list_meta_added_unknown">Date added unknown</string>
+    <string name="folder_list_meta_size_format">Size %1$s</string>
+    <string name="folder_list_meta_unwatched">Unwatched</string>
+    <string name="folder_list_meta_progress_format">Watched %1$d%%</string>
     <string name="folder_search_placeholder">Search this folder</string>
     <string name="folder_search_clear">Clear Search</string>
     <string name="folder_search_recursive">Include Subfolders</string>

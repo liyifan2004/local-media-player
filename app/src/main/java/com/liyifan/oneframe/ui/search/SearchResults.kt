@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain.MediaType、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）
+[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；位置标签把 MediaSearchPolicy.buildLocationLabel 的「根目录」回退映射为字符串资源并保留路径部分；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.HighlightedText
@@ -49,6 +50,11 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+
+private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
+    folderName = "",
+    parentPath = "",
+)
 
 @Composable
 internal fun SearchResultList(
@@ -118,6 +124,11 @@ private fun SearchResultRow(
     val favoriteContentDescription = stringResource(
         if (item.isFavorite) R.string.search_favorite_remove else R.string.search_favorite_add,
     )
+    val locationText = if (result.locationLabel == ROOT_LOCATION_LABEL_RAW) {
+        stringResource(R.string.search_location_root)
+    } else {
+        result.locationLabel
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -168,7 +179,7 @@ private fun SearchResultRow(
             )
             Spacer(Modifier.height(Spacing.s4))
             HighlightedText(
-                text = result.locationLabel,
+                text = locationText,
                 query = query,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,

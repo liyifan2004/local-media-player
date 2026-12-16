@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string.player_resize_* 资源与 kotlinx.coroutines delay/isActive
 [OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理。
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError 或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -107,7 +107,7 @@ fun PlayerSystemBarsEffect(
     isVideo: Boolean,
     controlsVisible: Boolean,
     isEnded: Boolean,
-    playbackErrorMessage: String?,
+    hasPlaybackError: Boolean,
     speedSheetVisible: Boolean,
     volumeSheetVisible: Boolean,
     timerSheetVisible: Boolean,
@@ -121,7 +121,7 @@ fun PlayerSystemBarsEffect(
     DisposableEffect(
         controlsVisible,
         isEnded,
-        playbackErrorMessage,
+        hasPlaybackError,
         speedSheetVisible,
         volumeSheetVisible,
         timerSheetVisible,
@@ -144,7 +144,7 @@ fun PlayerSystemBarsEffect(
             val shouldHideSystemBars = isVideo &&
                 !controlsVisible &&
                 !isEnded &&
-                playbackErrorMessage == null &&
+                !hasPlaybackError &&
                 !speedSheetVisible &&
                 !volumeSheetVisible &&
                 !timerSheetVisible &&
@@ -191,7 +191,7 @@ fun AutoHideControlsEffect(
     timerSheetVisible: Boolean,
     longPressHolding: Boolean,
     isEnded: Boolean,
-    playbackErrorMessage: String?,
+    hasPlaybackError: Boolean,
     isDraggingSeek: Boolean,
     isVerticalAdjusting: Boolean,
     isVideo: Boolean,
@@ -214,7 +214,7 @@ fun AutoHideControlsEffect(
         brightnessSheetVisible,
         queueSheetVisible,
         isEnded,
-        playbackErrorMessage,
+        hasPlaybackError,
         isDraggingSeek,
         isVerticalAdjusting,
         isLocked,
@@ -232,7 +232,7 @@ fun AutoHideControlsEffect(
             !queueSheetVisible &&
             !isDraggingSeek &&
             !isVerticalAdjusting &&
-            playbackErrorMessage == null &&
+            !hasPlaybackError &&
             isVideo
         ) {
             delay(3_500L)

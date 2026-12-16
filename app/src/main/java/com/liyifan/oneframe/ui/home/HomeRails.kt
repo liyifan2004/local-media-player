@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.HomeLibraryPolicy
-[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）
-[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）
+[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
+[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
@@ -159,10 +160,21 @@ internal fun FavoriteCard(
     } else {
         0f
     }
-    val metaLabel = HomeLibraryPolicy.favoriteMetaLabel(
+    val locationLabel = homeFavoriteLocationLabel(
         folderName = folderName,
         parentPath = item.parentPath,
-        mediaType = item.mediaType,
+    )
+    val typeLabel = stringResource(
+        if (item.mediaType == MediaType.VIDEO) {
+            R.string.home_favorite_type_video
+        } else {
+            R.string.home_favorite_type_audio
+        },
+    )
+    val metaLabel = stringResource(
+        R.string.home_favorite_meta_format,
+        locationLabel,
+        typeLabel,
     )
     Column(
         modifier = Modifier
@@ -290,6 +302,17 @@ internal fun RecentCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun homeFavoriteLocationLabel(folderName: String, parentPath: String): String {
+    val folder = folderName.trim()
+    val path = parentPath.trim().trim('/', '\\')
+    return if (folder.isEmpty() && path.isEmpty()) {
+        stringResource(R.string.home_favorite_location_library)
+    } else {
+        HomeLibraryPolicy.favoriteLocationLabel(folderName, parentPath)
     }
 }
 

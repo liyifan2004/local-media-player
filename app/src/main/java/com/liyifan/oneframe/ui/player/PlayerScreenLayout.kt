@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui.res.stringResource、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）、R.string.player_timer_end_of_current_short；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui.res.stringResource、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）、R.string.player_timer_end_of_current_short 与 R.string.player_error_* 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes
 [OUTPUT]: 导出 PlayerScreenLayout 可组合函数
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、三个播放手势开关与 hapticsEnabled 触觉开关；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数）向 subtitleView 写入 CaptionStyleCompat 样式与字号、渲染 30% 遮罩，叠放手势宿主（透传手势开关与触觉开关）、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口并透传触觉开关给进度条）、HUD、播完弹层与错误遮罩（错误遮罩传入重试、存在下一项时的播放下一个、返回媒体库与原始错误详情），防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调；定时「播完停止」标签取自字符串资源。
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、三个播放手势开关与 hapticsEnabled 触觉开关；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数）向 subtitleView 写入 CaptionStyleCompat 样式与字号、渲染 30% 遮罩，叠放手势宿主（透传手势开关与触觉开关）、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口并透传触觉开关给进度条）、HUD、播完弹层与错误遮罩（错误遮罩按错误类别映射字符串资源主文案，并传入重试、存在下一项时的播放下一个、返回媒体库与原始错误详情），防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调；定时「播完停止」标签取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -87,7 +87,7 @@ internal fun PlayerScreenLayout(
     )
     val controlsShown = !ui.isControlsLocked &&
         !ui.isEnded &&
-        ui.playbackErrorMessage == null &&
+        ui.playbackErrorCategory == null &&
         !isInPip
     val videoControlsVisible = controlsShown && ui.controlsVisible
     val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
@@ -250,7 +250,7 @@ internal fun PlayerScreenLayout(
             )
         }
 
-        if (ui.isBuffering && !ui.isEnded && !ui.controlsVisible && ui.playbackErrorMessage == null) {
+        if (ui.isBuffering && !ui.isEnded && !ui.controlsVisible && ui.playbackErrorCategory == null) {
             CircularProgressIndicator(
                 color = if (isVideo) Color.White else appColors.textPrimary,
                 modifier = Modifier
@@ -276,7 +276,7 @@ internal fun PlayerScreenLayout(
             hasActiveTimer = sleepTimerState.isActive,
             isVideo = isVideo,
             controlsVisible = ui.controlsVisible,
-            playbackErrorMessage = ui.playbackErrorMessage,
+            hasPlaybackError = ui.playbackErrorCategory != null,
             incognitoActive = incognitoActive,
             isInPip = isInPip,
             actions = actions,
@@ -324,7 +324,7 @@ internal fun PlayerScreenLayout(
         )
 
         AnimatedVisibility(
-            visible = !ui.isControlsLocked && ui.isEnded && ui.playbackErrorMessage == null,
+            visible = !ui.isControlsLocked && ui.isEnded && ui.playbackErrorCategory == null,
             enter = fadeIn(tween(220)),
             exit = fadeOut(tween(160)),
         ) {
@@ -338,9 +338,9 @@ internal fun PlayerScreenLayout(
         }
 
         if (!ui.isControlsLocked) {
-            ui.playbackErrorMessage?.let { message ->
+            ui.playbackErrorCategory?.let { category ->
                 ErrorOverlay(
-                    message = message,
+                    message = stringResource(playbackErrorMessageRes(category)),
                     onBack = actions.onBack,
                     onRetry = actions.retryCurrent,
                     onNext = if (state.hasNext) actions.goNext else null,

@@ -41,6 +41,7 @@
     <string name="search_play_action">播放</string>
     <string name="search_result_meta_progress">%1$s · 已看到 %2$s / %3$s</string>
     <string name="search_result_meta_duration">%1$s · %2$s</string>
+    <string name="search_location_root">根目录</string>
     <string name="search_favorite_add">收藏</string>
     <string name="search_favorite_remove">取消收藏</string>
     <string name="search_active_filter_wrapped">「%1$s」</string>

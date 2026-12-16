@@ -48,6 +48,10 @@
     <string name="player_replay">重新播放</string>
     <string name="player_playback_problem">播放遇到问题</string>
     <string name="player_error_detail_format">详情：%1$s</string>
+    <string name="player_error_file_unavailable">无法访问媒体文件，可能已被移动或删除</string>
+    <string name="player_error_unsupported_format">当前设备无法解码此媒体格式</string>
+    <string name="player_error_read_failed">读取媒体时出现问题，请重试</string>
+    <string name="player_error_unknown">播放遇到问题，请重试</string>
     <string name="player_retry_playback">重试播放</string>
     <string name="player_media_load_failed">无法加载媒体</string>
     <string name="player_action_done">完成</string>
