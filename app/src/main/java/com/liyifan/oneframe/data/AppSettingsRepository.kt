@@ -207,10 +207,10 @@ class AppSettingsRepository(context: Context) {
             null
         }
         return AppSettings(
-            themeId = SettingsCodec.parseThemeId(preferences.getString(KEY_THEME, null)),
+            themeId = SettingsCodec.parseThemeId(preferences.getString(SettingsCodec.KEY_THEME, null)),
             followSystemTheme = SettingsCodec.parseFollowSystemTheme(
-                if (preferences.contains(KEY_FOLLOW_SYSTEM_THEME)) {
-                    preferences.getBoolean(KEY_FOLLOW_SYSTEM_THEME, false)
+                if (preferences.contains(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME)) {
+                    preferences.getBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, false)
                 } else {
                     null
                 },
@@ -351,8 +351,8 @@ class AppSettingsRepository(context: Context) {
     private fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value)
         preferences.edit()
-            .putString(KEY_THEME, next.themeId.storageKey)
-            .putBoolean(KEY_FOLLOW_SYSTEM_THEME, next.followSystemTheme)
+            .putString(SettingsCodec.KEY_THEME, next.themeId.storageKey)
+            .putBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, next.followSystemTheme)
             .putString(
                 KEY_SPEED_SCOPE,
                 when (next.speedScope) {
@@ -418,8 +418,6 @@ class AppSettingsRepository(context: Context) {
     }
 
     private companion object {
-        const val KEY_THEME = "theme_id"
-        const val KEY_FOLLOW_SYSTEM_THEME = "follow_system_theme"
         const val KEY_SPEED_SCOPE = "speed_scope"
         const val KEY_REMEMBERED_SPEED = "remembered_speed"
         const val KEY_DOUBLE_TAP_STEP = "double_tap_step_ms"

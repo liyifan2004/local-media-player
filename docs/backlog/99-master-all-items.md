@@ -633,7 +633,7 @@
 - **VIS-A26** 以 OKLCH 重新派生全部色阶，消除手工色偏并保证色相感知均匀（状态 ⬜；优先级 P3；ID §7 感知均匀性；IMP colorize；DSYS）
 - **VIS-A27** 主题「收藏/最近使用」机制（仅当主题数量继续增长时）（状态 ⬜；优先级 P3；NUDGE 11 效率）
 - **VIS-A28** 亮暗切换支持按时间/日落自动切换（本地，无网络依赖）（状态 ⬜；优先级 P3；主题体系候选）
-- **VIS-A29** 启动窗口底色跟随上次主题（当前 themes.xml 固定 `#FAFAFA`）（状态 ⬜；优先级 P1；res/values/colors.xml、themes.xml；DS §2.2）
+- **VIS-A29** 启动窗口底色跟随上次主题（当前 themes.xml 固定 `#FAFAFA`）（状态 ✅；v0.5.44；StartupThemePolicy + 八套启动样式；优先级 P1；res/values/colors.xml、themes.xml；DS §2.2）
 - **VIS-A30** `themes.xml` 补齐 `windowLightNavigationBar` 与主题明暗同步（状态 ⬜；优先级 P1；代码只有 windowLightStatusBar，DS §2.2 已声明导航栏；文档漂移）
 - **VIS-A31** 播放器内强制白色系统栏图标、退出恢复主题明暗的回归测试（状态 🔧；优先级 P2；PlayerScreenEffects.kt；DS §6.5）
 - **VIS-A32** 媒体遮罩上的 accent 元素（进度、定时激活）对比度检查与必要提亮（状态 ⬜；优先级 P1；PlayerControls.kt；DS §2.2）

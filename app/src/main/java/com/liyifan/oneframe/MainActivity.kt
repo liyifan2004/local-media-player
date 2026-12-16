@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.lifecycle.lifecycleScope、androidx.core.view.WindowCompat、android.content.Intent、android.net.Uri、android.os.Build、android.widget.Toast、android.app.PictureInPictureParams、android.util.Rational、kotlinx.coroutines（CancellationException、Dispatchers、flow.MutableStateFlow、flow.first、launch、withContext）、同包的 AppContainer、domain.AutoPipPolicy、domain.ExternalFilePolicy、domain.DeepLinkPolicy、domain.DynamicShortcutEntry、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色，读取 settings.fontScale 经 OneFrameTheme 即时全局缩放字体（不重启 Activity）；启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；ACTION_VIEW 且 scheme 为 oneframe（忽略大小写）时把原始 URI 写入 pendingDeepLink 并重置 Intent，交给 AppNavHost 解析播放器/目录深链；其余 ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE 携带的 URI（兼容 Parcelable 类型读取与 ClipData 回退），用 ExternalFilePolicy.supportedIncomingUris 按原顺序筛选全部受支持 URI 并截断至队列上限，写入 pendingExternalMedia 交给 AppNavHost 查询 displayName/MIME 并进入播放器，无有效 URI 时 Toast external_media_unsupported 并清空 Intent 避免重播；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层；重写 onUserLeaveHint，当设置开启 autoPipEnabled、视频播放页活跃、正在播放且未在 PiP/未结束时按 PipModeState 最近视频宽高比自动进入画中画（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面继续观看小组件；onResume 另经 lifecycleScope 在 IO 读取 repository.observeHistory().first() 映射为 DynamicShortcutEntry 交给 DynamicShortcutUpdater.update 刷新最多 3 个「继续观看」动态快捷方式（读取失败或取消时不写空列表，避免误清）。
+[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色，读取 settings.fontScale 经 OneFrameTheme 即时全局缩放字体（不重启 Activity）；在 super.onCreate 前直接读取 app_settings 经 StartupThemePolicy 解析上次主题并 setTheme 对应启动窗口样式（八套背景色与状态栏图标明暗），启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；ACTION_VIEW 且 scheme 为 oneframe（忽略大小写）时把原始 URI 写入 pendingDeepLink 并重置 Intent，交给 AppNavHost 解析播放器/目录深链；其余 ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE 携带的 URI（兼容 Parcelable 类型读取与 ClipData 回退），用 ExternalFilePolicy.supportedIncomingUris 按原顺序筛选全部受支持 URI 并截断至队列上限，写入 pendingExternalMedia 交给 AppNavHost 查询 displayName/MIME 并进入播放器，无有效 URI 时 Toast external_media_unsupported 并清空 Intent 避免重播；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层；重写 onUserLeaveHint，当设置开启 autoPipEnabled、视频播放页活跃、正在播放且未在 PiP/未结束时按 PipModeState 最近视频宽高比自动进入画中画（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面继续观看小组件；onResume 另经 lifecycleScope 在 IO 读取 repository.observeHistory().first() 映射为 DynamicShortcutEntry 交给 DynamicShortcutUpdater.update 刷新最多 3 个「继续观看」动态快捷方式（读取失败或取消时不写空列表，避免误清）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,9 @@ import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.ExternalFilePolicy
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.SettingsCodec
+import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
@@ -245,7 +248,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** 在 super.onCreate 前读取上次主题并应用对应启动窗口样式，避免冷启动首帧先闪默认浅色。 */
+    private fun applyStartupTheme() {
+        val prefs = runCatching {
+            getSharedPreferences(SettingsCodec.PREFERENCES_NAME, MODE_PRIVATE)
+        }.getOrNull()
+        val storedKey = prefs?.let {
+            runCatching { it.getString(SettingsCodec.KEY_THEME, null) }.getOrNull()
+        }
+        val followSystem = prefs?.let {
+            runCatching {
+                it.getBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, false)
+            }.getOrDefault(false)
+        } ?: false
+        val systemDark = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val resolved = StartupThemePolicy.resolve(storedKey, followSystem, systemDark)
+        setTheme(resolved.startupThemeStyle())
+    }
+
+    private fun AppThemeId.startupThemeStyle(): Int = when (this) {
+        AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_ZincLight
+        AppThemeId.ZINC_DARK -> R.style.Theme_OneFrame_ZincDark
+        AppThemeId.PAPER_CINNABAR -> R.style.Theme_OneFrame_PaperCinnabar
+        AppThemeId.INK_GILT -> R.style.Theme_OneFrame_InkGilt
+        AppThemeId.PINE_PERSIMMON -> R.style.Theme_OneFrame_PinePersimmon
+        AppThemeId.MOON_BAMBOO -> R.style.Theme_OneFrame_MoonBamboo
+        AppThemeId.ROSE_PLUM -> R.style.Theme_OneFrame_RosePlum
+        AppThemeId.NIGHT_BERRY -> R.style.Theme_OneFrame_NightBerry
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyStartupTheme()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingShortcut.value = AppShortcut.fromAction(intent?.action)

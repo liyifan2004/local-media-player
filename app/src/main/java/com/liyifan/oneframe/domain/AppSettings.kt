@@ -158,6 +158,8 @@ object SettingsCodec {
     const val DEFAULT_GESTURE_LONG_PRESS_SPEED_ENABLED: Boolean = true
     const val DEFAULT_HAPTICS_ENABLED: Boolean = true
     const val PREFERENCES_NAME: String = "app_settings"
+    const val KEY_THEME: String = "theme_id"
+    const val KEY_FOLLOW_SYSTEM_THEME: String = "follow_system_theme"
     const val KEY_GESTURE_HORIZONTAL_SEEK_ENABLED: String = "gesture_horizontal_seek_enabled"
     const val KEY_GESTURE_DOUBLE_TAP_SEEK_ENABLED: String = "gesture_double_tap_seek_enabled"
     const val KEY_GESTURE_LONG_PRESS_SPEED_ENABLED: String = "gesture_long_press_speed_enabled"

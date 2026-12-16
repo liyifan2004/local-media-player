@@ -6,4 +6,44 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <style name="Theme.OneFrame.ZincLight" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_zinc_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.OneFrame.ZincDark" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_zinc_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.OneFrame.PaperCinnabar" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_paper_cinnabar</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.OneFrame.InkGilt" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_ink_gilt</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.OneFrame.PinePersimmon" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_pine_persimmon</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.OneFrame.MoonBamboo" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_moon_bamboo</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.OneFrame.RosePlum" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_rose_plum</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.OneFrame.NightBerry" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_night_berry</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.44 已发布：冷启动窗口底色跟随上次主题（StartupThemePolicy 纯规则 3 测试，MainActivity 在 super.onCreate 前读取 app_settings 并 setTheme 八套启动样式含对应状态栏图标明暗；主题存储键迁入 SettingsCodec.KEY_THEME/KEY_FOLLOW_SYSTEM_THEME）；releases/latest 重定向指向 v0.5.44。
 - v0.5.43 已发布：新增 `ui/theme/Motion.kt` 动效 Token（MotionDuration 六档时长 + MotionEasing.Emphasized），全部页面转场/浮层/缩略图/选中变色统一引用；`DesignSystemGateTest` 源码门禁禁止 `ui/theme` 外硬编码颜色字面量与数字 tween/CubicBezierEasing；`PaletteContrastTest` 新增 accent/warning/error 对全部表面层 ≥3:1 非文本对比度断言；`MediaOverlayTokens.PlayIconInk` 收敛播放主键固定色；releases/latest 重定向指向 v0.5.43。
 - v0.5.42 已发布：录屏 API29+ MediaStore 分段保存后自动加入媒体库「录屏」文件夹（RecordingLibraryImportPolicy 纯规则 13 测试、RecordingLibraryImporter 进程级静默导入、sourcePath Movies/OneFrame、重复 URI 自动去重；ScreenRecordingNotifications 拆分保持 Service ≤600 行）；releases/latest 重定向指向 v0.5.42。
 - v0.5.41 已发布：接入 Media3 HLS（media3-exoplayer-hls）与 DASH（media3-exoplayer-dash）扩展，网络媒体直链与外部流支持 .m3u8/.mpd 自适应流播放；清理 QueueSheet Undo 图标弃用警告；releases/latest 重定向指向 v0.5.41。
@@ -150,4 +151,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=99 / versionName=0.5.43`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=100 / versionName=0.5.44`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
