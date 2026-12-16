@@ -1,0 +1,129 @@
+/*
+[INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与前缀净化、偶数尺寸缩放、MediaStore 判定、MIME/目录/编码/通知常量、错误到结果映射）
+[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名、计算安全偶数分辨率与映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.recording
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+enum class ScreenRecordingError {
+    PERMISSION_DENIED,
+    PROJECTION_UNAVAILABLE,
+    RECORDER_CONFIGURATION_FAILED,
+    STORAGE_UNAVAILABLE,
+    RECORDING_FAILED,
+}
+
+enum class ScreenRecordingOutcome {
+    STARTED,
+    SAVED,
+    SAVED_APP_STORAGE,
+    FAILED,
+    PERMISSION_DENIED,
+}
+
+fun ScreenRecordingError.toOutcome(): ScreenRecordingOutcome = when (this) {
+    ScreenRecordingError.PERMISSION_DENIED -> ScreenRecordingOutcome.PERMISSION_DENIED
+    else -> ScreenRecordingOutcome.FAILED
+}
+
+data class RecordingDimensions(val width: Int, val height: Int) {
+    val isValid: Boolean
+        get() = width > 0 && height > 0
+}
+
+object ScreenRecordingPolicy {
+    const val FILE_NAME_PREFIX: String = "OneFrame"
+    const val FILE_EXTENSION: String = "mp4"
+    const val MIME_TYPE: String = "video/mp4"
+    const val DIRECTORY_NAME: String = "OneFrame"
+    const val RELATIVE_PATH: String = "Movies/OneFrame"
+    const val TIMESTAMP_PATTERN: String = "yyyyMMdd_HHmmss"
+    const val MAX_PREFIX_CODE_POINTS: Int = 60
+    const val MAX_EDGE_PX: Int = 1920
+    const val MIN_EDGE_PX: Int = 2
+    const val VIDEO_BITRATE_BPS: Int = 6_000_000
+    const val VIDEO_FRAME_RATE: Int = 30
+    const val VIDEO_IFRAME_INTERVAL_SECONDS: Int = 1
+    const val MEDIASTORE_MIN_SDK: Int = 29
+    const val NOTIFICATION_CHANNEL_ID: String = "screen_recording"
+    const val NOTIFICATION_ID: Int = 2002
+
+    private val ILLEGAL_CHARACTERS: Set<Char> = setOf('/', '\\', ':', '*', '?', '"', '<', '>', '|')
+    private val WHITESPACE_PATTERN = Regex("\\s+")
+
+    fun sanitizePrefix(prefix: String): String {
+        val builder = StringBuilder(prefix.length)
+        for (character in prefix) {
+            val isControl = character.code < 0x20 || character.code == 0x7F
+            if (character in ILLEGAL_CHARACTERS) continue
+            if (isControl) {
+                builder.append(' ')
+                continue
+            }
+            builder.append(character)
+        }
+        val normalized = builder.toString()
+            .replace(WHITESPACE_PATTERN, " ")
+            .trim { it.isWhitespace() || it == '.' }
+        if (normalized.isEmpty()) return FILE_NAME_PREFIX
+        return truncateCodePoints(normalized, MAX_PREFIX_CODE_POINTS)
+            .trimEnd { it.isWhitespace() || it == '.' }
+            .ifEmpty { FILE_NAME_PREFIX }
+    }
+
+    fun buildFileName(
+        timestampMs: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        locale: Locale = Locale.US,
+        prefix: String = FILE_NAME_PREFIX,
+    ): String {
+        val formatter = SimpleDateFormat(TIMESTAMP_PATTERN, locale).apply {
+            this.timeZone = timeZone
+        }
+        val timestamp = formatter.format(Date(timestampMs))
+        return "${sanitizePrefix(prefix)}_$timestamp.$FILE_EXTENSION"
+    }
+
+    fun scaleEven(
+        width: Int,
+        height: Int,
+        maxEdge: Int = MAX_EDGE_PX,
+    ): RecordingDimensions? {
+        if (width <= 0 || height <= 0 || maxEdge < MIN_EDGE_PX) return null
+        val scaledWidth: Int
+        val scaledHeight: Int
+        if (maxOf(width, height) > maxEdge) {
+            if (width >= height) {
+                scaledWidth = maxEdge
+                scaledHeight = ((height.toLong() * maxEdge) / width).toInt().coerceAtLeast(1)
+            } else {
+                scaledWidth = ((width.toLong() * maxEdge) / height).toInt().coerceAtLeast(1)
+                scaledHeight = maxEdge
+            }
+        } else {
+            scaledWidth = width
+            scaledHeight = height
+        }
+        return RecordingDimensions(
+            width = scaledWidth.toEvenAtLeastTwo(),
+            height = scaledHeight.toEvenAtLeastTwo(),
+        )
+    }
+
+    fun usesMediaStore(sdkInt: Int): Boolean = sdkInt >= MEDIASTORE_MIN_SDK
+
+    private fun Int.toEvenAtLeastTwo(): Int = (this and 1.inv()).coerceAtLeast(MIN_EDGE_PX)
+
+    private fun truncateCodePoints(text: String, maxCodePoints: Int): String {
+        if (text.codePointCount(0, text.length) <= maxCodePoints) return text
+        val endIndex = text.offsetByCodePoints(0, maxCodePoints)
+        return text.substring(0, endIndex)
+    }
+}

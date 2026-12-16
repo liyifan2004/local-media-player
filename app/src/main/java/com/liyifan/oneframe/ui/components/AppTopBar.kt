@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、IconButton、Icon、MaterialTheme、Icons.AutoMirrored.Rounded.ArrowBack、ui.res.stringResource 与 R.string.components_back；依赖 ui.theme.appColors
+[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、IconButton、Icon、MaterialTheme、Icons.AutoMirrored.Rounded.ArrowBack、foundation（indication、interaction.MutableInteractionSource）、runtime（Composable、remember）、ui.unit.dp、ui.res.stringResource 与 R.string.components_back；依赖 ui.theme（appColors、rememberAppFocusIndication）
 [OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；返回按钮默认内容描述取字符串资源）
-[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，保证标题字号、返回热区、操作区排布与底部分隔线一致。
+[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，保证标题字号、返回热区、操作区排布与底部分隔线一致；返回 IconButton 保留 Material3 ripple，并通过共享 MutableInteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 圆形焦点描边（圆角 24dp）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
@@ -20,11 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,7 +66,16 @@ fun AppTopBar(
             },
             navigationIcon = {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val focusIndication = rememberAppFocusIndication(
+                        cornerRadius = 24.dp,
+                        drawPressOverlay = false,
+                    )
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = interactionSource,
+                        modifier = Modifier.indication(interactionSource, focusIndication),
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = backDescription,

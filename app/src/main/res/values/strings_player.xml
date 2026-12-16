@@ -221,4 +221,17 @@
     <string name="player_channel_surround_5_1">5.1 环绕</string>
     <string name="player_channel_surround_7_1">7.1 环绕</string>
     <string name="player_external_subtitle_fallback">外挂字幕</string>
+    <string name="player_record_screen">录制屏幕</string>
+    <string name="player_stop_record_screen">停止录制</string>
+    <string name="player_record_screen_state_idle">未在录制屏幕</string>
+    <string name="player_record_screen_state_recording">正在录制屏幕</string>
+    <string name="player_record_screen_started">已开始录制屏幕</string>
+    <string name="player_record_screen_saved">录屏已保存</string>
+    <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属目录</string>
+    <string name="player_record_screen_failed">录屏失败</string>
+    <string name="player_record_screen_permission_denied">需要屏幕录制权限</string>
+    <string name="player_recording_channel_name">屏幕录制</string>
+    <string name="player_recording_notification_title">正在录制屏幕</string>
+    <string name="player_recording_notification_text">点击通知返回应用，或点「停止录制」结束</string>
+    <string name="player_recording_notification_stop">停止录制</string>
 </resources>

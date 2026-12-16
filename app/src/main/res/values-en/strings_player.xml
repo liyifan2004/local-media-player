@@ -221,4 +221,17 @@
     <string name="player_channel_surround_5_1">5.1 Surround</string>
     <string name="player_channel_surround_7_1">7.1 Surround</string>
     <string name="player_external_subtitle_fallback">External Subtitle</string>
+    <string name="player_record_screen">Record Screen</string>
+    <string name="player_stop_record_screen">Stop Recording</string>
+    <string name="player_record_screen_state_idle">Not recording screen</string>
+    <string name="player_record_screen_state_recording">Recording screen</string>
+    <string name="player_record_screen_started">Screen recording started</string>
+    <string name="player_record_screen_saved">Screen recording saved</string>
+    <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage</string>
+    <string name="player_record_screen_failed">Screen recording failed</string>
+    <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
+    <string name="player_recording_channel_name">Screen Recording</string>
+    <string name="player_recording_notification_title">Recording screen</string>
+    <string name="player_recording_notification_text">Tap the notification to return, or tap Stop Recording to finish</string>
+    <string name="player_recording_notification_stop">Stop Recording</string>
 </resources>

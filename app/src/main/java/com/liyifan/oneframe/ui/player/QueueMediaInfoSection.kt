@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
-[OUTPUT]: 导出 internal 可组合 MediaInfoSection 与文件内私有 MediaInfoRow、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（视频时「保存当前画面」、始终「分享播放时间点」「分享文件」「用其他应用打开」48dp 按钮，含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
+[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
+[OUTPUT]: 导出 internal 可组合 MediaInfoSection 与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction
+[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（始终显示「录制屏幕/停止录制」48dp 按钮，录制中改用错误色与停止图标；视频时「保存当前画面」；始终「分享播放时间点」「分享文件」「用其他应用打开」，均含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,6 +58,8 @@ internal fun MediaInfoSection(
     positionMs: Long,
     durationMs: Long,
     techInfo: PlayerTechInfoState = PlayerTechInfoState(),
+    isRecording: Boolean = false,
+    onToggleScreenRecording: (() -> Unit)? = null,
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
@@ -83,6 +87,12 @@ internal fun MediaInfoSection(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
+                if (onToggleScreenRecording != null) {
+                    ScreenRecordingAction(
+                        isRecording = isRecording,
+                        onClick = onToggleScreenRecording,
+                    )
+                }
                 if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
                     CaptureFrameAction(
                         isCapturing = isCapturing,
@@ -166,6 +176,53 @@ internal fun MediaInfoSection(
                     ?: unknownLabel,
             )
         }
+    }
+}
+
+@Composable
+private fun ScreenRecordingAction(
+    isRecording: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(
+        if (isRecording) R.string.player_stop_record_screen else R.string.player_record_screen,
+    )
+    val stateText = stringResource(
+        if (isRecording) {
+            R.string.player_record_screen_state_recording
+        } else {
+            R.string.player_record_screen_state_idle
+        },
+    )
+    val tint = if (isRecording) appColors.error else appColors.accent
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = label,
+                onClick = onClick,
+            )
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = stateText
+            }
+            .padding(horizontal = Spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (isRecording) Icons.Rounded.StopCircle else Icons.Rounded.Videocam,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = tint,
+        )
     }
 }
 

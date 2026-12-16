@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerState、SpeedScopePolicy）与 R.string.player_speed_scope_* 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerScreenActions 与 PlayerSheetsHost
-[OUTPUT]: 导出 PlayerSheetsBinding 可组合函数（含 shuffleEnabled/onShuffleToggle 参数）
-[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；把集中状态与 PlayerScreenActions 回调映射到 PlayerSheetsHost 的倍速、音量/均衡器（含 5 段自定义增益与调整回调）、定时停止（预设选择与自定义分钟）、音轨与字幕（含外挂字幕标签、选择文件与移除）、亮度、播放队列（含 A-B 循环设置、随机播放状态 shuffleEnabled 与切换回调 onShuffleToggle、技术信息状态 trackUiState.techInfo、截图保存参数 isCapturing/onCaptureFrame、分享播放时间点回调 onSharePlaybackPosition、分享媒体文件回调 onShareMediaFile 与用其他应用打开回调 onOpenMediaExternally）六个弹层参数，倍速作用域标签取自字符串资源，不改回调时机。
+[OUTPUT]: 导出 PlayerSheetsBinding 可组合函数（含 shuffleEnabled/onShuffleToggle、isRecording/onToggleScreenRecording 参数）
+[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；把集中状态与 PlayerScreenActions 回调映射到 PlayerSheetsHost 的倍速、音量/均衡器（含 5 段自定义增益与调整回调）、定时停止（预设选择与自定义分钟）、音轨与字幕（含外挂字幕标签、选择文件与移除）、亮度、播放队列（含 A-B 循环设置、随机播放状态 shuffleEnabled 与切换回调 onShuffleToggle、录屏状态 isRecording 与切换回调 onToggleScreenRecording、技术信息状态 trackUiState.techInfo、截图保存参数 isCapturing/onCaptureFrame、分享播放时间点回调 onSharePlaybackPosition、分享媒体文件回调 onShareMediaFile 与用其他应用打开回调 onOpenMediaExternally）六个弹层参数，倍速作用域标签取自字符串资源，不改回调时机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,8 @@ internal fun PlayerSheetsBinding(
     actions: PlayerScreenActions,
     shuffleEnabled: Boolean = false,
     onShuffleToggle: () -> Unit = {},
+    isRecording: Boolean = false,
+    onToggleScreenRecording: (() -> Unit)? = null,
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
@@ -102,6 +104,8 @@ internal fun PlayerSheetsBinding(
         onSetAbB = actions.setAbPointB,
         onClearAb = actions.clearAbRepeat,
         queueTechInfo = trackUiState.techInfo,
+        isRecording = isRecording,
+        onToggleScreenRecording = onToggleScreenRecording,
         isCapturing = isCapturing,
         onCaptureFrame = onCaptureFrame,
         onSharePlaybackPosition = onSharePlaybackPosition,
