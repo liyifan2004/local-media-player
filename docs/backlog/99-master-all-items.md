@@ -610,8 +610,8 @@
 - **VIS-A3** 系统栏图标随 `palette.isLight` 切换明暗（状态 ✅；优先级 —；MainActivity.kt；DS §2.2）
 - **VIS-A4** 浅色主题 1dp `borderSubtle` 发丝描边、深色保留描边（状态 ✅；优先级 —；COLOR；DS §2.2）
 - **VIS-A5** 主题切换即时生效并持久化到 SharedPreferences（状态 ✅；优先级 —；SettingsCodecTest）
-- **VIS-A6** **跟随系统明暗**：新增 `SYSTEM` 模式，按系统 uiMode 解析为浅/深主题（状态 ⬜；优先级 P1；DS omitted；feature-ledger 待办）
-- **VIS-A7** 为 8 套主题建立「明暗配对」映射（如锌白↔锌夜、宣纸↔墨夜），跟随系统时成对切换（状态 ⬜；优先级 P1；主题体系；A6 的前置）
+- **VIS-A6** **跟随系统明暗**：新增 `SYSTEM` 模式，按系统 uiMode 解析为浅/深主题（状态 ✅；优先级 P1；DS omitted；feature-ledger 待办）
+- **VIS-A7** 为 8 套主题建立「明暗配对」映射（如锌白↔锌夜、宣纸↔墨夜），跟随系统时成对切换（状态 ✅；优先级 P1；主题体系；A6 的前置）
 - **VIS-A8** 评估 8 套主题是否收敛为 4–6 套，降低选择过载（状态 🔀；优先级 P2；NUDGE 11 效率；feature-ledger“保留方案收敛”）
 - **VIS-A9** 设置页主题网格按「浅色 / 深色」分段或分组，避免 2×4 平铺扫读成本（状态 ✅；v0.5.45；优先级 P1；NUDGE 2 网格、5 比例；SettingsScreen.kt chunked(2)）
 - **VIS-A10** 主题卡迷你预览升级为「真实组件缩略」（Hero 卡+主按钮+文字），替代抽象色块（状态 🔧；优先级 P2；SettingsScreen.kt ThemeMiniPreview；NUDGE 13 视觉）
@@ -641,14 +641,14 @@
 - **VIS-B2** 品牌命名统一：中文「一格」、英文「OneFrame」、包名 `com.liyifan.oneframe`（状态 ✅；优先级 —；CLAUDE.md；memory 品牌定名）
 - **VIS-B3** 从 01–07 选定唯一启动图标方案（小尺寸优先 01/06/02，05/07 需配字标）（状态 🔀；优先级 P0；ICON 结语；DS omitted）
 - **VIS-B4** 选定图标配色（墨白/朱砂/松烟/鎏金）与 Android 外形（圆角方/圆/超椭圆）（状态 🔀；优先级 P0；ICON 结语）
-- **VIS-B5** 生成自适应图标三层：前景 108dp、背景色、单色主题层（API 33+）（状态 ⬜；优先级 P0；ICON launcher 段；DS §8；PRORULE 品牌资产）
-- **VIS-B6** 校验 108dp 自适应图标安全区（66dp 直径内核心图形不被裁切）（状态 ⬜；优先级 P0；IMP android.md；PRORULE）
-- **VIS-B7** 替换旧占位 `res/drawable/ic_launcher.xml`（现含蓝色 `#FF4CC9F0`，违反无蓝规则）（状态 ⬜；优先级 P0；drawable/ic_launcher.xml；DS §1.1）
-- **VIS-B8** 新建通知小图标 `ic_stat_oneframe`（24dp 单色 alpha 剪影）（状态 ⬜；优先级 P0；PRORULE vector/contrast；Android 通知规范）
-- **VIS-B9** PlaybackService 的 `setSmallIcon` 改用专用通知图标（当前用 `ic_launcher`）（状态 ⬜；优先级 P0；PlaybackService.kt L188）
+- **VIS-B5** 生成自适应图标三层：前景 108dp、背景色、单色主题层（API 33+）（状态 ✅；优先级 P0；ICON launcher 段；DS §8；PRORULE 品牌资产）
+- **VIS-B6** 校验 108dp 自适应图标安全区（66dp 直径内核心图形不被裁切）（状态 ✅；优先级 P0；IMP android.md；PRORULE）
+- **VIS-B7** 替换旧占位 `res/drawable/ic_launcher.xml`（现含蓝色 `#FF4CC9F0`，违反无蓝规则）（状态 ✅；优先级 P0；drawable/ic_launcher.xml；DS §1.1）
+- **VIS-B8** 新建通知小图标 `ic_stat_oneframe`（24dp 单色 alpha 剪影）（状态 ✅；优先级 P0；PRORULE vector/contrast；Android 通知规范）
+- **VIS-B9** PlaybackService 的 `setSmallIcon` 改用专用通知图标（当前用 `ic_launcher`）（状态 ✅；优先级 P0；PlaybackService.kt L188）
 - **VIS-B10** 接入 AndroidX SplashScreen（`androidx.core:core-splashscreen`）配置启动页图标与底色（状态 ⬜；优先级 P1；DS omitted；IMP android.md）
 - **VIS-B11** 兼容 Android 12+ 系统 Splash 与 API 26–31 的 `themes.xml` 启动主题一致（状态 ⬜；优先级 P1；A29；minSdk 26）
-- **VIS-B12** 应用内品牌标记：关于页/设置页顶部加入选定图标或字标（状态 ⬜；优先级 P1；PROP“品牌”段；EMPTY 空态）
+- **VIS-B12** 应用内品牌标记：关于页/设置页顶部加入选定图标或字标（状态 ✅；优先级 P1；PROP“品牌”段；EMPTY 空态）
 - **VIS-B13** 空态组件 `EmptyState` 接入品牌图形或品牌色容器（现为 surfaceElevated + accent 图标）（状态 🔧；优先级 P2；EmptyState.kt；PROP“品牌”段）
 - **VIS-B14** 首页/顶栏是否需要紧凑品牌字标（不挤占页面标题）（状态 🔀；优先级 P2；AppTopBar.kt；NUDGE 12 克制）
 - **VIS-B15** 制定中文字标「一格」与英文字标「OneFrame」字重、字距、最小尺寸与安全间距（状态 ⬜；优先级 P2；品牌资产；LOGO SKILL）
