@@ -14,5 +14,5 @@ members:
   PlayerOrientationSection.kt: 播放器屏幕方向设置项（SettingLabel + FlowRow 三档 ChoiceChip，selectableGroup/Role/stateDescription 与 48dp 触达，调用 setPlayerOrientation）
   SettingsCacheSection.kt: 缩略图缓存管理卡片与 rememberThumbnailCacheControls（加载统计、清除缓存并刷新、禁用/结果文案状态）以及纯格式化 formatCacheSize
   SettingsCacheFormat.kt: 缩略图缓存大小格式化纯函数（B/KB/MB/GB）
-  SettingsBackupSection.kt: 设置与媒体库备份文件读写层：rememberSettingsBackupControls 封装 CreateDocument/OpenDocument 文件选择器、SettingsBackupControls 回调与文案状态、写 JSON、读 JSON 限 64KB/512KB，设置导出 oneframe-settings.json 后 applyBackup、媒体库导出 oneframe-library-backup.json（v2 进度/收藏/标签）后按 URI 匹配恢复并回传已导出或恢复/跳过/标签关联恢复/失败条数
+  SettingsBackupSection.kt: 设置与媒体库备份文件读写层（settingsBackupErrorMessage/libraryBackupErrorMessage 按 BackupDecodeError 映射 settings_backup_error_* 中英资源，未知回退原 message）：rememberSettingsBackupControls 封装 CreateDocument/OpenDocument 文件选择器、SettingsBackupControls 回调与文案状态、写 JSON、读 JSON 限 64KB/512KB，设置导出 oneframe-settings.json 后 applyBackup、媒体库导出 oneframe-library-backup.json（v2 进度/收藏/标签）后按 URI 匹配恢复并回传已导出或恢复/跳过/标签关联恢复/失败条数
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
