@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats、TagSummary、TagPolicy、TagNameError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、删除文件夹、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；标签名称写入前经 TagPolicy 规范化与校验，重名检查与唯一索引双保险，摘要观察经 TagPolicy.sortSummaries 排序，全部媒体标签对观察未注入 TagDao 时返回空流；getTagIdsForMedia 空集合早返回不访问数据库，否则为每个媒体返回关联 tagId 集合；addTagToMedia/removeTagFromMedia 对媒体 id 去重并空集合早返回，关联插入使用 IGNORE；setTagsForMedia 先清空这些媒体的关联再批量插入新关联；合并标签先经 TagPolicy.validateMerge 校验同 id 与来源/目标存在性，再调用 TagDao.mergeTag 单事务复制关联去重并删除来源标签，并发消失返回 Failure；删除媒体与删除标签的关联由外键级联清理；批量移除按 id 去重后先查询完整实体再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回，结果携带实际删除对应的实体快照；恢复按快照原 id REPLACE 写回完整实体（保留文件夹、路径、进度与收藏字段），空列表早返回，缩略图缓存不恢复（按需重建），已清除的外挂字幕关联不恢复；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；标签名称写入前经 TagPolicy 规范化与校验，重名检查与唯一索引双保险，摘要观察经 TagPolicy.sortSummaries 排序，全部媒体标签对观察未注入 TagDao 时返回空流；getTagIdsForMedia 空集合早返回不访问数据库，否则为每个媒体返回关联 tagId 集合；addTagToMedia/removeTagFromMedia 对媒体 id 去重并空集合早返回，关联插入使用 IGNORE；setTagsForMedia 先清空这些媒体的关联再批量插入新关联；合并标签先经 TagPolicy.validateMerge 校验同 id 与来源/目标存在性，再调用 TagDao.mergeTag 单事务复制关联去重并删除来源标签，并发消失返回 Failure；删除媒体与删除标签的关联由外键级联清理；批量移除按 id 去重后先查询完整实体再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回，结果携带实际删除对应的实体快照；恢复按快照原 id REPLACE 写回完整实体（保留文件夹、路径、进度与收藏字段），空列表早返回，缩略图缓存不恢复（按需重建），已清除的外挂字幕关联不恢复；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；removeHistoryEntry 按 id 查询条目，仅当 lastPlayedAt 为正时置空并返回带标题与原时间戳的快照，条目缺失或非历史条目返回 null，不改动 positionMs 与 isFavorite；restoreHistoryEntry 仅当快照时间戳为正时写回 lastPlayedAt，返回是否命中现存条目；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,13 @@ data class MediaRemovalResult(
     val missingCount: Int
         get() = (requestedCount - removedCount).coerceAtLeast(0)
 }
+
+/** 单条播放历史移除快照：记录被清空条目的 id、标题与原 lastPlayedAt，供撤销写回。 */
+data class RemovedHistoryEntry(
+    val mediaId: Long,
+    val title: String,
+    val previousLastPlayedAt: Long,
+)
 
 sealed interface TagWriteResult {
     data class Success(val tag: TagEntity) : TagWriteResult
@@ -290,6 +297,32 @@ class MediaRepository(
     /** 清空最近播放记录：只把 lastPlayedAt 置空，观看进度 positionMs 保持不变。 */
     suspend fun clearRecentlyPlayed() {
         mediaItemDao.clearRecentPlayed()
+    }
+
+    /**
+     * 从播放历史移除单条记录：只把 lastPlayedAt 置空，保留观看进度与收藏标记。
+     * 条目不存在或 lastPlayedAt 非正时返回 null；成功返回被移除条目的快照供撤销。
+     */
+    suspend fun removeHistoryEntry(mediaId: Long): RemovedHistoryEntry? {
+        val item = mediaItemDao.getById(mediaId) ?: return null
+        val playedAt = item.lastPlayedAt
+        if (playedAt == null || playedAt <= 0L) return null
+        val cleared = mediaItemDao.clearLastPlayedAt(mediaId)
+        if (cleared <= 0) return null
+        return RemovedHistoryEntry(
+            mediaId = item.id,
+            title = item.title,
+            previousLastPlayedAt = playedAt,
+        )
+    }
+
+    /** 撤销单条历史移除：按快照写回 lastPlayedAt；时间戳非正或条目已不存在时返回 false。 */
+    suspend fun restoreHistoryEntry(entry: RemovedHistoryEntry): Boolean {
+        if (entry.previousLastPlayedAt <= 0L) return false
+        return mediaItemDao.restoreLastPlayedAt(
+            id = entry.mediaId,
+            lastPlayedAt = entry.previousLastPlayedAt,
+        ) > 0
     }
 
     suspend fun deleteFolder(folderId: Long) {

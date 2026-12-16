@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSearchPolicy、MediaSearchFilter、MediaType
-[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
+[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤（含仅收藏与标签组合筛选）、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
 [POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -302,6 +302,172 @@ class MediaSearchPolicyTest {
         assertEquals(
             listOf(MatchRange(0, 6)),
             MediaSearchPolicy.matchRanges("Straße", "STRASSE"),
+        )
+    }
+
+    @Test
+    fun matchesFilter_favorites_matches_only_favorited_items_and_is_exclusive() {
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.FAVORITES,
+                isFavorite = true,
+            ),
+        )
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.AUDIO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.FAVORITES,
+                isFavorite = true,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.FAVORITES,
+                isFavorite = false,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.AUDIO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.VIDEO,
+                isFavorite = true,
+            ),
+        )
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.UNFINISHED,
+                isFavorite = true,
+            ),
+        )
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.UNFINISHED,
+                isFavorite = false,
+            ),
+        )
+    }
+
+    @Test
+    fun combinedFilter_null_tag_does_not_filter_and_empty_set_matches_nothing() {
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 1L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 1_000L,
+                isFavorite = false,
+                filter = MediaSearchFilter.ALL,
+                allowedMediaIds = null,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 1L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 1_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.ALL,
+                allowedMediaIds = emptySet(),
+            ),
+        )
+    }
+
+    @Test
+    fun combinedFilter_requires_tag_membership_and_stacks_filters() {
+        val pairs = listOf(
+            MediaTagPair(mediaId = 1L, tagId = 7L),
+            MediaTagPair(mediaId = 2L, tagId = 7L),
+            MediaTagPair(mediaId = 1L, tagId = 9L),
+        )
+        val allowed = MediaBrowsePolicy.mediaIdsForTag(7L, pairs)
+        assertEquals(setOf(1L, 2L), allowed)
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 1L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.VIDEO,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 3L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.VIDEO,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 1L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                isFavorite = false,
+                filter = MediaSearchFilter.ALL,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 1L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.AUDIO,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 2L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.UNFINISHED,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 2L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 5_000L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.FAVORITES,
+                allowedMediaIds = allowed,
+            ),
         )
     }
 }

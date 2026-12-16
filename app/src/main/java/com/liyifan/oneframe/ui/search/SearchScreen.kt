@@ -1,14 +1,13 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy）
-[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、FilterChips、RecentSearches、清空历史确认 AlertDialog 与 StateMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 ChoiceChip 分段筛选（全部/视频/音频/未看完），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、MediaSearchFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy）
+[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults 与 StateMessage）
+[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -64,10 +62,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -88,6 +86,9 @@ fun SearchRoute(
         onSearchAction = viewModel::submitQuery,
         onClearQuery = viewModel::clearQuery,
         onFilterSelect = viewModel::onFilterSelect,
+        onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
+        onTagFilterChange = viewModel::setTagFilter,
+        onClearFilters = viewModel::clearFilters,
         onRetry = viewModel::retry,
         onPlayItem = onPlayItem,
         onHistorySelect = viewModel::onHistorySelect,
@@ -106,6 +107,9 @@ private fun SearchScreen(
     onSearchAction: () -> Unit,
     onClearQuery: () -> Unit,
     onFilterSelect: (MediaSearchFilter) -> Unit,
+    onToggleFavoritesOnly: () -> Unit,
+    onTagFilterChange: (Long?) -> Unit,
+    onClearFilters: () -> Unit,
     onRetry: () -> Unit,
     onPlayItem: (Long) -> Unit,
     onHistorySelect: (String) -> Unit,
@@ -154,7 +158,12 @@ private fun SearchScreen(
             if (normalizedQuery.isNotEmpty()) {
                 FilterChips(
                     selected = uiState.filter,
+                    favoritesOnly = uiState.favoritesOnly,
+                    tags = uiState.tags,
+                    selectedTagId = uiState.selectedTagId,
                     onSelect = onFilterSelect,
+                    onToggleFavoritesOnly = onToggleFavoritesOnly,
+                    onTagFilterChange = onTagFilterChange,
                     modifier = Modifier.padding(
                         start = AppSpacing.screenHorizontal,
                         end = AppSpacing.screenHorizontal,
@@ -212,8 +221,11 @@ private fun SearchScreen(
                         EmptySearchResults(
                             query = normalizedQuery,
                             filter = uiState.filter,
+                            favoritesOnly = uiState.favoritesOnly,
+                            tags = uiState.tags,
+                            selectedTagId = uiState.selectedTagId,
                             unfilteredCount = phase.unfilteredCount,
-                            onSelectAll = { onFilterSelect(MediaSearchFilter.ALL) },
+                            onClearFilters = onClearFilters,
                             onClearQuery = {
                                 onClearQuery()
                                 focusRequester.requestFocus()
@@ -444,46 +456,35 @@ private fun SearchInput(
 }
 
 @Composable
-private fun FilterChips(
-    selected: MediaSearchFilter,
-    onSelect: (MediaSearchFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MediaSearchFilter.entries.forEach { filter ->
-            ChoiceChip(
-                text = filter.label,
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-                shape = MaterialTheme.shapes.small,
-            )
-        }
-    }
-}
-
-@Composable
 private fun EmptySearchResults(
     query: String,
     filter: MediaSearchFilter,
+    favoritesOnly: Boolean,
+    tags: List<TagSummary>,
+    selectedTagId: Long?,
     unfilteredCount: Int,
-    onSelectAll: () -> Unit,
+    onClearFilters: () -> Unit,
     onClearQuery: () -> Unit,
 ) {
     val clearAndFocus: () -> Unit = onClearQuery
-    if (unfilteredCount > 0 && filter != MediaSearchFilter.ALL) {
+    val activeFilterLabels = buildList {
+        if (filter != MediaSearchFilter.ALL && filter != MediaSearchFilter.FAVORITES) {
+            add("「${filter.label}」")
+        }
+        if (favoritesOnly || filter == MediaSearchFilter.FAVORITES) {
+            add("「仅收藏」")
+        }
+        val tagName = selectedTagId?.let { id -> tags.firstOrNull { it.id == id }?.name }
+        if (tagName != null) add("标签「$tagName」")
+    }
+    if (unfilteredCount > 0 && activeFilterLabels.isNotEmpty()) {
         StateMessage(
             icon = Icons.Rounded.SearchOff,
             title = "当前筛选下没有结果",
-            description = "「$query」共 $unfilteredCount 个匹配项，但没有符合「${filter.label}」的媒体。",
+            description = "「$query」共 $unfilteredCount 个匹配项，但没有符合${activeFilterLabels.joinToString("、")}的媒体。",
             action = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppPrimaryButton(text = "查看全部", onClick = onSelectAll)
+                    AppPrimaryButton(text = "清除筛选", onClick = onClearFilters)
                     Spacer(Modifier.height(AppSpacing.controlGap))
                     AppSecondaryButton(text = "清除搜索", onClick = clearAndFocus)
                 }
@@ -526,11 +527,3 @@ private fun StateMessage(
         )
     }
 }
-
-private val MediaSearchFilter.label: String
-    get() = when (this) {
-        MediaSearchFilter.ALL -> "全部"
-        MediaSearchFilter.VIDEO -> "视频"
-        MediaSearchFilter.AUDIO -> "音频"
-        MediaSearchFilter.UNFINISHED -> "未看完"
-    }

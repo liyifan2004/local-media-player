@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 MediaType 与 Kotlin/Java 标准库 Locale
-[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码）
-[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用 matchesFilter 筛选结果，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码）
+[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ enum class MediaSearchFilter {
     VIDEO,
     AUDIO,
     UNFINISHED,
+    FAVORITES,
 }
 
 /** 文本命中区间：[start, end) 为原始字符串的 UTF-16 char 索引半开区间。 */
@@ -150,16 +151,38 @@ object MediaSearchPolicy {
     fun isUnfinished(positionMs: Long, durationMs: Long): Boolean =
         positionMs > 0L && (durationMs <= 0L || positionMs < durationMs)
 
+    /** 单项筛选：FAVORITES 只匹配已收藏；其余维度互斥单选。 */
     fun matchesFilter(
         mediaType: MediaType,
         positionMs: Long,
         durationMs: Long,
         filter: MediaSearchFilter,
+        isFavorite: Boolean = false,
     ): Boolean = when (filter) {
         MediaSearchFilter.ALL -> true
         MediaSearchFilter.VIDEO -> mediaType == MediaType.VIDEO
         MediaSearchFilter.AUDIO -> mediaType == MediaType.AUDIO
         MediaSearchFilter.UNFINISHED -> isUnfinished(positionMs, durationMs)
+        MediaSearchFilter.FAVORITES -> isFavorite
+    }
+
+    /**
+     * 组合筛选：单选 filter、仅收藏开关与标签允许集合可叠加。
+     * allowedMediaIds 为 null 表示不做标签筛选；空集合表示不匹配任何媒体。
+     */
+    fun matchesFilter(
+        mediaId: Long,
+        mediaType: MediaType,
+        positionMs: Long,
+        durationMs: Long,
+        isFavorite: Boolean,
+        filter: MediaSearchFilter,
+        favoritesOnly: Boolean = false,
+        allowedMediaIds: Set<Long>? = null,
+    ): Boolean {
+        if (!matchesFilter(mediaType, positionMs, durationMs, filter, isFavorite)) return false
+        if (favoritesOnly && !isFavorite) return false
+        return MediaBrowsePolicy.matchesTag(mediaId, allowedMediaIds)
     }
 
     /** 组合导入文件夹名与相对目录路径作为结果所在位置标签。 */
