@@ -119,9 +119,9 @@ omitted:
 
 | 样式 | 字号 / 行高 / 字重 | 典型用途 |
 |---|---|---|
-| displaySmall | 32 / 38sp SemiBold，-0.4sp | 弹层大数值（倍速、音量百分比） |
-| headlineSmall | 22 / 28sp SemiBold，-0.2sp | Hero 标题、音频页标题 |
-| titleLarge | 20 / 26sp SemiBold，-0.1sp | 顶栏页面标题、弹层标题 |
+| displaySmall | 32 / 38sp SemiBold，字距 0 | 弹层大数值（倍速、音量百分比） |
+| headlineSmall | 22 / 28sp SemiBold，字距 0 | Hero 标题、音频页标题 |
+| titleLarge | 20 / 26sp SemiBold，字距 0 | 顶栏页面标题、弹层标题 |
 | titleMedium | 16 / 22sp SemiBold | 区块标题、文件夹名、空态标题 |
 | titleSmall | 14 / 20sp SemiBold | 卡片/列表标题、行标题、弹层按钮 |
 | bodyLarge / bodyMedium | 15 / 22 · 14 / 20sp Normal | 说明正文、弹层说明 |
@@ -132,6 +132,7 @@ omitted:
 
 - 标题层级不超过三档：页面标题 `titleLarge` → 区块标题 `titleMedium` → 卡片标题 `titleSmall`。
 - 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`。
+- 中英文混排：中文由系统无衬线回退，英文/数字主字体；标题字距归零避免中文紧排，不在中文正文添加额外负字距。
 - 字号使用 `sp`，跟随系统字体缩放；按钮与关键标签保持 `maxLines = 1` 与省略号保护。
 
 ## 4. 间距、圆角与触控尺寸

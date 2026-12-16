@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape
 [OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature 与 TextStyle.tabular() 扩展
-[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp（圆角卡片 12dp、按钮 10dp、弹层 24dp）。
+[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，中文标题字距归零避免紧排，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp（圆角卡片 12dp、按钮 10dp、弹层 24dp）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,28 +29,28 @@ val AppTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
-        letterSpacing = (-0.4).sp,
+        letterSpacing = 0.sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
-        letterSpacing = (-0.3).sp,
+        letterSpacing = 0.sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = 0.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.1).sp,
+        letterSpacing = 0.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = AppFontFamily,

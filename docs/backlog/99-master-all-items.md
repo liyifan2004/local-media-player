@@ -672,10 +672,10 @@
 - **VIS-C1** 系统无衬线字体、标题 SemiBold、三档标题层级（titleLarge→titleMedium→titleSmall）（状态 ✅；优先级 —；TYPE；DS §3；NUDGE 1 排版）
 - **VIS-C2** 时间、时长、进度、倍速、音量与计数统一 `TextStyle.tabular()`（状态 ✅；优先级 —；TYPE；DS §1.1 规则 5）
 - **VIS-C3** 评估引入品牌字体或保持系统字体（包体、中文覆盖、动态字重成本）（状态 🔀；优先级 P2；DS §8 无字体文件；IMP typeset.md）
-- **VIS-C4** 明确中英文混排规则：中文字体回退、英文/数字主字体、混排基线与空格（状态 ⬜；优先级 P2；Type.kt `FontFamily.SansSerif`；IMP typeset）
+- **VIS-C4** 明确中英文混排规则：中文字体回退、英文/数字主字体、混排基线与空格（状态 ✅；v0.5.82；design-system §3 混排规则；优先级 P2；Type.kt `FontFamily.SansSerif`；IMP typeset）
 - **VIS-C5** 数字字体专项：验证 `tnum` 在系统字体及各厂商 ROM 是否生效并提供兜底（状态 ⬜；优先级 P2；Type.kt TabularNumberFeature；PRORULE）
 - **VIS-C6** 核对字阶实际使用面：headlineMedium 26sp、displaySmall 32sp 是否每屏不超过三档字号（状态 🔧；优先级 P1；NUDGE 1 排版；TYPE）
-- **VIS-C7** 按语言区分字距：负字距仅用于拉丁/数字，中文标题字距归零（状态 ⬜；优先级 P2；TYPE displaySmall -0.4sp 等）
+- **VIS-C7** 按语言区分字距：负字距仅用于拉丁/数字，中文标题字距归零（状态 ✅；v0.5.82；Type.kt 标题字距统一 0；优先级 P2；TYPE displaySmall -0.4sp 等）
 - **VIS-C8** 标题平衡换行策略：长标题/空态标题手动断行或 Compose 自适应，避免孤字（状态 ⬜；优先级 P2；ID §9 孤字抑制；IMP typeset line breaks）
 - **VIS-C9** 正文行高校准：15sp/22sp（1.47）接近下限，中文建议 ≥1.5 并实测长句（状态 🔧；优先级 P2；TYPE bodyLarge；IMP typeset）
 - **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ⬜；优先级 P3；ID §9 标点悬挂）
