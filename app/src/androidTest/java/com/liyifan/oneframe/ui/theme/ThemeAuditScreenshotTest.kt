@@ -212,9 +212,10 @@ class ThemeAuditScreenshotTest {
         }
         val viewModel = HomeViewModel(repository = repository)
         val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        val currentScale = mutableStateOf(1f)
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme(themeId = currentTheme.value) {
+                OneFrameTheme(themeId = currentTheme.value, fontScale = currentScale.value) {
                     HomeRoute(
                         viewModel = viewModel,
                         importResultMessage = null,
@@ -241,6 +242,18 @@ class ThemeAuditScreenshotTest {
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
             }
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+            if (themeId == AppThemeId.ZINC_LIGHT) {
+                composeRule.runOnUiThread { currentScale.value = 2.0f }
+                composeRule.waitForIdle()
+                val large = composeRule.onRoot().captureToImage().asAndroidBitmap()
+                val largeFile = File(outputDir, "font_2.0_home.jpg")
+                FileOutputStream(largeFile).use { stream ->
+                    large.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+                }
+                assertTrue("截图写入失败：${largeFile.absolutePath}", largeFile.length() > 0L)
+                composeRule.runOnUiThread { currentScale.value = 1f }
+                composeRule.waitForIdle()
+            }
         }
     }
 
@@ -252,9 +265,10 @@ class ThemeAuditScreenshotTest {
             durationMs = 210_000L,
         )
         val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        val currentScale = mutableStateOf(1f)
         composeRule.setContent {
             CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
-                OneFrameTheme(themeId = currentTheme.value) {
+                OneFrameTheme(themeId = currentTheme.value, fontScale = currentScale.value) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -327,6 +341,18 @@ class ThemeAuditScreenshotTest {
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
             }
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+            if (themeId == AppThemeId.ZINC_LIGHT) {
+                composeRule.runOnUiThread { currentScale.value = 2.0f }
+                composeRule.waitForIdle()
+                val large = composeRule.onRoot().captureToImage().asAndroidBitmap()
+                val largeFile = File(outputDir, "font_2.0_player.jpg")
+                FileOutputStream(largeFile).use { stream ->
+                    large.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+                }
+                assertTrue("截图写入失败：${largeFile.absolutePath}", largeFile.length() > 0L)
+                composeRule.runOnUiThread { currentScale.value = 1f }
+                composeRule.waitForIdle()
+            }
         }
     }
 
