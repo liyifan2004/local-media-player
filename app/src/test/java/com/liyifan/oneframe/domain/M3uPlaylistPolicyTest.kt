@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain（M3uEntry、M3uPlaylistPolicy）
-[OUTPUT]: 导出 M3uPlaylistPolicyTest（M3U 文本构建、标题清洗、URI 清洗、时长转换、文件名净化与时间格式化测试）
-[POS]: domain 层 M3U8 播放列表导出纯规则的单元测试。锁定输出格式、单行约束、码点截断与文件名边界。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain（M3uEntry、M3uMatchResult、M3uPlaylistPolicy）
+[OUTPUT]: 导出 M3uPlaylistPolicyTest（M3U 文本构建、解析、匹配、标题清洗、URI 清洗、时长转换、文件名净化与时间格式化测试）
+[POS]: domain 层 M3U8 播放列表纯规则的单元测试。锁定输出格式、导入解析容错与安全上限、URI 顺序匹配去重、单行约束、码点截断与文件名边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -217,5 +217,231 @@ class M3uPlaylistPolicyTest {
     fun file_name_stem_removes_edge_dots_and_whitespace() {
         assertEquals("hidden", M3uPlaylistPolicy.sanitizeFileNameStem("  ..hidden... "))
         assertEquals("a b", M3uPlaylistPolicy.sanitizeFileNameStem("a   b"))
+    }
+
+    @Test
+    fun parse_standard_extinf_with_bom_crlf_blank_comments_preserves_order() {
+        val text = "\uFEFF#EXTM3U\r\n" +
+            "#EXTINF:125,First Song\r\n" +
+            "\r\n" +
+            "# a comment\r\n" +
+            "content://media/1\r\n" +
+            "#EXTINF:-1,Second\r\n" +
+            "content://media/2\r\n"
+        assertEquals(
+            listOf(
+                M3uEntry("First Song", "content://media/1", 125_000L),
+                M3uEntry("Second", "content://media/2", -1L),
+            ),
+            M3uPlaylistPolicy.parseM3u(text),
+        )
+    }
+
+    @Test
+    fun parse_direct_uri_lines_without_extinf_have_empty_title_and_unknown_duration() {
+        val text = "#EXTM3U\ncontent://media/1\ncontent://media/2\n"
+        assertEquals(
+            listOf(
+                M3uEntry("", "content://media/1", -1L),
+                M3uEntry("", "content://media/2", -1L),
+            ),
+            M3uPlaylistPolicy.parseM3u(text),
+        )
+    }
+
+    @Test
+    fun parse_duration_handles_negative_zero_missing_invalid_and_decimal_seconds() {
+        val text = listOf(
+            "#EXTINF:-1,Unknown",
+            "content://media/1",
+            "#EXTINF:-30,Negative",
+            "content://media/2",
+            "#EXTINF:0,Zero",
+            "content://media/3",
+            "#EXTINF:,Missing",
+            "content://media/4",
+            "#EXTINF:bad,Broken",
+            "content://media/5",
+            "#EXTINF:12.5,Decimal",
+            "content://media/6",
+            "#EXTINF: 15 ,Spaced",
+            "content://media/7",
+        ).joinToString("\n")
+        val entries = M3uPlaylistPolicy.parseM3u(text)
+        assertEquals(
+            listOf(-1L, -1L, 0L, -1L, -1L, 12_000L, 15_000L),
+            entries.map { it.durationMs },
+        )
+    }
+
+    @Test
+    fun parse_missing_title_is_empty_and_present_title_uses_sanitize_rules() {
+        val text = listOf(
+            "#EXTINF:10,",
+            "content://media/1",
+            "#EXTINF:10",
+            "content://media/2",
+            "#EXTINF:10,  A\tB   ",
+            "content://media/3",
+            "#EXTINF:10,Hello, World",
+            "content://media/4",
+            "#EXTINF:10,${"a".repeat(200)}",
+            "content://media/5",
+        ).joinToString("\n")
+        val entries = M3uPlaylistPolicy.parseM3u(text)
+        assertEquals("", entries[0].title)
+        assertEquals("", entries[1].title)
+        assertEquals("A B", entries[2].title)
+        assertEquals("Hello, World", entries[3].title)
+        assertEquals(M3uPlaylistPolicy.MAX_TITLE_CODE_POINTS, entries[4].title.length)
+    }
+
+    @Test
+    fun parse_uri_trims_surrounding_whitespace_and_keeps_internal_spaces() {
+        val entries = M3uPlaylistPolicy.parseM3u("  content://media/my file.mp4  \n")
+        assertEquals("content://media/my file.mp4", entries.single().uri)
+    }
+
+    @Test
+    fun parse_ignores_unknown_directives_and_uses_latest_extinf() {
+        val text = listOf(
+            "#EXTM3U",
+            "#PLAYLIST:Test",
+            "#EXTINF:1,First",
+            "#EXTINF:2,Second",
+            "#EXT-X-VERSION:3",
+            "content://media/1",
+        ).joinToString("\n")
+        assertEquals(
+            listOf(M3uEntry("Second", "content://media/1", 2_000L)),
+            M3uPlaylistPolicy.parseM3u(text),
+        )
+    }
+
+    @Test
+    fun parse_skips_invalid_uri_lines_and_does_not_leak_pending_extinf() {
+        val text = listOf(
+            "#EXTM3U",
+            "#EXTINF:10,Good",
+            "content://bad\u0001uri",
+            "content://media/ok",
+            "#EXTINF:20,Second",
+            "content://media/second",
+        ).joinToString("\n")
+        assertEquals(
+            listOf(
+                M3uEntry("", "content://media/ok", -1L),
+                M3uEntry("Second", "content://media/second", 20_000L),
+            ),
+            M3uPlaylistPolicy.parseM3u(text),
+        )
+    }
+
+    @Test
+    fun parse_skips_oversized_lines_and_clears_pending_extinf() {
+        val oversized = "x".repeat(M3uPlaylistPolicy.MAX_LINE_LENGTH + 1)
+        val text = "#EXTINF:10,Lost\n$oversized\ncontent://media/ok\n"
+        assertEquals(
+            listOf(M3uEntry("", "content://media/ok", -1L)),
+            M3uPlaylistPolicy.parseM3u(text),
+        )
+    }
+
+    @Test
+    fun parse_truncates_entries_at_max_entry_count() {
+        val total = M3uPlaylistPolicy.MAX_ENTRY_COUNT + 5
+        val text = buildString {
+            append("#EXTM3U\n")
+            repeat(total) { index -> append("content://media/$index\n") }
+        }
+        val entries = M3uPlaylistPolicy.parseM3u(text)
+        assertEquals(M3uPlaylistPolicy.MAX_ENTRY_COUNT, entries.size)
+        assertEquals("content://media/0", entries.first().uri)
+        assertEquals("content://media/${M3uPlaylistPolicy.MAX_ENTRY_COUNT - 1}", entries.last().uri)
+    }
+
+    @Test
+    fun parse_empty_or_comment_only_text_returns_empty_without_throwing() {
+        assertTrue(M3uPlaylistPolicy.parseM3u("").isEmpty())
+        assertTrue(M3uPlaylistPolicy.parseM3u("\uFEFF").isEmpty())
+        assertTrue(M3uPlaylistPolicy.parseM3u("#EXTM3U\n#\n\n   \n#EXTINF:-1,NoUri\n").isEmpty())
+        assertTrue(M3uPlaylistPolicy.parseM3u("\u0000\n\u0001\n").isEmpty())
+    }
+
+    @Test
+    fun build_and_parse_round_trip_entries() {
+        val entries = listOf(
+            M3uEntry("First", "content://media/1", 61_000L),
+            M3uEntry("Second", "content://media/2", -1L),
+        )
+        assertEquals(entries, M3uPlaylistPolicy.parseM3u(M3uPlaylistPolicy.buildM3u(entries)))
+    }
+
+    @Test
+    fun match_empty_library_counts_every_entry_unmatched_including_duplicates() {
+        val entries = listOf(
+            M3uEntry("A", "content://media/1"),
+            M3uEntry("A again", "content://media/1"),
+        )
+        val result = M3uPlaylistPolicy.matchEntries(entries, emptySet())
+        assertTrue(result.matched.isEmpty())
+        assertEquals(2, result.unmatchedCount)
+        assertEquals(0, result.duplicateCount)
+    }
+
+    @Test
+    fun match_preserves_playlist_order_trims_uris_and_is_case_sensitive() {
+        val entries = listOf(
+            M3uEntry("B", " content://b ", 2_000L),
+            M3uEntry("Missing", "content://x"),
+            M3uEntry("A", "content://a"),
+            M3uEntry("Upper", "CONTENT://A"),
+        )
+        val result = M3uPlaylistPolicy.matchEntries(
+            entries,
+            libraryUris = setOf("content://a", " content://b "),
+        )
+        assertEquals(
+            listOf(
+                M3uEntry("B", "content://b", 2_000L),
+                M3uEntry("A", "content://a"),
+            ),
+            result.matched,
+        )
+        assertEquals(2, result.unmatchedCount)
+        assertEquals(0, result.duplicateCount)
+    }
+
+    @Test
+    fun match_deduplicates_repeated_matched_uris_keeping_first_occurrence() {
+        val entries = listOf(
+            M3uEntry("First", "content://a"),
+            M3uEntry("B", "content://b"),
+            M3uEntry("Second", "content://a"),
+            M3uEntry("Missing", "content://x"),
+            M3uEntry("Third", "content://a"),
+        )
+        val result = M3uPlaylistPolicy.matchEntries(
+            entries,
+            libraryUris = setOf("content://a", "content://b"),
+        )
+        assertEquals(listOf("First", "B"), result.matched.map { it.title })
+        assertEquals(1, result.unmatchedCount)
+        assertEquals(2, result.duplicateCount)
+        assertEquals(entries.size, result.matched.size + result.unmatchedCount + result.duplicateCount)
+    }
+
+    @Test
+    fun match_counts_invalid_or_blank_uri_entries_as_unmatched() {
+        val entries = listOf(
+            M3uEntry("Bad", "content://a\u0001"),
+            M3uEntry("Blank", "   "),
+            M3uEntry("Ok", "content://a"),
+        )
+        val result = M3uPlaylistPolicy.matchEntries(entries, setOf("content://a"))
+        assertEquals(listOf("Ok"), result.matched.map { it.title })
+        assertEquals(2, result.unmatchedCount)
+        assertEquals(0, result.duplicateCount)
+        assertEquals(M3uMatchResult(emptyList(), 0, 0), M3uPlaylistPolicy.matchEntries(emptyList(), emptySet()))
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/FileDownload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
 [OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」与「导出 M3U 播放列表」，导出项在导出进行中禁用并附数量语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」「导出 M3U 播放列表」与「导入 M3U 播放列表」，导出项在导出进行中禁用、导入项在导入进行中禁用并附语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Sell
@@ -319,7 +320,9 @@ internal fun PlayQueueMenu(
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
     onExportPlaylist: () -> Unit,
+    onImportPlaylist: () -> Unit,
     exportInProgress: Boolean = false,
+    importInProgress: Boolean = false,
 ) {
     if (mediaCount <= 0) return
     var menuExpanded by remember { mutableStateOf(false) }
@@ -329,12 +332,12 @@ internal fun PlayQueueMenu(
             modifier = Modifier
                 .size(48.dp)
                 .semantics {
-                    stateDescription = "当前可见 $mediaCount 个媒体，可全部播放、随机播放或导出播放列表"
+                    stateDescription = "当前可见 $mediaCount 个媒体，可全部播放、随机播放、导出或导入播放列表"
                 },
         ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "播放或导出播放列表",
+                contentDescription = "播放与播放列表操作",
                 tint = appColors.accent,
             )
         }
@@ -420,6 +423,37 @@ internal fun PlayQueueMenu(
                 onClick = {
                     menuExpanded = false
                     onExportPlaylist()
+                },
+            )
+            DropdownMenuItem(
+                enabled = !importInProgress,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics {
+                        stateDescription = if (importInProgress) {
+                            "正在导入播放列表"
+                        } else {
+                            "从 M3U 或 M3U8 播放列表文件匹配当前文件夹媒体并播放"
+                        }
+                    },
+                text = {
+                    Text(
+                        text = "导入 M3U 播放列表",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (importInProgress) appColors.textTertiary else appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.FileUpload,
+                        contentDescription = null,
+                        tint = if (importInProgress) appColors.textTertiary else appColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onImportPlaylist()
                 },
             )
         }

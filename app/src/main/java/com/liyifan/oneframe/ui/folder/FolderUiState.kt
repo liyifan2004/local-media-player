@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
 [OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage、FolderUiState 与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、restoredMessage
-[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage；FolderScreen 据 FolderUiState 渲染，FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。
+[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage；FolderScreen 据 FolderUiState 渲染，FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,7 +66,10 @@ data class FolderUiState(
     val folder: ImportedFolderEntity? = null,
     val currentPath: String = "",
     val subfolders: List<FolderDirectoryNode> = emptyList(),
+    /** 当前筛选与目录范围下可见的媒体，供列表渲染与播放/导出使用。 */
     val items: List<MediaItemEntity> = emptyList(),
+    /** 当前导入文件夹内的全部媒体（含子目录与筛选外条目），供播放列表导入按 URI 匹配。 */
+    val allItems: List<MediaItemEntity> = emptyList(),
     val totalMediaCount: Int = 0,
     val sortField: MediaSortField = MediaSortField.NAME,
     val sortDirection: SortDirection = SortDirection.ASC,
