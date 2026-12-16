@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、gestures.detectTapGestures、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、R.string.player_* 资源
+[INPUT]: 依赖 Compose foundation（background、clickable、focusable、gestures.detectTapGestures、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、R.string.player_* 资源
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 56dp 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮）
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击以显示解锁浮层（3 秒自动隐藏，TalkBack 下常显并自动聚焦解锁按钮）并在点击解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定；全部提示与无障碍文案取自 R.string.player_* 资源。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键以显示解锁浮层（3 秒自动隐藏，解锁浮层隐藏时焦点回到全屏捕获层，TalkBack 下常显并自动聚焦解锁按钮）并在点击或确认解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +35,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,6 +98,7 @@ internal fun BoxScope.PlayerLockOverlay(
     if (!locked) return
     val showUnlockButton = unlockOverlayVisible || touchExplorationEnabled
     val unlockFocusRequester = remember { FocusRequester() }
+    val overlayFocusRequester = remember { FocusRequester() }
     LaunchedEffect(unlockOverlayVisible, lockOverlayRevision, touchExplorationEnabled) {
         if (unlockOverlayVisible && !touchExplorationEnabled) {
             delay(LOCK_OVERLAY_AUTO_HIDE_MS)
@@ -101,11 +108,23 @@ internal fun BoxScope.PlayerLockOverlay(
     LaunchedEffect(showUnlockButton) {
         if (showUnlockButton) {
             runCatching { unlockFocusRequester.requestFocus() }
+        } else {
+            runCatching { overlayFocusRequester.requestFocus() }
         }
     }
     Box(
         modifier = Modifier
             .matchParentSize()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key.isLockOverlayRevealKey()) {
+                    onTapLockedScreen()
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusRequester(overlayFocusRequester)
+            .focusable()
             .pointerInput(locked) {
                 detectTapGestures(onTap = { onTapLockedScreen() })
             },
@@ -186,4 +205,17 @@ internal fun BoxScope.PlayerLockOverlay(
             )
         }
     }
+}
+
+private fun Key.isLockOverlayRevealKey(): Boolean = when (this) {
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionCenter,
+    Key.Enter,
+    Key.NumPadEnter,
+    Key.Spacebar -> true
+
+    else -> false
 }

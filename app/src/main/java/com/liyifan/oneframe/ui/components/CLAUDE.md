@@ -15,4 +15,5 @@ members:
   DelayedLoadingIndicator.kt: 延迟 180ms 后淡入显示的加载指示器（带「加载中」内容描述），避免本地数据快速返回时转圈闪现
   HighlightedText.kt: HighlightedText 关键词高亮文本组件（接 text/query/style/highlightColor/modifier/maxLines/overflow/color，经 MediaSearchPolicy.matchRanges 生成 AnnotatedString，命中片段用 highlightColor 与 SemiBold，无命中直接渲染普通 Text，语义文本保持原始文本）
 （通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动）
+PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

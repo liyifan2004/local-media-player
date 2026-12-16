@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述；轨道与触点分数按布局方向水平镜像）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
+[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键 10 秒跳转焦点支持；轨道与触点分数按布局方向水平镜像）
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与 D-pad 左右键优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +68,7 @@ import kotlin.math.roundToInt
 private val SeekBarHeight = 48.dp
 private val ScrubBubbleWidth = 76.dp
 private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
+private const val KEYBOARD_SEEK_STEP_MS = 10_000L
 
 /** 无障碍语义进度的节流器：非拖动时仅在位置差异达到 1 秒或拖动状态变化时更新。 */
 private class SemanticProgressThrottle(
@@ -134,6 +141,20 @@ fun PlayerSeekBar(
     val seekForwardLabel = stringResource(R.string.components_seek_forward_10s)
     val seekToStartLabel = stringResource(R.string.components_seek_to_start)
     val seekToEndLabel = stringResource(R.string.components_seek_to_end)
+    fun seekRelative(deltaMs: Long): Boolean {
+        if (durationMs <= 0L) return false
+        val target = (positionMs + deltaMs).coerceIn(0L, durationMs)
+        val targetFraction = (target.toFloat() / durationMs).coerceIn(0f, 1f)
+        val direct = currentOnAccessibilitySeek
+        if (direct != null) {
+            direct(targetFraction)
+        } else {
+            currentOnScrubStart(targetFraction)
+            currentOnScrub(targetFraction)
+            currentOnScrubEnd()
+        }
+        return true
+    }
 
     Box(
         modifier = modifier
@@ -144,20 +165,6 @@ fun PlayerSeekBar(
                 contentDescription = seekBarDescription
                 stateDescription = "${formatPlaybackTime(semanticPositionMs)} / ${formatPlaybackTime(durationMs)}"
                 progressBarRangeInfo = ProgressBarRangeInfo(semanticFraction, 0f..1f)
-                fun seekRelative(deltaMs: Long): Boolean {
-                    if (durationMs <= 0L) return false
-                    val target = (positionMs + deltaMs).coerceIn(0L, durationMs)
-                    val targetFraction = (target.toFloat() / durationMs).coerceIn(0f, 1f)
-                    val direct = currentOnAccessibilitySeek
-                    if (direct != null) {
-                        direct(targetFraction)
-                    } else {
-                        currentOnScrubStart(targetFraction)
-                        currentOnScrub(targetFraction)
-                        currentOnScrubEnd()
-                    }
-                    return true
-                }
                 customActions = listOf(
                     CustomAccessibilityAction(seekBackLabel) { seekRelative(-10_000L) },
                     CustomAccessibilityAction(seekForwardLabel) { seekRelative(10_000L) },
@@ -209,7 +216,21 @@ fun PlayerSeekBar(
                     if (scrubbing) currentOnScrubCancel()
                     throw cancelled
                 }
-            },
+            }
+            .onKeyEvent { event ->
+                if (durationMs <= 0L) return@onKeyEvent false
+                val deltaMs = when (event.key) {
+                    Key.DirectionLeft -> if (isRtl) KEYBOARD_SEEK_STEP_MS else -KEYBOARD_SEEK_STEP_MS
+                    Key.DirectionRight -> if (isRtl) -KEYBOARD_SEEK_STEP_MS else KEYBOARD_SEEK_STEP_MS
+                    else -> 0L
+                }
+                if (deltaMs == 0L) return@onKeyEvent false
+                if (event.type == KeyEventType.KeyDown) {
+                    seekRelative(deltaMs)
+                }
+                true
+            }
+            .focusable(),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val width = size.width
