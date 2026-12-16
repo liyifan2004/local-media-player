@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation FlowRow/LazyColumn/itemsIndexed/clickable、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、abRepeatErrorLabel、QueueItemRow
-[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
+[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation FlowRow/LazyColumn/itemsIndexed/clickable、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、QueueItemRow
+[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,12 +35,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatError
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.domain.MediaInfoPolicy
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.formatDuration
@@ -109,6 +113,15 @@ fun QueueSheetContent(
             onClearAb = onClearAb,
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
+        val currentItem = items.firstOrNull { it.id == currentMediaId }
+        if (currentItem != null) {
+            MediaInfoSection(
+                item = currentItem,
+                positionMs = currentPositionMs,
+                durationMs = durationMs,
+            )
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+        }
         if (items.isEmpty()) {
             Text(
                 text = "当前队列为空",
@@ -219,6 +232,73 @@ private fun AbRepeatSection(
                 color = appColors.error,
             )
         }
+    }
+}
+
+@Composable
+private fun MediaInfoSection(
+    item: MediaItemEntity,
+    positionMs: Long,
+    durationMs: Long,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { paneTitle = "当前媒体信息" },
+    ) {
+        Text(
+            text = "媒体信息",
+            style = MaterialTheme.typography.titleMedium,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        MediaInfoRow(label = "文件名", value = item.fileName)
+        MediaInfoRow(
+            label = "类型",
+            value = if (item.mediaType == MediaType.VIDEO) "视频" else "音频",
+        )
+        MediaInfoRow(
+            label = "时长",
+            value = MediaInfoPolicy.formatDurationVerbose(
+                if (durationMs > 0L) durationMs else item.durationMs
+            ),
+        )
+        MediaInfoRow(label = "大小", value = MediaInfoPolicy.formatFileSize(item.sizeBytes))
+        if (item.relativePath.isNotBlank()) {
+            MediaInfoRow(label = "相对路径", value = item.relativePath)
+        }
+        MediaInfoRow(
+            label = "播放进度",
+            value = if (positionMs > 0L) {
+                "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(if (durationMs > 0L) durationMs else item.durationMs)}"
+            } else {
+                "未开始"
+            },
+        )
+    }
+}
+
+@Composable
+private fun MediaInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.s4)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textTertiary,
+            modifier = Modifier.width(72.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

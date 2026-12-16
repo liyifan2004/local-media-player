@@ -21,7 +21,7 @@ members:
   VolumeSheets.kt: 音量弹层 VolumeSheetContent（软件增益标签、大号百分比与增益倍数、经 VolumeGainPolicy.snapToKeyLevel 磁吸的滑杆与预设；底部「音频均衡器」EqualizerSection 含开关、设备不支持禁用提示、5 个预设 ChoiceChip 与 5 段频率增益等宽读数，均衡器参数带默认值）
   BrightnessTimerSheets.kt: 亮度弹层 BrightnessSheetContent（0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设、跟随系统/完成）与定时停止弹层 SleepTimerSheetContent（左对齐可选中 TimerOptionRow、强调色选中态与关闭定时）
   TrackSelectionSheet.kt: 音轨与字幕弹层 TrackSelectionSheetContent（音轨/字幕两节、RadioButton 单选 TrackOptionRow、乐观选中态与无轨道说明；外挂字幕节显示当前外挂字幕标签、「已为当前媒体记住，下次打开自动恢复」提示与「移除外挂字幕」、未添加说明与始终可见的「选择字幕文件」按钮）
-  QueueSheet.kt: 播放队列弹层 QueueSheetContent（「同目录同类型 · 共 N 个」副标题、循环模式 ChoiceChip、AbRepeatSection（A/B 点时间、当前位置、设为 A 点/设为 B 点/清除循环按钮与说明文字，B 点设置失败时内联提示校验错误）、最高 240dp LazyColumn 条目列表、当前项强调色高亮与「正在播放」标记；A-B 参数带默认值）
+  QueueSheet.kt: 播放队列弹层 QueueSheetContent（「同目录同类型 · 共 N 个」副标题、循环模式 ChoiceChip、AbRepeatSection（A/B 点时间、当前位置、设为 A 点/设为 B 点/清除循环按钮与说明文字，B 点设置失败时内联提示校验错误）、当前媒体信息区 MediaInfoSection（文件名/类型/时长/大小/相对路径/播放进度，经 MediaInfoPolicy 格式化）、最高 240dp LazyColumn 条目列表、当前项强调色高亮与「正在播放」标记；A-B 参数带默认值）
   PipModeState.kt: 全局画中画状态单例（isInPip/videoActive/videoAspectRatio StateFlow 与 setInPip/setVideoPlayback/setVideoAspectRatio/clearVideoPlayback），isInPip 由 MainActivity.onPictureInPictureModeChanged 写入、PlayerScreen collectAsStateWithLifecycle 读取；videoActive 与最近视频宽高比由 PlayerScreen 视频播放页写入、离开或切音频时清空，供 MainActivity.onUserLeaveHint 自动进入画中画
   PlayerStateViews.kt: 播完弹层 EndedOverlay（纵向全宽主/次按钮）、播放错误遮罩 ErrorOverlay（两者带 paneTitle 语义与主按钮 FocusRequester 自动聚焦）、媒体加载失败 PlayerErrorContent（EmptyState）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
