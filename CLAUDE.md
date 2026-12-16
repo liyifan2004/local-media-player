@@ -29,3 +29,4 @@ docs:
   docs/interaction-design.md: 交互设计概念审计（13 类交互概念落地状态、实现位置与后续补充清单）
   docs/feature-ledger.md: 功能账簿（需求来源、实现状态、测试覆盖、待办）
   docs/release.md: 签名密钥、GitHub Releases 版本契约、发布脚本与自动更新机制说明
+  docs/backlog/00-README.md: 输入资料、原则与全量优化路线图总览（分域清单 01–08 + 扁平总清单 99 + 多轮审核记录）
