@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、waitUntil、语义点击与断言）、CompositionLocalProvider、Room.inMemoryDatabaseBuilder、MediaLibraryDatabase、MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine、AppDependencies、AppNavHost、LocalThumbnailStore/LocalPlaybackEngine/LocalAppSettingsRepository、OneFrameTheme、PlaybackService 与 domain（MediaType、MediaCandidate、PlannedImportFolder/PlannedImportItem）；依赖 Media3 Player
-[OUTPUT]: 导出 AppPlayerFlowTest（首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘 1 个端到端仪器测试）
+[OUTPUT]: 导出 AppPlayerFlowTest（首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘，以及 2.0× 大字号首页/目录/播放器关键标签可见 2 个端到端仪器测试）
 [POS]: androidTest 的应用链路测试。用内存 Room 库 + 真实 ExoPlayer + 生产 AppNavHost 验证导航返回栈、播放状态切换与离开时进度保存，不读写本机媒体库或设置。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -224,6 +224,40 @@ class AppPlayerFlowTest {
         val saved = runBlocking { database.mediaItemDao().getById(mediaItemId) }
         assertNotNull(saved)
         assertTrue(saved!!.positionMs > 0L)
+    }
+
+    @Test
+    fun large_font_scale_keeps_home_folder_and_player_key_labels_visible() {
+        dependencies.settingsRepository.setFontScale(2.0f)
+        val homeTitle = context.getString(R.string.home_title)
+        val pauseLabel = context.getString(R.string.player_pause)
+        val playLabel = context.getString(R.string.player_play)
+        val backLabel = context.getString(R.string.player_back)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalThumbnailStore provides dependencies.thumbnailStore,
+                LocalPlaybackEngine provides dependencies.playbackEngine,
+                LocalAppSettingsRepository provides dependencies.settingsRepository,
+            ) {
+                OneFrameTheme(fontScale = 2.0f) {
+                    AppNavHost(dependencies = dependencies)
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            hasNodeWithText(homeTitle) && hasNodeWithText("E2E 音频文件夹")
+        }
+        composeRule.onNode(hasText("E2E 音频文件夹") and hasClickAction()).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            hasNodeWithText("测试音轨")
+        }
+        composeRule.onNode(hasText("测试音轨") and hasClickAction()).performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            hasNodeWithContentDescription(backLabel) &&
+                (hasNodeWithContentDescription(pauseLabel) || hasNodeWithContentDescription(playLabel))
+        }
+        composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(backLabel).assertIsDisplayed()
     }
 
     private fun <T> onMain(block: () -> T): T {
