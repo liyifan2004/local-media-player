@@ -108,6 +108,12 @@
     <string name="player_remove_external_subtitle">移除外挂字幕</string>
     <string name="player_no_external_subtitle">未添加外挂字幕，可从系统文件选择器选择本地字幕文件</string>
     <string name="player_pick_subtitle_file">选择字幕文件</string>
+    <string name="player_lyrics">歌词</string>
+    <string name="player_lyrics_remembered">已为当前媒体记住，下次打开自动恢复</string>
+    <string name="player_remove_lyrics">移除歌词</string>
+    <string name="player_no_lyrics">未添加歌词，可从系统文件选择器选择本地 .lrc 歌词文件</string>
+    <string name="player_pick_lyrics_file">选择歌词文件</string>
+    <string name="player_change_lyrics_file">更换歌词文件</string>
     <string name="player_subtitles_off">关闭字幕</string>
     <string name="player_queue_subtitle_format">同目录同类型 · 共 %1$d 个</string>
     <string name="player_queue_subtitle_shuffle_format">同目录同类型 · 共 %1$d 个 · 随机播放中</string>
@@ -182,6 +188,11 @@
     <string name="player_hud_subtitle_add_failed">添加字幕失败</string>
     <string name="player_hud_subtitle_removed">已移除外挂字幕</string>
     <string name="player_hud_subtitle_remove_failed">移除外挂字幕失败</string>
+    <string name="player_hud_lyrics_unreadable">无法读取所选歌词文件</string>
+    <string name="player_hud_lyrics_too_large">歌词文件过大（最大 512KB）</string>
+    <string name="player_hud_lyrics_empty">歌词文件为空或格式不支持</string>
+    <string name="player_hud_lyrics_added">已添加歌词：%1$s</string>
+    <string name="player_hud_lyrics_removed">已移除歌词</string>
     <string name="player_hud_eq_enable_failed">均衡器启用失败</string>
     <string name="player_hud_eq_preset_failed">均衡器预设应用失败</string>
     <string name="player_hud_eq_adjust_failed">均衡器调节失败</string>
@@ -227,6 +238,7 @@
     <string name="player_channel_surround_5_1">5.1 环绕</string>
     <string name="player_channel_surround_7_1">7.1 环绕</string>
     <string name="player_external_subtitle_fallback">外挂字幕</string>
+    <string name="player_lyrics_fallback">外挂歌词</string>
     <string name="player_record_screen">录制屏幕</string>
     <string name="player_stop_record_screen">停止录制</string>
     <string name="player_record_screen_state_idle">未在录制屏幕</string>

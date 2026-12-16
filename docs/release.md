@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.36 已发布：音频新增外挂 LRC 歌词（LyricsPolicy 解析/offset/当前行 16 测试、LyricsAssociationStore、PlayerLyrics 控制器与 TrackSelectionSheet 歌词节、AudioPlayerLayout 当前/下一行同步显示）；补齐播放器自定义控件/滑杆/开关焦点环（AppFocusRing/AppFocusIconButton）；releases/latest 重定向指向 v0.5.36。
 - v0.5.35 已发布：新增快速设置磁贴 PlaybackTileService（TileStatePolicy 纯规则 8 测试、面板打开期间短暂监听播放状态、暂停/继续/无媒体打开一格、API 34 PendingIntent 与低版本 Intent 兼容、磁贴图标与中英文案 5 key）；releases/latest 重定向指向 v0.5.35。
 - v0.5.34 已发布：视频播放器新增逐帧微调（FrameStepPolicy 帧率清洗/帧时长/步进夹取纯规则 10 测试；resolveVideoFrameRate 读取视频轨帧率；stepFrame 播放先暂停并 seek+HUD；队列弹层上一帧/下一帧 48dp 按钮复用长按连发；2 个新仪器测试）；releases/latest 重定向指向 v0.5.34。
 - v0.5.33 已发布：新增动态 App Shortcuts（DynamicShortcutPolicy 过滤未看完/去重倒序最多 3 条与标题截断、DynamicShortcutUpdater 使用 ShortcutManagerCompat 写入 oneframe://player/{id}、Mutex+签名缓存节流、MainActivity onResume 异步刷新、空历史清理动态保留静态）；releases/latest 重定向指向 v0.5.33。
@@ -142,4 +143,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=91 / versionName=0.5.35`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=92 / versionName=0.5.36`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

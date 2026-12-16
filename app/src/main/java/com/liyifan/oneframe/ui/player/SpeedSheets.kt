@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/interaction.MutableInteractionSource 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作；标题、说明与无障碍文案取自字符串资源。
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作；标题、说明与无障碍文案取自字符串资源。滑杆与步进按钮各自共享 InteractionSource 经 appFocusRing 绘制焦点环，步进按钮用 24dp 圆角与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -68,6 +70,7 @@ fun SpeedSheetContent(
         onPreview(clamped)
     }
     val canReset = abs(draftSpeed - 1f) > 0.005f
+    val sliderInteractionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -144,7 +147,10 @@ fun SpeedSheetContent(
                 activeTrackColor = appColors.accent,
                 inactiveTrackColor = appColors.surfaceHigh,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            interactionSource = sliderInteractionSource,
+            modifier = Modifier
+                .fillMaxWidth()
+                .appFocusRing(interactionSource = sliderInteractionSource),
         )
         Row(
             modifier = Modifier
@@ -208,12 +214,23 @@ private fun RoundStepButton(
     contentDescription: String,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
             .background(appColors.surfaceElevated)
-            .clickable(role = Role.Button, onClick = onClick),
+            .appFocusRing(
+                interactionSource = interactionSource,
+                cornerRadius = 24.dp,
+                drawPressOverlay = true,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

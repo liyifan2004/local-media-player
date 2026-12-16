@@ -1,0 +1,65 @@
+/*
+[INPUT]: 依赖 android.content.Context/SharedPreferences 与 java.util.Base64
+[OUTPUT]: 导出 LyricsAssociationStore（get、put、remove）
+[POS]: data 层的外挂歌词关联持久化入口。使用 SharedPreferences 的 lyrics_associations 文件，按媒体 URI 的 URL 安全 Base64 键保存单个 LRC 歌词 URI；PlayerLyricsController 选择歌词时写入、移除或自动恢复失败时删除、进入播放页时读取并校验可读性；非法键值静默忽略且所有操作经 runCatching 防抛异常。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.data
+
+import android.content.Context
+import java.util.Base64
+
+class LyricsAssociationStore(context: Context) {
+    private val preferences = context.applicationContext
+        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    /** 读取媒体 URI 对应的 LRC 歌词 URI；缺失、损坏或非法条目返回 null，损坏条目会被静默清理。 */
+    fun get(mediaUri: String): String? {
+        val key = associationKey(mediaUri) ?: return null
+        val raw = runCatching { preferences.getString(key, null) }.getOrNull() ?: return null
+        if (!isValidLyricsUri(raw)) {
+            remove(mediaUri)
+            return null
+        }
+        return raw
+    }
+
+    /** 写入媒体 URI 对应的 LRC 歌词 URI；参数非法或写入失败返回 false，不抛出异常。 */
+    fun put(mediaUri: String, lyricsUri: String): Boolean {
+        val key = associationKey(mediaUri) ?: return false
+        if (!isValidLyricsUri(lyricsUri)) return false
+        return runCatching {
+            preferences.edit().putString(key, lyricsUri).apply()
+            true
+        }.getOrDefault(false)
+    }
+
+    /** 删除媒体 URI 对应的歌词关联；缺失键、非法键或写入失败静默忽略，不抛出异常。 */
+    fun remove(mediaUri: String) {
+        val key = associationKey(mediaUri) ?: return
+        runCatching {
+            preferences.edit().remove(key).apply()
+        }
+    }
+
+    private fun associationKey(mediaUri: String): String? {
+        if (!isValidText(mediaUri)) return null
+        return runCatching {
+            KEY_PREFIX + Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(mediaUri.toByteArray(Charsets.UTF_8))
+        }.getOrNull()
+    }
+
+    private fun isValidLyricsUri(uri: String): Boolean =
+        isValidText(uri) && uri.none { it == '\n' || it == '\r' || it == '\u0000' }
+
+    private fun isValidText(value: String): Boolean =
+        value.isNotBlank() && value.length <= MAX_VALUE_LENGTH
+
+    private companion object {
+        const val PREFERENCES_NAME = "lyrics_associations"
+        const val KEY_PREFIX = "lyrics:"
+        const val MAX_VALUE_LENGTH = 8192
+    }
+}

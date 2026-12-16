@@ -1,0 +1,35 @@
+/*
+[INPUT]: 依赖 Compose Material3 IconButton、foundation.interaction.MutableInteractionSource、runtime（Composable、remember）、ui.Modifier、ui.unit.Dp 与同包 appFocusRing
+[OUTPUT]: 导出 internal 的 AppFocusIconButton(onClick, modifier, focusCornerRadius, content) 组合函数
+[POS]: ui/components 的 Material3 IconButton 焦点包装。保留 IconButton 内置 ripple，通过共享 InteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点环；供播放器顶栏图标与主播放按钮复用。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun AppFocusIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusCornerRadius: Dp = 24.dp,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.appFocusRing(
+            interactionSource = interactionSource,
+            cornerRadius = focusCornerRadius,
+        ),
+        interactionSource = interactionSource,
+        content = content,
+    )
+}

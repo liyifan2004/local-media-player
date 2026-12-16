@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、focusable、gestures.detectTapGestures、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、R.string.player_* 资源
+[INPUT]: 依赖 Compose foundation（background、clickable、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、ui.components.appFocusRing、R.string.player_* 资源
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 56dp 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮）
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键以显示解锁浮层（3 秒自动隐藏，解锁浮层隐藏时焦点回到全屏捕获层，TalkBack 下常显并自动聚焦解锁按钮）并在点击或确认解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定；全部提示与无障碍文案取自 R.string.player_* 资源。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键以显示解锁浮层（3 秒自动隐藏，解锁浮层隐藏时焦点回到全屏捕获层，TalkBack 下常显并自动聚焦解锁按钮）并在点击或确认解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定。锁定入口、解锁按钮与锁徽标均为圆形 clickable，共享 InteractionSource 经 appFocusRing 以半径等于尺寸一半绘制圆形焦点环与按压覆盖层；全屏捕获层只负责焦点承接不绘制焦点环。全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
@@ -61,11 +63,19 @@ internal fun PlayerLockEntryButton(
 ) {
     val lockLabel = stringResource(R.string.player_lock_controls)
     val unlockedState = stringResource(R.string.player_lock_state_unlocked)
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
+            .appFocusRing(
+                interactionSource = interactionSource,
+                cornerRadius = 24.dp,
+                drawPressOverlay = true,
+            )
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 role = Role.Button,
                 onClickLabel = lockLabel,
                 onClick = onClick,
@@ -133,6 +143,7 @@ internal fun BoxScope.PlayerLockOverlay(
         val unlockLabel = stringResource(R.string.player_unlock_controls)
         val lockedTapUnlockState = stringResource(R.string.player_lock_state_locked_tap_unlock)
         val lockedTapUnlockText = stringResource(R.string.player_locked_tap_to_unlock)
+        val unlockInteractionSource = remember { MutableInteractionSource() }
         Column(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -143,7 +154,14 @@ internal fun BoxScope.PlayerLockOverlay(
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.72f))
                     .focusRequester(unlockFocusRequester)
+                    .appFocusRing(
+                        interactionSource = unlockInteractionSource,
+                        cornerRadius = 28.dp,
+                        drawPressOverlay = true,
+                    )
                     .clickable(
+                        interactionSource = unlockInteractionSource,
+                        indication = null,
                         role = Role.Button,
                         onClickLabel = unlockLabel,
                         onClick = onUnlock,
@@ -180,13 +198,21 @@ internal fun BoxScope.PlayerLockOverlay(
     } else if (PlayerLockPolicy.shouldShowLockBadge(locked = locked, controlsVisible = showUnlockButton)) {
         val showUnlockLabel = stringResource(R.string.player_show_unlock_button)
         val lockedShowUnlockState = stringResource(R.string.player_lock_state_locked_tap_show_unlock)
+        val badgeInteractionSource = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.45f))
+                .appFocusRing(
+                    interactionSource = badgeInteractionSource,
+                    cornerRadius = 24.dp,
+                    drawPressOverlay = true,
+                )
                 .clickable(
+                    interactionSource = badgeInteractionSource,
+                    indication = null,
                     role = Role.Button,
                     onClickLabel = showUnlockLabel,
                     onClick = onTapLockedScreen,

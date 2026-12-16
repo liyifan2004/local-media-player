@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键 10 秒跳转焦点支持；轨道与触点分数按布局方向水平镜像）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与 D-pad 左右键优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
+[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme 颜色/tabular() 与同包 appFocusRing
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键 10 秒跳转焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与 D-pad 左右键优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -135,6 +136,7 @@ fun PlayerSeekBar(
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
     val currentOnScrubCancel by rememberUpdatedState(onScrubCancel)
     val currentOnAccessibilitySeek by rememberUpdatedState(onAccessibilitySeek)
+    val interactionSource = remember { MutableInteractionSource() }
     var barWidthPx by remember { mutableIntStateOf(0) }
     val seekBarDescription = stringResource(R.string.components_seek_bar_description)
     val seekBackLabel = stringResource(R.string.components_seek_back_10s)
@@ -161,6 +163,7 @@ fun PlayerSeekBar(
             .fillMaxWidth()
             .height(SeekBarHeight)
             .onSizeChanged { barWidthPx = it.width }
+            .appFocusRing(interactionSource = interactionSource)
             .semantics {
                 contentDescription = seekBarDescription
                 stateDescription = "${formatPlaybackTime(semanticPositionMs)} / ${formatPlaybackTime(durationMs)}"
@@ -230,7 +233,7 @@ fun PlayerSeekBar(
                 }
                 true
             }
-            .focusable(),
+            .focusable(interactionSource = interactionSource),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val width = size.width

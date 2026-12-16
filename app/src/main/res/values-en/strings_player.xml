@@ -108,6 +108,12 @@
     <string name="player_remove_external_subtitle">Remove External Subtitle</string>
     <string name="player_no_external_subtitle">No external subtitle added; choose a local subtitle file from the system file picker</string>
     <string name="player_pick_subtitle_file">Choose Subtitle File</string>
+    <string name="player_lyrics">Lyrics</string>
+    <string name="player_lyrics_remembered">Remembered for this media and restored automatically next time</string>
+    <string name="player_remove_lyrics">Remove Lyrics</string>
+    <string name="player_no_lyrics">No lyrics added. Choose a local .lrc file from the system file picker.</string>
+    <string name="player_pick_lyrics_file">Choose Lyrics File</string>
+    <string name="player_change_lyrics_file">Change Lyrics File</string>
     <string name="player_subtitles_off">Subtitles Off</string>
     <string name="player_queue_subtitle_format">Same folder &amp; type · %1$d items</string>
     <string name="player_queue_subtitle_shuffle_format">Same folder &amp; type · %1$d items · Shuffle On</string>
@@ -182,6 +188,11 @@
     <string name="player_hud_subtitle_add_failed">Failed to add subtitle</string>
     <string name="player_hud_subtitle_removed">External subtitle removed</string>
     <string name="player_hud_subtitle_remove_failed">Failed to remove external subtitle</string>
+    <string name="player_hud_lyrics_unreadable">Unable to read selected lyrics file</string>
+    <string name="player_hud_lyrics_too_large">Lyrics file is too large (max 512KB)</string>
+    <string name="player_hud_lyrics_empty">Lyrics file is empty or unsupported</string>
+    <string name="player_hud_lyrics_added">Lyrics added: %1$s</string>
+    <string name="player_hud_lyrics_removed">Lyrics removed</string>
     <string name="player_hud_eq_enable_failed">Failed to enable equalizer</string>
     <string name="player_hud_eq_preset_failed">Failed to apply equalizer preset</string>
     <string name="player_hud_eq_adjust_failed">Failed to adjust equalizer</string>
@@ -227,6 +238,7 @@
     <string name="player_channel_surround_5_1">5.1 Surround</string>
     <string name="player_channel_surround_7_1">7.1 Surround</string>
     <string name="player_external_subtitle_fallback">External Subtitle</string>
+    <string name="player_lyrics_fallback">External Lyrics</string>
     <string name="player_record_screen">Record Screen</string>
     <string name="player_stop_record_screen">Stop Recording</string>
     <string name="player_record_screen_state_idle">Not recording screen</string>

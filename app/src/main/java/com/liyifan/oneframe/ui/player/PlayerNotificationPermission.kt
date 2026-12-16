@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context、ContextCompat、Compose foundation.layout.heightIn、Material3（AlertDialog、MaterialTheme、Text、TextButton）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* 资源、ui.text.font.FontWeight、ui.theme.appColors、ui.unit.dp、lifecycle-runtime-compose.LifecycleResumeEffect
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context、ContextCompat、Compose foundation.layout.heightIn、foundation.interaction.MutableInteractionSource、Material3（AlertDialog、MaterialTheme、Text、TextButton）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* 资源、ui.text.font.FontWeight、ui.theme.appColors、ui.components.appFocusRing、ui.unit.dp、lifecycle-runtime-compose.LifecycleResumeEffect
 [OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect 与内部 PlayerNotificationPermissionDialog
-[POS]: ui/player 的通知权限单次引导边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs，键 notification_permission_prompted）安全持久化已提示标记；PlayerNotificationPermissionEffect 在非 PiP 组合中展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记且不阻塞播放。
+[POS]: ui/player 的通知权限单次引导边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs，键 notification_permission_prompted）安全持久化已提示标记；PlayerNotificationPermissionEffect 在非 PiP 组合中展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记且不阻塞播放。弹窗两个 TextButton 共享 InteractionSource 经 appFocusRing 叠加 24dp 圆角焦点环并保留 M3 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.appColors
 
 const val POST_NOTIFICATIONS_MIN_SDK: Int = 33
@@ -148,6 +150,8 @@ internal fun PlayerNotificationPermissionDialog(
 ) {
     val allowStateDescription = stringResource(R.string.player_notification_allow_state)
     val laterStateDescription = stringResource(R.string.player_notification_later_state)
+    val allowInteractionSource = remember { MutableInteractionSource() }
+    val laterInteractionSource = remember { MutableInteractionSource() }
     AlertDialog(
         onDismissRequest = onLater,
         shape = MaterialTheme.shapes.extraLarge,
@@ -171,8 +175,13 @@ internal fun PlayerNotificationPermissionDialog(
         confirmButton = {
             TextButton(
                 onClick = onAllow,
+                interactionSource = allowInteractionSource,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
+                    .appFocusRing(
+                        interactionSource = allowInteractionSource,
+                        cornerRadius = 24.dp,
+                    )
                     .semantics { stateDescription = allowStateDescription },
             ) {
                 Text(
@@ -185,8 +194,13 @@ internal fun PlayerNotificationPermissionDialog(
         dismissButton = {
             TextButton(
                 onClick = onLater,
+                interactionSource = laterInteractionSource,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
+                    .appFocusRing(
+                        interactionSource = laterInteractionSource,
+                        cornerRadius = 24.dp,
+                    )
                     .semantics { stateDescription = laterStateDescription },
             ) {
                 Text(

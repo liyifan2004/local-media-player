@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/verticalScroll、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/verticalScroll、foundation.interaction.MutableInteractionSource、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 VolumeSheetContent（音量弹层内容）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。音量滑杆、5 段频段滑杆与均衡器 Switch 各自共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 自带 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -44,6 +46,7 @@ import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -67,6 +70,7 @@ fun VolumeSheetContent(
     onBandChange: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val boosted = level > 1f
+    val volumeSliderInteraction = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -140,7 +144,10 @@ fun VolumeSheetContent(
                 activeTrackColor = if (boosted) appColors.warning else appColors.accent,
                 inactiveTrackColor = appColors.surfaceHigh,
             ),
-            modifier = Modifier.fillMaxWidth(),
+            interactionSource = volumeSliderInteraction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .appFocusRing(interactionSource = volumeSliderInteraction),
         )
         Row(
             modifier = Modifier
@@ -220,6 +227,7 @@ private fun EqualizerSection(
     onBandChange: (Int, Int) -> Unit,
 ) {
     val equalizerSwitchDescription = stringResource(R.string.player_equalizer_switch_description)
+    val switchInteractionSource = remember { MutableInteractionSource() }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -251,9 +259,15 @@ private fun EqualizerSection(
                     uncheckedTrackColor = appColors.surfaceHigh,
                     uncheckedBorderColor = appColors.outline,
                 ),
-                modifier = Modifier.semantics {
-                    contentDescription = equalizerSwitchDescription
-                },
+                interactionSource = switchInteractionSource,
+                modifier = Modifier
+                    .appFocusRing(
+                        interactionSource = switchInteractionSource,
+                        cornerRadius = 24.dp,
+                    )
+                    .semantics {
+                        contentDescription = equalizerSwitchDescription
+                    },
             )
         }
         if (!supported) {
@@ -296,6 +310,7 @@ private fun EqualizerSection(
                         R.string.player_equalizer_band_description,
                         frequencyLabel,
                     )
+                    val bandInteractionSource = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -321,8 +336,10 @@ private fun EqualizerSection(
                                 activeTrackColor = appColors.accent,
                                 inactiveTrackColor = appColors.surfaceHigh,
                             ),
+                            interactionSource = bandInteractionSource,
                             modifier = Modifier
                                 .weight(1f)
+                                .appFocusRing(interactionSource = bandInteractionSource)
                                 .semantics {
                                     contentDescription = bandDescription
                                     stateDescription = "$frequencyLabel $gainLabel"

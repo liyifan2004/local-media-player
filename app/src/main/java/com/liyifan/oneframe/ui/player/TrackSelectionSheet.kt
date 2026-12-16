@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 MaterialTheme、图标 Icons.Rounded.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；外挂歌词节展示当前歌词标签、记住提示、移除歌词与选择/更换 .lrc 歌词文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,9 @@ fun TrackSelectionSheetContent(
     externalSubtitleLabel: String? = null,
     onPickSubtitleFile: () -> Unit = {},
     onRemoveExternalSubtitle: () -> Unit = {},
+    lyricsLabel: String? = null,
+    onPickLyricsFile: () -> Unit = {},
+    onRemoveLyrics: () -> Unit = {},
 ) {
     var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
     var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
@@ -193,6 +196,60 @@ fun TrackSelectionSheetContent(
             enabled = true,
             onClick = onPickSubtitleFile,
         )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = stringResource(R.string.player_lyrics),
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (lyricsLabel != null) {
+            Text(
+                text = stringResource(R.string.player_lyrics_remembered),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = lyricsLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.accent,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+                SheetTextAction(
+                    text = stringResource(R.string.player_remove_lyrics),
+                    enabled = true,
+                    onClick = onRemoveLyrics,
+                )
+            }
+            Spacer(Modifier.height(Spacing.s8))
+            SheetTextAction(
+                text = stringResource(R.string.player_change_lyrics_file),
+                enabled = true,
+                onClick = onPickLyricsFile,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.player_no_lyrics),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+            Spacer(Modifier.height(Spacing.s8))
+            SheetTextAction(
+                text = stringResource(R.string.player_pick_lyrics_file),
+                enabled = true,
+                onClick = onPickLyricsFile,
+            )
+        }
         Spacer(Modifier.height(AppSpacing.blockGap))
         Row(
             modifier = Modifier.fillMaxWidth(),

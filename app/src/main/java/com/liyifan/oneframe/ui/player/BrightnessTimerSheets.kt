@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；全部文案取自字符串资源。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮用 24dp 圆角焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -73,6 +75,7 @@ fun BrightnessSheetContent(
     val clampedBrightness = brightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
     val percentLabel = formatBrightnessPercent(clampedBrightness)
     val sliderDescription = stringResource(R.string.player_brightness_slider_description)
+    val sliderInteractionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -123,8 +126,10 @@ fun BrightnessSheetContent(
                 activeTrackColor = appColors.accent,
                 inactiveTrackColor = appColors.surfaceHigh,
             ),
+            interactionSource = sliderInteractionSource,
             modifier = Modifier
                 .fillMaxWidth()
+                .appFocusRing(interactionSource = sliderInteractionSource)
                 .semantics {
                     contentDescription = sliderDescription
                     stateDescription = percentLabel
@@ -370,12 +375,24 @@ private fun CustomStepButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
             .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .appFocusRing(
+                interactionSource = interactionSource,
+                cornerRadius = 24.dp,
+                drawPressOverlay = true,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

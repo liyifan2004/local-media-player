@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation.layout、material3.Text/MaterialTheme、ui.components.MediaThumbnail、data.MediaItemEntity 与 ui.theme 颜色/间距
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏）
-[POS]: ui/player 的音频页布局。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面。
+[INPUT]: 依赖 Compose foundation.layout、material3.Text/MaterialTheme、ui.components.MediaThumbnail、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme 颜色/间距
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行与当前播放位置）
+[POS]: ui/player 的音频页布局。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView（无歌词时布局与节点完全不变）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -41,6 +42,8 @@ fun AudioPlayerLayout(
     controlsShown: Boolean,
     centerControls: @Composable () -> Unit,
     bottomControls: @Composable () -> Unit,
+    lyricsLines: List<LrcLine> = emptyList(),
+    lyricsPositionMs: Long = 0L,
 ) {
     if (isLandscape) {
         Column(
@@ -54,22 +57,35 @@ fun AudioPlayerLayout(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
+                val lyricsReserveDp = if (lyricsLines.isNotEmpty()) 72f else 0f
                 val safeArtworkSize = minOf(
                     artworkSizeDp,
-                    (maxHeight.value - 64f).toInt().coerceAtLeast(72),
+                    (maxHeight.value - 64f - lyricsReserveDp).toInt().coerceAtLeast(72),
                 )
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AudioArtwork(
-                        item = item,
-                        artworkSizeDp = safeArtworkSize,
-                        isLandscape = true,
+                    Column(
                         modifier = Modifier
                             .weight(0.44f)
                             .padding(start = Spacing.s24, end = Spacing.s8),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        AudioArtwork(
+                            item = item,
+                            artworkSizeDp = safeArtworkSize,
+                            isLandscape = true,
+                        )
+                        if (lyricsLines.isNotEmpty()) {
+                            Spacer(Modifier.height(Spacing.s12))
+                            AudioLyricsView(
+                                lines = lyricsLines,
+                                positionMs = lyricsPositionMs,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .weight(0.56f)
@@ -112,6 +128,16 @@ fun AudioPlayerLayout(
                         isLandscape = false,
                         modifier = Modifier.padding(horizontal = Spacing.s24),
                     )
+                    if (lyricsLines.isNotEmpty()) {
+                        Spacer(Modifier.height(Spacing.s16))
+                        AudioLyricsView(
+                            lines = lyricsLines,
+                            positionMs = lyricsPositionMs,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.s24),
+                        )
+                    }
                     if (controlsShown) {
                         Spacer(Modifier.height(Spacing.s24))
                         centerControls()

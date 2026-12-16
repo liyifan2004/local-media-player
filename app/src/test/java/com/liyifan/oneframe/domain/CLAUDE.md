@@ -11,6 +11,7 @@ members:
   ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
+  LyricsPolicyTest.kt: LRC 歌词解析纯规则测试（各种时间格式/多标签/offset 正负与夹取/BOM/元数据/坏行/间奏空行/当前行与下一行边界，16 个用例）
   TileStatePolicyTest.kt: 快速设置磁贴纯规则测试（三态判定、active/opensApp、本地化 label 优先与空白/null 回退、默认标签互异，8 个用例）
   FrameStepPolicyTest.kt: 逐帧步进纯规则测试（帧率清洗/帧时长/正负与 0 方向/多帧/边界夹取/未知时长/溢出，10 个用例）
   DynamicShortcutPolicyTest.kt: 动态快捷方式纯规则测试（空/无效/已完成过滤、3 秒边界、倒序去重、上限、标题清洗回退截断、深链一致性、签名与确定性，15 个用例）

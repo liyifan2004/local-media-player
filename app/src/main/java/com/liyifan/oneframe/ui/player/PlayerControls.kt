@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
+[INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.components.appFocusRing、ui.components.AppFocusIconButton、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调，同时用稳定包装的 gatedPlayerHapticFeedback 经 LocalHapticFeedback 包裹 PlayerSeekBar，使拖动起步与端点磁吸触觉按 hapticsEnabled 实时生效；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，showDirectory 为 true 时视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标、无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调，同时用稳定包装的 gatedPlayerHapticFeedback 经 LocalHapticFeedback 包裹 PlayerSeekBar，使拖动起步与端点磁吸触觉按 hapticsEnabled 实时生效；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，showDirectory 为 true 时视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标、无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,7 +70,9 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -138,7 +140,7 @@ fun TopBarOverlay(
             .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
+        AppFocusIconButton(onClick = onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = stringResource(R.string.player_back),
@@ -186,7 +188,7 @@ fun TopBarOverlay(
         } else {
             Spacer(Modifier.weight(1f))
         }
-        IconButton(onClick = onTimerClick) {
+        AppFocusIconButton(onClick = onTimerClick) {
             Icon(
                 imageVector = Icons.Rounded.Timer,
                 contentDescription = if (hasActiveTimer) {
@@ -197,7 +199,7 @@ fun TopBarOverlay(
                 tint = if (hasActiveTimer) overlayAccent else actionTint,
             )
         }
-        IconButton(
+        AppFocusIconButton(
             onClick = onTracksClick,
             modifier = Modifier.size(48.dp),
         ) {
@@ -208,7 +210,7 @@ fun TopBarOverlay(
             )
         }
         if (showQueue) {
-            IconButton(
+            AppFocusIconButton(
                 onClick = onQueueClick,
                 modifier = Modifier.size(48.dp),
             ) {
@@ -220,7 +222,7 @@ fun TopBarOverlay(
             }
         }
         if (item.mediaType == MediaType.VIDEO) {
-            IconButton(onClick = onCycleResize) {
+            AppFocusIconButton(onClick = onCycleResize) {
                 Icon(
                     imageVector = Icons.Rounded.AspectRatio,
                     contentDescription = stringResource(R.string.player_cycle_aspect_ratio),
@@ -228,7 +230,7 @@ fun TopBarOverlay(
                 )
             }
             if (showPipButton) {
-                IconButton(
+                AppFocusIconButton(
                     onClick = onPipClick,
                     modifier = Modifier.size(48.dp),
                 ) {
@@ -241,7 +243,7 @@ fun TopBarOverlay(
             }
         }
         if (!showTitle && showDirectory) {
-            IconButton(onClick = onOpenDirectory) {
+            AppFocusIconButton(onClick = onOpenDirectory) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = stringResource(R.string.player_open_directory),
@@ -264,12 +266,20 @@ private fun PlayerIconButton(
     tint: Color = Color.White,
     background: Color = ControlBackground,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(background)
+            .appFocusRing(
+                interactionSource = interactionSource,
+                cornerRadius = size / 2,
+                drawPressOverlay = true,
+            )
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
@@ -299,7 +309,7 @@ private fun SeekStepButton(
             .size(52.dp)
             .clip(CircleShape)
             .background(background)
-            .seekPressRepeat(enabled = true, onClick = onClick),
+            .seekPressRepeat(enabled = true, focusCornerRadius = 26.dp, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -354,13 +364,14 @@ fun PlayerCenterControls(
             foreground = foreground,
             onClick = onRewind,
         )
-        IconButton(
+        AppFocusIconButton(
             onClick = onTogglePlayPause,
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape)
                 .background(Color.White)
                 .border(1.dp, if (appColors.isLight) appColors.outline else Color.Transparent, CircleShape),
+            focusCornerRadius = 36.dp,
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

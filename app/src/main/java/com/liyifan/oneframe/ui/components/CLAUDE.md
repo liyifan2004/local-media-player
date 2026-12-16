@@ -17,4 +17,6 @@ members:
 （通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动；AppPrimaryButton/AppSecondaryButton/AppTopBar 返回按钮叠加统一 AppFocusIndication 焦点环）
 PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   M3uPlaylistExportController.kt: 公共 M3U 导出协调器（rememberM3uPlaylistExport：CreateDocument audio/x-mpegurl、待导出快照、导出中状态、IO UTF-8 写 buildM3u、Success/Failure 回调；launch/launchWithSuggestedName，过滤空白/控制字符 URI）
+  AppFocusRing.kt: Modifier.appFocusRing(interactionSource, cornerRadius, drawPressOverlay) 统一焦点环/按压覆盖 modifier，供自定义交互控件复用
+  AppFocusIconButton.kt: 保留 Material3 ripple 的 IconButton 焦点环包装（共享 interactionSource）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
