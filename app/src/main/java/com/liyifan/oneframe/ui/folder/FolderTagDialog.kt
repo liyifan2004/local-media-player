@@ -1,0 +1,303 @@
+/*
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState；依赖同包 FolderTagUiState；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
+[OUTPUT]: 导出 internal FolderTagDialog（多选媒体批量打标签底部弹层：快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
+[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.IndeterminateCheckBox
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.TagPolicy
+import com.liyifan.oneframe.domain.TagSelection
+import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FolderTagDialog(
+    state: FolderTagUiState,
+    onDismiss: () -> Unit,
+    onToggleTag: (Long) -> Unit,
+    onCreateTag: (String, (String?) -> Unit) -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var newTagName by rememberSaveable { mutableStateOf("") }
+    var createError by remember { mutableStateOf<String?>(null) }
+    val focusManager = LocalFocusManager.current
+    val interactionEnabled = !state.loading && !state.creating && state.pendingTagIds.isEmpty()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = appColors.surface,
+        shape = MaterialTheme.shapes.extraLarge,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.sheetHorizontal)
+                .padding(bottom = AppSpacing.sheetBottom),
+        ) {
+            Text(
+                text = "选择标签",
+                style = MaterialTheme.typography.titleLarge,
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.height(AppSpacing.sheetTitleGap))
+            Text(
+                text = "已选 ${state.selectedMediaIds.size} 个媒体，点按标签切换关联",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textSecondary,
+            )
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = newTagName,
+                    onValueChange = {
+                        newTagName = it
+                        createError = null
+                    },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = interactionEnabled,
+                    placeholder = {
+                        Text(
+                            text = "新建标签名称",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textTertiary,
+                        )
+                    },
+                    isError = createError != null,
+                    shape = MaterialTheme.shapes.small,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = appColors.textPrimary,
+                        unfocusedTextColor = appColors.textPrimary,
+                        errorTextColor = appColors.textPrimary,
+                        focusedContainerColor = appColors.surfaceElevated,
+                        unfocusedContainerColor = appColors.surfaceElevated,
+                        errorContainerColor = appColors.surfaceElevated,
+                        focusedBorderColor = appColors.accent,
+                        unfocusedBorderColor = appColors.borderSubtle,
+                        errorBorderColor = appColors.error,
+                        cursorColor = appColors.accent,
+                        errorCursorColor = appColors.error,
+                        focusedPlaceholderColor = appColors.textTertiary,
+                        unfocusedPlaceholderColor = appColors.textTertiary,
+                    ),
+                )
+                AppPrimaryButton(
+                    text = "添加",
+                    onClick = {
+                        onCreateTag(newTagName) { error ->
+                            if (error == null) {
+                                newTagName = ""
+                                createError = null
+                                focusManager.clearFocus()
+                            } else {
+                                createError = error
+                            }
+                        }
+                    },
+                    loading = state.creating,
+                    enabled = interactionEnabled,
+                )
+            }
+            if (createError != null) {
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = createError.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (state.errorMessage != null) {
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = state.errorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            Spacer(Modifier.height(AppSpacing.controlGap))
+            when {
+                state.loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(96.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = appColors.accent,
+                            strokeWidth = 2.dp,
+                        )
+                    }
+                }
+
+                state.tags.isEmpty() -> {
+                    Text(
+                        text = "还没有标签，可在上方新建或到设置 > 标签管理",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textSecondary,
+                        modifier = Modifier.padding(vertical = Spacing.s24),
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                    ) {
+                        items(items = state.tags, key = { tag -> tag.id }) { tag ->
+                            FolderTagRow(
+                                tag = tag,
+                                selection = TagPolicy.tagSelectionState(
+                                    selectedMediaIds = state.selectedMediaIds,
+                                    tagIdsByMedia = state.tagIdsByMedia,
+                                    tagId = tag.id,
+                                ),
+                                enabled = interactionEnabled,
+                                onClick = { onToggleTag(tag.id) },
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.controlGap))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "关闭",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = appColors.accent,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderTagRow(
+    tag: TagSummary,
+    selection: TagSelection,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val toggleState = when (selection) {
+        TagSelection.ALL -> ToggleableState.On
+        TagSelection.SOME -> ToggleableState.Indeterminate
+        TagSelection.NONE -> ToggleableState.Off
+    }
+    val icon = when (selection) {
+        TagSelection.ALL -> Icons.Rounded.CheckBox
+        TagSelection.SOME -> Icons.Rounded.IndeterminateCheckBox
+        TagSelection.NONE -> Icons.Rounded.CheckBoxOutlineBlank
+    }
+    val iconTint = when (selection) {
+        TagSelection.ALL, TagSelection.SOME -> appColors.accent
+        TagSelection.NONE -> appColors.textTertiary
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .triStateToggleable(
+                state = toggleState,
+                onClick = onClick,
+                enabled = enabled,
+                role = Role.Checkbox,
+            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.width(Spacing.s12))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = tag.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = "${tag.mediaCount} 个媒体",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+    }
+}

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Sell/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary）
 [OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -185,6 +186,7 @@ internal fun SelectionActionBar(
     desiredFavorite: Boolean?,
     onToggleSelectAll: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
+    onRequestTags: () -> Unit,
     onRequestRemove: () -> Unit,
 ) {
     Row(
@@ -215,6 +217,19 @@ internal fun SelectionActionBar(
                 text = if (desiredFavorite) "收藏所选" else "取消收藏所选",
                 leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                 onClick = { onSetFavorite(desiredFavorite) },
+            )
+        }
+        IconButton(
+            onClick = onRequestTags,
+            enabled = summary.selectedCount > 0,
+            modifier = Modifier.semantics {
+                stateDescription = "为所选 ${summary.selectedCount} 项管理标签"
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Sell,
+                contentDescription = "标签",
+                tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
             )
         }
         IconButton(

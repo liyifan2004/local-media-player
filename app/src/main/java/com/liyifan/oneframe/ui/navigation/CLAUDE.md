@@ -2,5 +2,5 @@ module: ui/navigation/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppNavHost.kt: ShortcutActions、AppShortcut、Routes 与 AppNavHost，连接首页/搜索/播放历史/收藏聚合页/设置/关于/导入/目录浏览/播放器九屏并配置 220ms 进入 / 140ms 退出强 ease-out 转场，消费 pendingShortcut 导航到搜索/导入并回调清空，创建各 ViewModel（播放器工厂从 settingsRepository 读取 resumeRewindSeconds 换算为毫秒传入），传递导入结果提示、首页搜索/历史/收藏入口（FAVORITES 路由带返回）、设置到关于页跳转、搜索结果/历史/收藏点击播放跳转、收藏页返回媒体库及播放器到所在目录的跳转
+  AppNavHost.kt: ShortcutActions、AppShortcut、Routes（含 TAGS 标签管理路由）与 AppNavHost，连接首页/搜索/播放历史/收藏聚合页/设置/标签管理/关于/导入/目录浏览/播放器十屏并配置 220ms 进入 / 140ms 退出强 ease-out 转场，消费 pendingShortcut 导航到搜索/导入并回调清空，创建各 ViewModel（播放器工厂从 settingsRepository 读取 resumeRewindSeconds 换算为毫秒传入，标签管理工厂注入 MediaRepository），传递导入结果提示、首页搜索/历史/收藏入口（FAVORITES 路由带返回）、设置到标签管理与关于页跳转、搜索结果/历史/收藏点击播放跳转、收藏页返回媒体库及播放器到所在目录的跳转
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试。
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流、tagState（FolderTagUiState）与 openTagDialog/tagState/dismissTagDialog/toggleTagForSelected/createTagForSelected 标签弹层入口及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -138,12 +138,18 @@ class FolderViewModel(
     private val _messages = MutableSharedFlow<FolderMessage>(extraBufferCapacity = 8)
     private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
     private var batchJob: Job? = null
+    private val tagController = FolderTagController(repository, viewModelScope) { message ->
+        _messages.tryEmit(message)
+    }
 
     /** 批量操作结果的单次提示消息，由目录页以 Snackbar 展示。 */
     val messages: SharedFlow<FolderMessage> = _messages.asSharedFlow()
 
     /** 最近一次成功批量移除的撤销快照；仅保留最近一批，撤销成功或无移除结果时为空。 */
     val pendingUndo: StateFlow<MediaUndo?> = _pendingUndo.asStateFlow()
+
+    /** 多选批量打标签弹层状态。 */
+    val tagState: StateFlow<FolderTagUiState> = tagController.state
 
     val uiState: StateFlow<FolderUiState> = combine(
         repository.observeFolderById(folderId),
@@ -336,9 +342,36 @@ class FolderViewModel(
         selectedIds.value = MediaSelectionPolicy.selectAll(targets)
     }
 
-    /** 清空多选集合并退出多选模式。 */
+    /** 清空多选集合并退出多选模式，同时关闭打标签弹层并清理临时状态。 */
     fun clearSelection() {
         selectedIds.value = emptySet()
+        tagController.reset()
+    }
+
+    /** 为当前可见选中媒体打开标签弹层；没有选中项时不操作。 */
+    fun openTagDialog() {
+        val state = uiState.value
+        val mediaIds = MediaSelectionPolicy.selectedMediaIds(
+            state.selectedIds,
+            state.items.map { it.toSelectionTarget() },
+        )
+        if (mediaIds.isEmpty()) return
+        tagController.open(mediaIds)
+    }
+
+    /** 关闭标签弹层并清理临时状态，保留当前选择。 */
+    fun dismissTagDialog() {
+        tagController.dismiss()
+    }
+
+    /** 切换单个标签在所选媒体集合上的关联状态；写库失败回滚并提示。 */
+    fun toggleTagForSelected(tagId: Long) {
+        tagController.toggleTag(tagId)
+    }
+
+    /** 在标签弹层内快速新建标签并自动关联到当前所选媒体。 */
+    fun createTagForSelected(rawName: String, onResult: (String?) -> Unit) {
+        tagController.createTag(rawName, onResult)
     }
 
     /** 退出多选模式的语义别名，供系统返回键与关闭按钮调用。 */

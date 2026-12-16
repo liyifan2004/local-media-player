@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口与排序菜单入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口与排序菜单入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染；标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,6 +66,7 @@ fun FolderRoute(
     onItemClick: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val tagState by viewModel.tagState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var gridMode by rememberSaveable { mutableStateOf(true) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -80,7 +81,9 @@ fun FolderRoute(
     }
 
     BackHandler {
-        if (uiState.selectionMode) {
+        if (tagState.visible) {
+            viewModel.dismissTagDialog()
+        } else if (uiState.selectionMode) {
             viewModel.exitSelection()
         } else if (uiState.folder != null && (searchExpanded || uiState.isSearchActive)) {
             if (uiState.searchQuery.isNotEmpty()) {
@@ -121,9 +124,18 @@ fun FolderRoute(
         onSelectAll = viewModel::selectAll,
         onClearSelection = viewModel::exitSelection,
         onSetSelectedFavorite = viewModel::setSelectedFavorite,
+        onRequestTags = viewModel::openTagDialog,
         onRemoveSelected = viewModel::removeSelectedMedia,
         onBack = onBack,
     )
+    if (tagState.visible) {
+        FolderTagDialog(
+            state = tagState,
+            onDismiss = viewModel::dismissTagDialog,
+            onToggleTag = viewModel::toggleTagForSelected,
+            onCreateTag = viewModel::createTagForSelected,
+        )
+    }
 }
 
 @Composable
@@ -152,6 +164,7 @@ private fun FolderScreen(
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
     onSetSelectedFavorite: (Boolean) -> Unit,
+    onRequestTags: () -> Unit,
     onRemoveSelected: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -217,6 +230,7 @@ private fun FolderScreen(
                             if (selectionSummary.allSelected) onClearSelection() else onSelectAll()
                         },
                         onSetFavorite = onSetSelectedFavorite,
+                        onRequestTags = onRequestTags,
                         onRequestRemove = {
                             if (selectedMediaIds.isNotEmpty()) showRemoveDialog = true
                         },

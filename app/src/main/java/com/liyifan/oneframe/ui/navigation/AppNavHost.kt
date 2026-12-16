@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history、ui.favorites 八个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、关于、导入文件夹、目录浏览、播放器九屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入），并传递首页历史与收藏入口、导入结果提示、设置与搜索入口、设置到关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
+[OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史与收藏入口、导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,8 @@ import com.liyifan.oneframe.ui.player.PlayerViewModel
 import com.liyifan.oneframe.ui.search.SearchRoute
 import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
+import com.liyifan.oneframe.ui.tags.TagsRoute
+import com.liyifan.oneframe.ui.tags.TagsViewModel
 
 /** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
@@ -72,6 +74,7 @@ object Routes {
     const val HISTORY = "history"
     const val FAVORITES = "favorites"
     const val SETTINGS = "settings"
+    const val TAGS = "tags"
     const val ABOUT = "about"
     const val FOLDER = "folder/{folderId}?path={path}"
     const val PLAYER = "player/{mediaId}"
@@ -189,6 +192,16 @@ fun AppNavHost(
             SettingsRoute(
                 onBack = { navController.popBackStack() },
                 onAboutClick = { navController.navigate(Routes.ABOUT) },
+                onTagsClick = { navController.navigate(Routes.TAGS) },
+            )
+        }
+
+        composable(Routes.TAGS) {
+            TagsRoute(
+                viewModel = viewModel(
+                    factory = TagsViewModel.factory(dependencies.repository),
+                ),
+                onBack = { navController.popBackStack() },
             )
         }
 

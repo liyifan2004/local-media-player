@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、两个 DAO 与 domain.MediaType
+[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、三个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 2，包含 imported_folders 与 media_items 两张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列。由 AppContainer 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 3，包含 imported_folders、media_items、tags 与 media_tags 四张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,8 +18,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.liyifan.oneframe.domain.MediaType
 
 @Database(
-    entities = [ImportedFolderEntity::class, MediaItemEntity::class],
-    version = 2,
+    entities = [
+        ImportedFolderEntity::class,
+        MediaItemEntity::class,
+        TagEntity::class,
+        MediaTagCrossRef::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -27,6 +32,8 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
     abstract fun importedFolderDao(): ImportedFolderDao
 
     abstract fun mediaItemDao(): MediaItemDao
+
+    abstract fun tagDao(): TagDao
 
     companion object {
         private const val DATABASE_NAME = "local_media_library.db"
@@ -39,12 +46,40 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tags` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_tags_name` ON `tags` (`name`)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_tags` (" +
+                        "`mediaId` INTEGER NOT NULL, " +
+                        "`tagId` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`mediaId`, `tagId`), " +
+                        "FOREIGN KEY(`mediaId`) REFERENCES `media_items`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`tagId`) REFERENCES `tags`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_media_tags_tagId` " +
+                        "ON `media_tags` (`tagId`)",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MediaLibraryDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }
 

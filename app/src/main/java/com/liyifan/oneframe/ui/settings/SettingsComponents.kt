@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、selectable/toggleable）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward）、语义（LiveRegionMode、Role、liveRegion）；依赖 domain（AppThemeId、PlaybackSpeedPolicy、PlaybackTrackPolicy、SettingsCodec）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow 与 BackupSection 可复用控件
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、selectable/toggleable）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、语义（LiveRegionMode、Role、liveRegion）；依赖 domain（AppThemeId、PlaybackSpeedPolicy、PlaybackTrackPolicy、SettingsCodec）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
+[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow 与 BackupSection 可复用控件
 [POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、开关行、分段芯片行与备份区块；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,6 +57,57 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.toPalette
+
+@Composable
+internal fun TagsEntryRow(
+    tagCount: Int?,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Sell,
+            contentDescription = null,
+            tint = appColors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(AppSpacing.inlineGap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "标签管理",
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = "新建、重命名或删除媒体标签",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+        if (tagCount != null) {
+            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+            Text(
+                text = "$tagCount 个标签",
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.width(Spacing.s4))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = appColors.textTertiary,
+        )
+    }
+}
 
 @Composable
 internal fun AboutEntryRow(onClick: () -> Unit) {

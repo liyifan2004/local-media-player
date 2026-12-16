@@ -13,6 +13,7 @@ members:
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
+  TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零（14 个用例）
   PlayerControlMathTest.kt: 双击区域、手势进度、进度边缘磁吸、亮度与音量计算规则测试（5 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
   VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16/PCM Float 增益削波及非有限值保护测试（7 个用例）

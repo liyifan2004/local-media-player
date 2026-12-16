@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
-[OUTPUT]: 导出 SettingsRoute（含 onAboutClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、更新管理器与备份回调，按顺序渲染外观/播放与手势/字幕/屏幕与后台/软件更新/关于与数据六个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
+[OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、更新管理器、标签数量观察与备份回调，按顺序渲染外观/播放与手势/字幕/屏幕与后台/软件更新/媒体库/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,10 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.flowOf
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -46,11 +48,17 @@ import com.liyifan.oneframe.update.UpdateManager
 fun SettingsRoute(
     onBack: () -> Unit,
     onAboutClick: () -> Unit = {},
+    onTagsClick: () -> Unit = {},
 ) {
     val repository = LocalAppSettingsRepository.current
     val mediaRepository = LocalMediaRepository.current
     val updateManager = LocalUpdateManager.current
     val settings by repository.settings.collectAsStateWithLifecycle()
+    val tagSummariesFlow = remember(mediaRepository) {
+        mediaRepository?.observeTagSummaries() ?: flowOf<List<TagSummary>>(emptyList())
+    }
+    val tagSummaries by tagSummariesFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val tagCount = if (mediaRepository != null) tagSummaries.size else null
     LaunchedEffect(settings.offlineMode) {
         updateManager?.setOfflineMode(settings.offlineMode)
     }
@@ -83,6 +91,8 @@ fun SettingsRoute(
             updateManager?.setOfflineMode(enabled)
         },
         updateManager = updateManager,
+        onTagsClick = onTagsClick,
+        tagCount = tagCount,
         onAboutClick = onAboutClick,
         backupMessage = backupControls.backupMessage,
         onExportSettings = backupControls.onExportSettings,
@@ -115,6 +125,8 @@ private fun SettingsScreen(
     onSubtitleBackgroundSelect: (SubtitleBackground) -> Unit,
     onOfflineModeChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
+    onTagsClick: () -> Unit,
+    tagCount: Int?,
     onAboutClick: () -> Unit,
     backupMessage: String?,
     onExportSettings: () -> Unit,
@@ -351,6 +363,17 @@ private fun SettingsScreen(
                 }
                 item(key = "update-card") {
                     UpdateSettingsCard(updateManager)
+                }
+            }
+            item(key = "tags-header") {
+                SectionHeader(
+                    title = "媒体库",
+                    modifier = Modifier.padding(top = Spacing.s12),
+                )
+            }
+            item(key = "tags-card") {
+                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                    TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
                 }
             }
             item(key = "about-header") {

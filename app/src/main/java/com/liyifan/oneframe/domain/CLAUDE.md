@@ -6,6 +6,7 @@ members:
   MediaType.kt: 媒体类型枚举 VIDEO / AUDIO，由 Room 的 MediaTypeConverter 存为字符串
   MediaCandidate.kt: MediaStore 扫描结果纯值对象 MediaCandidate 与导入汇总 ImportSummary
   NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用
+  TagPolicy.kt: 媒体标签纯规则（TagSummary、TagNameError EMPTY/TOO_LONG/INVALID_CHARACTER、TagSelection ALL/SOME/NONE；normalizeName 去首尾空白并折叠连续空白、validateName 先规范化再拒绝控制字符与斜杠并按码点限制 24、isValidName、nameErrorMessage 中文可读文案、matchesQuery 空白匹配全部其余忽略大小写子串匹配、sortSummaries 按名称自然序并以 id 兜底、tagSelectionState 计算所选媒体集合三态且空集合返回 NONE、applyToggle 全选移除其余添加），供 MediaRepository、TagsViewModel、FolderTagController 与 FolderTagDialog 使用
   MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态按片尾 3 秒阈值判定、媒体类型过滤、仅收藏过滤 matchesFavorite、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
   MediaSelectionPolicy.kt: 目录页多选批量操作纯规则（MediaSelectionTarget、MediaSelectionSummary；isSelectionMode、toggle 忽略非媒体目标、selectAll 仅选媒体、toggleSelectAll 全选/取消全选切换、retainSelectable 仅保留可见可选、selectedMediaIds 提取去重的选中媒体 id 并忽略文件夹、summary 选中数/全选/部分选择/总时长、desiredFavorite 全部已收藏则取消否则收藏），供 FolderViewModel 与 FolderScreen 使用
   MediaInfoPolicy.kt: 媒体属性展示纯规则（文件大小 B/KB/MB/GB、时长 mm:ss 与 h:mm:ss 及中文详述、分辨率、码率 kbps/Mbps、采样率 kHz、声道标签、编码 MIME 友好名称与未知回退、音视频流摘要），供媒体信息展示复用
