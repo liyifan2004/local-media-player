@@ -1,4 +1,4 @@
-# 设计系统规范（local-media-player）
+# 设计系统规范（一格 OneFrame）
 
 > 适用于全部页面、弹层与播放器控件。新增界面必须先读取本规范并复用既有 Token 与 `ui/components` 组件。
 

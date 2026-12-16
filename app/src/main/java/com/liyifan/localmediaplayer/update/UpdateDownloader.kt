@@ -47,7 +47,7 @@ class UpdateDownloader(private val context: Context) {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "local-media-player-updater")
+            setRequestProperty("User-Agent", "oneframe-player-updater")
             setRequestProperty("Accept", "application/octet-stream")
         }
         try {

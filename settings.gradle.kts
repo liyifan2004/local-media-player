@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "local-media-player"
+rootProject.name = "oneframe-player"
 include(":app")

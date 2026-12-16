@@ -1,6 +1,6 @@
-# local-media-player
+# 一格播放器（OneFrame Player）
 
-Android 本地音视频播放器（项目初期，名字暂用直白叫法，后面想好了再改）。
+Android 本地音视频播放器。中文名「一格」，英文名 OneFrame，仓库名 oneframe-player。
 
 > 状态：v0.2.0 自动更新版 · 2026-12-16
 
@@ -53,7 +53,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 
 ### 5. 应用内自动更新
 
-- 通过公开 GitHub Releases（`liyifan2004/yige-player`）检查新版本，应用内不保存任何 token 或密钥
+- 通过公开 GitHub Releases（`liyifan2004/oneframe-player`）检查新版本，应用内不保存任何 token 或密钥
 - 前台恢复时立即检查（60 秒节流）；WorkManager 约每 15 分钟后台检查一次
 - 发现新版本后：Wi‑Fi/不计费网络立即静默下载到应用目录；移动网络下排队等待连接 Wi‑Fi 自动下载
 - 下载后校验包名、`versionCode`、`versionName`，通过后应用内弹出「新版本已就绪」对话框与设置页「立即更新」按钮
@@ -113,7 +113,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 - 应用内自动更新实测（Release 签名 APK，模拟器 Android 16）：
   - 当前 v0.2.0 检查公开 releases/latest 重定向 → 显示「已是最新版本」；断网时显示「网络不可用，无法检查更新」
   - 临时发布 v0.2.1 后点击「检查更新」→ 显示「正在下载新版本 v0.2.1…」→ Wi-Fi 自动下载完成，应用内弹出「新版本 0.2.1 已就绪」，设置卡显示「立即更新到 v0.2.1」
-  - 点击「立即更新」首次跳转系统「安装未知应用」授权页；授权后拉起系统安装器并识别为「本地播放器」更新确认（Update）
+  - 点击「立即更新」首次跳转系统「安装未知应用」授权页；授权后拉起系统安装器并识别为「一格」更新确认（Update）
   - 验证后已删除临时 v0.2.1，远端仅保留 v0.2.0；WorkManager 周期任务经 `dumpsys jobscheduler` 确认注册
   - `assembleRelease` 产物经 `apksigner verify` 通过（独立 release 证书）
 - 模拟器（Android 16 / arm64）实测：

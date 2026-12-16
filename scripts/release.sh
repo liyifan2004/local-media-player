@@ -13,7 +13,7 @@ if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "版本号格式必须为 x.y.z，例如 0.2.1"
   exit 1
 fi
-NOTES="${2:-本地播放器 v$VERSION_NAME}"
+NOTES="${2:-一格 v$VERSION_NAME}"
 if [ ! -f keystore.properties ]; then
   echo "缺少 keystore.properties（参考 keystore.properties.example）"
   exit 1
@@ -63,4 +63,4 @@ git tag "v$VERSION_NAME"
 git push origin main
 git push origin "v$VERSION_NAME"
 gh release create "v$VERSION_NAME" "$APK" --title "v$VERSION_NAME" --notes "$NOTES"
-echo "已发布 v$VERSION_NAME：https://github.com/liyifan2004/yige-player/releases/tag/v$VERSION_NAME"
+echo "已发布 v$VERSION_NAME：https://github.com/liyifan2004/oneframe-player/releases/tag/v$VERSION_NAME"

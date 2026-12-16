@@ -1,4 +1,4 @@
-project: local-media-player - Android 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
+project: oneframe-player（一格 OneFrame Player） - Android 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
 stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1 + Room 2.6.1 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.9.1 自动更新（GitHub Releases） + Tailwind v3 官方色板主题 + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
 directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）

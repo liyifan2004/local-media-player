@@ -15,12 +15,12 @@ class GitHubReleaseSourceTest {
     @Test
     fun parses_absolute_latest_redirect_location() {
         val release = GitHubReleaseSource.parseLatestReleaseLocation(
-            "https://github.com/liyifan2004/yige-player/releases/tag/v0.3.0",
+            "https://github.com/liyifan2004/oneframe-player/releases/tag/v0.3.0",
         )
         assertEquals("0.3.0", release?.versionName)
         assertEquals("v0.3.0", release?.tagName)
         assertEquals(
-            "https://github.com/liyifan2004/yige-player/releases/download/v0.3.0/app-release.apk",
+            "https://github.com/liyifan2004/oneframe-player/releases/download/v0.3.0/app-release.apk",
             release?.apkUrl,
         )
     }
@@ -28,7 +28,7 @@ class GitHubReleaseSourceTest {
     @Test
     fun parses_relative_redirect_location_with_query() {
         val release = GitHubReleaseSource.parseLatestReleaseLocation(
-            "/liyifan2004/yige-player/releases/tag/v0.3.1?source=web",
+            "/liyifan2004/oneframe-player/releases/tag/v0.3.1?source=web",
         )
         assertEquals("0.3.1", release?.versionName)
         assertEquals("v0.3.1", release?.tagName)
@@ -38,7 +38,7 @@ class GitHubReleaseSourceTest {
     fun returns_null_when_location_has_no_release_tag() {
         assertNull(
             GitHubReleaseSource.parseLatestReleaseLocation(
-                "https://github.com/liyifan2004/yige-player/releases",
+                "https://github.com/liyifan2004/oneframe-player/releases",
             ),
         )
         assertNull(GitHubReleaseSource.parseLatestReleaseLocation(""))

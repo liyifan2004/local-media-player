@@ -2,7 +2,7 @@
 
 ## 机制概览
 
-- **更新源**：公开 GitHub 仓库 `liyifan2004/yige-player` 的 Releases。应用读取网页端 `https://github.com/liyifan2004/yige-player/releases/latest` 的 302 跳转地址（不使用 GitHub REST API，无匿名限流），**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
+- **更新源**：公开 GitHub 仓库 `liyifan2004/oneframe-player` 的 Releases。应用读取网页端 `https://github.com/liyifan2004/oneframe-player/releases/latest` 的 302 跳转地址（不使用 GitHub REST API，无匿名限流），**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
 - **版本契约**：
   - GitHub Release 的 `tag_name` 为 `v<versionName>`（如 `v0.2.1`），其中 `<versionName>` 必须与 APK 的 `versionName` 完全一致。
   - Release 至少包含一个 `.apk` 资产（本仓库固定上传 `app-release.apk`）。
@@ -49,10 +49,10 @@
 
 - v0.2.0 检查 releases/latest 重定向：与远端同版本 → 「已是最新版本」；断网 → 「网络不可用，无法检查更新」。
 - 临时发布 v0.2.1（versionCode 3）→ 应用内检查 → Wi‑Fi 自动下载 → 弹出「新版本 0.2.1 已就绪」→ 设置卡显示「立即更新到 v0.2.1」。
-- 首次点击「立即更新」跳到系统「安装未知应用」设置；授权后返回自动拉起系统安装器，确认框显示「本地播放器 / Do you want to update this app?」。
+- 首次点击「立即更新」跳到系统「安装未知应用」设置；授权后返回自动拉起系统安装器，确认框显示「一格 / Do you want to update this app?」。
 - 验证完成后已删除临时 v0.2.1，远端仅保留 v0.2.0。
 
 ## 首次安装说明
 
-- 在手机浏览器打开 `https://github.com/liyifan2004/yige-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
+- 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
 - 该版本为 `versionCode=2 / versionName=0.2.0` 起；以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

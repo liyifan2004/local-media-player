@@ -97,7 +97,7 @@ class PlaybackService : Service() {
             if (wakeLock == null) {
                 val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
                 wakeLock = powerManager
-                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "local-media-player:playback")
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "oneframe-player:playback")
                     .apply { setReferenceCounted(false) }
             }
             val lock = wakeLock
@@ -117,7 +117,7 @@ class PlaybackService : Service() {
             "播放控制",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "本地播放器的播放状态与快捷控制"
+            description = "一格播放器的播放状态与快捷控制"
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -186,7 +186,7 @@ class PlaybackService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle(currentTitle.ifBlank { "本地播放器" })
+            .setContentTitle(currentTitle.ifBlank { "一格" })
             .setContentText(if (isPlaying) "正在播放" else "已暂停")
             .setContentIntent(contentIntent)
             .setOngoing(true)
