@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history 七个界面；依赖 domain.ImportSummary
 [OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、设置、关于、导入文件夹、目录浏览、播放器八屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel，并传递首页历史入口、导入结果提示、设置与搜索入口、设置到关于页、搜索结果到播放器与历史点击播放的跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、设置、关于、导入文件夹、目录浏览、播放器八屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入），并传递首页历史入口、导入结果提示、设置与搜索入口、设置到关于页、搜索结果到播放器与历史点击播放的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -230,6 +230,7 @@ fun AppNavHost(
                     factory = PlayerViewModel.factory(
                         repository = dependencies.repository,
                         mediaId = mediaId,
+                        resumeRewindMs = dependencies.settingsRepository.settings.value.resumeRewindSeconds * 1000L,
                     ),
                 ),
                 onBack = { navController.popBackStack() },

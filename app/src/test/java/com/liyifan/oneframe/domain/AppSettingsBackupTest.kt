@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 round-trip、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
-[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的字段契约、版本校验与经 SettingsCodec 的夹取/回退规则。
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、新增语言偏好与续播回退字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,10 +36,87 @@ class AppSettingsBackupTest {
             backgroundPlayback = false,
             longPressSpeed = 3f,
             appVolumeLevel = 1.5f,
+            preferredAudioLanguage = "ja",
+            preferredSubtitleLanguage = "en",
+            resumeRewindSeconds = 5,
         )
         val encoded = AppSettingsBackup.encode(original)
-        assertTrue(encoded.contains("\"version\":1"))
+        assertTrue(encoded.contains("\"version\":2"))
+        assertTrue(encoded.contains("\"preferredAudioLanguage\":\"ja\""))
+        assertTrue(encoded.contains("\"preferredSubtitleLanguage\":\"en\""))
+        assertTrue(encoded.contains("\"resumeRewindSeconds\":5"))
         assertEquals(original, decodeSuccess(encoded))
+    }
+
+    @Test
+    fun version_one_backup_still_imports_with_new_field_defaults() {
+        val legacy = """
+            {
+              "version": 1,
+              "themeId": "night_berry",
+              "followSystemTheme": true,
+              "speedScope": "current_media",
+              "rememberedSpeed": 1.25,
+              "doubleTapSeekStepMs": 15000,
+              "keepScreenOnVideo": false,
+              "backgroundPlayback": false,
+              "longPressSpeed": 1.5,
+              "appVolumeLevel": 0.5
+            }
+        """.trimIndent()
+        val settings = decodeSuccess(legacy)
+        assertEquals(AppThemeId.NIGHT_BERRY, settings.themeId)
+        assertTrue(settings.followSystemTheme)
+        assertEquals(SpeedApplyScope.CURRENT_MEDIA, settings.speedScope)
+        assertEquals(1.25f, settings.rememberedSpeed, 0.0001f)
+        assertEquals(15_000L, settings.doubleTapSeekStepMs)
+        assertFalse(settings.keepScreenOnVideo)
+        assertFalse(settings.backgroundPlayback)
+        assertEquals(1.5f, settings.longPressSpeed, 0.0001f)
+        assertEquals(0.5f, settings.appVolumeLevel, 0.0001f)
+        assertEquals("", settings.preferredAudioLanguage)
+        assertEquals("", settings.preferredSubtitleLanguage)
+        assertEquals(0, settings.resumeRewindSeconds)
+    }
+
+    @Test
+    fun resume_rewind_accepts_only_supported_options_and_defaults_to_zero() {
+        listOf(0, 3, 5, 10).forEach { seconds ->
+            val settings = decodeSuccess("""{"version":2,"resumeRewindSeconds":$seconds}""")
+            assertEquals(seconds, settings.resumeRewindSeconds)
+        }
+        listOf(1, 4, 7, -3, 3.5, 99).forEach { value ->
+            val settings = decodeSuccess("""{"version":2,"resumeRewindSeconds":$value}""")
+            assertEquals(0, settings.resumeRewindSeconds)
+        }
+        assertTrue(
+            decodeFailure("""{"version":2,"resumeRewindSeconds":"5"}""")
+                .message.contains("resumeRewindSeconds"),
+        )
+    }
+
+    @Test
+    fun language_preferences_normalize_and_fall_back_to_empty() {
+        val settings = decodeSuccess(
+            """{"version":2,"preferredAudioLanguage":"zh-Hans","preferredSubtitleLanguage":"ja"}""",
+        )
+        assertEquals("zh", settings.preferredAudioLanguage)
+        assertEquals("ja", settings.preferredSubtitleLanguage)
+
+        val fallback = decodeSuccess(
+            """{"version":2,"preferredAudioLanguage":"fr","preferredSubtitleLanguage":"ko"}""",
+        )
+        assertEquals("", fallback.preferredAudioLanguage)
+        assertEquals("", fallback.preferredSubtitleLanguage)
+
+        assertTrue(
+            decodeFailure("""{"version":2,"preferredAudioLanguage":7}""")
+                .message.contains("preferredAudioLanguage"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"preferredSubtitleLanguage":true}""")
+                .message.contains("preferredSubtitleLanguage"),
+        )
     }
 
     @Test
@@ -71,9 +148,10 @@ class AppSettingsBackupTest {
     @Test
     fun unsupported_or_missing_version_fails() {
         val failures = listOf(
-            """{"version":2,"themeId":"zinc_light"}""",
+            """{"version":3,"themeId":"zinc_light"}""",
             """{"version":0}""",
             """{"version":"1"}""",
+            """{"version":"2"}""",
             """{"themeId":"zinc_light"}""",
             """{"version":null}""",
         )
@@ -121,8 +199,8 @@ class AppSettingsBackupTest {
 
     @Test
     fun missing_fields_use_documented_defaults() {
-        val settings = decodeSuccess("""{"version":1}""")
-        assertEquals(AppSettings(), settings)
+        assertEquals(AppSettings(), decodeSuccess("""{"version":1}"""))
+        assertEquals(AppSettings(), decodeSuccess("""{"version":2}"""))
     }
 
     @Test

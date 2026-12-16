@@ -1,14 +1,15 @@
 /*
 [INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy；仅使用 Kotlin 标准库（不依赖 Android org.json）
-[OUTPUT]: 导出 AppSettingsBackup（VERSION=1、MAX_BYTES=64KB、encode 生成紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验 version=1 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略。
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 新增 preferredAudioLanguage、preferredSubtitleLanguage 与 resumeRewindSeconds。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
 object AppSettingsBackup {
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
+    private const val LEGACY_VERSION: Int = 1
     const val MAX_BYTES: Int = 64 * 1024
 
     sealed interface DecodeResult {
@@ -28,6 +29,9 @@ object AppSettingsBackup {
         append(",\"backgroundPlayback\":").append(settings.backgroundPlayback)
         append(",\"longPressSpeed\":").append(formatFloat(settings.longPressSpeed, PlaybackSpeedPolicy.LONG_PRESS_SPEED))
         append(",\"appVolumeLevel\":").append(formatFloat(settings.appVolumeLevel, VolumeGainPolicy.DEFAULT_LEVEL))
+        append(",\"preferredAudioLanguage\":").append(quote(settings.preferredAudioLanguage))
+        append(",\"preferredSubtitleLanguage\":").append(quote(settings.preferredSubtitleLanguage))
+        append(",\"resumeRewindSeconds\":").append(settings.resumeRewindSeconds)
         append('}')
     }
 
@@ -48,8 +52,9 @@ object AppSettingsBackup {
 
     private fun decodeFields(root: Map<String, JsonValue>): DecodeResult {
         val version = (root["version"] as? JsonNumber)?.value
-        if (version == null || version != VERSION.toDouble()) {
-            return DecodeResult.Failure("不支持的备份版本，请使用 v$VERSION 导出的设置文件")
+        val supportedVersion = version == LEGACY_VERSION.toDouble() || version == VERSION.toDouble()
+        if (!supportedVersion) {
+            return DecodeResult.Failure("不支持的备份版本，请使用 v1–v$VERSION 导出的设置文件")
         }
         val defaults = AppSettings()
         val themeId = SettingsCodec.parseThemeId(root.optionalString("themeId"))
@@ -82,6 +87,26 @@ object AppSettingsBackup {
         val appVolumeLevel = SettingsCodec.parseAppVolumeLevel(
             root.optionalNumber("appVolumeLevel")?.toFloat(),
         )
+        val preferredAudioLanguage = SettingsCodec.parseLanguagePreference(
+            root.optionalString("preferredAudioLanguage"),
+        )
+        val preferredSubtitleLanguage = SettingsCodec.parseLanguagePreference(
+            root.optionalString("preferredSubtitleLanguage"),
+        )
+        val resumeRewindSeconds = root.optionalNumber("resumeRewindSeconds").let { value ->
+            val wholeSeconds = if (
+                value != null &&
+                value.isFinite() &&
+                value == kotlin.math.floor(value) &&
+                value >= Int.MIN_VALUE.toDouble() &&
+                value <= Int.MAX_VALUE.toDouble()
+            ) {
+                value.toInt()
+            } else {
+                null
+            }
+            SettingsCodec.parseResumeRewindSeconds(wholeSeconds)
+        }
         return DecodeResult.Success(
             AppSettings(
                 themeId = themeId,
@@ -93,6 +118,9 @@ object AppSettingsBackup {
                 backgroundPlayback = backgroundPlayback,
                 longPressSpeed = longPressSpeed,
                 appVolumeLevel = appVolumeLevel,
+                preferredAudioLanguage = preferredAudioLanguage,
+                preferredSubtitleLanguage = preferredSubtitleLanguage,
+                resumeRewindSeconds = resumeRewindSeconds,
             ),
         )
     }

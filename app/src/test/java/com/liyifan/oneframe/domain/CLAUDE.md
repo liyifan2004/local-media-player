@@ -3,7 +3,7 @@ level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
-  PlaybackResumePolicyTest.kt: 续播起点与进度落盘规则测试（8 个用例）
+  PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）与进度落盘规则测试（15 个用例）
   PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签（16 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组测试（12 个用例）
@@ -17,10 +17,10 @@ members:
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（9 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
-  SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME 扩展名大小写映射与非法扩展名、2 字母/中文变体/别名语言推断、质量后缀与连字符词跳过、未知通用代码、无语言回退与显示标签拼接（12 个用例）
+  SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME 扩展名大小写映射与非法扩展名、2 字母/中文变体/别名语言推断、质量后缀与连字符词跳过、未知通用代码、无语言回退与显示标签拼接、关联键转义与多媒体区分、关联含语言/无语言 round-trip、分隔符与换行转义、非法条目与非法编码输入过滤（18 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
-  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：全字段与非默认设置 round-trip、八套主题与默认值 round-trip、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（11 个用例）
+  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：v2 全字段（含首选音轨/字幕语言与续播回退）与非默认设置 round-trip、八套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（14 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、进度归一化、五种排序字段与升降序及兜底顺序测试（17 个用例）
   MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、目录标签组装、搜索历史规范化/置顶/大小写去重/条数限制/删除/转义编解码与坏数据回退测试（19 个用例）

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy
-[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage）与 SettingsCodec（设置模型、默认值、语言偏好规范化与存储字符串解析回退）
+[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化与存储字符串解析回退）
 [POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -56,6 +56,7 @@ data class AppSettings(
     val appVolumeLevel: Float = VolumeGainPolicy.DEFAULT_LEVEL,
     val preferredAudioLanguage: String = SettingsCodec.DEFAULT_PREFERRED_LANGUAGE,
     val preferredSubtitleLanguage: String = SettingsCodec.DEFAULT_PREFERRED_LANGUAGE,
+    val resumeRewindSeconds: Int = SettingsCodec.DEFAULT_RESUME_REWIND_SECONDS,
 )
 
 object SettingsCodec {
@@ -65,6 +66,8 @@ object SettingsCodec {
     const val DEFAULT_FOLLOW_SYSTEM_THEME: Boolean = false
     const val DEFAULT_PREFERRED_LANGUAGE: String = ""
     val PREFERRED_LANGUAGE_CODES: List<String> = listOf("", "zh", "en", "ja")
+    val RESUME_REWIND_OPTIONS: List<Int> = listOf(0, 3, 5, 10)
+    const val DEFAULT_RESUME_REWIND_SECONDS: Int = 0
 
     fun parseThemeId(raw: String?): AppThemeId =
         AppThemeId.entries.firstOrNull { it.storageKey == raw } ?: AppThemeId.ZINC_LIGHT
@@ -77,6 +80,9 @@ object SettingsCodec {
 
     fun parseDoubleTapStep(raw: Long?): Long =
         if (raw != null && raw in DOUBLE_TAP_STEPS_MS) raw else DEFAULT_DOUBLE_TAP_STEP_MS
+
+    fun parseResumeRewindSeconds(raw: Int?): Int =
+        if (raw != null && raw in RESUME_REWIND_OPTIONS) raw else DEFAULT_RESUME_REWIND_SECONDS
 
     fun parseBoolean(raw: Boolean?, default: Boolean): Boolean = raw ?: default
 

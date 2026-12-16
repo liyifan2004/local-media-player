@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 JUnit 4 与主源码 domain.SubtitleFilePolicy
-[OUTPUT]: 导出 SubtitleFilePolicyTest（MIME 推断、语言标签推断与显示标签测试）
-[POS]: domain 层外挂字幕文件规则的单元测试。锁定扩展名到 MIME 映射、语言代码规范化、质量标签跳过、未知文件名回退与标签拼接。
+[OUTPUT]: 导出 SubtitleFilePolicyTest（MIME 推断、语言标签推断、显示标签、关联键与关联编解码测试）
+[POS]: domain 层外挂字幕文件规则的单元测试。锁定扩展名到 MIME 映射、语言代码规范化、质量标签跳过、未知文件名回退、标签拼接以及外挂字幕关联的单行转义编解码与非法条目过滤。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -112,5 +113,87 @@ class SubtitleFilePolicyTest {
         assertEquals("movie.srt", SubtitleFilePolicy.displayLabel("movie.srt", "und"))
         assertEquals("movie.srt", SubtitleFilePolicy.displayLabel("/storage/emulated/0/movie.srt", null))
         assertEquals("外挂字幕", SubtitleFilePolicy.displayLabel("   ", null))
+    }
+
+    @Test
+    fun association_round_trips_with_language() {
+        val encoded = SubtitleFilePolicy.encodeAssociation(
+            uri = "content://com.android.externalstorage.documents/document/primary%3AMovies%2Fa.mkv",
+            mimeType = "application/x-subrip",
+            language = "zh-Hans",
+            label = "中文 · a.chs.srt",
+        )
+        assertNotEquals(null, encoded)
+        val decoded = SubtitleFilePolicy.decodeAssociation(encoded!!)
+        assertEquals(
+            SubtitleAssociation(
+                uri = "content://com.android.externalstorage.documents/document/primary%3AMovies%2Fa.mkv",
+                mimeType = "application/x-subrip",
+                language = "zh-Hans",
+                label = "中文 · a.chs.srt",
+            ),
+            decoded,
+        )
+    }
+
+    @Test
+    fun association_round_trips_without_language() {
+        val encoded = SubtitleFilePolicy.encodeAssociation(
+            uri = "content://docs/sub.srt",
+            mimeType = "text/vtt",
+            language = null,
+            label = "sub.srt",
+        )!!
+        val decoded = SubtitleFilePolicy.decodeAssociation(encoded)
+        assertEquals("content://docs/sub.srt", decoded?.uri)
+        assertEquals("text/vtt", decoded?.mimeType)
+        assertNull(decoded?.language)
+        assertEquals("sub.srt", decoded?.label)
+    }
+
+    @Test
+    fun association_escapes_separators_backslashes_and_newlines() {
+        val label = "中文 | 字幕\\new\nline\r tail"
+        val uri = "content://docs/a|b\\c.srt"
+        val encoded = SubtitleFilePolicy.encodeAssociation(
+            uri = uri,
+            mimeType = "text/x-ssa",
+            language = "en",
+            label = label,
+        )!!
+        val decoded = SubtitleFilePolicy.decodeAssociation(encoded)
+        assertEquals(uri, decoded?.uri)
+        assertEquals(label, decoded?.label)
+        assertEquals("en", decoded?.language)
+        assertEquals("text/x-ssa", decoded?.mimeType)
+    }
+
+    @Test
+    fun association_key_escapes_uri_and_keeps_multiple_media_distinct() {
+        val keyA = SubtitleFilePolicy.associationKey("content://media/a|b\\c")
+        val keyB = SubtitleFilePolicy.associationKey("content://media/a|b")
+        assertNotEquals(null, keyA)
+        assertNotEquals(keyA, keyB)
+        assertNull(SubtitleFilePolicy.associationKey(""))
+        assertNull(SubtitleFilePolicy.associationKey("   "))
+    }
+
+    @Test
+    fun decode_association_rejects_malformed_or_illegal_entries() {
+        assertNull(SubtitleFilePolicy.decodeAssociation(""))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v2|content://a|text/vtt||a.srt"))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1|content://a|text/vtt|a.srt"))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1||text/vtt||a.srt"))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1|content://a|text/vtt||   "))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1|content://a|application/pdf||a.srt"))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1|content://a|text/vtt||a\\"))
+        assertNull(SubtitleFilePolicy.decodeAssociation("v1|content://a|text/vtt||a\\x.srt"))
+    }
+
+    @Test
+    fun encode_association_rejects_illegal_inputs() {
+        assertNull(SubtitleFilePolicy.encodeAssociation("", "text/vtt", "en", "a.vtt"))
+        assertNull(SubtitleFilePolicy.encodeAssociation("content://a", "application/pdf", "en", "a.pdf"))
+        assertNull(SubtitleFilePolicy.encodeAssociation("content://a", "text/vtt", "en", "   "))
     }
 }

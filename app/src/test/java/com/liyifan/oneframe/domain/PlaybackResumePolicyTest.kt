@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackResumePolicy
-[OUTPUT]: 导出 PlaybackResumePolicyTest（续播起点、进度落盘规则与 5 秒落盘节流测试）
-[POS]: domain 层的单元测试。锁定「无进度从头播、临近片尾从头播、中间进度精确续播」与播放中 5 秒节流落盘。
+[OUTPUT]: 导出 PlaybackResumePolicyTest（续播起点含回退、进度落盘规则与 5 秒落盘节流测试）
+[POS]: domain 层的单元测试。锁定「无进度从头播、临近片尾从头播、中间进度精确续播、续播向前回退且不低于 0、首次播放与已看完不应用回退」与播放中 5 秒节流落盘。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,42 @@ class PlaybackResumePolicyTest {
     @Test
     fun startPosition_handlesUnknownDurationByKeepingPositiveProgress() {
         assertEquals(42_000L, PlaybackResumePolicy.startPositionMs(42_000L, 0L))
+    }
+
+    @Test
+    fun startPosition_rewindsSavedProgressByRewindMs() {
+        assertEquals(37_000L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, 5_000L))
+        assertEquals(39_000L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, 3_000L))
+        assertEquals(32_000L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, 10_000L))
+    }
+
+    @Test
+    fun startPosition_clampsRewriteResultToZero() {
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(2_000L, 120_000L, 5_000L))
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, 42_000L))
+    }
+
+    @Test
+    fun startPosition_doesNotApplyRewindWithoutSavedProgress() {
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(0L, 120_000L, 10_000L))
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(-1_000L, 120_000L, 10_000L))
+    }
+
+    @Test
+    fun startPosition_doesNotApplyRewindWhenFinishedNearTheEnd() {
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(118_000L, 120_000L, 10_000L))
+        assertEquals(0L, PlaybackResumePolicy.startPositionMs(119_999L, 120_000L, 10_000L))
+    }
+
+    @Test
+    fun startPosition_appliesRewindWhenDurationIsUnknown() {
+        assertEquals(32_000L, PlaybackResumePolicy.startPositionMs(42_000L, 0L, 10_000L))
+    }
+
+    @Test
+    fun startPosition_treatsNegativeRewindAsNoRewind() {
+        assertEquals(42_000L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, -5_000L))
+        assertEquals(42_000L, PlaybackResumePolicy.startPositionMs(42_000L, 120_000L, 0L))
     }
 
     @Test

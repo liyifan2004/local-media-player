@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、RepeatMode、NaturalOrder
-[OUTPUT]: 导出 PlayerViewModel 与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
-[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点，接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
+[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
+[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,7 @@ data class PlayerUiState(
 class PlayerViewModel(
     private val repository: MediaRepository,
     private val mediaId: Long,
+    private val resumeRewindMs: Long = 0L,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -90,6 +91,7 @@ class PlayerViewModel(
                 startPositionMs = PlaybackResumePolicy.startPositionMs(
                     current.positionMs,
                     current.durationMs,
+                    resumeRewindMs,
                 ),
                 playRequestId = 0,
             )
@@ -156,7 +158,11 @@ class PlayerViewModel(
             it.copy(
                 item = target,
                 currentIndex = index,
-                startPositionMs = PlaybackResumePolicy.startPositionMs(savedPosition, target.durationMs),
+                startPositionMs = PlaybackResumePolicy.startPositionMs(
+                    savedPosition,
+                    target.durationMs,
+                    resumeRewindMs,
+                ),
                 playRequestId = it.playRequestId + 1,
                 errorMessage = null,
             )
@@ -167,8 +173,9 @@ class PlayerViewModel(
         fun factory(
             repository: MediaRepository,
             mediaId: Long,
+            resumeRewindMs: Long = 0L,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PlayerViewModel(repository, mediaId) }
+            initializer { PlayerViewModel(repository, mediaId, resumeRewindMs) }
         }
     }
 }

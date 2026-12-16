@@ -8,7 +8,7 @@ members:
   NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用
   MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态按片尾 3 秒阈值判定、媒体类型过滤、仅收藏过滤 matchesFavorite、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
   MediaSearchPolicy.kt: 搜索纯规则（MediaSearchFilter 全部/视频/音频/未看完；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签；搜索历史规则 normalizeHistoryQuery 空白返回 null、updateHistory 置顶/大小写不敏感去重/截断默认 10 条、removeHistory 忽略大小写删除、encodeHistory/decodeHistory 转义文本单行编解码），供 SearchViewModel 与 MediaRepository 使用
-  PlaybackResumePolicy.kt: 续播起点与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
+  PlaybackResumePolicy.kt: 续播起点（startPositionMs 可传 rewindMs 向前回退且不低于 0，仅对已保存进度且未到片尾生效）与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
   PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null）
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
@@ -22,9 +22,9 @@ members:
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
   PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、normalizeLanguageTag 归一 zh-Hans/chi/zho/eng/jpn 等别名、languageCodesEquivalent 与 matchesLanguagePreference 偏好匹配（空偏好返回 true）、preferredLanguageLabel 偏好中文标签、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）
-  SubtitleFilePolicy.kt: 外挂字幕文件规则（扩展名到 MIME 映射 srt/vtt/webvtt/ssa/ass/ttml/xml、文件名语言标签推断与规范化为 zh-Hans/zh-Hant/zh/en/ja/ko 或小写 2–3 字母代码、跳过 forced/sdh 等后缀词、displayLabel 生成「中文 · 文件名」标签）
-  AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage/preferredSubtitleLanguage 默认空串）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、parseLanguagePreference 仅接受 zh/en/ja 规范码其余回落空串）
-  AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码；encode 生成 version=1 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel），decode 用内置解析器忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认，上限 64KB，不依赖 Android org.json
+  SubtitleFilePolicy.kt: 外挂字幕文件规则（扩展名到 MIME 映射 srt/vtt/webvtt/ssa/ass/ttml/xml、文件名语言标签推断与规范化为 zh-Hans/zh-Hant/zh/en/ja/ko 或小写 2–3 字母代码、跳过 forced/sdh 等后缀词、displayLabel 生成「中文 · 文件名」标签）与 SubtitleAssociation 关联单行编解码（associationKey 转义媒体 URI 生成存储键、encodeAssociation/decodeAssociation 以 v1 管道分隔并转义反斜杠/竖线/换行/回车，拒绝非法版本、字段数、转义、不支持 MIME 与空白必填字段）
+  AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage/preferredSubtitleLanguage 默认空串、resumeRewindSeconds 默认 0）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、parseLanguagePreference 仅接受 zh/en/ja 规范码其余回落空串、RESUME_REWIND_OPTIONS 0/3/5/10 秒与 parseResumeRewindSeconds 非法回退 0）
+  AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码；encode 生成 version=2 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel/preferredAudioLanguage/preferredSubtitleLanguage/resumeRewindSeconds），decode 兼容 version=1 与 2、用内置解析器忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认，上限 64KB，不依赖 Android org.json
   PipAspectPolicy.kt: 画中画宽高比纯规则（PipAspectRatio；未知/非法尺寸回退 16:9，超宽 >2.39 夹取 239:100，超窄 <0.418410 夹取 100:239，其余约分保留，覆盖竖屏视频）
   LibraryBackup.kt: 纯 Kotlin 媒体库备份 JSON 编解码与合并规则；LibraryBackupEntry 仅含 uri/positionMs/lastPlayedAt/isFavorite，encode 生成 version=1 的 {"version":1,"items":[...]}（不含文件名与路径），decode 用内置解析器忽略未知字段、校验版本与字段类型/整数范围、上限 512KB、负进度归零与非正 lastPlayedAt 归 null，mergeIntoExisting 按 URI 匹配现有条目、重复 URI 保留最近播放时间、跳过未知/空 URI 并返回 MergeStats（updated/skipped），不依赖 Android org.json
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

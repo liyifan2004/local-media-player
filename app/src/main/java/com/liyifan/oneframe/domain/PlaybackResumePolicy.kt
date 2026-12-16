@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlaybackResumePolicy（续播起点、进度落盘规则与 5 秒落盘节流判定）和 END_THRESHOLD_MS / SAVE_INTERVAL_MS 常量
-[POS]: domain 层的纯业务规则。PlayerScreen 用 startPositionMs/persistablePositionMs 处理续播与落盘，PlaybackProgressEffect 用 shouldPersist 将数据库写入节流到 5 秒一次。无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 PlaybackResumePolicy（续播起点含可选向前回退 rewindMs、进度落盘规则与 5 秒落盘节流判定）和 END_THRESHOLD_MS / SAVE_INTERVAL_MS 常量
+[POS]: domain 层的纯业务规则。PlayerViewModel 用 startPositionMs 计算续播起点（已保存进度未到片尾时向前回退 rewindMs 且不低于 0，首次播放与已看完仍从头），用 persistablePositionMs 处理落盘；PlaybackProgressEffect 用 shouldPersist 将数据库写入节流到 5 秒一次。无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,11 +20,14 @@ object PlaybackResumePolicy {
     fun shouldPersist(nowElapsedMs: Long, lastSavedElapsedMs: Long, isPlaying: Boolean): Boolean =
         isPlaying && nowElapsedMs - lastSavedElapsedMs >= SAVE_INTERVAL_MS
 
-    /** 计算进入播放器时的起始位置。 */
-    fun startPositionMs(savedPositionMs: Long, durationMs: Long): Long {
+    /**
+     * 计算进入播放器时的起始位置。
+     * 仅对已保存进度且未到片尾的续播生效：向前回退 [rewindMs] 后不低于 0；首次播放与已看完仍从头。
+     */
+    fun startPositionMs(savedPositionMs: Long, durationMs: Long, rewindMs: Long = 0L): Long {
         if (savedPositionMs <= 0L) return 0L
         if (isNearEnd(savedPositionMs, durationMs)) return 0L
-        return savedPositionMs
+        return (savedPositionMs - rewindMs.coerceAtLeast(0L)).coerceAtLeast(0L)
     }
 
     /** 计算应写入数据库的进度；接近片尾或负数一律归零。 */
