@@ -95,7 +95,7 @@
 | 最近播放轨道贴屏幕边缘滚动与主题卡片迷你预览细化 | 近期 D1 | 🧪 | 模拟器截图验证首页与设置页 | — |
 | Compose UI 仪器测试：手势层 6、进度条 2、播放器弹层 3、长按反馈 1、音频横竖屏布局 3、主题切换 1 | 近期 D2/D3 | ✅ | `./gradlew connectedDebugAndroidTest` 17/17 通过；`am instrument` 同样通过 | 接入 CI |
 | 端到端播放链路测试（AppNavHost + 内存 Room + 真实 ExoPlayer） | 近期端到端补充 | ✅ | `AppPlayerFlowTest`：自动播放、暂停/恢复、返回栈与进度落盘 | 多集切换、倍速/定时全链路 |
-| 应用内检查更新（公开 GitHub Releases API，匿名无 token） | 自动更新需求 | ✅ | `AppVersionTest`（7）、`GitHubReleaseSourceTest`（3）；模拟器验证 | 多端/弱网细化 |
+| 应用内检查更新（公开 GitHub Releases/latest 重定向，匿名无 token） | 自动更新需求 | ✅ | `AppVersionTest`（7）、`GitHubReleaseSourceTest`（3）；模拟器验证 | 多端/弱网细化 |
 | Wi‑Fi 自动下载 + 移动网络等待 Wi‑Fi（WorkManager UNMETERED） | 自动更新需求 | 🧪 | 代码路径 + 模拟器待验证 | 真机弱网/省电策略验证 |
 | 下载完成后应用内一键更新弹窗 + 设置页软件更新卡 + 首次安装未知应用权限引导 | 自动更新需求 | 🧪 | 模拟器快速验证 | 真机系统安装器交互回归 |
 | Release 签名（独立 keystore，gitignored）与 `scripts/release.sh` 发布流程 | 自动更新需求 | ✅ | `assembleRelease` + `apksigner verify` 通过；`docs/release.md` | 密钥离线备份 |

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion、同包 GitHubReleaseSource/UpdateDownloader/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow）
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流检查 GitHub Release，Wi-Fi/不计费网络立即静默下载，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗；首次安装需引导用户授予「安装未知应用」权限，授权返回后自动继续安装。
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗；首次安装需引导用户授予「安装未知应用」权限，授权返回后自动继续安装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

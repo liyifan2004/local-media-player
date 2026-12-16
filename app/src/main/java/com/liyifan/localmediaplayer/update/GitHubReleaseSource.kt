@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 java.net.HttpURLConnection/URL、org.json.JSONObject/JSONArray、kotlinx.coroutines.Dispatchers/withContext 与 domain.AppVersion
-[OUTPUT]: 导出 GitHubReleaseSource（拉取最新 GitHub Release 并解析 APK 资产）与 parseLatestReleaseJson 纯解析函数
-[POS]: update 包的更新信息源。UpdateManager 在 IO 线程调用 fetchLatest；仓库为公开仓库，匿名访问 Releases API，无需内置任何密钥。
+[INPUT]: 依赖 java.net.HttpURLConnection/URL、java.net.URLDecoder、kotlinx.coroutines.Dispatchers/withContext 与 domain.AppVersion
+[OUTPUT]: 导出 GitHubReleaseSource（读取 releases/latest 重定向解析最新 tag 并拼装固定资产 APK 地址）与 parseLatestReleaseLocation 纯解析函数
+[POS]: update 包的更新信息源。直接访问公开仓库网页端 releases/latest，由 302 Location 解析 tag，再按固定资产名 app-release.apk 构造下载地址；不使用 GitHub REST API，不受匿名 60 次/小时限流影响，也无需内置任何密钥。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,29 +11,31 @@ import com.liyifan.localmediaplayer.domain.AppVersion
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 class GitHubReleaseSource(
     private val repository: String = DEFAULT_REPOSITORY,
 ) {
     suspend fun fetchLatest(): ReleaseInfo? = withContext(Dispatchers.IO) {
-        val url = URL("https://api.github.com/repos/$repository/releases/latest")
+        val url = URL("https://github.com/$repository/releases/latest")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
             readTimeout = 15_000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", USER_AGENT)
         }
         try {
             val code = connection.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) return@withContext null
-            if (code !in 200..299) throw IOException("GitHub 返回 HTTP $code")
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return@withContext parseLatestReleaseJson(body)
+            if (code !in 300..399) {
+                throw IOException("GitHub 返回 HTTP $code")
+            }
+            val location = connection.getHeaderField("Location")
+                ?: throw IOException("GitHub 未返回跳转地址")
+            return@withContext parseLatestReleaseLocation(location, repository)
         } finally {
             connection.disconnect()
         }
@@ -41,37 +43,35 @@ class GitHubReleaseSource(
 
     companion object {
         const val DEFAULT_REPOSITORY: String = "liyifan2004/local-media-player"
+        const val APK_ASSET_NAME: String = "app-release.apk"
         private const val USER_AGENT = "local-media-player-updater"
+        private const val TAG_MARKER = "/releases/tag/"
 
         /**
-         * 解析 GitHub Releases API 的 latest 响应；缺少标签或 APK 资产时返回 null。
+         * 从 releases/latest 的 302 Location 解析最新发布信息。
+         * Location 可以是绝对 URL，也可以是 /owner/repo/releases/tag/<tag> 相对路径；
+         * 没有 tag 标记（例如尚无 Release）时返回 null。
          */
-        fun parseLatestReleaseJson(json: String): ReleaseInfo? {
-            val root = JSONObject(json)
-            val tagName = root.optString("tag_name").trim()
-            if (tagName.isEmpty()) return null
-            val versionName = AppVersion.normalizeTag(tagName)
+        fun parseLatestReleaseLocation(
+            location: String,
+            repository: String = DEFAULT_REPOSITORY,
+        ): ReleaseInfo? {
+            val markerIndex = location.indexOf(TAG_MARKER)
+            if (markerIndex < 0) return null
+            val rawTag = location.substring(markerIndex + TAG_MARKER.length)
+                .substringBefore('?')
+                .substringBefore('#')
+                .trimEnd('/')
+            if (rawTag.isEmpty()) return null
+            val tag = URLDecoder.decode(rawTag, Charsets.UTF_8.name())
+            val versionName = AppVersion.normalizeTag(tag)
             if (versionName.isEmpty()) return null
-            val assets = root.optJSONArray("assets") ?: return null
-            var apkUrl: String? = null
-            for (index in 0 until assets.length()) {
-                val asset = assets.optJSONObject(index) ?: continue
-                val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    val url = asset.optString("browser_download_url")
-                    if (url.isNotBlank()) {
-                        apkUrl = url
-                        break
-                    }
-                }
-            }
-            if (apkUrl == null) return null
             return ReleaseInfo(
                 versionName = versionName,
-                tagName = tagName,
-                apkUrl = apkUrl,
-                releaseNotes = root.optString("body"),
-                releaseUrl = root.optString("html_url"),
+                tagName = tag,
+                apkUrl = "https://github.com/$repository/releases/download/$tag/$APK_ASSET_NAME",
+                releaseNotes = "",
+                releaseUrl = "https://github.com/$repository/releases/tag/$tag",
             )
         }
     }

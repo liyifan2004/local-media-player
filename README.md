@@ -83,7 +83,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 | 本地存储 | Room 2.6.1（文件夹/条目/进度）+ SharedPreferences（设置） | 媒体库 Flow 刷新；设置单文件轻量持久化 |
 | 后台播放 | 自定义前台 Service + 媒体通知 + `PARTIAL_WAKE_LOCK` | 息屏/后台继续播放，无需额外 MediaSession 依赖 |
 | 缩略图 | MediaMetadataRetriever + LruCache + cacheDir | 无第三方图片库，缓存可控 |
-| 自动更新 | GitHub Releases API + WorkManager 2.9.1 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
+| 自动更新 | GitHub Releases 重定向端点 + WorkManager 2.9.1 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
 | 导航 | Navigation Compose 2.8.5 | 首页/设置/导入/目录/播放器五屏 + 转场 |
 | 构建 | AGP 8.7.3 + Gradle 8.11.1（Wrapper） | compileSdk/targetSdk 35，minSdk 26 |
 | 架构 | 单 Activity + AppContainer 手动 DI + MVVM + 纯 Kotlin domain 规则 | 业务规则全部可单元测试，TDD 驱动 |
@@ -108,7 +108,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
   - `PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层
   - `SettingsScreenTest` 1：主题卡片切换、全局强调色与 SharedPreferences 持久化
   - `AppPlayerFlowTest` 1：端到端链路——内存 Room + 真实 ExoPlayer + 生产 `AppNavHost`，首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘
-  - `GitHubReleaseSourceTest` 3：GitHub Releases JSON 解析（APK 资产、缺少资产、缺少标签）
+  - `GitHubReleaseSourceTest` 3：GitHub Releases/latest 302 跳转解析（绝对/相对 Location、无 tag 返回 null）
 - `./gradlew lintDebug` 通过（0 error）
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
