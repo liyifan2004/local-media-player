@@ -316,6 +316,19 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun checkbox_states_meet_three_to_one_non_text_contrast() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val unchecked = contrast(palette.textSecondary, palette.surface)
+            val checked = contrast(palette.accent, palette.surface)
+            val checkmark = contrast(palette.onAccent, palette.accent)
+            assertTrue("${themeId.name} checkbox 未选描边 $unchecked < 3", unchecked >= 3.0)
+            assertTrue("${themeId.name} checkbox 选中色 $checked < 3", checked >= 3.0)
+            assertTrue("${themeId.name} checkbox 勾选标记 $checkmark < 3", checkmark >= 3.0)
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,

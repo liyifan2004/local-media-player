@@ -736,7 +736,7 @@
 - **VIS-E7** 卡片按压/选中态统一：主题卡、导入文件夹卡、目录卡片（状态 🔧；优先级 P2；SettingsScreen/ImportScreen/FolderScreen）
 - **VIS-E8** ChoiceChip 44dp 最小高、选中 accent 实色与未选文字对比校验（状态 🔧；优先级 P2；ChoiceChip.kt；DS §4.3）
 - **VIS-E9** Switch 关闭轨道/开启轨道与 UI 边界 ≥3:1 非文本对比度（状态 ✅；v0.5.47；appSwitchColors + PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
-- **VIS-E10** Checkbox 描边与勾选态在 8 套主题下的可见性（状态 ⬜；优先级 P2；ImportScreen.kt；DS §2.1 outline）
+- **VIS-E10** Checkbox 描边与勾选态在 8 套主题下的可见性（状态 ✅；v0.5.86；主题色已接入 + PaletteContrastTest 断言；优先级 P2；ImportScreen.kt；DS §2.1 outline）
 - **VIS-E11** 时长角标黑底 64% 白字在亮/复杂缩略图上的可读性抽测（状态 🔧；优先级 P2；MediaBadges.kt；DS §5）
 - **VIS-E12** 缩略图底部 4dp 续播进度条在浅色图上的可见性（轨道色）（状态 🔧；优先级 P2；MediaBadges.kt PlaybackProgressBar）
 - **VIS-E13** Snackbar 容器色/圆角/文字对比度与主题一致化（状态 ✅；v0.5.84；AppSnackbarHost 八处统一；优先级 P2；ImportScreen.kt；QIAOMU 45 轻提示）
