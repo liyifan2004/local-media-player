@@ -34,4 +34,5 @@
     <string name="history_remove_from_history">Remove from History</string>
     <string name="history_date_header_count">%1$d items</string>
     <string name="history_date_header_pane_title">%1$s, %2$d items</string>
+    <string name="history_location_root">Root Folder</string>
 </resources>

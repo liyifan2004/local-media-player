@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.FolderListMetaPolicy、MediaSortField
-[OUTPUT]: 导出 FolderListMetaPolicyTest（日期格式化与按排序字段生成列表元信息文本的单元测试）
-[POS]: domain 层的目录列表元信息纯规则测试。锁定五种排序字段的文案、时区日期、非法输入回退、路径空回退、进度四舍五入与 0..100 夹取。
+[OUTPUT]: 导出 FolderListMetaPolicyTest（日期格式化、公开 nameMeta 与按排序字段生成列表元信息文本的单元测试）
+[POS]: domain 层的目录列表元信息纯规则测试。锁定五种排序字段的文案、时区日期、非法输入回退、公开 nameMeta 的 null/空白回退与路径规范化、进度四舍五入与 0..100 夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -123,6 +123,20 @@ class FolderListMetaPolicyTest {
                 relativePath = "\\Movies\\Anime\\ep01.mp4",
                 fileName = "ep01.mp4",
             ),
+        )
+    }
+
+    @Test
+    fun name_meta_handles_null_relative_path_by_falling_back_to_file_name() {
+        assertEquals("song.mp3", FolderListMetaPolicy.nameMeta(relativePath = null, fileName = "  song.mp3  "))
+        assertEquals("", FolderListMetaPolicy.nameMeta(relativePath = null, fileName = "   "))
+    }
+
+    @Test
+    fun name_meta_returns_nested_directory_for_public_function() {
+        assertEquals(
+            "Movies/Anime",
+            FolderListMetaPolicy.nameMeta(relativePath = "/Movies/Anime/ep01.mp4", fileName = "ep01.mp4"),
         )
     }
 

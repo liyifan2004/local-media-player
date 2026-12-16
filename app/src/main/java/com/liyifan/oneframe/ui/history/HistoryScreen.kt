@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryPolicy、HistoryStats、MediaSearchPolicy）
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组（今天/昨天/M月d日/yyyy年M月d日），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组（今天/昨天/M月d日/yyyy年M月d日），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,6 +79,11 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
+
+private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
+    folderName = "",
+    parentPath = "",
+)
 
 @Composable
 fun HistoryRoute(
@@ -436,6 +441,12 @@ private fun HistoryRow(
     val durationMs = item.durationMs
     val progressKind = rowProgressKind(item.positionMs, durationMs)
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
+    val rawLocationLabel = MediaSearchPolicy.buildLocationLabel(entry.folderName, item.parentPath)
+    val locationLabel = if (rawLocationLabel == ROOT_LOCATION_LABEL_RAW) {
+        stringResource(R.string.history_location_root)
+    } else {
+        rawLocationLabel
+    }
     val progressLabel = when (progressKind) {
         HistoryRowProgressKind.IN_PROGRESS -> if (durationMs > 0L) {
             stringResource(
@@ -510,7 +521,7 @@ private fun HistoryRow(
             )
             Spacer(Modifier.height(Spacing.s4))
             Text(
-                text = MediaSearchPolicy.buildLocationLabel(entry.folderName, item.parentPath),
+                text = locationLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
                 maxLines = 1,

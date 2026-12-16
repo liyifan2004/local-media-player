@@ -19,7 +19,7 @@ members:
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
   MediaFileSharePolicy.kt: 媒体文件分享与外部打开纯规则（resolveMimeType 检测 MIME 去空白非空优先否则按 mediaType 回退 video/audio 通配；shareSubject 标题回退文件名/未命名媒体、折叠空白与 80 码点截断；picker 标题常量）
   PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；shareSubject 与常量）
-  FolderListMetaPolicy.kt: 目录列表元信息纯规则（formatAddedDate 支持可注入时区与非法回退、progressPercent 夹取四舍五入、listMetaText 按排序字段输出目录/添加日期/大小/已看百分比，时长字段返回空串避免与徽标重复）
+  FolderListMetaPolicy.kt: 目录列表元信息纯规则（公开 nameMeta 目录/文件名回退供 UI 复用；formatAddedDate 支持可注入时区与非法回退、progressPercent 夹取四舍五入、listMetaText 按排序字段输出目录/添加日期/大小/已看百分比，时长字段返回空串避免与徽标重复）
   MediaTitlePolicy.kt: 媒体显示标题纯规则（normalizeTitle 空白折叠、validateTitle EMPTY/TOO_LONG 80 码点/INVALID_CHARACTER 控制字符、titleErrorMessage、displayTitle 回退 fileName/未命名媒体）
   FolderAliasPolicy.kt: 导入文件夹显示名称纯规则（normalizeAlias 去空白折叠、validateAlias EMPTY/TOO_LONG 40 码点/INVALID_CHARACTER 控制字符与斜杠反斜杠、aliasErrorMessage、displayName 回退 sourcePath 末段或未命名文件夹、renameSuccessMessage）
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）

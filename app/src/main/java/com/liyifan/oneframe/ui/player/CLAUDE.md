@@ -2,7 +2,7 @@ module: ui/player/
 level: L2
 parent: ../CLAUDE.md
 members:
-  PlayerViewModel.kt: 按 mediaId 加载条目，提供 retryCurrent（不切集不写进度，按最新位置/起点递增 playRequestId 重新准备），先从 PlaybackQueueHandoff 一次性消费整目录队列（并保存 originalSiblings 原始顺序）（按 id 逐个加载存在条目并定位起始下标），否则回退同目录同类型兄弟队列（自然排序），构造/factory 接收可选 resumeRewindMs 并在计算续播起点时传入 PlaybackResumePolicy.startPositionMs，持有循环模式 repeatMode（setRepeatMode）、随机播放 shuffleEnabled（toggleShuffle/setShuffle：开启保留当前项位置仅洗牌其余条目且不重新准备当前播放，关闭恢复原始队列并按当前条目 id 定位）与队列条目跳转 playIndex，经 PlaybackQueuePolicy 解析用户手动上一个/下一个及 hasPrevious/hasNext，管理重播切换（replayCurrent 可传 persistProgress=false 跳过进度归零写入）、各自续播起点与会话内最新位置，上报并后台保存进度
+  PlayerViewModel.kt: 按 mediaId 加载条目（媒体不存在设置 PlayerLoadError.MEDIA_NOT_FOUND，PlayerRoute 经 player_error_media_not_found 资源展示），提供 retryCurrent（不切集不写进度，按最新位置/起点递增 playRequestId 重新准备），先从 PlaybackQueueHandoff 一次性消费整目录队列（并保存 originalSiblings 原始顺序）（按 id 逐个加载存在条目并定位起始下标），否则回退同目录同类型兄弟队列（自然排序），构造/factory 接收可选 resumeRewindMs 并在计算续播起点时传入 PlaybackResumePolicy.startPositionMs，持有循环模式 repeatMode（setRepeatMode）、随机播放 shuffleEnabled（toggleShuffle/setShuffle：开启保留当前项位置仅洗牌其余条目且不重新准备当前播放，关闭恢复原始队列并按当前条目 id 定位）与队列条目跳转 playIndex，经 PlaybackQueuePolicy 解析用户手动上一个/下一个及 hasPrevious/hasNext，管理重播切换（replayCurrent 可传 persistProgress=false 跳过进度归零写入）、各自续播起点与会话内最新位置，上报并后台保存进度
   PlaybackQueueHandoff.kt: 一次性播放队列交接单例（PendingQueue mediaIds/initialMediaId；@Synchronized set/consume/clear，consume 立即清空防止影响后续入口）
   PlayerRoute.kt: 播放页路由入口，按 PlayerUiState 分发延迟加载指示器、媒体加载失败 PlayerErrorContent 与 PlayerScreen
   PlayerScreenSessionEffects.kt: 播放页组合子副作用（PlayerOrientationEffects 记录/恢复并应用屏幕方向；PlayerVideoPipEffects 视频 PiP 状态与宽高比监听；AccessibilityTouchExplorationEffect；PlayerPipTransitionEffect PiP 进出清理与恢复；PlayerEngineEffects 音量与均衡器恢复）

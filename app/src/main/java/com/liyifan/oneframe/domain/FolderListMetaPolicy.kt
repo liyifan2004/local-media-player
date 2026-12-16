@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
-[OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、listMetaText），按目录排序字段生成列表行的元信息文本
-[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径，名称排序直接复用公开的 nameMeta；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -73,8 +73,12 @@ object FolderListMetaPolicy {
         MediaSortField.PROGRESS -> progressMeta(positionMs = positionMs, durationMs = durationMs)
     }
 
-    private fun nameMeta(relativePath: String, fileName: String): String {
-        val normalizedPath = relativePath.trim().replace('\\', '/').trim('/')
+    /**
+     * 名称排序元信息：relativePath 的目录部分（规范化斜杠并去首尾空白）；
+     * 无目录时回退文件名或路径本身；relativePath 为 null、空白且 fileName 空白时返回空串。
+     */
+    fun nameMeta(relativePath: String?, fileName: String): String {
+        val normalizedPath = relativePath.orEmpty().trim().replace('\\', '/').trim('/')
         if (normalizedPath.isNotEmpty()) {
             if (normalizedPath.contains('/')) {
                 val directory = normalizedPath.substringBeforeLast('/').trim('/')

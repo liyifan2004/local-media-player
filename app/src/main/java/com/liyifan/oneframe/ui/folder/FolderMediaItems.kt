@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
-[OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText、folderNameMeta
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent 与 ImportSelectionPreviewPolicy.formatSelectionSize（非空且不与副标题重复时展示）；网格卡不展示排序依据。仅负责展示与手势回调，不持有业务状态。
+[OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，名称排序复用 FolderListMetaPolicy.nameMeta，其余标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent 与 ImportSelectionPreviewPolicy.formatSelectionSize（非空且不与副标题重复时展示）；网格卡不展示排序依据。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -476,7 +476,7 @@ private fun folderListMetaText(
     relativePath: String,
     fileName: String,
 ): String = when (sortField) {
-    MediaSortField.NAME -> folderNameMeta(relativePath = relativePath, fileName = fileName)
+    MediaSortField.NAME -> FolderListMetaPolicy.nameMeta(relativePath = relativePath, fileName = fileName)
 
     MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
         stringResource(R.string.folder_list_meta_added_unknown)
@@ -506,18 +506,6 @@ private fun folderListMetaText(
             }
         }
     }
-}
-
-private fun folderNameMeta(relativePath: String, fileName: String): String {
-    val normalizedPath = relativePath.trim().replace('\\', '/').trim('/')
-    if (normalizedPath.isNotEmpty()) {
-        if (normalizedPath.contains('/')) {
-            val directory = normalizedPath.substringBeforeLast('/').trim('/')
-            if (directory.isNotEmpty()) return directory
-        }
-        return normalizedPath
-    }
-    return fileName.trim()
 }
 
 @Composable
