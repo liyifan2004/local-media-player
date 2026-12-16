@@ -65,6 +65,7 @@ class MediaRepository(
     private val externalScope: CoroutineScope,
     private val thumbnailStore: ThumbnailStore? = null,
     private val subtitleAssociationStore: SubtitleAssociationStore? = null,
+    private val lyricsAssociationStore: LyricsAssociationStore? = null,
     private val tagDao: TagDao? = null,
     private val mediaAccessChecker: MediaAccessChecker? = null,
 ) {
@@ -349,6 +350,7 @@ class MediaRepository(
         val removedUris = items.map { it.uri }.distinct()
         thumbnailStore?.remove(removedUris)
         subtitleAssociationStore?.removeAll(removedUris)
+        lyricsAssociationStore?.removeAll(removedUris)
         return MediaRemovalResult(
             requestedCount = uniqueIds.size,
             removedCount = removedCount,
