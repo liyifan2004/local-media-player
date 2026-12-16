@@ -782,8 +782,8 @@
 - **VIS-G1** 8 主题文本与语义色 4.5:1 自动断言（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ✅；v0.5.51；PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
 - **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ✅；v0.5.77；PaletteContrastTest + color-vision-audit.md；优先级 P2；IMP colorize；QIAOMU a11y）
-- **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ⬜；优先级 P2；ID §14 第 6 条）
-- **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ⬜；优先级 P2；ID §10；IMP motion）
+- **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ✅；v0.5.78；high_text_contrast_enabled + withHighContrast；优先级 P2；ID §14 第 6 条）
+- **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ✅；v0.5.78；Compose 动画遵循系统动画缩放 + §9.3 说明；优先级 P2；ID §10；IMP motion）
 - **VIS-G6** TalkBack 语义审计：图标按钮名称、选中/展开状态、装饰图标隐藏（状态 ✅；v0.5.61；AccessibilityGateTest 源码门禁；优先级 P1；PRORULE；QIAOMU 空状态）
 - **VIS-G7** 200% 字体缩放全屏无截断验收（状态 ✅；v0.5.72；设置/目录/首页/播放器 2.0× 截图基线与 RMSE 对比；优先级 P1；IMP android.md font_scale；ID §10）
 - **VIS-G8** 触控目标 48dp 截图/代码审计（含相邻 ≥8dp）（状态 🔧；优先级 P2；DS §4.3；PRORULE）

@@ -9,5 +9,5 @@ members:
   Motion.kt: 全局动效 token（MotionDuration Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320 毫秒，MotionEasing.Emphasized 强减速曲线 0.23,1,0.32,1，MotionSpring.Snappy/Smooth 弹簧）；页面转场、浮层显隐、缩略图淡入与选中变色统一引用，DesignSystemGateTest 禁止界面散落数字 tween 与自定义曲线
   Spacing.kt: 4dp 基础间距阶梯 Spacing 与按格式塔关系定义的语义间距 AppSpacing（页面/区块/卡片/行内/弹层）
   Type.kt: AppTypography 字体层级（标题 SemiBold、正文 14–15sp）、TabularNumberFeature 与 TextStyle.tabular() 等宽数字扩展、AppShapes 圆角形状体系（6/10/12/16/24dp）
-  Theme.kt: OneFrameTheme(themeId, followSystemTheme, fontScale) 主题入口（在 MaterialTheme 内容层提供 LocalIndication 为 AppFocusIndication），按 isSystemInDarkTheme 解析配对生效主题并注入调色板与 Material3 ColorScheme、字体与形状，并按 FontScalePolicy.clampedThemeScale 缩放 LocalDensity 字体倍率即时生效
+  Theme.kt: OneFrameTheme(themeId, followSystemTheme, fontScale) 主题入口（在 MaterialTheme 内容层提供 LocalIndication 为 AppFocusIndication），按 isSystemInDarkTheme 解析配对生效主题并读取系统 high_text_contrast_enabled 经 withHighContrast 增强调色板后注入 Material3 ColorScheme、字体与形状，按 FontScalePolicy.clampedThemeScale 缩放 LocalDensity 字体倍率即时生效
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

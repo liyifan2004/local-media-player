@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、八套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、controlBorder（交互控件边框 ≥3:1）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、八套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -200,6 +200,21 @@ object MediaOverlayTokens {
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
 }
+
+/** 系统高对比度文字模式下的配色增强：淡化色并入主文字，边框提升到可感知对比度。 */
+fun AppColors.withHighContrast(enabled: Boolean): AppColors =
+    if (!enabled) {
+        this
+    } else {
+        copy(
+            textSecondary = textPrimary,
+            textTertiary = textPrimary,
+            outline = textTertiary,
+            borderSubtle = textTertiary,
+            accentContainer = surfaceHigh,
+            onAccentContainer = textPrimary,
+        )
+    }
 
 /** 交互控件边框色：使用 textTertiary 保证对背景/表面层 ≥3:1 非文本对比度。 */
 val AppColors.controlBorder: Color

@@ -288,9 +288,15 @@ omitted:
 
 三行速查：**默认锌白石墨**；**强调色只给主操作/选中/进度/激活**；**浅深双主题 + 48dp + 发丝描边**。
 
+### 9.3 系统辅助功能适配
+
+- **高对比度文字**：`OneFrameTheme` 读取系统 `high_text_contrast_enabled`（Secure/Global）后经 `AppColors.withHighContrast` 将次要/三级文字并入主文字，并将边框提升到可感知对比度；`PaletteContrastTest` 断言增强后边框与容器文字仍 ≥4.5:1。
+- **减弱动态效果**：全部显隐/转场使用 Compose `tween`/`animate*AsState`，自动遵循系统 animator duration scale（设为 0 时跳过动画），无自定义无限装饰动画。
+- **大字号**：`FontScalePolicy` 将 1.3×/1.5×/2.0× 夹取到 0.8–1.4 后叠加系统字体缩放；字号巡检截图与端到端冒烟覆盖关键页面。
+
 ## 10. 变更记录
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明 |

@@ -303,6 +303,19 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun high_contrast_text_mode_strengthens_secondary_tertiary_and_borders() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette().withHighContrast(enabled = true)
+            assertTrue("${themeId.name} 高对比模式 textSecondary 未并入 textPrimary", palette.textSecondary == palette.textPrimary)
+            assertTrue("${themeId.name} 高对比模式 textTertiary 未并入 textPrimary", palette.textTertiary == palette.textPrimary)
+            val borderRatio = contrast(palette.borderSubtle, palette.surface)
+            assertTrue("${themeId.name} 高对比边框对比度 $borderRatio < 4.5", borderRatio >= 4.5)
+            val containerRatio = contrast(palette.onAccentContainer, palette.accentContainer)
+            assertTrue("${themeId.name} 高对比容器文字对比度 $containerRatio < 4.5", containerRatio >= 4.5)
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,
