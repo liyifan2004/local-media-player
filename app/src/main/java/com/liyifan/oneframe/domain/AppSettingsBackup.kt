@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy；仅使用 Kotlin 标准库（不依赖 Android org.json）
 [OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、subtitleSize 与 subtitleBackground，旧备份缺失字段回落默认（自动画中画关闭、字幕大小 STANDARD、背景 SEMI）。
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、subtitleSize、subtitleBackground 与数值 fontScale，旧备份缺失字段回落默认（自动画中画关闭、字幕大小 STANDARD、背景 SEMI、字体倍率 1.0f），fontScale 非法数值回退默认、非数值触发字段类型失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,9 @@ object AppSettingsBackup {
         append(",\"autoPipEnabled\":").append(settings.autoPipEnabled)
         append(",\"subtitleSize\":").append(quote(settings.subtitleSize.storageKey))
         append(",\"subtitleBackground\":").append(quote(settings.subtitleBackground.storageKey))
+        append(",\"fontScale\":").append(
+            formatFloat(SettingsCodec.parseFontScale(settings.fontScale), FontScalePolicy.DEFAULT_SCALE),
+        )
         append('}')
     }
 
@@ -125,6 +128,9 @@ object AppSettingsBackup {
         val subtitleBackground = SettingsCodec.parseSubtitleBackground(
             root.optionalString("subtitleBackground"),
         )
+        val fontScale = SettingsCodec.parseFontScale(
+            root.optionalNumber("fontScale")?.toFloat(),
+        )
         return DecodeResult.Success(
             AppSettings(
                 themeId = themeId,
@@ -144,6 +150,7 @@ object AppSettingsBackup {
                 autoPipEnabled = autoPipEnabled,
                 subtitleSize = subtitleSize,
                 subtitleBackground = subtitleBackground,
+                fontScale = fontScale,
             ),
         )
     }

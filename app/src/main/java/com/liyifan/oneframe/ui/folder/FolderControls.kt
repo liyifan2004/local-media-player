@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Sell/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Sell/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -42,12 +47,14 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -114,13 +121,120 @@ internal fun SortMenuOption(
 }
 
 @Composable
+private fun TagFilterMenuOption(
+    text: String,
+    trailingText: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        modifier = Modifier.heightIn(min = 48.dp),
+        text = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (selected) appColors.accent else appColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (trailingText != null) {
+                    Spacer(Modifier.width(Spacing.s8))
+                    Text(
+                        text = trailingText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                }
+            }
+        },
+        leadingIcon = {
+            Box(
+                modifier = Modifier.size(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "已选中",
+                        tint = appColors.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun TagFilterChip(
+    tags: List<TagSummary>,
+    selectedTagId: Long?,
+    onTagFilterChange: (Long?) -> Unit,
+) {
+    if (tags.isEmpty() && selectedTagId == null) return
+    val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+        ChoiceChip(
+            text = selectedTag?.let { tag -> "标签：${tag.name}" } ?: "标签",
+            selected = selectedTag != null,
+            onClick = { menuExpanded = true },
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics {
+                    stateDescription = if (selectedTag != null) {
+                        "当前标签筛选：${selectedTag.name}，点按切换或清除"
+                    } else {
+                        "未选择标签筛选，点按选择标签"
+                    }
+                },
+        )
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = appColors.surfaceElevated,
+        ) {
+            TagFilterMenuOption(
+                text = "全部标签",
+                trailingText = null,
+                selected = selectedTagId == null,
+                onClick = {
+                    menuExpanded = false
+                    onTagFilterChange(null)
+                },
+            )
+            tags.forEach { tag ->
+                TagFilterMenuOption(
+                    text = tag.name,
+                    trailingText = "${tag.mediaCount} 个",
+                    selected = tag.id == selectedTagId,
+                    onClick = {
+                        menuExpanded = false
+                        onTagFilterChange(tag.id)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun FilterChipsRow(
     playbackFilter: PlaybackFilter,
     mediaTypeFilter: MediaTypeFilter,
     onlyFavorites: Boolean,
+    tags: List<TagSummary>,
+    selectedTagId: Long?,
     onPlaybackFilterChange: (PlaybackFilter) -> Unit,
     onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
+    onTagFilterChange: (Long?) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -177,6 +291,20 @@ internal fun FilterChipsRow(
             selected = onlyFavorites,
             onClick = { onOnlyFavoritesChange(!onlyFavorites) },
         )
+        if (tags.isNotEmpty() || selectedTagId != null) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = Spacing.s4)
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(appColors.borderSubtle),
+            )
+            TagFilterChip(
+                tags = tags,
+                selectedTagId = selectedTagId,
+                onTagFilterChange = onTagFilterChange,
+            )
+        }
     }
 }
 

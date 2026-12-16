@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口与排序菜单入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染；标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口与排序菜单入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -115,6 +115,7 @@ fun FolderRoute(
         onPlaybackFilterChange = viewModel::setPlaybackFilter,
         onMediaTypeFilterChange = viewModel::setMediaTypeFilter,
         onOnlyFavoritesChange = viewModel::setOnlyFavorites,
+        onTagFilterChange = viewModel::setTagFilter,
         onToggleFavorite = viewModel::toggleFavorite,
         onClearFilters = viewModel::clearFilters,
         onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
@@ -155,6 +156,7 @@ private fun FolderScreen(
     onPlaybackFilterChange: (PlaybackFilter) -> Unit,
     onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
+    onTagFilterChange: (Long?) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onClearFilters: () -> Unit,
     onNavigateUp: () -> Unit,
@@ -195,6 +197,7 @@ private fun FolderScreen(
         append(':').append(uiState.playbackFilter.name)
         append(':').append(uiState.mediaTypeFilter.name)
         append(':').append(uiState.onlyFavorites)
+        append(':').append(uiState.selectedTagId?.toString() ?: "all-tags")
         append(':').append(if (uiState.isSearchActive) "search" else "browse")
         append(':').append(uiState.searchRecursive)
     }
@@ -349,14 +352,17 @@ private fun FolderScreen(
                             ),
                         )
                     }
-                    if (folder != null && (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0)) {
+                    if (folder != null && (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0 || uiState.tagFilterActive)) {
                         FilterChipsRow(
                             playbackFilter = uiState.playbackFilter,
                             mediaTypeFilter = uiState.mediaTypeFilter,
                             onlyFavorites = uiState.onlyFavorites,
+                            tags = uiState.tags,
+                            selectedTagId = uiState.selectedTagId,
                             onPlaybackFilterChange = onPlaybackFilterChange,
                             onMediaTypeFilterChange = onMediaTypeFilterChange,
                             onOnlyFavoritesChange = onOnlyFavoritesChange,
+                            onTagFilterChange = onTagFilterChange,
                         )
                     }
                 }

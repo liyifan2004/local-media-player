@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、selectable/toggleable）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、语义（LiveRegionMode、Role、liveRegion）；依赖 domain（AppThemeId、PlaybackSpeedPolicy、PlaybackTrackPolicy、SettingsCodec）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow 与 BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、开关行、分段芯片行与备份区块；本文件不持有设置页状态，所有状态经参数与回调传入。
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、语义（LiveRegionMode、Role、liveRegion）；依赖 domain（AppThemeId、FontScalePolicy、PlaybackSpeedPolicy、PlaybackTrackPolicy、SettingsCodec）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
+[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow 与 BackupSection 可复用控件
+[POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
@@ -452,6 +456,37 @@ internal fun LongPressInfoRow(
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FontScaleSection(
+    selectedScale: Float,
+    onFontScaleSelect: (Float) -> Unit,
+) {
+    val selectedOption = FontScalePolicy.resolve(selectedScale)
+    SettingLabel(
+        title = "字体大小",
+        subtitle = "按系统字体比例额外缩放，即时生效",
+    )
+    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+    ) {
+        FontScalePolicy.scaleOptions.forEach { option ->
+            ChoiceChip(
+                text = option.label,
+                selected = selectedOption == option,
+                onClick = { onFontScaleSelect(option.scale) },
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
         }
     }
 }

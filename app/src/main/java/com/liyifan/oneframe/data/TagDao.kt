@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room Dao、Insert、OnConflictStrategy、Query 注解与协程 Flow；依赖 domain.TagSummary
-[OUTPUT]: 导出 MediaTagPair 与 TagDao 接口（标签摘要观察、按名/按 id 查询、创建标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联）
-[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联。
+[INPUT]: 依赖 androidx.room Dao、Insert、OnConflictStrategy、Query 注解与协程 Flow；依赖 domain.TagSummary 与 domain.MediaTagPair
+[OUTPUT]: 导出 TagDao 接口（标签摘要观察、全部媒体标签对观察、按名/按 id 查询、创建标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联）
+[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；全部关联对 Flow 供目录页响应式标签筛选；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,13 +11,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.flow.Flow
-
-data class MediaTagPair(
-    val mediaId: Long,
-    val tagId: Long,
-)
 
 @Dao
 interface TagDao {
@@ -27,6 +23,10 @@ interface TagDao {
             "GROUP BY tags.id, tags.name",
     )
     fun observeSummaries(): Flow<List<TagSummary>>
+
+    /** 观察 media_tags 的全部媒体-标签关联对，供目录页按标签响应式过滤可见媒体。 */
+    @Query("SELECT mediaId, tagId FROM media_tags")
+    fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>>
 
     @Query("SELECT * FROM tags WHERE name = :name LIMIT 1")
     suspend fun getByName(name: String): TagEntity?

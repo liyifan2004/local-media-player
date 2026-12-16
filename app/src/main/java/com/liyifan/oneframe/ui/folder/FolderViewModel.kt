@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流、tagState（FolderTagUiState）与 openTagDialog/tagState/dismissTagDialog/toggleTagForSelected/createTagForSelected 标签弹层入口及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）、TagSummary 与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型、仅收藏与标签筛选、标签列表 tags 与派生 tagFilterActive、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流、tagState（FolderTagUiState）与 openTagDialog/tagState/dismissTagDialog/toggleTagForSelected/createTagForSelected 标签弹层入口及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目、全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSelectionTarget
 import com.liyifan.oneframe.domain.MediaSortField
@@ -27,6 +28,7 @@ import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -95,6 +98,10 @@ data class FolderUiState(
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
     val onlyFavorites: Boolean = false,
+    /** 当前选中的标签筛选 id；null 表示不按标签筛选。 */
+    val selectedTagId: Long? = null,
+    /** 可供筛选的标签摘要列表，来自 observeTagSummaries，按名称自然序。 */
+    val tags: List<TagSummary> = emptyList(),
     val searchQuery: String = "",
     val searchRecursive: Boolean = false,
     /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
@@ -110,11 +117,16 @@ data class FolderUiState(
     val isSearchActive: Boolean
         get() = FolderSearchPolicy.isSearchActive(searchQuery)
 
-    /** 观看状态、媒体类型或仅收藏任一筛选生效。 */
+    /** 当前是否启用了标签筛选。 */
+    val tagFilterActive: Boolean
+        get() = selectedTagId != null
+
+    /** 观看状态、媒体类型、仅收藏或标签任一筛选生效。 */
     val hasActiveFilters: Boolean
         get() = playbackFilter != PlaybackFilter.ALL ||
             mediaTypeFilter != MediaTypeFilter.ALL ||
-            onlyFavorites
+            onlyFavorites ||
+            selectedTagId != null
 }
 
 private data class BrowseOptions(
@@ -123,8 +135,19 @@ private data class BrowseOptions(
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
     val onlyFavorites: Boolean = false,
+    val selectedTagId: Long? = null,
     val searchQuery: String = "",
     val searchRecursive: Boolean = false,
+)
+
+private data class FolderItems(
+    val folder: ImportedFolderEntity?,
+    val items: List<MediaItemEntity>,
+)
+
+private data class TagContext(
+    val pairs: List<MediaTagPair>,
+    val tags: List<TagSummary>,
 )
 
 class FolderViewModel(
@@ -137,9 +160,36 @@ class FolderViewModel(
     private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _messages = MutableSharedFlow<FolderMessage>(extraBufferCapacity = 8)
     private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
+    private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
+    private val tagContext = combine(
+        repository.observeMediaTagPairs(),
+        tagSummaries,
+    ) { pairs, tags -> TagContext(pairs = pairs, tags = tags) }
+    private val folderItems = combine(
+        repository.observeFolderById(folderId),
+        repository.observeItemsByFolder(folderId),
+    ) { folder, items -> FolderItems(folder = folder, items = items) }
     private var batchJob: Job? = null
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
         _messages.tryEmit(message)
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.observeTagSummaries().collect { summaries ->
+                tagSummaries.value = summaries
+                val selectedTagId = browseOptions.value.selectedTagId
+                if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
+                    browseOptions.update { options ->
+                        if (options.selectedTagId == selectedTagId) {
+                            options.copy(selectedTagId = null)
+                        } else {
+                            options
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** 批量操作结果的单次提示消息，由目录页以 Snackbar 展示。 */
@@ -152,12 +202,17 @@ class FolderViewModel(
     val tagState: StateFlow<FolderTagUiState> = tagController.state
 
     val uiState: StateFlow<FolderUiState> = combine(
-        repository.observeFolderById(folderId),
-        repository.observeItemsByFolder(folderId),
+        folderItems,
         currentPath,
         browseOptions,
         selectedIds,
-    ) { folder, allItems, path, options, rawSelectedIds ->
+        tagContext,
+    ) { folderAndItems, path, options, rawSelectedIds, tagContextValue ->
+        val folder = folderAndItems.folder
+        val allItems = folderAndItems.items
+        val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
+            tagContextValue.tags.any { tag -> tag.id == tagId }
+        }
         if (folder == null) {
             FolderUiState(
                 isLoading = false,
@@ -168,6 +223,8 @@ class FolderViewModel(
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
+                selectedTagId = effectiveTagId,
+                tags = tagContextValue.tags,
                 searchQuery = options.searchQuery,
                 searchRecursive = options.searchRecursive,
             )
@@ -205,7 +262,9 @@ class FolderViewModel(
             } else {
                 directoryItems
             }
+            val tagMediaIds = MediaBrowsePolicy.mediaIdsForTag(effectiveTagId, tagContextValue.pairs)
             val filteredItems = candidates
+                .filter { item -> MediaBrowsePolicy.matchesTag(item.id, tagMediaIds) }
                 .filter { it.matchesBrowseOptions(options) }
                 .sortedWith { first, second ->
                     MediaBrowsePolicy.compareMedia(
@@ -232,6 +291,8 @@ class FolderViewModel(
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
+                selectedTagId = effectiveTagId,
+                tags = tagContextValue.tags,
                 searchQuery = options.searchQuery,
                 searchRecursive = options.searchRecursive,
                 mediaInDirectoryCount = directoryItems.size,
@@ -306,6 +367,13 @@ class FolderViewModel(
         clearSelection()
     }
 
+    /** 设置标签筛选；null 清除标签筛选，切换时清空选择。 */
+    fun setTagFilter(tagId: Long?) {
+        if (browseOptions.value.selectedTagId == tagId) return
+        browseOptions.update { it.copy(selectedTagId = tagId) }
+        clearSelection()
+    }
+
     /** 切换条目收藏标记并写库；界面由条目 Flow 即时刷新。 */
     fun toggleFavorite(item: MediaItemEntity) {
         viewModelScope.launch {
@@ -313,13 +381,14 @@ class FolderViewModel(
         }
     }
 
-    /** 仅清空筛选条件，保留排序设置。 */
+    /** 仅清空筛选条件（含标签筛选），保留排序设置。 */
     fun clearFilters() {
         browseOptions.update {
             it.copy(
                 playbackFilter = PlaybackFilter.ALL,
                 mediaTypeFilter = MediaTypeFilter.ALL,
                 onlyFavorites = false,
+                selectedTagId = null,
             )
         }
         clearSelection()

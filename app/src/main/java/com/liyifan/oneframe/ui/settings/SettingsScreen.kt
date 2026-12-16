@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、更新管理器、标签数量观察与备份回调，按顺序渲染外观/播放与手势/字幕/屏幕与后台/软件更新/媒体库/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、更新管理器、标签数量观察与备份回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势/字幕/屏幕与后台/软件更新/媒体库/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -74,6 +74,7 @@ fun SettingsRoute(
         onBack = onBack,
         onThemeSelect = repository::setTheme,
         onFollowSystemThemeChange = repository::setFollowSystemTheme,
+        onFontScaleSelect = repository::setFontScale,
         onSpeedScopeSelect = repository::setSpeedScope,
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
         onResumeRewindSecondsSelect = repository::setResumeRewindSeconds,
@@ -111,6 +112,7 @@ private fun SettingsScreen(
     onBack: () -> Unit,
     onThemeSelect: (AppThemeId) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit,
+    onFontScaleSelect: (Float) -> Unit,
     onSpeedScopeSelect: (SpeedApplyScope) -> Unit,
     onDoubleTapStepSelect: (Long) -> Unit,
     onResumeRewindSecondsSelect: (Int) -> Unit,
@@ -169,6 +171,14 @@ private fun SettingsScreen(
                         subtitle = "开启后按系统深浅模式切换浅色/深色配对主题，主题卡选中基础主题",
                         checked = settings.followSystemTheme,
                         onCheckedChange = onFollowSystemThemeChange,
+                    )
+                }
+            }
+            item(key = "font-scale") {
+                SettingsCard {
+                    FontScaleSection(
+                        selectedScale = settings.fontScale,
+                        onFontScaleSelect = onFontScaleSelect,
                     )
                 }
             }

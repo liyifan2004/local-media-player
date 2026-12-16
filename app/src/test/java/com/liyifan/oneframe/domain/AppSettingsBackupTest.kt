@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景/字体大小字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,6 +44,7 @@ class AppSettingsBackupTest {
             autoPipEnabled = true,
             subtitleSize = SubtitleSize.XLARGE,
             subtitleBackground = SubtitleBackground.SOLID,
+            fontScale = FontScaleOption.XLARGE.scale,
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
@@ -55,7 +56,42 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"autoPipEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
+        assertTrue(encoded.contains("\"fontScale\":1.3"))
         assertEquals(original, decodeSuccess(encoded))
+    }
+
+    @Test
+    fun font_scale_accepts_only_supported_values_defaults_and_rejects_wrong_types() {
+        listOf(0.9f, 1.0f, 1.15f, 1.3f).forEach { scale ->
+            val settings = decodeSuccess("""{"version":2,"fontScale":$scale}""")
+            assertEquals(scale, settings.fontScale, 0.0001f)
+        }
+        listOf(0.5, 0.8, 1.2, 1.4, 2, -1).forEach { value ->
+            val settings = decodeSuccess("""{"version":2,"fontScale":$value}""")
+            assertEquals(1.0f, settings.fontScale, 0.0001f)
+        }
+        assertEquals(1.0f, decodeSuccess("""{"version":1}""").fontScale, 0.0001f)
+        assertEquals(1.0f, decodeSuccess("""{"version":2}""").fontScale, 0.0001f)
+        assertEquals(1.0f, decodeSuccess("""{"version":2,"offlineMode":true}""").fontScale, 0.0001f)
+
+        assertTrue(
+            decodeFailure("""{"version":2,"fontScale":"large"}""")
+                .message.contains("fontScale"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"fontScale":true}""")
+                .message.contains("fontScale"),
+        )
+    }
+
+    @Test
+    fun font_scale_round_trips_all_four_options() {
+        FontScalePolicy.scaleOptions.forEach { option ->
+            val original = AppSettings(fontScale = option.scale)
+            val encoded = AppSettingsBackup.encode(original)
+            assertTrue(encoded.contains("\"fontScale\":${option.scale}"))
+            assertEquals(original, decodeSuccess(encoded))
+        }
     }
 
     @Test
@@ -92,6 +128,7 @@ class AppSettingsBackupTest {
         assertFalse(settings.autoPipEnabled)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, settings.subtitleBackground)
+        assertEquals(1.0f, settings.fontScale, 0.0001f)
     }
 
     @Test

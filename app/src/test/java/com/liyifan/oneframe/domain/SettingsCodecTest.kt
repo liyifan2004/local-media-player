@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppThemeId、SpeedApplyScope、AppSettings
-[OUTPUT]: 导出 SettingsCodecTest（八套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项与数值设置解析测试）
-[POS]: domain 层设置编解码规则的单元测试。锁定八套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒与速度夹取。
+[OUTPUT]: 导出 SettingsCodecTest（八套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、字体大小四档解析回退与数值设置解析测试）
+[POS]: domain 层设置编解码规则的单元测试。锁定八套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,6 +79,24 @@ class SettingsCodecTest {
         assertEquals(2f, SettingsCodec.parseLongPressSpeed(Float.NaN), 0.0001f)
         assertEquals(2f, SettingsCodec.parseLongPressSpeed(null), 0.0001f)
         assertEquals(listOf(1.5f, 2f, 3f), SettingsCodec.LONG_PRESS_SPEED_OPTIONS)
+    }
+
+    @Test
+    fun font_scale_accepts_only_supported_options_and_falls_back_to_normal() {
+        assertEquals("font_scale", SettingsCodec.KEY_FONT_SCALE)
+        assertEquals(0.9f, SettingsCodec.parseFontScale(0.9f), 0.0001f)
+        assertEquals(1.0f, SettingsCodec.parseFontScale(1.0f), 0.0001f)
+        assertEquals(1.15f, SettingsCodec.parseFontScale(1.15f), 0.0001f)
+        assertEquals(1.3f, SettingsCodec.parseFontScale(1.3f), 0.0001f)
+        listOf(0.5f, 0.8f, 1.2f, 1.4f, -1f, Float.NaN, Float.POSITIVE_INFINITY).forEach { value ->
+            assertEquals(1.0f, SettingsCodec.parseFontScale(value), 0.0001f)
+        }
+        assertEquals(1.0f, SettingsCodec.parseFontScale(null), 0.0001f)
+        assertEquals(0.9f, SettingsCodec.parseFontScaleKey("small"), 0.0001f)
+        assertEquals(1.3f, SettingsCodec.parseFontScaleKey("xlarge"), 0.0001f)
+        assertEquals(1.0f, SettingsCodec.parseFontScaleKey("bogus"), 0.0001f)
+        assertEquals(1.0f, SettingsCodec.parseFontScaleKey(null), 0.0001f)
+        assertEquals(1.0f, AppSettings().fontScale, 0.0001f)
     }
 
     @Test

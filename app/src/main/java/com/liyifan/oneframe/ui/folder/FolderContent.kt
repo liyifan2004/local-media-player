@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题；滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态。不持有业务状态，不直接访问 ViewModel。
+[POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题；滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态（标签筛选命中时提示当前标签名称并支持清除筛选）。不持有业务状态，不直接访问 ViewModel。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,13 +42,19 @@ import com.liyifan.oneframe.ui.theme.Spacing
 
 @Composable
 private fun FilterEmptyState(
+    selectedTagName: String?,
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val description = if (selectedTagName != null) {
+        "当前标签「$selectedTagName」筛选下没有匹配项，清除筛选可查看全部媒体。"
+    } else {
+        "当前观看状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。"
+    }
     EmptyState(
         icon = Icons.Rounded.FilterList,
         title = "没有符合条件的媒体",
-        description = "当前观看状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。",
+        description = description,
         modifier = modifier,
         action = {
             AppSecondaryButton(text = "清除筛选", onClick = onClearFilters)
@@ -67,9 +73,9 @@ private fun SearchEmptyState(
 ) {
     val normalizedQuery = FolderSearchPolicy.normalizeQuery(query)
     val description = if (recursive) {
-        "已搜索当前文件夹及所有子文件夹，没有匹配「$normalizedQuery」的媒体。可关闭「包含子文件夹」缩小范围、检查观看、类型或收藏筛选，或清除搜索返回目录。"
+        "已搜索当前文件夹及所有子文件夹，没有匹配「$normalizedQuery」的媒体。可关闭「包含子文件夹」缩小范围、检查标签、观看、类型或收藏筛选，或清除搜索返回目录。"
     } else {
-        "当前文件夹中没有匹配「$normalizedQuery」的媒体。可开启「包含子文件夹」扩大范围、检查筛选条件，或清除搜索返回目录。"
+        "当前文件夹中没有匹配「$normalizedQuery」的媒体。可开启「包含子文件夹」扩大范围、检查标签或其他筛选条件，或清除搜索返回目录。"
     }
     EmptyState(
         icon = Icons.Rounded.SearchOff,
@@ -206,6 +212,7 @@ internal fun FolderGridContent(
                 span = { GridItemSpan(maxLineSpan) },
             ) {
                 FilterEmptyState(
+                    selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
                     onClearFilters = onClearFilters,
                     modifier = Modifier.padding(top = AppSpacing.blockGap),
                 )
@@ -314,6 +321,7 @@ internal fun FolderListContent(
         if (uiState.items.isEmpty() && !uiState.isSearchActive && uiState.mediaInDirectoryCount > 0) {
             item(key = "filter-empty") {
                 FilterEmptyState(
+                    selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
                     onClearFilters = onClearFilters,
                     modifier = Modifier.padding(top = AppSpacing.blockGap),
                 )

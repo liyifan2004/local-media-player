@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库；复用同包 NaturalOrder
-[OUTPUT]: 导出 TagSummary、TagNameError、TagSelection 与 TagPolicy（名称规范化、名称校验与中文错误文案、标签搜索匹配、按自然序排序、多选媒体三态判定与勾选切换纯函数）
+[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection 与 TagPolicy（名称规范化、名称校验与中文错误文案、标签搜索匹配、按自然序排序、多选媒体三态判定与勾选切换纯函数）
 [POS]: domain 层的媒体标签纯规则。供 MediaRepository 校验写入名称、TagsViewModel 管理标签、FolderTagDialog 计算三态与更新乐观关联；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,12 @@ data class TagSummary(
     val id: Long,
     val name: String,
     val mediaCount: Int,
+)
+
+/** 媒体与标签的关联行：由数据层查询结果与领域筛选规则共享。 */
+data class MediaTagPair(
+    val mediaId: Long,
+    val tagId: Long,
 )
 
 enum class TagNameError {

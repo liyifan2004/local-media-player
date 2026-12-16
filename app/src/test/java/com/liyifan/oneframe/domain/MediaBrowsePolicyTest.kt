@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaBrowsePolicy 与同包类型
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaBrowsePolicy、data.MediaTagPair 与同包类型
 [OUTPUT]: 导出 MediaBrowsePolicyTest（目录浏览排序与筛选规则测试）
-[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、收藏筛选、五种排序字段与升降序及兜底顺序。
+[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、收藏筛选、标签筛选媒体 id 集合、五种排序字段与升降序及兜底顺序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -152,5 +153,48 @@ class MediaBrowsePolicyTest {
         val lowerId = key(id = 1L, fileName = "same.mp4", durationMs = 10L)
         val higherId = key(id = 2L, fileName = "same.mp4", durationMs = 10L)
         assertTrue(MediaBrowsePolicy.compareMedia(lowerId, higherId, MediaSortField.DURATION, SortDirection.DESC) < 0)
+    }
+
+    @Test
+    fun tag_filter_null_tag_returns_null_and_matches_everything() {
+        val pairs = listOf(MediaTagPair(mediaId = 1L, tagId = 10L))
+        assertNull(MediaBrowsePolicy.mediaIdsForTag(null, pairs))
+        assertNull(MediaBrowsePolicy.mediaIdsForTag(null, emptyList()))
+        assertTrue(MediaBrowsePolicy.matchesTag(mediaId = 99L, allowedMediaIds = null))
+    }
+
+    @Test
+    fun tag_filter_existing_tag_returns_matching_media_ids() {
+        val pairs = listOf(
+            MediaTagPair(mediaId = 1L, tagId = 10L),
+            MediaTagPair(mediaId = 2L, tagId = 20L),
+            MediaTagPair(mediaId = 3L, tagId = 10L),
+        )
+        assertEquals(setOf(1L, 3L), MediaBrowsePolicy.mediaIdsForTag(10L, pairs))
+        assertEquals(setOf(2L), MediaBrowsePolicy.mediaIdsForTag(20L, pairs))
+    }
+
+    @Test
+    fun tag_filter_absent_tag_returns_empty_set() {
+        val pairs = listOf(MediaTagPair(mediaId = 1L, tagId = 10L))
+        assertEquals(emptySet<Long>(), MediaBrowsePolicy.mediaIdsForTag(99L, pairs))
+        assertEquals(emptySet<Long>(), MediaBrowsePolicy.mediaIdsForTag(10L, emptyList()))
+    }
+
+    @Test
+    fun tag_filter_deduplicates_duplicate_pairs() {
+        val pairs = listOf(
+            MediaTagPair(mediaId = 1L, tagId = 10L),
+            MediaTagPair(mediaId = 1L, tagId = 10L),
+            MediaTagPair(mediaId = 2L, tagId = 10L),
+        )
+        assertEquals(setOf(1L, 2L), MediaBrowsePolicy.mediaIdsForTag(10L, pairs))
+    }
+
+    @Test
+    fun matches_tag_checks_allowed_set_when_present() {
+        assertFalse(MediaBrowsePolicy.matchesTag(mediaId = 4L, allowedMediaIds = setOf(1L, 3L)))
+        assertTrue(MediaBrowsePolicy.matchesTag(mediaId = 3L, allowedMediaIds = setOf(1L, 3L)))
+        assertFalse(MediaBrowsePolicy.matchesTag(mediaId = 3L, allowedMediaIds = emptySet()))
     }
 }
