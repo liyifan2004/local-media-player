@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止以 rememberSaveable 持久化，六个弹层 SheetState 集中持有。
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,9 +102,11 @@ internal class PlayerSheetStates(
 internal class PlayerSleepTimerState(
     optionKeyState: MutableState<String?>,
     deadlineState: MutableState<Long?>,
+    customMinutesState: MutableState<Int?>,
 ) {
     var optionKey by optionKeyState
     var deadlineMs by deadlineState
+    var customMinutes by customMinutesState
     var remainingText by mutableStateOf<String?>(null)
 
     val state: SleepTimerState
@@ -113,11 +115,13 @@ internal class PlayerSleepTimerState(
                 SleepTimerOption.entries.firstOrNull { it.name == key }
             },
             deadlineElapsedRealtimeMs = deadlineMs,
+            customMinutes = customMinutes,
         )
 
     fun clear() {
         optionKey = null
         deadlineMs = null
+        customMinutes = null
         remainingText = null
     }
 }
@@ -168,5 +172,6 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
 internal fun rememberPlayerSleepTimerState(): PlayerSleepTimerState {
     val optionKey = rememberSaveable { mutableStateOf<String?>(null) }
     val deadline = rememberSaveable { mutableStateOf<Long?>(null) }
-    return remember { PlayerSleepTimerState(optionKey, deadline) }
+    val customMinutes = rememberSaveable { mutableStateOf<Int?>(null) }
+    return remember { PlayerSleepTimerState(optionKey, deadline, customMinutes) }
 }

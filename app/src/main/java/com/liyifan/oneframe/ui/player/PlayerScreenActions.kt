@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Repeat、Speed、Timer、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、AbRepeatPolicy、EqualizerPreset、IncognitoPolicy、PipAspectPolicy、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SleepTimerPolicy、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Repeat、Speed、Timer、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、AbRepeatPolicy、EqualizerPreset、IncognitoPolicy、PipAspectPolicy、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SleepTimerPolicy、SleepTimerState、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice
 [OUTPUT]: 导出 PlayerScreenActions（播放页回调集合）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage
-[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关与预设、亮度调整、定时停止选择、弹层开关与各弹层回调、播放结束自动前进、外挂字幕移除，保持原回调时机与文案。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关与预设、亮度调整、定时停止预设与自定义分钟选择及清除、弹层开关与各弹层回调、播放结束自动前进、外挂字幕移除，保持原回调时机与文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
+import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -166,24 +167,47 @@ internal class PlayerScreenActions(
         viewModel.playNext()
     }
 
+    private fun applySleepTimerState(newState: SleepTimerState, nowElapsedRealtimeMs: Long, label: String) {
+        sleepTimer.optionKey = newState.option?.name
+        sleepTimer.deadlineMs = newState.deadlineElapsedRealtimeMs
+        sleepTimer.customMinutes = newState.customMinutes
+        sleepTimer.remainingText = newState.deadlineElapsedRealtimeMs?.let { deadline ->
+            SleepTimerPolicy.formatRemaining(deadline - nowElapsedRealtimeMs)
+        }
+        showHud(PlayerHud(Icons.Rounded.Timer, label))
+    }
+
     val selectSleepTimer: (SleepTimerOption?) -> Unit = { option ->
         if (option == null) {
             sleepTimer.clear()
             showHud(PlayerHud(Icons.Rounded.Timer, "已关闭定时停止"))
         } else {
             val now = SystemClock.elapsedRealtime()
-            val newState = SleepTimerPolicy.start(option, now)
-            sleepTimer.optionKey = option.name
-            sleepTimer.deadlineMs = newState.deadlineElapsedRealtimeMs
-            sleepTimer.remainingText = newState.deadlineElapsedRealtimeMs?.let { deadline ->
-                SleepTimerPolicy.formatRemaining(deadline - now)
+            if (option == SleepTimerOption.CUSTOM) {
+                val newState = SleepTimerPolicy.startCustom(SleepTimerPolicy.CUSTOM_DEFAULT_MINUTES, now)
+                applySleepTimerState(
+                    newState = newState,
+                    nowElapsedRealtimeMs = now,
+                    label = "定时停止 · ${newState.customMinutes} 分钟",
+                )
+            } else {
+                val newState = SleepTimerPolicy.start(option, now)
+                val label = when (option) {
+                    SleepTimerOption.END_OF_CURRENT -> "播完当前媒体后停止"
+                    else -> "定时停止 · ${option.durationMinutes} 分钟"
+                }
+                applySleepTimerState(newState, now, label)
             }
-            val label = when (option) {
-                SleepTimerOption.END_OF_CURRENT -> "播完当前媒体后停止"
-                else -> "定时停止 · ${option.durationMinutes} 分钟"
-            }
-            showHud(PlayerHud(Icons.Rounded.Timer, label))
         }
+        ui.timerSheetVisible = false
+        ui.interactionTick++
+    }
+
+    val selectCustomSleepTimer: (Int) -> Unit = { minutes ->
+        val now = SystemClock.elapsedRealtime()
+        val clamped = SleepTimerPolicy.clampCustomMinutes(minutes)
+        val newState = SleepTimerPolicy.startCustom(clamped, now)
+        applySleepTimerState(newState, now, "定时停止 · $clamped 分钟")
         ui.timerSheetVisible = false
         ui.interactionTick++
     }

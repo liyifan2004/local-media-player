@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerState、SpeedScopePolicy）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerScreenActions 与 PlayerSheetsHost
 [OUTPUT]: 导出 PlayerSheetsBinding 可组合函数
-[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；把集中状态与 PlayerScreenActions 回调映射到 PlayerSheetsHost 的倍速、音量/均衡器、定时停止、音轨与字幕（含外挂字幕标签、选择文件与移除）、亮度、播放队列（含 A-B 循环设置与截图保存参数 isCapturing/onCaptureFrame）六个弹层参数，不改弹层文案与回调时机。
+[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；把集中状态与 PlayerScreenActions 回调映射到 PlayerSheetsHost 的倍速、音量/均衡器、定时停止（预设选择与自定义分钟）、音轨与字幕（含外挂字幕标签、选择文件与移除）、亮度、播放队列（含 A-B 循环设置与截图保存参数 isCapturing/onCaptureFrame）六个弹层参数，不改弹层文案与回调时机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -58,6 +58,8 @@ internal fun PlayerSheetsBinding(
         onTimerDismiss = actions.closeTimerSheet,
         activeTimerOption = sleepTimerState.option,
         onTimerSelect = actions.selectSleepTimer,
+        activeCustomMinutes = sleepTimerState.customMinutes,
+        onSelectCustom = actions.selectCustomSleepTimer,
         tracksSheetVisible = ui.tracksSheetVisible,
         tracksSheetState = sheetStates.tracks,
         audioChoices = trackUiState.audioChoices,

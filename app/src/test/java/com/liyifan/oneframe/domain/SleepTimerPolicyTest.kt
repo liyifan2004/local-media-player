@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SleepTimerPolicy、SleepTimerOption、SleepTimerState
-[OUTPUT]: 导出 SleepTimerPolicyTest（定时停止截止时间、到期判断、倒计时格式化与播完当前停止测试）
-[POS]: domain 层定时停止规则的单元测试。锁定定时选项、剩余时间不为负与显示格式。
+[OUTPUT]: 导出 SleepTimerPolicyTest（定时停止截止时间、到期判断、倒计时格式化、播完当前停止与自定义分钟规则测试）
+[POS]: domain 层定时停止规则的单元测试。锁定定时选项、自定义分钟夹取与截止时间、剩余时间不为负与显示格式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,6 +83,51 @@ class SleepTimerPolicyTest {
         assertFalse(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS - 1L))
         assertTrue(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS))
         assertTrue(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS + 500L))
+    }
+
+    @Test
+    fun clamp_custom_minutes_enforces_range() {
+        assertEquals(1, SleepTimerPolicy.clampCustomMinutes(1))
+        assertEquals(180, SleepTimerPolicy.clampCustomMinutes(180))
+        assertEquals(45, SleepTimerPolicy.clampCustomMinutes(45))
+        assertEquals(1, SleepTimerPolicy.clampCustomMinutes(0))
+        assertEquals(1, SleepTimerPolicy.clampCustomMinutes(-10))
+        assertEquals(1, SleepTimerPolicy.clampCustomMinutes(Int.MIN_VALUE))
+        assertEquals(180, SleepTimerPolicy.clampCustomMinutes(181))
+        assertEquals(180, SleepTimerPolicy.clampCustomMinutes(Int.MAX_VALUE))
+        assertEquals(1, SleepTimerPolicy.CUSTOM_MIN_MINUTES)
+        assertEquals(180, SleepTimerPolicy.CUSTOM_MAX_MINUTES)
+        assertEquals(30, SleepTimerPolicy.CUSTOM_DEFAULT_MINUTES)
+    }
+
+    @Test
+    fun start_custom_sets_option_deadline_and_clamped_minutes() {
+        val state = SleepTimerPolicy.startCustom(45, nowElapsedRealtimeMs = 1_000L)
+        assertEquals(SleepTimerOption.CUSTOM, state.option)
+        assertEquals(45, state.customMinutes)
+        assertEquals(1_000L + 45 * 60_000L, state.deadlineElapsedRealtimeMs)
+        assertTrue(state.isActive)
+
+        val low = SleepTimerPolicy.startCustom(0, nowElapsedRealtimeMs = 2_000L)
+        assertEquals(1, low.customMinutes)
+        assertEquals(2_000L + 60_000L, low.deadlineElapsedRealtimeMs)
+
+        val high = SleepTimerPolicy.startCustom(999, nowElapsedRealtimeMs = 0L)
+        assertEquals(180, high.customMinutes)
+        assertEquals(180 * 60_000L, high.deadlineElapsedRealtimeMs)
+    }
+
+    @Test
+    fun custom_is_not_end_of_current_and_uses_deadline_like_timed_options() {
+        assertNull(SleepTimerOption.CUSTOM.durationMinutes)
+        val state = SleepTimerPolicy.startCustom(12, nowElapsedRealtimeMs = 0L)
+        assertFalse(SleepTimerPolicy.isEndOfCurrent(state))
+        assertFalse(SleepTimerPolicy.isEndOfCurrent(SleepTimerState(option = SleepTimerOption.CUSTOM)))
+        assertEquals(12 * 60_000L, SleepTimerPolicy.remainingMs(state, 0L))
+        assertEquals(0L, SleepTimerPolicy.remainingMs(state, 12 * 60_000L + 1L))
+        assertFalse(SleepTimerPolicy.isExpired(state, 12 * 60_000L - 1L))
+        assertTrue(SleepTimerPolicy.isExpired(state, 12 * 60_000L))
+        assertEquals("12:00", SleepTimerPolicy.formatRemaining(12 * 60_000L))
     }
 
     @Test

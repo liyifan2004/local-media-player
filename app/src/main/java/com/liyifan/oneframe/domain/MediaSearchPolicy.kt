@@ -1,11 +1,13 @@
 /*
-[INPUT]: 依赖同包 MediaType
-[OUTPUT]: 导出 MediaSearchFilter（全部/视频/音频/未看完）与 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码）
-[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用 matchesFilter 筛选结果，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖同包 MediaType 与 Kotlin/Java 标准库 Locale
+[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码）
+[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用 matchesFilter 筛选结果，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
+
+import java.util.Locale
 
 enum class MediaSearchFilter {
     ALL,
@@ -13,6 +15,12 @@ enum class MediaSearchFilter {
     AUDIO,
     UNFINISHED,
 }
+
+/** 文本命中区间：[start, end) 为原始字符串的 UTF-16 char 索引半开区间。 */
+data class MatchRange(
+    val start: Int,
+    val end: Int,
+)
 
 object MediaSearchPolicy {
     const val DEFAULT_HISTORY_LIMIT: Int = 10
@@ -41,6 +49,102 @@ object MediaSearchPolicy {
         return title.contains(normalized, ignoreCase = true) ||
             fileName.contains(normalized, ignoreCase = true)
     }
+
+    /**
+     * 返回文本中命中查询的区间列表，区间按 start 升序且互不重叠、不相邻。
+     * 查询按空白拆分为多个词元，各词元按 Locale.ROOT 不区分大小写匹配所有不重叠出现；
+     * 区间边界落在原始字符串的完整码点上，不切割代理对。
+     */
+    fun matchRanges(text: String, query: String): List<MatchRange> {
+        if (text.isEmpty()) return emptyList()
+        val normalized = normalizeQuery(query)
+        if (normalized.isEmpty()) return emptyList()
+        val tokens = splitTokens(normalized)
+        if (tokens.isEmpty()) return emptyList()
+        val foldedText = foldWithOrigins(text)
+        val ranges = mutableListOf<MatchRange>()
+        for (token in tokens) {
+            val foldedToken = token.uppercase(Locale.ROOT)
+            if (foldedToken.isEmpty()) continue
+            var searchFrom = 0
+            val maxStart = foldedText.value.length - foldedToken.length
+            while (searchFrom <= maxStart) {
+                val found = foldedText.value.indexOf(foldedToken, searchFrom)
+                if (found < 0) break
+                val lastIndex = found + foldedToken.length - 1
+                ranges.add(
+                    MatchRange(
+                        start = foldedText.originStarts[found],
+                        end = foldedText.originEnds[lastIndex],
+                    ),
+                )
+                searchFrom = found + foldedToken.length
+            }
+        }
+        return mergeRanges(ranges)
+    }
+
+    private fun splitTokens(normalized: String): List<String> {
+        val tokens = mutableListOf<String>()
+        val current = StringBuilder()
+        for (char in normalized) {
+            if (char.isWhitespace()) {
+                if (current.isNotEmpty()) {
+                    tokens.add(current.toString())
+                    current.clear()
+                }
+            } else {
+                current.append(char)
+            }
+        }
+        if (current.isNotEmpty()) tokens.add(current.toString())
+        return tokens
+    }
+
+    private fun foldWithOrigins(text: String): FoldedText {
+        val builder = StringBuilder(text.length)
+        val starts = ArrayList<Int>(text.length)
+        val ends = ArrayList<Int>(text.length)
+        var index = 0
+        while (index < text.length) {
+            val codePoint = text.codePointAt(index)
+            val charCount = Character.charCount(codePoint)
+            val folded = text.substring(index, index + charCount).uppercase(Locale.ROOT)
+            repeat(folded.length) {
+                starts.add(index)
+                ends.add(index + charCount)
+            }
+            builder.append(folded)
+            index += charCount
+        }
+        return FoldedText(
+            value = builder.toString(),
+            originStarts = starts.toIntArray(),
+            originEnds = ends.toIntArray(),
+        )
+    }
+
+    private fun mergeRanges(ranges: List<MatchRange>): List<MatchRange> {
+        if (ranges.isEmpty()) return emptyList()
+        val sorted = ranges.sortedBy { it.start }
+        val merged = ArrayList<MatchRange>(sorted.size)
+        for (range in sorted) {
+            if (range.end <= range.start) continue
+            val last = merged.lastOrNull()
+            if (last != null && range.start <= last.end) {
+                merged[merged.lastIndex] = MatchRange(last.start, maxOf(last.end, range.end))
+            } else {
+                merged.add(range)
+            }
+        }
+        return merged
+    }
+
+    private class FoldedText(
+        val value: String,
+        val originStarts: IntArray,
+        val originEnds: IntArray,
+    )
 
     /** 有已保存进度且未到片尾视为未看完；时长未知时只要进度大于 0 即视为未看完。 */
     fun isUnfinished(positionMs: Long, durationMs: Long): Boolean =

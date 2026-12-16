@@ -1,14 +1,16 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable、图标 Icons.Rounded.Check、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain.SleepTimerOption、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、强调色选中态与关闭定时操作。
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,23 +23,35 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -176,10 +190,13 @@ private fun stepBrightness(raw: Float): Float {
 fun SleepTimerSheetContent(
     activeOption: SleepTimerOption?,
     onSelect: (SleepTimerOption?) -> Unit,
+    activeCustomMinutes: Int? = null,
+    onSelectCustom: (Int) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(
                 start = AppSpacing.sheetHorizontal,
@@ -214,6 +231,12 @@ fun SleepTimerSheetContent(
                     onClick = { onSelect(option) },
                 )
             }
+            Spacer(Modifier.height(Spacing.s8))
+            CustomDurationSection(
+                active = activeOption == SleepTimerOption.CUSTOM,
+                activeCustomMinutes = activeCustomMinutes,
+                onSelectCustom = onSelectCustom,
+            )
             if (activeOption != null) {
                 Spacer(Modifier.height(Spacing.s8))
                 TimerOptionRow(
@@ -224,6 +247,126 @@ fun SleepTimerSheetContent(
                 )
             }
         }
+    }
+}
+
+private const val CUSTOM_STEP_MINUTES = 5
+
+@Composable
+private fun CustomDurationSection(
+    active: Boolean,
+    activeCustomMinutes: Int?,
+    onSelectCustom: (Int) -> Unit,
+) {
+    var draftMinutes by remember(activeCustomMinutes) {
+        mutableIntStateOf(activeCustomMinutes ?: SleepTimerPolicy.CUSTOM_DEFAULT_MINUTES)
+    }
+    val clampedDraft = SleepTimerPolicy.clampCustomMinutes(draftMinutes)
+    val activeLabel = activeCustomMinutes?.let { "正在使用自定义 $it 分钟" }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                if (active && activeLabel != null) {
+                    stateDescription = activeLabel
+                }
+            },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "自定义时长",
+                style = MaterialTheme.typography.titleSmall,
+                color = if (active) appColors.accent else appColors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (active && activeLabel != null) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = appColors.accent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.size(Spacing.s4))
+                Text(
+                    text = activeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = appColors.accent,
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CustomStepButton(
+                icon = Icons.Rounded.Remove,
+                contentDescription = "减少 $CUSTOM_STEP_MINUTES 分钟自定义时长",
+                enabled = clampedDraft > SleepTimerPolicy.CUSTOM_MIN_MINUTES,
+                onClick = {
+                    draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft - CUSTOM_STEP_MINUTES)
+                },
+            )
+            Text(
+                text = "$clampedDraft 分钟",
+                style = MaterialTheme.typography.titleLarge.tabular(),
+                color = if (active) appColors.accent else appColors.textPrimary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            CustomStepButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = "增加 $CUSTOM_STEP_MINUTES 分钟自定义时长",
+                enabled = clampedDraft < SleepTimerPolicy.CUSTOM_MAX_MINUTES,
+                onClick = {
+                    draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft + CUSTOM_STEP_MINUTES)
+                },
+            )
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "1–180 分钟，步进 5 分钟",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            SheetTextAction(
+                text = "开始",
+                enabled = true,
+                onClick = { onSelectCustom(clampedDraft) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomStepButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) appColors.textPrimary else appColors.textTertiary,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

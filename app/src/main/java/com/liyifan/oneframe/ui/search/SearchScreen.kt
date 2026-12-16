@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Star/StarBorder/Close）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaType）
-[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、FilterChips、RecentSearches、SearchResultList、SearchResultRow、清空历史确认 AlertDialog 与 StateMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 ChoiceChip 分段筛选（全部/视频/音频/未看完），结果行展示缩略图、标题、所在目录、类型/时长/续播进度与 48dp 收藏星标；空查询、加载、无结果、筛选无结果与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy）
+[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、FilterChips、RecentSearches、清空历史确认 AlertDialog 与 StateMessage）
+[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 ChoiceChip 分段筛选（全部/视频/音频/未看完），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,8 +31,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,21 +64,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
-import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
-import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.MediaThumbnail
-import com.liyifan.oneframe.ui.components.PlaybackProgressBar
-import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
 fun SearchRoute(
@@ -232,6 +223,7 @@ private fun SearchScreen(
                     } else {
                         SearchResultList(
                             items = phase.items,
+                            query = normalizedQuery,
                             onPlayItem = onPlayItem,
                             onToggleFavorite = onToggleFavorite,
                         )
@@ -532,131 +524,6 @@ private fun StateMessage(
             description = description,
             action = action,
         )
-    }
-}
-
-@Composable
-private fun SearchResultList(
-    items: List<SearchResultItem>,
-    onPlayItem: (Long) -> Unit,
-    onToggleFavorite: (MediaItemEntity) -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = AppSpacing.screenHorizontal,
-            end = AppSpacing.screenHorizontal,
-            top = Spacing.s4,
-            bottom = AppSpacing.screenBottom,
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
-        items(
-            items = items,
-            key = { it.item.id },
-        ) { result ->
-            SearchResultRow(
-                result = result,
-                onClick = { onPlayItem(result.item.id) },
-                onToggleFavorite = { onToggleFavorite(result.item) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SearchResultRow(
-    result: SearchResultItem,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-) {
-    val item = result.item
-    val durationMs = item.durationMs
-    val hasProgress = item.positionMs > 0L && durationMs > 0L
-    val progress = if (durationMs > 0L) {
-        (item.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "播放", onClick = onClick)
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(112.dp)
-                .height(63.dp)
-                .clip(MaterialTheme.shapes.small),
-        ) {
-            MediaThumbnail(
-                uri = item.uri,
-                mediaType = item.mediaType,
-                modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
-            )
-            if (durationMs > 0L) {
-                DurationBadge(
-                    durationMs = durationMs,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(Spacing.s4),
-                )
-            }
-            if (hasProgress) {
-                PlaybackProgressBar(
-                    progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
-            }
-        }
-        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = result.locationLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            val typeLabel = if (item.mediaType == MediaType.VIDEO) "视频" else "音频"
-            Text(
-                text = if (hasProgress) {
-                    "$typeLabel · 已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
-                } else {
-                    "$typeLabel · ${formatDuration(durationMs)}"
-                },
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = if (hasProgress) appColors.textSecondary else appColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(
-            onClick = onToggleFavorite,
-            modifier = Modifier.size(48.dp),
-        ) {
-            Icon(
-                imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (item.isFavorite) "取消收藏" else "收藏",
-                tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
     }
 }
 

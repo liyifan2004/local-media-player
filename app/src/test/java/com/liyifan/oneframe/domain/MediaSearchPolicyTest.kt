@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSearchPolicy、MediaSearchFilter、MediaType
-[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤、位置标签与搜索历史规范化/去重/限制/删除/编解码测试）
-[POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件、目录标签与最近搜索历史边界。
+[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
+[POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -172,5 +172,136 @@ class MediaSearchPolicyTest {
             MediaSearchPolicy.decodeHistory(" keep \n\nsecond\nSECOND"),
         )
         assertEquals(listOf("bad\\"), MediaSearchPolicy.decodeHistory("bad\\"))
+    }
+
+    @Test
+    fun matchRanges_returns_empty_for_blank_query_or_empty_text() {
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("Hello", ""))
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("Hello", "   \t\n"))
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("", "hello"))
+    }
+
+    @Test
+    fun matchRanges_finds_single_and_multiple_non_overlapping_occurrences() {
+        assertEquals(
+            listOf(MatchRange(3, 8)),
+            MediaSearchPolicy.matchRanges("🎬 Movie", "movie"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 3), MatchRange(8, 11)),
+            MediaSearchPolicy.matchRanges("foo bar foo", "foo"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 2)),
+            MediaSearchPolicy.matchRanges("aaa", "aa"),
+        )
+    }
+
+    @Test
+    fun matchRanges_is_case_insensitive_with_root_locale() {
+        assertEquals(
+            listOf(MatchRange(6, 11)),
+            MediaSearchPolicy.matchRanges("Hello WORLD", "world"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 4), MatchRange(5, 9)),
+            MediaSearchPolicy.matchRanges("Café CAFÉ", "café"),
+        )
+    }
+
+    @Test
+    fun matchRanges_matches_all_whitespace_separated_tokens() {
+        assertEquals(
+            listOf(MatchRange(0, 2), MatchRange(8, 10), MatchRange(13, 15), MatchRange(16, 18)),
+            MediaSearchPolicy.matchRanges("Episode 02 - Ep 02", " ep   02 "),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 2), MatchRange(3, 5)),
+            MediaSearchPolicy.matchRanges("ab cd", "ab\tcd"),
+        )
+    }
+
+    @Test
+    fun matchRanges_merges_overlapping_and_adjacent_ranges() {
+        assertEquals(
+            listOf(MatchRange(0, 3)),
+            MediaSearchPolicy.matchRanges("abc", "a bc"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 5)),
+            MediaSearchPolicy.matchRanges("abcde", "abc cde"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 4)),
+            MediaSearchPolicy.matchRanges("aaaa", "aa"),
+        )
+    }
+
+    @Test
+    fun matchRanges_returns_empty_when_nothing_matches() {
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("Hello", "world"))
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("short", "longer query"))
+    }
+
+    @Test
+    fun matchRanges_treats_query_as_literal_text_including_regex_metacharacters() {
+        assertEquals(
+            listOf(MatchRange(0, 4)),
+            MediaSearchPolicy.matchRanges("a.b*", "a.b*"),
+        )
+        assertEquals(
+            listOf(MatchRange(1, 3)),
+            MediaSearchPolicy.matchRanges("a.*b", " .* "),
+        )
+        assertEquals(
+            listOf(MatchRange(7, 11), MatchRange(14, 17)),
+            MediaSearchPolicy.matchRanges("file(1).mp4 + [x]*", "[x] .mp4"),
+        )
+    }
+
+    @Test
+    fun matchRanges_keeps_surrogate_pairs_intact() {
+        assertEquals(
+            listOf(MatchRange(1, 3)),
+            MediaSearchPolicy.matchRanges("x😀y", "😀"),
+        )
+        assertEquals(
+            listOf(MatchRange(3, 8), MatchRange(12, 17)),
+            MediaSearchPolicy.matchRanges("🎬 Movie 🎥 Movie", "movie"),
+        )
+    }
+
+    @Test
+    fun matchRanges_handles_long_text_without_overflow() {
+        val text = "a".repeat(50_000) + "Needle" + "b".repeat(10_000)
+        assertEquals(
+            listOf(MatchRange(50_000, 50_006)),
+            MediaSearchPolicy.matchRanges(text, "needle"),
+        )
+    }
+
+    @Test
+    fun matchRanges_deduplicates_repeated_tokens_and_handles_bounds() {
+        assertEquals(
+            listOf(MatchRange(0, 3)),
+            MediaSearchPolicy.matchRanges("foo", "foo foo"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 1)),
+            MediaSearchPolicy.matchRanges("a", "a a a"),
+        )
+        assertEquals(emptyList<MatchRange>(), MediaSearchPolicy.matchRanges("ab", "abc"))
+    }
+
+    @Test
+    fun matchRanges_handles_case_folding_length_changes() {
+        assertEquals(
+            listOf(MatchRange(0, 1)),
+            MediaSearchPolicy.matchRanges("ß", "ss"),
+        )
+        assertEquals(
+            listOf(MatchRange(0, 6)),
+            MediaSearchPolicy.matchRanges("Straße", "STRASSE"),
+        )
     }
 }

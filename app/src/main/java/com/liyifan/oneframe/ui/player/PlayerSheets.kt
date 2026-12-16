@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState/rememberModalBottomSheetState/MaterialTheme、ui.theme.appColors、domain（AbRepeatPolicy、AbRepeatState、EqualizerPreset、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity；同包各弹层内容（SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent、BrightnessSheetContent、TrackSelectionSheetContent、QueueSheetContent）
 [OUTPUT]: 导出 PlayerSheetsHost，统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时/亮度/音轨与字幕/播放队列六个 ModalBottomSheet
-[POS]: ui/player 弹层集合的统一宿主。PlayerScreen 传入各弹层可见性、SheetState 与回调；未传 SheetState 的亮度/轨道/队列弹层在此按需 rememberModalBottomSheetState(skipPartiallyExpanded = true)，队列条目点击先关闭弹层再回调选中下标，队列弹层透传截图保存中的禁用态与保存当前画面回调。
+[POS]: ui/player 弹层集合的统一宿主。PlayerScreen 传入各弹层可见性、SheetState 与回调；未传 SheetState 的亮度/轨道/队列弹层在此按需 rememberModalBottomSheetState(skipPartiallyExpanded = true)，队列条目点击先关闭弹层再回调选中下标，队列弹层透传截图保存中的禁用态与保存当前画面回调，定时弹层透传当前自定义分钟与自定义选择回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,8 @@ fun PlayerSheetsHost(
     onTimerDismiss: () -> Unit,
     activeTimerOption: SleepTimerOption?,
     onTimerSelect: (SleepTimerOption?) -> Unit,
+    activeCustomMinutes: Int? = null,
+    onSelectCustom: (Int) -> Unit = {},
     tracksSheetVisible: Boolean = false,
     tracksSheetState: SheetState? = null,
     audioChoices: List<TrackChoice> = emptyList(),
@@ -135,6 +137,8 @@ fun PlayerSheetsHost(
             SleepTimerSheetContent(
                 activeOption = activeTimerOption,
                 onSelect = onTimerSelect,
+                activeCustomMinutes = activeCustomMinutes,
+                onSelectCustom = onSelectCustom,
             )
         }
     }
