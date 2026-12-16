@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.33 已发布：新增动态 App Shortcuts（DynamicShortcutPolicy 过滤未看完/去重倒序最多 3 条与标题截断、DynamicShortcutUpdater 使用 ShortcutManagerCompat 写入 oneframe://player/{id}、Mutex+签名缓存节流、MainActivity onResume 异步刷新、空历史清理动态保留静态）；releases/latest 重定向指向 v0.5.33。
 - v0.5.32 已发布：录屏支持麦克风音频（按需请求 RECORD_AUDIO、可选 MICROPHONE 前台服务类型、AAC 128kbps/44.1kHz、音频配置失败自动降级无声、旋转分段保持音频与通知文案切换）；releases/latest 重定向指向 v0.5.32。
 - v0.5.31 已发布：新增 oneframe:// Deep Link（player/folder 路由、DeepLinkPolicy 校验/编码与 12 测试、MainActivity/AppNavHost 冷启动与 singleTop 处理）；Android 13+ 通知权限改为应用内说明引导后请求、持久化不再反复打扰（纯规则 6 测试）；releases/latest 重定向指向 v0.5.31。
 - v0.5.30 已发布：多文件系统分享改为全部按顺序进入外部队列（外部条目唯一负 id、isExternalMediaId 统一识别、队列弹层切换/循环/随机可用、目录入口对全部外部条目隐藏，上限 200）；releases/latest 重定向指向 v0.5.30。
@@ -139,4 +140,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=88 / versionName=0.5.32`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=89 / versionName=0.5.33`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
