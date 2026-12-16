@@ -124,6 +124,7 @@ fun HistoryRoute(
         onMarkWatched = viewModel::markWatched,
         onResetProgress = viewModel::resetProgress,
         onRemoveEntry = viewModel::removeEntry,
+        onHideEntry = viewModel::hideEntry,
         onClearRequest = { showClearDialog = true },
         onExportPlaylist = playlistExport.onExportRequested,
         isExportingPlaylist = playlistExport.isExporting,
@@ -188,6 +189,7 @@ private fun HistoryScreen(
     onMarkWatched: (HistoryEntry) -> Unit,
     onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
+    onHideEntry: (HistoryEntry) -> Unit,
     onClearRequest: () -> Unit,
     onExportPlaylist: () -> Unit,
     isExportingPlaylist: Boolean,
@@ -322,6 +324,7 @@ private fun HistoryScreen(
                                 onMarkWatched = onMarkWatched,
                                 onResetProgress = onResetProgress,
                                 onRemoveEntry = onRemoveEntry,
+                                onHideEntry = onHideEntry,
                             )
                         }
                     }
@@ -378,6 +381,7 @@ private fun HistoryList(
     onMarkWatched: (HistoryEntry) -> Unit,
     onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
+    onHideEntry: (HistoryEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val entriesById = remember(entries) { entries.associateBy { it.item.id } }
@@ -432,6 +436,7 @@ private fun HistoryList(
                     onToggleFavorite = { onToggleFavorite(entry.item) },
                     onMarkWatched = { onMarkWatched(entry) },
                     onResetProgress = { onResetProgress(entry) },
+                    onHide = { onHideEntry(entry) },
                     onRemove = { onRemoveEntry(entry.item.id) },
                 )
             }
@@ -446,6 +451,7 @@ private fun HistoryRow(
     onToggleFavorite: () -> Unit,
     onMarkWatched: () -> Unit,
     onResetProgress: () -> Unit,
+    onHide: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val item = entry.item
@@ -575,6 +581,7 @@ private fun HistoryRow(
             onExpandedChange = { menuExpanded = it },
             onMarkWatched = onMarkWatched,
             onResetProgress = onResetProgress,
+            onHide = onHide,
             onRemove = onRemove,
         )
     }

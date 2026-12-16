@@ -47,6 +47,9 @@
     <string name="history_state_played">已播放</string>
     <string name="history_mark_watched">标记为已看完</string>
     <string name="history_reset_progress">重置观看进度</string>
+    <string name="history_hide_media">隐藏此媒体</string>
+    <string name="history_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="history_message_hide_failed">隐藏失败，请重试</string>
     <string name="history_remove_from_history">从历史中移除</string>
     <string name="history_date_today">今天</string>
     <string name="history_date_yesterday">昨天</string>

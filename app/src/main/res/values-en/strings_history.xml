@@ -47,6 +47,9 @@
     <string name="history_state_played">Played</string>
     <string name="history_mark_watched">Mark as Finished</string>
     <string name="history_reset_progress">Reset Watch Progress</string>
+    <string name="history_hide_media">Hide this media</string>
+    <string name="history_message_hidden_format">Hid “%1$s”</string>
+    <string name="history_message_hide_failed">Failed to hide. Try again.</string>
     <string name="history_remove_from_history">Remove from History</string>
     <string name="history_date_today">Today</string>
     <string name="history_date_yesterday">Yesterday</string>

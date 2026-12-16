@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette、domain.AppThemeId 与 R.string 的 settings_theme_*_title 字符串资源
-[OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新 1 个仪器测试，并备份/恢复本机设置）
+[OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新，以及 1.5×/2.0× 大字号下设置主题分组仍可见 2 个仪器测试，并备份/恢复本机设置）
 [POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化；主题卡文案从 targetContext 字符串资源动态读取以兼容中英文环境。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -111,4 +113,30 @@ class SettingsScreenTest {
         assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
         assertEquals(AppThemeId.INK_GILT, AppSettingsRepository(context).settings.value.themeId)
     }
+    @Test
+    fun large_font_scale_keeps_settings_theme_groups_visible() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        val scale = mutableStateOf(1.5f)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                OneFrameTheme(themeId = AppThemeId.PAPER_CINNABAR, fontScale = scale.value) {
+                    SettingsRoute(onBack = {})
+                }
+            }
+        }
+        val appearanceTitle = context.getString(R.string.settings_section_appearance)
+        val lightGroup = context.getString(R.string.settings_theme_group_light)
+        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+
+        composeRule.runOnUiThread { scale.value = 2.0f }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+    }
+
 }
