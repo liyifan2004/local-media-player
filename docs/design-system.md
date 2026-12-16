@@ -1,8 +1,8 @@
 ---
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
-  stage: draft
-  version: 2.0
+  stage: verified
+  version: 2.1
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry]
   default: zinc_light
@@ -285,3 +285,10 @@ omitted:
 ### 9.2 Agent 速查卡
 
 三行速查：**默认锌白石墨**；**强调色只给主操作/选中/进度/激活**；**浅深双主题 + 48dp + 发丝描边**。
+
+## 10. 变更记录
+
+| 版本 | 阶段 | 内容 |
+|---|---|---|
+| 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁 |

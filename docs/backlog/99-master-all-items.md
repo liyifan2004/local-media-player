@@ -758,7 +758,7 @@
 - **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ⬜；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
 - **VIS-F12** 硬编码颜色门禁：静态检查 `Color(0x` 仅允许出现在 `ui/theme`（状态 ✅；v0.5.43；DesignSystemGateTest；优先级 P1；DS §1.1 规则 6；当前 grep 为 0，需防回归）
 - **VIS-F13** 硬编码间距门禁：检查 UI 层 `.dp` 直接使用，推动引用 Spacing/AppSpacing（状态 ⬜；优先级 P2；SPACE 头部声明；DSYS validate）
-- **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ⬜；优先级 P2；DS §1.3；PRORULE 图标一致）
+- **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ✅；v0.5.63；AccessibilityGateTest；优先级 P2；DS §1.3；PRORULE 图标一致）
 - **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ⬜；优先级 P3；DS §1.3；IMP craft-floor）
 - **VIS-F16** PR 模板加入设计评审检查清单（对比度、48dp、描边、等宽数字、字号缩放）（状态 ⬜；优先级 P2；DS §9.1 验收清单）
 - **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 ⬜；优先级 P2；IMP craft-floor server surfaces；ID 待办）
@@ -768,7 +768,7 @@
 - **VIS-F21** 定期清零 `design-system.md` YAML `omitted` 待补清单（现 5 项）（状态 ⬜；优先级 P1；DS L25–30）
 - **VIS-F22** 编写 OKLCH→Hex 色阶生成与对比度报告脚本（只读校验，不手改）（状态 ⬜；优先级 P3；IMP colorize；A26）
 - **VIS-F23** 生成 8 主题 × 18 配对对比度矩阵可视化文档（状态 ⬜；优先级 P3；PaletteContrastTest；NUDGE 15）
-- **VIS-F24** `design-system.md` 版本号与变更日志规范（seed→draft→verified）（状态 ⬜；优先级 P2；DS meta stage: draft；x-article）
+- **VIS-F24** `design-system.md` 版本号与变更日志规范（seed→draft→verified）（状态 ✅；v0.5.63；meta verified v2.1 + 变更记录；优先级 P2；DS meta stage: draft；x-article）
 - **VIS-F25** 设计系统与 GEB L2/L3 同步审计：theme/CLAUDE.md、组件 L3 与代码一致（状态 🔧；优先级 P1；ui/theme/CLAUDE.md；GEB 同构）
 - **VIS-F26** 品牌插画/占位图规范：空态、错误态、无封面三种占位素材（状态 ⬜；优先级 P2；QIAOMU 58；DS §8）
 - **VIS-F27** 图片素材规范：缩略图尺寸阶梯、格式、压缩、暗色适配（状态 ⬜；优先级 P2；DS §8；PRORULE vector-only 原则）
