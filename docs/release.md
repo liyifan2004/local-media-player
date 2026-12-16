@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.61 已发布：新增 AccessibilityGateTest 无障碍源码门禁（扫描全部 Icon 调用必须声明 contentDescription，IconButton/AppFocusIconButton 必须含可见文本、非空描述或 semantics 名称），核销 VIS-G6；releases/latest 重定向指向 v0.5.61。
 - v0.5.60 已发布：AppPlayerFlowTest 新增 2.0× 大字号端到端回归测试（首页/目录/播放器关键标题与返回按钮可见），大字号冒烟覆盖设置、隐藏管理、首页、目录与播放器；仪器测试 46/46 通过；releases/latest 重定向指向 v0.5.60。
 - v0.5.59 已发布：设计资产归档到 docs/design-assets/（7 套图标 SVG 母版、UI 提案与图标展示页、导出脚本与资产清单 README），核销 VIS-F18/VIS-B31；releases/latest 重定向指向 v0.5.59。
 - v0.5.58 已发布：接入 androidx.core:core-splashscreen 1.0.1，MainActivity 在 super.onCreate 前 applyStartupTheme + installSplashScreen，新增八套 Theme.OneFrame.Splash.* 启动样式（windowSplashScreenBackground / windowSplashScreenAnimatedIcon / postSplashScreenTheme），API 26+ 与八套主题启动画面一致；仪器测试 45/45 通过；releases/latest 重定向指向 v0.5.58。
@@ -167,4 +168,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=116 / versionName=0.5.60`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=117 / versionName=0.5.61`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

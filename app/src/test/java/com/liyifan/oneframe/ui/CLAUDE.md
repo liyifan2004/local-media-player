@@ -10,5 +10,6 @@ members:
   history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案）
   importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射）
   settings/CLAUDE.md: 设置页单元测试子包（缩略图缓存大小格式化）
+  a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription 与图标按钮可访问名称扫描）
   theme/CLAUDE.md: ui/theme 配色测试子包（八套主题 WCAG AA 对比度与浅深色标记断言）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

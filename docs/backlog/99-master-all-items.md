@@ -784,7 +784,7 @@
 - **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ⬜；优先级 P2；IMP colorize；QIAOMU a11y）
 - **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ⬜；优先级 P2；ID §14 第 6 条）
 - **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ⬜；优先级 P2；ID §10；IMP motion）
-- **VIS-G6** TalkBack 语义审计：图标按钮名称、选中/展开状态、装饰图标隐藏（状态 ⬜；优先级 P1；PRORULE；QIAOMU 空状态）
+- **VIS-G6** TalkBack 语义审计：图标按钮名称、选中/展开状态、装饰图标隐藏（状态 ✅；v0.5.61；AccessibilityGateTest 源码门禁；优先级 P1；PRORULE；QIAOMU 空状态）
 - **VIS-G7** 200% 字体缩放全屏无截断验收（状态 🧪；v0.5.60 关键页面冒烟通过，截图验收待补；优先级 P1；IMP android.md font_scale；ID §10）
 - **VIS-G8** 触控目标 48dp 截图/代码审计（含相邻 ≥8dp）（状态 🔧；优先级 P2；DS §4.3；PRORULE）
 - **VIS-G9** 状态非纯色编码审计：选中、进度、错误、定时、当前主题（状态 🔧；优先级 P2；DS §1.3；ID §10）
