@@ -236,4 +236,10 @@
     <string name="player_recording_notification_title">正在录制屏幕</string>
     <string name="player_recording_notification_text">点击通知返回应用，或点「停止录制」结束</string>
     <string name="player_recording_notification_stop">停止录制</string>
+    <string name="player_notification_rationale_title">开启播放通知</string>
+    <string name="player_notification_rationale_message">允许通知后，可在后台和锁屏界面控制播放。</string>
+    <string name="player_notification_allow">允许</string>
+    <string name="player_notification_later">暂不</string>
+    <string name="player_notification_allow_state">将打开系统通知权限请求</string>
+    <string name="player_notification_later_state">关闭引导，仍可正常播放</string>
 </resources>

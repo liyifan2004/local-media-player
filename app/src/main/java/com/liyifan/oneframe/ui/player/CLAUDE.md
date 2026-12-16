@@ -22,6 +22,7 @@ members:
   QueueAbRepeatSection.kt: 队列弹层 A-B 循环控制区 AbRepeatSection 与错误文案 abRepeatErrorLabel
   QueueMediaInfoSection.kt: 队列弹层当前媒体信息区 MediaInfoSection（文件信息/技术信息/操作按钮与 MediaInfoRow；声道标签与声音技术行由 UI 层 player_channel_* 资源本地化）
   QueueItemRow.kt: 队列条目行 QueueItemRow
+  PlayerNotificationPermission.kt: 通知权限引导（shouldShowRationale/shouldAutoRequest 纯规则与 SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect：Android 13+ 未授权且首次进入播放器先展示应用内说明弹窗，允许后请求系统权限，暂不/拒绝后不再自动弹，PiP 延迟处理）
   PlayerScreenRecording.kt: 屏幕录制 UI 控制器（rememberScreenRecordingController：MediaProjection 授权 launcher、RESULT_OK 后启动 ScreenRecordingService，isRecording 状态与停止/启动回调，结果 HUD 一次性提示（旋转分段时提示已保存 N 段录屏））
   PlayerShareText.kt: 播放器分享文案 UI 本地化构建器（复用 domain 清洗/截断/时钟规则并读取 player_share_* 资源，中文默认与 PlaybackSharePolicy/MediaFileSharePolicy 一致，英文输出自然文本）
   PlayerHaptics.kt: 播放页触觉统一闸门（performPlayerHaptic 与 gatedPlayerHapticFeedback 读取 settings.hapticsEnabled，关闭时全部自定义触觉不触发；覆盖播放暂停、双击快进快退、长按倍速与进度条拖动/磁吸）

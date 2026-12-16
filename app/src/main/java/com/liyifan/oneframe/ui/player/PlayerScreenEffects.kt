@@ -1,22 +1,17 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive
-[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError 或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签（排序、去重、重名后缀、关闭字幕与字幕禁用语义与 PlaybackTrackPolicy 一致），localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
+[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive；依赖同包 PlayerNotificationPermissionEffect
+[OUTPUT]: 导出 NotificationPermissionEffect（委托 PlayerNotificationPermissionEffect）、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限（经 NotificationPermissionEffect 委托 PlayerNotificationPermissionEffect 的说明弹窗与系统请求）、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError 或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签（排序、去重、重名后缀、关闭字幕与字幕禁用语义与 PlaybackTrackPolicy 一致），localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import android.Manifest
 import android.app.Activity
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -56,18 +50,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 @Composable
-fun NotificationPermissionEffect(context: Context) {
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { }
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-    }
+fun NotificationPermissionEffect(
+    context: Context,
+    isInPip: Boolean = false,
+) {
+    PlayerNotificationPermissionEffect(context = context, isInPip = isInPip)
 }
 
 @Composable

@@ -11,6 +11,7 @@ members:
   ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
+  DeepLinkPolicyTest.kt: DeepLink 纯规则测试（player/folder 有效与无效 id/大小写/路径编解码/控制字符/超长/userinfo/端口/片段/畸形 URI/编码往返，12 个用例）
   ExternalFilePolicyTest.kt: 外部文件接收纯规则测试：URI scheme 校验/首个有效与 supportedIncomingUris 顺序去重、displayName 清洗与 URI 解码回退截断、MIME/扩展名类型推断（12 个用例）
   NetworkMediaPolicyTest.kt: 网络媒体 URL 纯规则测试：空/超长/格式/http/ftp/缺主机、合法 HTTPS 查询片段端口 IPv6 中文、标题解码回退截断与音视频类型识别（13 个用例）
   M3uPlaylistPolicyTest.kt: M3U 播放列表纯规则测试：build 空/单/多条目、标题清洗与 emoji 截断、URI 跳过、时长转换、文件名净化；parse 标准 EXTINF/BOM/CRLF/注释/无 EXTINF/负与小数时长/坏行/超长行/2000 上限/往返；matchEntries 顺序/空库/trim/大小写/重复去重与计数（33 个用例）

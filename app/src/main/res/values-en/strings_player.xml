@@ -236,4 +236,10 @@
     <string name="player_recording_notification_title">Recording screen</string>
     <string name="player_recording_notification_text">Tap the notification to return, or tap Stop Recording to finish</string>
     <string name="player_recording_notification_stop">Stop Recording</string>
+    <string name="player_notification_rationale_title">Turn on playback notifications</string>
+    <string name="player_notification_rationale_message">Allow notifications to control playback from the background and lock screen.</string>
+    <string name="player_notification_allow">Allow</string>
+    <string name="player_notification_later">Later</string>
+    <string name="player_notification_allow_state">Opens the system notification permission request</string>
+    <string name="player_notification_later_state">Dismisses the guide and keeps playback available</string>
 </resources>
