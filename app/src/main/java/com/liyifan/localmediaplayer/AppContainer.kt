@@ -1,0 +1,26 @@
+/*
+[INPUT]: 依赖 android.content.Context、kotlinx.coroutines、同包的 data.MediaLibraryDatabase 与 data.MediaRepository
+[OUTPUT]: 导出 AppContainer（手动依赖注入容器）
+[POS]: 应用根部的对象组装点。LocalMediaPlayerApplication 创建唯一实例；MainActivity 通过它向下传递 MediaRepository。持有应用级协程作用域，专用于退出界面后仍需完成的进度写入。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.localmediaplayer
+
+import android.content.Context
+import com.liyifan.localmediaplayer.data.MediaLibraryDatabase
+import com.liyifan.localmediaplayer.data.MediaRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+class AppContainer(context: Context) {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val database: MediaLibraryDatabase = MediaLibraryDatabase.create(context)
+
+    val repository: MediaRepository = MediaRepository(
+        dao = database.mediaItemDao(),
+        externalScope = applicationScope,
+    )
+}
