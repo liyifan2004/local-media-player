@@ -724,7 +724,7 @@
 - **VIS-D30** 播放器控制层横竖屏按钮排布与 8dp 最小间距审计（状态 🔧；优先级 P2；PlayerControls.kt）
 - **VIS-D31** 音频页竖屏封面 196dp 在矮屏/横屏按可用高度收缩规则验证（状态 🔧；优先级 P2；PlayerAudioLayout.kt；DS §6.6）
 - **VIS-D32** 刘海/挖孔/导航栏 inset 全量审计（顶栏、底部栏、播放器、弹层）（状态 🔧；优先级 P1；MainActivity edge-to-edge；IMP android.md）
-- **VIS-D33** overscroll 边缘效果与滚动条视觉是否需主题色适配（状态 ⬜；优先级 P3；IMP polish）
+- **VIS-D33** overscroll 边缘效果与滚动条视觉是否需主题色适配（状态 ✅；v0.5.99；android:colorEdgeEffect 八套主题 accent；优先级 P3；IMP polish）
 - **VIS-D34** 分屏/多窗口最小宽度 320dp 的布局降级规则（状态 ✅；v0.5.94；widthClass COMPACT + 网格最小两列；优先级 P2；PRORULE 适配；IMP layout）
 - **VIS-D35** 导入页文件夹分组容器与直属媒体分组的层级视觉（避免卡片套卡片）（状态 🔧；优先级 P1；ImportScreen.kt；IMP craft-floor）
 - **VIS-E1** 通用组件库 12 个（顶栏/按钮/区块标题/面包屑/空态/芯片/缩略图/徽标/进度条/手势/延迟加载等）（状态 ✅；优先级 —；ui/components；DS §5）

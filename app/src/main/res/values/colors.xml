@@ -10,4 +10,12 @@
     <color name="startup_moon_bamboo">#FFF1F2EC</color>
     <color name="startup_rose_plum">#FFF6F1F2</color>
     <color name="startup_night_berry">#FF120E10</color>
+    <color name="theme_accent_zinc_light">#18181B</color>
+    <color name="theme_accent_zinc_dark">#FAFAFA</color>
+    <color name="theme_accent_paper_cinnabar">#AD3622</color>
+    <color name="theme_accent_ink_gilt">#D8A25B</color>
+    <color name="theme_accent_pine_persimmon">#DF7444</color>
+    <color name="theme_accent_moon_bamboo">#2F6B53</color>
+    <color name="theme_accent_rose_plum">#8E3B5B</color>
+    <color name="theme_accent_night_berry">#E08A9C</color>
 </resources>
