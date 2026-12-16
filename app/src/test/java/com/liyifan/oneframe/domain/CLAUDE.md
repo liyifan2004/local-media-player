@@ -5,6 +5,7 @@ members:
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
   PlaybackResumePolicyTest.kt: 续播起点与进度落盘规则测试（8 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
+  HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组测试（12 个用例）
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）

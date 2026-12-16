@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout）、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState 与 ui.theme
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（播放页期间按 promptSuspended 暂缓弹窗，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、忙碌按钮 stateDescription）
-[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查状态与手动检查/安装入口。
+[INPUT]: 依赖 Compose Material3（AlertDialog、LinearProgressIndicator、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState/shouldShowPrompt 与 ui.theme
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供「立即更新」「稍后」「忽略此版本」操作，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、下载进度条与百分比文字、忙碌按钮 stateDescription）
+[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,11 +9,14 @@ package com.liyifan.oneframe.ui.update
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,9 +24,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +43,8 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateUiState
+import com.liyifan.oneframe.update.shouldShowPrompt
+import kotlin.math.roundToInt
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
 
@@ -51,7 +60,16 @@ fun UpdateLifecycleEffect(updateManager: UpdateManager) {
 fun UpdatePromptHost(updateManager: UpdateManager) {
     val state by updateManager.state.collectAsStateWithLifecycle()
     val readyVersion = state.readyVersionName ?: return
-    if (state.promptDismissed || state.promptSuspended) return
+    val dismissedVersion = if (state.promptDismissed) readyVersion else null
+    if (!shouldShowPrompt(
+            readyVersion = readyVersion,
+            dismissedVersion = dismissedVersion,
+            skippedVersion = state.skippedVersion,
+            suspended = state.promptSuspended,
+        )
+    ) {
+        return
+    }
     AlertDialog(
         onDismissRequest = updateManager::dismissPrompt,
         shape = MaterialTheme.shapes.extraLarge,
@@ -68,9 +86,9 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
         text = {
             Text(
                 text = if (state.needsInstallPermission) {
-                    "新版本已在 Wi-Fi 下下载完成。首次更新需要允许本应用安装应用，点击「立即更新」前往开启后会自动继续安装。"
+                    "新版本已下载完成。首次更新需要允许本应用安装应用，点击「立即更新」前往开启后会自动继续安装。"
                 } else {
-                    "新版本已在 Wi-Fi 下下载完成，点击「立即更新」即可安装。"
+                    "新版本已下载完成，点击「立即更新」即可安装。"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -95,14 +113,27 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = updateManager::dismissPrompt,
-                modifier = Modifier.semantics { stateDescription = "稍后在设置中更新" },
-            ) {
-                Text(
-                    text = "稍后",
-                    color = appColors.textSecondary,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = updateManager::skipCurrentVersion,
+                    modifier = Modifier.semantics {
+                        stateDescription = "忽略此版本，不再自动提示，可在设置中手动更新"
+                    },
+                ) {
+                    Text(
+                        text = "忽略此版本",
+                        color = appColors.textSecondary,
+                    )
+                }
+                TextButton(
+                    onClick = updateManager::dismissPrompt,
+                    modifier = Modifier.semantics { stateDescription = "稍后在设置中更新" },
+                ) {
+                    Text(
+                        text = "稍后",
+                        color = appColors.textSecondary,
+                    )
+                }
             }
         },
     )
@@ -135,6 +166,30 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 },
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
+            val downloadProgress = state.downloadProgress
+            if (state.downloading && downloadProgress != null) {
+                val clampedProgress = downloadProgress.coerceIn(0f, 1f)
+                val percent = (clampedProgress * 100f).roundToInt().coerceIn(0, 100)
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                LinearProgressIndicator(
+                    progress = { clampedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .semantics {
+                            progressBarRangeInfo = ProgressBarRangeInfo(clampedProgress, 0f..1f)
+                        },
+                    color = appColors.accent,
+                    trackColor = appColors.surfaceHigh,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "已下载 $percent%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = appColors.textTertiary,
+                )
+            }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             val readyVersion = state.readyVersionName
             if (readyVersion != null) {

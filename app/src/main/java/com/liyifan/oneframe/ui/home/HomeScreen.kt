@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。统一顶栏（搜索、设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；空态引导导入，移除前确认。
+[POS]: ui/home 的首页。统一顶栏（搜索、设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（标题右侧清空按钮与确认弹窗）+ 我的收藏横向轨道（标题计数、目录与类型元信息）+ 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；区块顺序与空态由 HomeLibraryPolicy 决定，空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.HomeLibraryPolicy
+import com.liyifan.oneframe.domain.HomeSection
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -101,6 +103,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<FolderSummary?>(null) }
+    var showClearRecentDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(importResultMessage) {
         if (importResultMessage != null) {
@@ -118,7 +121,45 @@ fun HomeRoute(
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onDeleteFolderRequest = { pendingDelete = it },
+        onClearRecentRequest = { showClearRecentDialog = true },
     )
+
+    if (showClearRecentDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearRecentDialog = false },
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = "清空最近播放记录？",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = "进度仍会保留，只清除最近播放列表。",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearRecentlyPlayed()
+                        showClearRecentDialog = false
+                    },
+                ) {
+                    Text("清空", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearRecentDialog = false }) {
+                    Text("取消", color = appColors.textSecondary)
+                }
+            },
+        )
+    }
 
     pendingDelete?.let { summary ->
         val mediaCount = summary.videoCount + summary.audioCount
@@ -169,6 +210,7 @@ private fun HomeScreen(
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
+    onClearRecentRequest: () -> Unit,
 ) {
     Scaffold(
         containerColor = appColors.background,
@@ -218,10 +260,13 @@ private fun HomeScreen(
             }
 
             is HomeUiState.Ready -> {
-                val isEmpty = state.continueCard == null &&
-                    state.folders.isEmpty() &&
-                    state.recentlyPlayed.isEmpty()
-                if (isEmpty) {
+                val sections = HomeLibraryPolicy.visibleSections(
+                    hasContinueCard = state.continueCard != null,
+                    recentlyPlayedCount = state.recentlyPlayed.size,
+                    favoriteCount = state.favorites.size,
+                    folderCount = state.folders.size,
+                )
+                if (sections.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -236,6 +281,9 @@ private fun HomeScreen(
                         configuration.screenWidthDp.toFloat(),
                         180f,
                     )
+                    val folderNames = remember(state.folders) {
+                        state.folders.associate { it.folder.id to it.folder.name }
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(homeColumns),
                         modifier = Modifier
@@ -250,49 +298,74 @@ private fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                     ) {
-                        state.continueCard?.let { card ->
-                            item(
-                                key = "continue-hero",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                ContinueHeroCard(card = card, onPlayItem = onPlayItem)
-                            }
-                        }
-                        if (state.recentlyPlayed.isNotEmpty()) {
-                            item(
-                                key = "recent-rail",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                RecentRail(items = state.recentlyPlayed, onPlayItem = onPlayItem)
-                            }
-                        }
-                        if (state.folders.isNotEmpty()) {
-                            val singleFolder = state.folders.size == 1
-                            item(
-                                key = "folders-header",
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                SectionHeader(
-                                    title = "已导入文件夹",
-                                    meta = "${state.folders.size} 个文件夹 · ${state.totalMediaCount} 个媒体文件",
-                                    modifier = Modifier.padding(top = Spacing.s8),
-                                )
-                            }
-                            items(
-                                items = state.folders,
-                                key = { it.folder.id },
-                                span = {
-                                    GridItemSpan(
-                                        if (singleFolder) maxLineSpan else 1,
-                                    )
-                                },
-                            ) { summary ->
-                                FolderTile(
-                                    summary = summary,
-                                    wide = singleFolder,
-                                    onClick = { onFolderClick(summary.folder.id) },
-                                    onDeleteRequest = { onDeleteFolderRequest(summary) },
-                                )
+                        sections.forEach { section ->
+                            when (section) {
+                                HomeSection.CONTINUE_HERO -> {
+                                    state.continueCard?.let { card ->
+                                        item(
+                                            key = "continue-hero",
+                                            span = { GridItemSpan(maxLineSpan) },
+                                        ) {
+                                            ContinueHeroCard(card = card, onPlayItem = onPlayItem)
+                                        }
+                                    }
+                                }
+
+                                HomeSection.RECENTLY_PLAYED -> {
+                                    item(
+                                        key = "recent-rail",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        RecentRail(
+                                            items = state.recentlyPlayed,
+                                            onPlayItem = onPlayItem,
+                                            onClearRequest = onClearRecentRequest,
+                                        )
+                                    }
+                                }
+
+                                HomeSection.FAVORITES -> {
+                                    item(
+                                        key = "favorites-rail",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        FavoritesRail(
+                                            items = state.favorites,
+                                            folderNames = folderNames,
+                                            onPlayItem = onPlayItem,
+                                        )
+                                    }
+                                }
+
+                                HomeSection.FOLDERS -> {
+                                    val singleFolder = state.folders.size == 1
+                                    item(
+                                        key = "folders-header",
+                                        span = { GridItemSpan(maxLineSpan) },
+                                    ) {
+                                        SectionHeader(
+                                            title = "已导入文件夹",
+                                            meta = "${state.folders.size} 个文件夹 · ${state.totalMediaCount} 个媒体文件",
+                                            modifier = Modifier.padding(top = Spacing.s8),
+                                        )
+                                    }
+                                    items(
+                                        items = state.folders,
+                                        key = { it.folder.id },
+                                        span = {
+                                            GridItemSpan(
+                                                if (singleFolder) maxLineSpan else 1,
+                                            )
+                                        },
+                                    ) { summary ->
+                                        FolderTile(
+                                            summary = summary,
+                                            wide = singleFolder,
+                                            onClick = { onFolderClick(summary.folder.id) },
+                                            onDeleteRequest = { onDeleteFolderRequest(summary) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -458,9 +531,27 @@ private fun ContinueHeroCard(
 private fun RecentRail(
     items: List<MediaItemEntity>,
     onPlayItem: (Long) -> Unit,
+    onClearRequest: () -> Unit,
 ) {
     Column {
-        SectionHeader(title = "最近播放")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(
+                title = "最近播放",
+                modifier = Modifier.weight(1f),
+            )
+            if (items.isNotEmpty()) {
+                TextButton(onClick = onClearRequest) {
+                    Text(
+                        text = "清空",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = appColors.textSecondary,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(Spacing.s4))
         LazyRow(
             modifier = Modifier
@@ -474,6 +565,117 @@ private fun RecentRail(
                 RecentCard(item = item, onClick = { onPlayItem(item.id) })
             }
         }
+    }
+}
+
+@Composable
+private fun FavoritesRail(
+    items: List<MediaItemEntity>,
+    folderNames: Map<Long, String>,
+    onPlayItem: (Long) -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(
+                title = "我的收藏",
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${items.size} 个",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(Spacing.s4))
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalBleed(AppSpacing.screenHorizontal),
+            contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+        ) {
+            items(count = items.size, key = { index -> items[index].id }) { index ->
+                val item = items[index]
+                FavoriteCard(
+                    item = item,
+                    folderName = folderNames[item.folderId].orEmpty(),
+                    onClick = { onPlayItem(item.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteCard(
+    item: MediaItemEntity,
+    folderName: String,
+    onClick: () -> Unit,
+) {
+    val progress = if (item.durationMs > 0L) {
+        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val metaLabel = HomeLibraryPolicy.favoriteMetaLabel(
+        folderName = folderName,
+        parentPath = item.parentPath,
+        mediaType = item.mediaType,
+    )
+    Column(
+        modifier = Modifier
+            .width(168.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = "播放", onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.small),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = MaterialTheme.shapes.small,
+                iconSize = 24.dp,
+            )
+            if (item.durationMs > 0L) {
+                DurationBadge(
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.s8),
+                )
+            }
+            if (progress > 0f) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall.tabular(),
+            color = appColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = metaLabel,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = appColors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

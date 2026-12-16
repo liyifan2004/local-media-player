@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File/IOException、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext、同包 UpdateVerification
-[OUTPUT]: 导出 UpdateDownloader.download(release)（下载 APK 到 filesDir/updates、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包）
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据。
+[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（分块下载 APK 到 filesDir/updates、按字节节流回调已下载/总字节、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包）与内部纯函数 shouldReportProgress
+[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,12 +22,15 @@ import kotlinx.coroutines.withContext
 class UpdateDownloader(private val context: Context) {
     private val appContext = context.applicationContext
 
-    suspend fun download(release: ReleaseInfo): File = withContext(Dispatchers.IO) {
+    suspend fun download(
+        release: ReleaseInfo,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): File = withContext(Dispatchers.IO) {
         val directory = updatesDirectory().apply { mkdirs() }
         val tempFile = File(directory, "download-${release.versionName}.tmp")
         val targetFile = File(directory, "update-${release.versionName}.apk")
         try {
-            downloadToFile(release.apkUrl, tempFile)
+            downloadToFile(release.apkUrl, tempFile, onProgress)
             validateDownloadedApk(tempFile, release.versionName)
             if (targetFile.exists()) targetFile.delete()
             if (!tempFile.renameTo(targetFile)) {
@@ -44,7 +47,11 @@ class UpdateDownloader(private val context: Context) {
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
 
-    private fun downloadToFile(url: String, destination: File) {
+    private fun downloadToFile(
+        url: String,
+        destination: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+    ) {
         var currentUrl = url
         var redirects = 0
         while (true) {
@@ -76,11 +83,33 @@ class UpdateDownloader(private val context: Context) {
                     continue
                 }
                 if (code !in 200..299) throw IOException("下载服务器返回 HTTP $code")
+                val totalBytes = connection.contentLengthLong
+                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                var downloadedBytes = 0L
+                var lastReportedBytes = 0L
+                var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
                 connection.inputStream.use { input ->
                     destination.outputStream().use { output ->
-                        input.copyTo(output)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            downloadedBytes += read
+                            val nowMs = System.nanoTime() / NANOS_PER_MILLI
+                            if (shouldReportProgress(
+                                    downloadedBytes = downloadedBytes,
+                                    lastReportedBytes = lastReportedBytes,
+                                    elapsedSinceLastReportMs = nowMs - lastReportedAtMs,
+                                )
+                            ) {
+                                onProgress(downloadedBytes, totalBytes)
+                                lastReportedBytes = downloadedBytes
+                                lastReportedAtMs = nowMs
+                            }
+                        }
                     }
                 }
+                onProgress(downloadedBytes, totalBytes)
                 return
             } finally {
                 connection.disconnect()
@@ -173,5 +202,17 @@ class UpdateDownloader(private val context: Context) {
     companion object {
         const val UPDATES_DIRECTORY = "updates"
         private const val MAX_REDIRECTS = 5
+        private const val DOWNLOAD_BUFFER_BYTES = 32 * 1024
+        private const val PROGRESS_THROTTLE_MS = 100L
+        private const val PROGRESS_THROTTLE_BYTES = 64L * 1024L
+        private const val NANOS_PER_MILLI = 1_000_000L
+
+        internal fun shouldReportProgress(
+            downloadedBytes: Long,
+            lastReportedBytes: Long,
+            elapsedSinceLastReportMs: Long,
+        ): Boolean =
+            elapsedSinceLastReportMs >= PROGRESS_THROTTLE_MS ||
+                downloadedBytes - lastReportedBytes >= PROGRESS_THROTTLE_BYTES
     }
 }

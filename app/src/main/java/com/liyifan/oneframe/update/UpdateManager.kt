@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow）
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、setPlaybackScreenActive、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」与播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装。
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -58,13 +58,16 @@ class UpdateManager private constructor(context: Context) {
         val storedReadyVersion = preferences.getString(KEY_READY_VERSION, null)
         val storedReadyPath = preferences.getString(KEY_READY_PATH, null)
         val storedDismissedVersion = preferences.getString(KEY_DISMISSED_VERSION, null)
+        val storedSkippedVersion = preferences.getString(KEY_SKIPPED_VERSION, null)
         val storedReadyFile = storedReadyPath?.let(::File)
         val validReady = storedReadyVersion != null &&
             storedReadyFile != null &&
             UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile) &&
             storedReadyFile.exists() &&
             AppVersion.isNewer(storedReadyVersion, currentVersion)
-        if (!validReady && (storedReadyVersion != null || storedReadyPath != null || storedDismissedVersion != null)) {
+        if (!validReady && (storedReadyVersion != null || storedReadyPath != null ||
+                storedDismissedVersion != null || storedSkippedVersion != null)
+        ) {
             if (storedReadyFile != null &&
                 UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile)
             ) {
@@ -75,10 +78,16 @@ class UpdateManager private constructor(context: Context) {
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
                 .remove(KEY_DISMISSED_VERSION)
+                .remove(KEY_SKIPPED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
-        } else if (validReady && storedDismissedVersion != null && storedDismissedVersion != storedReadyVersion) {
-            preferences.edit().remove(KEY_DISMISSED_VERSION).apply()
+        } else if (validReady) {
+            if (storedDismissedVersion != null && storedDismissedVersion != storedReadyVersion) {
+                preferences.edit().remove(KEY_DISMISSED_VERSION).apply()
+            }
+            if (storedSkippedVersion != null && storedSkippedVersion != storedReadyVersion) {
+                preferences.edit().remove(KEY_SKIPPED_VERSION).apply()
+            }
         }
         return UpdateUiState(
             currentVersionName = currentVersion,
@@ -87,6 +96,11 @@ class UpdateManager private constructor(context: Context) {
             promptDismissed = validReady && storedDismissedVersion == storedReadyVersion,
             needsInstallPermission = !canRequestInstall(),
             lastCheckedAtMs = preferences.getLong(KEY_LAST_CHECKED_AT, 0L).takeIf { it > 0L },
+            skippedVersion = if (validReady && storedSkippedVersion == storedReadyVersion) {
+                storedSkippedVersion
+            } else {
+                null
+            },
         )
     }
 
@@ -119,12 +133,15 @@ class UpdateManager private constructor(context: Context) {
             preferences.edit().putLong(KEY_LAST_CHECKED_AT, checkedAt).apply()
             if (latest == null || !AppVersion.isNewer(latest.versionName, BuildConfig.VERSION_NAME)) {
                 clearStaleReadyLocked()
+                preferences.edit().remove(KEY_SKIPPED_VERSION).apply()
                 _state.update {
                     it.copy(
                         checking = false,
                         availableVersionName = null,
                         downloading = false,
+                        downloadProgress = null,
                         waitingForWifi = false,
+                        skippedVersion = null,
                         errorMessage = null,
                         lastCheckedAtMs = checkedAt,
                     )
@@ -133,6 +150,12 @@ class UpdateManager private constructor(context: Context) {
             }
             val readyPath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
             val readyVersion = _state.value.readyVersionName ?: preferences.getString(KEY_READY_VERSION, null)
+            val storedSkippedVersion = _state.value.skippedVersion
+                ?: preferences.getString(KEY_SKIPPED_VERSION, null)
+            val skippedForLatest = storedSkippedVersion?.takeIf { it == latest.versionName }
+            if (storedSkippedVersion != null && skippedForLatest == null) {
+                preferences.edit().remove(KEY_SKIPPED_VERSION).apply()
+            }
             if (readyVersion == latest.versionName &&
                 readyPath != null &&
                 UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), File(readyPath)) &&
@@ -143,9 +166,11 @@ class UpdateManager private constructor(context: Context) {
                         checking = false,
                         availableVersionName = latest.versionName,
                         downloading = false,
+                        downloadProgress = null,
                         waitingForWifi = false,
                         readyVersionName = latest.versionName,
                         readyApkPath = readyPath,
+                        skippedVersion = skippedForLatest,
                         errorMessage = null,
                         lastCheckedAtMs = checkedAt,
                     )
@@ -156,28 +181,45 @@ class UpdateManager private constructor(context: Context) {
                 it.copy(
                     checking = false,
                     availableVersionName = latest.versionName,
+                    skippedVersion = skippedForLatest,
                     errorMessage = null,
                     lastCheckedAtMs = checkedAt,
                 )
             }
             if (forceDownload || isOnUnmeteredNetwork()) {
-                _state.update { it.copy(downloading = true, waitingForWifi = false) }
+                _state.update {
+                    it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false)
+                }
                 try {
-                    val apkFile = downloader.download(latest)
-                    preferences.edit()
+                    val apkFile = downloader.download(latest) { downloadedBytes, totalBytes ->
+                        val progress = if (totalBytes > 0L) {
+                            (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            null
+                        }
+                        _state.update { current ->
+                            if (current.downloading) current.copy(downloadProgress = progress) else current
+                        }
+                    }
+                    val skippedOnComplete = (_state.value.skippedVersion ?: skippedForLatest)
+                        ?.takeIf { it == latest.versionName }
+                    val preferencesEditor = preferences.edit()
                         .putString(KEY_READY_VERSION, latest.versionName)
                         .putString(KEY_READY_PATH, apkFile.absolutePath)
                         .remove(KEY_PENDING_INSTALL)
                         .remove(KEY_DISMISSED_VERSION)
-                        .apply()
+                    if (skippedOnComplete == null) preferencesEditor.remove(KEY_SKIPPED_VERSION)
+                    preferencesEditor.apply()
                     pendingInstallAfterPermission = false
                     _state.update {
                         it.copy(
                             downloading = false,
+                            downloadProgress = null,
                             waitingForWifi = false,
                             readyVersionName = latest.versionName,
                             readyApkPath = apkFile.absolutePath,
                             promptDismissed = false,
+                            skippedVersion = skippedOnComplete,
                             needsInstallPermission = !canRequestInstall(),
                             errorMessage = null,
                         )
@@ -187,6 +229,7 @@ class UpdateManager private constructor(context: Context) {
                     _state.update {
                         it.copy(
                             downloading = false,
+                            downloadProgress = null,
                             waitingForWifi = false,
                             errorMessage = "下载更新失败：${error.message ?: "请稍后重试"}",
                         )
@@ -195,7 +238,7 @@ class UpdateManager private constructor(context: Context) {
                 }
             }
             UpdateScheduler.enqueueDownload(appContext)
-            _state.update { it.copy(downloading = false, waitingForWifi = true) }
+            _state.update { it.copy(downloading = false, downloadProgress = null, waitingForWifi = true) }
             return true
         } catch (error: Exception) {
             val message = when (error) {
@@ -204,7 +247,14 @@ class UpdateManager private constructor(context: Context) {
                 is ConnectException -> "无法连接更新服务器"
                 else -> "检查更新失败：${error.message ?: "请稍后重试"}"
             }
-            _state.update { it.copy(checking = false, downloading = false, errorMessage = message) }
+            _state.update {
+                it.copy(
+                    checking = false,
+                    downloading = false,
+                    downloadProgress = null,
+                    errorMessage = message,
+                )
+            }
             return false
         }
     }
@@ -224,17 +274,20 @@ class UpdateManager private constructor(context: Context) {
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
                 .remove(KEY_DISMISSED_VERSION)
+                .remove(KEY_SKIPPED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
             if (_state.value.readyVersionName != null ||
                 _state.value.readyApkPath != null ||
-                _state.value.promptDismissed
+                _state.value.promptDismissed ||
+                _state.value.skippedVersion != null
             ) {
                 _state.update {
                     it.copy(
                         readyVersionName = null,
                         readyApkPath = null,
                         promptDismissed = false,
+                        skippedVersion = null,
                         needsInstallPermission = !canRequestInstall(),
                     )
                 }
@@ -248,6 +301,12 @@ class UpdateManager private constructor(context: Context) {
             preferences.edit().putString(KEY_DISMISSED_VERSION, readyVersion).apply()
         }
         _state.update { it.copy(promptDismissed = true) }
+    }
+
+    fun skipCurrentVersion() {
+        val version = _state.value.readyVersionName ?: _state.value.availableVersionName ?: return
+        preferences.edit().putString(KEY_SKIPPED_VERSION, version).apply()
+        _state.update { it.copy(skippedVersion = version) }
     }
 
     fun setPlaybackScreenActive(active: Boolean) {
@@ -319,6 +378,7 @@ class UpdateManager private constructor(context: Context) {
             .remove(KEY_READY_PATH)
             .remove(KEY_PENDING_INSTALL)
             .remove(KEY_DISMISSED_VERSION)
+            .remove(KEY_SKIPPED_VERSION)
             .apply()
         pendingInstallAfterPermission = false
         _state.update {
@@ -326,8 +386,10 @@ class UpdateManager private constructor(context: Context) {
                 readyVersionName = null,
                 readyApkPath = null,
                 downloading = false,
+                downloadProgress = null,
                 waitingForWifi = false,
                 promptDismissed = false,
+                skippedVersion = null,
                 errorMessage = message,
             )
         }
@@ -379,6 +441,7 @@ class UpdateManager private constructor(context: Context) {
         private const val KEY_LAST_CHECKED_AT = "last_checked_at"
         private const val KEY_PENDING_INSTALL = "pending_install"
         private const val KEY_DISMISSED_VERSION = "dismissed_version"
+        private const val KEY_SKIPPED_VERSION = "skipped_version"
         private const val FOREGROUND_CHECK_THROTTLE_MS = 60_000L
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
