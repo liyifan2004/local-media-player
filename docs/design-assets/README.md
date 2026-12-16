@@ -4,6 +4,8 @@
 
 ## 内容清单
 
+- `brand-guidelines.md`：品牌专项规范（字标字重/字距/最小尺寸、品牌色映射、图标禁止项与安全区）。
+
 - `icons/*.svg`：7 套图标候选 SVG 母版（01 单格、02 叠格、03 悬格、04 胶片、05 取景框、06 折格、07 一口）。
 - `proposals/ui-proposal.html`：整体 UI 改版提案（配色、组件与页面方向）。
 - `proposals/icons-showcase.html`：图标候选展示对比页。

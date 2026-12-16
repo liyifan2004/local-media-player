@@ -651,7 +651,7 @@
 - **VIS-B12** 应用内品牌标记：关于页/设置页顶部加入选定图标或字标（状态 ✅；优先级 P1；PROP“品牌”段；EMPTY 空态）
 - **VIS-B13** 空态组件 `EmptyState` 接入品牌图形或品牌色容器（现为 surfaceElevated + accent 图标）（状态 🔧；优先级 P2；EmptyState.kt；PROP“品牌”段）
 - **VIS-B14** 首页/顶栏是否需要紧凑品牌字标（不挤占页面标题）（状态 🔀；优先级 P2；AppTopBar.kt；NUDGE 12 克制）
-- **VIS-B15** 制定中文字标「一格」与英文字标「OneFrame」字重、字距、最小尺寸与安全间距（状态 ⬜；优先级 P2；品牌资产；LOGO SKILL）
+- **VIS-B15** 制定中文字标「一格」与英文字标「OneFrame」字重、字距、最小尺寸与安全间距（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；品牌资产；LOGO SKILL）
 - **VIS-B16** 图标设计网格规范：100×100 keyline、安全边距、描边统一 3.6–4.6（状态 🔧；优先级 P2；ICON 设计原则；LOGO design_patterns.md）
 - **VIS-B17** 16dp 小尺寸简化版：为 01/06/02 之外方案提供简化稿或限定最小使用尺寸（状态 ⬜；优先级 P2；ICON 小尺寸取舍）
 - **VIS-B18** 播放三角光学居中与视觉重心校正写入 SVG 源（状态 🔧；优先级 P2；NUDGE 7 精度；ID §9 光学对齐）
@@ -666,9 +666,9 @@
 - **VIS-B27** 评估其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）取舍（状态 ⬜；优先级 P3；LOGO background_styles.md）
 - **VIS-B28** 应用商店图标 512×512、Feature Graphic 1024×500、手机截图模板（状态 ⬜；优先级 P2；LOGO SKILL；PRORULE 资产）
 - **VIS-B29** 应用内主视觉/商店宣传图统一暖纸编辑或深墨影院两套背景（状态 ⬜；优先级 P2；ICON 展示背景；QIAOMU 纸本/编辑风格）
-- **VIS-B30** 品牌色定义：墨白、朱砂、松烟、鎏金四色与 8 套主题 accent 的从属关系（状态 ⬜；优先级 P2；ICON 配色约束；COLOR）
+- **VIS-B30** 品牌色定义：墨白、朱砂、松烟、鎏金四色与 8 套主题 accent 的从属关系（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；ICON 配色约束；COLOR）
 - **VIS-B31** 品牌资产清单与导出流程：SVG master → PNG 24/48/512/1024 → 自适应 XML → 单色层（状态 ✅；v0.5.59；docs/design-assets/README.md；优先级 P1；ICON 落地建议；LOGO SKILL 交付）
-- **VIS-B32** 编写图标/品牌专项规范（禁止拉伸、改色、旋转、加描边阴影）（状态 ⬜；优先级 P2；F20 1+7 图标专项；QIAOMU 视觉风格）
+- **VIS-B32** 编写图标/品牌专项规范（禁止拉伸、改色、旋转、加描边阴影）（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；F20 1+7 图标专项；QIAOMU 视觉风格）
 - **VIS-C1** 系统无衬线字体、标题 SemiBold、三档标题层级（titleLarge→titleMedium→titleSmall）（状态 ✅；优先级 —；TYPE；DS §3；NUDGE 1 排版）
 - **VIS-C2** 时间、时长、进度、倍速、音量与计数统一 `TextStyle.tabular()`（状态 ✅；优先级 —；TYPE；DS §1.1 规则 5）
 - **VIS-C3** 评估引入品牌字体或保持系统字体（包体、中文覆盖、动态字重成本）（状态 🔀；优先级 P2；DS §8 无字体文件；IMP typeset.md）
