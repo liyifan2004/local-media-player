@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable/verticalScroll/rememberScrollState、图标 OpenInNew/PhotoCamera/Share、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction、QueueItemRow
-[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（操作 FlowRow 在视频时提供 48dp「保存当前画面」按钮、始终提供 48dp「分享播放时间点」「分享文件」「用其他应用打开」按钮，含 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度，以及轨道就绪后经 MediaInfoPolicy 格式化的「画面」「声音」技术信息行）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
+[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容，含 shuffleEnabled/onShuffleToggle 参数）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction、QueueItemRow
+[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）、循环模式与随机播放 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（操作 FlowRow 在视频时提供 48dp「保存当前画面」按钮、始终提供 48dp「分享播放时间点」「分享文件」「用其他应用打开」按钮，含 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度，以及轨道就绪后经 MediaInfoPolicy 格式化的「画面」「声音」技术信息行）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,8 @@ fun QueueSheetContent(
     currentMediaId: Long,
     repeatMode: RepeatMode,
     onRepeatModeChange: (RepeatMode) -> Unit,
+    shuffleEnabled: Boolean = false,
+    onShuffleToggle: () -> Unit = {},
     onSelectIndex: (Int) -> Unit,
     abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
     currentPositionMs: Long = 0L,
@@ -103,7 +105,11 @@ fun QueueSheetContent(
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "同目录同类型 · 共 ${items.size} 个",
+            text = if (shuffleEnabled) {
+                "同目录同类型 · 共 ${items.size} 个 · 随机播放中"
+            } else {
+                "同目录同类型 · 共 ${items.size} 个"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
@@ -119,6 +125,15 @@ fun QueueSheetContent(
                     onClick = { onRepeatModeChange(mode) },
                 )
             }
+            ChoiceChip(
+                text = "随机播放",
+                selected = shuffleEnabled,
+                onClick = onShuffleToggle,
+                modifier = Modifier.semantics {
+                    contentDescription = "随机播放"
+                    stateDescription = if (shuffleEnabled) "已开启随机播放" else "未开启随机播放"
+                },
+            )
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         AbRepeatSection(
