@@ -1,0 +1,91 @@
+/*
+[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 domain.MediaFileSharePolicy 的选择器标题常量
+[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile 与 launchOpenMediaExternally
+[POS]: ui/player 的媒体文件外部动作工具。PlayerScreen 在队列弹层点击「分享文件」与「用其他应用打开」时调用它，构造带读取授权的选择器 Intent 并启动；不暂停播放、不触碰播放引擎状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.liyifan.oneframe.domain.MediaFileSharePolicy
+
+internal enum class MediaFileActionOutcome {
+    STARTED,
+    NO_HANDLER,
+    FAILED,
+}
+
+/**
+ * 以 ACTION_SEND 分享媒体文件：type=mimeType、EXTRA_STREAM=uri、EXTRA_SUBJECT=subject，
+ * 在目标 Intent 与选择器上声明 FLAG_GRANT_READ_URI_PERMISSION，并用 ClipData.newRawUri 传播授权。
+ */
+internal fun launchShareMediaFile(
+    context: Context,
+    activity: Activity?,
+    uri: Uri,
+    mimeType: String,
+    subject: String,
+): MediaFileActionOutcome = runCatching {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    val chooser = Intent.createChooser(sendIntent, MediaFileSharePolicy.SHARE_CHOOSER_TITLE).apply {
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    startChooser(context, activity, chooser)
+}.fold(
+    onSuccess = { MediaFileActionOutcome.STARTED },
+    onFailure = { MediaFileActionOutcome.FAILED },
+)
+
+/**
+ * 以 ACTION_VIEW 用其他应用打开媒体：setDataAndType(uri, mimeType) 并声明读取授权。
+ * 无可用处理应用返回 NO_HANDLER；启动失败返回 FAILED。
+ */
+internal fun launchOpenMediaExternally(
+    context: Context,
+    activity: Activity?,
+    uri: Uri,
+    mimeType: String,
+): MediaFileActionOutcome = runCatching {
+    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, mimeType)
+        clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    if (viewIntent.resolveActivity(context.packageManager) == null) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        val chooser = Intent.createChooser(viewIntent, MediaFileSharePolicy.OPEN_CHOOSER_TITLE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startChooser(context, activity, chooser)
+        MediaFileActionOutcome.STARTED
+    }
+}.getOrElse { error ->
+    if (error is ActivityNotFoundException) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}
+
+private const val MEDIA_CLIP_LABEL = "media"
+
+private fun startChooser(context: Context, activity: Activity?, chooser: Intent) {
+    val launchContext: Context = activity ?: context
+    if (activity == null) {
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    launchContext.startActivity(chooser)
+}

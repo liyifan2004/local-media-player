@@ -13,6 +13,8 @@ members:
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   ImportedFolderMarkerPolicyTest.kt: 导入页已导入标记纯规则测试：精确匹配、祖先导入包含多层子目录、上级目录不匹配、相似前缀排除、大小写一致、根目录、首尾斜杠、多文件夹与空集合（10 个用例）
+  MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 去空白与空值回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（9 个用例）
+  AppSettingsDefaultsTest.kt: 设置默认值一致性、默认对象备份往返与清键解析回退测试（3 个用例）
   PlaybackSharePolicyTest.kt: 播放时间点分享纯规则测试：正常文本、标题回退文件名与未命名、未知/零/负时长、小时级、相对路径空/有、空白换行折叠、超长按码点截断、emoji 代理对安全与分享主题（10 个用例）
   LibraryStatsPolicyTest.kt: 媒体库统计纯规则测试：空库、音视频汇总、负大小夹取、零条目文件夹、未知 folderId、五层排序、topFolders 上下界、重复文件夹去重与总量一致（9 个用例）
   FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致及结果文案（10 个用例）

@@ -16,6 +16,7 @@ members:
   PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null）
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
+  MediaFileSharePolicy.kt: 媒体文件分享与外部打开纯规则（resolveMimeType 检测 MIME 去空白非空优先否则按 mediaType 回退 video/audio 通配；shareSubject 标题回退文件名/未命名媒体、折叠空白与 80 码点截断；picker 标题常量）
   PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；shareSubject 与常量）
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
   FolderRescanPolicy.kt: 单文件夹重新扫描纯规则（buildPlan 按已有 sourcePath 复用 MediaFolderTree.planImport 生成与首次导入一致的 PlannedImportFolder，无候选返回 null；resultMessage 与提示文案常量）

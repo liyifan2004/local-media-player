@@ -1,0 +1,76 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
+[OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
+[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、屏幕方向 AUTO、均衡器关闭等。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppSettingsDefaultsTest {
+    @Test
+    fun app_settings_defaults_match_expected_reset_target_state() {
+        val defaults = AppSettings()
+        assertEquals(AppThemeId.ZINC_LIGHT, defaults.themeId)
+        assertFalse(defaults.followSystemTheme)
+        assertEquals(SpeedApplyScope.REMEMBER_GLOBALLY, defaults.speedScope)
+        assertEquals(1f, defaults.rememberedSpeed, 0f)
+        assertEquals(10_000L, defaults.doubleTapSeekStepMs)
+        assertTrue(defaults.gestureHorizontalSeekEnabled)
+        assertTrue(defaults.gestureDoubleTapSeekEnabled)
+        assertTrue(defaults.gestureLongPressSpeedEnabled)
+        assertTrue(defaults.keepScreenOnVideo)
+        assertTrue(defaults.backgroundPlayback)
+        assertEquals(2f, defaults.longPressSpeed, 0f)
+        assertEquals(1f, defaults.appVolumeLevel, 0f)
+        assertEquals("", defaults.preferredAudioLanguage)
+        assertEquals("", defaults.preferredSubtitleLanguage)
+        assertEquals(0, defaults.resumeRewindSeconds)
+        assertFalse(defaults.offlineMode)
+        assertFalse(defaults.incognitoPlayback)
+        assertFalse(defaults.autoPipEnabled)
+        assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
+        assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
+        assertEquals(1f, defaults.fontScale, 0f)
+        assertFalse(defaults.equalizerEnabled)
+        assertEquals(EqualizerPreset.FLAT, defaults.equalizerPreset)
+        assertEquals(listOf(0, 0, 0, 0, 0), defaults.equalizerBandValues)
+        assertEquals(PlayerOrientationOption.AUTO, defaults.playerOrientation)
+    }
+
+    @Test
+    fun default_settings_round_trip_through_backup_codec() {
+        val defaults = AppSettings()
+        val encoded = AppSettingsBackup.encode(defaults)
+        val decoded = when (val result = AppSettingsBackup.decode(encoded)) {
+            is AppSettingsBackup.DecodeResult.Success -> result.settings
+            is AppSettingsBackup.DecodeResult.Failure -> throw AssertionError("解码失败：${result.message}")
+        }
+        assertEquals(defaults, decoded)
+        assertTrue(encoded.contains("\"themeId\":\"zinc_light\""))
+        assertTrue(encoded.contains("\"fontScale\":1.0"))
+        assertTrue(encoded.contains("\"playerOrientation\":\"auto\""))
+        assertTrue(encoded.contains("\"equalizerEnabled\":false"))
+    }
+
+    @Test
+    fun cleared_preferences_parse_back_to_default_settings() {
+        assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId(null))
+        assertEquals(FontScalePolicy.DEFAULT_SCALE, SettingsCodec.parseFontScale(null), 0f)
+        assertEquals(PlayerOrientationOption.AUTO, SettingsCodec.parsePlayerOrientationKey(null))
+        assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey(null))
+        assertEquals(
+            AudioEqualizerPolicy.resetCustom(),
+            SettingsCodec.parseEqualizerBandValues(null),
+        )
+        assertTrue(SettingsCodec.parseGestureHorizontalSeekEnabled(null))
+        assertTrue(SettingsCodec.parseGestureDoubleTapSeekEnabled(null))
+        assertTrue(SettingsCodec.parseGestureLongPressSpeedEnabled(null))
+        assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
+    }
+}

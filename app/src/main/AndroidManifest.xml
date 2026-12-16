@@ -1,11 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）与 FileProvider 资源 update_file_paths
+[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries 与 FileProvider 资源 update_file_paths
 [OUTPUT]: 声明应用权限并注册 MainActivity、PlaybackService 与更新用 FileProvider
 [POS]: 应用清单单一真相源。权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务与更新安装器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="video/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="audio/*" />
+        </intent>
+    </queries>
 
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
