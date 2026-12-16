@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Repeat、Speed、Timer、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、AbRepeatPolicy、AudioEqualizerPolicy、EqualizerPreset、IncognitoPolicy、PipAspectPolicy、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SleepTimerPolicy、SleepTimerState、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice
 [OUTPUT]: 导出 PlayerScreenActions（播放页回调集合）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage
-[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关/预设/自定义 5 段增益实时调节与归属预设判定、亮度调整、定时停止预设与自定义分钟选择及清除、弹层开关与各弹层回调、播放结束自动前进、外挂字幕移除，保持原回调时机与文案。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关/预设/自定义 5 段增益实时调节与归属预设判定（引擎应用成功后经 AppSettingsRepository.saveEqualizerState/setEqualizerEnabled 持久化，失败不写入）、亮度调整、定时停止预设与自定义分钟选择及清除、弹层开关与各弹层回调、播放结束自动前进、外挂字幕移除，保持原回调时机与文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -388,8 +388,11 @@ internal class PlayerScreenActions(
 
     val onEqualizerEnabledChange: (Boolean) -> Unit = { enabledValue ->
         if (!enabledValue) {
-            runCatching { engine.setEqualizerEnabled(false) }
-            ui.equalizerEnabled = false
+            val disabled = runCatching { engine.setEqualizerEnabled(false) }.getOrDefault(false)
+            if (disabled) {
+                ui.equalizerEnabled = false
+                settingsRepository.setEqualizerEnabled(false)
+            }
         } else {
             val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
             ui.equalizerSupported = supported
@@ -405,6 +408,11 @@ internal class PlayerScreenActions(
                 ui.equalizerEnabled = applied
                 if (applied) {
                     ui.equalizerValues = engine.currentEqualizerBandValues()
+                    settingsRepository.saveEqualizerState(
+                        enabled = true,
+                        preset = ui.equalizerPreset,
+                        values = ui.equalizerValues,
+                    )
                 } else {
                     showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器启用失败"))
                 }
@@ -434,6 +442,11 @@ internal class PlayerScreenActions(
             } else {
                 AudioEqualizerPolicy.valuesFor(preset).map { it.toInt() }
             }
+            settingsRepository.saveEqualizerState(
+                enabled = true,
+                preset = preset,
+                values = ui.equalizerValues,
+            )
         } else {
             showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器预设应用失败"))
         }
@@ -456,6 +469,11 @@ internal class PlayerScreenActions(
                 ui.equalizerPreset = assigned
                 ui.equalizerValues = updated
                 ui.equalizerEnabled = true
+                settingsRepository.saveEqualizerState(
+                    enabled = true,
+                    preset = assigned,
+                    values = updated,
+                )
             } else {
                 showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器调节失败"))
             }

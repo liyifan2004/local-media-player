@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库；复用同包 NaturalOrder
-[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection、TagMergeError、TagMergeStats 与 TagPolicy（名称规范化、名称校验与中文错误文案、合并校验与合并说明文案、合并目标候选、标签搜索匹配、按自然序排序、多选媒体三态判定与勾选切换纯函数）
+[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection、TagMergeError、TagMergeStats 与 TagPolicy（名称规范化、名称校验与中文错误文案、合并校验与合并说明文案、合并目标候选、标签搜索匹配与摘要列表过滤、按自然序排序、多选媒体三态判定与勾选切换纯函数）
 [POS]: domain 层的媒体标签纯规则。供 MediaRepository 校验写入名称与合并标签、TagsViewModel 管理标签与合并标签、MergeTagDialog 列出合并目标、FolderTagDialog 计算三态与更新乐观关联；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -95,6 +95,10 @@ object TagPolicy {
         if (normalizedQuery.isEmpty()) return true
         return tagName.contains(normalizedQuery, ignoreCase = true)
     }
+
+    /** 按名称过滤标签摘要并保持既有顺序；空白查询返回全部标签。 */
+    fun filterSummaries(tags: List<TagSummary>, query: String): List<TagSummary> =
+        tags.filter { tag -> matchesQuery(tag.name, query) }
 
     /** 校验合并参数：先判来源与目标相同，再按标签列表检查来源与目标是否存在。 */
     fun validateMerge(sourceId: Long, targetId: Long, tags: List<TagSummary>): TagMergeError? {

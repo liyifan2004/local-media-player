@@ -1,13 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Surface、Text、TextButton）、图标（Edit、DeleteOutline、Merge、Sell）、semantics（liveRegion、Role）、lifecycle-runtime-compose；依赖同包 TagsViewModel；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain（TagPolicy、TagSummary）
-[OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、TagRow、EditTagDialog、MergeTagDialog、DeleteTagDialog 与 tagFieldColors
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集标签列表、忙碌态与消息并展示 Snackbar；TagsScreen 组装顶栏、新建输入与按钮（带内联校验错误）、空态或标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗；编辑弹窗提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为。
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、lifecycle-runtime-compose；依赖同包 TagsViewModel、TagsUiState、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain（TagPolicy、TagSummary）
+[OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与消息并展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 组装顶栏（副标题保留标签总数）、新建输入与按钮（带内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.tags
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,22 +26,16 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Merge
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +70,7 @@ fun TagsRoute(
     viewModel: TagsViewModel,
     onBack: () -> Unit,
 ) {
-    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -89,10 +82,15 @@ fun TagsRoute(
     }
 
     TagsScreen(
-        tags = tags,
+        tags = uiState.tags,
+        visibleTags = uiState.visibleTags,
+        searchQuery = uiState.searchQuery,
+        isSearchActive = uiState.isSearchActive,
         busy = busy,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        onSearchQueryChange = viewModel::setSearchQuery,
+        onClearSearch = viewModel::clearSearch,
         onCreateTag = viewModel::createTag,
         onRenameTag = viewModel::renameTag,
         onDeleteTag = viewModel::deleteTag,
@@ -103,9 +101,14 @@ fun TagsRoute(
 @Composable
 private fun TagsScreen(
     tags: List<TagSummary>,
+    visibleTags: List<TagSummary>,
+    searchQuery: String,
+    isSearchActive: Boolean,
     busy: Boolean,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onClearSearch: () -> Unit,
     onCreateTag: (String, (String?) -> Unit) -> Unit,
     onRenameTag: (Long, String, (String?) -> Unit) -> Unit,
     onDeleteTag: (Long) -> Unit,
@@ -202,21 +205,46 @@ private fun TagsScreen(
                     )
                 }
             } else {
-                Spacer(Modifier.height(Spacing.s16))
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(bottom = AppSpacing.screenBottom),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                ) {
-                    items(items = tags, key = { tag -> tag.id }) { tag ->
-                        TagRow(
-                            tag = tag,
-                            enabled = !busy,
-                            onEdit = { editingTag = tag },
-                            onDelete = { deletingTag = tag },
-                        )
+                Spacer(Modifier.height(Spacing.s12))
+                TagsSearchField(
+                    query = searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    onClearQuery = onClearSearch,
+                )
+                if (isSearchActive && visibleTags.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.s8))
+                    Text(
+                        text = "找到 ${visibleTags.size} 个标签",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                Spacer(Modifier.height(Spacing.s12))
+                if (visibleTags.isEmpty()) {
+                    TagsSearchEmptyState(
+                        query = searchQuery,
+                        onClearSearch = onClearSearch,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(bottom = AppSpacing.screenBottom),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                    ) {
+                        items(items = visibleTags, key = { tag -> tag.id }) { tag ->
+                            TagRow(
+                                tag = tag,
+                                enabled = !busy,
+                                onEdit = { editingTag = tag },
+                                onDelete = { deletingTag = tag },
+                            )
+                        }
                     }
                 }
             }
@@ -257,61 +285,6 @@ private fun TagsScreen(
                 onDeleteTag(tagToDelete.id)
             },
         )
-    }
-}
-
-@Composable
-private fun TagRow(
-    tag: TagSummary,
-    enabled: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                start = Spacing.s16,
-                end = Spacing.s4,
-                top = Spacing.s8,
-                bottom = Spacing.s8,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tag.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = "${tag.mediaCount} 个媒体",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
-            }
-            IconButton(onClick = onEdit, enabled = enabled) {
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "编辑标签 ${tag.name}",
-                    tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
-                )
-            }
-            IconButton(onClick = onDelete, enabled = enabled) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "删除标签 ${tag.name}",
-                    tint = if (enabled) appColors.error else appColors.textTertiary,
-                )
-            }
-        }
     }
 }
 
@@ -584,20 +557,3 @@ private fun DeleteTagDialog(
         },
     )
 }
-
-@Composable
-private fun tagFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = appColors.textPrimary,
-    unfocusedTextColor = appColors.textPrimary,
-    errorTextColor = appColors.textPrimary,
-    focusedContainerColor = appColors.surfaceElevated,
-    unfocusedContainerColor = appColors.surfaceElevated,
-    errorContainerColor = appColors.surfaceElevated,
-    focusedBorderColor = appColors.accent,
-    unfocusedBorderColor = appColors.borderSubtle,
-    errorBorderColor = appColors.error,
-    cursorColor = appColors.accent,
-    errorCursorColor = appColors.error,
-    focusedPlaceholderColor = appColors.textTertiary,
-    unfocusedPlaceholderColor = appColors.textTertiary,
-)

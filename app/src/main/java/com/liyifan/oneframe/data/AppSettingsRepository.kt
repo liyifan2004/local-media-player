@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground、FontScalePolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、字幕大小、字幕背景与字体大小；setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setSubtitleSize、setSubtitleBackground、setFontScale，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
-[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
+[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、字幕大小、字幕背景、字体大小与均衡器启用/预设/5 段增益；setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setSubtitleSize、setSubtitleBackground、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,8 @@ package com.liyifan.oneframe.data
 import android.content.Context
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.AudioEqualizerPolicy
+import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
@@ -57,6 +59,11 @@ class AppSettingsRepository(context: Context) {
             subtitleSize = settings.subtitleSize,
             subtitleBackground = settings.subtitleBackground,
             fontScale = SettingsCodec.parseFontScale(settings.fontScale),
+            equalizerEnabled = settings.equalizerEnabled,
+            equalizerPreset = settings.equalizerPreset,
+            equalizerBandValues = AudioEqualizerPolicy.normalizeBandValues(
+                settings.equalizerBandValues,
+            ),
         )
     }
 
@@ -115,6 +122,28 @@ class AppSettingsRepository(context: Context) {
 
     fun setFontScale(scale: Float) =
         update { it.copy(fontScale = SettingsCodec.parseFontScale(scale)) }
+
+    fun setEqualizerEnabled(enabled: Boolean) =
+        update { it.copy(equalizerEnabled = enabled) }
+
+    fun setEqualizerPreset(preset: EqualizerPreset) =
+        update { it.copy(equalizerPreset = preset) }
+
+    fun setEqualizerBandValues(values: List<Int>) =
+        update { it.copy(equalizerBandValues = AudioEqualizerPolicy.normalizeBandValues(values)) }
+
+    /** 一次性持久化均衡器启用状态、预设与 5 段增益，减少多次 SharedPreferences 写入。 */
+    fun saveEqualizerState(
+        enabled: Boolean,
+        preset: EqualizerPreset,
+        values: List<Int>,
+    ) = update {
+        it.copy(
+            equalizerEnabled = enabled,
+            equalizerPreset = preset,
+            equalizerBandValues = AudioEqualizerPolicy.normalizeBandValues(values),
+        )
+    }
 
     private fun readSettings(): AppSettings {
         val rawDoubleTapStep = if (preferences.contains(KEY_DOUBLE_TAP_STEP)) {
@@ -209,6 +238,19 @@ class AppSettingsRepository(context: Context) {
                     null
                 },
             ),
+            equalizerEnabled = SettingsCodec.parseEqualizerEnabled(
+                if (preferences.contains(SettingsCodec.KEY_EQUALIZER_ENABLED)) {
+                    preferences.getBoolean(SettingsCodec.KEY_EQUALIZER_ENABLED, false)
+                } else {
+                    null
+                },
+            ),
+            equalizerPreset = SettingsCodec.parseEqualizerPresetKey(
+                preferences.getString(SettingsCodec.KEY_EQUALIZER_PRESET, null),
+            ),
+            equalizerBandValues = SettingsCodec.parseEqualizerBandValues(
+                preferences.getString(SettingsCodec.KEY_EQUALIZER_BANDS, null),
+            ),
         )
     }
 
@@ -242,6 +284,15 @@ class AppSettingsRepository(context: Context) {
                 next.subtitleBackground.storageKey,
             )
             .putFloat(SettingsCodec.KEY_FONT_SCALE, next.fontScale)
+            .putBoolean(SettingsCodec.KEY_EQUALIZER_ENABLED, next.equalizerEnabled)
+            .putString(
+                SettingsCodec.KEY_EQUALIZER_PRESET,
+                SettingsCodec.encodeEqualizerPresetKey(next.equalizerPreset),
+            )
+            .putString(
+                SettingsCodec.KEY_EQUALIZER_BANDS,
+                SettingsCodec.encodeEqualizerBandValues(next.equalizerBandValues),
+            )
             .apply()
         _settings.value = next
     }

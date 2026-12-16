@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitleBackground、SubtitleStylePolicy
-[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与中文标签）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、subtitleSize、subtitleBackground、fontScale）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景解析回退、字体大小解析回退、app_settings 存储键常量与解析回退）
-[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑），fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。
+[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitleBackground、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset
+[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与中文标签）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、subtitleSize、subtitleBackground、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景解析回退、字体大小解析回退、均衡器开关/预设键/5 段增益编解码与回退、app_settings 存储键常量与解析回退）
+[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑），fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -104,6 +104,9 @@ data class AppSettings(
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
     val subtitleBackground: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND,
     val fontScale: Float = FontScalePolicy.DEFAULT_SCALE,
+    val equalizerEnabled: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED,
+    val equalizerPreset: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET,
+    val equalizerBandValues: List<Int> = AudioEqualizerPolicy.resetCustom(),
 )
 
 object SettingsCodec {
@@ -125,9 +128,14 @@ object SettingsCodec {
     const val KEY_SUBTITLE_SIZE: String = "subtitle_size"
     const val KEY_SUBTITLE_BACKGROUND: String = "subtitle_background"
     const val KEY_FONT_SCALE: String = "font_scale"
+    const val KEY_EQUALIZER_ENABLED: String = "equalizer_enabled"
+    const val KEY_EQUALIZER_PRESET: String = "equalizer_preset"
+    const val KEY_EQUALIZER_BANDS: String = "equalizer_bands"
     val DEFAULT_FONT_SCALE: Float = FontScalePolicy.DEFAULT_SCALE
     val DEFAULT_SUBTITLE_SIZE: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE
     val DEFAULT_SUBTITLE_BACKGROUND: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND
+    const val DEFAULT_EQUALIZER_ENABLED: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED
+    val DEFAULT_EQUALIZER_PRESET: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
 
     fun parseThemeId(raw: String?): AppThemeId =
         AppThemeId.entries.firstOrNull { it.storageKey == raw } ?: AppThemeId.ZINC_LIGHT
@@ -184,6 +192,36 @@ object SettingsCodec {
 
     /** 解析字体大小存储键为倍率，未知键回退 1.0f。 */
     fun parseFontScaleKey(raw: String?): Float = FontScalePolicy.parse(raw).scale
+
+    fun parseEqualizerEnabled(raw: Boolean?): Boolean =
+        parseBoolean(raw, default = DEFAULT_EQUALIZER_ENABLED)
+
+    /** 解析均衡器预设存储键（小写枚举名），忽略大小写，未知键回退 FLAT。 */
+    fun parseEqualizerPresetKey(raw: String?): EqualizerPreset =
+        AudioEqualizerPolicy.parsePreset(raw)
+
+    /** 将均衡器预设编码为存储键：小写枚举名（flat/rock/pop/classical/bass_boost/custom）。 */
+    fun encodeEqualizerPresetKey(preset: EqualizerPreset): String = preset.name.lowercase()
+
+    /** 将 5 段增益归一化后编码为逗号分隔字符串，如 "0,4,-1,2,3"。 */
+    fun encodeEqualizerBandValues(values: List<Int>): String =
+        AudioEqualizerPolicy.normalizeBandValues(values).joinToString(",")
+
+    /** 解析逗号分隔的 5 段增益；null、空白、错长度或非法数字回退 5 段全 0，越界值逐段夹取。 */
+    fun parseEqualizerBandValues(raw: String?): List<Int> {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return AudioEqualizerPolicy.resetCustom()
+        val parts = trimmed.split(',').map { it.trim() }
+        if (parts.size != AudioEqualizerPolicy.BAND_COUNT) {
+            return AudioEqualizerPolicy.resetCustom()
+        }
+        val values = ArrayList<Int>(AudioEqualizerPolicy.BAND_COUNT)
+        for (part in parts) {
+            val parsed = part.toIntOrNull() ?: return AudioEqualizerPolicy.resetCustom()
+            values += parsed
+        }
+        return AudioEqualizerPolicy.normalizeBandValues(values)
+    }
 
     /** 解析首选语言：接受别名/区域变体并归一为 zh/en/ja，空值与未知值统一回退空串（跟随默认）。 */
     fun parseLanguagePreference(raw: String?): String {

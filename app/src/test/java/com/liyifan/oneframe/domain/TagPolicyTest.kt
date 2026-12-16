@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain（TagPolicy、TagSummary、TagNameError、TagSelection、TagMergeError、TagMergeStats）
-[OUTPUT]: 导出 TagPolicyTest（名称规范化、校验与错误文案、合并校验与文案、合并目标候选、搜索匹配、自然序排序、三态判定与切换纯规则测试）
+[OUTPUT]: 导出 TagPolicyTest（名称规范化、校验与错误文案、合并校验与文案、合并目标候选、搜索匹配与摘要过滤、自然序排序、三态判定与切换纯规则测试）
 [POS]: domain 层媒体标签纯规则的单元测试。锁定空白折叠、按码点长度限制与 emoji 安全、非法字符拒绝、合并参数校验与目标过滤、排序与多选三态切换语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -140,6 +140,44 @@ class TagPolicyTest {
         assertTrue(TagPolicy.matchesQuery("Anime", "  ani  "))
         assertTrue(TagPolicy.matchesQuery("动作 电影", "动作"))
         assertFalse(TagPolicy.matchesQuery("Anime", "music"))
+    }
+
+    @Test
+    fun filterSummaries_returns_all_tags_for_blank_query_in_original_order() {
+        val tags = listOf(
+            TagSummary(id = 3L, name = "Ep10", mediaCount = 0),
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "Anime", mediaCount = 1),
+        )
+        assertEquals(tags, TagPolicy.filterSummaries(tags, ""))
+        assertEquals(tags, TagPolicy.filterSummaries(tags, " \t\n "))
+    }
+
+    @Test
+    fun filterSummaries_matches_case_insensitive_and_chinese_substring_without_reordering() {
+        val tags = listOf(
+            TagSummary(id = 3L, name = "动作 电影", mediaCount = 0),
+            TagSummary(id = 1L, name = "Anime", mediaCount = 2),
+            TagSummary(id = 2L, name = "anime movie", mediaCount = 1),
+        )
+        assertEquals(
+            listOf(1L, 2L),
+            TagPolicy.filterSummaries(tags, "  ANI  ").map { it.id },
+        )
+        assertEquals(
+            listOf(3L),
+            TagPolicy.filterSummaries(tags, "电影").map { it.id },
+        )
+    }
+
+    @Test
+    fun filterSummaries_returns_empty_when_nothing_matches() {
+        val tags = listOf(
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "Anime", mediaCount = 1),
+        )
+        assertTrue(TagPolicy.filterSummaries(tags, "music").isEmpty())
+        assertTrue(TagPolicy.filterSummaries(emptyList(), "动作").isEmpty())
     }
 
     @Test

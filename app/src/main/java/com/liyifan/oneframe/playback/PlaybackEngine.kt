@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、C、AudioAttributes、MediaItem；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕、按 ExoPlayer audioSessionId 绑定 Android Equalizer 并应用预设/自定义 5 段增益/开关与当前增益读取，失败静默降级；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕、按 ExoPlayer audioSessionId 绑定 Android Equalizer 并应用预设/自定义 5 段增益/开关、restoreEqualizerState 恢复持久化均衡器状态与当前增益读取，失败静默降级；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
 [POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，stopAndClear 时关闭并释放避免残留影响其他应用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -150,6 +150,31 @@ class PlaybackEngine(context: Context) {
             return false
         }
         return true
+    }
+
+    /**
+     * 恢复持久化的均衡器期望状态：无论音频会话是否就绪都记录开关、预设与 5 段自定义增益，
+     * 会话就绪时立即尝试绑定并应用；关闭时不主动绑定。会话未就绪或设备不支持时静默降级，
+     * 返回当前是否已成功绑定并应用均衡器。
+     */
+    fun restoreEqualizerState(
+        enabled: Boolean,
+        preset: EqualizerPreset,
+        bandValues: List<Int>,
+    ): Boolean {
+        equalizerPreset = preset
+        equalizerCustomBands = AudioEqualizerPolicy.normalizeBandValues(bandValues).map { it.toShort() }
+        equalizerEnabled = enabled
+        if (!enabled) {
+            runCatching { equalizer?.setEnabled(false) }
+            return false
+        }
+        val sessionId = runCatching { player.audioSessionId }.getOrDefault(0)
+        val bound = ensureEqualizer()
+        if (!bound && sessionId != 0) {
+            equalizerEnabled = false
+        }
+        return bound
     }
 
     /**

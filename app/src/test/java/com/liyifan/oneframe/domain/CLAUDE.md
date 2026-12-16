@@ -13,7 +13,7 @@ members:
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
-  TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计（22 个用例）
+  TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）
   PlayerControlMathTest.kt: 双击区域、手势进度、进度边缘磁吸、亮度与音量计算规则测试（5 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
   VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16/PCM Float 增益削波及非有限值保护测试（7 个用例）
@@ -25,7 +25,7 @@ members:
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：开启且视频活跃播放时进入、关闭设置/音频或非播放页/暂停/已在 PiP/页面结束不进入、宽高比未知回退 16:9、横竖屏约分保留与超宽超窄夹取（9 个用例）
-  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、八套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
+  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含均衡器持久化字段 round-trip/旧备份缺省/非法回退/类型错误）：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、八套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
   SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、四种背景 ARGB 颜色与描边/边线色、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI、默认值与中文显示标签（8 个用例）
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）

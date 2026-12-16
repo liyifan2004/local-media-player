@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景/字体大小字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
-[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则。
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景/字体大小/均衡器开关预设增益字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,9 @@ class AppSettingsBackupTest {
             subtitleSize = SubtitleSize.XLARGE,
             subtitleBackground = SubtitleBackground.SOLID,
             fontScale = FontScaleOption.XLARGE.scale,
+            equalizerEnabled = true,
+            equalizerPreset = EqualizerPreset.CUSTOM,
+            equalizerBandValues = listOf(0, 4, -1, 2, 3),
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
@@ -57,6 +60,9 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
         assertTrue(encoded.contains("\"fontScale\":1.3"))
+        assertTrue(encoded.contains("\"equalizerEnabled\":true"))
+        assertTrue(encoded.contains("\"equalizerPreset\":\"custom\""))
+        assertTrue(encoded.contains("\"equalizerBands\":\"0,4,-1,2,3\""))
         assertEquals(original, decodeSuccess(encoded))
     }
 
@@ -129,6 +135,65 @@ class AppSettingsBackupTest {
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, settings.subtitleBackground)
         assertEquals(1.0f, settings.fontScale, 0.0001f)
+        assertFalse(settings.equalizerEnabled)
+        assertEquals(EqualizerPreset.FLAT, settings.equalizerPreset)
+        assertEquals(AudioEqualizerPolicy.resetCustom(), settings.equalizerBandValues)
+    }
+
+    @Test
+    fun equalizer_fields_round_trip_parse_fall_back_and_reject_wrong_types() {
+        val enabled = decodeSuccess(
+            """{"version":2,"equalizerEnabled":true,"equalizerPreset":"rock","equalizerBands":"4,2,-1,2,3"}""",
+        )
+        assertTrue(enabled.equalizerEnabled)
+        assertEquals(EqualizerPreset.ROCK, enabled.equalizerPreset)
+        assertEquals(listOf(4, 2, -1, 2, 3), enabled.equalizerBandValues)
+
+        val custom = AppSettings(
+            equalizerEnabled = true,
+            equalizerPreset = EqualizerPreset.CUSTOM,
+            equalizerBandValues = listOf(0, 4, -1, 2, 3),
+        )
+        val encoded = AppSettingsBackup.encode(custom)
+        assertTrue(encoded.contains("\"equalizerPreset\":\"custom\""))
+        assertTrue(encoded.contains("\"equalizerBands\":\"0,4,-1,2,3\""))
+        val decoded = decodeSuccess(encoded)
+        assertTrue(decoded.equalizerEnabled)
+        assertEquals(EqualizerPreset.CUSTOM, decoded.equalizerPreset)
+        assertEquals(listOf(0, 4, -1, 2, 3), decoded.equalizerBandValues)
+
+        val defaults = decodeSuccess("""{"version":2}""")
+        assertFalse(defaults.equalizerEnabled)
+        assertEquals(EqualizerPreset.FLAT, defaults.equalizerPreset)
+        assertEquals(AudioEqualizerPolicy.resetCustom(), defaults.equalizerBandValues)
+
+        val invalid = decodeSuccess(
+            """{"version":2,"equalizerPreset":"bogus","equalizerBands":"1,2,3"}""",
+        )
+        assertEquals(EqualizerPreset.FLAT, invalid.equalizerPreset)
+        assertEquals(AudioEqualizerPolicy.resetCustom(), invalid.equalizerBandValues)
+
+        val clamped = decodeSuccess(
+            """{"version":2,"equalizerBands":"99,-99,0,2,-2"}""",
+        )
+        assertEquals(listOf(15, -15, 0, 2, -2), clamped.equalizerBandValues)
+
+        assertTrue(
+            decodeFailure("""{"version":2,"equalizerEnabled":"yes"}""")
+                .message.contains("equalizerEnabled"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"equalizerPreset":1}""")
+                .message.contains("equalizerPreset"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"equalizerBands":[0,0,0,0,0]}""")
+                .message.contains("equalizerBands"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"equalizerBands":123}""")
+                .message.contains("equalizerBands"),
+        )
     }
 
     @Test

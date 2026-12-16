@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppThemeId、SpeedApplyScope、AppSettings
-[OUTPUT]: 导出 SettingsCodecTest（八套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、字体大小四档解析回退与数值设置解析测试）
-[POS]: domain 层设置编解码规则的单元测试。锁定八套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f 及速度夹取。
+[OUTPUT]: 导出 SettingsCodecTest（八套主题存储键、旧主题键回落默认、跟随系统深浅、倍速作用域、双击步长、长按倍速选项、字体大小四档解析回退、均衡器开关/预设键/5 段增益编解码与回退测试及数值设置解析测试）
+[POS]: domain 层设置编解码规则的单元测试。锁定八套新主题键、旧主题键与未知值回落锌白石墨、follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x、非法步长回退 10 秒、font_scale 仅接受 0.9/1.0/1.15/1.3 与非法值回退 1.0f、均衡器默认关闭/FLAT/全 0、预设键小写枚举名往返、增益逗号编码夹取与非法输入回退全 0 及速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -97,6 +97,57 @@ class SettingsCodecTest {
         assertEquals(1.0f, SettingsCodec.parseFontScaleKey("bogus"), 0.0001f)
         assertEquals(1.0f, SettingsCodec.parseFontScaleKey(null), 0.0001f)
         assertEquals(1.0f, AppSettings().fontScale, 0.0001f)
+    }
+
+    @Test
+    fun equalizer_keys_and_parsers_use_defaults_clamp_and_round_trip() {
+        assertEquals("equalizer_enabled", SettingsCodec.KEY_EQUALIZER_ENABLED)
+        assertEquals("equalizer_preset", SettingsCodec.KEY_EQUALIZER_PRESET)
+        assertEquals("equalizer_bands", SettingsCodec.KEY_EQUALIZER_BANDS)
+
+        assertFalse(SettingsCodec.parseEqualizerEnabled(null))
+        assertTrue(SettingsCodec.parseEqualizerEnabled(true))
+        assertFalse(SettingsCodec.parseEqualizerEnabled(false))
+        assertFalse(AppSettings().equalizerEnabled)
+
+        assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey("flat"))
+        assertEquals(EqualizerPreset.ROCK, SettingsCodec.parseEqualizerPresetKey("rock"))
+        assertEquals(EqualizerPreset.POP, SettingsCodec.parseEqualizerPresetKey("pop"))
+        assertEquals(EqualizerPreset.CLASSICAL, SettingsCodec.parseEqualizerPresetKey("classical"))
+        assertEquals(EqualizerPreset.BASS_BOOST, SettingsCodec.parseEqualizerPresetKey("bass_boost"))
+        assertEquals(EqualizerPreset.CUSTOM, SettingsCodec.parseEqualizerPresetKey("custom"))
+        assertEquals(EqualizerPreset.ROCK, SettingsCodec.parseEqualizerPresetKey("ROCK"))
+        assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey("bogus"))
+        assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey(null))
+        EqualizerPreset.entries.forEach { preset ->
+            val key = SettingsCodec.encodeEqualizerPresetKey(preset)
+            assertEquals(preset, SettingsCodec.parseEqualizerPresetKey(key))
+        }
+        assertEquals("bass_boost", SettingsCodec.encodeEqualizerPresetKey(EqualizerPreset.BASS_BOOST))
+        assertEquals(EqualizerPreset.FLAT, AppSettings().equalizerPreset)
+
+        assertEquals("0,4,-1,2,3", SettingsCodec.encodeEqualizerBandValues(listOf(0, 4, -1, 2, 3)))
+        assertEquals("15,-15,0,0,0", SettingsCodec.encodeEqualizerBandValues(listOf(99, -99, 0, 0, 0)))
+        assertEquals("0,0,0,0,0", SettingsCodec.encodeEqualizerBandValues(listOf(1, 2)))
+
+        assertEquals(listOf(0, 4, -1, 2, 3), SettingsCodec.parseEqualizerBandValues("0,4,-1,2,3"))
+        assertEquals(listOf(0, 4, -1, 2, 3), SettingsCodec.parseEqualizerBandValues(" 0, 4 , -1, 2,3 "))
+        assertEquals(listOf(15, -15, 0, 1, -1), SettingsCodec.parseEqualizerBandValues("99,-99,0,1,-1"))
+
+        val reset = AudioEqualizerPolicy.resetCustom()
+        listOf(
+            null,
+            "",
+            "   ",
+            "1,2,3",
+            "1,2,3,4,5,6",
+            "a,b,c,d,e",
+            "0,4,-1,2",
+            "0,4,-1,2,x",
+        ).forEach { raw ->
+            assertEquals(reset, SettingsCodec.parseEqualizerBandValues(raw))
+        }
+        assertEquals(reset, AppSettings().equalizerBandValues)
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、MediaType、PipAspectPolicy、PlaybackSpeedPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）以及「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）以及「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -241,6 +241,23 @@ internal fun PlayerScreen(
 
     LaunchedEffect(engine) {
         engine.applyVolumeLevel(ui.volumeLevel)
+    }
+
+    val initialEqualizerEnabled = remember { settings.equalizerEnabled }
+    val initialEqualizerPreset = remember { settings.equalizerPreset }
+    val initialEqualizerValues = remember { settings.equalizerBandValues }
+    LaunchedEffect(engine) {
+        runCatching {
+            engine.restoreEqualizerState(
+                enabled = initialEqualizerEnabled,
+                preset = initialEqualizerPreset,
+                bandValues = initialEqualizerValues,
+            )
+        }
+        ui.equalizerSupported = runCatching { engine.isEqualizerAvailable() }.getOrDefault(false)
+        ui.equalizerEnabled = engine.isEqualizerEnabled()
+        ui.equalizerPreset = engine.currentEqualizerPreset()
+        ui.equalizerValues = engine.currentEqualizerBandValues()
     }
 
     LaunchedEffect(ui.isPlaying) {
