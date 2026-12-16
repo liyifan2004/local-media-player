@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、RepeatMode、NaturalOrder
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder；依赖同包 PlaybackQueueHandoff
 [OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
-[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
+[POS]: ui/player 的状态持有者。初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,9 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.RepeatMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +53,11 @@ data class PlayerUiState(
     val previousItem: MediaItemEntity? get() = siblings.getOrNull(currentIndex - 1)
 }
 
+private data class HandoffQueue(
+    val siblings: List<MediaItemEntity>,
+    val index: Int,
+)
+
 class PlayerViewModel(
     private val repository: MediaRepository,
     private val mediaId: Long,
@@ -63,39 +70,91 @@ class PlayerViewModel(
     private val latestPositions = mutableMapOf<Long, Long>()
 
     init {
+        // 在协程启动前同步消费，确保队列只被本次播放页初始化取走一次。
+        val pendingQueue = PlaybackQueueHandoff.consume()
         viewModelScope.launch {
-            val item = runCatching { repository.getItemById(mediaId) }.getOrNull()
-            if (item == null) {
+            val handoffQueue = pendingQueue?.let { loadHandoffQueue(it) }
+            if (handoffQueue != null) {
+                val current = handoffQueue.siblings[handoffQueue.index]
                 _uiState.value = PlayerUiState(
                     isLoading = false,
-                    errorMessage = "媒体不存在，可能已从媒体库移除",
+                    item = current,
+                    siblings = handoffQueue.siblings,
+                    currentIndex = handoffQueue.index,
+                    startPositionMs = PlaybackResumePolicy.startPositionMs(
+                        current.positionMs,
+                        current.durationMs,
+                        resumeRewindMs,
+                    ),
+                    playRequestId = 0,
                 )
-                return@launch
-            }
-            val rawSiblings = runCatching { repository.getSiblings(item) }.getOrDefault(emptyList())
-            val siblings = (if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
-                rawSiblings
             } else {
-                rawSiblings + item
-            }).sortedWith { first, second ->
-                val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
-                if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
+                loadSiblingQueue()
             }
-            val index = siblings.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-            val current = siblings.getOrNull(index) ?: item
+        }
+    }
+
+    /** 按交接队列顺序加载条目；缺失条目跳过，当前媒体不在队列或未成功加载时返回 null 以回退兄弟队列。 */
+    private suspend fun loadHandoffQueue(
+        pending: PlaybackQueueHandoff.PendingQueue,
+    ): HandoffQueue? {
+        val order = QueuePlaybackPolicy.buildPlayOrder(pending.mediaIds, shuffle = false)
+        val startId = QueuePlaybackPolicy.resolveInitialMediaId(
+            playOrder = order,
+            requestedMediaId = mediaId,
+            initialMediaId = pending.initialMediaId,
+        ) ?: return null
+        val loaded = mutableListOf<MediaItemEntity>()
+        for (id in order) {
+            val item = findItem(id) ?: continue
+            loaded += item
+        }
+        val startIndex = QueuePlaybackPolicy.initialIndexOf(loaded.map { it.id }, startId)
+        if (startIndex < 0) return null
+        return HandoffQueue(siblings = loaded, index = startIndex)
+    }
+
+    /** 回退加载：按 mediaId 取条目，并以同目录同类型兄弟条目自然序作为队列。 */
+    private suspend fun loadSiblingQueue() {
+        val item = findItem(mediaId)
+        if (item == null) {
             _uiState.value = PlayerUiState(
                 isLoading = false,
-                item = current,
-                siblings = siblings,
-                currentIndex = index,
-                startPositionMs = PlaybackResumePolicy.startPositionMs(
-                    current.positionMs,
-                    current.durationMs,
-                    resumeRewindMs,
-                ),
-                playRequestId = 0,
+                errorMessage = "媒体不存在，可能已从媒体库移除",
             )
+            return
         }
+        val rawSiblings = runCatching { repository.getSiblings(item) }.getOrDefault(emptyList())
+        val siblings = (if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
+            rawSiblings
+        } else {
+            rawSiblings + item
+        }).sortedWith { first, second ->
+            val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
+            if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
+        }
+        val index = siblings.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+        val current = siblings.getOrNull(index) ?: item
+        _uiState.value = PlayerUiState(
+            isLoading = false,
+            item = current,
+            siblings = siblings,
+            currentIndex = index,
+            startPositionMs = PlaybackResumePolicy.startPositionMs(
+                current.positionMs,
+                current.durationMs,
+                resumeRewindMs,
+            ),
+            playRequestId = 0,
+        )
+    }
+
+    private suspend fun findItem(id: Long): MediaItemEntity? = try {
+        repository.getItemById(id)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
+        null
     }
 
     /** 播放器上报当前位置；durationMs 未知（<= 0）时忽略本次上报。 */

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Sell/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」与「随机播放」）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -303,6 +306,86 @@ internal fun FilterChipsRow(
                 tags = tags,
                 selectedTagId = selectedTagId,
                 onTagFilterChange = onTagFilterChange,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PlayQueueMenu(
+    mediaCount: Int,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
+) {
+    if (mediaCount <= 0) return
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { menuExpanded = true },
+            modifier = Modifier
+                .size(48.dp)
+                .semantics {
+                    stateDescription = "当前可见 $mediaCount 个媒体，可全部播放或随机播放"
+                },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "播放全部或随机播放",
+                tint = appColors.accent,
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = appColors.surfaceElevated,
+        ) {
+            DropdownMenuItem(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { stateDescription = "按当前排序顺序播放全部 $mediaCount 个媒体" },
+                text = {
+                    Text(
+                        text = "播放全部",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        contentDescription = null,
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onPlayAll()
+                },
+            )
+            DropdownMenuItem(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { stateDescription = "打乱后播放全部 $mediaCount 个媒体" },
+                text = {
+                    Text(
+                        text = "随机播放",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = null,
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onShuffleAll()
+                },
             )
         }
     }

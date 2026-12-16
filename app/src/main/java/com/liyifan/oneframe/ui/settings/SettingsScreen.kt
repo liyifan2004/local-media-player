@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计与缩略图缓存）/关于与数据七个分组；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察、失效媒体清理状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据七个分组；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,6 +77,10 @@ fun SettingsRoute(
         snackbarHostState = snackbarHostState,
     )
     val libraryStatsState = rememberLibraryStatsState(mediaRepository = mediaRepository)
+    val missingMediaControls = rememberMissingMediaControls(
+        mediaRepository = mediaRepository,
+        snackbarHostState = snackbarHostState,
+    )
 
     SettingsScreen(
         settings = settings,
@@ -114,6 +119,7 @@ fun SettingsRoute(
         thumbnailCacheState = thumbnailCacheControls.state,
         onClearThumbnailCache = thumbnailCacheControls.onClear,
         libraryStatsState = libraryStatsState,
+        missingMediaControls = missingMediaControls,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -153,9 +159,11 @@ private fun SettingsScreen(
     thumbnailCacheState: ThumbnailCacheUiState,
     onClearThumbnailCache: () -> Unit,
     libraryStatsState: LibraryStatsUiState?,
+    missingMediaControls: MissingMediaControls?,
     snackbarHostState: SnackbarHostState,
 ) {
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         containerColor = appColors.background,
         topBar = {
             AppTopBar(title = "设置", onBack = onBack)
@@ -417,6 +425,16 @@ private fun SettingsScreen(
                     }
                 }
             }
+            missingMediaControls?.let { controls ->
+                item(key = "missing-media-card") {
+                    SettingsCard {
+                        MissingMediaSection(
+                            state = controls.state,
+                            onScan = controls.onScan,
+                        )
+                    }
+                }
+            }
             item(key = "cache-card") {
                 SettingsCard {
                     ThumbnailCacheSection(
@@ -460,6 +478,17 @@ private fun SettingsScreen(
                     )
                 }
             }
+        }
+        }
+        val pendingMissing = missingMediaControls?.state?.pendingMissing
+        if (missingMediaControls != null && pendingMissing != null) {
+            MissingMediaConfirmDialog(
+                missingCount = pendingMissing.missingIds.size,
+                unknownCount = pendingMissing.unknownCount,
+                removing = missingMediaControls.state.removing,
+                onConfirm = missingMediaControls.onConfirmRemove,
+                onDismiss = missingMediaControls.onDismissDialog,
+            )
         }
     }
 }
