@@ -1,0 +1,51 @@
+# 发布与应用内更新
+
+## 机制概览
+
+- **更新源**：公开 GitHub 仓库 `liyifan2004/local-media-player` 的 Releases。应用匿名读取 `https://api.github.com/repos/liyifan2004/local-media-player/releases/latest`，**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
+- **版本契约**：
+  - GitHub Release 的 `tag_name` 为 `v<versionName>`（如 `v0.2.1`），其中 `<versionName>` 必须与 APK 的 `versionName` 完全一致。
+  - Release 至少包含一个 `.apk` 资产（本仓库固定上传 `app-release.apk`）。
+  - `versionCode` 必须严格大于上一版本；应用下载后会校验 APK 的包名、`versionCode` 与 `versionName`，不合法则拒绝。
+- **检查时机**：
+  - 应用每次回到前台（带 60 秒节流）立即检查；
+  - WorkManager 周期任务每约 15 分钟检查一次（需联网；系统可能因省电策略延后）；
+  - 设置页「软件更新」卡可手动「检查更新」。
+- **下载策略**：
+  - 当前网络为不计费网络（Wi‑Fi 等 `NOT_METERED`）时立即静默下载到 `filesDir/updates/`；
+  - 移动网络下仅登记待下载，交给 WorkManager 的 `UNMETERED` 约束任务，在连接 Wi‑Fi 后自动下载；
+  - 下载完成后写入本地状态，应用内弹出「新版本已就绪」对话框，设置页同时显示「立即更新到 vX」。
+- **安装**：
+  - 点击「立即更新」通过 `FileProvider` + 系统安装器安装（`ACTION_VIEW` + `application/vnd.android.package-archive`）。
+  - 首次使用需在系统「允许来自此来源的应用」中允许本应用安装未知应用；应用会跳到对应设置页，返回后自动继续拉起安装器（一次性授权，后续免操作）。
+  - 系统安装器仍会显示一次系统级确认（Android 非设备所有者应用无法静默安装）。
+- **签名**：后续版本必须使用同一把 release 签名密钥，否则系统会拒绝覆盖安装。
+
+## 本地签名密钥（严禁提交）
+
+- `keystore/release.jks` 与 `keystore.properties` 已被 `.gitignore` 忽略。
+- 首次配置参考 `keystore.properties.example`：
+  ```
+  storeFile=keystore/release.jks
+  storePassword=...
+  keyAlias=local-media-player
+  keyPassword=...
+  ```
+- 请将这两个文件与密码另行安全备份；丢失后无法再向已安装用户推送可覆盖更新。
+- 没有 `keystore.properties` 时，`assembleRelease` 会回退使用 debug 签名（仅供本地/公开仓库构建验证）；正式发布必须存在 release 密钥配置。
+
+## 发布新版本
+
+1. 确保本机已登录 `gh`、模拟器已连接（可选跑仪器测试）、工作区干净且位于 `main`。
+2. 执行：
+   ```bash
+   scripts/release.sh 0.2.1 "本次更新说明"
+   ```
+   脚本会：自动递增 `versionCode`、写入 `versionName` → 运行 `assembleDebug`、`testDebugUnitTest`、`lintDebug`、`assembleRelease` → 用 `apksigner verify` 校验签名 → 提交 `chore(release): v0.2.1` → 推送 `main` 与 tag `v0.2.1` → 创建 GitHub Release 并上传 `app-release.apk`。
+3. 建议同时在模拟器/真机回归 `./gradlew connectedDebugAndroidTest`。
+4. 用户首次手动安装一次新签名规则的 Release APK（从 GitHub Releases 页面下载安装）；之后应用内即可自动检查、Wi‑Fi 下载并一键更新。
+
+## 首次安装说明
+
+- 在手机浏览器打开 `https://github.com/liyifan2004/local-media-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
+- 该版本为 `versionCode=2 / versionName=0.2.0` 起；以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

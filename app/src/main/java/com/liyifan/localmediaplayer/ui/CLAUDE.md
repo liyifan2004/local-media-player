@@ -6,6 +6,7 @@ members:
   MediaFormat.kt: 展示格式化工具 formatDuration、formatPlaybackTime、formatFileSize、formatPlaybackSpeed
   components/CLAUDE.md: 通用组件子包（统一顶栏、按钮、区块标题、面包屑、空态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）
   navigation/CLAUDE.md: 导航子包（五屏路由、转场与装配）
+  update/CLAUDE.md: 更新提示弹窗（UpdatePromptHost）、生命周期触发与设置页软件更新卡
   theme/CLAUDE.md: 主题子包（Tailwind 官方色板四主题、字体层级、圆角形状与主题切换入口）
   home/CLAUDE.md: 首页子包（继续观看 Hero、最近播放轨道、文件夹封面卡与更多菜单、设置/导入入口）
   settings/CLAUDE.md: 设置子包（主题、倍速作用域、双击步长与省电开关）

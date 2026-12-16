@@ -51,7 +51,16 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 - **设置页**：主题配色、倍速生效范围、双击步长、长按倍速说明、**视频播放时保持亮屏**开关、**息屏/切后台继续播放**开关
 - 统一字体层级（标题 SemiBold、时间与数值等宽数字）与 **4dp 网格全局间距 Token**（`Spacing` 基础阶梯 + `AppSpacing` 语义间距），通用组件库（统一顶栏、主/次按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长角标与进度条、手势层），三级文字对比度全部达 WCAG AA
 
-### 5. 进度记录与续播
+### 5. 应用内自动更新
+
+- 通过公开 GitHub Releases（`liyifan2004/local-media-player`）检查新版本，应用内不保存任何 token 或密钥
+- 前台恢复时立即检查（60 秒节流）；WorkManager 约每 15 分钟后台检查一次
+- 发现新版本后：Wi‑Fi/不计费网络立即静默下载到应用目录；移动网络下排队等待连接 Wi‑Fi 自动下载
+- 下载后校验包名、`versionCode`、`versionName`，通过后应用内弹出「新版本已就绪」对话框与设置页「立即更新」按钮
+- 一键更新通过 FileProvider + 系统安装器安装；首次需允许「安装未知应用」（自动跳转设置页，返回后自动继续安装）
+- 正式 APK 使用独立 release 密钥签名（`keystore/`、`keystore.properties` 均被 gitignore）；通过 `scripts/release.sh` 一键递增版本、构建、推送并发布 GitHub Release
+
+### 6. 进度记录与续播
 
 - 播放中每 1 秒落盘 + 切后台 + 离开页面时落盘；距片尾 3 秒视为已看完
 - 首页、最近播放、目录网格/列表均显示续播进度；强杀应用重进后进度仍在
@@ -74,6 +83,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 | 本地存储 | Room 2.6.1（文件夹/条目/进度）+ SharedPreferences（设置） | 媒体库 Flow 刷新；设置单文件轻量持久化 |
 | 后台播放 | 自定义前台 Service + 媒体通知 + `PARTIAL_WAKE_LOCK` | 息屏/后台继续播放，无需额外 MediaSession 依赖 |
 | 缩略图 | MediaMetadataRetriever + LruCache + cacheDir | 无第三方图片库，缓存可控 |
+| 自动更新 | GitHub Releases API + WorkManager 2.9.1 + FileProvider 系统安装器 | 公开仓库无 token 检查；Wi‑Fi 约束静默下载；无需自建更新服务器 |
 | 导航 | Navigation Compose 2.8.5 | 首页/设置/导入/目录/播放器五屏 + 转场 |
 | 构建 | AGP 8.7.3 + Gradle 8.11.1（Wrapper） | compileSdk/targetSdk 35，minSdk 26 |
 | 架构 | 单 Activity + AppContainer 手动 DI + MVVM + 纯 Kotlin domain 规则 | 业务规则全部可单元测试，TDD 驱动 |
@@ -85,11 +95,12 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 - [docs/design-system.md](docs/design-system.md) — 统一设计系统：设计原则、Tailwind 色板与对比度、字体与等宽数字、间距/圆角/触控尺寸、通用组件、各页面与播放器布局、弹层、手势与反馈、动效、检查清单
 - [docs/feature-ledger.md](docs/feature-ledger.md) — 功能账簿：逐项记录需求来源、实现状态、测试覆盖与待办
 - [docs/architecture.md](docs/architecture.md) — 分层、数据流、关键决策与演进方向
+- [docs/release.md](docs/release.md) — 应用内更新机制、签名密钥管理、版本契约与发布流程
 
 ## 验证状态
 
-- 单元测试 **58 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与双击区域、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含音量持久化）
-- Compose UI 仪器测试 **17 个全部通过**（`./gradlew connectedDebugAndroidTest` 与 `adb shell am instrument` 均通过）：
+- 单元测试 **65 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与双击区域、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含音量持久化、版本比较 7）
+- Compose UI 仪器测试 **20 个全部通过**（`./gradlew connectedDebugAndroidTest` 与 `adb shell am instrument` 均通过）：
   - `PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动
   - `PlayerSeekBarTest` 2：拖动时间气泡与松手消失、点击跳转
   - `PlayerSheetsTest` 3：倍速/音量/定时弹层
@@ -97,6 +108,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
   - `PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层
   - `SettingsScreenTest` 1：主题卡片切换、全局强调色与 SharedPreferences 持久化
   - `AppPlayerFlowTest` 1：端到端链路——内存 Room + 真实 ExoPlayer + 生产 `AppNavHost`，首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘
+  - `GitHubReleaseSourceTest` 3：GitHub Releases JSON 解析（APK 资产、缺少资产、缺少标签）
 - `./gradlew lintDebug` 通过（0 error）
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
@@ -117,7 +129,14 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:/opt/homebrew/s
 ./gradlew testDebugUnitTest    # 单元测试
 ./gradlew lintDebug            # 静态检查
 ./gradlew assembleDebugAndroidTest  # 编译仪器测试 APK
+./gradlew assembleRelease      # 编译签名 Release APK（需 keystore.properties）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+发布新版本：
+
+```bash
+scripts/release.sh 0.2.1 "本次更新说明"   # 递增 versionCode、测试、构建签名 APK、推送 tag 与 GitHub Release
 ```
 
 Compose UI 仪器测试（模拟器已连接时）：

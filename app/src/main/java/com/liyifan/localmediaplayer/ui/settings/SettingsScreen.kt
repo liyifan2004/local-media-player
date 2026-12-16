@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）与 ui.theme
+[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute 与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。四套 Tailwind 官方色板深色主题切换、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效。
+[POS]: ui/settings 的设置页面。四套 Tailwind 官方色板深色主题切换、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,8 +52,11 @@ import com.liyifan.localmediaplayer.domain.SpeedApplyScope
 import com.liyifan.localmediaplayer.ui.components.AppTopBar
 import com.liyifan.localmediaplayer.ui.components.ChoiceChip
 import com.liyifan.localmediaplayer.ui.components.SectionHeader
-import com.liyifan.localmediaplayer.ui.theme.AppSpacing
 import com.liyifan.localmediaplayer.ui.theme.Spacing
+import com.liyifan.localmediaplayer.ui.update.LocalUpdateManager
+import com.liyifan.localmediaplayer.ui.update.UpdateSettingsCard
+import com.liyifan.localmediaplayer.update.UpdateManager
+import com.liyifan.localmediaplayer.ui.theme.AppSpacing
 import com.liyifan.localmediaplayer.ui.theme.appColors
 import com.liyifan.localmediaplayer.ui.theme.toPalette
 
@@ -69,6 +72,7 @@ fun SettingsRoute(onBack: () -> Unit) {
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
+        updateManager = LocalUpdateManager.current,
     )
 }
 
@@ -81,6 +85,7 @@ private fun SettingsScreen(
     onDoubleTapStepSelect: (Long) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onBackgroundPlaybackChange: (Boolean) -> Unit,
+    updateManager: UpdateManager?,
 ) {
     Scaffold(
         containerColor = appColors.background,
@@ -184,6 +189,17 @@ private fun SettingsScreen(
                         checked = settings.backgroundPlayback,
                         onCheckedChange = onBackgroundPlaybackChange,
                     )
+                }
+            }
+            if (updateManager != null) {
+                item(key = "update-header") {
+                    SectionHeader(
+                        title = "软件更新",
+                        modifier = Modifier.padding(top = Spacing.s12),
+                    )
+                }
+                item(key = "update-card") {
+                    UpdateSettingsCard(updateManager)
                 }
             }
         }

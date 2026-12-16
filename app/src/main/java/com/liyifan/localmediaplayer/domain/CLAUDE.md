@@ -2,6 +2,7 @@ module: domain/
 level: L2
 parent: ../CLAUDE.md
 members:
+  AppVersion.kt: 版本标签规范化（去 v/V 前缀）与语义版本数值比较（isNewer），供 update 包识别 GitHub Release 新版本
   MediaType.kt: 媒体类型枚举 VIDEO / AUDIO，由 Room 的 MediaTypeConverter 存为字符串
   MediaCandidate.kt: MediaStore 扫描结果纯值对象 MediaCandidate 与导入汇总 ImportSummary
   NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用

@@ -173,6 +173,8 @@
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段，不再使用对勾图标造成文字偏移。
 - 长按倍速为 `surfaceElevated` 信息行（快进图标 + 标题 + 说明）。
 - 开关卡片：整行 `toggleable(role = Role.Switch)`，Switch 自身不单独接收点击；行间细分隔线。
+- 软件更新分组：`UpdateSettingsCard` 显示当前版本、检查/下载/等待 Wi‑Fi/就绪/错误状态；非就绪时提供「检查更新」次按钮，就绪时提供「立即更新到 vX」主按钮。
+- 更新就绪弹窗：`UpdatePromptHost` 使用 `AlertDialog`（`surfaceElevated`、28dp 圆角），标题「新版本 vX 已就绪」，主操作「立即更新」、次操作「稍后」；首次缺少安装权限时文案说明将先前往系统设置授权。
 - 不出现面向开发者的文案或文档路径。
 
 ### 7.5 播放器（视频）

@@ -12,17 +12,19 @@ data (MediaRepository → ImportedFolderDao / MediaItemDao → Room)
      (AppSettingsRepository → SharedPreferences)
         │
 playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
+update (GitHubReleaseSource → ReleaseInfo；UpdateDownloader → filesDir/updates APK；UpdateManager → StateFlow/安装引导；UpdateWorkers → WorkManager)
         │
         ▼
 domain（纯 Kotlin，无 Android 依赖）
   MediaType、MediaCandidate、NaturalOrder、PlaybackResumePolicy、MediaFolderTree、RelativeFolderTree、
   ContinueWatchingPolicy、PlayerControlMath（含 DoubleTapAction）、PlaybackSpeedPolicy、VolumeGainPolicy、
-  SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、AppSettings 与 SettingsCodec
+  SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、AppSettings 与 SettingsCodec、AppVersion
 ```
 
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
+- **update**：匿名检查公开 GitHub Releases（不内置密钥）、Wi‑Fi 静默下载与 APK 校验、`UpdateManager` 单例状态流、FileProvider 系统安装器引导与 WorkManager 周期/约束任务。
 - **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
 - **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
 - **端到端测试缝**：`androidTest/.../flow/AppPlayerFlowTest` 用内存 Room 库与真实 `PlaybackEngine` 构造 `AppDependencies`，直接挂载生产 `AppNavHost` 验证首页→目录→播放器→返回全链路，不读写本机媒体库与设置。
@@ -81,6 +83,14 @@ domain（纯 Kotlin，无 Android 依赖）
 7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 的 `configChanges` 保证旋转不重建 Activity，状态保留。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
 8. **系统栏与亮度**：视频控制层可见时叠加 30% 黑色遮罩提升控件可读性；视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
 
+### 应用内自动更新
+
+1. `UpdateScheduler` 在 `LocalMediaPlayerApplication.onCreate` 注册每约 15 分钟一次的 `UpdateCheckWorker`（联网约束）；`MainActivity` 的 `UpdateLifecycleEffect` 在每次前台恢复时触发 `UpdateManager.onHostResumed()`（60 秒节流检查，并处理安装权限返回后的自动续装）。
+2. `UpdateManager` 在 IO 协程调用 `GitHubReleaseSource.fetchLatest()` 读取公开仓库 `releases/latest`，用 `AppVersion.isNewer` 比较标签版本与 `BuildConfig.VERSION_NAME`。
+3. 发现新版本：不计费网络（Wi‑Fi）下立即用 `UpdateDownloader` 下载到 `filesDir/updates/`；移动网络下通过 `UpdateScheduler.enqueueDownload` 提交 `UNMETERED` 约束的 `UpdateDownloadWorker` 等待 Wi‑Fi。下载后校验 APK 包名、`versionCode` 高于当前版本、`versionName` 与发布标签一致。
+4. 就绪后写入 SharedPreferences `app_update` 并更新 `StateFlow`；`UpdatePromptHost` 弹出「新版本已就绪」对话框，设置页 `UpdateSettingsCard` 同步显示状态与「立即更新」。
+5. 点击更新由 `UpdateManager.startInstall()` 通过 FileProvider 生成 `content://` APK URI 并拉起系统安装器；首次需在系统设置允许本应用安装未知应用，返回页面后自动继续拉起安装器。
+
 ## 关键决策
 
 | 决策 | 原因 | 代价 / 后续 |
@@ -90,6 +100,8 @@ domain（纯 Kotlin，无 Android 依赖）
 | SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
 | 四套深色主题 + CompositionLocal Token | 满足长时使用（OLED/低蓝/低饱和）且不改动组件 API；全部界面统一换肤 | 未提供浅色主题；后续可加跟随系统 |
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
+| 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；GitHub API 匿名限流 60 次/小时/ IP（前台节流 60 秒、后台 15 分钟足够） |
+| 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复 | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 
