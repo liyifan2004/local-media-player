@@ -42,4 +42,6 @@
     <string name="favorites_play_all_state_description">按当前排序顺序播放全部 %1$d 个收藏</string>
     <string name="favorites_shuffle_all">随机播放</string>
     <string name="favorites_shuffle_all_state_description">打乱后播放全部 %1$d 个收藏</string>
+    <string name="favorites_message_removed">已取消收藏</string>
+    <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
 </resources>

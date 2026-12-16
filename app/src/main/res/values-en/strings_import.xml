@@ -14,6 +14,9 @@
     <string name="import_rescan">Rescan</string>
     <string name="import_scanning">Scanning local media…</string>
     <string name="import_scan_failed_title">Scan Failed</string>
+    <string name="import_error_scan_failed_format">Failed to scan media files: %1$s</string>
+    <string name="import_error_import_failed_format">Import failed: %1$s</string>
+    <string name="import_error_unknown">Unknown error</string>
     <string name="import_retry">Retry</string>
     <string name="import_no_media_title">No Media Found</string>
     <string name="import_no_media_description">Put video or audio files in folders such as Movies, Music, or Download on your phone, then rescan.</string>
@@ -48,4 +51,12 @@
     <string name="import_search_no_results_description">Try another keyword, or clear the search to see all folders.</string>
     <string name="import_search_results_title">Search Results</string>
     <string name="import_search_results_meta_format">%1$d folders found</string>
+    <string name="import_result_no_media">No media files to import</string>
+    <string name="import_result_folders_imported_and_reused">Imported %1$d new folders, reused %2$d existing folders</string>
+    <string name="import_result_folders_imported">Imported %1$d folders</string>
+    <string name="import_result_folders_reused">Selected folders are already in your media library</string>
+    <string name="import_result_separator">.\u0020</string>
+    <string name="import_result_file_imported_and_skipped">Added %1$d media files, skipped %2$d existing ones</string>
+    <string name="import_result_file_imported">Added %1$d media files</string>
+    <string name="import_result_file_skipped">%1$d media files are already in your media library</string>
 </resources>

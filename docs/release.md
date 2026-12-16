@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.15 已发布：首页/历史/收藏/搜索/导入 ViewModel 结果与错误消息资源化（HomeMessage/History Localized 消息/FavoritesMessage/SearchError/ImportError 与导入结果 Snackbar 资源模板，共 16+18 新 key，旧纯函数常量保留兼容）；releases/latest 重定向指向 v0.5.15。
 - v0.5.14 已发布：音轨/字幕轨道标签与外挂字幕标签按当前语言资源本地化（30 个 player_* 新 key，持久化兼容旧中文前缀）；标签管理页/目录标题与标签弹窗校验错误及文件夹重命名错误改用错误枚举映射资源（strings_tags 42 key、strings_folder 25 key 新增）；releases/latest 重定向指向 v0.5.14。
 - v0.5.13 已发布：播放历史日期标题结构化本地化（HistoryDateLabel/dateLabel 与 history_date_* 中英资源、英文格式 12/15 与 12/31/2025）；播放器分享时间点/媒体文件正文主题与声道标签本地化（PlayerShareText 与 player_* 9 个新 key）；新增 HistoryDateLabelTest；releases/latest 重定向指向 v0.5.13。
 - v0.5.12 已发布：新增 StringResourceParityTest 资源一致性门禁（中英 key/占位符/重复/非空/XML 7 用例）；收口播放历史根目录标签、PlayerViewModel 加载失败错误类别与资源映射、公开 FolderListMetaPolicy.nameMeta 消除重复实现；releases/latest 重定向指向 v0.5.12。
@@ -121,4 +122,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=70 / versionName=0.5.14`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=71 / versionName=0.5.15`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

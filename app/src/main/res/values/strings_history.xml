@@ -40,4 +40,14 @@
     <string name="history_date_header_count">%1$d 条</string>
     <string name="history_date_header_pane_title">%1$s，%2$d 条</string>
     <string name="history_location_root">根目录</string>
+    <string name="history_undo">撤销</string>
+    <string name="history_message_mark_watched">已标记为已看完</string>
+    <string name="history_message_reset_progress">已重置观看进度</string>
+    <string name="history_message_action_failed">操作失败，请重试</string>
+    <string name="history_message_duration_unknown">无法标记：时长未知</string>
+    <string name="history_message_favorite_failed">收藏更新失败，请重试</string>
+    <string name="history_message_remove_failed">移除记录失败，请重试</string>
+    <string name="history_message_restore_failed">恢复失败，请重试</string>
+    <string name="history_message_restored">已恢复播放记录</string>
+    <string name="history_message_removed_format">已移除「%1$s」</string>
 </resources>

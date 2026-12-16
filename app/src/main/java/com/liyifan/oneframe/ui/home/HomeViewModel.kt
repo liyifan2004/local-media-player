@@ -1,18 +1,21 @@
 /*
-[INPUT]: 依赖 android.content.ContentResolver、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、RescanUiState（scanningFolderId 与结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameErrorMessage
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与结果文案；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误文案复用 RescanUiState.message 供 Snackbar 展示。
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy、FolderAliasError、ImportSummary
+[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、HomeMessage.resolveText 与兼容纯文本映射 folderRenameErrorMessage
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与资源化结果消息；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误以 HomeMessage 复用 RescanUiState.message 供 Snackbar 展示，页面按当前语言解析文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
 import android.content.ContentResolver
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.FolderRenameResult
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -20,10 +23,12 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
+import com.liyifan.oneframe.domain.FolderAliasError
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.FolderRescanPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomePlayedKey
+import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.RelativeFolderTree
@@ -64,10 +69,24 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
-/** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；message 为待展示一次的结果文案。 */
+/** 首页一次性提示与重命名错误消息；resId 与 args 交由页面按当前语言解析文案。 */
+data class HomeMessage(
+    @StringRes val resId: Int,
+    val args: List<Any> = emptyList(),
+)
+
+/** 按当前 Context 语言解析 HomeMessage 文案。 */
+internal fun HomeMessage.resolveText(context: Context): String =
+    if (args.isEmpty()) {
+        context.getString(resId)
+    } else {
+        context.getString(resId, *args.toTypedArray())
+    }
+
+/** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；message 为待展示一次的结果消息。 */
 data class RescanUiState(
     val scanningFolderId: Long? = null,
-    val message: String? = null,
+    val message: HomeMessage? = null,
 )
 
 class HomeViewModel(
@@ -101,24 +120,27 @@ class HomeViewModel(
 
     /**
      * 重命名导入文件夹在媒体库中的显示名称；成功后文件夹 Flow 自动刷新。
-     * 同一时间只允许一个重命名任务；结果文案写入 RescanUiState.message 供首页 Snackbar 展示。
-     * 回调参数为 null 表示成功，非空为可读错误文案；异常转换为失败文案不抛出。
+     * 同一时间只允许一个重命名任务；结果消息写入 RescanUiState.message 供首页 Snackbar 展示。
+     * 回调参数为 null 表示成功，非空为资源化错误消息；异常转换为失败消息不抛出。
      */
-    fun renameFolder(folderId: Long, newName: String, onResult: (String?) -> Unit = {}) {
+    fun renameFolder(folderId: Long, newName: String, onResult: (HomeMessage?) -> Unit = {}) {
         if (_renamingFolderId.value != null) return
         _renamingFolderId.value = folderId
         viewModelScope.launch {
             val normalized = FolderAliasPolicy.normalizeAlias(newName)
             val error = try {
-                folderRenameErrorMessage(repository.renameFolder(folderId, newName))
+                folderRenameResultMessage(repository.renameFolder(folderId, newName))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                FolderAliasPolicy.MESSAGE_RENAME_FAILED
+                HomeMessage(R.string.home_rename_failed)
             } finally {
                 _renamingFolderId.value = null
             }
-            val message = error ?: FolderAliasPolicy.renameSuccessMessage(normalized)
+            val message = error ?: HomeMessage(
+                R.string.home_rename_success_format,
+                listOf(normalized),
+            )
             _rescanState.update { it.copy(message = message) }
             onResult(error)
         }
@@ -135,18 +157,18 @@ class HomeViewModel(
         if (_rescanState.value.scanningFolderId != null) return
         val resolver = contentResolver
         if (resolver == null) {
-            _rescanState.update { it.copy(message = FolderRescanPolicy.MESSAGE_FAILED) }
+            _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_failed)) }
             return
         }
         _rescanState.update { it.copy(scanningFolderId = folderId, message = null) }
         viewModelScope.launch {
-            var message = FolderRescanPolicy.MESSAGE_FAILED
+            var message = HomeMessage(R.string.home_rescan_failed)
             try {
                 message = performRescan(folderId, resolver)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                message = FolderRescanPolicy.MESSAGE_FAILED
+                message = HomeMessage(R.string.home_rescan_failed)
             } finally {
                 _rescanState.update { it.copy(scanningFolderId = null) }
             }
@@ -154,25 +176,25 @@ class HomeViewModel(
         }
     }
 
-    /** 消费已展示的重新扫描结果文案。 */
+    /** 消费已展示的重新扫描结果消息。 */
     fun consumeRescanMessage() {
         _rescanState.update { it.copy(message = null) }
     }
 
-    private suspend fun performRescan(folderId: Long, resolver: ContentResolver): String {
+    private suspend fun performRescan(folderId: Long, resolver: ContentResolver): HomeMessage {
         val folder = repository.getFolderById(folderId)
-            ?: return FolderRescanPolicy.MESSAGE_FOLDER_MISSING
+            ?: return HomeMessage(R.string.home_rescan_folder_missing)
         val candidates = MediaStoreScanner.scan(resolver)
         if (repository.getFolderById(folderId) == null) {
-            return FolderRescanPolicy.MESSAGE_FOLDER_MISSING
+            return HomeMessage(R.string.home_rescan_folder_missing)
         }
         val plan = FolderRescanPolicy.buildPlan(
             importedSourcePath = folder.sourcePath,
             importedName = folder.name,
             candidates = candidates,
-        ) ?: return FolderRescanPolicy.MESSAGE_NO_MEDIA
+        ) ?: return HomeMessage(R.string.home_rescan_no_media)
         val summary = repository.importFolders(listOf(plan))
-        return FolderRescanPolicy.resultMessage(summary)
+        return rescanResultMessage(summary)
     }
 
     private fun buildReadyState(
@@ -233,7 +255,37 @@ class HomeViewModel(
     }
 }
 
-/** 将文件夹重命名结果映射为可读错误文案；成功返回 null。 */
+/** 将文件夹重命名结果映射为资源消息；成功返回 null。 */
+internal fun folderRenameResultMessage(result: FolderRenameResult): HomeMessage? = when (result) {
+    FolderRenameResult.Success -> null
+    is FolderRenameResult.Invalid -> HomeMessage(
+        resId = when (result.error) {
+            FolderAliasError.EMPTY -> R.string.folder_alias_error_empty
+            FolderAliasError.TOO_LONG -> R.string.folder_alias_error_too_long
+            FolderAliasError.INVALID_CHARACTER -> R.string.folder_alias_error_invalid
+        },
+        args = when (result.error) {
+            FolderAliasError.TOO_LONG -> listOf(FolderAliasPolicy.MAX_ALIAS_CODE_POINTS)
+            FolderAliasError.EMPTY,
+            FolderAliasError.INVALID_CHARACTER -> emptyList()
+        },
+    )
+    FolderRenameResult.NotFound -> HomeMessage(R.string.home_rename_folder_missing)
+    FolderRenameResult.Failure -> HomeMessage(R.string.home_rename_failed)
+}
+
+/** 根据导入汇总生成资源化重新扫描结果；没有新增文件时提示已是最新。 */
+internal fun rescanResultMessage(summary: ImportSummary): HomeMessage =
+    if (summary.filesImported > 0) {
+        HomeMessage(
+            R.string.home_rescan_result_format,
+            listOf(summary.filesImported),
+        )
+    } else {
+        HomeMessage(R.string.home_rescan_up_to_date)
+    }
+
+/** 旧纯文本映射，供既有纯逻辑测试与兼容保留；运行时展示改用 folderRenameResultMessage。 */
 internal fun folderRenameErrorMessage(result: FolderRenameResult): String? = when (result) {
     FolderRenameResult.Success -> null
     is FolderRenameResult.Invalid -> FolderAliasPolicy.aliasErrorMessage(result.error)

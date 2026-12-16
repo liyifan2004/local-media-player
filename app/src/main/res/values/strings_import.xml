@@ -14,6 +14,9 @@
     <string name="import_rescan">重新扫描</string>
     <string name="import_scanning">正在扫描本机媒体…</string>
     <string name="import_scan_failed_title">扫描失败</string>
+    <string name="import_error_scan_failed_format">扫描媒体文件失败：%1$s</string>
+    <string name="import_error_import_failed_format">导入失败：%1$s</string>
+    <string name="import_error_unknown">未知错误</string>
     <string name="import_retry">重试</string>
     <string name="import_no_media_title">没有找到音视频文件</string>
     <string name="import_no_media_description">把视频或音频放到手机的 Movies、Music、Download 等文件夹后，重新扫描。</string>
@@ -48,4 +51,12 @@
     <string name="import_search_no_results_description">换个关键词试试，或清除搜索查看全部文件夹。</string>
     <string name="import_search_results_title">搜索结果</string>
     <string name="import_search_results_meta_format">找到 %1$d 个文件夹</string>
+    <string name="import_result_no_media">没有可导入的媒体文件</string>
+    <string name="import_result_folders_imported_and_reused">已导入 %1$d 个新文件夹，补充 %2$d 个已有文件夹</string>
+    <string name="import_result_folders_imported">已导入 %1$d 个文件夹</string>
+    <string name="import_result_folders_reused">所选文件夹已在媒体库中</string>
+    <string name="import_result_separator">，</string>
+    <string name="import_result_file_imported_and_skipped">新增 %1$d 个媒体文件，跳过 %2$d 个已存在的</string>
+    <string name="import_result_file_imported">新增 %1$d 个媒体文件</string>
+    <string name="import_result_file_skipped">%1$d 个媒体文件都已在媒体库中</string>
 </resources>

@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
+[INPUT]: 依赖 android.content.Context、android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext 与 R.string 的 import_result_* 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
 [OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史与收藏入口、导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史与收藏入口、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.navigation
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -27,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.liyifan.oneframe.AppDependencies
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.favorites.FavoritesRoute
@@ -96,7 +98,8 @@ fun AppNavHost(
     onShortcutHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
-    val application = LocalContext.current.applicationContext as Application
+    val context = LocalContext.current
+    val application = context.applicationContext as Application
 
     NavHost(
         navController = navController,
@@ -221,7 +224,7 @@ fun AppNavHost(
                 onImported = { summary ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(
                         Routes.KEY_IMPORT_RESULT,
-                        formatImportResult(summary),
+                        formatImportResult(context, summary),
                     )
                     navController.popBackStack()
                 },
@@ -288,20 +291,35 @@ fun AppNavHost(
     }
 }
 
-private fun formatImportResult(summary: ImportSummary): String {
+private fun formatImportResult(context: Context, summary: ImportSummary): String {
     val folderPart = when {
-        summary.foldersImported > 0 && summary.foldersReused > 0 ->
-            "已导入 ${summary.foldersImported} 个新文件夹，补充 ${summary.foldersReused} 个已有文件夹"
-        summary.foldersImported > 0 -> "已导入 ${summary.foldersImported} 个文件夹"
-        summary.foldersReused > 0 -> "所选文件夹已在媒体库中"
-        else -> return "没有可导入的媒体文件"
+        summary.foldersImported > 0 && summary.foldersReused > 0 -> context.getString(
+            R.string.import_result_folders_imported_and_reused,
+            summary.foldersImported,
+            summary.foldersReused,
+        )
+        summary.foldersImported > 0 -> context.getString(
+            R.string.import_result_folders_imported,
+            summary.foldersImported,
+        )
+        summary.foldersReused > 0 -> context.getString(R.string.import_result_folders_reused)
+        else -> return context.getString(R.string.import_result_no_media)
     }
     val filePart = when {
-        summary.filesImported > 0 && summary.filesSkipped > 0 ->
-            "，新增 ${summary.filesImported} 个媒体文件，跳过 ${summary.filesSkipped} 个已存在的"
-        summary.filesImported > 0 -> "，新增 ${summary.filesImported} 个媒体文件"
-        summary.filesSkipped > 0 -> "，${summary.filesSkipped} 个媒体文件都已在媒体库中"
-        else -> ""
+        summary.filesImported > 0 && summary.filesSkipped > 0 -> context.getString(
+            R.string.import_result_file_imported_and_skipped,
+            summary.filesImported,
+            summary.filesSkipped,
+        )
+        summary.filesImported > 0 -> context.getString(
+            R.string.import_result_file_imported,
+            summary.filesImported,
+        )
+        summary.filesSkipped > 0 -> context.getString(
+            R.string.import_result_file_skipped,
+            summary.filesSkipped,
+        )
+        else -> return folderPart
     }
-    return folderPart + filePart
+    return folderPart + context.getString(R.string.import_result_separator) + filePart
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库失败提示消息）与 consumeMessage。
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / RemoveFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup
+[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与 FavoritesMessage 消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库成功/失败写入 FavoritesMessage，由页面按当前语言渲染）与 consumeMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,13 @@ data class FavoriteGroup(
     val entries: List<FavoriteEntry>,
 )
 
+/** 收藏页一次性操作消息；由 FavoritesRoute 按当前语言映射为 Snackbar 文案。 */
+sealed interface FavoritesMessage {
+    data object Removed : FavoritesMessage
+
+    data object RemoveFailed : FavoritesMessage
+}
+
 sealed interface FavoritesUiState {
     data object Loading : FavoritesUiState
     data class Ready(
@@ -55,7 +62,7 @@ sealed interface FavoritesUiState {
         val tags: List<TagSummary> = emptyList(),
         val sortField: MediaSortField = MediaSortField.NAME,
         val sortDirection: SortDirection = SortDirection.ASC,
-        val message: String? = null,
+        val message: FavoritesMessage? = null,
     ) : FavoritesUiState {
         /** 当前是否启用了标签筛选。 */
         val tagFilterActive: Boolean
@@ -84,7 +91,7 @@ class FavoritesViewModel(
     private val repository: MediaRepository,
 ) : ViewModel() {
     private val browseOptions = MutableStateFlow(FavoritesBrowseOptions())
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<FavoritesMessage?>(null)
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val source = combine(
         repository.observeFavorites(),
@@ -206,11 +213,11 @@ class FavoritesViewModel(
         viewModelScope.launch {
             try {
                 repository.setFavorite(item.id, false)
-                message.value = "已取消收藏"
+                message.value = FavoritesMessage.Removed
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                message.value = "取消收藏失败，请重试"
+                message.value = FavoritesMessage.RemoveFailed
             }
         }
     }
@@ -225,7 +232,7 @@ class FavoritesViewModel(
         options: FavoritesBrowseOptions,
         effectiveTagId: Long?,
         tagContext: FavoritesTagContext,
-        currentMessage: String?,
+        currentMessage: FavoritesMessage?,
     ): FavoritesUiState.Ready {
         val folderNames = folders.associate { it.id to it.name }
         val keys = favorites.map { item ->

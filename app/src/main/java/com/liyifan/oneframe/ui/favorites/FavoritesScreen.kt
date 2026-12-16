@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
-[OUTPUT]: 导出 FavoritesRoute 可组合函数（内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列；FavoritesScreen 全部可见文案取自字符串资源 res/values/strings_favorites.xml（values-en 提供英文翻译），组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
+[OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（内部含 FavoritesScreen）
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把 FavoritesMessage 按当前语言资源映射为 Snackbar 文案后消费；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列；FavoritesScreen 全部可见文案取自字符串资源 res/values/strings_favorites.xml（values-en 提供英文翻译），组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,8 +52,12 @@ fun FavoritesRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val message = (uiState as? FavoritesUiState.Ready)?.message
+    val messageText = when (message) {
+        null -> null
+        else -> favoritesMessageText(message)
+    }
     LaunchedEffect(message) {
-        val text = message ?: return@LaunchedEffect
+        val text = messageText ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         viewModel.consumeMessage()
     }
@@ -86,6 +90,12 @@ fun FavoritesRoute(
         onSortDirectionChange = viewModel::setSortDirection,
         onRemoveFavorite = viewModel::removeFavorite,
     )
+}
+
+@Composable
+internal fun favoritesMessageText(message: FavoritesMessage): String = when (message) {
+    FavoritesMessage.Removed -> stringResource(R.string.favorites_message_removed)
+    FavoritesMessage.RemoveFailed -> stringResource(R.string.favorites_message_remove_failed)
 }
 
 @Composable

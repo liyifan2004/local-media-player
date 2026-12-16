@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与提示。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
+[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed 供页面资源化提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,16 @@ data class SearchResultItem(
     val locationLabel: String,
 )
 
+/** 搜索失败原因；detail 保留异常原始信息，null 表示未知错误，由页面按当前语言渲染模板。 */
+sealed interface SearchError {
+    data class Failed(val detail: String?) : SearchError
+}
+
+/** 搜索页一次性操作消息；由搜索页按当前语言映射为 Snackbar 文案。 */
+sealed interface SearchMessage {
+    data object FavoriteUpdateFailed : SearchMessage
+}
+
 sealed interface SearchPhase {
     data object Idle : SearchPhase
     data object Loading : SearchPhase
@@ -48,7 +58,7 @@ sealed interface SearchPhase {
         val unfilteredCount: Int,
     ) : SearchPhase
 
-    data class Error(val message: String) : SearchPhase
+    data class Error(val error: SearchError) : SearchPhase
 }
 
 /** 最近搜索持久化边界：只存取规范化后的查询列表，不依赖 Android。 */
@@ -87,7 +97,7 @@ data class SearchUiState(
     val sortDirection: SortDirection = MediaSearchPolicy.DEFAULT_SORT_DIRECTION,
     val phase: SearchPhase = SearchPhase.Idle,
     val history: List<String> = emptyList(),
-    val message: String? = null,
+    val message: SearchMessage? = null,
 )
 
 class SearchViewModel(
@@ -202,7 +212,7 @@ class SearchViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 applyFavorite(current.id, !target)
-                _uiState.update { it.copy(message = "收藏更新失败，请重试") }
+                _uiState.update { it.copy(message = SearchMessage.FavoriteUpdateFailed) }
             }
         }
     }
@@ -333,7 +343,7 @@ class SearchViewModel(
             if (!isCurrentQuery(normalizedQuery)) return
             _uiState.update { state ->
                 state.copy(
-                    phase = SearchPhase.Error("搜索失败：${error.message ?: "未知错误"}"),
+                    phase = SearchPhase.Error(SearchError.Failed(detail = error.message)),
                 )
             }
         }

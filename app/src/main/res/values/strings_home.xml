@@ -51,4 +51,12 @@
     <string name="home_rename_helper">只修改媒体库中的显示名称，不会更改原文件夹位置或内容。</string>
     <string name="home_rename_saving">保存中…</string>
     <string name="home_rename_save">保存</string>
+    <string name="home_rename_success_format">已重命名为「%1$s」</string>
+    <string name="home_rename_folder_missing">该文件夹已不在媒体库中</string>
+    <string name="home_rename_failed">重命名失败，请重试</string>
+    <string name="home_rescan_result_format">扫描完成：新增 %1$d 个媒体文件</string>
+    <string name="home_rescan_up_to_date">已是最新，没有新增媒体文件</string>
+    <string name="home_rescan_no_media">文件夹下未找到媒体文件</string>
+    <string name="home_rescan_folder_missing">该文件夹已不在媒体库中</string>
+    <string name="home_rescan_failed">扫描失败，请重试</string>
 </resources>

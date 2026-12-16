@@ -51,4 +51,12 @@
     <string name="home_rename_helper">Only changes the display name in your media library. The original folder location and contents are not changed.</string>
     <string name="home_rename_saving">Saving…</string>
     <string name="home_rename_save">Save</string>
+    <string name="home_rename_success_format">Renamed to “%1$s”</string>
+    <string name="home_rename_folder_missing">This folder is no longer in the library</string>
+    <string name="home_rename_failed">Failed to rename. Try again.</string>
+    <string name="home_rescan_result_format">Scan complete: %1$d new media files</string>
+    <string name="home_rescan_up_to_date">Already up to date. No new media files.</string>
+    <string name="home_rescan_no_media">No media files found in this folder</string>
+    <string name="home_rescan_folder_missing">This folder is no longer in the library</string>
+    <string name="home_rescan_failed">Scan failed. Try again.</string>
 </resources>

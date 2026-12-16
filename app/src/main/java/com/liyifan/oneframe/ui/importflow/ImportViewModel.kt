@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive 与 selectedTotalSizeBytes 派生值与 importedSourcePaths 已导入路径集合）、ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）；首次扫描成功时经 ImportBrowseStateStore 恢复上次浏览目录与已选路径，目录切换、返回上级、勾选切换与导入成功后持久化最新状态。
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive 与 selectedTotalSizeBytes 派生值与 importedSourcePaths 已导入路径集合）、ImportError（ScanFailed / ImportFailed，detail 为 null 表示未知错误）与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）；扫描与导入失败时把异常原始 detail 写入 ImportUiState.errorMessage 的 ImportError 供页面按当前语言模板渲染；首次扫描成功时经 ImportBrowseStateStore 恢复上次浏览目录与已选路径，目录切换、返回上级、勾选切换与导入成功后持久化最新状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,13 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** 导入页错误模型；detail 保留异常原始信息，null 表示未知错误，由页面按当前语言渲染模板。 */
+sealed interface ImportError {
+    data class ScanFailed(val detail: String?) : ImportError
+
+    data class ImportFailed(val detail: String?) : ImportError
+}
+
 data class ImportUiState(
     val isLoading: Boolean = false,
     val root: ImportFolderTreeNode? = null,
@@ -35,7 +42,7 @@ data class ImportUiState(
     val selectedPaths: Set<String> = emptySet(),
     val importedSourcePaths: Set<String> = emptySet(),
     val isImporting: Boolean = false,
-    val errorMessage: String? = null,
+    val errorMessage: ImportError? = null,
 ) {
     val currentNode: ImportFolderTreeNode?
         get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
@@ -107,7 +114,7 @@ class ImportViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
-                        errorMessage = "扫描媒体文件失败：${error.message ?: "未知错误"}",
+                        errorMessage = ImportError.ScanFailed(detail = error.message),
                     )
                 }
             }
@@ -185,7 +192,7 @@ class ImportViewModel(
                     _uiState.update {
                         it.copy(
                             isImporting = false,
-                            errorMessage = "导入失败：${error.message ?: "未知错误"}",
+                            errorMessage = ImportError.ImportFailed(detail = error.message),
                         )
                     }
                 }

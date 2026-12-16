@@ -42,4 +42,6 @@
     <string name="favorites_play_all_state_description">Play all %1$d favorites in the current sort order</string>
     <string name="favorites_shuffle_all">Shuffle</string>
     <string name="favorites_shuffle_all_state_description">Shuffle and play all %1$d favorites</string>
+    <string name="favorites_message_removed">Removed from favorites</string>
+    <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
 </resources>

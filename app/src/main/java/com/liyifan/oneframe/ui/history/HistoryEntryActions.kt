@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 domain 的 MediaBrowsePolicy.isWatched、HistoryPolicy.stats、HistoryRecord、HistoryStats；依赖 data 的 PlaybackProgressResult
-[OUTPUT]: 导出 HistoryRowProgressKind、进度快捷操作文案常量、isHistoryFinished、canMarkWatched、canResetProgress、rowProgressKind、rowStateDescription、statsRecords、historyStats、markWatchedResultMessage、resetProgressResultMessage
-[POS]: ui/history 的纯规则层。已看完/观看中/已播放判定与统计全部委托 domain.HistoryPolicy（片尾 3 秒阈值、全长与自然播完归零一致）；HistoryViewModel 用 historyStats 与结果文案函数刷新统计与提示，HistoryScreen 用 rowProgressKind 与文案常量渲染标签、菜单禁用态与无障碍状态描述；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖 R.string 的 history_message_* 字符串资源、同包 HistoryMessage；依赖 domain 的 HistoryPolicy、HistoryRecord、HistoryStats；依赖 data 的 PlaybackProgressResult
+[OUTPUT]: 导出 HistoryRowProgressKind、进度快捷操作文案常量、isHistoryFinished、canMarkWatched、canResetProgress、rowProgressKind、rowStateDescription、statsRecords、historyStats、markWatchedResultMessage、resetProgressResultMessage、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage
+[POS]: ui/history 的纯规则层。已看完/观看中/已播放判定与统计全部委托 domain.HistoryPolicy（片尾 3 秒阈值、全长与自然播完归零一致）；HistoryViewModel 用 historyStats 与资源化结果消息函数刷新统计与提示，HistoryScreen 用 rowProgressKind 与资源渲染菜单禁用态与无障碍状态描述；纯文本文案常量与函数保留供既有单元测试兼容。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.PlaybackProgressResult
 import com.liyifan.oneframe.domain.HistoryProgressKind
 import com.liyifan.oneframe.domain.HistoryPolicy
@@ -69,4 +70,25 @@ internal fun resetProgressResultMessage(result: PlaybackProgressResult): String 
     PlaybackProgressResult.DurationUnknown,
     PlaybackProgressResult.NotFound,
     PlaybackProgressResult.Failure -> PROGRESS_ACTION_FAILED_MESSAGE
+}
+
+/** 标记已看完结果的资源化消息；HistoryViewModel 运行时使用并交由页面按当前语言解析。 */
+internal fun markWatchedResultLocalizedMessage(result: PlaybackProgressResult): HistoryMessage = when (result) {
+    PlaybackProgressResult.Success ->
+        HistoryMessage.LocalizedInfo(R.string.history_message_mark_watched)
+    PlaybackProgressResult.DurationUnknown ->
+        HistoryMessage.LocalizedInfo(R.string.history_message_duration_unknown)
+    PlaybackProgressResult.NotFound,
+    PlaybackProgressResult.Failure ->
+        HistoryMessage.LocalizedInfo(R.string.history_message_action_failed)
+}
+
+/** 重置进度结果的资源化消息；HistoryViewModel 运行时使用并交由页面按当前语言解析。 */
+internal fun resetProgressResultLocalizedMessage(result: PlaybackProgressResult): HistoryMessage = when (result) {
+    PlaybackProgressResult.Success ->
+        HistoryMessage.LocalizedInfo(R.string.history_message_reset_progress)
+    PlaybackProgressResult.DurationUnknown,
+    PlaybackProgressResult.NotFound,
+    PlaybackProgressResult.Failure ->
+        HistoryMessage.LocalizedInfo(R.string.history_message_action_failed)
 }

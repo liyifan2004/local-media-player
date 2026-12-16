@@ -40,4 +40,14 @@
     <string name="history_date_header_count">%1$d items</string>
     <string name="history_date_header_pane_title">%1$s, %2$d items</string>
     <string name="history_location_root">Root Folder</string>
+    <string name="history_undo">Undo</string>
+    <string name="history_message_mark_watched">Marked as finished</string>
+    <string name="history_message_reset_progress">Watch progress reset</string>
+    <string name="history_message_action_failed">Action failed. Try again.</string>
+    <string name="history_message_duration_unknown">Cannot mark: duration unknown</string>
+    <string name="history_message_favorite_failed">Failed to update favorite. Try again.</string>
+    <string name="history_message_remove_failed">Failed to remove record. Try again.</string>
+    <string name="history_message_restore_failed">Restore failed. Try again.</string>
+    <string name="history_message_restored">Playback record restored</string>
+    <string name="history_message_removed_format">Removed “%1$s”</string>
 </resources>

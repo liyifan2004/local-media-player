@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update）；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats）；依赖同包 HistoryMessage、HistoryUndoSlot、historyRemovalMessage、markWatchedResultMessage、resetProgressResultMessage、historyStats
-[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、clearHistory
-[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹与当前筛选，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filter 输出当前筛选列表、用 historyStats 汇总全部记录统计摘要；提供 setFilter、toggleFavorite（写库失败发 Info 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出 Undoable 消息（失败发「移除记录失败，请重试」）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发「已恢复播放记录」，失败保留快照并发「恢复失败，请重试」，并用单任务防重复提交。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats
+[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
+[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹与当前筛选，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filter 输出当前筛选列表、用 historyStats 汇总全部记录统计摘要；提供 setFilter、toggleFavorite（写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出资源化可撤销消息（失败发移除失败资源消息）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发已恢复资源消息，失败保留快照并发恢复失败资源消息，并用单任务防重复提交；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -107,7 +108,7 @@ class HistoryViewModel(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(HistoryMessage.Info("收藏更新失败，请重试"))
+                _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_favorite_failed))
             }
         }
     }
@@ -119,11 +120,11 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 val result = repository.markAsWatched(mediaId)
-                _messages.tryEmit(HistoryMessage.Info(markWatchedResultMessage(result)))
+                _messages.tryEmit(markWatchedResultLocalizedMessage(result))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(HistoryMessage.Info(PROGRESS_ACTION_FAILED_MESSAGE))
+                _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_action_failed))
             } finally {
                 inFlightProgressUpdates.remove(mediaId)
             }
@@ -137,11 +138,11 @@ class HistoryViewModel(
         viewModelScope.launch {
             try {
                 val result = repository.resetPlaybackProgress(mediaId)
-                _messages.tryEmit(HistoryMessage.Info(resetProgressResultMessage(result)))
+                _messages.tryEmit(resetProgressResultLocalizedMessage(result))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(HistoryMessage.Info(PROGRESS_ACTION_FAILED_MESSAGE))
+                _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_action_failed))
             } finally {
                 inFlightProgressUpdates.remove(mediaId)
             }
@@ -158,15 +159,15 @@ class HistoryViewModel(
             try {
                 val removed = repository.removeHistoryEntry(mediaId)
                 if (removed == null) {
-                    _messages.tryEmit(HistoryMessage.Info(REMOVE_FAILED_MESSAGE))
+                    _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
                     return@launch
                 }
                 _pendingUndo.value = _pendingUndo.value.record(removed)
-                _messages.tryEmit(HistoryMessage.Undoable(historyRemovalMessage(removed.title)))
+                _messages.tryEmit(historyRemovalUndoable(removed.title))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(HistoryMessage.Info(REMOVE_FAILED_MESSAGE))
+                _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_remove_failed))
             } finally {
                 inFlightRemovals.remove(mediaId)
             }
@@ -186,14 +187,14 @@ class HistoryViewModel(
                     _pendingUndo.update { slot ->
                         if (slot.pending == pending) slot.clear() else slot
                     }
-                    _messages.tryEmit(HistoryMessage.Info(RESTORED_MESSAGE))
+                    _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restored))
                 } else {
-                    _messages.tryEmit(HistoryMessage.Info(RESTORE_FAILED_MESSAGE))
+                    _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(HistoryMessage.Info(RESTORE_FAILED_MESSAGE))
+                _messages.tryEmit(HistoryMessage.LocalizedInfo(R.string.history_message_restore_failed))
             }
         }
     }
