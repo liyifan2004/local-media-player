@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.70 已发布：scripts/theme-audit.sh 新增 --compare 模式，使用 ImageMagick RMSE 将四屏×八主题 32 张巡检截图与 docs/design-assets 基线比较（默认阈值 0.03，可用 THEME_AUDIT_RMSE_THRESHOLD 覆盖，超阈值返回非零）；实测 32 张基线 RMSE=0 通过；releases/latest 重定向指向 v0.5.70。
 - v0.5.69 已发布：ThemeAuditScreenshotTest 新增音频播放器布局巡检截图（AudioPlayerLayout + TopBarOverlay + PlayerCenterControls/PlayerBottomControls），四屏×八主题共 32 张基线截图归档到 docs/design-assets/theme-screens/，核销 VIS-F29；releases/latest 重定向指向 v0.5.69。
 - v0.5.68 已发布：ThemeAuditScreenshotTest 新增首页巡检截图（HomeRoute + 内存 Room 示例文件夹），共生成 24 张八套主题设置/目录/首页截图；首页基线归档到 docs/design-assets/theme-screens/home/；releases/latest 重定向指向 v0.5.68。
 - v0.5.67 已发布：ThemeAuditScreenshotTest 新增目录网格页截图（FolderGridContent + 示例文件夹媒体卡），共生成 16 张八套主题设置页/目录页截图；目录页基线归档到 docs/design-assets/theme-screens/folder/；releases/latest 重定向指向 v0.5.67。
@@ -176,4 +177,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=125 / versionName=0.5.69`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=126 / versionName=0.5.70`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

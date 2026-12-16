@@ -761,7 +761,7 @@
 - **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ✅；v0.5.63；AccessibilityGateTest；优先级 P2；DS §1.3；PRORULE 图标一致）
 - **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ⬜；优先级 P3；DS §1.3；IMP craft-floor）
 - **VIS-F16** PR 模板加入设计评审检查清单（对比度、48dp、描边、等宽数字、字号缩放）（状态 ⬜；优先级 P2；DS §9.1 验收清单）
-- **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 ⬜；优先级 P2；IMP craft-floor server surfaces；ID 待办）
+- **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 🧪；v0.5.70；theme-audit.sh --compare 覆盖 8 主题四屏 RMSE 对比，1.3× 字体截图待补；优先级 P2；IMP craft-floor server surfaces；ID 待办）
 - **VIS-F18** 视觉设计资产归档：`.tmp/design-20261216` 提案/图标/导出迁入版本化目录（状态 ✅；v0.5.59；docs/design-assets/；优先级 P1；DS §8；当前位于被 gitignore 语义的 `.tmp/`）
 - **VIS-F19** DESIGN.md 治理定位：确认 `docs/design-system.md` 继续作为唯一源或收敛到根 `DESIGN.md`（状态 🔀；优先级 P3；PROP 04 段；IMP document.md）
 - **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ⬜；优先级 P2；x-article 1+7；PROP 04 段）
