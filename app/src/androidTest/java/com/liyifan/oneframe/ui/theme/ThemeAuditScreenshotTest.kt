@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、OneFrameTheme 与 domain.AppThemeId
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity）、domain（AppThemeId、MediaType）
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页与目录网格页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
 [POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.theme
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,9 +21,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
+import com.liyifan.oneframe.ui.folder.FolderGridContent
+import com.liyifan.oneframe.ui.folder.FolderUiState
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import java.io.File
@@ -69,4 +75,81 @@ class ThemeAuditScreenshotTest {
         val captured = outputDir.listFiles { file -> file.extension == "jpg" }.orEmpty().size
         assertTrue("应生成 8 张主题巡检截图，实际 $captured", captured >= AppThemeId.entries.size)
     }
+    @Test
+    fun capture_folder_grid_for_all_eight_themes() {
+        val thumbnailStore = ThumbnailStore(context)
+        val folder = ImportedFolderEntity(
+            id = 1L,
+            name = "示例文件夹",
+            sourcePath = "Movies/Sample",
+            importedAt = 1L,
+        )
+        val items = listOf(
+            sampleItem(1L, "晨间片段", MediaType.VIDEO, "晨间片段.mp4"),
+            sampleItem(2L, "夜间配乐", MediaType.AUDIO, "夜间配乐.mp3"),
+            sampleItem(3L, "胶片记录", MediaType.VIDEO, "胶片记录.mkv"),
+            sampleItem(4L, "旅行声音", MediaType.AUDIO, "旅行声音.flac"),
+        )
+        val uiState = FolderUiState(
+            isLoading = false,
+            folder = folder,
+            items = items,
+            allItems = items,
+            totalMediaCount = items.size,
+            mediaInDirectoryCount = items.size,
+        )
+        val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                OneFrameTheme(themeId = currentTheme.value) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(appColors.background),
+                    ) {
+                        FolderGridContent(
+                            uiState = uiState,
+                            onOpenDirectory = {},
+                            onItemClick = {},
+                            onToggleFavorite = {},
+                            onToggleSelection = {},
+                            onClearFilters = {},
+                            onClearSearch = {},
+                            initialScroll = null,
+                            onSaveScroll = { _, _ -> },
+                        )
+                    }
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        AppThemeId.entries.forEach { themeId ->
+            composeRule.runOnUiThread { currentTheme.value = themeId }
+            composeRule.waitForIdle()
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(outputDir, "folder_${themeId.storageKey}.jpg")
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            }
+            assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+        }
+    }
+
+    private fun sampleItem(id: Long, title: String, mediaType: MediaType, fileName: String) =
+        MediaItemEntity(
+            id = id,
+            folderId = 1L,
+            uri = "content://sample/$id",
+            title = title,
+            fileName = fileName,
+            mediaType = mediaType,
+            durationMs = 180_000L + id * 15_000L,
+            sizeBytes = 4_000_000L + id * 1_000_000L,
+            relativePath = fileName,
+            parentPath = "",
+            addedAt = 100L + id,
+            positionMs = if (id == 1L) 60_000L else 0L,
+            isFavorite = id == 2L || id == 4L,
+        )
+
 }
