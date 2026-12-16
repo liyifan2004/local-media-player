@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats、TagSummary、TagPolicy、TagNameError
 [OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；标签名称写入前经 TagPolicy 规范化与校验，重名检查与唯一索引双保险，摘要观察经 TagPolicy.sortSummaries 排序，全部媒体标签对观察未注入 TagDao 时返回空流；getTagIdsForMedia 空集合早返回不访问数据库，否则为每个媒体返回关联 tagId 集合；addTagToMedia/removeTagFromMedia 对媒体 id 去重并空集合早返回，关联插入使用 IGNORE；setTagsForMedia 先清空这些媒体的关联再批量插入新关联；合并标签先经 TagPolicy.validateMerge 校验同 id 与来源/目标存在性，再调用 TagDao.mergeTag 单事务复制关联去重并删除来源标签，并发消失返回 Failure；删除媒体与删除标签的关联由外键级联清理；批量移除按 id 去重后先查询完整实体再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回，结果携带实际删除对应的实体快照；恢复按快照原 id REPLACE 写回完整实体（保留文件夹、路径、进度与收藏字段），空列表早返回，缩略图缓存不恢复（按需重建），已清除的外挂字幕关联不恢复；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；removeHistoryEntry 按 id 查询条目，仅当 lastPlayedAt 为正时置空并返回带标题与原时间戳的快照，条目缺失或非历史条目返回 null，不改动 positionMs 与 isFavorite；restoreHistoryEntry 仅当快照时间戳为正时写回 lastPlayedAt，返回是否命中现存条目；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；标签名称写入前经 TagPolicy 规范化与校验，重名检查与唯一索引双保险，摘要观察经 TagPolicy.sortSummaries 排序，全部媒体标签对观察未注入 TagDao 时返回空流；getTagIdsForMedia 空集合早返回不访问数据库，否则为每个媒体返回关联 tagId 集合；addTagToMedia/removeTagFromMedia 对媒体 id 去重并空集合早返回，关联插入使用 IGNORE；setTagsForMedia 先清空这些媒体的关联再批量插入新关联；合并标签先经 TagPolicy.validateMerge 校验同 id 与来源/目标存在性，再调用 TagDao.mergeTag 单事务复制关联去重并删除来源标签，并发消失返回 Failure；删除媒体与删除标签的关联由外键级联清理；批量移除按 id 去重后先查询完整实体再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回，结果携带实际删除对应的实体快照；恢复按快照原 id REPLACE 写回完整实体（保留文件夹、路径、进度与收藏字段），空列表早返回，缩略图缓存不恢复（按需重建），已清除的外挂字幕关联不恢复；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；removeHistoryEntry 按 id 查询条目，仅当 lastPlayedAt 为正时置空并返回带标题与原时间戳的快照，条目缺失或非历史条目返回 null，不改动 positionMs 与 isFavorite；restoreHistoryEntry 仅当快照时间戳为正时写回 lastPlayedAt，返回是否命中现存条目；导出备份包含 positionMs 大于 0、已收藏或至少有一个合法标签的条目并按 uri 排序，标签名经 TagDao.getAllMediaTagNames 关联查询与 LibraryBackup.sanitizeTags 规范化，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，逐条写回进度、最近播放时间与收藏标记，并将匹配条目的标签名批量查找或新建标签（IGNORE 处理唯一名冲突并回查 id）、IGNORE 写入媒体关联（仅新增不删除），空集合早返回，标签阶段失败按块计入 MergeStats.tagFailures 不中断进度写回。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import com.liyifan.oneframe.domain.TagMergeError
 import com.liyifan.oneframe.domain.TagNameError
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -64,6 +65,12 @@ sealed interface TagMergeResult {
     data object TargetNotFound : TagMergeResult
     data object Failure : TagMergeResult
 }
+
+/** 导入标签阶段的统计：tagsAdded 为新增媒体-标签关联数，tagFailures 为未恢复的标签关联数。 */
+private data class BackupTagStats(
+    val tagsAdded: Int,
+    val tagFailures: Int,
+)
 
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
@@ -362,21 +369,36 @@ class MediaRepository(
         mediaItemDao.restoreAll(items)
     }
 
-    /** 导出有播放进度或收藏标记的条目，按 uri 排序；不包含文件名与路径。 */
-    suspend fun exportLibraryBackupEntries(): List<LibraryBackupEntry> =
-        mediaItemDao.getAll()
-            .asSequence()
-            .filter { entity -> entity.positionMs > 0L || entity.isFavorite }
+    /** 导出有播放进度、收藏标记或标签的条目，按 uri 排序；不包含文件名与路径。 */
+    suspend fun exportLibraryBackupEntries(): List<LibraryBackupEntry> {
+        val entities = mediaItemDao.getAll()
+        if (entities.isEmpty()) return emptyList()
+        val tagNamesByMediaId = loadTagNamesByMediaId()
+        return entities.asSequence()
             .map { entity ->
-                LibraryBackupEntry(
-                    uri = entity.uri,
-                    positionMs = entity.positionMs,
-                    lastPlayedAt = entity.lastPlayedAt,
-                    isFavorite = entity.isFavorite,
+                LibraryBackup.sanitizeEntry(
+                    LibraryBackupEntry(
+                        uri = entity.uri,
+                        positionMs = entity.positionMs,
+                        lastPlayedAt = entity.lastPlayedAt,
+                        isFavorite = entity.isFavorite,
+                        tags = LibraryBackup.sanitizeTags(tagNamesByMediaId[entity.id].orEmpty()),
+                    ),
                 )
             }
+            .filter(LibraryBackup::shouldExport)
             .sortedBy { entry -> entry.uri }
             .toList()
+    }
+
+    private suspend fun loadTagNamesByMediaId(): Map<Long, List<String>> {
+        val dao = tagDao ?: return emptyMap()
+        val result = HashMap<Long, MutableList<String>>()
+        for (row in dao.getAllMediaTagNames()) {
+            result.getOrPut(row.mediaId) { ArrayList() } += row.name
+        }
+        return result
+    }
 
     private companion object {
         /** 单条 SQL 的 IN 绑定参数上限留出余量（SQLite 默认 999）。 */
@@ -395,10 +417,15 @@ class MediaRepository(
         TagNameError.INVALID_CHARACTER -> TagWriteResult.InvalidCharacter
     }
 
-    /** 按 uri 匹配现有媒体库条目并写回进度、最近播放时间与收藏；未知 uri 跳过并计入 skipped。 */
+    /**
+     * 按 uri 匹配现有媒体库条目并写回进度、最近播放时间与收藏，同时恢复/合并标签：
+     * 仅新增备份中的标签关联，缺失标签经 TagPolicy 规范化后批量创建并复用同名标签，不删除现有标签。
+     * 未知 uri 跳过并计入 skipped；标签阶段按块容错，失败数计入 MergeStats.tagFailures。
+     */
     suspend fun importLibraryBackup(entries: List<LibraryBackupEntry>): MergeStats {
-        val existingUris = mediaItemDao.getAll().mapTo(HashSet()) { entity -> entity.uri }
-        val plan = LibraryBackup.mergeIntoExisting(entries, existingUris)
+        if (entries.isEmpty()) return MergeStats(updated = 0, skipped = 0)
+        val mediaIdByUri = mediaItemDao.getAll().associate { entity -> entity.uri to entity.id }
+        val plan = LibraryBackup.mergeIntoExisting(entries, mediaIdByUri.keys)
         for (entry in plan.entries) {
             mediaItemDao.applyBackupEntry(
                 uri = entry.uri,
@@ -407,6 +434,82 @@ class MediaRepository(
                 isFavorite = entry.isFavorite,
             )
         }
-        return plan.stats
+        val tagStats = restoreBackupTags(plan.entries, mediaIdByUri)
+        return plan.stats.copy(
+            tagsAdded = tagStats.tagsAdded,
+            tagFailures = tagStats.tagFailures,
+        )
+    }
+
+    private suspend fun restoreBackupTags(
+        entries: List<LibraryBackupEntry>,
+        mediaIdByUri: Map<String, Long>,
+    ): BackupTagStats {
+        val tagsByMediaId = LinkedHashMap<Long, Set<String>>()
+        for (entry in entries) {
+            if (entry.tags.isEmpty()) continue
+            val mediaId = mediaIdByUri[entry.uri] ?: continue
+            tagsByMediaId[mediaId] = tagsByMediaId[mediaId].orEmpty() + entry.tags
+        }
+        if (tagsByMediaId.isEmpty()) return BackupTagStats(tagsAdded = 0, tagFailures = 0)
+        val plannedAssociations = tagsByMediaId.values.sumOf { tags -> tags.size }
+        val dao = tagDao ?: return BackupTagStats(tagsAdded = 0, tagFailures = plannedAssociations)
+        val names = LinkedHashSet<String>().apply {
+            tagsByMediaId.values.forEach { tags -> addAll(tags) }
+        }.toList()
+        val tagIdByName = try {
+            resolveBackupTagIds(dao, names)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            return BackupTagStats(tagsAdded = 0, tagFailures = plannedAssociations)
+        }
+        val refs = ArrayList<MediaTagCrossRef>(plannedAssociations)
+        var failed = 0
+        for ((mediaId, tags) in tagsByMediaId) {
+            for (name in tags) {
+                val tagId = tagIdByName[name]
+                if (tagId == null) {
+                    failed++
+                } else {
+                    refs += MediaTagCrossRef(mediaId = mediaId, tagId = tagId)
+                }
+            }
+        }
+        var added = 0
+        for (chunk in refs.chunked(TAG_INSERT_CHUNK_SIZE)) {
+            try {
+                added += dao.insertCrossRefs(chunk).count { rowId -> rowId != -1L }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                failed += chunk.size
+            }
+        }
+        return BackupTagStats(tagsAdded = added, tagFailures = failed)
+    }
+
+    /** 批量按名查询标签，缺失名称经 IGNORE 批量新建后回查 id；单块异常不中断其余块。 */
+    private suspend fun resolveBackupTagIds(dao: TagDao, names: List<String>): Map<String, Long> {
+        val resolved = HashMap<String, Long>()
+        for (chunk in names.chunked(TAG_QUERY_CHUNK_SIZE)) {
+            for (tag in dao.getByNames(chunk)) resolved[tag.name] = tag.id
+        }
+        val missing = names.filter { name -> name !in resolved }
+        if (missing.isEmpty()) return resolved
+        val createdAt = System.currentTimeMillis()
+        for (chunk in missing.chunked(TAG_INSERT_CHUNK_SIZE)) {
+            try {
+                dao.insertTags(chunk.map { name -> TagEntity(name = name, createdAt = createdAt) })
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+            }
+            val unresolved = chunk.filter { name -> name !in resolved }
+            if (unresolved.isEmpty()) continue
+            try {
+                for (tag in dao.getByNames(unresolved)) resolved[tag.name] = tag.id
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+            }
+        }
+        return resolved
     }
 }

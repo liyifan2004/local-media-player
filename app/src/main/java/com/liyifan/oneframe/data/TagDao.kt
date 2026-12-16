@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room Dao、Insert、OnConflictStrategy、Query、Transaction 注解与协程 Flow；依赖 domain.TagSummary、domain.MediaTagPair 与 domain.TagMergeStats
-[OUTPUT]: 导出 TagDao 接口（标签摘要观察与快照查询、全部媒体标签对观察、按名/按 id 查询、创建标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联、事务合并标签 mergeTag）
-[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；全部关联对 Flow 供目录页响应式标签筛选；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联；mergeTag 在同一事务内校验来源与目标存在、统计来源媒体数、用 INSERT OR IGNORE 复制来源关联到目标后删除来源标签。
+[OUTPUT]: 导出 MediaTagName（媒体 id 与标签名行）、TagDao 接口（标签摘要观察与快照查询、全部媒体标签对观察、全部媒体标签名查询、按名/按 id 查询、批量按名查询、单条与批量 IGNORE 插入标签、重命名、删除、关联查询、关联 IGNORE 批量插入、按媒体集合与标签集合删除关联、事务合并标签 mergeTag）
+[POS]: data 层的标签与媒体标签关联访问边界。仅被 MediaRepository 使用；摘要查询 LEFT JOIN media_tags 统计每个标签的媒体数；全部关联对 Flow 供目录页响应式标签筛选；全部媒体标签名查询 JOIN tags 供媒体库备份导出；getByNames/insertTags 支撑备份导入的批量按名复用与新建（IGNORE 处理唯一名冲突）；关联插入采用 IGNORE 去重；删除标签与删除媒体由外键级联清理关联；mergeTag 在同一事务内校验来源与目标存在、统计来源媒体数、用 INSERT OR IGNORE 复制来源关联到目标后删除来源标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,12 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.TagMergeStats
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.flow.Flow
+
+/** 媒体与其已关联标签名的查询行，供媒体库备份导出组装 tags。 */
+data class MediaTagName(
+    val mediaId: Long,
+    val name: String,
+)
 
 private const val TAG_SUMMARY_QUERY =
     "SELECT tags.id AS id, tags.name AS name, COUNT(media_tags.mediaId) AS mediaCount " +
@@ -35,14 +41,29 @@ interface TagDao {
     @Query("SELECT mediaId, tagId FROM media_tags")
     fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>>
 
+    /** 查询全部媒体与已关联标签名的扁平行，供媒体库备份导出；无关联时返回空列表。 */
+    @Query(
+        "SELECT media_tags.mediaId AS mediaId, tags.name AS name " +
+            "FROM media_tags INNER JOIN tags ON tags.id = media_tags.tagId",
+    )
+    suspend fun getAllMediaTagNames(): List<MediaTagName>
+
     @Query("SELECT * FROM tags WHERE name = :name LIMIT 1")
     suspend fun getByName(name: String): TagEntity?
+
+    /** 批量按名称查询标签；调用方保证 names 非空。 */
+    @Query("SELECT * FROM tags WHERE name IN (:names)")
+    suspend fun getByNames(names: List<String>): List<TagEntity>
 
     @Query("SELECT * FROM tags WHERE id = :tagId LIMIT 1")
     suspend fun getById(tagId: Long): TagEntity?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTag(tag: TagEntity): Long
+
+    /** 批量 IGNORE 插入标签，名称唯一冲突的项返回 -1；调用方保证 tags 非空。 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertTags(tags: List<TagEntity>): List<Long>
 
     @Query("UPDATE tags SET name = :newName WHERE id = :tagId")
     suspend fun updateName(tagId: Long, newName: String)

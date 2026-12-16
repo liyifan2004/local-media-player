@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup 与 domain.LibraryBackup；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
 [OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）与 rememberSettingsBackupControls 可组合函数
-[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库备份导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -131,7 +131,7 @@ internal fun rememberSettingsBackupControls(
                 }
                 reportLibraryBackupResult(
                     result.fold(
-                        onSuccess = { count -> "已导出 $count 条播放进度与收藏" },
+                        onSuccess = { count -> "已导出 $count 条媒体记录（进度、收藏与标签）" },
                         onFailure = { error -> "导出失败：${error.message ?: "无法写入所选文件"}" },
                     ),
                 )
@@ -160,8 +160,16 @@ internal fun rememberSettingsBackupControls(
                                 }
                                 imported.fold(
                                     onSuccess = { stats ->
+                                        val tagSummary = buildString {
+                                            if (stats.tagsAdded > 0) {
+                                                append("，恢复 ${stats.tagsAdded} 个标签关联")
+                                            }
+                                            if (stats.tagFailures > 0) {
+                                                append("，${stats.tagFailures} 个标签恢复失败")
+                                            }
+                                        }
                                         reportLibraryBackupResult(
-                                            "已恢复 ${stats.updated} 条，跳过 ${stats.skipped} 条",
+                                            "已恢复 ${stats.updated} 条，跳过 ${stats.skipped} 条$tagSummary",
                                         )
                                     },
                                     onFailure = { error ->

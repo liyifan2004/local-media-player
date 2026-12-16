@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包 MediaType 与 Kotlin/Java 标准库 Locale
-[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码）
-[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale
+[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
+[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,26 @@ data class MatchRange(
 
 object MediaSearchPolicy {
     const val DEFAULT_HISTORY_LIMIT: Int = 10
+    val DEFAULT_SORT_FIELD: MediaSortField = MediaSortField.NAME
+    val DEFAULT_SORT_DIRECTION: SortDirection = SortDirection.ASC
+
+    /**
+     * 搜索结果排序：调用方先完成筛选，再对保留条目排序。
+     * 主键比较复用 MediaBrowsePolicy.compareMedia；主键相等时按文件名自然序升序与 id 升序兜底，不随方向反转。
+     */
+    fun <T> sortSearchResults(
+        items: List<T>,
+        field: MediaSortField = DEFAULT_SORT_FIELD,
+        direction: SortDirection = DEFAULT_SORT_DIRECTION,
+        toSortKey: (T) -> MediaSortKey,
+    ): List<T> = items.sortedWith { first, second ->
+        MediaBrowsePolicy.compareMedia(
+            first = toSortKey(first),
+            second = toSortKey(second),
+            field = field,
+            direction = direction,
+        )
+    }
 
     fun normalizeQuery(query: String): String = query.trim()
 

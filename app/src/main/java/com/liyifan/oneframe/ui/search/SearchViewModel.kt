@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、TagSummary、MediaTagPair、NaturalOrder
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId 与 tags）
-[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中叠加筛选并按标题自然序排序，隔离取消异常与过期查询回写；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与提示。
+[INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
+[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,8 +18,10 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTagPair
-import com.liyifan.oneframe.domain.NaturalOrder
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -81,6 +83,8 @@ data class SearchUiState(
     val favoritesOnly: Boolean = false,
     val selectedTagId: Long? = null,
     val tags: List<TagSummary> = emptyList(),
+    val sortField: MediaSortField = MediaSearchPolicy.DEFAULT_SORT_FIELD,
+    val sortDirection: SortDirection = MediaSearchPolicy.DEFAULT_SORT_DIRECTION,
     val phase: SearchPhase = SearchPhase.Idle,
     val history: List<String> = emptyList(),
     val message: String? = null,
@@ -210,19 +214,42 @@ class SearchViewModel(
     fun onFilterSelect(filter: MediaSearchFilter) {
         _uiState.update { state ->
             if (state.filter == filter) return@update state
-            val phase = state.phase
-            val nextPhase = if (phase is SearchPhase.Results) {
-                buildResultsPhase(
-                    results = rawResults,
-                    filter = filter,
-                    favoritesOnly = state.favoritesOnly,
-                    allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
-                )
-            } else {
-                phase
-            }
-            state.copy(filter = filter, phase = nextPhase)
+            state.copy(
+                filter = filter,
+                phase = rebuildPhaseIfResults(state, filter = filter),
+            )
         }
+    }
+
+    /** 切换排序字段并即时重排当前结果；不重新查库，不改写搜索历史。 */
+    fun setSortField(field: MediaSortField) {
+        if (_uiState.value.sortField == field) return
+        _uiState.update { state ->
+            state.copy(
+                sortField = field,
+                phase = rebuildPhaseIfResults(state, sortField = field),
+            )
+        }
+    }
+
+    /** 切换升序/降序并即时重排当前结果；不重新查库，不改写搜索历史。 */
+    fun setSortDirection(direction: SortDirection) {
+        if (_uiState.value.sortDirection == direction) return
+        _uiState.update { state ->
+            state.copy(
+                sortDirection = direction,
+                phase = rebuildPhaseIfResults(state, sortDirection = direction),
+            )
+        }
+    }
+
+    fun toggleSortDirection() {
+        val next = if (_uiState.value.sortDirection == SortDirection.ASC) {
+            SortDirection.DESC
+        } else {
+            SortDirection.ASC
+        }
+        setSortDirection(next)
     }
 
     fun toggleFavoritesOnly() {
@@ -293,6 +320,8 @@ class SearchViewModel(
                         filter = state.filter,
                         favoritesOnly = state.favoritesOnly,
                         allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
+                        sortField = state.sortField,
+                        sortDirection = state.sortDirection,
                     ),
                 )
             }
@@ -334,59 +363,77 @@ class SearchViewModel(
 
     private fun rebuildResultsIfNeeded() {
         _uiState.update { state ->
-            if (state.phase is SearchPhase.Results) {
-                state.copy(
-                    phase = buildResultsPhase(
-                        results = rawResults,
-                        filter = state.filter,
-                        favoritesOnly = state.favoritesOnly,
-                        allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
-                    ),
-                )
-            } else {
-                state
-            }
+            state.copy(phase = rebuildPhaseIfResults(state))
         }
+    }
+
+    private fun rebuildPhaseIfResults(
+        state: SearchUiState,
+        filter: MediaSearchFilter = state.filter,
+        sortField: MediaSortField = state.sortField,
+        sortDirection: SortDirection = state.sortDirection,
+    ): SearchPhase {
+        if (state.phase !is SearchPhase.Results) return state.phase
+        return buildResultsPhase(
+            results = rawResults,
+            filter = filter,
+            favoritesOnly = state.favoritesOnly,
+            allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
+            sortField = sortField,
+            sortDirection = sortDirection,
+        )
     }
 
     private fun allowedMediaIdsFor(tagId: Long?): Set<Long>? =
         MediaBrowsePolicy.mediaIdsForTag(tagId, tagPairs)
+
+    private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(
+        id = id,
+        fileName = fileName,
+        addedAt = addedAt,
+        durationMs = durationMs,
+        sizeBytes = sizeBytes,
+        positionMs = positionMs,
+    )
 
     private fun buildResultsPhase(
         results: List<MediaItemEntity>,
         filter: MediaSearchFilter,
         favoritesOnly: Boolean,
         allowedMediaIds: Set<Long>?,
+        sortField: MediaSortField,
+        sortDirection: SortDirection,
     ): SearchPhase.Results {
-        val sorted = results.sortedWith { first, second ->
-            val titleComparison = NaturalOrder.compare(first.title, second.title)
-            if (titleComparison != 0) titleComparison else first.id.compareTo(second.id)
+        val filtered = results.filter { item ->
+            MediaSearchPolicy.matchesFilter(
+                mediaId = item.id,
+                mediaType = item.mediaType,
+                positionMs = item.positionMs,
+                durationMs = item.durationMs,
+                isFavorite = item.isFavorite,
+                filter = filter,
+                favoritesOnly = favoritesOnly,
+                allowedMediaIds = allowedMediaIds,
+            )
         }
-        val filtered = sorted
-            .filter { item ->
-                MediaSearchPolicy.matchesFilter(
-                    mediaId = item.id,
-                    mediaType = item.mediaType,
-                    positionMs = item.positionMs,
-                    durationMs = item.durationMs,
-                    isFavorite = item.isFavorite,
-                    filter = filter,
-                    favoritesOnly = favoritesOnly,
-                    allowedMediaIds = allowedMediaIds,
-                )
-            }
-            .map { item ->
-                SearchResultItem(
-                    item = item,
-                    locationLabel = MediaSearchPolicy.buildLocationLabel(
-                        folderName = folderNames[item.folderId].orEmpty(),
-                        parentPath = item.parentPath,
-                    ),
-                )
-            }
-        return SearchPhase.Results(
+        val sorted = MediaSearchPolicy.sortSearchResults(
             items = filtered,
-            unfilteredCount = sorted.size,
+            field = sortField,
+            direction = sortDirection,
+            toSortKey = { item -> item.toSortKey() },
+        )
+        val items = sorted.map { item ->
+            SearchResultItem(
+                item = item,
+                locationLabel = MediaSearchPolicy.buildLocationLabel(
+                    folderName = folderNames[item.folderId].orEmpty(),
+                    parentPath = item.parentPath,
+                ),
+            )
+        }
+        return SearchPhase.Results(
+            items = items,
+            unfilteredCount = results.size,
         )
     }
 

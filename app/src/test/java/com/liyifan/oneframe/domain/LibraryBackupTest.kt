@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 LibraryBackupTest（16 个用例：round-trip、空库、字符串转义与 Unicode、未知字段忽略、版本校验、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重、空 URI 跳过、同时间戳保留后者、sanitizeEntry）
-[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=1 的 JSON 契约（仅 uri/positionMs/lastPlayedAt/isFavorite）、512KB 上限、字段校验、进度夹取与按 URI 合并统计规则。
+[OUTPUT]: 导出 LibraryBackupTest（27 个用例：v2 全字段含标签 round-trip、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围）
+[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=2 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags，兼容 v1 解码）、512KB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,16 +48,130 @@ class LibraryBackupTest {
             ),
         )
         val encoded = LibraryBackup.encode(original)
-        assertTrue(encoded.contains("\"version\":1"))
+        assertTrue(encoded.contains("\"version\":2"))
         assertTrue(encoded.contains("\"items\":["))
+        assertTrue(encoded.contains("\"tags\":[]"))
         assertEquals(original, decodeSuccess(encoded))
+    }
+
+    @Test
+    fun v2_round_trip_includes_normalized_sorted_tags() {
+        val original = listOf(
+            LibraryBackupEntry(
+                uri = "content://media/external/video/media/42",
+                positionMs = 123_456L,
+                lastPlayedAt = 1_700_000_000_000L,
+                isFavorite = true,
+                tags = listOf(" 科幻 ", "动作", "科幻", "动作"),
+            ),
+        )
+        val encoded = LibraryBackup.encode(original)
+        assertTrue(
+            encoded.contains(
+                "\"uri\":\"content://media/external/video/media/42\"," +
+                    "\"positionMs\":123456,\"lastPlayedAt\":1700000000000," +
+                    "\"isFavorite\":true,\"tags\":[\"动作\",\"科幻\"]",
+            ),
+        )
+        val decoded = decodeSuccess(encoded)
+        assertEquals(
+            original.map { entry -> entry.copy(tags = listOf("动作", "科幻")) },
+            decoded,
+        )
     }
 
     @Test
     fun empty_library_round_trips() {
         val encoded = LibraryBackup.encode(emptyList())
-        assertEquals("""{"version":1,"items":[]}""", encoded)
+        assertEquals("""{"version":2,"items":[]}""", encoded)
         assertEquals(emptyList<LibraryBackupEntry>(), decodeSuccess(encoded))
+    }
+
+    @Test
+    fun v1_backup_decodes_with_empty_tags() {
+        val raw = """
+            {
+              "version": 1,
+              "items": [
+                {
+                  "uri": "content://media/1",
+                  "positionMs": 42,
+                  "lastPlayedAt": 100,
+                  "isFavorite": true,
+                  "tags": ["旧备份忽略标签"]
+                }
+              ]
+            }
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                LibraryBackupEntry(
+                    uri = "content://media/1",
+                    positionMs = 42L,
+                    lastPlayedAt = 100L,
+                    isFavorite = true,
+                    tags = emptyList(),
+                ),
+            ),
+            decodeSuccess(raw),
+        )
+    }
+
+    @Test
+    fun v2_missing_null_and_empty_tags_decode_to_empty_list() {
+        val missing = decodeSuccess("""{"version":2,"items":[{"uri":"u1"}]}""")
+        val nullTags = decodeSuccess("""{"version":2,"items":[{"uri":"u1","tags":null}]}""")
+        val emptyTags = decodeSuccess("""{"version":2,"items":[{"uri":"u1","tags":[]}]}""")
+        assertEquals(emptyList<String>(), missing.single().tags)
+        assertEquals(emptyList<String>(), nullTags.single().tags)
+        assertEquals(emptyList<String>(), emptyTags.single().tags)
+    }
+
+    @Test
+    fun v2_tags_are_normalized_filtered_deduped_and_sorted() {
+        val longName = "长".repeat(LibraryBackup.MAX_TAGS_PER_MEDIA + 1)
+        val raw = """
+            {
+              "version": 2,
+              "items": [
+                {
+                  "uri": "u1",
+                  "tags": ["  科幻   电影  ", "科幻 电影", "", "   ", "动作/冒险", "换行\n非法", "$longName", "Ep10", "ep2", "动作"]
+                }
+              ]
+            }
+        """.trimIndent()
+        val tags = decodeSuccess(raw).single().tags
+        assertEquals(listOf("ep2", "Ep10", "动作", "科幻 电影"), tags)
+    }
+
+    @Test
+    fun v2_tags_wrong_type_or_non_string_element_fails() {
+        val invalidRaw = listOf(
+            """{"version":2,"items":[{"uri":"u1","tags":"科幻"}]}""",
+            """{"version":2,"items":[{"uri":"u1","tags":1}]}""",
+            """{"version":2,"items":[{"uri":"u1","tags":{}}]}""",
+            """{"version":2,"items":[{"uri":"u1","tags":[1]}]}""",
+            """{"version":2,"items":[{"uri":"u1","tags":["ok",null]}]}""",
+        )
+        invalidRaw.forEach { raw ->
+            val message = decodeFailure(raw).message
+            assertTrue(message.contains("tags"))
+        }
+    }
+
+    @Test
+    fun v2_tags_are_capped_at_32_per_media() {
+        val names = (1..40).map { index -> "tag${index.toString().padStart(2, '0')}" }
+        val raw = """{"version":2,"items":[{"uri":"u1","tags":[""" +
+            names.joinToString(",") { name -> "\"$name\"" } + """]}]}"""
+        val decoded = decodeSuccess(raw).single().tags
+        assertEquals(LibraryBackup.MAX_TAGS_PER_MEDIA, decoded.size)
+        assertEquals((1..32).map { index -> "tag${index.toString().padStart(2, '0')}" }, decoded)
+        val encoded = LibraryBackup.encode(
+            listOf(LibraryBackupEntry(uri = "u1", tags = names)),
+        )
+        assertEquals(decoded, decodeSuccess(encoded).single().tags)
     }
 
     @Test
@@ -118,8 +232,10 @@ class LibraryBackupTest {
     @Test
     fun unsupported_or_missing_version_fails() {
         val failures = listOf(
-            """{"version":2,"items":[]}""",
+            """{"version":3,"items":[]}""",
             """{"version":0,"items":[]}""",
+            """{"version":1.5,"items":[]}""",
+            """{"version":2.5,"items":[]}""",
             """{"version":"1","items":[]}""",
             """{"items":[]}""",
             """{"version":null,"items":[]}""",
@@ -127,6 +243,28 @@ class LibraryBackupTest {
         failures.forEach { raw ->
             assertTrue(decodeFailure(raw).message.contains("版本"))
         }
+    }
+
+    @Test
+    fun v2_unknown_fields_are_ignored() {
+        val raw = """
+            {
+              "version": 2,
+              "futureMeta": {"schema": [1, true, null, "x"]},
+              "items": [
+                {
+                  "uri": "content://media/1",
+                  "isFavorite": true,
+                  "tags": ["动作"],
+                  "fileName": "secret.mkv",
+                  "extra": {"nested": [{"a": 1}]}
+                }
+              ]
+            }
+        """.trimIndent()
+        val entry = decodeSuccess(raw).single()
+        assertEquals(listOf("动作"), entry.tags)
+        assertTrue(entry.isFavorite)
     }
 
     @Test
@@ -372,6 +510,35 @@ class LibraryBackupTest {
     }
 
     @Test
+    fun merge_keeps_matched_tags_and_unions_duplicate_uri_tags() {
+        val backup = listOf(
+            LibraryBackupEntry("content://media/1", 10L, 100L, false, listOf("动作", " 科幻 ")),
+            LibraryBackupEntry("content://media/1", 20L, 200L, true, listOf("科幻", "收藏")),
+            LibraryBackupEntry("content://media/missing", 30L, 300L, false, listOf("不应创建")),
+        )
+        val plan = LibraryBackup.mergeIntoExisting(backup, setOf("content://media/1"))
+        assertEquals(
+            listOf(
+                LibraryBackupEntry("content://media/1", 20L, 200L, true, listOf("动作", "收藏", "科幻")),
+            ),
+            plan.entries,
+        )
+        assertEquals(MergeStats(updated = 1, skipped = 2), plan.stats)
+        assertEquals(0, plan.stats.tagsAdded)
+        assertEquals(0, plan.stats.tagFailures)
+    }
+
+    @Test
+    fun merge_unmatched_entries_do_not_contribute_tags() {
+        val plan = LibraryBackup.mergeIntoExisting(
+            backupEntries = listOf(LibraryBackupEntry(uri = "content://media/missing", tags = listOf("孤立标签"))),
+            existingUris = setOf("content://media/1"),
+        )
+        assertTrue(plan.entries.isEmpty())
+        assertEquals(MergeStats(updated = 0, skipped = 1), plan.stats)
+    }
+
+    @Test
     fun sanitize_entry_clamps_negative_progress_and_clears_non_positive_played_at() {
         val sanitized = LibraryBackup.sanitizeEntry(
             LibraryBackupEntry(
@@ -379,6 +546,7 @@ class LibraryBackupTest {
                 positionMs = -100L,
                 lastPlayedAt = -5L,
                 isFavorite = true,
+                tags = listOf(" 标签 ", "标签", "bad/name", ""),
             ),
         )
         assertEquals(
@@ -387,8 +555,34 @@ class LibraryBackupTest {
                 positionMs = 0L,
                 lastPlayedAt = null,
                 isFavorite = true,
+                tags = listOf("标签"),
             ),
             sanitized,
+        )
+    }
+
+    @Test
+    fun sanitize_tags_normalizes_dedupes_sorts_and_caps() {
+        val longName = "a".repeat(25)
+        val sanitized = LibraryBackup.sanitizeTags(
+            listOf("  b  b ", "a", "b b", "a", "x\ny", "z/w", longName, "   "),
+        )
+        assertEquals(listOf("a", "b b"), sanitized)
+        val many = (40 downTo 1).map { index -> "t$index" }
+        val capped = LibraryBackup.sanitizeTags(many)
+        assertEquals(LibraryBackup.MAX_TAGS_PER_MEDIA, capped.size)
+        assertEquals("t1", capped.first())
+    }
+
+    @Test
+    fun should_export_covers_progress_favorite_or_tags_only() {
+        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", positionMs = 1L)))
+        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", isFavorite = true)))
+        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf("标签"))))
+        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf(" 标签 "))))
+        assertTrue(!LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", positionMs = -5L)))
+        assertTrue(
+            !LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u", tags = listOf("", "bad/name"))),
         )
     }
 }

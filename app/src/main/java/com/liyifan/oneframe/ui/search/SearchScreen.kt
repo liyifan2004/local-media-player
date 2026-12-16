@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、MediaSearchFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy）
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、MediaSearchFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults 与 StateMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」与返回）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
+[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,6 +62,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -88,6 +90,8 @@ fun SearchRoute(
         onFilterSelect = viewModel::onFilterSelect,
         onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
         onTagFilterChange = viewModel::setTagFilter,
+        onSortFieldChange = viewModel::setSortField,
+        onSortDirectionChange = viewModel::setSortDirection,
         onClearFilters = viewModel::clearFilters,
         onRetry = viewModel::retry,
         onPlayItem = onPlayItem,
@@ -109,6 +113,8 @@ private fun SearchScreen(
     onFilterSelect: (MediaSearchFilter) -> Unit,
     onToggleFavoritesOnly: () -> Unit,
     onTagFilterChange: (Long?) -> Unit,
+    onSortFieldChange: (MediaSortField) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
     onClearFilters: () -> Unit,
     onRetry: () -> Unit,
     onPlayItem: (Long) -> Unit,
@@ -139,7 +145,20 @@ private fun SearchScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                AppTopBar(title = "搜索", onBack = onBack)
+                AppTopBar(
+                    title = "搜索",
+                    onBack = onBack,
+                    actions = {
+                        if (normalizedQuery.isNotEmpty()) {
+                            SearchSortMenu(
+                                sortField = uiState.sortField,
+                                sortDirection = uiState.sortDirection,
+                                onSortFieldChange = onSortFieldChange,
+                                onSortDirectionChange = onSortDirectionChange,
+                            )
+                        }
+                    },
+                )
                 SearchInput(
                     query = uiState.query,
                     focusRequester = focusRequester,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 仅使用 Kotlin 标准库（不依赖 Android org.json）；无外部依赖
-[OUTPUT]: 导出 LibraryBackupEntry、MergeStats 与 object LibraryBackup（VERSION=1、MAX_BYTES=512KB、encode/decode、sanitizeEntry、mergeIntoExisting）
-[POS]: domain 层的媒体库播放进度与收藏备份纯规则。备份只记录 uri、positionMs、lastPlayedAt、isFavorite，不包含文件名与路径；decode 用内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、去重保留最近播放时间并生成待更新列表与 MergeStats。
+[INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化与 NaturalOrder 自然排序
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=2、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting）
+[POS]: domain 层的媒体库备份纯规则。v2 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite 与 tags（始终输出 tags 数组），不包含文件名与路径；decode 兼容 v1（tags 为空）与 v2（tags 缺失/null 视为空、元素必须是字符串、按 TagPolicy 规范化并忽略非法/空/超长、去重后自然排序并截断 32 个），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏或标签任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,16 +12,20 @@ data class LibraryBackupEntry(
     val positionMs: Long = 0L,
     val lastPlayedAt: Long? = null,
     val isFavorite: Boolean = false,
+    val tags: List<String> = emptyList(),
 )
 
 data class MergeStats(
     val updated: Int,
     val skipped: Int,
+    val tagsAdded: Int = 0,
+    val tagFailures: Int = 0,
 )
 
 object LibraryBackup {
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
     const val MAX_BYTES: Int = 512 * 1024
+    const val MAX_TAGS_PER_MEDIA: Int = 32
 
     sealed interface DecodeResult {
         data class Success(val entries: List<LibraryBackupEntry>) : DecodeResult
@@ -45,6 +49,12 @@ object LibraryBackup {
             append(",\"positionMs\":").append(entry.positionMs)
             append(",\"lastPlayedAt\":").append(entry.lastPlayedAt?.toString() ?: "null")
             append(",\"isFavorite\":").append(entry.isFavorite)
+            append(",\"tags\":[")
+            entry.tags.forEachIndexed { tagIndex, tag ->
+                if (tagIndex > 0) append(',')
+                append(quote(tag))
+            }
+            append(']')
             append('}')
         }
         append("]}")
@@ -64,15 +74,16 @@ object LibraryBackup {
             return DecodeResult.Failure("备份文件不是有效的 JSON：根节点必须是对象")
         }
         val version = (root.entries["version"] as? LibraryJsonNumber)?.value
-        if (version == null || version != VERSION.toDouble()) {
-            return DecodeResult.Failure("不支持的备份版本，请使用 v$VERSION 导出的媒体库备份文件")
+        if (version == null || (version != 1.0 && version != 2.0)) {
+            return DecodeResult.Failure("不支持的备份版本，仅支持 v1 与 v$VERSION")
         }
+        val versionNumber = version.toInt()
         val itemsValue = root.entries["items"]
             ?: return DecodeResult.Failure("备份文件缺少条目列表")
         val items = itemsValue as? LibraryJsonArrayValue
             ?: return DecodeResult.Failure("备份字段类型错误：items")
         return try {
-            DecodeResult.Success(decodeEntries(items.items))
+            DecodeResult.Success(decodeEntries(items.items, versionNumber))
         } catch (error: LibraryFieldTypeException) {
             DecodeResult.Failure("备份字段类型错误：${error.field}")
         } catch (error: LibraryFieldValueException) {
@@ -85,13 +96,31 @@ object LibraryBackup {
     fun sanitizeEntry(entry: LibraryBackupEntry): LibraryBackupEntry = entry.copy(
         positionMs = entry.positionMs.coerceAtLeast(0L),
         lastPlayedAt = entry.lastPlayedAt?.takeIf { it > 0L },
+        tags = sanitizeTags(entry.tags),
     )
+
+    /** 规范化标签名：忽略空/非法/超长名称，去重后按自然序排序并截断到每媒体上限。 */
+    fun sanitizeTags(rawTags: List<String>): List<String> {
+        val normalized = LinkedHashSet<String>()
+        for (raw in rawTags) {
+            if (TagPolicy.validateName(raw) != null) continue
+            normalized += TagPolicy.normalizeName(raw)
+        }
+        return normalized.sortedWith(NaturalOrder).take(MAX_TAGS_PER_MEDIA)
+    }
+
+    /** 导出范围：有播放进度、已收藏或至少有一个合法标签的条目。 */
+    fun shouldExport(entry: LibraryBackupEntry): Boolean {
+        val sanitized = sanitizeEntry(entry)
+        return sanitized.positionMs > 0L || sanitized.isFavorite || sanitized.tags.isNotEmpty()
+    }
 
     fun mergeIntoExisting(
         backupEntries: List<LibraryBackupEntry>,
         existingUris: Set<String>,
     ): MergePlan {
         val unique = LinkedHashMap<String, LibraryBackupEntry>()
+        val tagsByUri = HashMap<String, MutableSet<String>>()
         var invalid = 0
         for (raw in backupEntries) {
             val entry = sanitizeEntry(raw)
@@ -99,6 +128,7 @@ object LibraryBackup {
                 invalid++
                 continue
             }
+            tagsByUri.getOrPut(entry.uri) { LinkedHashSet() } += entry.tags
             val previous = unique[entry.uri]
             if (previous == null || isAtLeastAsRecent(entry, previous)) {
                 unique[entry.uri] = entry
@@ -108,7 +138,7 @@ object LibraryBackup {
         var skipped = invalid
         for (entry in unique.values) {
             if (entry.uri in existingUris) {
-                matched += entry
+                matched += entry.copy(tags = sanitizeTags(tagsByUri[entry.uri].orEmpty().toList()))
             } else {
                 skipped++
             }
@@ -123,7 +153,7 @@ object LibraryBackup {
     private fun isAtLeastAsRecent(candidate: LibraryBackupEntry, previous: LibraryBackupEntry): Boolean =
         (candidate.lastPlayedAt ?: Long.MIN_VALUE) >= (previous.lastPlayedAt ?: Long.MIN_VALUE)
 
-    private fun decodeEntries(items: List<LibraryJsonValue>): List<LibraryBackupEntry> {
+    private fun decodeEntries(items: List<LibraryJsonValue>, version: Int): List<LibraryBackupEntry> {
         val entries = ArrayList<LibraryBackupEntry>(items.size)
         items.forEachIndexed { index, item ->
             val position = index + 1
@@ -148,16 +178,29 @@ object LibraryBackup {
                 is LibraryJsonBoolean -> rawFavorite.value
                 else -> throw LibraryFieldTypeException("isFavorite")
             }
+            val tags = if (version >= 2) decodeTags(obj.entries["tags"]) else emptyList()
             entries += sanitizeEntry(
                 LibraryBackupEntry(
                     uri = uri,
                     positionMs = positionMs,
                     lastPlayedAt = lastPlayedAt,
                     isFavorite = isFavorite,
+                    tags = tags,
                 ),
             )
         }
         return entries
+    }
+
+    private fun decodeTags(value: LibraryJsonValue?): List<String> = when (value) {
+        null, LibraryJsonNull -> emptyList()
+        is LibraryJsonArrayValue -> {
+            val rawTags = value.items.map { item ->
+                (item as? LibraryJsonString)?.value ?: throw LibraryFieldTypeException("tags")
+            }
+            sanitizeTags(rawTags)
+        }
+        else -> throw LibraryFieldTypeException("tags")
     }
 }
 
