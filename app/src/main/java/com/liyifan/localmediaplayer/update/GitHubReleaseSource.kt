@@ -42,7 +42,7 @@ class GitHubReleaseSource(
     }
 
     companion object {
-        const val DEFAULT_REPOSITORY: String = "liyifan2004/local-media-player"
+        const val DEFAULT_REPOSITORY: String = "liyifan2004/yige-player"
         const val APK_ASSET_NAME: String = "app-release.apk"
         private const val USER_AGENT = "local-media-player-updater"
         private const val TAG_MARKER = "/releases/tag/"

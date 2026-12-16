@@ -53,7 +53,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 
 ### 5. 应用内自动更新
 
-- 通过公开 GitHub Releases（`liyifan2004/local-media-player`）检查新版本，应用内不保存任何 token 或密钥
+- 通过公开 GitHub Releases（`liyifan2004/yige-player`）检查新版本，应用内不保存任何 token 或密钥
 - 前台恢复时立即检查（60 秒节流）；WorkManager 约每 15 分钟后台检查一次
 - 发现新版本后：Wi‑Fi/不计费网络立即静默下载到应用目录；移动网络下排队等待连接 Wi‑Fi 自动下载
 - 下载后校验包名、`versionCode`、`versionName`，通过后应用内弹出「新版本已就绪」对话框与设置页「立即更新」按钮

@@ -2,7 +2,7 @@
 
 ## 机制概览
 
-- **更新源**：公开 GitHub 仓库 `liyifan2004/local-media-player` 的 Releases。应用读取网页端 `https://github.com/liyifan2004/local-media-player/releases/latest` 的 302 跳转地址（不使用 GitHub REST API，无匿名限流），**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
+- **更新源**：公开 GitHub 仓库 `liyifan2004/yige-player` 的 Releases。应用读取网页端 `https://github.com/liyifan2004/yige-player/releases/latest` 的 302 跳转地址（不使用 GitHub REST API，无匿名限流），**不内置任何 GitHub token 或密钥**；因此仓库必须保持公开。
 - **版本契约**：
   - GitHub Release 的 `tag_name` 为 `v<versionName>`（如 `v0.2.1`），其中 `<versionName>` 必须与 APK 的 `versionName` 完全一致。
   - Release 至少包含一个 `.apk` 资产（本仓库固定上传 `app-release.apk`）。
@@ -54,5 +54,5 @@
 
 ## 首次安装说明
 
-- 在手机浏览器打开 `https://github.com/liyifan2004/local-media-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
+- 在手机浏览器打开 `https://github.com/liyifan2004/yige-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
 - 该版本为 `versionCode=2 / versionName=0.2.0` 起；以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

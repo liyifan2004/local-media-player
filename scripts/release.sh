@@ -63,4 +63,4 @@ git tag "v$VERSION_NAME"
 git push origin main
 git push origin "v$VERSION_NAME"
 gh release create "v$VERSION_NAME" "$APK" --title "v$VERSION_NAME" --notes "$NOTES"
-echo "已发布 v$VERSION_NAME：https://github.com/liyifan2004/local-media-player/releases/tag/v$VERSION_NAME"
+echo "已发布 v$VERSION_NAME：https://github.com/liyifan2004/yige-player/releases/tag/v$VERSION_NAME"
