@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、lifecycle-runtime-compose；依赖同包 TagsViewModel、TagsUiState、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain（TagPolicy、TagSummary）
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain（TagPolicy、TagSummary）
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与消息并展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 组装顶栏（副标题保留标签总数）、新建输入与按钮（带内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 组装顶栏（副标题保留标签总数）、新建输入与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -75,8 +77,12 @@ fun TagsRoute(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val messageText = when (val current = message) {
+        null -> null
+        else -> tagsMessageText(current)
+    }
     LaunchedEffect(message) {
-        val text = message ?: return@LaunchedEffect
+        val text = messageText ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(text)
         viewModel.consumeMessage()
     }
@@ -109,13 +115,13 @@ private fun TagsScreen(
     onBack: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onClearSearch: () -> Unit,
-    onCreateTag: (String, (String?) -> Unit) -> Unit,
-    onRenameTag: (Long, String, (String?) -> Unit) -> Unit,
+    onCreateTag: (String, (TagsError?) -> Unit) -> Unit,
+    onRenameTag: (Long, String, (TagsError?) -> Unit) -> Unit,
     onDeleteTag: (Long) -> Unit,
-    onMergeTags: (Long, Long, String, (String?) -> Unit) -> Unit,
+    onMergeTags: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
 ) {
     var newTagName by rememberSaveable { mutableStateOf("") }
-    var createError by remember { mutableStateOf<String?>(null) }
+    var createError by remember { mutableStateOf<TagsError?>(null) }
     var editingTag by remember { mutableStateOf<TagSummary?>(null) }
     var mergingTag by remember { mutableStateOf<TagSummary?>(null) }
     var deletingTag by remember { mutableStateOf<TagSummary?>(null) }
@@ -125,8 +131,12 @@ private fun TagsScreen(
         containerColor = appColors.background,
         topBar = {
             AppTopBar(
-                title = "标签管理",
-                subtitle = if (tags.isEmpty()) null else "共 ${tags.size} 个标签",
+                title = stringResource(R.string.tags_title),
+                subtitle = if (tags.isEmpty()) {
+                    null
+                } else {
+                    stringResource(R.string.tags_count_subtitle_format, tags.size)
+                },
                 onBack = onBack,
             )
         },
@@ -155,7 +165,7 @@ private fun TagsScreen(
                     enabled = !busy,
                     placeholder = {
                         Text(
-                            text = "输入新标签名称",
+                            text = stringResource(R.string.tags_new_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textTertiary,
                         )
@@ -166,7 +176,7 @@ private fun TagsScreen(
                     colors = tagFieldColors(),
                 )
                 AppPrimaryButton(
-                    text = "新建",
+                    text = stringResource(R.string.tags_create),
                     onClick = {
                         onCreateTag(newTagName) { error ->
                             if (error == null) {
@@ -182,10 +192,14 @@ private fun TagsScreen(
                     enabled = !busy,
                 )
             }
-            if (createError != null) {
+            val createErrorText = when (val error = createError) {
+                null -> null
+                else -> tagsErrorMessage(error)
+            }
+            if (createErrorText != null) {
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = createError.orEmpty(),
+                    text = createErrorText,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -200,8 +214,8 @@ private fun TagsScreen(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.Sell,
-                        title = "还没有标签",
-                        description = "在上方输入名称创建标签，之后可在目录多选中为媒体添加或移除标签。",
+                        title = stringResource(R.string.tags_empty_title),
+                        description = stringResource(R.string.tags_empty_description),
                     )
                 }
             } else {
@@ -214,7 +228,10 @@ private fun TagsScreen(
                 if (isSearchActive && visibleTags.isNotEmpty()) {
                     Spacer(Modifier.height(Spacing.s8))
                     Text(
-                        text = "找到 ${visibleTags.size} 个标签",
+                        text = stringResource(
+                            R.string.tags_search_result_count_format,
+                            visibleTags.size,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textSecondary,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -293,11 +310,11 @@ private fun EditTagDialog(
     tag: TagSummary,
     busy: Boolean,
     onDismiss: () -> Unit,
-    onRename: (Long, String, (String?) -> Unit) -> Unit,
+    onRename: (Long, String, (TagsError?) -> Unit) -> Unit,
     onMerge: () -> Unit,
 ) {
     var name by remember(tag.id) { mutableStateOf(tag.name) }
-    var error by remember(tag.id) { mutableStateOf<String?>(null) }
+    var error by remember(tag.id) { mutableStateOf<TagsError?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         shape = MaterialTheme.shapes.extraLarge,
@@ -306,7 +323,7 @@ private fun EditTagDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "编辑标签",
+                text = stringResource(R.string.tags_edit_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -324,7 +341,7 @@ private fun EditTagDialog(
                     enabled = !busy,
                     placeholder = {
                         Text(
-                            text = "标签名称",
+                            text = stringResource(R.string.tags_name_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textTertiary,
                         )
@@ -334,10 +351,14 @@ private fun EditTagDialog(
                     textStyle = MaterialTheme.typography.bodyMedium,
                     colors = tagFieldColors(),
                 )
-                if (error != null) {
+                val errorText = when (val currentError = error) {
+                    null -> null
+                    else -> tagsErrorMessage(currentError)
+                }
+                if (errorText != null) {
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
-                        text = error.orEmpty(),
+                        text = errorText,
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -356,7 +377,7 @@ private fun EditTagDialog(
                     )
                     Spacer(Modifier.width(Spacing.s8))
                     Text(
-                        text = "合并到其他标签…",
+                        text = stringResource(R.string.tags_merge_entry),
                         color = if (busy) appColors.textTertiary else appColors.accent,
                         fontWeight = FontWeight.Medium,
                     )
@@ -373,7 +394,7 @@ private fun EditTagDialog(
                 enabled = !busy,
             ) {
                 Text(
-                    text = "保存",
+                    text = stringResource(R.string.tags_save),
                     color = if (busy) appColors.textTertiary else appColors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -381,7 +402,10 @@ private fun EditTagDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.tags_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )
@@ -393,11 +417,11 @@ private fun MergeTagDialog(
     sourceTag: TagSummary,
     busy: Boolean,
     onDismiss: () -> Unit,
-    onMerge: (Long, Long, String, (String?) -> Unit) -> Unit,
+    onMerge: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
 ) {
     val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
     var selectedTargetId by rememberSaveable(sourceTag.id) { mutableStateOf<Long?>(null) }
-    var error by remember(sourceTag.id) { mutableStateOf<String?>(null) }
+    var error by remember(sourceTag.id) { mutableStateOf<TagsError?>(null) }
     val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
 
     AlertDialog(
@@ -408,7 +432,7 @@ private fun MergeTagDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "合并标签",
+                text = stringResource(R.string.tags_merge_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -416,14 +440,17 @@ private fun MergeTagDialog(
         text = {
             Column {
                 Text(
-                    text = TagPolicy.mergeDescription(sourceTag.name),
+                    text = stringResource(
+                        R.string.tags_merge_description_format,
+                        sourceTag.name,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 Spacer(Modifier.height(Spacing.s12))
                 if (targets.isEmpty()) {
                     Text(
-                        text = "没有可合并的目标标签",
+                        text = stringResource(R.string.tags_merge_target_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textTertiary,
                     )
@@ -469,7 +496,10 @@ private fun MergeTagDialog(
                                     )
                                     Spacer(Modifier.height(AppSpacing.tightGap))
                                     Text(
-                                        text = "${target.mediaCount} 个媒体",
+                                        text = stringResource(
+                                            R.string.tags_media_count_format,
+                                            target.mediaCount,
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = appColors.textTertiary,
                                     )
@@ -478,10 +508,14 @@ private fun MergeTagDialog(
                         }
                     }
                 }
-                if (error != null) {
+                val errorText = when (val currentError = error) {
+                    null -> null
+                    else -> tagsErrorMessage(currentError)
+                }
+                if (errorText != null) {
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
-                        text = error.orEmpty(),
+                        text = errorText,
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.error,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -500,7 +534,11 @@ private fun MergeTagDialog(
                 enabled = !busy && selectedTarget != null,
             ) {
                 Text(
-                    text = if (busy) "合并中…" else "合并",
+                    text = if (busy) {
+                        stringResource(R.string.tags_merging)
+                    } else {
+                        stringResource(R.string.tags_merge)
+                    },
                     color = if (!busy && selectedTarget != null) {
                         appColors.accent
                     } else {
@@ -512,7 +550,10 @@ private fun MergeTagDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.tags_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )
@@ -533,26 +574,36 @@ private fun DeleteTagDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "删除标签？",
+                text = stringResource(R.string.tags_delete_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
             Text(
-                text = "会从所有媒体上移除「${tag.name}」标签，不会删除媒体。",
+                text = stringResource(
+                    R.string.tags_delete_dialog_message_format,
+                    tag.name,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !busy) {
-                Text("删除", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = stringResource(R.string.tags_delete),
+                    color = appColors.error,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.tags_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_title">标签管理</string>
+    <string name="tags_count_subtitle_format">共 %1$d 个标签</string>
+    <string name="tags_new_placeholder">输入新标签名称</string>
+    <string name="tags_create">新建</string>
+    <string name="tags_empty_title">还没有标签</string>
+    <string name="tags_empty_description">在上方输入名称创建标签，之后可在目录多选中为媒体添加或移除标签。</string>
+    <string name="tags_search_result_count_format">找到 %1$d 个标签</string>
+    <string name="tags_search_placeholder">搜索标签</string>
+    <string name="tags_clear_search">清除搜索</string>
+    <string name="tags_search_empty_title">未找到匹配的标签</string>
+    <string name="tags_search_empty_description_format">没有名称包含「%1$s」的标签，试试其他关键词。</string>
+    <string name="tags_media_count_format">%1$d 个媒体</string>
+    <string name="tags_edit_content_description_format">编辑标签 %1$s</string>
+    <string name="tags_delete_content_description_format">删除标签 %1$s</string>
+    <string name="tags_edit_dialog_title">编辑标签</string>
+    <string name="tags_name_placeholder">标签名称</string>
+    <string name="tags_merge_entry">合并到其他标签…</string>
+    <string name="tags_save">保存</string>
+    <string name="tags_cancel">取消</string>
+    <string name="tags_merge_dialog_title">合并标签</string>
+    <string name="tags_merge_description_format">将「%1$s」合并到目标：来源关联的所有媒体会同时归入目标，然后删除来源标签</string>
+    <string name="tags_merge_target_empty">没有可合并的目标标签</string>
+    <string name="tags_merging">合并中…</string>
+    <string name="tags_merge">合并</string>
+    <string name="tags_delete_dialog_title">删除标签？</string>
+    <string name="tags_delete_dialog_message_format">会从所有媒体上移除「%1$s」标签，不会删除媒体。</string>
+    <string name="tags_delete">删除</string>
+    <string name="tags_error_name_empty">标签名称不能为空</string>
+    <string name="tags_error_name_too_long">标签名称不能超过 %1$d 个字</string>
+    <string name="tags_error_name_invalid">标签名称不能包含换行、控制字符或斜杠</string>
+    <string name="tags_error_duplicate">已有同名标签</string>
+    <string name="tags_error_not_found">标签已不存在</string>
+    <string name="tags_error_create_failed">创建标签失败，请重试</string>
+    <string name="tags_error_rename_failed">重命名失败，请重试</string>
+    <string name="tags_error_delete_failed">删除标签失败，请重试</string>
+    <string name="tags_error_merge_failed">合并失败，请重试</string>
+    <string name="tags_error_merge_same">不能将标签合并到自身</string>
+    <string name="tags_error_merge_source_missing">来源标签已不存在</string>
+    <string name="tags_error_merge_target_missing">目标标签已不存在</string>
+    <string name="tags_message_deleted">已删除标签</string>
+    <string name="tags_message_merged_format">已合并到「%1$s」</string>
+</resources>

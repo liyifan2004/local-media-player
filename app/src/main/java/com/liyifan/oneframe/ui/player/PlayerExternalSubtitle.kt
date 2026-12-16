@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）；依赖同包 PlayerHud
-[OUTPUT]: 导出 PlayerExternalSubtitleController 与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与标签、takePersistableUriPermission、IO 线程校验可读并附加字幕、经 SubtitleAssociationStore 持久化关联，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；标签状态持有在控制器内。
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 localizedLanguageDisplayName/localizedSubtitleLabel 与 PlayerHud、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
+[OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label 按当前语言资源实时生成）与 rememberPlayerExternalSubtitle 可组合函数
+[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与语言、以 locale 无关的文件名经 SubtitleAssociationStore 持久化关联，经 localizedSubtitleLabel 按当前语言资源生成显示标签（中文默认与 SubtitleFilePolicy.displayLabel 一致）供引擎附加、HUD 与弹层展示；恢复时从旧版「语言名 · 文件名」持久化标签剥离语言前缀并重新本地化；takePersistableUriPermission、IO 线程校验可读并附加字幕，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；来源状态持有在控制器内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.SubtitleAssociationStore
+import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.domain.SubtitleFilePolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -37,6 +38,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal data class ExternalSubtitleSource(
+    val fileName: String,
+    val language: String?,
+)
+
 @Stable
 internal class PlayerExternalSubtitleController internal constructor(
     private val context: Context,
@@ -46,8 +52,10 @@ internal class PlayerExternalSubtitleController internal constructor(
     private val coroutineScope: CoroutineScope,
     private val showHud: (PlayerHud) -> Unit,
 ) {
-    var label by mutableStateOf<String?>(null)
+    var source by mutableStateOf<ExternalSubtitleSource?>(null)
         private set
+    val label: String?
+        get() = source?.let { localizedSubtitleLabel(context, it.fileName, it.language) }
     private var restoreHandledItemId by mutableStateOf<Long?>(null)
     private var pickerLauncher: (() -> Unit)? = null
 
@@ -61,7 +69,7 @@ internal class PlayerExternalSubtitleController internal constructor(
 
     suspend fun resetForItem() {
         runCatching { engine.clearExternalSubtitle() }
-        label = null
+        source = null
         restoreHandledItemId = null
     }
 
@@ -84,7 +92,12 @@ internal class PlayerExternalSubtitleController internal constructor(
             )
         }
         val language = SubtitleFilePolicy.inferLanguage(pickedName)
-        val subtitleLabel = SubtitleFilePolicy.displayLabel(pickedName, language)
+        val pickedSource = externalSubtitleSource(context, pickedName, language)
+        val subtitleLabel = localizedSubtitleLabel(
+            context,
+            pickedSource.fileName,
+            pickedSource.language,
+        )
         coroutineScope.launch {
             val readable = withContext(Dispatchers.IO) {
                 runCatching {
@@ -105,13 +118,13 @@ internal class PlayerExternalSubtitleController internal constructor(
                 engine.attachExternalSubtitle(
                     uri = uri.toString(),
                     mimeType = mimeType,
-                    language = language,
+                    language = pickedSource.language,
                     label = subtitleLabel,
                 )
             }
             attached.fold(
                 onSuccess = {
-                    label = subtitleLabel
+                    source = pickedSource
                     withContext(Dispatchers.IO) {
                         runCatching {
                             subtitleStore.put(
@@ -119,8 +132,8 @@ internal class PlayerExternalSubtitleController internal constructor(
                                 association = SubtitleAssociation(
                                     uri = uri.toString(),
                                     mimeType = mimeType,
-                                    language = language,
-                                    label = subtitleLabel,
+                                    language = pickedSource.language,
+                                    label = pickedSource.fileName,
                                 ),
                             )
                         }
@@ -150,7 +163,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     fun remove(mediaUri: String) {
         val removed = runCatching { engine.clearExternalSubtitle() }
         if (removed.isSuccess) {
-            label = null
+            source = null
             coroutineScope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching { subtitleStore.remove(mediaUri) }
@@ -190,16 +203,22 @@ internal class PlayerExternalSubtitleController internal constructor(
             }
         }
         if (restored != null && currentCoroutineContext().isActive) {
+            val restoredSource = restoredSubtitleSource(context, restored)
+            val restoredLabel = localizedSubtitleLabel(
+                context,
+                restoredSource.fileName,
+                restoredSource.language,
+            )
             val attached = runCatching {
                 engine.attachExternalSubtitle(
                     uri = restored.uri,
                     mimeType = restored.mimeType,
-                    language = restored.language,
-                    label = restored.label,
+                    language = restoredSource.language,
+                    label = restoredLabel,
                 )
             }
             if (attached.isSuccess) {
-                label = restored.label
+                source = restoredSource
             } else {
                 withContext(Dispatchers.IO) {
                     runCatching { subtitleStore.remove(mediaUri) }
@@ -238,6 +257,46 @@ internal fun rememberPlayerExternalSubtitle(
     }
     controller.setPickerLauncher { launcher.launch(arrayOf("*/*")) }
     return controller
+}
+
+private fun externalSubtitleSource(
+    context: Context,
+    pickedName: String,
+    language: String?,
+): ExternalSubtitleSource {
+    val baseName = pickedName.trim()
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .ifEmpty { context.getString(R.string.player_external_subtitle_fallback) }
+    return ExternalSubtitleSource(fileName = baseName, language = language)
+}
+
+private fun restoredSubtitleSource(
+    context: Context,
+    association: SubtitleAssociation,
+): ExternalSubtitleSource {
+    val storedLabel = association.label.trim()
+    val fileName = stripLegacyLanguagePrefix(context, storedLabel, association.language)
+    return ExternalSubtitleSource(fileName = fileName, language = association.language)
+}
+
+/** 兼容旧版持久化标签「中文 · 文件名」：剥离与语言一致的显示名前缀，返回纯文件名。 */
+private fun stripLegacyLanguagePrefix(
+    context: Context,
+    label: String,
+    language: String?,
+): String {
+    val separator = " · "
+    val separatorIndex = label.indexOf(separator)
+    if (separatorIndex <= 0) return label
+    val prefix = label.substring(0, separatorIndex)
+    val localizedName = localizedLanguageDisplayName(context, language)
+    val chineseName = PlaybackTrackPolicy.languageDisplayName(language)
+    return if (prefix == localizedName || prefix == chineseName) {
+        label.substring(separatorIndex + separator.length)
+    } else {
+        label
+    }
 }
 
 private fun resolveDocumentName(context: Context, uri: Uri): String {

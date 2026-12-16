@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选媒体批量打标签底部弹层：快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库。
+[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,13 +69,21 @@ internal fun FolderTagDialog(
     state: FolderTagUiState,
     onDismiss: () -> Unit,
     onToggleTag: (Long) -> Unit,
-    onCreateTag: (String, (String?) -> Unit) -> Unit,
+    onCreateTag: (String, (FolderTagError?) -> Unit) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var newTagName by rememberSaveable { mutableStateOf("") }
-    var createError by remember { mutableStateOf<String?>(null) }
+    var createError by remember { mutableStateOf<FolderTagError?>(null) }
     val focusManager = LocalFocusManager.current
     val interactionEnabled = !state.loading && !state.creating && state.pendingTagIds.isEmpty()
+    val createErrorText = when (val error = createError) {
+        null -> null
+        else -> folderTagErrorMessage(error)
+    }
+    val stateErrorText = when (val error = state.error) {
+        null -> null
+        else -> folderTagErrorMessage(error)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -162,19 +170,19 @@ internal fun FolderTagDialog(
                     enabled = interactionEnabled,
                 )
             }
-            if (createError != null) {
+            if (createErrorText != null) {
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = createError.orEmpty(),
+                    text = createErrorText,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            if (state.errorMessage != null) {
+            if (stateErrorText != null) {
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = state.errorMessage.orEmpty(),
+                    text = stateErrorText,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.error,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

@@ -18,4 +18,5 @@ members:
   FolderPlaylistExporter.kt: 目录 M3U 导出协调器（rememberFolderPlaylistExport：ActivityResultContracts.CreateDocument 选择路径、缓存待导出条目快照、IO 写 UTF-8、导出中禁用、成功/失败经 FolderMessage 提示）
   FolderPlaylistImporter.kt: M3U 导入协调器（rememberFolderPlaylistImport：OpenDocument 多 MIME 选择、1MB 上限 UTF-8 读取、parseM3u/matchEntries 匹配 allItems 快照；部分匹配/重复时生成 PendingPlaylistImport 待确认，全部匹配直接写入 PlaybackQueueHandoff 后导航；无匹配/过大/读取失败提示）
   FolderPlaylistImportDialog.kt: M3U 导入确认弹窗（展示已匹配/未匹配/重复跳过摘要与顺序播放说明，取消不播放、开始播放回调，48dp/liveRegion/stateDescription）
+  FolderErrorMessages.kt: 可组合错误文案映射（folderAliasErrorMessage/folderTitleErrorMessage/folderTagErrorMessage 按 domain 错误枚举映射 strings_folder/strings_tags 中英资源）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

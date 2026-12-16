@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 kotlinx.coroutines（Dispatchers.IO、launch、withContext）
+[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 R.string 的 folder_* 字符串资源；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 kotlinx.coroutines（Dispatchers.IO、launch、withContext）
 [OUTPUT]: 导出 FolderPlaylistExport、rememberFolderPlaylistExport、PLAYLIST_EXPORT_MIME_TYPE、PLAYLIST_EXPORT_FAILED_MESSAGE、playlistExportSuccessMessage 与 playlistSourceName
-[POS]: ui/folder 的 M3U8 播放列表文件导出层。rememberFolderPlaylistExport 持有 CreateDocument 文件选择器、待写入条目快照与进行中标记；FolderRoute 点击导出时传入当前可见媒体映射的 M3uEntry 列表与来源文件夹名，回调 Uri 后在 IO 线程写 UTF-8 M3U 文本并经 onMessage 回传成功或失败文案；不持有业务状态，取消选择不提示。
+[POS]: ui/folder 的 M3U8 播放列表文件导出层。rememberFolderPlaylistExport 持有 CreateDocument 文件选择器、待写入条目快照与进行中标记；FolderRoute 点击导出时传入当前可见媒体映射的 M3uEntry 列表与来源文件夹名，回调 Uri 后在 IO 线程写 UTF-8 M3U 文本并经 onMessage 回传按当前语言资源化的成功或失败文案；不持有业务状态，取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import java.util.TimeZone
@@ -71,8 +72,17 @@ internal fun rememberFolderPlaylistExport(
             }
             isExporting = false
             result.fold(
-                onSuccess = { latestOnMessage(playlistExportSuccessMessage(pending.entryCount)) },
-                onFailure = { latestOnMessage(PLAYLIST_EXPORT_FAILED_MESSAGE) },
+                onSuccess = {
+                    latestOnMessage(
+                        context.getString(
+                            R.string.folder_playlist_export_success_format,
+                            pending.entryCount,
+                        ),
+                    )
+                },
+                onFailure = {
+                    latestOnMessage(context.getString(R.string.folder_playlist_export_failed))
+                },
             )
         }
     }
@@ -100,7 +110,7 @@ internal fun rememberFolderPlaylistExport(
                     if (launched.isFailure) {
                         pendingExport = null
                         isExporting = false
-                        latestOnMessage(PLAYLIST_EXPORT_FAILED_MESSAGE)
+                        latestOnMessage(context.getString(R.string.folder_playlist_export_failed))
                     }
                 }
             }

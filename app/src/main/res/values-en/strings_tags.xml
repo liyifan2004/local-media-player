@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tags_title">Tag Management</string>
+    <string name="tags_count_subtitle_format">%1$d tags</string>
+    <string name="tags_new_placeholder">Enter new tag name</string>
+    <string name="tags_create">Create</string>
+    <string name="tags_empty_title">No tags yet</string>
+    <string name="tags_empty_description">Enter a name above to create a tag. You can then add or remove tags for media in folder multi-select.</string>
+    <string name="tags_search_result_count_format">%1$d tags found</string>
+    <string name="tags_search_placeholder">Search tags</string>
+    <string name="tags_clear_search">Clear Search</string>
+    <string name="tags_search_empty_title">No Matching Tags</string>
+    <string name="tags_search_empty_description_format">No tags contain “%1$s”. Try another keyword.</string>
+    <string name="tags_media_count_format">%1$d media</string>
+    <string name="tags_edit_content_description_format">Edit tag %1$s</string>
+    <string name="tags_delete_content_description_format">Delete tag %1$s</string>
+    <string name="tags_edit_dialog_title">Edit Tag</string>
+    <string name="tags_name_placeholder">Tag name</string>
+    <string name="tags_merge_entry">Merge into Another Tag…</string>
+    <string name="tags_save">Save</string>
+    <string name="tags_cancel">Cancel</string>
+    <string name="tags_merge_dialog_title">Merge Tag</string>
+    <string name="tags_merge_description_format">Merge “%1$s” into a target: all media linked to the source will also be linked to the target, and the source tag will be deleted</string>
+    <string name="tags_merge_target_empty">No target tags available</string>
+    <string name="tags_merging">Merging…</string>
+    <string name="tags_merge">Merge</string>
+    <string name="tags_delete_dialog_title">Delete Tag?</string>
+    <string name="tags_delete_dialog_message_format">Removes the tag “%1$s” from all media without deleting the media.</string>
+    <string name="tags_delete">Delete</string>
+    <string name="tags_error_name_empty">Tag name cannot be empty</string>
+    <string name="tags_error_name_too_long">Tag name cannot exceed %1$d characters</string>
+    <string name="tags_error_name_invalid">Tag name cannot contain newlines, control characters, or slashes</string>
+    <string name="tags_error_duplicate">A tag with this name already exists</string>
+    <string name="tags_error_not_found">Tag no longer exists</string>
+    <string name="tags_error_create_failed">Failed to create tag. Try again.</string>
+    <string name="tags_error_rename_failed">Failed to rename tag. Try again.</string>
+    <string name="tags_error_delete_failed">Failed to delete tag. Try again.</string>
+    <string name="tags_error_merge_failed">Failed to merge tags. Try again.</string>
+    <string name="tags_error_merge_same">Cannot merge a tag into itself</string>
+    <string name="tags_error_merge_source_missing">Source tag no longer exists</string>
+    <string name="tags_error_merge_target_missing">Target tag no longer exists</string>
+    <string name="tags_message_deleted">Tag deleted</string>
+    <string name="tags_message_merged_format">Merged into “%1$s”</string>
+</resources>

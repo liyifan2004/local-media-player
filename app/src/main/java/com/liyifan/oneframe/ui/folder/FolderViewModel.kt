@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagController、FolderTitleController
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
 [OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）与消息发送入口 postInfoMessage
 [POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、经 repository.tags 观察全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录），并把当前导入文件夹全部媒体未经筛选写入 FolderUiState.allItems 供播放列表导入匹配；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记、更新单条所选媒体显示标题（委托 FolderTitleController，成功清空选择并提示「标题已更新」），并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层与标题编辑状态；postInfoMessage 经同一消息流发送普通 Info 提示，供 FolderRoute 展示播放列表导出与导入结果。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -415,7 +416,7 @@ class FolderViewModel(
     }
 
     /** 在标签弹层内快速新建标签并自动关联到当前所选媒体。 */
-    fun createTagForSelected(rawName: String, onResult: (String?) -> Unit) {
+    fun createTagForSelected(rawName: String, onResult: (FolderTagError?) -> Unit) {
         tagController.createTag(rawName, onResult)
     }
 
@@ -437,12 +438,22 @@ class FolderViewModel(
             try {
                 repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
                 clearSelection()
-                val text = if (favorite) "已收藏 $count 项" else "已取消收藏 $count 项"
-                _messages.tryEmit(FolderMessage.Info(text))
+                val message = if (favorite) {
+                    FolderMessage.LocalizedInfo(
+                        R.string.folder_favorite_success_format,
+                        listOf(count),
+                    )
+                } else {
+                    FolderMessage.LocalizedInfo(
+                        R.string.folder_unfavorite_success_format,
+                        listOf(count),
+                    )
+                }
+                _messages.tryEmit(message)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.Info("收藏操作失败，请重试"))
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
             }
         }
     }
@@ -464,13 +475,11 @@ class FolderViewModel(
                 val text = removalMessage(result)
                 val undo = mediaUndoFor(result, text)
                 _pendingUndo.value = undo
-                _messages.tryEmit(
-                    if (undo == null) FolderMessage.Info(text) else FolderMessage.Undoable(text),
-                )
+                _messages.tryEmit(removalFolderMessage(result, undoable = undo != null))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.Info(REMOVAL_FAILED_MESSAGE))
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_removal_failed))
             }
         }
     }
@@ -486,11 +495,16 @@ class FolderViewModel(
             try {
                 repository.restoreMediaItems(undo.items)
                 _pendingUndo.value = null
-                _messages.tryEmit(FolderMessage.Info(restoredMessage(undo.items.size)))
+                _messages.tryEmit(
+                    FolderMessage.LocalizedInfo(
+                        R.string.folder_restore_success_format,
+                        listOf(undo.items.size),
+                    ),
+                )
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.Info(RESTORE_FAILED_MESSAGE))
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_restore_failed))
             }
         }
     }

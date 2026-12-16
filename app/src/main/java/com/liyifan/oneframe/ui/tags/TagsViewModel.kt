@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（MutableStateFlow、StateFlow、SharingStarted、asStateFlow、stateIn、combine）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（TagSummary、TagPolicy、TagNameError、TagMergeError）
-[OUTPUT]: 导出 TagsUiState（全部标签、searchQuery、派生 visibleTags 与 isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、创建/重命名/删除/合并标签、busy 防重复提交状态与 Snackbar 消息流）与 factory
-[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，过滤经 TagPolicy.filterSummaries 保持自然序，setSearchQuery/clearSearch 只改查询不改标签数据；创建与重命名先经 TagPolicy 同步校验并返回可读错误，重名与缺失映射为内联提示；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，成功写入「已合并到「目标」」消息流，失败通过回调返回可读错误；写库异常转为可读消息，删除异常写入单次消息流供页面 Snackbar 显示。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（MutableStateFlow、StateFlow、SharingStarted、asStateFlow、stateIn、combine）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（TagSummary、TagPolicy、TagNameError、TagMergeError）；依赖同包 TagsError、TagsMessage 与扩展映射 toTagsError
+[OUTPUT]: 导出 TagsUiState（全部标签、searchQuery、派生 visibleTags 与 isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、创建/重命名/删除/合并标签、busy 防重复提交状态与 TagsMessage 消息流）与 factory
+[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，过滤经 TagPolicy.filterSummaries 保持自然序，setSearchQuery/clearSearch 只改查询不改标签数据；创建与重命名先经 TagPolicy 同步校验并以 TagsError 回调，重名与缺失映射为错误枚举；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，成功写入 TagsMessage.Merged 消息流，失败通过回调返回 TagsError；写库异常转为 TagsError，删除结果写入单次 TagsMessage 消息流供页面按当前语言渲染 Snackbar。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,9 +14,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.TagMergeResult
-import com.liyifan.oneframe.data.TagWriteResult
-import com.liyifan.oneframe.domain.TagMergeError
-import com.liyifan.oneframe.domain.TagNameError
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
@@ -45,7 +42,7 @@ class TagsViewModel(
     private val repository: MediaRepository,
 ) : ViewModel() {
     private val _busy = MutableStateFlow(false)
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<TagsMessage?>(null)
     private val _searchQuery = MutableStateFlow("")
 
     val tags: StateFlow<List<TagSummary>> = repository.tags.observeSummaries()
@@ -66,8 +63,8 @@ class TagsViewModel(
 
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    /** 单次操作结果消息，由页面以 Snackbar 展示后调用 consumeMessage 清空。 */
-    val message: StateFlow<String?> = _message.asStateFlow()
+    /** 单次操作结果消息，由页面按当前语言渲染为 Snackbar 后调用 consumeMessage 清空。 */
+    val message: StateFlow<TagsMessage?> = _message.asStateFlow()
 
     /** 更新标签搜索词；空白查询等价于不过滤。 */
     fun setSearchQuery(query: String) {
@@ -79,44 +76,44 @@ class TagsViewModel(
         _searchQuery.value = ""
     }
 
-    fun createTag(rawName: String, onResult: (String?) -> Unit) {
+    fun createTag(rawName: String, onResult: (TagsError?) -> Unit) {
         val validation = TagPolicy.validateName(rawName)
         if (validation != null) {
-            onResult(TagPolicy.nameErrorMessage(validation))
+            onResult(validation.toTagsError())
             return
         }
         if (_busy.value) return
         _busy.value = true
         viewModelScope.launch {
             val error = try {
-                tagWriteErrorMessage(repository.tags.createTag(rawName))
+                repository.tags.createTag(rawName).toTagsError()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                "创建标签失败，请重试"
+                TagsError.CREATE_FAILED
             }
             _busy.value = false
             onResult(error)
         }
     }
 
-    fun renameTag(tagId: Long, rawName: String, onResult: (String?) -> Unit) {
+    fun renameTag(tagId: Long, rawName: String, onResult: (TagsError?) -> Unit) {
         val validation = TagPolicy.validateName(rawName)
         if (validation != null) {
-            onResult(TagPolicy.nameErrorMessage(validation))
+            onResult(validation.toTagsError())
             return
         }
         if (_busy.value) return
         _busy.value = true
         viewModelScope.launch {
             val error = try {
-                tagWriteErrorMessage(repository.tags.renameTag(tagId, rawName))
+                repository.tags.renameTag(tagId, rawName).toTagsError()
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                "重命名失败，请重试"
+                TagsError.RENAME_FAILED
             }
-            if (error != null) _message.value = error
+            if (error != null) _message.value = TagsMessage.Error(error)
             _busy.value = false
             onResult(error)
         }
@@ -128,11 +125,11 @@ class TagsViewModel(
         viewModelScope.launch {
             try {
                 val deleted = repository.tags.deleteTag(tagId)
-                _message.value = if (deleted) "已删除标签" else "标签已不存在"
+                _message.value = if (deleted) TagsMessage.Deleted else TagsMessage.NotFound
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _message.value = "删除标签失败，请重试"
+                _message.value = TagsMessage.DeleteFailed
             } finally {
                 _busy.value = false
             }
@@ -140,18 +137,18 @@ class TagsViewModel(
     }
 
     /**
-     * 将来源标签合并到目标标签；成功写入 Snackbar 消息并回调 null，失败通过回调返回可读错误。
+     * 将来源标签合并到目标标签；成功写入 TagsMessage.Merged 消息并回调 null，失败通过回调返回错误枚举。
      * 先经 TagPolicy.validateMerge 校验同 id 与存在性，busy 期间忽略重复提交。
      */
     fun mergeTags(
         sourceId: Long,
         targetId: Long,
         targetName: String,
-        onResult: (String?) -> Unit,
+        onResult: (TagsError?) -> Unit,
     ) {
         val validation = TagPolicy.validateMerge(sourceId, targetId, tags.value)
         if (validation != null) {
-            onResult(TagPolicy.mergeErrorMessage(validation))
+            onResult(validation.toTagsError())
             return
         }
         if (_busy.value) return
@@ -160,18 +157,18 @@ class TagsViewModel(
             val error = try {
                 when (val result = repository.tags.mergeTags(sourceId, targetId)) {
                     is TagMergeResult.Success -> {
-                        _message.value = "已合并到「$targetName」"
+                        _message.value = TagsMessage.Merged(targetName)
                         null
                     }
-                    TagMergeResult.SameTag -> TagPolicy.mergeErrorMessage(TagMergeError.SAME_TAG)
-                    TagMergeResult.SourceNotFound -> TagPolicy.mergeErrorMessage(TagMergeError.SOURCE_NOT_FOUND)
-                    TagMergeResult.TargetNotFound -> TagPolicy.mergeErrorMessage(TagMergeError.TARGET_NOT_FOUND)
-                    TagMergeResult.Failure -> "合并失败，请重试"
+                    TagMergeResult.SameTag -> TagsError.MERGE_SAME_TAG
+                    TagMergeResult.SourceNotFound -> TagsError.MERGE_SOURCE_MISSING
+                    TagMergeResult.TargetNotFound -> TagsError.MERGE_TARGET_MISSING
+                    TagMergeResult.Failure -> TagsError.MERGE_FAILED
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                "合并失败，请重试"
+                TagsError.MERGE_FAILED
             }
             _busy.value = false
             onResult(error)
@@ -180,15 +177,6 @@ class TagsViewModel(
 
     fun consumeMessage() {
         _message.value = null
-    }
-
-    private fun tagWriteErrorMessage(result: TagWriteResult): String? = when (result) {
-        is TagWriteResult.Success -> null
-        TagWriteResult.EmptyName -> TagPolicy.nameErrorMessage(TagNameError.EMPTY)
-        TagWriteResult.TooLong -> TagPolicy.nameErrorMessage(TagNameError.TOO_LONG)
-        TagWriteResult.InvalidCharacter -> TagPolicy.nameErrorMessage(TagNameError.INVALID_CHARACTER)
-        TagWriteResult.DuplicateName -> "已有同名标签"
-        TagWriteResult.NotFound -> "标签已不存在"
     }
 
     companion object {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗）
-[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并展示内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗显示服务端错误。
+[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射为当前语言内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗并显示资源化服务端错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,7 +53,13 @@ internal fun RenameMediaDialog(
     val mediaId = state.mediaId ?: return
     var title by rememberSaveable(mediaId) { mutableStateOf(state.initialTitle) }
     val validation = MediaTitlePolicy.validateTitle(title)
-    val errorMessage = state.errorMessage ?: validation?.let(MediaTitlePolicy::titleErrorMessage)
+    val error = state.error ?: validation?.let { mediaTitleError ->
+        FolderTitleError.from(mediaTitleError)
+    }
+    val errorMessage = when (error) {
+        null -> null
+        else -> folderTitleErrorMessage(error)
+    }
     val canSubmit = !state.busy && validation == null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current

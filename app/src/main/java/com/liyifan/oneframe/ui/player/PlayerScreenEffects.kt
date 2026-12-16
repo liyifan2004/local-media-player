@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string.player_resize_* 资源与 kotlinx.coroutines delay/isActive
-[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError 或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理。
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive
+[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError 或防误触锁定期间暂停，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签（排序、去重、重名后缀、关闭字幕与字幕禁用语义与 PlaybackTrackPolicy 一致），localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -49,6 +51,7 @@ import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.TrackDescriptor
 import com.liyifan.oneframe.ui.theme.appColors
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -420,6 +423,180 @@ private data class PlayerTrackSnapshot(
     val subtitlesDisabled: Boolean = false,
 )
 
+private const val TRACK_LABEL_SEPARATOR = " · "
+
+private val LANGUAGE_NAME_RESOURCE_IDS: Map<String, Int> = mapOf(
+    "zh" to R.string.player_language_zh,
+    "chi" to R.string.player_language_zh,
+    "zho" to R.string.player_language_zh,
+    "cmn" to R.string.player_language_zh,
+    "yue" to R.string.player_language_yue,
+    "en" to R.string.player_language_en,
+    "eng" to R.string.player_language_en,
+    "ja" to R.string.player_language_ja,
+    "jpn" to R.string.player_language_ja,
+    "ko" to R.string.player_language_ko,
+    "kor" to R.string.player_language_ko,
+    "fr" to R.string.player_language_fr,
+    "fra" to R.string.player_language_fr,
+    "fre" to R.string.player_language_fr,
+    "de" to R.string.player_language_de,
+    "deu" to R.string.player_language_de,
+    "ger" to R.string.player_language_de,
+    "es" to R.string.player_language_es,
+    "spa" to R.string.player_language_es,
+    "pt" to R.string.player_language_pt,
+    "por" to R.string.player_language_pt,
+    "ru" to R.string.player_language_ru,
+    "rus" to R.string.player_language_ru,
+    "it" to R.string.player_language_it,
+    "ita" to R.string.player_language_it,
+    "ar" to R.string.player_language_ar,
+    "ara" to R.string.player_language_ar,
+    "th" to R.string.player_language_th,
+    "tha" to R.string.player_language_th,
+    "vi" to R.string.player_language_vi,
+    "vie" to R.string.player_language_vi,
+    "id" to R.string.player_language_id,
+    "ind" to R.string.player_language_id,
+    "ms" to R.string.player_language_ms,
+    "msa" to R.string.player_language_ms,
+    "may" to R.string.player_language_ms,
+    "hi" to R.string.player_language_hi,
+    "hin" to R.string.player_language_hi,
+    "tr" to R.string.player_language_tr,
+    "tur" to R.string.player_language_tr,
+    "nl" to R.string.player_language_nl,
+    "nld" to R.string.player_language_nl,
+    "dut" to R.string.player_language_nl,
+    "pl" to R.string.player_language_pl,
+    "pol" to R.string.player_language_pl,
+    "sv" to R.string.player_language_sv,
+    "swe" to R.string.player_language_sv,
+    "uk" to R.string.player_language_uk,
+    "ukr" to R.string.player_language_uk,
+)
+
+/** 语言代码映射为当前语言名称；未知代码回退小写规范化原码；空、und 与 unknown 返回 null。 */
+internal fun localizedLanguageDisplayName(context: Context, languageCode: String?): String? {
+    val normalized = languageCode?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    if (normalized.isEmpty() || normalized == "und" || normalized == "unknown") return null
+    val primary = normalized.substringBefore('-').substringBefore('_')
+    if (primary.isEmpty()) return null
+    val resourceId = LANGUAGE_NAME_RESOURCE_IDS[primary]
+    return if (resourceId != null) context.getString(resourceId) else normalized
+}
+
+private fun localizedTrackChannelLabel(context: Context, channelCount: Int): String? = when {
+    channelCount <= 0 -> null
+    channelCount == 1 -> context.getString(R.string.player_channel_mono)
+    channelCount == 2 -> context.getString(R.string.player_channel_stereo)
+    channelCount == 6 -> context.getString(R.string.player_channel_surround_5_1)
+    channelCount == 8 -> context.getString(R.string.player_channel_surround_7_1)
+    else -> context.getString(R.string.player_channel_count, channelCount)
+}
+
+/** 按 TrackDescriptor 字段与当前语言资源生成音轨/字幕标签，中文输出与 PlaybackTrackPolicy 一致。 */
+internal fun localizedTrackLabel(
+    context: Context,
+    descriptor: TrackDescriptor,
+    isSubtitle: Boolean,
+): String {
+    val languageLabel = localizedLanguageDisplayName(context, descriptor.language)
+    val displayName = descriptor.displayName?.trim().orEmpty()
+    val parts = mutableListOf<String>()
+    if (displayName.isNotEmpty()) {
+        parts += displayName
+        if (languageLabel != null && languageLabel != displayName) {
+            parts += languageLabel
+        }
+    } else if (languageLabel != null) {
+        parts += languageLabel
+    } else {
+        val formatResource = if (isSubtitle) {
+            R.string.player_track_subtitle_format
+        } else {
+            R.string.player_track_audio_format
+        }
+        parts += context.getString(formatResource, descriptor.trackIndex + 1)
+    }
+    localizedTrackChannelLabel(context, descriptor.channelCount)?.let { parts += it }
+    if (descriptor.isForced) {
+        parts += context.getString(R.string.player_track_forced_flag)
+    }
+    if (descriptor.isDefault) {
+        parts += context.getString(R.string.player_track_default_flag)
+    }
+    return parts.joinToString(TRACK_LABEL_SEPARATOR)
+}
+
+private fun buildLocalizedTrackChoices(
+    context: Context,
+    descriptors: List<TrackDescriptor>,
+    isSubtitle: Boolean,
+): List<TrackChoice> {
+    val ordered = descriptors
+        .sortedWith(compareBy({ it.groupIndex }, { it.trackIndex }))
+        .distinctBy { it.id }
+    val usedLabels = mutableSetOf<String>()
+    return ordered.map { descriptor ->
+        val baseLabel = localizedTrackLabel(context, descriptor, isSubtitle)
+        val uniqueLabel = uniqueLocalizedTrackLabel(context, baseLabel, usedLabels)
+        TrackChoice(
+            id = descriptor.id,
+            label = uniqueLabel,
+            isSelected = descriptor.isSelected,
+        )
+    }
+}
+
+private fun uniqueLocalizedTrackLabel(
+    context: Context,
+    baseLabel: String,
+    usedLabels: MutableSet<String>,
+): String {
+    if (usedLabels.add(baseLabel)) return baseLabel
+    var suffix = 2
+    while (true) {
+        val candidate = context.getString(R.string.player_track_duplicate_format, baseLabel, suffix)
+        if (usedLabels.add(candidate)) return candidate
+        suffix++
+    }
+}
+
+private fun buildLocalizedAudioChoices(
+    context: Context,
+    descriptors: List<TrackDescriptor>,
+): List<TrackChoice> = buildLocalizedTrackChoices(context, descriptors, isSubtitle = false)
+
+private fun buildLocalizedSubtitleChoices(
+    context: Context,
+    descriptors: List<TrackDescriptor>,
+    subtitlesDisabled: Boolean,
+): List<TrackChoice> {
+    val trackChoices = buildLocalizedTrackChoices(context, descriptors, isSubtitle = true).map { choice ->
+        if (subtitlesDisabled) choice.copy(isSelected = false) else choice
+    }
+    val closedSelected = subtitlesDisabled || trackChoices.none { it.isSelected }
+    return listOf(
+        TrackChoice(
+            id = null,
+            label = context.getString(R.string.player_subtitles_off),
+            isSelected = closedSelected,
+        ),
+    ) + trackChoices
+}
+
+/** 生成外挂字幕显示标签：当前语言名加文件名前缀，如「中文 · movie.srt」或「English · movie.srt」。 */
+internal fun localizedSubtitleLabel(context: Context, fileName: String, language: String?): String {
+    val baseName = fileName.trim()
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .ifEmpty { context.getString(R.string.player_external_subtitle_fallback) }
+    val languageName = localizedLanguageDisplayName(context, language) ?: return baseName
+    return languageName + TRACK_LABEL_SEPARATOR + baseName
+}
+
 /** 监听当前媒体的 Track 列表与字幕禁用状态，转换为可读的音轨/字幕选项。 */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
@@ -447,12 +624,16 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
     }
     val currentSnapshot = snapshot
     val techInfo = rememberPlayerTechInfoState(player, itemId)
-    return remember(currentSnapshot, techInfo) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    return remember(currentSnapshot, techInfo, context, configuration) {
         PlayerTrackUiState(
-            audioChoices = PlaybackTrackPolicy.buildAudioChoices(
+            audioChoices = buildLocalizedAudioChoices(
+                context,
                 currentSnapshot.tracks.audioTrackDescriptors(),
             ),
-            subtitleChoices = PlaybackTrackPolicy.buildSubtitleChoices(
+            subtitleChoices = buildLocalizedSubtitleChoices(
+                context,
                 currentSnapshot.tracks.textTrackDescriptors(),
                 subtitlesDisabled = currentSnapshot.subtitlesDisabled,
             ),

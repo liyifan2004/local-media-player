@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.theme（appColors、Spacing）；依赖同包 FolderSummary（来自 HomeViewModel）
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog 与 RenameFolderDialog
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并展示内联错误（校验与结果文案来自 domain.FolderAliasPolicy 与 HomeViewModel），确认时经回调提交并由页面关闭。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并经 ui.folder.folderAliasErrorMessage 资源映射展示内联错误（结果文案暂来自 HomeViewModel），确认时经回调提交并由页面关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
+import com.liyifan.oneframe.ui.folder.folderAliasErrorMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -148,7 +149,7 @@ internal fun RenameFolderDialog(
     var name by rememberSaveable(summary.folder.id) { mutableStateOf(summary.folder.name) }
     var resultError by remember(summary.folder.id) { mutableStateOf<String?>(null) }
     val validation = FolderAliasPolicy.validateAlias(name)
-    val errorMessage = resultError ?: validation?.let(FolderAliasPolicy::aliasErrorMessage)
+    val errorMessage = resultError ?: validation?.let { folderAliasErrorMessage(it) }
     val canSubmit = !busy && validation == null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current

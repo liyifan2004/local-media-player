@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage
-[OUTPUT]: 导出 FolderTagUiState 与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
-[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器持续收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，通过 MediaRepository.tags 批量写库，失败回滚乐观状态并回传错误消息。
+[INPUT]: 依赖 R.string 的 folder_* 字符串资源；依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
+[OUTPUT]: 导出 FolderTagError 枚举、FolderTagUiState（含 error: FolderTagError?）与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
+[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器持续收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，通过 MediaRepository.tags 批量写库，失败回滚乐观状态并写入 FolderTagError 供弹窗按当前语言渲染，同时发送资源化 Snackbar 消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.TagWriteResult
 import com.liyifan.oneframe.domain.TagNameError
@@ -23,8 +24,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal const val TAG_LOAD_FAILED_MESSAGE = "标签加载失败，请重试"
-internal const val TAG_UPDATE_FAILED_MESSAGE = "标签更新失败，请重试"
+/** 标签弹层错误枚举：校验、新建与更新失败由 FolderTagDialog 按当前语言资源渲染。 */
+enum class FolderTagError {
+    NAME_EMPTY,
+    NAME_TOO_LONG,
+    NAME_INVALID,
+    DUPLICATE_NAME,
+    NOT_FOUND,
+    CREATE_FAILED,
+    UPDATE_FAILED,
+}
 
 data class FolderTagUiState(
     val visible: Boolean = false,
@@ -34,7 +43,7 @@ data class FolderTagUiState(
     val pendingTagIds: Set<Long> = emptySet(),
     val loading: Boolean = false,
     val creating: Boolean = false,
-    val errorMessage: String? = null,
+    val error: FolderTagError? = null,
 )
 
 internal class FolderTagController(
@@ -94,7 +103,7 @@ internal class FolderTagController(
                         current
                     }
                 }
-                messageSink(FolderMessage.Info(TAG_LOAD_FAILED_MESSAGE))
+                messageSink(FolderMessage.LocalizedInfo(R.string.folder_tag_load_failed))
             }
         }
     }
@@ -110,7 +119,7 @@ internal class FolderTagController(
                 pendingTagIds = emptySet(),
                 loading = false,
                 creating = false,
-                errorMessage = null,
+                error = null,
             )
         }
     }
@@ -140,7 +149,7 @@ internal class FolderTagController(
             it.copy(
                 tagIdsByMedia = optimistic,
                 pendingTagIds = setOf(tagId),
-                errorMessage = null,
+                error = null,
             )
         }
         mutationJob = scope.launch {
@@ -165,13 +174,13 @@ internal class FolderTagController(
                     if (latest.visible && latest.selectedMediaIds == current.selectedMediaIds) {
                         latest.copy(
                             tagIdsByMedia = current.tagIdsByMedia,
-                            errorMessage = TAG_UPDATE_FAILED_MESSAGE,
+                            error = FolderTagError.UPDATE_FAILED,
                         )
                     } else {
                         latest
                     }
                 }
-                messageSink(FolderMessage.Info(TAG_UPDATE_FAILED_MESSAGE))
+                messageSink(FolderMessage.LocalizedInfo(R.string.folder_tag_update_failed))
             } finally {
                 _state.update { latest ->
                     if (latest.visible) {
@@ -184,10 +193,10 @@ internal class FolderTagController(
         }
     }
 
-    fun createTag(rawName: String, onResult: (String?) -> Unit) {
+    fun createTag(rawName: String, onResult: (FolderTagError?) -> Unit) {
         val validation = TagPolicy.validateName(rawName)
         if (validation != null) {
-            onResult(TagPolicy.nameErrorMessage(validation))
+            onResult(validation.toFolderTagError())
             return
         }
         val current = _state.value
@@ -196,7 +205,7 @@ internal class FolderTagController(
         if (createJob?.isActive == true) return
         val mediaIds = current.selectedMediaIds
         val normalized = TagPolicy.normalizeName(rawName)
-        _state.update { it.copy(creating = true, errorMessage = null) }
+        _state.update { it.copy(creating = true, error = null) }
         createJob = scope.launch {
             try {
                 when (val result = repository.tags.createTag(normalized)) {
@@ -216,34 +225,42 @@ internal class FolderTagController(
                         } catch (_: Exception) {
                             _state.update { latest ->
                                 if (latest.visible) {
-                                    latest.copy(errorMessage = TAG_UPDATE_FAILED_MESSAGE)
+                                    latest.copy(error = FolderTagError.UPDATE_FAILED)
                                 } else {
                                     latest
                                 }
                             }
-                            messageSink(FolderMessage.Info(TAG_UPDATE_FAILED_MESSAGE))
+                            messageSink(FolderMessage.LocalizedInfo(R.string.folder_tag_update_failed))
                         }
                         onResult(null)
                     }
 
-                    else -> onResult(tagWriteErrorMessage(result) ?: "创建标签失败，请重试")
+                    else -> onResult(
+                        result.toFolderTagError() ?: FolderTagError.CREATE_FAILED,
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                onResult("创建标签失败，请重试")
+                onResult(FolderTagError.CREATE_FAILED)
             } finally {
                 _state.update { it.copy(creating = false) }
             }
         }
     }
+}
 
-    private fun tagWriteErrorMessage(result: TagWriteResult): String? = when (result) {
-        is TagWriteResult.Success -> null
-        TagWriteResult.EmptyName -> TagPolicy.nameErrorMessage(TagNameError.EMPTY)
-        TagWriteResult.TooLong -> TagPolicy.nameErrorMessage(TagNameError.TOO_LONG)
-        TagWriteResult.InvalidCharacter -> TagPolicy.nameErrorMessage(TagNameError.INVALID_CHARACTER)
-        TagWriteResult.DuplicateName -> "已有同名标签"
-        TagWriteResult.NotFound -> "标签已不存在"
-    }
+private fun TagNameError.toFolderTagError(): FolderTagError = when (this) {
+    TagNameError.EMPTY -> FolderTagError.NAME_EMPTY
+    TagNameError.TOO_LONG -> FolderTagError.NAME_TOO_LONG
+    TagNameError.INVALID_CHARACTER -> FolderTagError.NAME_INVALID
+}
+
+private fun TagWriteResult.toFolderTagError(): FolderTagError? = when (this) {
+    is TagWriteResult.Success -> null
+    TagWriteResult.EmptyName -> FolderTagError.NAME_EMPTY
+    TagWriteResult.TooLong -> FolderTagError.NAME_TOO_LONG
+    TagWriteResult.InvalidCharacter -> FolderTagError.NAME_INVALID
+    TagWriteResult.DuplicateName -> FolderTagError.DUPLICATE_NAME
+    TagWriteResult.NotFound -> FolderTagError.NOT_FOUND
 }

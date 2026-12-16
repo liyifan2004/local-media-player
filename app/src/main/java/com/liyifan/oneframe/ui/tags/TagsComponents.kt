@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）
+[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）
 [OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（标签输入框配色）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；tagFieldColors 同时供新建输入框与编辑弹窗复用。
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；全部可见文案经 tags_* 中英资源渲染；tagFieldColors 同时供新建输入框与编辑弹窗复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -63,7 +65,7 @@ internal fun TagsSearchField(
         modifier = modifier.fillMaxWidth(),
         placeholder = {
             Text(
-                text = "搜索标签",
+                text = stringResource(R.string.tags_search_placeholder),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textTertiary,
             )
@@ -81,7 +83,7 @@ internal fun TagsSearchField(
                 IconButton(onClick = onClearQuery) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "清除搜索",
+                        contentDescription = stringResource(R.string.tags_clear_search),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -114,10 +116,16 @@ internal fun TagsSearchEmptyState(
     ) {
         EmptyState(
             icon = Icons.Rounded.SearchOff,
-            title = "未找到匹配的标签",
-            description = "没有名称包含「${TagPolicy.normalizeName(query)}」的标签，试试其他关键词。",
+            title = stringResource(R.string.tags_search_empty_title),
+            description = stringResource(
+                R.string.tags_search_empty_description_format,
+                TagPolicy.normalizeName(query),
+            ),
             action = {
-                AppPrimaryButton(text = "清除搜索", onClick = onClearSearch)
+                AppPrimaryButton(
+                    text = stringResource(R.string.tags_clear_search),
+                    onClick = onClearSearch,
+                )
             },
         )
     }
@@ -155,7 +163,7 @@ internal fun TagRow(
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = "${tag.mediaCount} 个媒体",
+                    text = stringResource(R.string.tags_media_count_format, tag.mediaCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
@@ -163,14 +171,20 @@ internal fun TagRow(
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
-                    contentDescription = "编辑标签 ${tag.name}",
+                    contentDescription = stringResource(
+                        R.string.tags_edit_content_description_format,
+                        tag.name,
+                    ),
                     tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
                 )
             }
             IconButton(onClick = onDelete, enabled = enabled) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "删除标签 ${tag.name}",
+                    contentDescription = stringResource(
+                        R.string.tags_delete_content_description_format,
+                        tag.name,
+                    ),
                     tint = if (enabled) appColors.error else appColors.textTertiary,
                 )
             }
