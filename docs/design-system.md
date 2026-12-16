@@ -146,6 +146,8 @@ omitted: []
 
 ## 4. 间距、圆角与触控尺寸
 
+卡片密度提供两档内边距：标准 `cardPadding`（16dp）与紧凑 `cardPaddingCompact`（12dp），分别用于主要卡片与列表行/紧凑卡片；按钮/芯片尺寸由 `ComponentTokens` 统一。
+
 组件级 Token 见 `ui/theme/ComponentTokens.kt`（`ButtonHeight 48dp`、`ChipMinHeight 44dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`）。
 
 ### 4.1 间距（`ui/theme/Spacing.kt`）

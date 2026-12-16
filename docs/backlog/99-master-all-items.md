@@ -616,7 +616,7 @@
 - **VIS-A9** 设置页主题网格按「浅色 / 深色」分段或分组，避免 2×4 平铺扫读成本（状态 ✅；v0.5.45；优先级 P1；NUDGE 2 网格、5 比例；SettingsScreen.kt chunked(2)）
 - **VIS-A10** 主题卡迷你预览升级为「真实组件缩略」（Hero 卡+主按钮+文字），替代抽象色块（状态 🔧；优先级 P2；SettingsScreen.kt ThemeMiniPreview；NUDGE 13 视觉）
 - **VIS-A11** 主题卡选中态用「2dp accent 边框 + 勾选圆点 + 屏幕阅读器选中」三重编码（状态 🔧；优先级 P1；SettingsScreen.kt；DS §6.4；NUDGE 15 无障碍）
-- **VIS-A12** 主题切换增加短促颜色过渡（约 180ms），避免整屏瞬变闪烁（状态 ⬜；优先级 P2；NUDGE 10 动效；IMP motion）
+- **VIS-A12** 主题切换增加短促颜色过渡（约 180ms），避免整屏瞬变闪烁（状态 ✅；v0.6.2；OneFrameTheme animatedColors；优先级 P2；NUDGE 10 动效；IMP motion）
 - **VIS-A13** 主题切换时窗口底色、系统栏、导航栏联动无闪烁（状态 🔧；优先级 P1；MainActivity.kt SideEffect；DS §2.2）
 - **VIS-A14** 主题名称与描述文案统一风格与长度（现描述 11–16 字，含“·”分隔）（状态 🔧；优先级 P2；AppSettings.kt；NUDGE 4 沟通）
 - **VIS-A15** 为每套主题补充一句情绪/场景定位（影院/日间/夜间/护眼）写入选择器说明（状态 ✅；v0.5.79；AppThemeId.description + 中英资源；优先级 P2；DS §2 表格“定位”列）
@@ -702,7 +702,7 @@
 - **VIS-D8** 平板/横屏下设置页主题网格改为 4 列（现固定 chunked(2)）（状态 ✅；v0.5.64；themeGridColumns + BoxWithConstraints；优先级 P2；SettingsScreen.kt；NUDGE 2 网格）
 - **VIS-D9** 首页文件夹网格列数抽成策略函数并单测（现依赖 `ScreenLayoutPolicy`）（状态 🔧；优先级 P2；HomeScreen.kt `GridCells.Fixed(homeColumns)`）
 - **VIS-D10** 目录网格列数策略统一到同一断点规则，避免首页/目录列数不一致（状态 🔧；优先级 P2；FolderScreen.kt；ScreenLayoutPolicy）
-- **VIS-D11** 卡片密度模式：紧凑/标准两档内边距（cardPaddingCompact 12 / cardPadding 16）落地（状态 ⬜；优先级 P2；SPACE；NUDGE 5 比例）
+- **VIS-D11** 卡片密度模式：紧凑/标准两档内边距（cardPaddingCompact 12 / cardPadding 16）落地（状态 ✅；v0.6.2；design-system §4 双档说明与 AppSpacing token；优先级 P2；SPACE；NUDGE 5 比例）
 - **VIS-D12** 列表/网格切换控件视觉统一：分段控件或单选图标按钮，选中态明确（状态 🔧；优先级 P2；FolderScreen.kt；QIAOMU 61 切换组）
 - **VIS-D13** 网格项间距 12dp、区块 24dp、组内 4/8dp 的节奏复核（避免所有间距等重）（状态 🔧；优先级 P2；NUDGE 5；IMP layout rhythm）
 - **VIS-D14** 骨架屏组件：首页 Hero、最近轨道、网格/列表加载占位替代纯转圈（状态 ✅；v0.5.93；HomeSkeletonPlaceholder 静态骨架；优先级 P2；QIAOMU 49 骨架屏；ID 渐进式渲染 🧪）
