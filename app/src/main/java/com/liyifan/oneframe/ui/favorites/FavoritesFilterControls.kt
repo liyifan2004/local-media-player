@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort）、semantics（stateDescription）；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）
-[OUTPUT]: 导出 internal FavoritesTagFilterChip、FavoritesSortMenu 与排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
-[POS]: ui/favorites 的标签筛选与排序控件层。FavoritesTagFilterChip 是 48dp 标签下拉芯片（选中显示「标签：名称」，菜单含全部标签与各标签媒体数、Check 高亮、无标签时隐藏）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），文案与目录页和搜索页一致；只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle）、semantics（stateDescription）；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）
+[OUTPUT]: 导出 internal FavoritesTagFilterChip、FavoritesSortMenu、FavoritesPlayQueueMenu 与排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
+[POS]: ui/favorites 的标签筛选、排序与播放菜单控件层。FavoritesTagFilterChip 是 48dp 标签下拉芯片（选中显示「标签：名称」，菜单含全部标签与各标签媒体数、Check 高亮、无标签时隐藏）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），文案与目录页和搜索页一致；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」DropdownMenu（带当前可见数量 stateDescription，可见收藏为空时不渲染）；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -258,4 +261,84 @@ private fun FavoritesSortMenuOption(
         },
         onClick = onClick,
     )
+}
+
+@Composable
+internal fun FavoritesPlayQueueMenu(
+    mediaCount: Int,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
+) {
+    if (mediaCount <= 0) return
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { menuExpanded = true },
+            modifier = Modifier
+                .size(48.dp)
+                .semantics {
+                    stateDescription = "当前可见 $mediaCount 个收藏，可全部播放或随机播放"
+                },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = "播放全部或随机播放",
+                tint = appColors.accent,
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            containerColor = appColors.surfaceElevated,
+        ) {
+            DropdownMenuItem(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { stateDescription = "按当前排序顺序播放全部 $mediaCount 个收藏" },
+                text = {
+                    Text(
+                        text = "播放全部",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        contentDescription = null,
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onPlayAll()
+                },
+            )
+            DropdownMenuItem(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { stateDescription = "打乱后播放全部 $mediaCount 个收藏" },
+                text = {
+                    Text(
+                        text = "随机播放",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = null,
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onShuffleAll()
+                },
+            )
+        }
+    }
 }

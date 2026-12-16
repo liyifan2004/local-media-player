@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、FavoritesFilter.label、buildFavoritePlayOrder；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数（内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；FavoritesScreen 组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列；FavoritesScreen 组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
@@ -55,11 +56,26 @@ fun FavoritesRoute(
         viewModel.consumeMessage()
     }
 
+    val startVisiblePlayback: (shuffle: Boolean) -> Unit = { shuffle ->
+        val groups = (uiState as? FavoritesUiState.Ready)?.groups.orEmpty()
+        val order = buildFavoritePlayOrder(groups = groups, shuffle = shuffle)
+        val firstId = order.firstOrNull()
+        if (firstId != null) {
+            PlaybackQueueHandoff.set(order, initialMediaId = firstId)
+            onPlayItem(firstId)
+        }
+    }
+
     FavoritesScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
-        onPlayItem = onPlayItem,
+        onPlayItem = { mediaId ->
+            PlaybackQueueHandoff.clear()
+            onPlayItem(mediaId)
+        },
+        onPlayAll = { startVisiblePlayback(false) },
+        onShuffleAll = { startVisiblePlayback(true) },
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
         onTagFilterChange = viewModel::setTagFilter,
@@ -76,6 +92,8 @@ private fun FavoritesScreen(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onPlayItem: (Long) -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit,
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (FavoritesFilter) -> Unit,
     onTagFilterChange: (Long?) -> Unit,
@@ -84,6 +102,10 @@ private fun FavoritesScreen(
     onSortDirectionChange: (SortDirection) -> Unit,
     onRemoveFavorite: (MediaItemEntity) -> Unit,
 ) {
+    val visibleFavoriteCount = (uiState as? FavoritesUiState.Ready)
+        ?.groups
+        ?.sumOf { group -> group.entries.size }
+        ?: 0
     Scaffold(
         modifier = Modifier.semantics { paneTitle = "我的收藏" },
         containerColor = appColors.background,
@@ -92,6 +114,13 @@ private fun FavoritesScreen(
             AppTopBar(
                 title = "我的收藏",
                 onBack = onBack,
+                actions = {
+                    FavoritesPlayQueueMenu(
+                        mediaCount = visibleFavoriteCount,
+                        onPlayAll = onPlayAll,
+                        onShuffleAll = onShuffleAll,
+                    )
+                },
             )
         },
     ) { padding ->

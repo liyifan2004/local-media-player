@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、FolderTitleEditState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog、RenameMediaDialog；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、QueuePlaybackPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、FolderTitleEditState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog、RenameMediaDialog、FolderPlaylistExporter（rememberFolderPlaylistExport、playlistSourceName）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、M3uEntry、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、QueuePlaybackPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签/标题编辑弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、搜索栏展开状态（网格/列表视图状态取自 uiState.gridMode 并经 viewModel.setGridMode 持久化）、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标题编辑弹窗 → 关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口、排序菜单入口与播放选项入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调，标题编辑弹窗显示时在页面外挂载 RenameMediaDialog 并转发保存/输入变更/关闭回调。FolderRoute 的「播放全部」把当前可见媒体 id 经 QueuePlaybackPolicy 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列，播放页消费后即清空。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签/标题编辑弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、搜索栏展开状态（网格/列表视图状态取自 uiState.gridMode 并经 viewModel.setGridMode 持久化）、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标题编辑弹窗 → 关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口、排序菜单入口与播放选项入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调，标题编辑弹窗显示时在页面外挂载 RenameMediaDialog 并转发保存/输入变更/关闭回调。FolderRoute 的「播放全部」把当前可见媒体 id 经 QueuePlaybackPolicy 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列，播放页消费后即清空；播放列表导出经 rememberFolderPlaylistExport 以当前可见 items 映射的 M3uEntry 快照启动 CreateDocument 选择器，结果文案经 viewModel.postInfoMessage 复用单一消息收集循环展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
+import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTypeFilter
@@ -111,6 +112,15 @@ fun FolderRoute(
             onItemClick(firstId)
         }
     }
+    val playlistExport = rememberFolderPlaylistExport(onMessage = viewModel::postInfoMessage)
+    val exportVisiblePlaylist: () -> Unit = {
+        playlistExport.onExportRequested(
+            playlistSourceName(uiState.folder?.name, uiState.currentPath),
+            uiState.items.map { item ->
+                M3uEntry(title = item.title, uri = item.uri, durationMs = item.durationMs)
+            },
+        )
+    }
 
     FolderScreen(
         uiState = uiState,
@@ -141,6 +151,8 @@ fun FolderRoute(
         },
         onPlayAll = { startVisiblePlayback(false) },
         onShuffleAll = { startVisiblePlayback(true) },
+        onExportPlaylist = exportVisiblePlaylist,
+        isExportingPlaylist = playlistExport.isExporting,
         onToggleSelection = viewModel::toggleSelection,
         onSelectAll = viewModel::selectAll,
         onClearSelection = viewModel::exitSelection,
@@ -192,6 +204,8 @@ private fun FolderScreen(
     onItemClick: (Long) -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
+    onExportPlaylist: () -> Unit,
+    isExportingPlaylist: Boolean,
     onToggleSelection: (Long) -> Unit,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
@@ -281,6 +295,8 @@ private fun FolderScreen(
                                 mediaCount = uiState.items.size,
                                 onPlayAll = onPlayAll,
                                 onShuffleAll = onShuffleAll,
+                                onExportPlaylist = onExportPlaylist,
+                                exportInProgress = isExportingPlaylist,
                             )
                             if (folder != null) {
                                 IconButton(
