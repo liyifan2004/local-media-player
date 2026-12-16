@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.92 已发布：design-system.md 新增 §1.4 Token 三层架构（Primitive/Semantic/Component）与阴影例外单一光源规则，核销 VIS-F3/F9；releases/latest 重定向指向 v0.5.92。
 - v0.5.91 已发布：新增 ui/components/AppHaptics（light=TextHandleMove、confirm/warning=LongPress，统一 enabled 过滤），PlayerHaptics.performPlayerHaptic 委托 AppHaptics.perform；新增 AppHapticsTest 2 用例，核销 VIS-F7；releases/latest 重定向指向 v0.5.91。
 - v0.5.90 已发布：新增 ui/theme/ComponentTokens.kt（ButtonHeight 48dp / ChipMinHeight 44dp / IconButtonSize 48dp / CardBorderWidth 1dp / BadgeRadius 6dp）并接入 AppButtons 与 ChoiceChip；design-system 补充组件级 Token 与缩略图比例评估说明，核销 VIS-F4/D23；releases/latest 重定向指向 v0.5.90。
 - v0.5.89 已发布：AndroidManifest 启用 enableOnBackInvokedCallback 支持系统预测性返回，design-system YAML omitted 清单清零；DesignSystemGateTest 新增禁止 blur/RenderEffect/glass 效果门禁；核销 VIS-F21/F11/F15/A20/A21/B21；releases/latest 重定向指向 v0.5.89。
@@ -198,4 +199,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=147 / versionName=0.5.91`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=148 / versionName=0.5.92`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
