@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
-[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
+[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与清空确认 AlertDialog；筛选芯片与标签下拉控件在 HistoryFilterControls.kt）
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Star
@@ -68,7 +65,6 @@ import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -119,6 +115,8 @@ fun HistoryRoute(
         onPlayItem = onPlayItem,
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
+        onTagFilterChange = viewModel::setTagFilter,
+        onClearFilters = viewModel::clearFilters,
         onToggleFavorite = viewModel::toggleFavorite,
         onMarkWatched = viewModel::markWatched,
         onResetProgress = viewModel::resetProgress,
@@ -179,6 +177,8 @@ private fun HistoryScreen(
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (HistoryFilter) -> Unit,
+    onTagFilterChange: (Long?) -> Unit,
+    onClearFilters: () -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onMarkWatched: (HistoryEntry) -> Unit,
     onResetProgress: (HistoryEntry) -> Unit,
@@ -256,7 +256,10 @@ private fun HistoryScreen(
                     )
                     HistoryFilterChips(
                         selected = state.filter,
+                        tags = state.tags,
+                        selectedTagId = state.selectedTagId,
                         onSelect = onFilterSelect,
+                        onTagFilterChange = onTagFilterChange,
                         modifier = Modifier.padding(
                             start = AppSpacing.screenHorizontal,
                             end = AppSpacing.screenHorizontal,
@@ -271,6 +274,28 @@ private fun HistoryScreen(
                     ) {
                         if (state.entries.isEmpty()) {
                             val filterLabel = historyFilterLabel(state.filter)
+                            val selectedTagName = state.tags
+                                .firstOrNull { tag -> tag.id == state.selectedTagId }
+                                ?.name
+                            val emptyDescription = when {
+                                selectedTagName != null && state.filter != HistoryFilter.ALL ->
+                                    stringResource(
+                                        R.string.history_filtered_empty_by_filter_and_tag,
+                                        filterLabel,
+                                        selectedTagName,
+                                    )
+
+                                selectedTagName != null ->
+                                    stringResource(
+                                        R.string.history_filtered_empty_by_tag,
+                                        selectedTagName,
+                                    )
+
+                                else -> stringResource(
+                                    R.string.history_filtered_empty_description,
+                                    filterLabel,
+                                )
+                            }
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
@@ -278,14 +303,11 @@ private fun HistoryScreen(
                                 EmptyState(
                                     icon = Icons.Rounded.History,
                                     title = stringResource(R.string.history_filtered_empty_title),
-                                    description = stringResource(
-                                        R.string.history_filtered_empty_description,
-                                        filterLabel,
-                                    ),
+                                    description = emptyDescription,
                                     action = {
                                         AppPrimaryButton(
                                             text = stringResource(R.string.history_view_all),
-                                            onClick = { onFilterSelect(HistoryFilter.ALL) },
+                                            onClick = onClearFilters,
                                         )
                                     },
                                 )
@@ -343,31 +365,6 @@ private fun HistorySummaryCard(
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textSecondary,
         )
-    }
-}
-
-@Composable
-private fun HistoryFilterChips(
-    selected: HistoryFilter,
-    onSelect: (HistoryFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HistoryFilter.entries.forEach { filter ->
-            ChoiceChip(
-                text = historyFilterLabel(filter),
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-                shape = MaterialTheme.shapes.small,
-            )
-        }
     }
 }
 
@@ -589,15 +586,4 @@ private fun historyDateLabelText(label: HistoryDateLabel): String = formatHistor
     unknownText = stringResource(R.string.history_date_unknown),
     monthDayFormat = stringResource(R.string.history_date_month_day_format),
     fullDateFormat = stringResource(R.string.history_date_full_date_format),
-)
-
-@Composable
-private fun historyFilterLabel(filter: HistoryFilter): String = stringResource(
-    when (filter) {
-        HistoryFilter.ALL -> R.string.history_filter_all
-        HistoryFilter.VIDEO -> R.string.history_filter_video
-        HistoryFilter.AUDIO -> R.string.history_filter_audio
-        HistoryFilter.FAVORITE -> R.string.history_filter_favorite
-        HistoryFilter.UNFINISHED -> R.string.history_filter_unfinished
-    },
 )

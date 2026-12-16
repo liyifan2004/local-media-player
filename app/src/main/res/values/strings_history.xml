@@ -10,6 +10,8 @@
     <string name="history_back_to_library">返回媒体库</string>
     <string name="history_filtered_empty_title">当前筛选下没有记录</string>
     <string name="history_filtered_empty_description">没有符合「%1$s」的播放历史。</string>
+    <string name="history_filtered_empty_by_tag">没有带有「%1$s」标签的播放历史。</string>
+    <string name="history_filtered_empty_by_filter_and_tag">没有同时符合「%1$s」和标签「%2$s」的播放历史。</string>
     <string name="history_view_all">查看全部</string>
     <string name="history_summary_primary">共 %1$d 条记录 · 已看完 %2$d · 观看中 %3$d</string>
     <string name="history_summary_secondary">累计观看 %1$s · 收藏 %2$d</string>
@@ -18,6 +20,14 @@
     <string name="history_filter_audio">音频</string>
     <string name="history_filter_favorite">收藏</string>
     <string name="history_filter_unfinished">未看完</string>
+    <string name="history_tag_filter_label">标签</string>
+    <string name="history_tag_filter_selected_format">标签：%1$s</string>
+    <string name="history_tag_all">全部标签</string>
+    <string name="history_tag_empty">还没有标签</string>
+    <string name="history_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>
+    <string name="history_tag_state_unselected">未选择标签筛选，点按选择标签</string>
+    <string name="history_tag_media_count_format">%1$d 个</string>
+    <string name="history_tag_selected">已选中</string>
     <string name="history_progress_watched_with_duration">已看到 %1$s / %2$s</string>
     <string name="history_progress_watched">已看到 %1$s</string>
     <string name="history_progress_finished">已看完 · 全长 %1$s</string>

@@ -10,6 +10,8 @@
     <string name="history_back_to_library">Back to Media Library</string>
     <string name="history_filtered_empty_title">No records match this filter</string>
     <string name="history_filtered_empty_description">No playback history matches “%1$s”.</string>
+    <string name="history_filtered_empty_by_tag">No playback history has the tag “%1$s”.</string>
+    <string name="history_filtered_empty_by_filter_and_tag">No playback history matches both “%1$s” and the tag “%2$s”.</string>
     <string name="history_view_all">View All</string>
     <string name="history_summary_primary">%1$d records · %2$d finished · %3$d in progress</string>
     <string name="history_summary_secondary">%1$s watched · %2$d favorites</string>
@@ -18,6 +20,14 @@
     <string name="history_filter_audio">Audio</string>
     <string name="history_filter_favorite">Favorites</string>
     <string name="history_filter_unfinished">Unfinished</string>
+    <string name="history_tag_filter_label">Tag</string>
+    <string name="history_tag_filter_selected_format">Tag: %1$s</string>
+    <string name="history_tag_all">All Tags</string>
+    <string name="history_tag_empty">No tags yet</string>
+    <string name="history_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
+    <string name="history_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
+    <string name="history_tag_media_count_format">%1$d items</string>
+    <string name="history_tag_selected">Selected</string>
     <string name="history_progress_watched_with_duration">Watched %1$s / %2$s</string>
     <string name="history_progress_watched">Watched %1$s</string>
     <string name="history_progress_finished">Finished · Full length %1$s</string>

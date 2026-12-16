@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats
-[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
-[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹与当前筛选，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filter 输出当前筛选列表、用 historyStats 汇总全部记录统计摘要；提供 setFilter、toggleFavorite（写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出资源化可撤销消息（失败发移除失败资源消息）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发已恢复资源消息，失败保留快照并发恢复失败资源消息，并用单任务防重复提交；消息文案由 HistoryRoute 按当前语言资源解析。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
+[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
+[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filterHistoryRecords 输出 HistoryFilter 与标签叠加筛选后的列表并保持日期分组顺序，用 historyStats 汇总全部记录统计摘要（不受筛选与标签影响）；标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选、标签筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出资源化可撤销消息（失败发移除失败资源消息）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发已恢复资源消息，失败保留快照并发恢复失败资源消息，并用单任务防重复提交；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,8 @@ import com.liyifan.oneframe.domain.HistoryKey
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryRecord
 import com.liyifan.oneframe.domain.HistoryStats
+import com.liyifan.oneframe.domain.MediaTagPair
+import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -56,38 +59,96 @@ sealed interface HistoryUiState {
             watchedDurationMs = 0L,
         ),
         val filter: HistoryFilter = HistoryFilter.ALL,
+        /** 当前生效的标签筛选 id；null 表示不按标签筛选。 */
+        val selectedTagId: Long? = null,
+        /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
+        val tags: List<TagSummary> = emptyList(),
     ) : HistoryUiState
 }
+
+private data class HistorySource(
+    val items: List<MediaItemEntity>,
+    val folders: List<ImportedFolderEntity>,
+)
+
+private data class HistoryFilterOptions(
+    val filter: HistoryFilter = HistoryFilter.ALL,
+    val selectedTagId: Long? = null,
+)
+
+private data class HistoryTagContext(
+    val tags: List<TagSummary>,
+    val pairs: List<MediaTagPair>,
+)
 
 class HistoryViewModel(
     private val repository: MediaRepository,
 ) : ViewModel() {
     private val filter = MutableStateFlow(HistoryFilter.ALL)
+    private val selectedTagId = MutableStateFlow<Long?>(null)
+    private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val _messages = MutableSharedFlow<HistoryMessage>(extraBufferCapacity = 8)
     private val _pendingUndo = MutableStateFlow(HistoryUndoSlot.EMPTY)
     private val inFlightRemovals = mutableSetOf<Long>()
     private val inFlightProgressUpdates = mutableSetOf<Long>()
     private var undoJob: Job? = null
+    private val historySource = combine(
+        repository.observeHistory(),
+        repository.observeFolders(),
+    ) { items, folders ->
+        HistorySource(items = items, folders = folders)
+    }
+    private val filterOptions = combine(
+        filter,
+        selectedTagId,
+    ) { currentFilter, currentTagId ->
+        HistoryFilterOptions(filter = currentFilter, selectedTagId = currentTagId)
+    }
+    private val tagContext = combine(
+        repository.tags.observeMediaTagPairs(),
+        tagSummaries,
+    ) { pairs, tags ->
+        HistoryTagContext(tags = tags, pairs = pairs)
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.tags.observeSummaries().collect { summaries ->
+                tagSummaries.value = summaries
+                val currentTagId = selectedTagId.value
+                if (currentTagId != null && summaries.none { tag -> tag.id == currentTagId }) {
+                    selectedTagId.compareAndSet(currentTagId, null)
+                }
+            }
+        }
+    }
 
     /** 一次性提示消息；页面单一收集循环展示，单次消费不重播。 */
     val messages: SharedFlow<HistoryMessage> = _messages.asSharedFlow()
 
     val uiState: StateFlow<HistoryUiState> =
         combine(
-            repository.observeHistory(),
-            repository.observeFolders(),
-            filter,
-        ) { items, folders, currentFilter ->
-            val allEntries = buildEntries(items, folders)
+            historySource,
+            filterOptions,
+            tagContext,
+        ) { source, options, tagContextValue ->
+            val effectiveTagId = effectiveHistoryTagId(options.selectedTagId, tagContextValue.tags)
+            val allEntries = buildEntries(source.items, source.folders)
             val entriesById = allEntries.associateBy { it.item.id }
             val records = allEntries.map { it.toRecord() }
-            val filteredEntries = HistoryPolicy.filter(records, currentFilter)
-                .mapNotNull { record -> entriesById[record.id] }
+            val filteredEntries = filterHistoryRecords(
+                records = records,
+                filter = options.filter,
+                selectedTagId = effectiveTagId,
+                pairs = tagContextValue.pairs,
+            ).mapNotNull { record -> entriesById[record.id] }
             HistoryUiState.Ready(
                 entries = filteredEntries,
                 allEntryCount = allEntries.size,
                 stats = historyStats(records),
-                filter = currentFilter,
+                filter = options.filter,
+                selectedTagId = effectiveTagId,
+                tags = tagContextValue.tags,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -97,6 +158,22 @@ class HistoryViewModel(
 
     fun setFilter(next: HistoryFilter) {
         filter.value = next
+    }
+
+    /** 选择标签筛选；传入 null 或标签列表中已不存在的 id 时取消标签筛选。 */
+    fun setTagFilter(tagId: Long?) {
+        val validTagId = tagId?.takeIf { id -> tagSummaries.value.any { tag -> tag.id == id } }
+        selectedTagId.value = validTagId
+    }
+
+    fun clearTagFilter() {
+        setTagFilter(null)
+    }
+
+    /** 清除全部筛选（类型与标签），统计摘要仍基于全部历史记录。 */
+    fun clearFilters() {
+        filter.value = HistoryFilter.ALL
+        selectedTagId.value = null
     }
 
     /** 写入收藏状态；写库失败时经消息提示用户重试，界面状态由 Room Flow 保持原值。 */
@@ -201,6 +278,7 @@ class HistoryViewModel(
 
     fun clearHistory() {
         filter.value = HistoryFilter.ALL
+        selectedTagId.value = null
         _pendingUndo.value = HistoryUndoSlot.EMPTY
         viewModelScope.launch {
             repository.clearRecentlyPlayed()
