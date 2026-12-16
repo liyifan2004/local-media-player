@@ -1,12 +1,13 @@
 /*
 [INPUT]: 依赖 androidx.room 注解；依赖 domain.MediaType 与同包的 ImportedFolderEntity
 [OUTPUT]: 导出 MediaItemEntity（媒体库条目 Room 实体）
-[POS]: data 层的持久化模型，对应 media_items 表。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度。
+[POS]: data 层的持久化模型，对应 media_items 表。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -43,4 +44,6 @@ data class MediaItemEntity(
     val addedAt: Long,
     val positionMs: Long = 0L,
     val lastPlayedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isFavorite: Boolean = false,
 )

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy 与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel 与 FolderUiState（含排序字段/方向、观看状态与媒体类型筛选及当前目录媒体总数）
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy 与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel 与 FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数及 toggleFavorite）
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项，并通过 MediaRepository 切换条目的收藏标记。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class FolderUiState(
     val isLoading: Boolean = true,
@@ -43,6 +44,7 @@ data class FolderUiState(
     val sortDirection: SortDirection = SortDirection.ASC,
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
+    val onlyFavorites: Boolean = false,
     /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
     val mediaInDirectoryCount: Int = 0,
 )
@@ -52,10 +54,11 @@ private data class BrowseOptions(
     val sortDirection: SortDirection = SortDirection.ASC,
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
+    val onlyFavorites: Boolean = false,
 )
 
 class FolderViewModel(
-    repository: MediaRepository,
+    private val repository: MediaRepository,
     private val folderId: Long,
     initialPath: String,
 ) : ViewModel() {
@@ -77,6 +80,7 @@ class FolderViewModel(
                 sortDirection = options.sortDirection,
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
+                onlyFavorites = options.onlyFavorites,
             )
         } else {
             val normalizedPath = RelativeFolderTree.normalizePath(path)
@@ -98,6 +102,9 @@ class FolderViewModel(
                     ) && MediaBrowsePolicy.matchesMediaTypeFilter(
                         mediaType = item.mediaType,
                         filter = options.mediaTypeFilter,
+                    ) && MediaBrowsePolicy.matchesFavorite(
+                        isFavorite = item.isFavorite,
+                        onlyFavorites = options.onlyFavorites,
                     )
                 }
                 .sortedWith { first, second ->
@@ -119,6 +126,7 @@ class FolderViewModel(
                 sortDirection = options.sortDirection,
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
+                onlyFavorites = options.onlyFavorites,
                 mediaInDirectoryCount = directoryItems.size,
             )
         }
@@ -156,10 +164,25 @@ class FolderViewModel(
         browseOptions.update { it.copy(mediaTypeFilter = filter) }
     }
 
+    fun setOnlyFavorites(enabled: Boolean) {
+        browseOptions.update { it.copy(onlyFavorites = enabled) }
+    }
+
+    /** 切换条目收藏标记并写库；界面由条目 Flow 即时刷新。 */
+    fun toggleFavorite(item: MediaItemEntity) {
+        viewModelScope.launch {
+            repository.setFavorite(id = item.id, favorite = !item.isFavorite)
+        }
+    }
+
     /** 仅清空筛选条件，保留排序设置。 */
     fun clearFilters() {
         browseOptions.update {
-            it.copy(playbackFilter = PlaybackFilter.ALL, mediaTypeFilter = MediaTypeFilter.ALL)
+            it.copy(
+                playbackFilter = PlaybackFilter.ALL,
+                mediaTypeFilter = MediaTypeFilter.ALL,
+                onlyFavorites = false,
+            )
         }
     }
 

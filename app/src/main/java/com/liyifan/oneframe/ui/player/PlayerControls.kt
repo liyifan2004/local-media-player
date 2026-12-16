@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏在有音轨/字幕选项时显示「音轨与字幕」入口；HUD 与长按倍速条启用 polite liveRegion。
+[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏在有音轨/字幕选项时显示「音轨与字幕」入口、视频时显示「画中画」按钮；底部工具行提供亮度/音量/倍速三个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +71,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val ControlBackground = Color.Black.copy(alpha = 0.56f)
 
@@ -97,6 +101,8 @@ fun TopBarOverlay(
     hasAudioOptions: Boolean = false,
     hasSubtitleOptions: Boolean = false,
     onTracksClick: () -> Unit = {},
+    showPipButton: Boolean = false,
+    onPipClick: () -> Unit = {},
 ) {
     val directory = item.displayDirectory()
     val foreground = if (withScrim) Color.White else appColors.textPrimary
@@ -185,6 +191,18 @@ fun TopBarOverlay(
                     contentDescription = "切换画面比例",
                     tint = actionTint,
                 )
+            }
+            if (showPipButton) {
+                IconButton(
+                    onClick = onPipClick,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PictureInPictureAlt,
+                        contentDescription = "画中画",
+                        tint = actionTint,
+                    )
+                }
             }
         }
         IconButton(onClick = onOpenDirectory) {
@@ -349,6 +367,8 @@ fun PlayerBottomControls(
     onSpeedClick: () -> Unit,
     onVolumeClick: () -> Unit,
     onTimerClick: () -> Unit,
+    brightnessValue: Float = 0.5f,
+    onBrightnessClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     darkOverlay: Boolean = true,
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
@@ -404,17 +424,37 @@ fun PlayerBottomControls(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = formatPlaybackTime(displayedPositionMs),
-                style = MaterialTheme.typography.labelLarge.tabular(),
-                color = primaryText,
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = formatPlaybackTime(displayedPositionMs),
+                    style = MaterialTheme.typography.labelLarge.tabular(),
+                    color = primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = " / ${formatPlaybackTime(durationMs)}",
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            PlayerUtilityButton(
+                icon = Icons.Rounded.WbSunny,
+                label = formatBrightnessPercent(brightnessValue),
+                contentDescription = "播放亮度",
+                active = false,
+                activeTint = overlayAccent,
+                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                normalText = primaryText,
+                onClick = onBrightnessClick,
             )
-            Text(
-                text = " / ${formatPlaybackTime(durationMs)}",
-                style = MaterialTheme.typography.labelMedium.tabular(),
-                color = secondaryText,
-            )
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(Spacing.s4))
             PlayerUtilityButton(
                 icon = Icons.Rounded.VolumeUp,
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
@@ -460,8 +500,9 @@ private fun PlayerUtilityButton(
                 onClickLabel = contentDescription,
                 onClick = onClick,
             )
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .heightIn(min = 48.dp)
-            .padding(horizontal = Spacing.s8),
+            .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -478,6 +519,9 @@ private fun PlayerUtilityButton(
         )
     }
 }
+
+internal fun formatBrightnessPercent(value: Float): String =
+    "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%"
 
 @Composable
 fun PlayerHudPill(hud: PlayerHud) {

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll；依赖 ui.components.ChoiceChip；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice）与 ui.theme
-[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent 与装配四个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时/音轨与字幕内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；PlayerScreen 传入可见性、SheetState 与提交回调。
+[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent 与装配五个 ModalBottomSheet 的 PlayerSheetsHost
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；PlayerScreen 传入可见性、SheetState 与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SleepTimerOption
@@ -65,6 +68,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -395,6 +399,133 @@ fun VolumeSheetContent(
     }
 }
 
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BrightnessSheetContent(
+    brightness: Float,
+    onBrightnessChange: (Float) -> Unit,
+    onFollowSystem: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val clampedBrightness = brightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+    val percentLabel = formatBrightnessPercent(clampedBrightness)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "画面亮度",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "仅调整播放页窗口亮度，离开播放页后恢复原亮度",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = percentLabel,
+                style = MaterialTheme.typography.displaySmall.tabular(),
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "1%–100%",
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = appColors.textSecondary,
+                modifier = Modifier.padding(bottom = Spacing.s4),
+            )
+        }
+        Slider(
+            value = clampedBrightness,
+            onValueChange = { raw ->
+                onBrightnessChange(stepBrightness(raw))
+            },
+            valueRange = BRIGHTNESS_MIN..BRIGHTNESS_MAX,
+            colors = SliderDefaults.colors(
+                thumbColor = appColors.textPrimary,
+                activeTrackColor = appColors.accent,
+                inactiveTrackColor = appColors.surfaceHigh,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "画面亮度调节"
+                    stateDescription = percentLabel
+                },
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formatBrightnessPercent(BRIGHTNESS_MIN),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+            Text(
+                text = formatBrightnessPercent(BRIGHTNESS_MAX),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            BRIGHTNESS_PRESETS.forEach { option ->
+                ChoiceChip(
+                    text = formatBrightnessPercent(option),
+                    selected = abs(option - clampedBrightness) < 0.005f,
+                    onClick = { onBrightnessChange(option) },
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SheetTextAction(
+                text = "跟随系统",
+                enabled = true,
+                onClick = onFollowSystem,
+            )
+            Spacer(Modifier.weight(1f))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+private const val BRIGHTNESS_MIN = 0.01f
+private const val BRIGHTNESS_MAX = 1f
+private val BRIGHTNESS_PRESETS: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f)
+
+private fun stepBrightness(raw: Float): Float {
+    val clamped = raw.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+    return ((clamped * 100f).roundToInt() / 100f).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+}
+
 @Composable
 fun SleepTimerSheetContent(
     activeOption: SleepTimerOption?,
@@ -664,6 +795,12 @@ fun PlayerSheetsHost(
     onAudioSelect: (String) -> Unit = {},
     onSubtitleSelect: (String?) -> Unit = {},
     onTracksDismiss: () -> Unit = {},
+    brightnessSheetVisible: Boolean = false,
+    brightnessSheetState: SheetState? = null,
+    brightnessValue: Float = 0.5f,
+    onBrightnessChange: (Float) -> Unit = {},
+    onFollowSystemBrightness: () -> Unit = {},
+    onBrightnessClose: () -> Unit = {},
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -713,6 +850,24 @@ fun PlayerSheetsHost(
             SleepTimerSheetContent(
                 activeOption = activeTimerOption,
                 onSelect = onTimerSelect,
+            )
+        }
+    }
+    if (brightnessSheetVisible) {
+        val resolvedBrightnessSheetState = brightnessSheetState
+            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onBrightnessClose,
+            sheetState = resolvedBrightnessSheetState,
+            containerColor = appColors.surface,
+            shape = sheetShape,
+            dragHandle = dragHandle,
+        ) {
+            BrightnessSheetContent(
+                brightness = brightnessValue,
+                onBrightnessChange = onBrightnessChange,
+                onFollowSystem = onFollowSystemBrightness,
+                onClose = onBrightnessClose,
             )
         }
     }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy
-[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、删除文件夹）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库。
+[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、收藏标记更新、删除文件夹）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,8 @@ class MediaRepository(
 
     fun observeItemsByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
         mediaItemDao.observeByFolder(folderId)
+
+    fun observeFavorites(): Flow<List<MediaItemEntity>> = mediaItemDao.observeFavorites()
 
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 
@@ -112,6 +114,10 @@ class MediaRepository(
                 playedAt = System.currentTimeMillis(),
             )
         }
+    }
+
+    suspend fun setFavorite(id: Long, favorite: Boolean) {
+        mediaItemDao.setFavorite(id = id, favorite = favorite)
     }
 
     suspend fun deleteFolder(folderId: Long) {

@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
+[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout、PipModeState；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、PipAspectPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖；播放暂停采用乐观更新并给轻触觉反馈；顶栏画中画入口按 ExoPlayer 视频尺寸经 PipAspectPolicy 计算宽高比，订阅 PipModeState 在 PiP 中隐藏全部控制层与手势层、退出后恢复；底部亮度入口打开亮度弹层实时调整窗口亮度并可恢复跟随系统；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.app.PictureInPictureParams
 import android.content.Context
+import android.util.Rational
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -65,6 +68,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -117,6 +121,7 @@ internal fun PlayerScreen(
         configuration.screenHeightDp.toFloat(),
     )
     val isVideo = item.mediaType == MediaType.VIDEO
+    val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
     val seekStepMs = settings.doubleTapSeekStepMs
     var touchExplorationEnabled by remember { mutableStateOf(false) }
     DisposableEffect(context) {
@@ -160,6 +165,7 @@ internal fun PlayerScreen(
     var volumeSheetVisible by remember { mutableStateOf(false) }
     var timerSheetVisible by remember { mutableStateOf(false) }
     var tracksSheetVisible by remember { mutableStateOf(false) }
+    var brightnessSheetVisible by remember { mutableStateOf(false) }
     var volumeLevel by remember { mutableFloatStateOf(settings.appVolumeLevel) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekPositionMs by remember { mutableStateOf(0L) }
@@ -186,6 +192,31 @@ internal fun PlayerScreen(
     val volumeSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val timerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val tracksSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val brightnessSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var pipWasActive by remember { mutableStateOf(false) }
+    LaunchedEffect(isInPip) {
+        if (isInPip) {
+            pipWasActive = true
+            if (longPressHolding) {
+                longPressHolding = false
+                player.setPlaybackSpeed(speed)
+            }
+            controlsVisible = false
+            hudVisible = false
+            speedSheetVisible = false
+            volumeSheetVisible = false
+            timerSheetVisible = false
+            tracksSheetVisible = false
+            brightnessSheetVisible = false
+            verticalMode = VerticalMode.NONE
+            isDraggingSeek = false
+        } else if (pipWasActive) {
+            pipWasActive = false
+            controlsVisible = true
+            interactionTick++
+        }
+    }
 
     NotificationPermissionEffect(context)
 
@@ -198,6 +229,23 @@ internal fun PlayerScreen(
         hud = newHud
         hudVisible = true
         hudRevision++
+    }
+
+    val enterPip: () -> Unit = {
+        if (isVideo && !isInPip) {
+            val entered = runCatching {
+                val videoWidth = player.videoSize.width
+                val videoHeight = player.videoSize.height
+                val ratio = PipAspectPolicy.computeAspectRatio(videoWidth, videoHeight)
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(ratio.width, ratio.height))
+                    .build()
+                activity?.enterPictureInPictureMode(params) ?: false
+            }.getOrDefault(false)
+            if (!entered) {
+                showHud(PlayerHud(Icons.Rounded.PictureInPictureAlt, "无法进入画中画"))
+            }
+        }
     }
 
     val applyVolumeLevel: (Float) -> Unit = { level ->
@@ -323,6 +371,9 @@ internal fun PlayerScreen(
             engine.stopAndClear()
             PlaybackService.stop(context)
         },
+        isInPictureInPicture = {
+            isInPip || activity?.isInPictureInPictureMode == true
+        },
     )
 
     PlaybackProgressEffect(
@@ -357,6 +408,7 @@ internal fun PlayerScreen(
         isVideo = isVideo,
         onAutoHide = { controlsVisible = false },
         tracksSheetVisible = tracksSheetVisible,
+        brightnessSheetVisible = brightnessSheetVisible,
     )
 
     HudAutoHideEffect(hudVisible = hudVisible, revision = hudRevision) {
@@ -375,6 +427,8 @@ internal fun PlayerScreen(
         timerSheetVisible = timerSheetVisible,
         longPressHolding = longPressHolding,
         tracksSheetVisible = tracksSheetVisible,
+        brightnessSheetVisible = brightnessSheetVisible,
+        isInPip = isInPip,
     )
 
     RestoreSystemBarsEffect(activity = activity, view = view)
@@ -427,7 +481,7 @@ internal fun PlayerScreen(
     }
 
     val displayedPositionMs = if (isDraggingSeek) dragSeekPositionMs else currentPositionMs
-    val controlsShown = !isEnded && playbackErrorMessage == null
+    val controlsShown = !isEnded && playbackErrorMessage == null && !isInPip
     val videoControlsVisible = controlsShown && controlsVisible
     val artworkSizeDp = ScreenLayoutPolicy.audioArtworkSizeDp(
         configuration.screenWidthDp.toFloat(),
@@ -446,6 +500,10 @@ internal fun PlayerScreen(
     }
     val closeTracksSheet = {
         tracksSheetVisible = false
+        touchControls()
+    }
+    val closeBrightnessSheet = {
+        brightnessSheetVisible = false
         touchControls()
     }
 
@@ -508,6 +566,11 @@ internal fun PlayerScreen(
                 timerSheetVisible = true
                 touchControls()
             },
+            brightnessValue = brightnessValue,
+            onBrightnessClick = {
+                brightnessSheetVisible = true
+                touchControls()
+            },
             modifier = controlModifier,
             darkOverlay = darkOverlay,
             onAccessibilitySeek = { fraction ->
@@ -558,7 +621,7 @@ internal fun PlayerScreen(
         }
 
         PlayerGestureLayer(
-            enabled = !touchExplorationEnabled,
+            enabled = !touchExplorationEnabled && !isInPip,
             handlers = PlayerGestureHandlers(
                 onTap = {
                     if (isVideo) {
@@ -741,7 +804,7 @@ internal fun PlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = longPressHolding,
+            visible = !isInPip && longPressHolding,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
@@ -752,7 +815,7 @@ internal fun PlayerScreen(
             LongPressSpeedBanner()
         }
 
-        val topBarVisible = (controlsVisible || !isVideo) && playbackErrorMessage == null
+        val topBarVisible = !isInPip && (controlsVisible || !isVideo) && playbackErrorMessage == null
         AnimatedVisibility(
             visible = topBarVisible,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -781,6 +844,8 @@ internal fun PlayerScreen(
                     tracksSheetVisible = true
                     touchControls()
                 },
+                showPipButton = isVideo,
+                onPipClick = enterPip,
             )
         }
 
@@ -820,7 +885,7 @@ internal fun PlayerScreen(
         }
 
         AnimatedVisibility(
-            visible = hudVisible && hud != null,
+            visible = !isInPip && hudVisible && hud != null,
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = (-Spacing.s112)),
@@ -899,6 +964,20 @@ internal fun PlayerScreen(
             onAudioSelect = { id -> selectAudioChoice(player, id) },
             onSubtitleSelect = { id -> selectSubtitleChoice(player, id) },
             onTracksDismiss = closeTracksSheet,
+            brightnessSheetVisible = brightnessSheetVisible,
+            brightnessSheetState = brightnessSheetState,
+            brightnessValue = brightnessValue,
+            onBrightnessChange = { value ->
+                val stepped = ((value.coerceIn(0.01f, 1f) * 100f).roundToInt() / 100f)
+                    .coerceIn(0.01f, 1f)
+                brightnessValue = stepped
+                applyBrightness(stepped)
+            },
+            onFollowSystemBrightness = {
+                applyWindowBrightness(activity, -1f)
+                brightnessValue = resolveSystemBrightness(context)
+            },
+            onBrightnessClose = closeBrightnessSheet,
         )
     }
 }

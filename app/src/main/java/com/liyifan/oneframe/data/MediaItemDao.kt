@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 MediaItemEntity 与 domain.MediaType
-[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、进度条件更新）
-[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入。
+[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、收藏条目观察、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、进度条件更新、收藏标记更新）
+[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入；收藏更新按 id 写入 isFavorite。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,9 @@ interface MediaItemDao {
 
     @Query("SELECT * FROM media_items WHERE folderId = :folderId ORDER BY relativePath ASC")
     fun observeByFolder(folderId: Long): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE isFavorite = 1 ORDER BY addedAt DESC, id DESC")
+    fun observeFavorites(): Flow<List<MediaItemEntity>>
 
     @Query("SELECT * FROM media_items WHERE id = :id")
     suspend fun getById(id: Long): MediaItemEntity?
@@ -47,4 +50,7 @@ interface MediaItemDao {
             "WHERE id = :id AND positionMs != :positionMs",
     )
     suspend fun updateProgress(id: Long, positionMs: Long, playedAt: Long)
+
+    @Query("UPDATE media_items SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
 }

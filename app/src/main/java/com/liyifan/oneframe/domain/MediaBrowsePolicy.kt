@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 MediaType、NaturalOrder 与 PlaybackResumePolicy.END_THRESHOLD_MS，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSortKey 以及过滤判定 matchesPlaybackFilter / matchesMediaTypeFilter、进度归一化 playbackProgress 与比较规则 compareMedia
-[POS]: domain 层的目录浏览排序与筛选纯规则。FolderViewModel 用 compareMedia 生成媒体比较器并用两个过滤判定筛选直属媒体；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSortKey 以及过滤判定 matchesPlaybackFilter / matchesMediaTypeFilter / matchesFavorite、进度归一化 playbackProgress 与比较规则 compareMedia
+[POS]: domain 层的目录浏览排序与筛选纯规则。FolderViewModel 用 compareMedia 生成媒体比较器并用三个过滤判定筛选直属媒体；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -58,6 +58,10 @@ object MediaBrowsePolicy {
             MediaTypeFilter.VIDEO -> mediaType == MediaType.VIDEO
             MediaTypeFilter.AUDIO -> mediaType == MediaType.AUDIO
         }
+
+    /** 仅收藏筛选：未开启时全部匹配，开启时只保留 isFavorite 为真的条目。 */
+    fun matchesFavorite(isFavorite: Boolean, onlyFavorites: Boolean): Boolean =
+        !onlyFavorites || isFavorite
 
     /**
      * 已看完：有播放进度且时长有效，并落在片尾 [PlaybackResumePolicy.END_THRESHOLD_MS] 内。

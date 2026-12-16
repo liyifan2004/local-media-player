@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaBrowsePolicy 与同包类型
 [OUTPUT]: 导出 MediaBrowsePolicyTest（目录浏览排序与筛选规则测试）
-[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、五种排序字段与升降序及兜底顺序。
+[POS]: domain 层排序与筛选规则的单元测试。锁定观看状态边界、媒体类型过滤、收藏筛选、五种排序字段与升降序及兜底顺序。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -77,6 +77,18 @@ class MediaBrowsePolicyTest {
         assertFalse(MediaBrowsePolicy.matchesMediaTypeFilter(MediaType.AUDIO, MediaTypeFilter.VIDEO))
         assertTrue(MediaBrowsePolicy.matchesMediaTypeFilter(MediaType.AUDIO, MediaTypeFilter.AUDIO))
         assertFalse(MediaBrowsePolicy.matchesMediaTypeFilter(MediaType.VIDEO, MediaTypeFilter.AUDIO))
+    }
+
+    @Test
+    fun favorite_filter_matches_all_when_disabled() {
+        assertTrue(MediaBrowsePolicy.matchesFavorite(isFavorite = true, onlyFavorites = false))
+        assertTrue(MediaBrowsePolicy.matchesFavorite(isFavorite = false, onlyFavorites = false))
+    }
+
+    @Test
+    fun favorite_filter_keeps_only_favorites_when_enabled() {
+        assertTrue(MediaBrowsePolicy.matchesFavorite(isFavorite = true, onlyFavorites = true))
+        assertFalse(MediaBrowsePolicy.matchesFavorite(isFavorite = false, onlyFavorites = true))
     }
 
     @Test

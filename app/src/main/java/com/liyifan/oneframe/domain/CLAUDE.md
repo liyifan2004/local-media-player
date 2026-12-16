@@ -6,7 +6,7 @@ members:
   MediaType.kt: 媒体类型枚举 VIDEO / AUDIO，由 Room 的 MediaTypeConverter 存为字符串
   MediaCandidate.kt: MediaStore 扫描结果纯值对象 MediaCandidate 与导入汇总 ImportSummary
   NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用
-  MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态按片尾 3 秒阈值判定、媒体类型过滤、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
+  MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态按片尾 3 秒阈值判定、媒体类型过滤、仅收藏过滤 matchesFavorite、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
   MediaSearchPolicy.kt: 搜索纯规则（MediaSearchFilter 全部/视频/音频/未看完；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签），供 SearchViewModel 与 MediaRepository 使用
   PlaybackResumePolicy.kt: 续播起点与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
@@ -21,4 +21,5 @@ members:
   PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）
   AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x）
   AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码；encode 生成 version=1 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel），decode 用内置解析器忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认，上限 64KB，不依赖 Android org.json
+  PipAspectPolicy.kt: 画中画宽高比纯规则（PipAspectRatio；未知/非法尺寸回退 16:9，超宽 >2.39 夹取 239:100，超窄 <0.418410 夹取 100:239，其余约分保留，覆盖竖屏视频）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

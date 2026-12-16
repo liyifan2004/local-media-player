@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（DropdownMenu/HorizontalDivider）、图标、foundation（horizontalScroll）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、ChoiceChip、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3（DropdownMenu/HorizontalDivider）、图标（含 Star/StarBorder）、foundation（horizontalScroll）、semantics（selected）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、ChoiceChip、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、ScreenLayoutPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；顶栏排序菜单选择排序字段与升降序（文件夹按名称同步方向），当前目录有媒体时显示横向滚动筛选芯片行（观看状态与媒体类型）；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度；筛选后无结果显示「没有符合条件的媒体」空态与清除筛选；每个目录、视图与浏览选项组合的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
+[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；顶栏排序菜单选择排序字段与升降序（文件夹按名称同步方向），当前目录有媒体时显示横向滚动筛选芯片行（观看状态、媒体类型与仅收藏）；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度与收藏切换星标（48dp 热区，网格缩略图右上、列表行尾部）；筛选后无结果显示「没有符合条件的媒体」空态与清除筛选；每个目录、视图与浏览选项组合的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.folder
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,8 @@ import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -115,6 +120,8 @@ fun FolderRoute(
         onSortDirectionChange = viewModel::setSortDirection,
         onPlaybackFilterChange = viewModel::setPlaybackFilter,
         onMediaTypeFilterChange = viewModel::setMediaTypeFilter,
+        onOnlyFavoritesChange = viewModel::setOnlyFavorites,
+        onToggleFavorite = viewModel::toggleFavorite,
         onClearFilters = viewModel::clearFilters,
         onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
         onOpenDirectory = viewModel::openDirectory,
@@ -132,6 +139,8 @@ private fun FolderScreen(
     onSortDirectionChange: (SortDirection) -> Unit,
     onPlaybackFilterChange: (PlaybackFilter) -> Unit,
     onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
+    onOnlyFavoritesChange: (Boolean) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
     onClearFilters: () -> Unit,
     onNavigateUp: () -> Unit,
     onOpenDirectory: (String) -> Unit,
@@ -152,6 +161,7 @@ private fun FolderScreen(
         append(':').append(uiState.sortDirection.name)
         append(':').append(uiState.playbackFilter.name)
         append(':').append(uiState.mediaTypeFilter.name)
+        append(':').append(uiState.onlyFavorites)
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     Scaffold(
@@ -236,8 +246,10 @@ private fun FolderScreen(
                     FilterChipsRow(
                         playbackFilter = uiState.playbackFilter,
                         mediaTypeFilter = uiState.mediaTypeFilter,
+                        onlyFavorites = uiState.onlyFavorites,
                         onPlaybackFilterChange = onPlaybackFilterChange,
                         onMediaTypeFilterChange = onMediaTypeFilterChange,
+                        onOnlyFavoritesChange = onOnlyFavoritesChange,
                     )
                 }
             }
@@ -310,6 +322,7 @@ private fun FolderScreen(
                             uiState = uiState,
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
+                            onToggleFavorite = onToggleFavorite,
                             onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
@@ -322,6 +335,7 @@ private fun FolderScreen(
                             uiState = uiState,
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
+                            onToggleFavorite = onToggleFavorite,
                             onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
@@ -399,8 +413,10 @@ private fun SortMenuOption(
 private fun FilterChipsRow(
     playbackFilter: PlaybackFilter,
     mediaTypeFilter: MediaTypeFilter,
+    onlyFavorites: Boolean,
     onPlaybackFilterChange: (PlaybackFilter) -> Unit,
     onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
+    onOnlyFavoritesChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -445,6 +461,18 @@ private fun FilterChipsRow(
                 onClick = { onMediaTypeFilterChange(filter) },
             )
         }
+        Box(
+            modifier = Modifier
+                .padding(horizontal = Spacing.s4)
+                .width(1.dp)
+                .height(20.dp)
+                .background(appColors.borderSubtle),
+        )
+        ChoiceChip(
+            text = "收藏",
+            selected = onlyFavorites,
+            onClick = { onOnlyFavoritesChange(!onlyFavorites) },
+        )
     }
 }
 
@@ -456,7 +484,7 @@ private fun FilterEmptyState(
     EmptyState(
         icon = Icons.Rounded.FilterList,
         title = "没有符合条件的媒体",
-        description = "当前观看状态或媒体类型筛选下没有匹配项，清除筛选可查看全部媒体。",
+        description = "当前观看状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。",
         modifier = modifier,
         action = {
             AppSecondaryButton(text = "清除筛选", onClick = onClearFilters)
@@ -479,6 +507,7 @@ private fun FolderGridContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
     onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
@@ -551,6 +580,7 @@ private fun FolderGridContent(
                 MediaGridTile(
                     item = item,
                     onClick = { onItemClick(item.id) },
+                    onToggleFavorite = { onToggleFavorite(item) },
                 )
             }
         }
@@ -573,6 +603,7 @@ private fun FolderListContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
     onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
@@ -630,7 +661,11 @@ private fun FolderListContent(
                 key = { index -> uiState.items[index].id },
             ) { index ->
                 val item = uiState.items[index]
-                MediaListRow(item = item, onClick = { onItemClick(item.id) })
+                MediaListRow(
+                    item = item,
+                    onClick = { onItemClick(item.id) },
+                    onToggleFavorite = { onToggleFavorite(item) },
+                )
             }
         }
         if (uiState.items.isEmpty() && uiState.mediaInDirectoryCount > 0) {
@@ -700,6 +735,7 @@ private fun SubfolderGridTile(
 private fun MediaGridTile(
     item: MediaItemEntity,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -739,6 +775,17 @@ private fun MediaGridTile(
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
+            FavoriteToggleButton(
+                isFavorite = item.isFavorite,
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Spacing.s4)
+                    .background(
+                        color = appColors.surface.copy(alpha = 0.85f),
+                        shape = CircleShape,
+                    ),
+            )
         }
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Text(
@@ -816,6 +863,7 @@ private fun SubfolderListRow(
 private fun MediaListRow(
     item: MediaItemEntity,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -871,6 +919,28 @@ private fun MediaListRow(
             Spacer(Modifier.height(Spacing.s4))
             MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
         }
+        FavoriteToggleButton(
+            isFavorite = item.isFavorite,
+            onClick = onToggleFavorite,
+        )
+    }
+}
+
+@Composable
+private fun FavoriteToggleButton(
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { selected = isFavorite },
+    ) {
+        Icon(
+            imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            contentDescription = if (isFavorite) "取消收藏" else "收藏",
+            tint = if (isFavorite) appColors.accent else appColors.textTertiary,
+        )
     }
 }
 

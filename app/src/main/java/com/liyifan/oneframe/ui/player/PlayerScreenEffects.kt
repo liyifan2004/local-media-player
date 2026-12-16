@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）与 kotlinx.coroutines delay/isActive
-[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、resetTrackSelection
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
+[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（弹层打开时暂停）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,9 +83,7 @@ fun KeepScreenOnAndBrightnessEffect(
             val resolved = if (currentWindowBrightness >= 0f) {
                 currentWindowBrightness
             } else {
-                runCatching {
-                    Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
-                }.getOrDefault(0.5f).coerceIn(0.01f, 1f)
+                resolveSystemBrightness(context)
             }
             currentOnBrightnessResolved(resolved)
         }
@@ -113,6 +111,8 @@ fun PlayerSystemBarsEffect(
     timerSheetVisible: Boolean,
     longPressHolding: Boolean,
     tracksSheetVisible: Boolean = false,
+    brightnessSheetVisible: Boolean = false,
+    isInPip: Boolean = false,
 ) {
     val paletteIsLight = appColors.isLight
     DisposableEffect(
@@ -124,12 +124,14 @@ fun PlayerSystemBarsEffect(
         timerSheetVisible,
         longPressHolding,
         tracksSheetVisible,
+        brightnessSheetVisible,
+        isInPip,
         isVideo,
         activity,
         view,
     ) {
         val window = activity?.window
-        if (window != null) {
+        if (window != null && !isInPip) {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             val lightIcons = if (isVideo) false else paletteIsLight
@@ -143,7 +145,8 @@ fun PlayerSystemBarsEffect(
                 !volumeSheetVisible &&
                 !timerSheetVisible &&
                 !longPressHolding &&
-                !tracksSheetVisible
+                !tracksSheetVisible &&
+                !brightnessSheetVisible
             if (shouldHideSystemBars) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -189,6 +192,7 @@ fun AutoHideControlsEffect(
     isVideo: Boolean,
     onAutoHide: () -> Unit,
     tracksSheetVisible: Boolean = false,
+    brightnessSheetVisible: Boolean = false,
 ) {
     val currentOnAutoHide by rememberUpdatedState(onAutoHide)
     LaunchedEffect(
@@ -200,6 +204,7 @@ fun AutoHideControlsEffect(
         timerSheetVisible,
         longPressHolding,
         tracksSheetVisible,
+        brightnessSheetVisible,
         isEnded,
         playbackErrorMessage,
         isDraggingSeek,
@@ -213,6 +218,7 @@ fun AutoHideControlsEffect(
             !timerSheetVisible &&
             !longPressHolding &&
             !tracksSheetVisible &&
+            !brightnessSheetVisible &&
             !isDraggingSeek &&
             !isVerticalAdjusting &&
             playbackErrorMessage == null &&
@@ -321,8 +327,10 @@ fun PlayerPlaybackLifecycleEffect(
     onPlaybackEnded: () -> Unit,
     onPlayerError: (String) -> Unit,
     onDisposeCleanup: () -> Unit,
+    isInPictureInPicture: () -> Boolean = { false },
 ) {
     val currentBackgroundPlayback by rememberUpdatedState(backgroundPlayback)
+    val currentIsInPictureInPicture by rememberUpdatedState(isInPictureInPicture)
     val currentSleepTimerState by rememberUpdatedState(sleepTimerState)
     val currentOnSleepTimerEndOfCurrent by rememberUpdatedState(onSleepTimerEndOfCurrent)
     val currentOnRecordPosition by rememberUpdatedState(onRecordPosition)
@@ -348,7 +356,7 @@ fun PlayerPlaybackLifecycleEffect(
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 currentOnRecordPosition(player.currentPosition, player.duration)
-                if (!currentBackgroundPlayback) {
+                if (!currentBackgroundPlayback && !currentIsInPictureInPicture()) {
                     player.pause()
                 }
             }
@@ -496,3 +504,9 @@ fun applyWindowBrightness(activity: Activity?, value: Float) {
     attributes.screenBrightness = value
     window.attributes = attributes
 }
+
+/** 读取系统亮度设置并换算到 [0.01, 1]，读取失败回退 0.5。 */
+fun resolveSystemBrightness(context: Context): Float =
+    runCatching {
+        Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+    }.getOrDefault(0.5f).coerceIn(0.01f, 1f)

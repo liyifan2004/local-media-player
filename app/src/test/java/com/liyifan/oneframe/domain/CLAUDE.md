@@ -18,6 +18,7 @@ members:
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
   AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：全字段与非默认设置 round-trip、八套主题与默认值 round-trip、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（11 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
-  MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、进度归一化、五种排序字段与升降序及兜底顺序测试（15 个用例）
+  MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、进度归一化、五种排序字段与升降序及兜底顺序测试（17 个用例）
   MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、目录标签组装测试（12 个用例）
+  PipAspectPolicyTest.kt: 画中画宽高比规则测试：标准横屏约分、竖屏保留、超宽/超窄夹取至 0.418410–2.39、未知/非法尺寸回退 16:9 与全样本范围内正数分子分母（6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
