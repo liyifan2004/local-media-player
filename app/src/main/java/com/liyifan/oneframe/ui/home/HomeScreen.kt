@@ -10,6 +10,8 @@ package com.liyifan.oneframe.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -256,6 +258,9 @@ private fun HomeScreen(
                         configuration.screenWidthDp.toFloat(),
                         180f,
                     )
+                    val expanded = ScreenLayoutPolicy.widthClass(
+                        configuration.screenWidthDp.toFloat(),
+                    ) == com.liyifan.oneframe.domain.ScreenWidthClass.EXPANDED
                     val folderNames = remember(state.folders) {
                         state.folders.associate { summary ->
                             summary.folder.id to FolderAliasPolicy.displayName(
@@ -264,11 +269,25 @@ private fun HomeScreen(
                             )
                         }
                     }
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(homeColumns),
+                    Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding),
+                    ) {
+                        if (expanded) {
+                            HomeNavigationRail(
+                                onSearchClick = onSearchClick,
+                                onHistoryClick = onHistoryClick,
+                                onFavoritesClick = onFavoritesClick,
+                                onSettingsClick = onSettingsClick,
+                                onImportClick = onImportClick,
+                            )
+                        }
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(homeColumns),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                         contentPadding = PaddingValues(
                             start = AppSpacing.screenHorizontal,
                             end = AppSpacing.screenHorizontal,
@@ -360,6 +379,7 @@ private fun HomeScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
