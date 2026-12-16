@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderMarkerPolicy、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数与预计占用大小）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响；用户可见文案取自字符串资源（values 默认中文、values-en 英文），folderSelectionStateDescription 默认参数保持中文兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,14 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
-import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
@@ -90,19 +91,22 @@ internal fun ImportBottomBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "已选 $folderCount 个文件夹",
+                        text = stringResource(R.string.import_selected_folders_format, folderCount),
                         style = MaterialTheme.typography.titleSmall,
                         color = appColors.textPrimary,
                     )
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
-                        text = "共 $mediaCount 个媒体文件 · 保留原有层级",
+                        text = stringResource(R.string.import_selected_media_format, mediaCount),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textSecondary,
                     )
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
-                        text = "预计占用 ${ImportSelectionPreviewPolicy.formatSelectionSize(totalSizeBytes)}",
+                        text = stringResource(
+                            R.string.import_estimated_size_format,
+                            ImportSelectionPreviewPolicy.formatSelectionSize(totalSizeBytes),
+                        ),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textSecondary,
                     )
@@ -110,7 +114,11 @@ internal fun ImportBottomBar(
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             AppPrimaryButton(
-                text = if (isImporting) "正在导入…" else "导入到媒体库",
+                text = if (isImporting) {
+                    stringResource(R.string.import_importing)
+                } else {
+                    stringResource(R.string.import_import_to_library)
+                },
                 onClick = onImportClick,
                 enabled = folderCount > 0 && !isImporting,
                 loading = isImporting,
@@ -143,13 +151,16 @@ internal fun LimitedAccessBanner(
             )
             Spacer(Modifier.width(AppSpacing.inlineGap))
             Text(
-                text = "当前仅能读取你允许的部分视频。如需导入更多视频，请开启全部访问权限。",
+                text = stringResource(R.string.import_limited_access_message),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onOpenSettings) {
-                Text("去设置", color = appColors.accent)
+                Text(
+                    text = stringResource(R.string.import_go_to_settings),
+                    color = appColors.accent,
+                )
             }
         }
     }
@@ -157,12 +168,30 @@ internal fun LimitedAccessBanner(
 
 private val GroupedCornerRadius = 12.dp
 
-internal fun folderSelectionStateDescription(selected: Boolean, coveredByAncestor: Boolean): String =
+internal fun folderSelectionStateDescription(
+    selected: Boolean,
+    coveredByAncestor: Boolean,
+    coveredByAncestorDescription: String = "已包含在上级文件夹中",
+    selectedDescription: String = "已选中",
+    unselectedDescription: String = "未选中",
+): String =
     when {
-        coveredByAncestor -> "已包含在上级文件夹中"
-        selected -> "已选中"
-        else -> "未选中"
+        coveredByAncestor -> coveredByAncestorDescription
+        selected -> selectedDescription
+        else -> unselectedDescription
     }
+
+@Composable
+private fun folderSelectionStateDescriptionText(
+    selected: Boolean,
+    coveredByAncestor: Boolean,
+): String = folderSelectionStateDescription(
+    selected = selected,
+    coveredByAncestor = coveredByAncestor,
+    coveredByAncestorDescription = stringResource(R.string.import_state_covered_by_ancestor),
+    selectedDescription = stringResource(R.string.import_state_selected),
+    unselectedDescription = stringResource(R.string.import_state_unselected),
+)
 
 private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
     when {
@@ -216,7 +245,11 @@ private fun ImportedFolderMarkerLabel(
     checked: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val label = ImportedFolderMarkerPolicy.label(status) ?: return
+    val label = when (status) {
+        ImportedFolderStatus.NONE -> return
+        ImportedFolderStatus.EXACT -> stringResource(R.string.import_marker_imported)
+        ImportedFolderStatus.ANCESTOR_IMPORTED -> stringResource(R.string.import_marker_ancestor_imported)
+    }
     Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
@@ -245,6 +278,12 @@ internal fun CurrentFolderCard(
     val coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(normalizedPath, selectedPaths)
     val checked = directlySelected || coveredByAncestor
     val enabled = !coveredByAncestor
+    val selectionStateDescription = folderSelectionStateDescriptionText(directlySelected, coveredByAncestor)
+    val folderStatusText = when {
+        coveredByAncestor -> stringResource(R.string.import_current_folder_covered)
+        directlySelected -> stringResource(R.string.import_current_folder_selected)
+        else -> stringResource(R.string.import_current_folder_unselected)
+    }
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) appColors.accentContainer else appColors.surface,
         label = "current-folder-bg",
@@ -266,7 +305,7 @@ internal fun CurrentFolderCard(
                     onValueChange = { onToggleSelection() },
                 )
                 .semantics {
-                    stateDescription = folderSelectionStateDescription(directlySelected, coveredByAncestor)
+                    stateDescription = selectionStateDescription
                 }
                 .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
@@ -285,7 +324,7 @@ internal fun CurrentFolderCard(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "当前文件夹 · ${node.name}",
+                    text = stringResource(R.string.import_current_folder_format, node.name),
                     style = MaterialTheme.typography.titleSmall,
                     color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
                     maxLines = 1,
@@ -293,11 +332,7 @@ internal fun CurrentFolderCard(
                 )
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = when {
-                        coveredByAncestor -> "已包含在上级所选文件夹中"
-                        directlySelected -> "将导入此文件夹及全部子文件夹"
-                        else -> "勾选后导入此文件夹及全部子文件夹"
-                    },
+                    text = folderStatusText,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (checked) appColors.onAccentContainer.copy(alpha = 0.86f) else appColors.textSecondary,
                     maxLines = 2,
@@ -316,7 +351,7 @@ internal fun CurrentFolderCard(
                     color = if (checked) appColors.onAccentContainer else appColors.textPrimary,
                 )
                 Text(
-                    text = "个媒体",
+                    text = stringResource(R.string.import_media_unit),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (checked) appColors.onAccentContainer.copy(alpha = 0.8f) else appColors.textTertiary,
                 )
@@ -336,6 +371,19 @@ internal fun FolderNodeRow(
 ) {
     val checked = selected || coveredByAncestor
     val checkboxEnabled = !coveredByAncestor
+    val selectionStateDescription = folderSelectionStateDescriptionText(selected, coveredByAncestor)
+    val mediaText = stringResource(R.string.import_folder_meta_media_format, node.recursiveMediaCount)
+    val childrenSuffix = if (node.children.isNotEmpty()) {
+        stringResource(R.string.import_folder_meta_children_suffix, node.children.size)
+    } else {
+        ""
+    }
+    val coveredSuffix = if (coveredByAncestor) {
+        stringResource(R.string.import_folder_meta_covered_suffix)
+    } else {
+        ""
+    }
+    val folderMetaText = mediaText + childrenSuffix + coveredSuffix
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) appColors.accentContainer else appColors.surface,
         label = "folder-row-bg",
@@ -356,7 +404,7 @@ internal fun FolderNodeRow(
                     onValueChange = { onToggleSelection() },
                 )
                 .semantics {
-                    stateDescription = folderSelectionStateDescription(selected, coveredByAncestor)
+                    stateDescription = selectionStateDescription
                 },
             contentAlignment = Alignment.Center,
         ) {
@@ -377,7 +425,7 @@ internal fun FolderNodeRow(
             modifier = Modifier
                 .weight(1f)
                 .clickable(
-                    onClickLabel = "进入文件夹",
+                    onClickLabel = stringResource(R.string.import_enter_folder_action),
                     role = Role.Button,
                     onClick = onEnter,
                 )
@@ -411,13 +459,7 @@ internal fun FolderNodeRow(
                 )
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = buildString {
-                        append("${node.recursiveMediaCount} 个媒体文件")
-                        if (node.children.isNotEmpty()) {
-                            append(" · ${node.children.size} 个子文件夹")
-                        }
-                        if (coveredByAncestor) append(" · 已包含在上级中")
-                    },
+                    text = folderMetaText,
                     style = MaterialTheme.typography.bodySmall.tabular(),
                     color = if (checked) appColors.onAccentContainer.copy(alpha = 0.86f) else appColors.textSecondary,
                     maxLines = 1,
@@ -460,7 +502,11 @@ internal fun DirectMediaRow(candidate: MediaCandidate) {
                 } else {
                     Icons.Rounded.MusicNote
                 },
-                contentDescription = if (candidate.mediaType == MediaType.VIDEO) "视频" else "音频",
+                contentDescription = if (candidate.mediaType == MediaType.VIDEO) {
+                    stringResource(R.string.import_media_type_video)
+                } else {
+                    stringResource(R.string.import_media_type_audio)
+                },
                 tint = appColors.textSecondary,
                 modifier = Modifier.size(16.dp),
             )

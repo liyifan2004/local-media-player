@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（DropdownMenu、DropdownMenuItem、Icon、IconButton、MaterialTheme、Text）、foundation（Box、size、heightIn）、图标 Icons.Rounded.MoreVert/Check/Replay/DeleteOutline、semantics（contentDescription、stateDescription）；依赖 ui.theme（appColors、tabular）；依赖同包 canMarkWatched、canResetProgress、rowStateDescription
+[INPUT]: 依赖 Compose Material3（DropdownMenu、DropdownMenuItem、Icon、IconButton、MaterialTheme、Text）、foundation（Box、size、heightIn）、图标 Icons.Rounded.MoreVert/Check/Replay/DeleteOutline、semantics（contentDescription、stateDescription）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.theme（appColors、tabular）；依赖同包 canMarkWatched、canResetProgress、rowProgressKind、HistoryRowProgressKind
 [OUTPUT]: 导出 internal 可组合函数 HistoryRowMenu（48dp 更多操作按钮 + 展开的 48dp 项菜单）
-[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载「标记为已看完」（已看完禁用）、「重置观看进度」（无进度且未看完禁用）与错误色「从历史中移除」；按钮带「更多操作」描述与行进度 stateDescription，菜单关闭后回调对应动作，不持有业务状态。
+[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载「标记为已看完」（已看完禁用）、「重置观看进度」（无进度且未看完禁用）与错误色「从历史中移除」；按钮带「更多操作」描述与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后回调对应动作，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,10 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 
 @Composable
@@ -41,14 +43,22 @@ internal fun HistoryRowMenu(
 ) {
     val markWatchedEnabled = canMarkWatched(positionMs, durationMs)
     val resetEnabled = canResetProgress(positionMs, durationMs)
+    val moreActionsLabel = stringResource(R.string.history_more_actions)
+    val progressStateLabel = stringResource(
+        when (rowProgressKind(positionMs, durationMs)) {
+            HistoryRowProgressKind.FINISHED -> R.string.history_state_finished
+            HistoryRowProgressKind.IN_PROGRESS -> R.string.history_state_in_progress
+            HistoryRowProgressKind.PLAYED -> R.string.history_state_played
+        },
+    )
     Box {
         IconButton(
             onClick = { onExpandedChange(true) },
             modifier = Modifier
                 .size(48.dp)
                 .semantics {
-                    contentDescription = "更多操作"
-                    stateDescription = rowStateDescription(positionMs, durationMs)
+                    contentDescription = moreActionsLabel
+                    stateDescription = progressStateLabel
                 },
         ) {
             Icon(
@@ -66,7 +76,7 @@ internal fun HistoryRowMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = "标记为已看完",
+                        text = stringResource(R.string.history_mark_watched),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (markWatchedEnabled) {
                             appColors.textPrimary
@@ -97,7 +107,7 @@ internal fun HistoryRowMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = "重置观看进度",
+                        text = stringResource(R.string.history_reset_progress),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (resetEnabled) {
                             appColors.textPrimary
@@ -128,7 +138,7 @@ internal fun HistoryRowMenu(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = "从历史中移除",
+                        text = stringResource(R.string.history_remove_from_history),
                         style = MaterialTheme.typography.bodyMedium,
                         color = appColors.error,
                     )

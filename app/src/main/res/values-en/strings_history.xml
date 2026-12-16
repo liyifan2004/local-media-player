@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Playback History</string>
+    <string name="history_clear_action">Clear</string>
+    <string name="history_clear_dialog_title">Clear playback history?</string>
+    <string name="history_clear_dialog_message">Playback records will be cleared. Watch progress will be kept.</string>
+    <string name="history_cancel">Cancel</string>
+    <string name="history_empty_title">No playback history yet</string>
+    <string name="history_empty_description">Videos and audio you have played appear here, ordered by most recent playback.</string>
+    <string name="history_back_to_library">Back to Media Library</string>
+    <string name="history_filtered_empty_title">No records match this filter</string>
+    <string name="history_filtered_empty_description">No playback history matches “%1$s”.</string>
+    <string name="history_view_all">View All</string>
+    <string name="history_summary_primary">%1$d records · %2$d finished · %3$d in progress</string>
+    <string name="history_summary_secondary">%1$s watched · %2$d favorites</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_video">Video</string>
+    <string name="history_filter_audio">Audio</string>
+    <string name="history_filter_favorite">Favorites</string>
+    <string name="history_filter_unfinished">Unfinished</string>
+    <string name="history_progress_watched_with_duration">Watched %1$s / %2$s</string>
+    <string name="history_progress_watched">Watched %1$s</string>
+    <string name="history_progress_finished">Finished · Full length %1$s</string>
+    <string name="history_progress_played">Played</string>
+    <string name="history_play_action">Play</string>
+    <string name="history_favorite_add">Add to Favorites</string>
+    <string name="history_favorite_remove">Remove from Favorites</string>
+    <string name="history_more_actions">More actions</string>
+    <string name="history_state_finished">Finished</string>
+    <string name="history_state_in_progress">In progress</string>
+    <string name="history_state_played">Played</string>
+    <string name="history_mark_watched">Mark as Finished</string>
+    <string name="history_reset_progress">Reset Watch Progress</string>
+    <string name="history_remove_from_history">Remove from History</string>
+    <string name="history_date_header_count">%1$d items</string>
+    <string name="history_date_header_pane_title">%1$s, %2$d items</string>
+</resources>

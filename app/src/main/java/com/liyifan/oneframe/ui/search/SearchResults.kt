@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、同包 SearchResultItem、data.MediaItemEntity、domain.MediaType、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）
+[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain.MediaType、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,8 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
@@ -94,11 +96,33 @@ private fun SearchResultRow(
     } else {
         0f
     }
+    val typeLabel = if (item.mediaType == MediaType.VIDEO) {
+        stringResource(R.string.search_filter_video)
+    } else {
+        stringResource(R.string.search_filter_audio)
+    }
+    val metaText = if (hasProgress) {
+        stringResource(
+            R.string.search_result_meta_progress,
+            typeLabel,
+            formatDuration(item.positionMs),
+            formatDuration(durationMs),
+        )
+    } else {
+        stringResource(
+            R.string.search_result_meta_duration,
+            typeLabel,
+            formatDuration(durationMs),
+        )
+    }
+    val favoriteContentDescription = stringResource(
+        if (item.isFavorite) R.string.search_favorite_remove else R.string.search_favorite_add,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "播放", onClick = onClick)
+            .clickable(onClickLabel = stringResource(R.string.search_play_action), onClick = onClick)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -153,13 +177,8 @@ private fun SearchResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(Spacing.s4))
-            val typeLabel = if (item.mediaType == MediaType.VIDEO) "视频" else "音频"
             Text(
-                text = if (hasProgress) {
-                    "$typeLabel · 已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
-                } else {
-                    "$typeLabel · ${formatDuration(durationMs)}"
-                },
+                text = metaText,
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 color = if (hasProgress) appColors.textSecondary else appColors.textTertiary,
                 maxLines = 1,
@@ -172,7 +191,7 @@ private fun SearchResultRow(
         ) {
             Icon(
                 imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (item.isFavorite) "取消收藏" else "收藏",
+                contentDescription = favoriteContentDescription,
                 tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
                 modifier = Modifier.size(24.dp),
             )

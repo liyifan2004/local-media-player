@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
+[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（搜索结果列表与无结果空态）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选、进入与已导入标记，标记状态由 importedSourcePaths 经 ImportedFolderMarkerPolicy 派生，祖先行只作层级上下文；自身不持有状态。
+[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选、进入与已导入标记，标记状态由 importedSourcePaths 经 ImportedFolderMarkerPolicy 派生，祖先行只作层级上下文；自身不持有状态；空态与计数文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,8 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
@@ -62,10 +64,13 @@ internal fun FolderSearchResults(
         ) {
             EmptyState(
                 icon = Icons.Rounded.Search,
-                title = "未找到匹配的文件夹",
-                description = "换个关键词试试，或清除搜索查看全部文件夹。",
+                title = stringResource(R.string.import_search_no_results_title),
+                description = stringResource(R.string.import_search_no_results_description),
                 action = {
-                    AppSecondaryButton(text = "清除搜索", onClick = onClearSearch)
+                    AppSecondaryButton(
+                        text = stringResource(R.string.import_clear_search),
+                        onClick = onClearSearch,
+                    )
                 },
             )
         }
@@ -91,8 +96,8 @@ internal fun FolderSearchResults(
         }
         item(key = "search-header") {
             SectionHeader(
-                title = "搜索结果",
-                meta = "找到 $matchedCount 个文件夹",
+                title = stringResource(R.string.import_search_results_title),
+                meta = stringResource(R.string.import_search_results_meta_format, matchedCount),
                 modifier = Modifier.padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop),
             )
         }

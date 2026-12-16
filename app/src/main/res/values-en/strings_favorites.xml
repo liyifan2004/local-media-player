@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_description">Videos and audio you star in folders or Playback History appear here.</string>
+    <string name="favorites_back_to_library">Back to Media Library</string>
+    <string name="favorites_filtered_empty_title">No favorites match this filter</string>
+    <string name="favorites_filtered_empty_by_filter">No favorites match “%1$s”.</string>
+    <string name="favorites_filtered_empty_by_tag">No favorites have the tag “%1$s”.</string>
+    <string name="favorites_filtered_empty_by_filter_and_tag">No favorites match both “%1$s” and the tag “%2$s”.</string>
+    <string name="favorites_clear_filters">Clear Filters</string>
+    <string name="favorites_view_all">View All</string>
+    <string name="favorites_filter_all">All</string>
+    <string name="favorites_filter_video">Video</string>
+    <string name="favorites_filter_audio">Audio</string>
+    <string name="favorites_filter_chip_label_with_count">%1$s %2$d</string>
+    <string name="favorites_group_item_count">%1$d items</string>
+    <string name="favorites_progress_watched_with_duration">Watched %1$s / %2$s</string>
+    <string name="favorites_progress_watched">Watched %1$s</string>
+    <string name="favorites_play_action">Play</string>
+    <string name="favorites_remove_favorite">Remove from Favorites</string>
+    <string name="favorites_tag_chip_label">Tag</string>
+    <string name="favorites_tag_chip_label_with_name">Tag: %1$s</string>
+    <string name="favorites_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
+    <string name="favorites_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
+    <string name="favorites_all_tags">All Tags</string>
+    <string name="favorites_tag_item_count">%1$d items</string>
+    <string name="favorites_selected">Selected</string>
+    <string name="favorites_sort_field_name">Name</string>
+    <string name="favorites_sort_field_added_at">Date Added</string>
+    <string name="favorites_sort_field_duration">Duration</string>
+    <string name="favorites_sort_field_size">File Size</string>
+    <string name="favorites_sort_field_progress">Watch Progress</string>
+    <string name="favorites_sort_direction_asc">Ascending</string>
+    <string name="favorites_sort_direction_desc">Descending</string>
+    <string name="favorites_sort_state_description">Sorted by %1$s, %2$s</string>
+    <string name="favorites_sort_content_description">Sort by</string>
+    <string name="favorites_play_queue_state_description">%1$d visible favorites. You can play all or shuffle.</string>
+    <string name="favorites_play_queue_content_description">Play All or Shuffle</string>
+    <string name="favorites_play_all">Play All</string>
+    <string name="favorites_play_all_state_description">Play all %1$d favorites in the current sort order</string>
+    <string name="favorites_shuffle_all">Shuffle</string>
+    <string name="favorites_shuffle_all_state_description">Shuffle and play all %1$d favorites</string>
+</resources>

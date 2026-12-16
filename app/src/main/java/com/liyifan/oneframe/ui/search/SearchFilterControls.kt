@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、图标 Check、semantics（stateDescription）、ui.components.ChoiceChip、ui.theme、domain（MediaSearchFilter、TagSummary）
-[OUTPUT]: 导出内部 FilterChips 横向筛选行、MediaSearchFilter.label 中文标签与文件内私有 TagFilterChip、TagFilterMenuOption
-[POS]: ui/search 的筛选控件层。FilterChips 渲染类型单选芯片、仅收藏开关芯片与标签下拉入口，标签芯片显示「标签：名称」并含 48dp 触达与语义描述，无标签时隐藏标签入口，只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、图标 Check、semantics（stateDescription）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components.ChoiceChip、ui.theme、domain（MediaSearchFilter、TagSummary）
+[OUTPUT]: 导出内部 FilterChips 横向筛选行、mediaSearchFilterLabel 可组合标签映射与文件内私有 TagFilterChip、TagFilterMenuOption
+[POS]: ui/search 的筛选控件层。FilterChips 渲染类型单选芯片、仅收藏开关芯片与标签下拉入口，标签芯片显示「标签：名称」并含 48dp 触达与语义描述，无标签时隐藏标签入口，只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,10 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -43,14 +45,14 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
-internal val MediaSearchFilter.label: String
-    get() = when (this) {
-        MediaSearchFilter.ALL -> "全部"
-        MediaSearchFilter.VIDEO -> "视频"
-        MediaSearchFilter.AUDIO -> "音频"
-        MediaSearchFilter.UNFINISHED -> "未看完"
-        MediaSearchFilter.FAVORITES -> "仅收藏"
-    }
+@Composable
+internal fun mediaSearchFilterLabel(filter: MediaSearchFilter): String = when (filter) {
+    MediaSearchFilter.ALL -> stringResource(R.string.search_filter_all)
+    MediaSearchFilter.VIDEO -> stringResource(R.string.search_filter_video)
+    MediaSearchFilter.AUDIO -> stringResource(R.string.search_filter_audio)
+    MediaSearchFilter.UNFINISHED -> stringResource(R.string.search_filter_unfinished)
+    MediaSearchFilter.FAVORITES -> stringResource(R.string.search_filter_favorites)
+}
 
 @Composable
 internal fun FilterChips(
@@ -70,11 +72,18 @@ internal fun FilterChips(
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val favoritesStateDescription = stringResource(
+            if (favoritesOnly) {
+                R.string.search_favorites_state_on
+            } else {
+                R.string.search_favorites_state_off
+            },
+        )
         MediaSearchFilter.entries
             .filter { filter -> filter != MediaSearchFilter.FAVORITES }
             .forEach { filter ->
                 ChoiceChip(
-                    text = filter.label,
+                    text = mediaSearchFilterLabel(filter),
                     selected = filter == selected,
                     onClick = { onSelect(filter) },
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -82,17 +91,13 @@ internal fun FilterChips(
                 )
             }
         ChoiceChip(
-            text = "仅收藏",
+            text = stringResource(R.string.search_filter_favorites),
             selected = favoritesOnly,
             onClick = onToggleFavoritesOnly,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .semantics {
-                    stateDescription = if (favoritesOnly) {
-                        "仅收藏已开启，点按关闭"
-                    } else {
-                        "仅收藏未开启，点按开启"
-                    }
+                    stateDescription = favoritesStateDescription
                 },
             shape = MaterialTheme.shapes.small,
         )
@@ -113,20 +118,27 @@ private fun TagFilterChip(
     onTagFilterChange: (Long?) -> Unit,
 ) {
     val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
+    val selectedTagName = selectedTag?.name
+    val chipText = if (selectedTagName != null) {
+        stringResource(R.string.search_tag_chip_format, selectedTagName)
+    } else {
+        stringResource(R.string.search_tag_chip_empty)
+    }
+    val stateDescriptionText = if (selectedTagName != null) {
+        stringResource(R.string.search_tag_state_selected_format, selectedTagName)
+    } else {
+        stringResource(R.string.search_tag_state_unselected)
+    }
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
         ChoiceChip(
-            text = selectedTag?.let { tag -> "标签：${tag.name}" } ?: "标签",
+            text = chipText,
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .semantics {
-                    stateDescription = if (selectedTag != null) {
-                        "当前标签筛选：${selectedTag.name}，点按切换或清除"
-                    } else {
-                        "未选择标签筛选，点按选择标签"
-                    }
+                    stateDescription = stateDescriptionText
                 },
             shape = MaterialTheme.shapes.small,
         )
@@ -136,7 +148,7 @@ private fun TagFilterChip(
             containerColor = appColors.surfaceElevated,
         ) {
             TagFilterMenuOption(
-                text = "全部标签",
+                text = stringResource(R.string.search_all_tags),
                 trailingText = null,
                 selected = selectedTagId == null,
                 onClick = {
@@ -147,7 +159,7 @@ private fun TagFilterChip(
             tags.forEach { tag ->
                 TagFilterMenuOption(
                     text = tag.name,
-                    trailingText = "${tag.mediaCount} 个",
+                    trailingText = stringResource(R.string.search_tag_media_count_format, tag.mediaCount),
                     selected = tag.id == selectedTagId,
                     onClick = {
                         menuExpanded = false
@@ -199,7 +211,7 @@ private fun TagFilterMenuOption(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "已选中",
+                        contentDescription = stringResource(R.string.search_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(18.dp),
                     )

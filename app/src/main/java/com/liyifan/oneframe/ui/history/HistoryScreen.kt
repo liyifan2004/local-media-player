@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryPolicy、HistoryStats、MediaSearchPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryPolicy、HistoryStats、MediaSearchPolicy）
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组（今天/昨天/M月d日/yyyy年M月d日），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组（今天/昨天/M月d日/yyyy年M月d日），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,10 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryGroupKey
@@ -118,13 +120,13 @@ fun HistoryRoute(
             textContentColor = appColors.textSecondary,
             title = {
                 Text(
-                    text = "清空播放历史？",
+                    text = stringResource(R.string.history_clear_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "播放记录将被清空，观看进度仍会保留。",
+                    text = stringResource(R.string.history_clear_dialog_message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -135,12 +137,19 @@ fun HistoryRoute(
                         showClearDialog = false
                     },
                 ) {
-                    Text("清空", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = stringResource(R.string.history_clear_action),
+                        color = appColors.error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("取消", color = appColors.textSecondary)
+                    Text(
+                        text = stringResource(R.string.history_cancel),
+                        color = appColors.textSecondary,
+                    )
                 }
             },
         )
@@ -168,7 +177,7 @@ private fun HistoryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
-                title = "播放历史",
+                title = stringResource(R.string.history_title),
                 onBack = onBack,
                 actions = {
                     if (hasEntries) {
@@ -177,7 +186,7 @@ private fun HistoryScreen(
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(
-                                text = "清空",
+                                text = stringResource(R.string.history_clear_action),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = appColors.textSecondary,
                             )
@@ -206,11 +215,11 @@ private fun HistoryScreen(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.History,
-                        title = "还没有播放记录",
-                        description = "播放过的视频和音频会按最近播放时间显示在这里。",
+                        title = stringResource(R.string.history_empty_title),
+                        description = stringResource(R.string.history_empty_description),
                         action = {
                             AppPrimaryButton(
-                                text = "返回媒体库",
+                                text = stringResource(R.string.history_back_to_library),
                                 onClick = onBrowseLibrary,
                             )
                         },
@@ -246,17 +255,21 @@ private fun HistoryScreen(
                             .weight(1f),
                     ) {
                         if (state.entries.isEmpty()) {
+                            val filterLabel = historyFilterLabel(state.filter)
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 EmptyState(
                                     icon = Icons.Rounded.History,
-                                    title = "当前筛选下没有记录",
-                                    description = "没有符合「${state.filter.label}」的播放历史。",
+                                    title = stringResource(R.string.history_filtered_empty_title),
+                                    description = stringResource(
+                                        R.string.history_filtered_empty_description,
+                                        filterLabel,
+                                    ),
                                     action = {
                                         AppPrimaryButton(
-                                            text = "查看全部",
+                                            text = stringResource(R.string.history_view_all),
                                             onClick = { onFilterSelect(HistoryFilter.ALL) },
                                         )
                                     },
@@ -296,15 +309,22 @@ private fun HistorySummaryCard(
             ),
     ) {
         Text(
-            text = "共 ${stats.totalCount} 条记录 · 已看完 ${stats.finishedCount} · " +
-                "观看中 ${stats.inProgressCount}",
+            text = stringResource(
+                R.string.history_summary_primary,
+                stats.totalCount,
+                stats.finishedCount,
+                stats.inProgressCount,
+            ),
             style = MaterialTheme.typography.bodyMedium.tabular(),
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(Spacing.s4))
         Text(
-            text = "累计观看 ${formatPlaybackTime(stats.watchedDurationMs)} · " +
-                "收藏 ${stats.favoriteCount}",
+            text = stringResource(
+                R.string.history_summary_secondary,
+                formatPlaybackTime(stats.watchedDurationMs),
+                stats.favoriteCount,
+            ),
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textSecondary,
         )
@@ -327,7 +347,7 @@ private fun HistoryFilterChips(
     ) {
         HistoryFilter.entries.forEach { filter ->
             ChoiceChip(
-                text = filter.label,
+                text = historyFilterLabel(filter),
                 selected = filter == selected,
                 onClick = { onSelect(filter) },
                 shape = MaterialTheme.shapes.small,
@@ -418,23 +438,35 @@ private fun HistoryRow(
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
     val progressLabel = when (progressKind) {
         HistoryRowProgressKind.IN_PROGRESS -> if (durationMs > 0L) {
-            "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
+            stringResource(
+                R.string.history_progress_watched_with_duration,
+                formatDuration(item.positionMs),
+                formatDuration(durationMs),
+            )
         } else {
-            "已看到 ${formatDuration(item.positionMs)}"
+            stringResource(
+                R.string.history_progress_watched,
+                formatDuration(item.positionMs),
+            )
         }
 
         HistoryRowProgressKind.FINISHED ->
-            "已看完 · 全长 ${formatDuration(durationMs)}"
+            stringResource(
+                R.string.history_progress_finished,
+                formatDuration(durationMs),
+            )
 
-
-        HistoryRowProgressKind.PLAYED -> "已播放"
+        HistoryRowProgressKind.PLAYED -> stringResource(R.string.history_progress_played)
     }
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "播放", onClick = onClick)
+            .clickable(
+                onClickLabel = stringResource(R.string.history_play_action),
+                onClick = onClick,
+            )
             .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -503,7 +535,13 @@ private fun HistoryRow(
         ) {
             Icon(
                 imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (item.isFavorite) "取消收藏" else "收藏",
+                contentDescription = stringResource(
+                    if (item.isFavorite) {
+                        R.string.history_favorite_remove
+                    } else {
+                        R.string.history_favorite_add
+                    },
+                ),
                 tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
                 modifier = Modifier.size(24.dp),
             )
@@ -520,11 +558,13 @@ private fun HistoryRow(
     }
 }
 
-private val HistoryFilter.label: String
-    get() = when (this) {
-        HistoryFilter.ALL -> "全部"
-        HistoryFilter.VIDEO -> "视频"
-        HistoryFilter.AUDIO -> "音频"
-        HistoryFilter.FAVORITE -> "收藏"
-        HistoryFilter.UNFINISHED -> "未看完"
-    }
+@Composable
+private fun historyFilterLabel(filter: HistoryFilter): String = stringResource(
+    when (filter) {
+        HistoryFilter.ALL -> R.string.history_filter_all
+        HistoryFilter.VIDEO -> R.string.history_filter_video
+        HistoryFilter.AUDIO -> R.string.history_filter_audio
+        HistoryFilter.FAVORITE -> R.string.history_filter_favorite
+        HistoryFilter.UNFINISHED -> R.string.history_filter_unfinished
+    },
+)

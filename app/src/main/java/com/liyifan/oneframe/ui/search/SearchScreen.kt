@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、MediaSearchFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults 与 StateMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示。
+[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为自动聚焦搜索输入框（清除按钮与 IME 搜索动作），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误均给出明确状态与救援动作；收藏写库失败通过 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,11 +54,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
@@ -146,7 +148,7 @@ private fun SearchScreen(
         topBar = {
             Column {
                 AppTopBar(
-                    title = "搜索",
+                    title = stringResource(R.string.search_title),
                     onBack = onBack,
                     actions = {
                         if (normalizedQuery.isNotEmpty()) {
@@ -211,8 +213,8 @@ private fun SearchScreen(
                     } else {
                         StateMessage(
                             icon = Icons.Rounded.Search,
-                            title = "搜索媒体库",
-                            description = "输入标题或文件名关键词，在已导入的媒体库中查找视频与音频。",
+                            title = stringResource(R.string.search_idle_title),
+                            description = stringResource(R.string.search_idle_description),
                         )
                     }
 
@@ -225,11 +227,11 @@ private fun SearchScreen(
 
                     is SearchPhase.Error -> StateMessage(
                         icon = Icons.Rounded.SearchOff,
-                        title = "搜索出错",
+                        title = stringResource(R.string.search_error_title),
                         description = phase.message,
                         action = {
                             AppPrimaryButton(
-                                text = "重试",
+                                text = stringResource(R.string.search_retry),
                                 onClick = onRetry,
                                 leadingIcon = Icons.Rounded.Refresh,
                             )
@@ -273,13 +275,13 @@ private fun SearchScreen(
             textContentColor = appColors.textSecondary,
             title = {
                 Text(
-                    text = "清空搜索历史？",
+                    text = stringResource(R.string.search_clear_history_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "最近搜索列表将被清空，不影响媒体库。",
+                    text = stringResource(R.string.search_clear_history_dialog_message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -290,12 +292,19 @@ private fun SearchScreen(
                         showClearHistoryDialog = false
                     },
                 ) {
-                    Text("清空", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = stringResource(R.string.search_clear_history_confirm),
+                        color = appColors.error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistoryDialog = false }) {
-                    Text("取消", color = appColors.textSecondary)
+                    Text(
+                        text = stringResource(R.string.search_cancel),
+                        color = appColors.textSecondary,
+                    )
                 }
             },
         )
@@ -321,7 +330,7 @@ private fun RecentSearches(
     ) {
         item {
             Text(
-                text = "最近搜索",
+                text = stringResource(R.string.search_recent_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
                 modifier = Modifier.padding(
@@ -338,7 +347,7 @@ private fun RecentSearches(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = "搜索历史") { onSelect(query) }
+                    .clickable(onClickLabel = stringResource(R.string.search_history_click_label)) { onSelect(query) }
                     .padding(start = Spacing.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -363,7 +372,7 @@ private fun RecentSearches(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "删除搜索历史「$query」",
+                        contentDescription = stringResource(R.string.search_history_delete_format, query),
                         tint = appColors.textTertiary,
                         modifier = Modifier.size(18.dp),
                     )
@@ -379,7 +388,7 @@ private fun RecentSearches(
             ) {
                 TextButton(onClick = onClear) {
                     Text(
-                        text = "清空历史",
+                        text = stringResource(R.string.search_clear_history),
                         style = MaterialTheme.typography.bodyMedium,
                         color = appColors.textSecondary,
                     )
@@ -414,7 +423,7 @@ private fun SearchInput(
             .focusRequester(focusRequester),
         placeholder = {
             Text(
-                text = "搜索标题或文件名",
+                text = stringResource(R.string.search_input_placeholder),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textTertiary,
             )
@@ -438,7 +447,7 @@ private fun SearchInput(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "清除搜索",
+                        contentDescription = stringResource(R.string.search_clear_query),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -486,37 +495,57 @@ private fun EmptySearchResults(
     onClearQuery: () -> Unit,
 ) {
     val clearAndFocus: () -> Unit = onClearQuery
+    val filterLabel = mediaSearchFilterLabel(filter)
+    val favoritesLabel = stringResource(R.string.search_filter_favorites)
+    val wrappedFilterLabel = stringResource(R.string.search_active_filter_wrapped, filterLabel)
+    val wrappedFavoritesLabel = stringResource(R.string.search_active_filter_wrapped, favoritesLabel)
+    val tagName = selectedTagId?.let { id -> tags.firstOrNull { it.id == id }?.name }
+    val tagFilterLabel = if (tagName != null) {
+        stringResource(R.string.search_active_filter_tag_format, tagName)
+    } else {
+        null
+    }
     val activeFilterLabels = buildList {
         if (filter != MediaSearchFilter.ALL && filter != MediaSearchFilter.FAVORITES) {
-            add("「${filter.label}」")
+            add(wrappedFilterLabel)
         }
         if (favoritesOnly || filter == MediaSearchFilter.FAVORITES) {
-            add("「仅收藏」")
+            add(wrappedFavoritesLabel)
         }
-        val tagName = selectedTagId?.let { id -> tags.firstOrNull { it.id == id }?.name }
-        if (tagName != null) add("标签「$tagName」")
+        if (tagFilterLabel != null) add(tagFilterLabel)
     }
     if (unfilteredCount > 0 && activeFilterLabels.isNotEmpty()) {
         StateMessage(
             icon = Icons.Rounded.SearchOff,
-            title = "当前筛选下没有结果",
-            description = "「$query」共 $unfilteredCount 个匹配项，但没有符合${activeFilterLabels.joinToString("、")}的媒体。",
+            title = stringResource(R.string.search_no_results_filtered_title),
+            description = stringResource(
+                R.string.search_no_results_filtered_description,
+                query,
+                unfilteredCount,
+                activeFilterLabels.joinToString(stringResource(R.string.search_filter_list_separator)),
+            ),
             action = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AppPrimaryButton(text = "清除筛选", onClick = onClearFilters)
+                    AppPrimaryButton(
+                        text = stringResource(R.string.search_clear_filters),
+                        onClick = onClearFilters,
+                    )
                     Spacer(Modifier.height(AppSpacing.controlGap))
-                    AppSecondaryButton(text = "清除搜索", onClick = clearAndFocus)
+                    AppSecondaryButton(
+                        text = stringResource(R.string.search_clear_query),
+                        onClick = clearAndFocus,
+                    )
                 }
             },
         )
     } else {
         StateMessage(
             icon = Icons.Rounded.SearchOff,
-            title = "没有找到匹配的媒体",
-            description = "没有标题或文件名包含「$query」的结果。请检查关键词，或确认相关文件夹已导入媒体库。",
+            title = stringResource(R.string.search_no_results_title),
+            description = stringResource(R.string.search_no_results_description, query),
             action = {
                 AppPrimaryButton(
-                    text = "清除搜索",
+                    text = stringResource(R.string.search_clear_query),
                     onClick = clearAndFocus,
                     leadingIcon = Icons.Rounded.Close,
                 )

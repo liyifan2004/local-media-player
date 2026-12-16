@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes）、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes）、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数
-[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移。
+[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 错误消息原样展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,11 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
@@ -179,7 +181,7 @@ private fun PermissionContent(
     Scaffold(
         containerColor = appColors.background,
         topBar = {
-            AppTopBar(title = "导入文件夹", onBack = onBack)
+            AppTopBar(title = stringResource(R.string.import_title), onBack = onBack)
         },
     ) { padding ->
         Box(
@@ -190,20 +192,20 @@ private fun PermissionContent(
         ) {
             EmptyState(
                 icon = Icons.Rounded.Lock,
-                title = "需要读取本机媒体",
-                description = "用于列出本机的视频和音频文件夹，由你选择要导入的文件夹。应用不会上传任何文件。",
+                title = stringResource(R.string.import_permission_title),
+                description = stringResource(R.string.import_permission_description),
                 modifier = Modifier.widthIn(max = 420.dp),
                 action = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         AppPrimaryButton(
-                            text = "允许访问媒体",
+                            text = stringResource(R.string.import_allow_media_access),
                             onClick = onRequestPermission,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (permanentlyDenied) {
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                             Text(
-                                text = "权限已被拒绝，请到系统设置中为本应用开启媒体权限。",
+                                text = stringResource(R.string.import_permission_denied_message),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = appColors.error,
                                 textAlign = TextAlign.Center,
@@ -211,7 +213,7 @@ private fun PermissionContent(
                             )
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                             AppSecondaryButton(
-                                text = "打开系统设置",
+                                text = stringResource(R.string.import_open_system_settings),
                                 onClick = onOpenSettings,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -253,7 +255,7 @@ private fun ImportContent(
         containerColor = appColors.background,
         topBar = {
             AppTopBar(
-                title = "导入文件夹",
+                title = stringResource(R.string.import_title),
                 onBack = {
                     when {
                         uiState.searchQuery.isNotEmpty() -> onClearSearch()
@@ -263,17 +265,21 @@ private fun ImportContent(
                     }
                 },
                 backContentDescription = when {
-                    uiState.searchQuery.isNotEmpty() -> "清除搜索"
-                    searchExpanded -> "关闭搜索"
-                    uiState.currentPath.isEmpty() -> "返回媒体库"
-                    else -> "返回上一级"
+                    uiState.searchQuery.isNotEmpty() -> stringResource(R.string.import_clear_search)
+                    searchExpanded -> stringResource(R.string.import_close_search)
+                    uiState.currentPath.isEmpty() -> stringResource(R.string.import_back_to_library)
+                    else -> stringResource(R.string.import_back_to_parent)
                 },
                 actions = {
                     if (hasMedia) {
                         IconButton(onClick = { if (searchExpanded) onCloseSearch() else onOpenSearch() }) {
                             Icon(
                                 imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                                contentDescription = if (searchExpanded) "关闭搜索" else "搜索文件夹",
+                                contentDescription = if (searchExpanded) {
+                                    stringResource(R.string.import_close_search)
+                                } else {
+                                    stringResource(R.string.import_search_folders)
+                                },
                                 tint = appColors.textSecondary,
                             )
                         }
@@ -281,7 +287,7 @@ private fun ImportContent(
                     IconButton(onClick = onRefresh, enabled = !uiState.isImporting) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "重新扫描",
+                            contentDescription = stringResource(R.string.import_rescan),
                             tint = appColors.textSecondary,
                         )
                     }
@@ -313,7 +319,7 @@ private fun ImportContent(
                         DelayedLoadingIndicator()
                         Spacer(Modifier.height(AppSpacing.blockGap))
                         Text(
-                            text = "正在扫描本机媒体…",
+                            text = stringResource(R.string.import_scanning),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textSecondary,
                         )
@@ -330,12 +336,15 @@ private fun ImportContent(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.Info,
-                        title = "扫描失败",
+                        title = stringResource(R.string.import_scan_failed_title),
                         description = uiState.errorMessage,
                         iconTint = appColors.error,
                         iconContainer = appColors.error.copy(alpha = 0.12f),
                         action = {
-                            AppSecondaryButton(text = "重试", onClick = onRefresh)
+                            AppSecondaryButton(
+                                text = stringResource(R.string.import_retry),
+                                onClick = onRefresh,
+                            )
                         },
                     )
                 }
@@ -350,10 +359,13 @@ private fun ImportContent(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.FolderOpen,
-                        title = "没有找到音视频文件",
-                        description = "把视频或音频放到手机的 Movies、Music、Download 等文件夹后，重新扫描。",
+                        title = stringResource(R.string.import_no_media_title),
+                        description = stringResource(R.string.import_no_media_description),
                         action = {
-                            AppSecondaryButton(text = "重新扫描", onClick = onRefresh)
+                            AppSecondaryButton(
+                                text = stringResource(R.string.import_rescan),
+                                onClick = onRefresh,
+                            )
                         },
                     )
                 }
@@ -442,8 +454,11 @@ private fun ImportContent(
                                 val headerSpacing = sectionTopSpacing()
                                 item(key = "children-header") {
                                     SectionHeader(
-                                        title = "子文件夹",
-                                        meta = "${currentNode.children.size} 个 · 勾选整夹导入",
+                                        title = stringResource(R.string.import_subfolders_title),
+                                        meta = stringResource(
+                                            R.string.import_subfolders_meta_format,
+                                            currentNode.children.size,
+                                        ),
                                         modifier = headerSpacing.padding(horizontal = Spacing.s8),
                                     )
                                 }
@@ -474,8 +489,11 @@ private fun ImportContent(
                                 val headerSpacing = sectionTopSpacing()
                                 item(key = "media-header") {
                                     SectionHeader(
-                                        title = "当前文件夹的媒体",
-                                        meta = "${currentNode.directMedia.size} 个",
+                                        title = stringResource(R.string.import_direct_media_title),
+                                        meta = stringResource(
+                                            R.string.import_section_media_meta_format,
+                                            currentNode.directMedia.size,
+                                        ),
                                         modifier = headerSpacing.padding(horizontal = Spacing.s8),
                                     )
                                 }

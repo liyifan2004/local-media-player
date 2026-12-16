@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
-[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、筛选中文标签扩展 FavoritesFilter.label，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder
-[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
+[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）
+[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,9 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
@@ -105,8 +107,13 @@ private fun FavoritesCountChip(
         FavoritesFilter.VIDEO -> stats.videoCount
         FavoritesFilter.AUDIO -> stats.audioCount
     }
+    val label = favoritesFilterLabel(filter)
     ChoiceChip(
-        text = "${filter.label} $count",
+        text = stringResource(
+            R.string.favorites_filter_chip_label_with_count,
+            label,
+            count,
+        ),
         selected = selected,
         onClick = onClick,
         modifier = Modifier.heightIn(min = 48.dp),
@@ -135,7 +142,10 @@ internal fun FavoritesGroupList(
             item(key = "header-${group.key}") {
                 SectionHeader(
                     title = group.locationLabel,
-                    meta = "${group.entries.size} 个",
+                    meta = stringResource(
+                        R.string.favorites_group_item_count,
+                        group.entries.size,
+                    ),
                     modifier = Modifier.padding(top = Spacing.s8),
                 )
             }
@@ -164,9 +174,15 @@ private fun FavoriteRow(
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
     val progressLabel = when {
         item.positionMs <= 0L -> null
-        durationMs > 0L ->
-            "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
-        else -> "已看到 ${formatDuration(item.positionMs)}"
+        durationMs > 0L -> stringResource(
+            R.string.favorites_progress_watched_with_duration,
+            formatDuration(item.positionMs),
+            formatDuration(durationMs),
+        )
+        else -> stringResource(
+            R.string.favorites_progress_watched,
+            formatDuration(item.positionMs),
+        )
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -176,7 +192,10 @@ private fun FavoriteRow(
             modifier = Modifier
                 .weight(1f)
                 .clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = "播放", onClick = onClick)
+                .clickable(
+                    onClickLabel = stringResource(R.string.favorites_play_action),
+                    onClick = onClick,
+                )
                 .semantics(mergeDescendants = true) {}
                 .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
@@ -245,13 +264,22 @@ private fun FavoriteRow(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Star,
-                contentDescription = "取消收藏",
+                contentDescription = stringResource(R.string.favorites_remove_favorite),
                 tint = appColors.accent,
                 modifier = Modifier.size(24.dp),
             )
         }
     }
 }
+
+@Composable
+internal fun favoritesFilterLabel(filter: FavoritesFilter): String = stringResource(
+    when (filter) {
+        FavoritesFilter.ALL -> R.string.favorites_filter_all
+        FavoritesFilter.VIDEO -> R.string.favorites_filter_video
+        FavoritesFilter.AUDIO -> R.string.favorites_filter_audio
+    },
+)
 
 internal val FavoritesFilter.label: String
     get() = when (this) {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、FavoritesFilter.label、buildFavoritePlayOrder；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数（内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列；FavoritesScreen 组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列；FavoritesScreen 全部可见文案取自字符串资源 res/values/strings_favorites.xml（values-en 提供英文翻译），组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,9 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.MediaSortField
@@ -106,13 +108,14 @@ private fun FavoritesScreen(
         ?.groups
         ?.sumOf { group -> group.entries.size }
         ?: 0
+    val screenTitle = stringResource(R.string.favorites_title)
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = "我的收藏" },
+        modifier = Modifier.semantics { paneTitle = screenTitle },
         containerColor = appColors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
-                title = "我的收藏",
+                title = screenTitle,
                 onBack = onBack,
                 actions = {
                     FavoritesPlayQueueMenu(
@@ -143,11 +146,11 @@ private fun FavoritesScreen(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.StarBorder,
-                        title = "还没有收藏",
-                        description = "在目录或播放历史里点亮星标的视频和音频会集中显示在这里。",
+                        title = stringResource(R.string.favorites_empty_title),
+                        description = stringResource(R.string.favorites_empty_description),
                         action = {
                             AppPrimaryButton(
-                                text = "返回媒体库",
+                                text = stringResource(R.string.favorites_back_to_library),
                                 onClick = onBrowseLibrary,
                             )
                         },
@@ -195,13 +198,24 @@ private fun FavoritesScreen(
                             val selectedTag = state.tags.firstOrNull { tag ->
                                 tag.id == state.selectedTagId
                             }
+                            val filterLabel = favoritesFilterLabel(state.filter)
                             val description = when {
                                 selectedTag == null ->
-                                    "没有符合「${state.filter.label}」的收藏。"
+                                    stringResource(
+                                        R.string.favorites_filtered_empty_by_filter,
+                                        filterLabel,
+                                    )
                                 state.filter == FavoritesFilter.ALL ->
-                                    "没有带有「${selectedTag.name}」标签的收藏。"
+                                    stringResource(
+                                        R.string.favorites_filtered_empty_by_tag,
+                                        selectedTag.name,
+                                    )
                                 else ->
-                                    "没有同时符合「${state.filter.label}」和标签「${selectedTag.name}」的收藏。"
+                                    stringResource(
+                                        R.string.favorites_filtered_empty_by_filter_and_tag,
+                                        filterLabel,
+                                        selectedTag.name,
+                                    )
                             }
                             Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -209,11 +223,17 @@ private fun FavoritesScreen(
                             ) {
                                 EmptyState(
                                     icon = Icons.Rounded.StarBorder,
-                                    title = "当前筛选下没有收藏",
+                                    title = stringResource(R.string.favorites_filtered_empty_title),
                                     description = description,
                                     action = {
                                         AppPrimaryButton(
-                                            text = if (selectedTag != null) "清除筛选" else "查看全部",
+                                            text = stringResource(
+                                                if (selectedTag != null) {
+                                                    R.string.favorites_clear_filters
+                                                } else {
+                                                    R.string.favorites_view_all
+                                                },
+                                            ),
                                             onClick = {
                                                 if (selectedTag != null) {
                                                     onClearFilters()

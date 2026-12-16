@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/Icon/IconButton/HorizontalDivider/MaterialTheme/Text）、图标（Sort/Check）、semantics（stateDescription）、domain（MediaSortField、SortDirection）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SearchSortMenu 排序菜单入口；文件内私有 SearchSortMenuOption
-[POS]: ui/search 的排序控件层。SearchSortMenu 是 48dp 排序图标按钮，DropdownMenu 列出五个排序字段（每项 48dp 触达与 Check 高亮）及分隔后的升序/降序选项，图标承载当前排序状态语义（如「按名称升序」）。与目录页 ui/folder/FolderControls 的文案与交互保持一致，但独立实现以隔离包边界；只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/Icon/IconButton/HorizontalDivider/MaterialTheme/Text）、图标（Sort/Check）、semantics（stateDescription）、ui.res.stringResource 与 R.string 搜索排序资源、domain（MediaSortField、SortDirection）
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、sortStateDescription 可组合标签映射与 SearchSortMenu 排序菜单入口；文件内私有 SearchSortMenuOption
+[POS]: ui/search 的排序控件层。SearchSortMenu 是 48dp 排序图标按钮，DropdownMenu 列出五个排序字段（每项 48dp 触达与 Check 高亮）及分隔后的升序/降序选项，图标承载当前排序状态语义（如「按名称升序」）；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。与目录页 ui/folder/FolderControls 的交互保持一致，但独立实现以隔离包边界；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,30 +30,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
+@Composable
 internal fun sortFieldLabel(field: MediaSortField): String = when (field) {
-    MediaSortField.NAME -> "名称"
-    MediaSortField.ADDED_AT -> "添加时间"
-    MediaSortField.DURATION -> "时长"
-    MediaSortField.SIZE -> "文件大小"
-    MediaSortField.PROGRESS -> "观看进度"
+    MediaSortField.NAME -> stringResource(R.string.search_sort_field_name)
+    MediaSortField.ADDED_AT -> stringResource(R.string.search_sort_field_added_at)
+    MediaSortField.DURATION -> stringResource(R.string.search_sort_field_duration)
+    MediaSortField.SIZE -> stringResource(R.string.search_sort_field_size)
+    MediaSortField.PROGRESS -> stringResource(R.string.search_sort_field_progress)
 }
 
+@Composable
 internal fun sortDirectionLabel(direction: SortDirection): String = when (direction) {
-    SortDirection.ASC -> "升序"
-    SortDirection.DESC -> "降序"
+    SortDirection.ASC -> stringResource(R.string.search_sort_direction_asc)
+    SortDirection.DESC -> stringResource(R.string.search_sort_direction_desc)
 }
 
+@Composable
 internal fun sortStateDescription(field: MediaSortField, direction: SortDirection): String =
-    "按${sortFieldLabel(field)}${sortDirectionLabel(direction)}"
+    stringResource(
+        R.string.search_sort_state_description,
+        sortFieldLabel(field),
+        sortDirectionLabel(direction),
+    )
 
 @Composable
 internal fun SearchSortMenu(
@@ -73,7 +82,7 @@ internal fun SearchSortMenu(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.Sort,
-                contentDescription = "排序方式",
+                contentDescription = stringResource(R.string.search_sort_content_description),
                 tint = appColors.textSecondary,
             )
         }
@@ -140,7 +149,7 @@ private fun SearchSortMenuOption(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "已选中",
+                        contentDescription = stringResource(R.string.search_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(18.dp),
                     )

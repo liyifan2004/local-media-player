@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">我的收藏</string>
+    <string name="favorites_empty_title">还没有收藏</string>
+    <string name="favorites_empty_description">在目录或播放历史里点亮星标的视频和音频会集中显示在这里。</string>
+    <string name="favorites_back_to_library">返回媒体库</string>
+    <string name="favorites_filtered_empty_title">当前筛选下没有收藏</string>
+    <string name="favorites_filtered_empty_by_filter">没有符合「%1$s」的收藏。</string>
+    <string name="favorites_filtered_empty_by_tag">没有带有「%1$s」标签的收藏。</string>
+    <string name="favorites_filtered_empty_by_filter_and_tag">没有同时符合「%1$s」和标签「%2$s」的收藏。</string>
+    <string name="favorites_clear_filters">清除筛选</string>
+    <string name="favorites_view_all">查看全部</string>
+    <string name="favorites_filter_all">全部</string>
+    <string name="favorites_filter_video">视频</string>
+    <string name="favorites_filter_audio">音频</string>
+    <string name="favorites_filter_chip_label_with_count">%1$s %2$d</string>
+    <string name="favorites_group_item_count">%1$d 个</string>
+    <string name="favorites_progress_watched_with_duration">已看到 %1$s / %2$s</string>
+    <string name="favorites_progress_watched">已看到 %1$s</string>
+    <string name="favorites_play_action">播放</string>
+    <string name="favorites_remove_favorite">取消收藏</string>
+    <string name="favorites_tag_chip_label">标签</string>
+    <string name="favorites_tag_chip_label_with_name">标签：%1$s</string>
+    <string name="favorites_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>
+    <string name="favorites_tag_state_unselected">未选择标签筛选，点按选择标签</string>
+    <string name="favorites_all_tags">全部标签</string>
+    <string name="favorites_tag_item_count">%1$d 个</string>
+    <string name="favorites_selected">已选中</string>
+    <string name="favorites_sort_field_name">名称</string>
+    <string name="favorites_sort_field_added_at">添加时间</string>
+    <string name="favorites_sort_field_duration">时长</string>
+    <string name="favorites_sort_field_size">文件大小</string>
+    <string name="favorites_sort_field_progress">观看进度</string>
+    <string name="favorites_sort_direction_asc">升序</string>
+    <string name="favorites_sort_direction_desc">降序</string>
+    <string name="favorites_sort_state_description">按%1$s%2$s</string>
+    <string name="favorites_sort_content_description">排序方式</string>
+    <string name="favorites_play_queue_state_description">当前可见 %1$d 个收藏，可全部播放或随机播放</string>
+    <string name="favorites_play_queue_content_description">播放全部或随机播放</string>
+    <string name="favorites_play_all">播放全部</string>
+    <string name="favorites_play_all_state_description">按当前排序顺序播放全部 %1$d 个收藏</string>
+    <string name="favorites_shuffle_all">随机播放</string>
+    <string name="favorites_shuffle_all_state_description">打乱后播放全部 %1$d 个收藏</string>
+</resources>

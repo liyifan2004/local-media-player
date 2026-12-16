@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">播放历史</string>
+    <string name="history_clear_action">清空</string>
+    <string name="history_clear_dialog_title">清空播放历史？</string>
+    <string name="history_clear_dialog_message">播放记录将被清空，观看进度仍会保留。</string>
+    <string name="history_cancel">取消</string>
+    <string name="history_empty_title">还没有播放记录</string>
+    <string name="history_empty_description">播放过的视频和音频会按最近播放时间显示在这里。</string>
+    <string name="history_back_to_library">返回媒体库</string>
+    <string name="history_filtered_empty_title">当前筛选下没有记录</string>
+    <string name="history_filtered_empty_description">没有符合「%1$s」的播放历史。</string>
+    <string name="history_view_all">查看全部</string>
+    <string name="history_summary_primary">共 %1$d 条记录 · 已看完 %2$d · 观看中 %3$d</string>
+    <string name="history_summary_secondary">累计观看 %1$s · 收藏 %2$d</string>
+    <string name="history_filter_all">全部</string>
+    <string name="history_filter_video">视频</string>
+    <string name="history_filter_audio">音频</string>
+    <string name="history_filter_favorite">收藏</string>
+    <string name="history_filter_unfinished">未看完</string>
+    <string name="history_progress_watched_with_duration">已看到 %1$s / %2$s</string>
+    <string name="history_progress_watched">已看到 %1$s</string>
+    <string name="history_progress_finished">已看完 · 全长 %1$s</string>
+    <string name="history_progress_played">已播放</string>
+    <string name="history_play_action">播放</string>
+    <string name="history_favorite_add">收藏</string>
+    <string name="history_favorite_remove">取消收藏</string>
+    <string name="history_more_actions">更多操作</string>
+    <string name="history_state_finished">已看完</string>
+    <string name="history_state_in_progress">观看中</string>
+    <string name="history_state_played">已播放</string>
+    <string name="history_mark_watched">标记为已看完</string>
+    <string name="history_reset_progress">重置观看进度</string>
+    <string name="history_remove_from_history">从历史中移除</string>
+    <string name="history_date_header_count">%1$d 条</string>
+    <string name="history_date_header_pane_title">%1$s，%2$d 条</string>
+</resources>
