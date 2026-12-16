@@ -261,6 +261,7 @@
     <string name="player_recording_notification_text">Tap the notification to return, or tap Stop Recording to finish</string>
     <string name="player_recording_notification_text_with_audio">Recording screen and microphone. Tap the notification to return, or tap Stop Recording to finish</string>
     <string name="player_recording_notification_stop">Stop Recording</string>
+    <string name="player_recording_library_folder_name">Screen Recordings</string>
     <string name="player_notification_rationale_title">Turn on playback notifications</string>
     <string name="player_notification_rationale_message">Allow notifications to control playback from the background and lock screen.</string>
     <string name="player_notification_allow">Allow</string>

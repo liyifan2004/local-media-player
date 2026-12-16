@@ -261,6 +261,7 @@
     <string name="player_recording_notification_text">点击通知返回应用，或点「停止录制」结束</string>
     <string name="player_recording_notification_text_with_audio">正在录制屏幕和麦克风，点击通知返回应用，或点「停止录制」结束</string>
     <string name="player_recording_notification_stop">停止录制</string>
+    <string name="player_recording_library_folder_name">录屏</string>
     <string name="player_notification_rationale_title">开启播放通知</string>
     <string name="player_notification_rationale_message">允许通知后，可在后台和锁屏界面控制播放。</string>
     <string name="player_notification_allow">允许</string>

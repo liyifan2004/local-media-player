@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.42 已发布：录屏 API29+ MediaStore 分段保存后自动加入媒体库「录屏」文件夹（RecordingLibraryImportPolicy 纯规则 13 测试、RecordingLibraryImporter 进程级静默导入、sourcePath Movies/OneFrame、重复 URI 自动去重；ScreenRecordingNotifications 拆分保持 Service ≤600 行）；releases/latest 重定向指向 v0.5.42。
 - v0.5.41 已发布：接入 Media3 HLS（media3-exoplayer-hls）与 DASH（media3-exoplayer-dash）扩展，网络媒体直链与外部流支持 .m3u8/.mpd 自适应流播放；清理 QueueSheet Undo 图标弃用警告；releases/latest 重定向指向 v0.5.41。
 - v0.5.40 已发布：PlaybackEngine 添加 Player.Listener，在播放状态变化/媒体切换/准备就绪与结束时刷新继续观看桌面小组件，使挂件播放/暂停按钮图标实时同步；releases/latest 重定向指向 v0.5.40。
 - v0.5.39 已发布：播放队列移除支持「撤销移除」恢复原位置（PlaybackQueuePolicy.restoreQueueItem 纯规则 7 测试、PlayerViewModel undo 状态与 originalSiblings/siblings 同步、QueueSheet 48dp 按钮与 2 个新仪器测试）；继续观看桌面小组件新增播放/暂停按钮（WidgetPlaybackPolicy 7 测试、显式广播控制 PlaybackEngine/恢复最近未看完、RemoteViews 图标与中英资源）；releases/latest 重定向指向 v0.5.39。
@@ -148,4 +149,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=97 / versionName=0.5.41`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=98 / versionName=0.5.42`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

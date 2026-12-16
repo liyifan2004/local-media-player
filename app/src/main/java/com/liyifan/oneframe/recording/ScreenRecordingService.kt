@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app（Service、Notification、NotificationChannel、NotificationManager、PendingIntent）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、android.view.Display、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat；依赖 MainActivity、R.drawable.ic_notification_oneframe、R.string.player_recording_* 资源；依赖同包 ScreenRecordingPolicy、ScreenRecordingForegroundMode、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget
+[INPUT]: 依赖 android.Manifest、android.app.Service、android.content（Context、Intent）、android.content.pm.PackageManager、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.ContextCompat；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications
 [OUTPUT]: 导出 ScreenRecordingService（ACTION_START 授权结果启动前台录屏、ACTION_STOP 停止并保存；companion startIntent/stopIntent）
-[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 先按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数），失败一律清理资源不崩溃。
+[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,15 +9,10 @@ package com.liyifan.oneframe.recording
 
 import android.Manifest
 import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
@@ -28,14 +23,14 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.view.Display
-import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.liyifan.oneframe.MainActivity
-import com.liyifan.oneframe.R
 
 class ScreenRecordingService : Service() {
     private val device: ScreenRecordingDevice by lazy { ScreenRecordingDevice(this) }
+    private val notifications: ScreenRecordingNotifications by lazy {
+        ScreenRecordingNotifications(this)
+    }
     private var mediaProjection: MediaProjection? = null
     private var projectionCallbackRegistered: Boolean = false
     private var virtualDisplay: VirtualDisplay? = null
@@ -49,6 +44,8 @@ class ScreenRecordingService : Service() {
     private var pendingCapturedDimensions: RecordingDimensions? = null
     private var segmentNumber: Int = 0
     private var savedSegmentCount: Int = 0
+    private val savedSegments = mutableListOf<RecordingSavedSegment>()
+    private var libraryImportRequested: Boolean = false
     private var lastSavedToMediaStore: Boolean = false
     private var audioRecordingEnabled: Boolean = false
     private var displayListenerRegistered: Boolean = false
@@ -117,6 +114,7 @@ class ScreenRecordingService : Service() {
             releaseVirtualDisplay()
             releaseProjection()
         }
+        importSavedSegmentsToLibrary()
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         super.onDestroy()
@@ -130,10 +128,10 @@ class ScreenRecordingService : Service() {
             permissionGranted = hasRecordAudioPermission(),
         )
         val foregroundStarted = runCatching {
-            startForegroundWithTypes(recordAudio)
+            notifications.startForeground(recordAudio)
         }.isSuccess || (recordAudio && runCatching {
             recordAudio = false
-            startForegroundWithTypes(recordAudio)
+            notifications.startForeground(recordAudio)
         }.isSuccess)
         if (!foregroundStarted) {
             ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
@@ -156,6 +154,8 @@ class ScreenRecordingService : Service() {
             return
         }
         savedSegmentCount = 0
+        savedSegments.clear()
+        libraryImportRequested = false
         lastSavedToMediaStore = false
         segmentNumber = 1
         pendingCapturedDimensions = null
@@ -301,6 +301,17 @@ class ScreenRecordingService : Service() {
         pendingCapturedDimensions = null
         ScreenRecordingState.setRecording(false)
         publishFinalOutcome(fallbackOutcome)
+        importSavedSegmentsToLibrary()
+    }
+
+    private fun importSavedSegmentsToLibrary() {
+        if (libraryImportRequested) return
+        val segments = savedSegments.toList()
+        if (segments.isEmpty()) return
+        libraryImportRequested = true
+        runCatching {
+            RecordingLibraryImporter.importSavedSegments(application, segments)
+        }
     }
 
     private fun abortAfterSegmentFailure(error: ScreenRecordingError) {
@@ -332,6 +343,10 @@ class ScreenRecordingService : Service() {
         if (saved) {
             savedSegmentCount += 1
             lastSavedToMediaStore = target.savedToMediaStore
+            if (target.savedToMediaStore) {
+                runCatching { device.readSavedSegment(target) }.getOrNull()
+                    ?.let { savedSegments += it }
+            }
         } else {
             device.discardOutput(target)
         }
@@ -435,7 +450,7 @@ class ScreenRecordingService : Service() {
             }
             discardOutputTarget(target)
             audioRecordingEnabled = false
-            updateRecordingNotification(recordAudio = false)
+            notifications.update(recordAudio = false)
             val fallbackTarget = device.prepareOutput(fileName)
                 ?: return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
             return configureVideoOnlyRecorder(fallbackTarget, dimensions)
@@ -478,94 +493,6 @@ class ScreenRecordingService : Service() {
         stopSelf()
     }
 
-    private fun startForegroundWithTypes(recordAudio: Boolean) {
-        val mode = ScreenRecordingPolicy.foregroundMode(recordAudio, Build.VERSION.SDK_INT)
-        ServiceCompat.startForeground(
-            this,
-            ScreenRecordingPolicy.NOTIFICATION_ID,
-            buildNotification(recordAudio),
-            foregroundServiceTypeFor(mode),
-        )
-    }
-
-    private fun foregroundServiceTypeFor(mode: ScreenRecordingForegroundMode): Int = when (mode) {
-        ScreenRecordingForegroundMode.NONE -> 0
-        ScreenRecordingForegroundMode.MEDIA_PROJECTION ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            } else {
-                0
-            }
-        ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            } else {
-                0
-            }
-    }
-
-    private fun updateRecordingNotification(recordAudio: Boolean) {
-        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
-        runCatching {
-            notificationManager.notify(
-                ScreenRecordingPolicy.NOTIFICATION_ID,
-                buildNotification(recordAudio),
-            )
-        }
-    }
-
-    private fun buildNotification(recordAudio: Boolean): Notification {
-        ensureNotificationChannel()
-        val contentIntent = PendingIntent.getActivity(
-            this,
-            REQUEST_OPEN,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stopIntent = PendingIntent.getService(
-            this,
-            REQUEST_STOP,
-            Intent(this, ScreenRecordingService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val contentText = if (recordAudio) {
-            getString(R.string.player_recording_notification_text_with_audio)
-        } else {
-            getString(R.string.player_recording_notification_text)
-        }
-        return NotificationCompat.Builder(this, ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification_oneframe)
-            .setContentTitle(getString(R.string.player_recording_notification_title))
-            .setContentText(contentText)
-            .setContentIntent(contentIntent)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(0, getString(R.string.player_recording_notification_stop), stopIntent)
-            .build()
-    }
-
-    private fun ensureNotificationChannel() {
-        val notificationManager = getSystemService(NotificationManager::class.java) ?: return
-        if (notificationManager.getNotificationChannel(ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID) != null) {
-            return
-        }
-        val channel = NotificationChannel(
-            ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
-            getString(R.string.player_recording_channel_name),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-        }
-        notificationManager.createNotificationChannel(channel)
-    }
-
     private fun readResultData(intent: Intent): Intent? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -580,8 +507,6 @@ class ScreenRecordingService : Service() {
         private const val EXTRA_RESULT_CODE: String = "extra_screen_recording_result_code"
         private const val EXTRA_RESULT_DATA: String = "extra_screen_recording_result_data"
         private const val EXTRA_RECORD_AUDIO: String = "extra_screen_recording_record_audio"
-        private const val REQUEST_OPEN: Int = 3
-        private const val REQUEST_STOP: Int = 4
         private const val VIRTUAL_DISPLAY_NAME: String = "OneFrameScreenRecording"
         private const val RESIZE_SETTLE_DELAY_MS: Long = 250L
 
