@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 RepeatMode（含中文标签 labelZh）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction）
-[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与中文标签。
+[OUTPUT]: 导出 RepeatMode（含中文标签 labelZh）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem）
+[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与中文标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,20 @@ enum class PlaybackEndAction {
     ADVANCE,
     REPLAY_CURRENT,
     SHOW_ENDED,
+}
+
+/** 从当前播放队列移除条目被拒绝的原因。 */
+enum class QueueRemovalRejection {
+    INVALID_QUEUE,
+    OUT_OF_RANGE,
+    ONLY_ITEM,
+    CURRENT_ITEM,
+}
+
+/** 从当前播放队列移除纯规则的结果。 */
+sealed interface QueueRemovalResult {
+    data class Removed(val newCurrentIndex: Int) : QueueRemovalResult
+    data class Unchanged(val reason: QueueRemovalRejection) : QueueRemovalResult
 }
 
 object PlaybackQueuePolicy {
@@ -85,4 +99,40 @@ object PlaybackQueuePolicy {
         if (previous >= 0) return previous
         return if (repeatMode == RepeatMode.ALL) size - 1 else null
     }
+
+    /**
+     * 计算从当前播放队列移除指定索引后的新 currentIndex。
+     * size <= 0 或 currentIndex 越界返回 Unchanged(INVALID_QUEUE)。
+     * removeIndex 越界返回 Unchanged(OUT_OF_RANGE)。
+     * size <= 1（只剩当前项）返回 Unchanged(ONLY_ITEM)。
+     * removeIndex == currentIndex 返回 Unchanged(CURRENT_ITEM)。
+     * removeIndex < currentIndex 返回 Removed(currentIndex - 1)；removeIndex > currentIndex 返回 Removed(currentIndex)。
+     */
+    fun removeQueueItem(
+        currentIndex: Int,
+        size: Int,
+        removeIndex: Int,
+    ): QueueRemovalResult {
+        if (size <= 0 || currentIndex !in 0 until size) {
+            return QueueRemovalResult.Unchanged(QueueRemovalRejection.INVALID_QUEUE)
+        }
+        if (removeIndex !in 0 until size) {
+            return QueueRemovalResult.Unchanged(QueueRemovalRejection.OUT_OF_RANGE)
+        }
+        if (size <= 1) {
+            return QueueRemovalResult.Unchanged(QueueRemovalRejection.ONLY_ITEM)
+        }
+        if (removeIndex == currentIndex) {
+            return QueueRemovalResult.Unchanged(QueueRemovalRejection.CURRENT_ITEM)
+        }
+        val newCurrentIndex = if (removeIndex < currentIndex) currentIndex - 1 else currentIndex
+        return QueueRemovalResult.Removed(newCurrentIndex)
+    }
+
+    /** 队列条目是否可移除：委托 removeQueueItem 返回 Removed。 */
+    fun canRemoveQueueItem(
+        currentIndex: Int,
+        size: Int,
+        removeIndex: Int,
+    ): Boolean = removeQueueItem(currentIndex, size, removeIndex) is QueueRemovalResult.Removed
 }

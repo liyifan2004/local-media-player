@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode
-[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签共 16 个用例，以及 resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定）
-[POS]: domain 层的单元测试。锁定播放队列在 OFF/ALL/ONE 三种循环模式下手动与自动切换的目标索引、播完结束动作与边界行为。
+[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode、domain.QueueRemovalResult、domain.QueueRemovalRejection、domain.PlaybackShufflePolicy
+[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签共 16 个用例，resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定，以及 removeQueueItem/canRemoveQueueItem 移除条目边界与随机播放移除后 originalIndexOf 一致性）
+[POS]: domain 层的单元测试。锁定播放队列在 OFF/ALL/ONE 三种循环模式下手动与自动切换的目标索引、播完结束动作、移除条目后的 currentIndex 调整与随机播放原始队列定位行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -187,5 +187,135 @@ class PlaybackQueuePolicyTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun remove_beforeCurrent_decrementsCurrentIndex() {
+        assertEquals(
+            QueueRemovalResult.Removed(1),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 2, size = 4, removeIndex = 1),
+        )
+        assertEquals(
+            QueueRemovalResult.Removed(2),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 3, size = 4, removeIndex = 0),
+        )
+        assertEquals(
+            QueueRemovalResult.Removed(1),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 2, size = 3, removeIndex = 1),
+        )
+    }
+
+    @Test
+    fun remove_afterCurrent_keepsCurrentIndex() {
+        assertEquals(
+            QueueRemovalResult.Removed(1),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 1, size = 4, removeIndex = 2),
+        )
+        assertEquals(
+            QueueRemovalResult.Removed(1),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 1, size = 4, removeIndex = 3),
+        )
+        assertEquals(
+            QueueRemovalResult.Removed(0),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 0, size = 2, removeIndex = 1),
+        )
+    }
+
+    @Test
+    fun remove_firstAndLastEdges_adjustCorrectly() {
+        assertEquals(
+            QueueRemovalResult.Removed(0),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 0, size = 3, removeIndex = 2),
+        )
+        assertEquals(
+            QueueRemovalResult.Removed(1),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 2, size = 3, removeIndex = 0),
+        )
+    }
+
+    @Test
+    fun remove_currentItem_rejected() {
+        listOf(0, 1, 2).forEach { currentIndex ->
+            assertEquals(
+                QueueRemovalResult.Unchanged(QueueRemovalRejection.CURRENT_ITEM),
+                PlaybackQueuePolicy.removeQueueItem(currentIndex, size = 3, removeIndex = currentIndex),
+            )
+        }
+    }
+
+    @Test
+    fun remove_outOfRangeIndex_rejected() {
+        listOf(-1, 3, 99).forEach { removeIndex ->
+            assertEquals(
+                QueueRemovalResult.Unchanged(QueueRemovalRejection.OUT_OF_RANGE),
+                PlaybackQueuePolicy.removeQueueItem(currentIndex = 1, size = 3, removeIndex = removeIndex),
+            )
+        }
+    }
+
+    @Test
+    fun remove_singleItemQueue_rejectedAsOnlyItem() {
+        assertEquals(
+            QueueRemovalResult.Unchanged(QueueRemovalRejection.ONLY_ITEM),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 0, size = 1, removeIndex = 0),
+        )
+    }
+
+    @Test
+    fun remove_emptyQueue_rejectedAsInvalidQueue() {
+        assertEquals(
+            QueueRemovalResult.Unchanged(QueueRemovalRejection.INVALID_QUEUE),
+            PlaybackQueuePolicy.removeQueueItem(currentIndex = 0, size = 0, removeIndex = 0),
+        )
+    }
+
+    @Test
+    fun remove_invalidCurrentIndex_rejectedAsInvalidQueue() {
+        listOf(-1, 3, 42).forEach { currentIndex ->
+            assertEquals(
+                QueueRemovalResult.Unchanged(QueueRemovalRejection.INVALID_QUEUE),
+                PlaybackQueuePolicy.removeQueueItem(currentIndex, size = 3, removeIndex = 0),
+            )
+        }
+    }
+
+    @Test
+    fun canRemove_matchesRemovalRules() {
+        assertEquals(true, PlaybackQueuePolicy.canRemoveQueueItem(1, 3, 0))
+        assertEquals(true, PlaybackQueuePolicy.canRemoveQueueItem(1, 3, 2))
+        assertEquals(false, PlaybackQueuePolicy.canRemoveQueueItem(1, 3, 1))
+        assertEquals(false, PlaybackQueuePolicy.canRemoveQueueItem(0, 1, 0))
+        assertEquals(false, PlaybackQueuePolicy.canRemoveQueueItem(0, 0, 0))
+        assertEquals(false, PlaybackQueuePolicy.canRemoveQueueItem(1, 3, 3))
+    }
+
+    @Test
+    fun shuffle_removingItem_keepsOriginalQueueAndRestoredCurrentIndexConsistent() {
+        val original = listOf(1L, 2L, 3L, 4L)
+        val shuffled = PlaybackShufflePolicy.shuffleRemaining(
+            items = original,
+            currentIndex = 2,
+            randomIndex = { 0 },
+        )
+        val currentIndex = 2
+        val removeIndex = 0
+        val removedId = shuffled[removeIndex]
+        val result = PlaybackQueuePolicy.removeQueueItem(
+            currentIndex = currentIndex,
+            size = shuffled.size,
+            removeIndex = removeIndex,
+        ) as QueueRemovalResult.Removed
+        val remainingShuffled = shuffled.toMutableList().also { it.removeAt(removeIndex) }
+        val updatedOriginal = original.filterNot { it == removedId }
+        val restoredCurrentIndex = PlaybackShufflePolicy.originalIndexOf(
+            originalItems = updatedOriginal,
+            currentItemId = original[currentIndex],
+            idOf = { it },
+        )
+        assertEquals(1, result.newCurrentIndex)
+        assertEquals(original[currentIndex], remainingShuffled[result.newCurrentIndex])
+        assertEquals(listOf(1L, 3L, 4L), updatedOriginal)
+        assertEquals(1, restoredCurrentIndex)
+        assertEquals(original[currentIndex], updatedOriginal[restoredCurrentIndex])
     }
 }

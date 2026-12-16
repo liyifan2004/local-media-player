@@ -14,7 +14,7 @@ members:
   PlaybackResumePolicy.kt: 续播起点（startPositionMs 可传 rewindMs 向前回退且不低于 0，仅对已保存进度且未到片尾生效）与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
   PlaybackShufflePolicy.kt: 播放队列洗牌纯规则（shuffleRemaining 保留当前条目原索引位置并对其余条目 Fisher-Yates 洗牌，空/单/越界不调用随机源且返回副本；originalIndexOf 按 id 查找原始队列下标）
   QueuePlaybackPolicy.kt: 整目录播放队列纯规则（buildPlayOrder 过滤非正 id、去重保序、顺序保留或可注入随机源的 Fisher-Yates 洗牌；resolveInitialMediaId 优先当前 id 其次 initialMediaId；initialIndexOf）
-  PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null；PlaybackEndAction ADVANCE/REPLAY_CURRENT/SHOW_ENDED 与 resolveEndAction 综合 repeatMode 与 autoPlayNext 决定播完行为）
+  PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；removeQueueItem/canRemoveQueueItem 校验移除队列条目并调整当前下标，QueueRemovalResult/QueueRemovalRejection；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null；PlaybackEndAction ADVANCE/REPLAY_CURRENT/SHOW_ENDED 与 resolveEndAction 综合 repeatMode 与 autoPlayNext 决定播完行为）
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
   MediaFileSharePolicy.kt: 媒体文件分享与外部打开纯规则（resolveMimeType 检测 MIME 去空白非空优先否则按 mediaType 回退 video/audio 通配；shareSubject 标题回退文件名/未命名媒体、折叠空白与 80 码点截断；picker 标题常量）

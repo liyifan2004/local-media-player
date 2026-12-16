@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮 5 个仪器测试；断言文案经 targetContext 从字符串资源读取）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击、onAllNodesWithContentDescription 集合断言）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调仪器测试；断言文案经 targetContext 从字符串资源读取）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -242,6 +244,52 @@ class PlayerSheetsTest {
             .assertDoesNotExist()
         composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_next))
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun queue_sheet_remove_button_only_for_non_current_invokes_index_without_selecting_row() {
+        val items = listOf(
+            queueItem(1L, "第一集", 60_000L),
+            queueItem(2L, "第二集", 90_000L),
+            queueItem(3L, "第三集", 120_000L),
+        )
+        val removed = mutableListOf<Int>()
+        var selectedIndex = -1
+        val removeLabel = context.getString(R.string.player_queue_remove)
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = items,
+                    currentMediaId = 2L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = { selectedIndex = it },
+                    onRemoveIndex = { removed += it },
+                )
+            }
+        }
+        composeRule.onAllNodesWithContentDescription(removeLabel).assertCountEquals(2)
+        composeRule.onAllNodesWithContentDescription(removeLabel)[0].performClick()
+        assertEquals(listOf(0), removed)
+        assertEquals(-1, selectedIndex)
+    }
+
+    @Test
+    fun queue_sheet_single_item_hides_remove_button() {
+        val item = queueItem(1L, "唯一一项", 60_000L)
+        val removeLabel = context.getString(R.string.player_queue_remove)
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = listOf(item),
+                    currentMediaId = 1L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = {},
+                )
+            }
+        }
+        composeRule.onAllNodesWithContentDescription(removeLabel).assertCountEquals(0)
     }
 
     private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity =

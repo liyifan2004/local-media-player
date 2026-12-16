@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId
-[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度；retryCurrent 原位重新准备当前媒体且不写进度；toggleShuffle/setShuffle 切换随机播放）、PlayerUiState（含重复模式 repeatMode、shuffleEnabled、hasPrevious/hasNext、结构化加载错误 loadError 与兼容字段 errorMessage）与 PlayerLoadError（MEDIA_NOT_FOUND、EXTERNAL_MEDIA_MISSING）
-[POS]: ui/player 的状态持有者。mediaId 为外部媒体 id（isExternalMediaId，即负值）时同步消费一次 ExternalMediaHandoff（清空残留 PlaybackQueueHandoff），按顺序为每个条目构造外部媒体临时实体（id = externalMediaItemId(index)，folderId = -1）并作为兄弟队列，按 request.startIndex 定位当前条目（网络直链为单条目，系统多文件分享为完整队列），交接为空或列表为空写入 loadError=EXTERNAL_MEDIA_MISSING，id 非正时不写进度与最近播放，切换条目仍用当前 siblings 顺序且每条目唯一负值 id，重播仍按 startPositionMs=0 重新准备。普通初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。条目不存在时写入 loadError=MEDIA_NOT_FOUND（不写中文文案，由 PlayerRoute 按资源展示）。私有持有 originalSiblings 原始顺序，经 PlaybackShufflePolicy 在开启随机播放时保留当前条目位置洗牌其余条目（不改 item/startPositionMs/playRequestId），关闭时按当前条目 id 恢复原始队列与下标；切换队列条目始终使用当前 siblings 播放顺序。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换、错误原位重试（沿用当前条目的会话内最近位置或 state.startPositionMs 并经 PlaybackResumePolicy 计算续播起点）与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId
+[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度；retryCurrent 原位重新准备当前媒体且不写进度；toggleShuffle/setShuffle 切换随机播放；removeQueueIndex 从当前播放队列移除条目）、PlayerUiState（含重复模式 repeatMode、shuffleEnabled、hasPrevious/hasNext、结构化加载错误 loadError 与兼容字段 errorMessage）与 PlayerLoadError（MEDIA_NOT_FOUND、EXTERNAL_MEDIA_MISSING）
+[POS]: ui/player 的状态持有者。mediaId 为外部媒体 id（isExternalMediaId，即负值）时同步消费一次 ExternalMediaHandoff（清空残留 PlaybackQueueHandoff），按顺序为每个条目构造外部媒体临时实体（id = externalMediaItemId(index)，folderId = -1）并作为兄弟队列，按 request.startIndex 定位当前条目（网络直链为单条目，系统多文件分享为完整队列），交接为空或列表为空写入 loadError=EXTERNAL_MEDIA_MISSING，id 非正时不写进度与最近播放，切换条目仍用当前 siblings 顺序且每条目唯一负值 id，重播仍按 startPositionMs=0 重新准备。普通初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。条目不存在时写入 loadError=MEDIA_NOT_FOUND（不写中文文案，由 PlayerRoute 按资源展示）。私有持有 originalSiblings 原始顺序，经 PlaybackShufflePolicy 在开启随机播放时保留当前条目位置洗牌其余条目（不改 item/startPositionMs/playRequestId），关闭时按当前条目 id 恢复原始队列与下标；切换队列条目始终使用当前 siblings 播放顺序。removeQueueIndex 经 PlaybackQueuePolicy.removeQueueItem 校验后移除 siblings 指定索引并按结果调整 currentIndex，同步从 originalSiblings 移除同 id 条目，保持 item/startPositionMs/playRequestId 不变且不触碰数据库；无效索引、当前项或单条目队列忽略。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换、错误原位重试（沿用当前条目的会话内最近位置或 state.startPositionMs 并经 PlaybackResumePolicy 计算续播起点）与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackShufflePolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
+import com.liyifan.oneframe.domain.QueueRemovalResult
 import com.liyifan.oneframe.domain.RepeatMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -302,6 +303,38 @@ class PlayerViewModel(
     /** 队列弹层点击条目时切换到指定索引；越界忽略。 */
     fun playIndex(index: Int) {
         switchToIndex(index)
+    }
+
+    /**
+     * 从当前播放队列移除指定索引的条目（仅影响本次会话队列，不改数据库）。
+     * 经 PlaybackQueuePolicy.removeQueueItem 校验：越界、当前项、队列只剩一项等无效调用直接忽略。
+     * 移除后保持 item/startPositionMs/playRequestId/repeatMode/shuffleEnabled 不变，不重新准备当前播放；
+     * 同步从 originalSiblings 移除同 id 条目，关闭随机播放恢复原始队列时不再包含被移除项。
+     */
+    fun removeQueueIndex(index: Int) {
+        val state = _uiState.value
+        val result = PlaybackQueuePolicy.removeQueueItem(
+            currentIndex = state.currentIndex,
+            size = state.siblings.size,
+            removeIndex = index,
+        )
+        if (result !is QueueRemovalResult.Removed) return
+        val removedId = state.siblings[index].id
+        val updatedSiblings = state.siblings.toMutableList().also { it.removeAt(index) }
+        val originalIndex = PlaybackShufflePolicy.originalIndexOf(
+            originalItems = originalSiblings,
+            currentItemId = removedId,
+            idOf = { it.id },
+        )
+        if (originalIndex >= 0) {
+            originalSiblings = originalSiblings.toMutableList().also { it.removeAt(originalIndex) }
+        }
+        _uiState.update {
+            it.copy(
+                siblings = updatedSiblings,
+                currentIndex = result.newCurrentIndex,
+            )
+        }
     }
 
     fun replayCurrent(persistProgress: Boolean = true) {

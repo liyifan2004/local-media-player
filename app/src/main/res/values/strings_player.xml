@@ -126,6 +126,8 @@
     <string name="player_queue_empty">当前队列为空</string>
     <string name="player_queue_play_this">播放此条</string>
     <string name="player_queue_now_playing">正在播放</string>
+    <string name="player_queue_remove">从队列移除</string>
+    <string name="player_queue_remove_state">仅从本次播放队列移除，不删除媒体库文件</string>
     <string name="player_ab_repeat_title">A-B 循环</string>
     <string name="player_ab_repeat_description">选择片段后将循环播放 A 到 B 之间内容</string>
     <string name="player_ab_point_a_label">A 点 %1$s</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/verticalScroll/rememberScrollState、ui.components.ChoiceChip、ui.res.stringResource、R.string.player_* 资源、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、RepeatMode）与同包 QueueAbRepeatSection.AbRepeatSection、QueueMediaInfoSection.MediaInfoSection、QueueItemRow.QueueItemRow、PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容，含 shuffleEnabled/onShuffleToggle、isRecording/onToggleScreenRecording、onStepFrame 逐帧步进回调参数）
-[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）、循环模式与随机播放 ChoiceChip、调用 AbRepeatSection 渲染 A-B 循环控制区、调用 MediaInfoSection 渲染当前媒体信息与操作按钮区（透传录屏状态 isRecording 与切换回调 onToggleScreenRecording、截图状态 isCapturing 与截图/逐帧/分享/外部打开回调），并以最高 240dp 的 LazyColumn 经 QueueItemRow 渲染条目列表；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription；循环模式与全部文案取自字符串资源（RepeatMode 标签在 UI 层映射资源）。A-B 区、媒体信息区与条目行拆在同包 QueueAbRepeatSection.kt、QueueMediaInfoSection.kt 与 QueueItemRow.kt。
+[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容，含 shuffleEnabled/onShuffleToggle、onRemoveIndex 移除条目回调、isRecording/onToggleScreenRecording、onStepFrame 逐帧步进回调参数）
+[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）、循环模式与随机播放 ChoiceChip、调用 AbRepeatSection 渲染 A-B 循环控制区、调用 MediaInfoSection 渲染当前媒体信息与操作按钮区（透传录屏状态 isRecording 与切换回调 onToggleScreenRecording、截图状态 isCapturing 与截图/逐帧/分享/外部打开回调），并以最高 240dp 的 LazyColumn 经 QueueItemRow 渲染条目列表（非当前项且队列多于一条时 canRemove=true、回调 onRemoveIndex(index)，当前项与单条目队列隐藏移除按钮）；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription；循环模式与全部文案取自字符串资源（RepeatMode 标签在 UI 层映射资源）。A-B 区、媒体信息区与条目行拆在同包 QueueAbRepeatSection.kt、QueueMediaInfoSection.kt 与 QueueItemRow.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,6 +50,7 @@ fun QueueSheetContent(
     shuffleEnabled: Boolean = false,
     onShuffleToggle: () -> Unit = {},
     onSelectIndex: (Int) -> Unit,
+    onRemoveIndex: (Int) -> Unit = {},
     abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
     currentPositionMs: Long = 0L,
     durationMs: Long = 0L,
@@ -167,12 +168,15 @@ fun QueueSheetContent(
                     .heightIn(max = 240.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
-                itemsIndexed(items) { index, queueItem ->
+                itemsIndexed(items, key = { _, queueItem -> queueItem.id }) { index, queueItem ->
+                    val isCurrent = queueItem.id == currentMediaId
                     QueueItemRow(
                         title = queueItem.title,
                         durationMs = queueItem.durationMs,
-                        isCurrent = queueItem.id == currentMediaId,
+                        isCurrent = isCurrent,
                         onClick = { onSelectIndex(index) },
+                        canRemove = items.size > 1 && !isCurrent,
+                        onRemove = { onRemoveIndex(index) },
                     )
                 }
             }
