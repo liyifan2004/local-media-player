@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
-[OUTPUT]: 导出 internal 可组合 MediaInfoSection 与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（始终显示「录制屏幕/停止录制」48dp 按钮，录制中改用错误色与停止图标；视频时「保存当前画面」；始终「分享播放时间点」「分享文件」「用其他应用打开」，均含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
+[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 AutoMirrored ArrowBack/ArrowForward/OpenInNew、PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、同包 seekPressRepeat 长按连续触发、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
+[OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction
+[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（始终显示「录制屏幕/停止录制」48dp 按钮，录制中改用错误色与停止图标；视频时「保存当前画面」与「上一帧」「下一帧」48dp 逐帧按钮，支持长按连续步进；始终「分享播放时间点」「分享文件」「用其他应用打开」，均含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
@@ -62,6 +64,7 @@ internal fun MediaInfoSection(
     onToggleScreenRecording: (() -> Unit)? = null,
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
+    onStepFrame: ((Int) -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
@@ -98,6 +101,10 @@ internal fun MediaInfoSection(
                         isCapturing = isCapturing,
                         onClick = onCaptureFrame,
                     )
+                }
+                if (item.mediaType == MediaType.VIDEO && onStepFrame != null) {
+                    FrameStepAction(forward = false, onClick = { onStepFrame(-1) })
+                    FrameStepAction(forward = true, onClick = { onStepFrame(1) })
                 }
                 if (onSharePlaybackPosition != null) {
                     SharePositionAction(onClick = onSharePlaybackPosition)
@@ -270,6 +277,48 @@ private fun CaptureFrameAction(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = if (isCapturing) appColors.textTertiary else appColors.accent,
+        )
+    }
+}
+
+@Composable
+private fun FrameStepAction(
+    forward: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(
+        if (forward) R.string.player_frame_next else R.string.player_frame_previous,
+    )
+    val stateText = stringResource(
+        if (forward) R.string.player_frame_next_state else R.string.player_frame_previous_state,
+    )
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .seekPressRepeat(onClickLabel = label, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = stateText
+            }
+            .padding(horizontal = Spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (forward) {
+                Icons.AutoMirrored.Rounded.ArrowForward
+            } else {
+                Icons.AutoMirrored.Rounded.ArrowBack
+            },
+            contentDescription = null,
+            tint = appColors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = appColors.accent,
         )
     }
 }

@@ -155,6 +155,12 @@
     <string name="player_capture_save_frame">Save Current Frame</string>
     <string name="player_capture_state_saving">Saving screenshot</string>
     <string name="player_capture_state_ready">Ready to save screenshot</string>
+    <string name="player_frame_previous">Previous frame</string>
+    <string name="player_frame_next">Next frame</string>
+    <string name="player_frame_previous_state">Pause and step back one frame</string>
+    <string name="player_frame_next_state">Pause and step forward one frame</string>
+    <string name="player_hud_frame_previous_format">Previous frame · %1$s</string>
+    <string name="player_hud_frame_next_format">Next frame · %1$s</string>
     <string name="player_share_position">Share Playback Position</string>
     <string name="player_share_position_state">Share current playback time and progress</string>
     <string name="player_share_file">Share File</string>

@@ -155,6 +155,12 @@
     <string name="player_capture_save_frame">保存当前画面</string>
     <string name="player_capture_state_saving">正在保存截图</string>
     <string name="player_capture_state_ready">可保存截图</string>
+    <string name="player_frame_previous">上一帧</string>
+    <string name="player_frame_next">下一帧</string>
+    <string name="player_frame_previous_state">暂停并后退一帧</string>
+    <string name="player_frame_next_state">暂停并前进一帧</string>
+    <string name="player_hud_frame_previous_format">上一帧 · %1$s</string>
+    <string name="player_hud_frame_next_format">下一帧 · %1$s</string>
     <string name="player_share_position">分享播放时间点</string>
     <string name="player_share_position_state">分享当前播放时间点与进度</string>
     <string name="player_share_file">分享文件</string>

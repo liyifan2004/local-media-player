@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择 4 个仪器测试；断言文案经 targetContext 从字符串资源读取）
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮 5 个仪器测试；断言文案经 targetContext 从字符串资源读取）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -191,6 +191,57 @@ class PlayerSheetsTest {
 
         composeRule.onNode(hasText("第二集") and hasClickAction()).performClick()
         assertEquals(1, selectedIndex)
+    }
+
+    @Test
+    fun queue_sheet_video_shows_frame_step_actions_and_invokes_callbacks() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(
+            uri = "file:///test/1.mp4",
+            fileName = "测试视频.mp4",
+            mediaType = MediaType.VIDEO,
+            relativePath = "测试视频.mp4",
+        )
+        val directions = mutableListOf<Int>()
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = listOf(video),
+                    currentMediaId = 1L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = {},
+                    onStepFrame = { directions += it },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_previous))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_next))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(listOf(-1, 1), directions)
+    }
+
+    @Test
+    fun queue_sheet_audio_hides_frame_step_actions() {
+        val audio = queueItem(1L, "测试音频", 60_000L)
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = listOf(audio),
+                    currentMediaId = 1L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = {},
+                    onStepFrame = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_previous))
+            .assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_next))
+            .assertDoesNotExist()
     }
 
     private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity =

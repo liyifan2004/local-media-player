@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState/rememberModalBottomSheetState/MaterialTheme、ui.theme.appColors、domain（AbRepeatPolicy、AbRepeatState、EqualizerPreset、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity；同包各弹层内容（SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent、BrightnessSheetContent、TrackSelectionSheetContent、QueueSheetContent）与 PlayerTechInfoState
 [OUTPUT]: 导出 PlayerSheetsHost，统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时/亮度/音轨与字幕/播放队列六个 ModalBottomSheet（音量弹层透传均衡器 5 段自定义增益与单段调节回调；队列弹层透传 shuffleEnabled/onShuffleToggle）
-[POS]: ui/player 弹层集合的统一宿主。PlayerScreen 传入各弹层可见性、SheetState 与回调；未传 SheetState 的亮度/轨道/队列弹层在此按需 rememberModalBottomSheetState(skipPartiallyExpanded = true)，队列条目点击先关闭弹层再回调选中下标，队列弹层透传技术信息状态 queueTechInfo、随机播放状态 shuffleEnabled 与切换回调 onShuffleToggle、录屏状态 isRecording 与切换回调 onToggleScreenRecording、截图保存中的禁用态、保存当前画面回调、分享播放时间点回调、分享媒体文件回调与用其他应用打开回调，定时弹层透传当前自定义分钟与自定义选择回调，音量弹层透传均衡器 5 段自定义增益值与回调。
+[POS]: ui/player 弹层集合的统一宿主。PlayerScreen 传入各弹层可见性、SheetState 与回调；未传 SheetState 的亮度/轨道/队列弹层在此按需 rememberModalBottomSheetState(skipPartiallyExpanded = true)，队列条目点击先关闭弹层再回调选中下标，队列弹层透传技术信息状态 queueTechInfo、随机播放状态 shuffleEnabled 与切换回调 onShuffleToggle、录屏状态 isRecording 与切换回调 onToggleScreenRecording、截图保存中的禁用态、保存当前画面回调、逐帧步进回调 onStepFrame、分享播放时间点回调、分享媒体文件回调与用其他应用打开回调，定时弹层透传当前自定义分钟与自定义选择回调，音量弹层透传均衡器 5 段自定义增益值与回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,6 +83,7 @@ fun PlayerSheetsHost(
     onToggleScreenRecording: (() -> Unit)? = null,
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
+    onStepFrame: ((Int) -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
@@ -226,6 +227,7 @@ fun PlayerSheetsHost(
                 onToggleScreenRecording = onToggleScreenRecording,
                 isCapturing = isCapturing,
                 onCaptureFrame = onCaptureFrame,
+                onStepFrame = onStepFrame,
                 onSharePlaybackPosition = onSharePlaybackPosition,
                 onShareMediaFile = onShareMediaFile,
                 onOpenMediaExternally = onOpenMediaExternally,
