@@ -1,7 +1,7 @@
 project: local-media-player - Android 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
 stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1 + Room 2.6.1 (KSP) + SharedPreferences 设置 + 前台播放服务 + Tailwind v3 官方色板主题 + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
 directory:
-  app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test）
+  app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
   app/src/main/java/com/liyifan/localmediaplayer/: 应用源码根（3 个根文件 + 4 个子包：data/、domain/、playback/、ui/）
   docs/: 架构说明与设计文档
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper

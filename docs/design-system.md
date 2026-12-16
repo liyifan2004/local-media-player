@@ -147,7 +147,7 @@
 ### 7.1 首页
 - `AppTopBar(title = "媒体库")`：右侧设置图标（`textSecondary`）与导入 `+` 图标（`accent`）。
 - **继续观看 Hero**：`shapes.large`，竖屏高 216dp / 横屏 176dp；缩略图满铺 + 中性黑四段遮罩（顶部 52% → 12% → 36% → 90%）；顶部为 `accent` 圆点 + 「继续观看/接下来观看」与「已看 N%」；底部为标题、已看/还剩时间、进度条、`AppPrimaryButton`（继续播放/播放下一个）与深色半透明「下一个」按钮。
-- **最近播放轨道**：横向 `LazyRow`，卡片宽 168dp、16:9 缩略图，右下 `DurationBadge`，底部续播进度条（黑色 40% 轨道），标题 `titleSmall`，元信息「已看到 mm:ss / 已看完」。
+- **最近播放轨道**：横向 `LazyRow`，卡片宽 168dp、16:9 缩略图，右下 `DurationBadge`，底部续播进度条（黑色 40% 轨道），标题 `titleSmall`，元信息「已看到 mm:ss / 已看完」；轨道突破页面 16dp 栅格贴屏幕边缘裁切，首尾通过列表 `contentPadding` 保持 16dp 对齐。
 - **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium`，上部封面等比 1.5（单文件夹为 2.2）拼图（最多 4 格，不足补底色），右上 48dp 热区的更多按钮（32dp 半透明圆底 + 竖排三点）打开 `DropdownMenu`「从媒体库移除」；下部依次为文件夹名、位置说明（嵌套目录显示相对路径，顶层目录显示「内部存储」，根目录显示「内部存储根目录」）、分类计数；无覆盖文字与渐变遮罩。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，垂直居中于顶栏下方内容区。
 
@@ -169,7 +169,7 @@
 ### 7.4 设置页
 - 顶栏仅标题「设置」。
 - 分组：外观 → 播放与手势 → 屏幕与后台，使用 `SectionHeader`，分组间距 24dp。
-- 主题选择 2×2 卡片：卡片内 60dp 主题迷你预览（背景、主文字、表面块、强调进度），右上角选中勾；`Role.RadioButton` 语义，选中主强调色描边 2dp。
+- 主题选择 2×2 卡片：卡片内 68dp 主题迷你预览（缩略图块、标题/副标题条、主/次按钮与续播进度条），右上角选中勾；`Role.RadioButton` 语义，选中主强调色描边 2dp。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段，不再使用对勾图标造成文字偏移。
 - 长按倍速为 `surfaceElevated` 信息行（快进图标 + 标题 + 说明）。
 - 开关卡片：整行 `toggleable(role = Role.Switch)`，Switch 自身不单独接收点击；行间细分隔线。
@@ -265,6 +265,7 @@
 |---|---|
 | 主题 Token、字体、圆角 | `ui/theme/Color.kt`、`Type.kt`、`Spacing.kt`、`Theme.kt` |
 | 通用组件 | `ui/components/AppTopBar.kt`、`AppButtons.kt`、`SectionHeader.kt`、`BreadcrumbBar.kt`、`EmptyState.kt`、`ChoiceChip.kt`、`MediaThumbnail.kt`、`MediaBadges.kt`、`PlayerSeekBar.kt`、`PlayerGestures.kt` |
+| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`.../player/PlayerSheetsTest.kt`、`.../player/PlayerAudioLayoutTest.kt` |
 | 首页 / 目录 / 导入 / 设置 | `ui/home/HomeScreen.kt`、`ui/folder/FolderScreen.kt`、`ui/importflow/ImportScreen.kt`、`ui/settings/SettingsScreen.kt` |
 | 播放器编排与控件 | `ui/player/PlayerRoute.kt`、`PlayerScreen.kt`、`PlayerScreenEffects.kt`、`PlayerAudioLayout.kt`、`PlayerControls.kt`、`PlayerSheets.kt`、`PlayerStateViews.kt` |
 | 播放规则与增益 | `domain/PlaybackSpeedPolicy.kt`、`VolumeGainPolicy.kt`、`SleepTimerPolicy.kt`、`SpeedScopePolicy.kt`、`PlayerControlMath.kt`、`playback/GainAudioProcessor.kt` |

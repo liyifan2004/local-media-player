@@ -239,7 +239,7 @@ private fun ThemeCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(68.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(palette.background),
             ) {
@@ -286,54 +286,69 @@ private fun ThemeMiniPreview(palette: com.liyifan.localmediaplayer.ui.theme.AppC
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.s12, vertical = Spacing.s12),
-        verticalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent),
-            )
-            Spacer(Modifier.width(Spacing.s8))
-            Box(
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(6.dp)
-                    .clip(CircleShape)
-                    .background(palette.textPrimary.copy(alpha = 0.86f)),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .width(30.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(4.dp))
                     .background(palette.surfaceElevated),
             )
-            Box(
-                modifier = Modifier
-                    .width(28.dp)
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(palette.surfaceHigh),
-            )
+            Spacer(Modifier.width(Spacing.s8))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(palette.textPrimary.copy(alpha = 0.9f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.48f)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(palette.textSecondary.copy(alpha = 0.8f)),
+                )
+            }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(CircleShape)
-                .background(palette.surfaceHigh),
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.58f)
-                    .height(4.dp)
+                    .width(26.dp)
+                    .height(10.dp)
                     .clip(CircleShape)
                     .background(palette.accent),
             )
+            Spacer(Modifier.width(Spacing.s4))
+            Box(
+                modifier = Modifier
+                    .width(20.dp)
+                    .height(10.dp)
+                    .clip(CircleShape)
+                    .background(palette.surfaceHigh),
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .width(44.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(palette.surfaceHigh),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.6f)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                )
+            }
         }
     }
 }

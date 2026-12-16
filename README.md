@@ -89,8 +89,10 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 ## 验证状态
 
 - 单元测试 **58 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与双击区域、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含音量持久化）
+- Compose UI 仪器测试 **12 个全部通过**（`PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动；`PlayerSheetsTest` 3：倍速/音量/定时弹层；`PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层）
 - `./gradlew lintDebug` 通过（0 error）
 - 模拟器（Android 16 / arm64）实测：
+  - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
   - 新版设计系统：首页（空库/无历史/有历史）、目录网格/列表与子目录面包屑、导入权限/根目录/选中态/子目录、设置上下半页、播放器视频控制层与信息流、音频竖屏与横屏、倍速/音量/定时弹层与选中态、进度条拖动时间气泡、长按 2x 提示、控制层自动隐藏、播完弹层、播放错误弹层、权限页、文件夹更多菜单与移除确认弹窗
   - 极光夜色与暖琥珀主题切换后全页面一致（其余主题对比度按色值计算校验）
   - 横屏首页、横屏视频播放器与横屏音频布局；释放控制层后系统栏隐藏
@@ -107,7 +109,19 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:/opt/homebrew/s
 ./gradlew assembleDebug        # 编译 Debug APK
 ./gradlew testDebugUnitTest    # 单元测试
 ./gradlew lintDebug            # 静态检查
+./gradlew assembleDebugAndroidTest  # 编译仪器测试 APK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Compose UI 仪器测试（模拟器已连接时）：
+
+```bash
+# 方式一：Gradle 统一测试平台（需能下载 AGP UTP 依赖）
+./gradlew connectedDebugAndroidTest
+# 方式二：本机 UTP 依赖下载受限时，直接通过 adb 运行已编译的测试 APK
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w com.liyifan.localmediaplayer.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 `local.properties`（已 gitignore）写入 `sdk.dir=/Users/liyifan/Library/Android/sdk`。

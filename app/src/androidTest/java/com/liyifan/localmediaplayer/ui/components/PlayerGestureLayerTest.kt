@@ -1,0 +1,155 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil）与同包 PlayerGestureLayer/PlayerGestureHandlers；依赖 JUnit4 断言
+[OUTPUT]: 导出 PlayerGestureLayerTest（单击延迟、双击、长按起止、横向拖动、左半屏与右半屏纵向拖动 6 个仪器测试）
+[POS]: androidTest 的手势识别层仪器测试。在真实 Compose 手势管线上验证 PlayerGestureLayer 的事件分派与位移阈值行为。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.localmediaplayer.ui.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class PlayerGestureLayerTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private class Recorder {
+        var taps: Int = 0
+        var doubleTaps: Int = 0
+        var longPressStarts: Int = 0
+        var longPressEnds: Int = 0
+        var horizontalStarts: Int = 0
+        var horizontalDrags: Int = 0
+        var horizontalEnds: Int = 0
+        var verticalStarts: Int = 0
+        var verticalDrags: Int = 0
+        var verticalEnds: Int = 0
+        var verticalStartLeftHalf: Boolean? = null
+    }
+
+    private fun launchLayer(): Recorder {
+        val recorder = Recorder()
+        composeRule.setContent {
+            Box(modifier = Modifier.fillMaxSize()) {
+                PlayerGestureLayer(
+                    handlers = PlayerGestureHandlers(
+                        onTap = { recorder.taps++ },
+                        onDoubleTap = { _, _ -> recorder.doubleTaps++ },
+                        onLongPressStart = { recorder.longPressStarts++ },
+                        onLongPressEnd = { recorder.longPressEnds++ },
+                        onHorizontalDragStart = { recorder.horizontalStarts++ },
+                        onHorizontalDrag = { recorder.horizontalDrags++ },
+                        onHorizontalDragEnd = { recorder.horizontalEnds++ },
+                        onVerticalDragStart = {
+                            recorder.verticalStarts++
+                            recorder.verticalStartLeftHalf = it
+                        },
+                        onVerticalDrag = { recorder.verticalDrags++ },
+                        onVerticalDragEnd = { recorder.verticalEnds++ },
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        return recorder
+    }
+
+    @Test
+    fun single_tap_fires_after_double_tap_window() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.taps == 1 }
+        assertEquals(1, recorder.taps)
+        assertEquals(0, recorder.doubleTaps)
+    }
+
+    @Test
+    fun double_tap_fires_double_callback_and_cancels_single_tap() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput { doubleClick(center) }
+        composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.doubleTaps == 1 }
+        composeRule.waitForIdle()
+        assertEquals(1, recorder.doubleTaps)
+        assertEquals(0, recorder.taps)
+    }
+
+    @Test
+    fun long_press_reports_start_then_end() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput { down(center) }
+        composeRule.waitUntil(timeoutMillis = 2_000L) { recorder.longPressStarts == 1 }
+        composeRule.onRoot().performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals(1, recorder.longPressStarts)
+        assertEquals(1, recorder.longPressEnds)
+        assertEquals(0, recorder.taps)
+    }
+
+    @Test
+    fun horizontal_drag_reports_start_drag_and_end() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            val y = center.y
+            swipe(
+                start = Offset(width * 0.15f, y),
+                end = Offset(width * 0.85f, y),
+                durationMillis = 250L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertTrue(recorder.horizontalStarts >= 1)
+        assertTrue(recorder.horizontalDrags >= 1)
+        assertEquals(1, recorder.horizontalEnds)
+        assertEquals(0, recorder.verticalStarts)
+        assertEquals(0, recorder.doubleTaps)
+    }
+
+    @Test
+    fun vertical_drag_on_left_half_reports_left_side() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            val x = width * 0.25f
+            swipe(
+                start = Offset(x, center.y + height * 0.2f),
+                end = Offset(x, center.y - height * 0.2f),
+                durationMillis = 250L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, recorder.verticalStarts)
+        assertEquals(true, recorder.verticalStartLeftHalf)
+        assertTrue(recorder.verticalDrags >= 1)
+        assertEquals(1, recorder.verticalEnds)
+    }
+
+    @Test
+    fun vertical_drag_on_right_half_reports_right_side() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            val x = width * 0.75f
+            swipe(
+                start = Offset(x, center.y + height * 0.2f),
+                end = Offset(x, center.y - height * 0.2f),
+                durationMillis = 250L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, recorder.verticalStarts)
+        assertEquals(false, recorder.verticalStartLeftHalf)
+        assertTrue(recorder.verticalDrags >= 1)
+        assertEquals(1, recorder.verticalEnds)
+    }
+}

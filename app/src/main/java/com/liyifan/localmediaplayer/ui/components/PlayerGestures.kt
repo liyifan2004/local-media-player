@@ -1,13 +1,12 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势、androidx.compose.runtime 状态与 LaunchedEffect、androidx.compose.ui.geometry.Offset、kotlinx.coroutines（coroutineScope/launch/delay）、kotlin.math
 [OUTPUT]: 导出 PlayerGestureHandlers 与 PlayerGestureLayer 可组合函数
-[POS]: ui/components 的播放器手势识别层。统一识别单击（延迟 300ms 区分双击）、双击、长按、横向拖动与纵向拖动（按左右半屏区分），并把事件与位移比例回调给 PlayerScreen。
+[POS]: ui/components 的播放器手势识别层。统一识别单击（延迟 300ms 区分双击）、双击、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击，把事件与位移比例回调给 PlayerScreen。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.components
 
-import android.os.SystemClock
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -77,6 +76,7 @@ fun PlayerGestureLayer(
                     var lastPosition = downPosition
                     var totalDx = 0f
                     var totalDy = 0f
+                    var lastEventTimeMs = down.uptimeMillis
                     var mode = MODE_UNDECIDED
                     var pointerActive = true
                     val longPressJob = launch {
@@ -90,9 +90,11 @@ fun PlayerGestureLayer(
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id }
                         if (change == null || !change.pressed) {
+                            if (change != null) lastEventTimeMs = change.uptimeMillis
                             pointerActive = false
                             break
                         }
+                        lastEventTimeMs = change.uptimeMillis
                         val delta = change.position - lastPosition
                         lastPosition = change.position
                         totalDx += delta.x
@@ -127,15 +129,17 @@ fun PlayerGestureLayer(
                         MODE_VERTICAL -> currentHandlers.onVerticalDragEnd()
                         MODE_LONG_PRESS -> currentHandlers.onLongPressEnd()
                         else -> {
-                            val now = SystemClock.uptimeMillis()
-                            if (now - down.uptimeMillis < 300L) {
-                                if (now - tapState.lastUpTimeMs in 0..320L) {
+                            val upTimeMs = lastEventTimeMs
+                            if (upTimeMs - down.uptimeMillis < 300L) {
+                                val isDoubleTap = tapState.lastUpTimeMs != 0L &&
+                                    upTimeMs - tapState.lastUpTimeMs in 0..320L
+                                if (isDoubleTap) {
                                     tapState.lastUpTimeMs = 0L
                                     tapState.pendingSingleTap = false
                                     tapState.nonce++
                                     currentHandlers.onDoubleTap(downPosition, width)
                                 } else {
-                                    tapState.lastUpTimeMs = now
+                                    tapState.lastUpTimeMs = upTimeMs
                                     tapState.pendingSingleTap = true
                                     tapState.nonce++
                                 }

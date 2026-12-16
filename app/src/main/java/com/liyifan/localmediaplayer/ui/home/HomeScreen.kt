@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。统一顶栏（设置与导入图标入口）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道 + 按宽度自适应列数的文件夹封面拼图卡片（更多菜单移除）；空态引导导入，移除前确认。
+[POS]: ui/home 的首页。统一顶栏（设置与导入图标入口）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（更多菜单移除）；空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,9 +62,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.localmediaplayer.data.MediaItemEntity
@@ -445,7 +447,13 @@ private fun RecentRail(
     Column {
         SectionHeader(title = "最近播放")
         Spacer(Modifier.height(Spacing.s4))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalBleed(AppSpacing.screenHorizontal),
+            contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+        ) {
             items(count = items.size, key = { index -> items[index].id }) { index ->
                 val item = items[index]
                 RecentCard(item = item, onClick = { onPlayItem(item.id) })
@@ -706,4 +714,19 @@ private fun EmptyHome(onImportClick: () -> Unit) {
             )
         },
     )
+}
+
+/** 让横向列表突破父级 16dp 栅格内边距，贴到屏幕边缘裁切；列表自身用 contentPadding 保持首尾对齐。 */
+private fun Modifier.horizontalBleed(bleed: Dp): Modifier = layout { measurable, constraints ->
+    val extra = bleed.roundToPx() * 2
+    val width = constraints.maxWidth
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = width + extra,
+            maxWidth = width + extra,
+        ),
+    )
+    layout(width, placeable.height) {
+        placeable.place(-extra / 2, 0)
+    }
 }
