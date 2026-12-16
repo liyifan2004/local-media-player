@@ -1,20 +1,23 @@
 /*
-[INPUT]: 依赖 Compose 图标 Icons.AutoMirrored.Rounded.VolumeUp；依赖 data.AppSettingsRepository、playback.PlaybackEngine；依赖 domain.AudioEqualizerPolicy、domain.EqualizerPreset；依赖同包 PlayerScreenState、PlayerHud
+[INPUT]: 依赖 android.content.Context；依赖 Compose 图标 Icons.AutoMirrored.Rounded.VolumeUp；依赖 data.AppSettingsRepository、playback.PlaybackEngine；依赖 domain.AudioEqualizerPolicy、domain.EqualizerPreset、R.string.player_hud_eq_* 与 player_equalizer_unsupported 资源；依赖同包 PlayerScreenState、PlayerHud
 [OUTPUT]: 导出 internal PlayerEqualizerActions（均衡器开关/预设/频段调节三个回调）
-[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把 onEqualizerEnabledChange、onEqualizerPresetSelect、onEqualizerBandChange 原样转发给弹层绑定；引擎应用成功后才写 ui 与设置，失败弹 HUD，并统一点按触控。
+[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把 onEqualizerEnabledChange、onEqualizerPresetSelect、onEqualizerBandChange 原样转发给弹层绑定；引擎应用成功后才写 ui 与设置，失败弹 HUD（文案经 Context 取自字符串资源），并统一点按触控。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.playback.PlaybackEngine
 
 internal class PlayerEqualizerActions(
+    private val context: Context,
     private val engine: PlaybackEngine,
     private val settingsRepository: AppSettingsRepository,
     private val ui: PlayerScreenState,
@@ -49,11 +52,21 @@ internal class PlayerEqualizerActions(
                         values = ui.equalizerValues,
                     )
                 } else {
-                    showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器启用失败"))
+                    showHud(
+                        PlayerHud(
+                            Icons.AutoMirrored.Rounded.VolumeUp,
+                            context.getString(R.string.player_hud_eq_enable_failed),
+                        ),
+                    )
                 }
             } else {
                 ui.equalizerEnabled = false
-                showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "当前设备不支持均衡器"))
+                showHud(
+                    PlayerHud(
+                        Icons.AutoMirrored.Rounded.VolumeUp,
+                        context.getString(R.string.player_equalizer_unsupported),
+                    ),
+                )
             }
         }
         touchControls()
@@ -83,7 +96,12 @@ internal class PlayerEqualizerActions(
                 values = ui.equalizerValues,
             )
         } else {
-            showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器预设应用失败"))
+            showHud(
+                PlayerHud(
+                    Icons.AutoMirrored.Rounded.VolumeUp,
+                    context.getString(R.string.player_hud_eq_preset_failed),
+                ),
+            )
         }
         touchControls()
     }
@@ -110,7 +128,12 @@ internal class PlayerEqualizerActions(
                     values = updated,
                 )
             } else {
-                showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器调节失败"))
+                showHud(
+                    PlayerHud(
+                        Icons.AutoMirrored.Rounded.VolumeUp,
+                        context.getString(R.string.player_hud_eq_adjust_failed),
+                    ),
+                )
             }
         }
         touchControls()

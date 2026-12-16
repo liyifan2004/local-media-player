@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation background/clickable/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width）、Material3（MaterialTheme、Text）、语义 Role、graphics.Color、TextOverflow、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose（Composable、foundation background/clickable/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width）、Material3（MaterialTheme、Text）、语义 Role、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow
-[POS]: ui/player 队列弹层的单条队列行：52dp 最小高度、当前项强调色容器高亮并标记「正在播放」、显示标题与格式化时长，点击回调 onSelectIndex 对应索引；由 QueueSheetContent 的 LazyColumn 调用。
+[POS]: ui/player 队列弹层的单条队列行：52dp 最小高度、当前项强调色容器高亮并标记「正在播放」（无障碍操作「播放此条」与文案取自字符串资源）、显示标题与格式化时长，点击回调 onSelectIndex 对应索引；由 QueueSheetContent 的 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,9 +24,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -46,7 +48,7 @@ internal fun QueueItemRow(
             .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "播放此条",
+                onClickLabel = stringResource(R.string.player_queue_play_this),
                 onClick = onClick,
             )
             .heightIn(min = 52.dp)
@@ -64,7 +66,7 @@ internal fun QueueItemRow(
             if (isCurrent) {
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = "正在播放",
+                    text = stringResource(R.string.player_queue_now_playing),
                     style = MaterialTheme.typography.labelSmall,
                     color = appColors.accent,
                 )

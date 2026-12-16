@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup 与 domain.LibraryBackup；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
+[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup 与 domain.LibraryBackup；依赖 R.string 的 settings_* 字符串资源；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
 [OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）与 rememberSettingsBackupControls 可组合函数
-[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.AppSettingsBackup
@@ -77,8 +78,13 @@ internal fun rememberSettingsBackupControls(
                 }
                 reportBackupResult(
                     result.fold(
-                        onSuccess = { "设置已导出" },
-                        onFailure = { error -> "导出失败：${error.message ?: "无法写入所选文件"}" },
+                        onSuccess = { context.getString(R.string.settings_backup_export_success) },
+                        onFailure = { error ->
+                            context.getString(
+                                R.string.settings_backup_export_failed_format,
+                                error.message ?: context.getString(R.string.settings_backup_error_write_file),
+                            )
+                        },
                     ),
                 )
             }
@@ -101,7 +107,7 @@ internal fun rememberSettingsBackupControls(
                         when (decoded) {
                             is AppSettingsBackup.DecodeResult.Success -> {
                                 repository.applyBackup(decoded.settings)
-                                reportBackupResult("设置已导入并生效")
+                                reportBackupResult(context.getString(R.string.settings_backup_import_success))
                             }
                             is AppSettingsBackup.DecodeResult.Failure -> {
                                 reportBackupResult(decoded.message)
@@ -109,7 +115,12 @@ internal fun rememberSettingsBackupControls(
                         }
                     },
                     onFailure = { error ->
-                        reportBackupResult("导入失败：${error.message ?: "无法读取所选文件"}")
+                        reportBackupResult(
+                            context.getString(
+                                R.string.settings_backup_import_failed_format,
+                                error.message ?: context.getString(R.string.settings_backup_error_read_file),
+                            ),
+                        )
                     },
                 )
             }
@@ -131,8 +142,15 @@ internal fun rememberSettingsBackupControls(
                 }
                 reportLibraryBackupResult(
                     result.fold(
-                        onSuccess = { count -> "已导出 $count 条媒体记录（进度、收藏与标签）" },
-                        onFailure = { error -> "导出失败：${error.message ?: "无法写入所选文件"}" },
+                        onSuccess = { count ->
+                            context.getString(R.string.settings_library_backup_export_success_format, count)
+                        },
+                        onFailure = { error ->
+                            context.getString(
+                                R.string.settings_backup_export_failed_format,
+                                error.message ?: context.getString(R.string.settings_backup_error_write_file),
+                            )
+                        },
                     ),
                 )
             }
@@ -162,19 +180,39 @@ internal fun rememberSettingsBackupControls(
                                     onSuccess = { stats ->
                                         val tagSummary = buildString {
                                             if (stats.tagsAdded > 0) {
-                                                append("，恢复 ${stats.tagsAdded} 个标签关联")
+                                                append(
+                                                    context.getString(
+                                                        R.string.settings_library_backup_tags_added_format,
+                                                        stats.tagsAdded,
+                                                    ),
+                                                )
                                             }
                                             if (stats.tagFailures > 0) {
-                                                append("，${stats.tagFailures} 个标签恢复失败")
+                                                append(
+                                                    context.getString(
+                                                        R.string.settings_library_backup_tags_failed_format,
+                                                        stats.tagFailures,
+                                                    ),
+                                                )
                                             }
                                         }
                                         reportLibraryBackupResult(
-                                            "已恢复 ${stats.updated} 条，跳过 ${stats.skipped} 条$tagSummary",
+                                            context.getString(
+                                                R.string.settings_library_backup_import_success_format,
+                                                stats.updated,
+                                                stats.skipped,
+                                                tagSummary,
+                                            ),
                                         )
                                     },
                                     onFailure = { error ->
                                         reportLibraryBackupResult(
-                                            "导入失败：${error.message ?: "无法写入媒体库"}",
+                                            context.getString(
+                                                R.string.settings_backup_import_failed_format,
+                                                error.message ?: context.getString(
+                                                    R.string.settings_library_backup_error_write_library,
+                                                ),
+                                            ),
                                         )
                                     },
                                 )
@@ -185,7 +223,12 @@ internal fun rememberSettingsBackupControls(
                         }
                     },
                     onFailure = { error ->
-                        reportLibraryBackupResult("导入失败：${error.message ?: "无法读取所选文件"}")
+                        reportLibraryBackupResult(
+                            context.getString(
+                                R.string.settings_backup_import_failed_format,
+                                error.message ?: context.getString(R.string.settings_backup_error_read_file),
+                            ),
+                        )
                     },
                 )
             }
@@ -209,7 +252,7 @@ internal fun rememberSettingsBackupControls(
 
 private fun writeBackupText(context: Context, uri: Uri, text: String) {
     val stream = context.contentResolver.openOutputStream(uri)
-        ?: throw IllegalStateException("无法打开所选文件")
+        ?: throw IllegalStateException(context.getString(R.string.settings_backup_error_open_file))
     stream.use { output ->
         output.write(text.toByteArray(Charsets.UTF_8))
     }
@@ -217,7 +260,7 @@ private fun writeBackupText(context: Context, uri: Uri, text: String) {
 
 private fun readBackupText(context: Context, uri: Uri, maxBytes: Int, limitLabel: String): String {
     val stream = context.contentResolver.openInputStream(uri)
-        ?: throw IllegalStateException("无法打开所选文件")
+        ?: throw IllegalStateException(context.getString(R.string.settings_backup_error_open_file))
     val bytes = stream.use { input ->
         val buffer = ByteArray(8 * 1024)
         val output = ByteArrayOutputStream()
@@ -226,7 +269,11 @@ private fun readBackupText(context: Context, uri: Uri, maxBytes: Int, limitLabel
             val read = input.read(buffer)
             if (read < 0) break
             total += read
-            if (total > maxBytes) throw IllegalArgumentException("备份文件超过 $limitLabel 上限")
+            if (total > maxBytes) {
+                throw IllegalArgumentException(
+                    context.getString(R.string.settings_backup_error_file_too_large_format, limitLabel),
+                )
+            }
             output.write(buffer, 0, read)
         }
         output.toByteArray()

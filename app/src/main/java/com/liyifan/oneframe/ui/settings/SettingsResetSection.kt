@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Surface、Text、TextButton）、foundation（BorderStroke、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
+[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Surface、Text、TextButton）、foundation（BorderStroke、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经 Snackbar 提示；SettingsResetSection 渲染说明与错误色描边 48dp 按钮，SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 渲染说明与错误色描边 48dp 按钮，SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,12 +29,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -61,6 +64,7 @@ internal fun rememberSettingsResetControls(
     repository: AppSettingsRepository,
     snackbarHostState: SnackbarHostState,
 ): SettingsResetControls {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember(repository) { mutableStateOf(SettingsResetUiState()) }
 
@@ -82,7 +86,9 @@ internal fun rememberSettingsResetControls(
                     false
                 }
                 state = state.copy(confirming = false, resetting = false)
-                val message = if (success) RESET_SUCCESS_MESSAGE else RESET_FAILURE_MESSAGE
+                val message = context.getString(
+                    if (success) R.string.settings_reset_success else R.string.settings_reset_failure,
+                )
                 snackbarHostState.currentSnackbarData?.dismiss()
                 snackbarHostState.showSnackbar(message)
             }
@@ -110,10 +116,11 @@ internal fun SettingsResetSection(
 ) {
     Column {
         SettingLabel(
-            title = "恢复默认设置",
-            subtitle = "重置主题、播放、字幕、均衡器与手势等全部设置；不会影响媒体库和播放进度",
+            title = stringResource(R.string.settings_reset_title),
+            subtitle = stringResource(R.string.settings_reset_subtitle),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
         Surface(
             onClick = onRequestReset,
             enabled = !state.resetting && !state.confirming,
@@ -128,7 +135,7 @@ internal fun SettingsResetSection(
                 .fillMaxWidth()
                 .height(48.dp)
                 .semantics {
-                    if (state.resetting) stateDescription = "正在恢复默认设置"
+                    if (state.resetting) stateDescription = resettingDescription
                 },
         ) {
             Row(
@@ -137,7 +144,11 @@ internal fun SettingsResetSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (state.resetting) "正在恢复…" else "恢复默认设置",
+                    text = if (state.resetting) {
+                        stringResource(R.string.settings_reset_in_progress)
+                    } else {
+                        stringResource(R.string.settings_reset_button)
+                    },
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -151,6 +162,7 @@ internal fun SettingsResetConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
     AlertDialog(
         onDismissRequest = { if (!resetting) onDismiss() },
         shape = MaterialTheme.shapes.extraLarge,
@@ -159,14 +171,14 @@ internal fun SettingsResetConfirmDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "恢复默认设置？",
+                text = stringResource(R.string.settings_reset_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
             Text(
-                text = "将重置所有设置项为默认值，包括主题、字体、播放、字幕、均衡器、手势与屏幕方向等。\n\n媒体库、播放进度、收藏、标签与缩略图缓存不会受影响。此操作不可撤销。",
+                text = stringResource(R.string.settings_reset_dialog_message),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -176,11 +188,15 @@ internal fun SettingsResetConfirmDialog(
                 onClick = onConfirm,
                 enabled = !resetting,
                 modifier = Modifier.semantics {
-                    if (resetting) stateDescription = "正在恢复默认设置"
+                    if (resetting) stateDescription = resettingDescription
                 },
             ) {
                 Text(
-                    text = if (resetting) "正在恢复…" else "恢复默认",
+                    text = if (resetting) {
+                        stringResource(R.string.settings_reset_in_progress)
+                    } else {
+                        stringResource(R.string.settings_reset_confirm)
+                    },
                     color = if (resetting) appColors.textTertiary else appColors.error,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -188,11 +204,8 @@ internal fun SettingsResetConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !resetting) {
-                Text("取消", color = appColors.textSecondary)
+                Text(stringResource(R.string.settings_cancel), color = appColors.textSecondary)
             }
         },
     )
 }
-
-private const val RESET_SUCCESS_MESSAGE = "已恢复默认设置"
-private const val RESET_FAILURE_MESSAGE = "恢复默认设置失败，请重试"

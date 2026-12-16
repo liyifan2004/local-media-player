@@ -149,6 +149,9 @@ class AppPlayerFlowTest {
         val player = playbackEngine.player
         val backToLibrary = context.getString(R.string.folder_back_to_library)
         val homeTitle = context.getString(R.string.home_title)
+        val pauseLabel = context.getString(R.string.player_pause)
+        val playLabel = context.getString(R.string.player_play)
+        val backLabel = context.getString(R.string.player_back)
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalThumbnailStore provides dependencies.thumbnailStore,
@@ -178,7 +181,7 @@ class AppPlayerFlowTest {
             onMain { player.isPlaying && player.currentPosition > 0L }
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            hasNodeWithContentDescription("暂停")
+            hasNodeWithContentDescription(pauseLabel)
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             onMain { player.duration } in 7_000L..9_000L
@@ -188,18 +191,18 @@ class AppPlayerFlowTest {
         composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
 
         // 暂停与恢复：UI 主按钮与播放器状态同步
-        composeRule.onNodeWithContentDescription("暂停").performClick()
+        composeRule.onNodeWithContentDescription(pauseLabel).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { !player.playWhenReady } }
         assertFalse(onMain { player.isPlaying })
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            hasNodeWithContentDescription("播放")
+            hasNodeWithContentDescription(playLabel)
         }
-        composeRule.onNodeWithContentDescription("播放").performClick()
+        composeRule.onNodeWithContentDescription(playLabel).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { player.playWhenReady && player.isPlaying } }
         composeRule.waitUntil(timeoutMillis = 5_000L) { onMain { player.currentPosition >= 800L } }
 
         // 返回目录：播放器停止并清空媒体，回到目录页
-        composeRule.onNodeWithContentDescription("返回").performClick()
+        composeRule.onNodeWithContentDescription(backLabel).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }

@@ -203,11 +203,13 @@ class MediaRepository(
     /** 在应用级作用域写入进度，界面销毁时也能安全调用。 */
     fun saveProgressInBackground(id: Long, positionMs: Long) {
         externalScope.launch {
-            mediaItemDao.updateProgress(
-                id = id,
-                positionMs = positionMs,
-                playedAt = System.currentTimeMillis(),
-            )
+            runCatching {
+                mediaItemDao.updateProgress(
+                    id = id,
+                    positionMs = positionMs,
+                    playedAt = System.currentTimeMillis(),
+                )
+            }
         }
     }
 

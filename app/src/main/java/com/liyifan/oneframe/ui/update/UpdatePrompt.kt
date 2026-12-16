@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、LinearProgressIndicator、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState/shouldShowPrompt 与 ui.theme
+[INPUT]: 依赖 Compose Material3（AlertDialog、LinearProgressIndicator、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme 与 R.string.update_* 资源
 [OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供「立即更新」「稍后」「忽略此版本」操作，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、下载进度条与百分比文字、忙碌按钮 stateDescription）
-[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案。
+[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,11 +32,13 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -78,7 +80,7 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "新版本 $readyVersion 已就绪",
+                text = stringResource(R.string.update_new_version_ready, readyVersion),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -86,51 +88,54 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
         text = {
             Text(
                 text = if (state.needsInstallPermission) {
-                    "新版本已下载完成。首次更新需要允许本应用安装应用，点击「立即更新」前往开启后会自动继续安装。"
+                    stringResource(R.string.update_prompt_needs_permission)
                 } else {
-                    "新版本已下载完成，点击「立即更新」即可安装。"
+                    stringResource(R.string.update_prompt_ready)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         confirmButton = {
+            val confirmStateDescription = if (state.needsInstallPermission) {
+                stringResource(R.string.update_install_permission_state)
+            } else {
+                stringResource(R.string.update_install_version_state, readyVersion)
+            }
             TextButton(
                 onClick = updateManager::startInstall,
                 modifier = Modifier.semantics {
-                    stateDescription = if (state.needsInstallPermission) {
-                        "前往开启安装权限后自动继续安装"
-                    } else {
-                        "安装新版本 v$readyVersion"
-                    }
+                    stateDescription = confirmStateDescription
                 },
             ) {
                 Text(
-                    text = "立即更新",
+                    text = stringResource(R.string.update_now),
                     color = appColors.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         },
         dismissButton = {
+            val skipStateDescription = stringResource(R.string.update_skip_version_state)
+            val laterStateDescription = stringResource(R.string.update_later_state)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     onClick = updateManager::skipCurrentVersion,
                     modifier = Modifier.semantics {
-                        stateDescription = "忽略此版本，不再自动提示，可在设置中手动更新"
+                        stateDescription = skipStateDescription
                     },
                 ) {
                     Text(
-                        text = "忽略此版本",
+                        text = stringResource(R.string.update_skip_version),
                         color = appColors.textSecondary,
                     )
                 }
                 TextButton(
                     onClick = updateManager::dismissPrompt,
-                    modifier = Modifier.semantics { stateDescription = "稍后在设置中更新" },
+                    modifier = Modifier.semantics { stateDescription = laterStateDescription },
                 ) {
                     Text(
-                        text = "稍后",
+                        text = stringResource(R.string.update_later),
                         color = appColors.textSecondary,
                     )
                 }
@@ -151,7 +156,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
     ) {
         Column(modifier = Modifier.padding(AppSpacing.cardPadding)) {
             Text(
-                text = "当前版本 v${state.currentVersionName}",
+                text = stringResource(R.string.update_current_version, state.currentVersionName),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
@@ -185,7 +190,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "已下载 $percent%",
+                    text = stringResource(R.string.update_downloaded_percent, percent),
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = appColors.textTertiary,
                 )
@@ -194,26 +199,28 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
             val readyVersion = state.readyVersionName
             if (readyVersion != null) {
                 AppPrimaryButton(
-                    text = "立即更新到 v$readyVersion",
+                    text = stringResource(R.string.update_now_to_version, readyVersion),
                     onClick = updateManager::startInstall,
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 val busy = state.checking || state.downloading || state.waitingForWifi
                 val buttonText = when {
-                    state.offlineMode -> "仅离线模式已开启"
-                    state.checking -> "正在检查更新…"
-                    state.downloading -> "正在下载更新…"
-                    state.waitingForWifi -> "等待 Wi-Fi 自动下载…"
-                    else -> "检查更新"
+                    state.offlineMode -> stringResource(R.string.update_offline_mode_on)
+                    state.checking -> stringResource(R.string.update_checking)
+                    state.downloading -> stringResource(R.string.update_downloading)
+                    state.waitingForWifi -> stringResource(R.string.update_waiting_for_wifi)
+                    else -> stringResource(R.string.update_check_for_updates)
                 }
+                val offlineStateDescription = stringResource(R.string.update_offline_state_description)
+                val busyStateDescription = stringResource(R.string.update_busy_state_description, buttonText)
                 val buttonModifier = when {
                     state.offlineMode -> Modifier
                         .fillMaxWidth()
-                        .semantics { stateDescription = "仅离线模式已开启，已停止检查更新与下载" }
+                        .semantics { stateDescription = offlineStateDescription }
                     busy -> Modifier
                         .fillMaxWidth()
-                        .semantics { stateDescription = "$buttonText，请稍候" }
+                        .semantics { stateDescription = busyStateDescription }
                     else -> Modifier.fillMaxWidth()
                 }
                 AppSecondaryButton(
@@ -227,15 +234,20 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
     }
 }
 
+@Composable
 private fun updateStatusText(state: UpdateUiState): String = when {
-    state.offlineMode -> "仅离线模式已开启，不检查更新与下载"
+    state.offlineMode -> stringResource(R.string.update_status_offline)
     state.readyVersionName != null ->
-        "新版本 v${state.readyVersionName} 已下载，可立即更新"
-    state.checking -> "正在检查更新…"
-    state.downloading -> "正在下载新版本 v${state.availableVersionName.orEmpty()}…"
+        stringResource(R.string.update_status_ready, state.readyVersionName)
+    state.checking -> stringResource(R.string.update_checking)
+    state.downloading ->
+        stringResource(R.string.update_status_downloading, state.availableVersionName.orEmpty())
     state.waitingForWifi ->
-        "发现新版本 v${state.availableVersionName.orEmpty()}，连接 Wi-Fi 后将自动下载"
+        stringResource(
+            R.string.update_status_waiting_for_wifi,
+            state.availableVersionName.orEmpty(),
+        )
     state.errorMessage != null -> state.errorMessage
-    state.lastCheckedAtMs != null -> "已是最新版本"
-    else -> "将在启动时及联网后自动检查更新"
+    state.lastCheckedAtMs != null -> stringResource(R.string.update_status_up_to_date)
+    else -> stringResource(R.string.update_status_auto_check_hint)
 }

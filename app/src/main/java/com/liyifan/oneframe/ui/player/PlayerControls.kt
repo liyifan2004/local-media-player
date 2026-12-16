@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
+[INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
 [POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调，同时用稳定包装的 gatedPlayerHapticFeedback 经 LocalHapticFeedback 包裹 PlayerSeekBar，使拖动起步与端点磁吸触觉按 hapticsEnabled 实时生效；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
@@ -138,7 +140,7 @@ fun TopBarOverlay(
         IconButton(onClick = onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.player_back),
                 tint = foreground,
             )
         }
@@ -150,7 +152,7 @@ fun TopBarOverlay(
                     .clip(MaterialTheme.shapes.extraSmall)
                     .clickable(
                         role = Role.Button,
-                        onClickLabel = "打开所在目录",
+                        onClickLabel = stringResource(R.string.player_open_directory),
                         onClick = onOpenDirectory,
                     )
                     .padding(horizontal = Spacing.s4),
@@ -180,7 +182,11 @@ fun TopBarOverlay(
         IconButton(onClick = onTimerClick) {
             Icon(
                 imageVector = Icons.Rounded.Timer,
-                contentDescription = if (hasActiveTimer) "定时停止（进行中）" else "定时停止",
+                contentDescription = if (hasActiveTimer) {
+                    stringResource(R.string.player_timer_active)
+                } else {
+                    stringResource(R.string.player_timer)
+                },
                 tint = if (hasActiveTimer) overlayAccent else actionTint,
             )
         }
@@ -190,7 +196,7 @@ fun TopBarOverlay(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Subtitles,
-                contentDescription = "音轨与字幕",
+                contentDescription = stringResource(R.string.player_tracks_and_subtitles),
                 tint = actionTint,
             )
         }
@@ -201,7 +207,7 @@ fun TopBarOverlay(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                    contentDescription = "播放队列",
+                    contentDescription = stringResource(R.string.player_playback_queue),
                     tint = actionTint,
                 )
             }
@@ -210,7 +216,7 @@ fun TopBarOverlay(
             IconButton(onClick = onCycleResize) {
                 Icon(
                     imageVector = Icons.Rounded.AspectRatio,
-                    contentDescription = "切换画面比例",
+                    contentDescription = stringResource(R.string.player_cycle_aspect_ratio),
                     tint = actionTint,
                 )
             }
@@ -221,7 +227,7 @@ fun TopBarOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PictureInPictureAlt,
-                        contentDescription = "画中画",
+                        contentDescription = stringResource(R.string.player_picture_in_picture),
                         tint = actionTint,
                     )
                 }
@@ -231,7 +237,7 @@ fun TopBarOverlay(
             IconButton(onClick = onOpenDirectory) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
-                    contentDescription = "打开所在目录",
+                    contentDescription = stringResource(R.string.player_open_directory),
                     tint = actionTint,
                 )
             }
@@ -297,7 +303,7 @@ private fun SeekStepButton(
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = "${seconds}秒",
+                text = stringResource(R.string.player_seek_step_seconds, seconds.toInt()),
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 color = foreground.copy(alpha = 0.86f),
                 maxLines = 1,
@@ -327,7 +333,7 @@ fun PlayerCenterControls(
     ) {
         PlayerIconButton(
             icon = Icons.Rounded.SkipPrevious,
-            contentDescription = "上一个",
+            contentDescription = stringResource(R.string.player_previous),
             onClick = onPrevious,
             enabled = hasPrevious,
             background = controlBackground,
@@ -336,7 +342,7 @@ fun PlayerCenterControls(
         SeekStepButton(
             icon = Icons.Rounded.FastRewind,
             seconds = stepSeconds,
-            contentDescription = "快退 $stepSeconds 秒",
+            contentDescription = stringResource(R.string.player_rewind_seconds, stepSeconds.toInt()),
             background = controlBackground,
             foreground = foreground,
             onClick = onRewind,
@@ -351,7 +357,11 @@ fun PlayerCenterControls(
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) "暂停" else "播放",
+                contentDescription = if (isPlaying) {
+                    stringResource(R.string.player_pause)
+                } else {
+                    stringResource(R.string.player_play)
+                },
                 tint = PlayerPlayIconInk,
                 modifier = Modifier.size(36.dp),
             )
@@ -359,14 +369,14 @@ fun PlayerCenterControls(
         SeekStepButton(
             icon = Icons.Rounded.FastForward,
             seconds = stepSeconds,
-            contentDescription = "快进 $stepSeconds 秒",
+            contentDescription = stringResource(R.string.player_forward_seconds, stepSeconds.toInt()),
             background = controlBackground,
             foreground = foreground,
             onClick = onForward,
         )
         PlayerIconButton(
             icon = Icons.Rounded.SkipNext,
-            contentDescription = "下一个",
+            contentDescription = stringResource(R.string.player_next),
             onClick = onNext,
             enabled = hasNext,
             background = controlBackground,
@@ -419,7 +429,7 @@ fun PlayerBottomControls(
                     .clip(MaterialTheme.shapes.extraSmall)
                     .clickable(
                         role = Role.Button,
-                        onClickLabel = "调整定时停止",
+                        onClickLabel = stringResource(R.string.player_adjust_timer),
                         onClick = onTimerClick,
                     )
                     .heightIn(min = 48.dp),
@@ -433,7 +443,7 @@ fun PlayerBottomControls(
                 )
                 Spacer(Modifier.width(Spacing.s8))
                 Text(
-                    text = "定时停止 · $timerLabel",
+                    text = stringResource(R.string.player_timer_label_format, timerLabel),
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = primaryText,
                 )
@@ -480,7 +490,7 @@ fun PlayerBottomControls(
             PlayerUtilityButton(
                 icon = Icons.Rounded.WbSunny,
                 label = formatBrightnessPercent(brightnessValue),
-                contentDescription = "播放亮度",
+                contentDescription = stringResource(R.string.player_playback_brightness),
                 active = false,
                 activeTint = overlayAccent,
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
@@ -491,7 +501,7 @@ fun PlayerBottomControls(
             PlayerUtilityButton(
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
-                contentDescription = "播放音量",
+                contentDescription = stringResource(R.string.player_playback_volume),
                 active = volumeLevel > 1f,
                 activeTint = if (darkOverlay && appColors.isLight) Color.White else appColors.warning,
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
@@ -502,7 +512,7 @@ fun PlayerBottomControls(
             PlayerUtilityButton(
                 icon = Icons.Rounded.Speed,
                 label = formatPlaybackSpeed(speed),
-                contentDescription = "播放速度",
+                contentDescription = stringResource(R.string.player_playback_speed),
                 active = abs(speed - 1f) > 0.005f,
                 activeTint = overlayAccent,
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
@@ -625,7 +635,10 @@ fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.width(Spacing.s8))
             Text(
-                text = "${PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.LONG_PRESS_SPEED)} 倍速播放中 · 松手恢复",
+                text = stringResource(
+                    R.string.player_long_press_speed_banner,
+                    PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.LONG_PRESS_SPEED),
+                ),
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = Color.White,
             )

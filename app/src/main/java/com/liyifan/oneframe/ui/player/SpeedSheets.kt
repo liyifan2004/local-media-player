@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作。
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作；标题、说明与无障碍文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,8 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -78,7 +80,7 @@ fun SpeedSheetContent(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "播放速度",
+                text = stringResource(R.string.player_playback_speed),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -97,7 +99,7 @@ fun SpeedSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "0.25x–4x，步进 0.05x；长按画面临时 2x 加速",
+            text = stringResource(R.string.player_speed_description),
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
@@ -109,7 +111,7 @@ fun SpeedSheetContent(
         ) {
             RoundStepButton(
                 icon = Icons.Rounded.Remove,
-                contentDescription = "降低 0.05x 倍速",
+                contentDescription = stringResource(R.string.player_speed_decrease),
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
                     preview(next)
@@ -123,7 +125,7 @@ fun SpeedSheetContent(
             )
             RoundStepButton(
                 icon = Icons.Rounded.Add,
-                contentDescription = "提高 0.05x 倍速",
+                contentDescription = stringResource(R.string.player_speed_increase),
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepUp(draftSpeed)
                     preview(next)
@@ -183,7 +185,7 @@ fun SpeedSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SheetTextAction(
-                text = "恢复 1x",
+                text = stringResource(R.string.player_speed_reset),
                 enabled = canReset,
                 onClick = {
                     preview(1f)
@@ -192,7 +194,7 @@ fun SpeedSheetContent(
             )
             Spacer(Modifier.weight(1f))
             SheetTextAction(
-                text = "完成",
+                text = stringResource(R.string.player_action_done),
                 enabled = true,
                 onClick = onClose,
             )

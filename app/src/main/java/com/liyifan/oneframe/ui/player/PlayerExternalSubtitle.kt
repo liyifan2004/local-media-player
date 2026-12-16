@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation）、data.SubtitleAssociationStore、playback.PlaybackEngine、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）；依赖同包 PlayerHud
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）；依赖同包 PlayerHud
 [OUTPUT]: 导出 PlayerExternalSubtitleController 与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与标签、takePersistableUriPermission、IO 线程校验可读并附加字幕、经 SubtitleAssociationStore 持久化关联，失败经 HUD 回调提示；标签状态持有在控制器内。
+[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与标签、takePersistableUriPermission、IO 线程校验可读并附加字幕、经 SubtitleAssociationStore 持久化关联，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；标签状态持有在控制器内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.domain.SubtitleFilePolicy
@@ -68,7 +69,12 @@ internal class PlayerExternalSubtitleController internal constructor(
         val pickedName = resolveDocumentName(context, uri)
         val mimeType = SubtitleFilePolicy.inferMimeType(pickedName)
         if (mimeType == null) {
-            showHud(PlayerHud(Icons.Rounded.Subtitles, "不支持的字幕格式"))
+            showHud(
+                PlayerHud(
+                    Icons.Rounded.Subtitles,
+                    context.getString(R.string.player_hud_subtitle_unsupported),
+                ),
+            )
             return
         }
         runCatching {
@@ -86,7 +92,12 @@ internal class PlayerExternalSubtitleController internal constructor(
                 }.getOrDefault(false)
             }
             if (!readable) {
-                showHud(PlayerHud(Icons.Rounded.Subtitles, "无法读取所选字幕文件"))
+                showHud(
+                    PlayerHud(
+                        Icons.Rounded.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_unreadable),
+                    ),
+                )
                 return@launch
             }
             val attached = runCatching {
@@ -114,10 +125,23 @@ internal class PlayerExternalSubtitleController internal constructor(
                             )
                         }
                     }
-                    showHud(PlayerHud(Icons.Rounded.Subtitles, "已添加字幕：$subtitleLabel"))
+                    showHud(
+                        PlayerHud(
+                            Icons.Rounded.Subtitles,
+                            context.getString(
+                                R.string.player_hud_subtitle_added,
+                                subtitleLabel,
+                            ),
+                        ),
+                    )
                 },
                 onFailure = {
-                    showHud(PlayerHud(Icons.Rounded.Subtitles, "添加字幕失败"))
+                    showHud(
+                        PlayerHud(
+                            Icons.Rounded.Subtitles,
+                            context.getString(R.string.player_hud_subtitle_add_failed),
+                        ),
+                    )
                 },
             )
         }
@@ -132,9 +156,19 @@ internal class PlayerExternalSubtitleController internal constructor(
                     runCatching { subtitleStore.remove(mediaUri) }
                 }
             }
-            showHud(PlayerHud(Icons.Rounded.Subtitles, "已移除外挂字幕"))
+            showHud(
+                PlayerHud(
+                    Icons.Rounded.Subtitles,
+                    context.getString(R.string.player_hud_subtitle_removed),
+                ),
+            )
         } else {
-            showHud(PlayerHud(Icons.Rounded.Subtitles, "移除外挂字幕失败"))
+            showHud(
+                PlayerHud(
+                    Icons.Rounded.Subtitles,
+                    context.getString(R.string.player_hud_subtitle_remove_failed),
+                ),
+            )
         }
     }
 

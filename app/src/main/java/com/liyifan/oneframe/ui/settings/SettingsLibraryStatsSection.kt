@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Surface、Text）、foundation（BorderStroke、布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Surface、Text）、foundation（BorderStroke、布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 渲染四项总览、最多前 3 个文件夹排行与加载/空态；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,10 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -78,14 +80,14 @@ internal fun rememberLibraryStatsState(mediaRepository: MediaRepository?): Libra
 internal fun LibraryStatsSection(state: LibraryStatsUiState) {
     Column {
         SettingLabel(
-            title = "媒体库统计",
-            subtitle = "只读总览：当前媒体库的条目数量、文件占用与已导入文件夹",
+            title = stringResource(R.string.settings_stats_title),
+            subtitle = stringResource(R.string.settings_stats_subtitle),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val stats = state.stats
         when {
-            stats == null && state.loading -> StatsPlaceholder("正在统计…")
-            stats == null -> StatsPlaceholder("暂时无法统计媒体库")
+            stats == null && state.loading -> StatsPlaceholder(stringResource(R.string.settings_stats_loading))
+            stats == null -> StatsPlaceholder(stringResource(R.string.settings_stats_unavailable))
             else -> LibraryStatsContent(stats = stats)
         }
     }
@@ -96,12 +98,12 @@ private fun LibraryStatsContent(stats: LibraryStats) {
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
             StatTile(
-                label = "媒体总数",
-                value = "${stats.totalCount} 个",
+                label = stringResource(R.string.settings_stats_total_label),
+                value = stringResource(R.string.settings_stats_count_format, stats.totalCount),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = "总占用",
+                label = stringResource(R.string.settings_stats_used_label),
                 value = formatCacheSize(stats.totalSizeBytes),
                 modifier = Modifier.weight(1f),
             )
@@ -109,24 +111,26 @@ private fun LibraryStatsContent(stats: LibraryStats) {
         Spacer(Modifier.height(AppSpacing.controlGap))
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
             StatTile(
-                label = "视频 / 音频",
+                label = stringResource(R.string.settings_stats_video_audio_label),
                 value = "${stats.videoCount} / ${stats.audioCount}",
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = "已导入文件夹",
-                value = "${stats.folderCount} 个",
+                label = stringResource(R.string.settings_stats_imported_folders_label),
+                value = stringResource(R.string.settings_stats_count_format, stats.folderCount),
                 modifier = Modifier.weight(1f),
             )
         }
         if (stats.totalCount == 0) {
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
-                text = if (stats.folderCount == 0) {
-                    "媒体库还是空的，尚未导入任何文件夹"
-                } else {
-                    "媒体库还是空的，已导入的文件夹暂无媒体"
-                },
+                text = stringResource(
+                    if (stats.folderCount == 0) {
+                        R.string.settings_stats_empty_no_folders
+                    } else {
+                        R.string.settings_stats_empty_no_media
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textSecondary,
             )
@@ -142,7 +146,7 @@ private fun FolderRanking(stats: LibraryStats) {
     val topFolders = stats.topFolders()
     val hiddenCount = (stats.folderCount - topFolders.size).coerceAtLeast(0)
     Text(
-        text = "占用最多的文件夹",
+        text = stringResource(R.string.settings_stats_top_folders_label),
         style = MaterialTheme.typography.labelLarge,
         color = appColors.textSecondary,
     )
@@ -155,7 +159,7 @@ private fun FolderRanking(stats: LibraryStats) {
     if (hiddenCount > 0) {
         Spacer(Modifier.height(AppSpacing.controlGap))
         Text(
-            text = "其他 $hiddenCount 个文件夹",
+            text = stringResource(R.string.settings_stats_other_folders_format, hiddenCount),
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
         )
@@ -164,13 +168,18 @@ private fun FolderRanking(stats: LibraryStats) {
 
 @Composable
 private fun FolderStatsRow(folder: FolderStats) {
+    val folderName = if (folder.folderName.isBlank()) {
+        stringResource(R.string.settings_stats_unnamed_folder)
+    } else {
+        folder.folderName
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
     ) {
         Text(
-            text = folder.folderName.ifBlank { "未命名文件夹" },
+            text = folderName,
             style = MaterialTheme.typography.bodyMedium,
             color = appColors.textPrimary,
             maxLines = 1,
@@ -178,7 +187,11 @@ private fun FolderStatsRow(folder: FolderStats) {
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "${folder.itemCount} 个媒体 · ${formatCacheSize(folder.totalSizeBytes)}",
+            text = stringResource(
+                R.string.settings_stats_folder_meta_format,
+                folder.itemCount,
+                formatCacheSize(folder.totalSizeBytes),
+            ),
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
         )

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType 与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择 4 个仪器测试）
-[POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择 4 个仪器测试；断言文案经 targetContext 从字符串资源读取）
+[POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
@@ -36,16 +38,20 @@ class PlayerSheetsTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val context
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
+
     @Test
     fun speed_sheet_handles_presets_step_reset_and_close() {
         val commits = mutableListOf<Float>()
         var closed = 0
+        val speedScopeLabel = context.getString(R.string.player_speed_scope_global)
         composeRule.setContent {
             OneFrameTheme {
                 var speed by remember { mutableFloatStateOf(1f) }
                 SpeedSheetContent(
                     currentSpeed = speed,
-                    speedScopeLabel = "全局记住倍速",
+                    speedScopeLabel = speedScopeLabel,
                     onPreview = { speed = it },
                     onCommit = {
                         speed = it
@@ -55,20 +61,23 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNodeWithText("全局记住倍速").assertIsDisplayed()
-        composeRule.onNodeWithText("恢复 1x").assertIsNotEnabled()
+        composeRule.onNodeWithText(speedScopeLabel).assertIsDisplayed()
+        val resetLabel = context.getString(R.string.player_speed_reset)
+        composeRule.onNodeWithText(resetLabel).assertIsNotEnabled()
 
         composeRule.onNodeWithText("2x").performClick()
         assertEquals(2f, commits.last(), 0.001f)
 
-        composeRule.onNodeWithText("恢复 1x").performClick()
+        composeRule.onNodeWithText(resetLabel).performClick()
         assertEquals(1f, commits.last(), 0.001f)
 
-        composeRule.onNodeWithContentDescription("提高 0.05x 倍速").performClick()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.player_speed_increase),
+        ).performClick()
         assertEquals(1.05f, commits.last(), 0.001f)
         composeRule.onNodeWithText("1.05x").assertIsDisplayed()
 
-        composeRule.onNodeWithText("完成").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_action_done)).performClick()
         assertEquals(1, closed)
     }
 
@@ -90,17 +99,21 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNodeWithText("播放音量").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.player_playback_volume))
+            .assertIsDisplayed()
         composeRule.onNodeWithText("150%").performClick()
         assertEquals(1.5f, commits.last(), 0.001f)
-        composeRule.onNodeWithText("软件增益").assertIsDisplayed()
-        composeRule.onNodeWithText("增益 ×1.50").assertIsDisplayed()
+        val softwareGainLabel = context.getString(R.string.player_volume_software_gain)
+        composeRule.onNodeWithText(softwareGainLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(R.string.player_volume_gain_format, "1.50"),
+        ).assertIsDisplayed()
 
         composeRule.onNodeWithText("100%").performClick()
         assertEquals(1f, commits.last(), 0.001f)
-        composeRule.onNodeWithText("软件增益").assertDoesNotExist()
+        composeRule.onNodeWithText(softwareGainLabel).assertDoesNotExist()
 
-        composeRule.onNodeWithText("完成").performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_action_done)).performClick()
         assertEquals(1, dismissed)
     }
 
@@ -119,17 +132,20 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNode(hasText("关闭定时") and hasClickAction()).assertDoesNotExist()
-        val row = composeRule.onNode(hasText("15 分钟后停止") and isSelectable())
+        val timerOffLabel = context.getString(R.string.player_timer_off)
+        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertDoesNotExist()
+        val row = composeRule.onNode(
+            hasText(context.getString(R.string.player_timer_minutes_format, 15)) and isSelectable(),
+        )
         row.assertIsNotSelected()
         row.performClick()
         assertEquals(SleepTimerOption.FIFTEEN, selected)
         row.assertIsSelected()
-        composeRule.onNode(hasText("关闭定时") and hasClickAction()).assertIsDisplayed()
+        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertIsDisplayed()
 
-        composeRule.onNode(hasText("关闭定时") and hasClickAction()).performClick()
+        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).performClick()
         assertEquals(null, selected)
-        composeRule.onNode(hasText("关闭定时") and hasClickAction()).assertDoesNotExist()
+        composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertDoesNotExist()
         row.assertIsNotSelected()
     }
 
@@ -157,15 +173,21 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onNodeWithText("播放队列").assertIsDisplayed()
-        composeRule.onNodeWithText("同目录同类型 · 共 3 个").assertIsDisplayed()
-        composeRule.onNodeWithText("正在播放").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.player_playback_queue))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            context.getString(R.string.player_queue_subtitle_format, 3),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.player_queue_now_playing))
+            .assertIsDisplayed()
         composeRule.onNodeWithText("01:30").assertIsDisplayed()
 
-        composeRule.onNode(hasText("列表循环") and isSelectable()).performClick()
+        val repeatAllLabel = context.getString(R.string.player_repeat_all)
+        val repeatOneLabel = context.getString(R.string.player_repeat_one)
+        composeRule.onNode(hasText(repeatAllLabel) and isSelectable()).performClick()
         assertEquals(RepeatMode.ALL, chosenMode)
-        composeRule.onNode(hasText("列表循环") and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText("单曲循环") and isSelectable()).assertIsNotSelected()
+        composeRule.onNode(hasText(repeatAllLabel) and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText(repeatOneLabel) and isSelectable()).assertIsNotSelected()
 
         composeRule.onNode(hasText("第二集") and hasClickAction()).performClick()
         assertEquals(1, selectedIndex)

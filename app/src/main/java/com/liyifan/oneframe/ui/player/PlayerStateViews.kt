@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime LaunchedEffect/remember、ui.focus.FocusRequester/focusRequester 与 ui.semantics.paneTitle；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity、ui.theme 与同包 SheetTextAction
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime LaunchedEffect/remember、ui.focus.FocusRequester/focusRequester、ui.semantics.paneTitle 与 ui.res.stringResource；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity、ui.theme、R.string.player_* 资源与同包 SheetTextAction
 [OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 可组合函数
-[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出；播完/错误弹层声明 paneTitle 并在进入时把 TalkBack 焦点移到主按钮。错误弹层以「重试播放」为主按钮，存在下一项时在中层显示「播放下一个」，底部以 48dp 文本操作显示「返回媒体库」，可选第二行展示原始错误详情，弹层内容可纵向滚动以适配窄屏与大字号。
+[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出；播完/错误弹层声明 paneTitle 并在进入时把 TalkBack 焦点移到主按钮。错误弹层以「重试播放」为主按钮，存在下一项时在中层显示「播放下一个」，底部以 48dp 文本操作显示「返回媒体库」，可选第二行展示原始错误详情，弹层内容可纵向滚动以适配窄屏与大字号；文字均取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,11 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -58,13 +60,14 @@ fun EndedOverlay(
     modifier: Modifier = Modifier,
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
+    val paneTitleText = stringResource(R.string.player_playback_ended)
     LaunchedEffect(Unit) {
         primaryButtonFocus.requestFocus()
     }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .semantics { paneTitle = "播放完毕" }
+            .semantics { paneTitle = paneTitleText }
             .background(Color.Black.copy(alpha = 0.7f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -86,7 +89,7 @@ fun EndedOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "播放完毕",
+                    text = paneTitleText,
                     style = MaterialTheme.typography.titleLarge,
                     color = appColors.textPrimary,
                 )
@@ -102,7 +105,7 @@ fun EndedOverlay(
                 Spacer(Modifier.height(AppSpacing.sectionGap))
                 if (hasNext) {
                     AppPrimaryButton(
-                        text = "播放下一个",
+                        text = stringResource(R.string.player_play_next),
                         onClick = onNext,
                         leadingIcon = Icons.Rounded.SkipNext,
                         modifier = Modifier
@@ -112,7 +115,7 @@ fun EndedOverlay(
                     Spacer(Modifier.height(AppSpacing.controlGap))
                 } else {
                     AppPrimaryButton(
-                        text = "返回媒体库",
+                        text = stringResource(R.string.player_back_to_library),
                         onClick = onBack,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -121,7 +124,7 @@ fun EndedOverlay(
                     Spacer(Modifier.height(AppSpacing.controlGap))
                 }
                 AppSecondaryButton(
-                    text = "重新播放",
+                    text = stringResource(R.string.player_replay),
                     onClick = onReplay,
                     leadingIcon = Icons.Rounded.Replay,
                     modifier = Modifier.fillMaxWidth(),
@@ -141,13 +144,14 @@ fun ErrorOverlay(
     modifier: Modifier = Modifier,
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
+    val problemTitle = stringResource(R.string.player_playback_problem)
     LaunchedEffect(Unit) {
         primaryButtonFocus.requestFocus()
     }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .semantics { paneTitle = "播放遇到问题" }
+            .semantics { paneTitle = problemTitle }
             .background(Color.Black.copy(alpha = 0.84f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -170,7 +174,7 @@ fun ErrorOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "播放遇到问题",
+                    text = problemTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = appColors.textPrimary,
                 )
@@ -184,7 +188,7 @@ fun ErrorOverlay(
                 if (!detail.isNullOrBlank()) {
                     Spacer(Modifier.height(AppSpacing.tightGap))
                     Text(
-                        text = "详情：$detail",
+                        text = stringResource(R.string.player_error_detail_format, detail),
                         style = MaterialTheme.typography.labelSmall,
                         color = appColors.textTertiary,
                         textAlign = TextAlign.Center,
@@ -194,7 +198,7 @@ fun ErrorOverlay(
                 }
                 Spacer(Modifier.height(AppSpacing.sectionGap))
                 AppPrimaryButton(
-                    text = "重试播放",
+                    text = stringResource(R.string.player_retry_playback),
                     onClick = onRetry,
                     leadingIcon = Icons.Rounded.Replay,
                     modifier = Modifier
@@ -204,7 +208,7 @@ fun ErrorOverlay(
                 if (onNext != null) {
                     Spacer(Modifier.height(AppSpacing.controlGap))
                     AppSecondaryButton(
-                        text = "播放下一个",
+                        text = stringResource(R.string.player_play_next),
                         onClick = onNext,
                         leadingIcon = Icons.Rounded.SkipNext,
                         modifier = Modifier.fillMaxWidth(),
@@ -216,7 +220,7 @@ fun ErrorOverlay(
                     contentAlignment = Alignment.Center,
                 ) {
                     SheetTextAction(
-                        text = "返回媒体库",
+                        text = stringResource(R.string.player_back_to_library),
                         enabled = true,
                         onClick = onBack,
                     )
@@ -239,13 +243,13 @@ fun PlayerErrorContent(
     ) {
         EmptyState(
             icon = Icons.Rounded.Info,
-            title = "无法加载媒体",
+            title = stringResource(R.string.player_media_load_failed),
             description = message,
             iconTint = appColors.error,
             iconContainer = appColors.error.copy(alpha = 0.12f),
             modifier = Modifier.widthIn(max = 420.dp),
             action = {
-                AppPrimaryButton(text = "返回媒体库", onClick = onBack)
+                AppPrimaryButton(text = stringResource(R.string.player_back_to_library), onClick = onBack)
             },
         )
     }

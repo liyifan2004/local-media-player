@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/verticalScroll、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、semantics（contentDescription、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/verticalScroll、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 VolumeSheetContent（音量弹层内容）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），均衡器参数带默认值保持旧调用兼容。
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,11 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
@@ -78,7 +80,7 @@ fun VolumeSheetContent(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "播放音量",
+                text = stringResource(R.string.player_playback_volume),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -89,7 +91,7 @@ fun VolumeSheetContent(
                     color = appColors.accentContainer,
                 ) {
                     Text(
-                        text = "软件增益",
+                        text = stringResource(R.string.player_volume_software_gain),
                         style = MaterialTheme.typography.labelSmall,
                         color = appColors.onAccentContainer,
                         modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
@@ -99,7 +101,7 @@ fun VolumeSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "0–200%，超过 100% 时启用软件增益突破系统最大音量",
+            text = stringResource(R.string.player_volume_description),
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
@@ -116,9 +118,12 @@ fun VolumeSheetContent(
             Spacer(Modifier.weight(1f))
             Text(
                 text = if (boosted) {
-                    "增益 ×${String.format(java.util.Locale.US, "%.2f", level)}"
+                    stringResource(
+                        R.string.player_volume_gain_format,
+                        String.format(java.util.Locale.US, "%.2f", level),
+                    )
                 } else {
-                    "标准范围"
+                    stringResource(R.string.player_volume_standard_range)
                 },
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = if (boosted) appColors.warning else appColors.textSecondary,
@@ -188,14 +193,14 @@ fun VolumeSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "系统音量由音量键单独控制，应用内音量叠加其上",
+                text = stringResource(R.string.player_volume_system_note),
                 style = MaterialTheme.typography.labelSmall,
                 color = appColors.textTertiary,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(Spacing.s8))
             SheetTextAction(
-                text = "完成",
+                text = stringResource(R.string.player_action_done),
                 enabled = true,
                 onClick = onDismiss,
             )
@@ -214,6 +219,7 @@ private fun EqualizerSection(
     bandValues: List<Int>?,
     onBandChange: (Int, Int) -> Unit,
 ) {
+    val equalizerSwitchDescription = stringResource(R.string.player_equalizer_switch_description)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -221,13 +227,13 @@ private fun EqualizerSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "音频均衡器",
+                    text = stringResource(R.string.player_equalizer_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = "仅影响本机播放，不修改系统音效",
+                    text = stringResource(R.string.player_equalizer_description),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
@@ -245,13 +251,15 @@ private fun EqualizerSection(
                     uncheckedTrackColor = appColors.surfaceHigh,
                     uncheckedBorderColor = appColors.outline,
                 ),
-                modifier = Modifier.semantics { contentDescription = "音频均衡器开关" },
+                modifier = Modifier.semantics {
+                    contentDescription = equalizerSwitchDescription
+                },
             )
         }
         if (!supported) {
             Spacer(Modifier.height(Spacing.s8))
             Text(
-                text = "当前设备不支持均衡器",
+                text = stringResource(R.string.player_equalizer_unsupported),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -263,7 +271,7 @@ private fun EqualizerSection(
             ) {
                 (AudioEqualizerPolicy.SELECTABLE_PRESETS + EqualizerPreset.CUSTOM).forEach { preset ->
                     ChoiceChip(
-                        text = AudioEqualizerPolicy.presetLabelZh(preset),
+                        text = stringResource(equalizerPresetLabelRes(preset)),
                         selected = preset == selectedPreset,
                         onClick = { onPresetSelect(preset) },
                     )
@@ -284,6 +292,10 @@ private fun EqualizerSection(
                     val level = resolvedValues.getOrElse(index) { 0 }
                     val frequencyLabel = AudioEqualizerPolicy.customLabel(index)
                     val gainLabel = AudioEqualizerPolicy.formatGain(level.toShort())
+                    val bandDescription = stringResource(
+                        R.string.player_equalizer_band_description,
+                        frequencyLabel,
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -312,7 +324,7 @@ private fun EqualizerSection(
                             modifier = Modifier
                                 .weight(1f)
                                 .semantics {
-                                    contentDescription = "均衡器 $frequencyLabel 频段"
+                                    contentDescription = bandDescription
                                     stateDescription = "$frequencyLabel $gainLabel"
                                 },
                         )
@@ -330,4 +342,13 @@ private fun EqualizerSection(
             }
         }
     }
+}
+
+private fun equalizerPresetLabelRes(preset: EqualizerPreset): Int = when (preset) {
+    EqualizerPreset.FLAT -> R.string.player_eq_preset_flat
+    EqualizerPreset.ROCK -> R.string.player_eq_preset_rock
+    EqualizerPreset.POP -> R.string.player_eq_preset_pop
+    EqualizerPreset.CLASSICAL -> R.string.player_eq_preset_classical
+    EqualizerPreset.BASS_BOOST -> R.string.player_eq_preset_bass_boost
+    EqualizerPreset.CUSTOM -> R.string.player_eq_preset_custom
 }

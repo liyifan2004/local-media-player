@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（ByteArrayOutputStream、File、IOException）、domain（CaptureImageFormat、MediaCapturePolicy）
+[INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（ByteArrayOutputStream、File、IOException）、domain（CaptureImageFormat、MediaCapturePolicy）
 [OUTPUT]: 导出 CaptureResult（Success/Failure）与 PlayerCapture.captureFrame
-[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧，IO 线程压缩为 PNG 并保存到 MediaStore（API 29+）或应用专属目录 Pictures/OneFrame（API 26–28），结果回调主线程；不全局持有 PlayerView。
+[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧，IO 线程压缩为 PNG 并保存到 MediaStore（API 29+）或应用专属目录 Pictures/OneFrame（API 26–28），结果回调主线程，成功/失败提示经 Context 取自字符串资源；不全局持有 PlayerView。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import android.view.SurfaceView
 import androidx.annotation.RequiresApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.CaptureImageFormat
 import com.liyifan.oneframe.domain.MediaCapturePolicy
 import kotlinx.coroutines.CancellationException
@@ -40,11 +41,6 @@ internal sealed interface CaptureResult {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal object PlayerCapture {
-    const val SAVED_MESSAGE: String = "截图已保存"
-    const val SAVED_APP_STORAGE_MESSAGE: String = "截图已保存至 Pictures/OneFrame"
-    const val UNAVAILABLE_MESSAGE: String = "当前画面无法截图"
-    const val SAVE_FAILED_MESSAGE: String = "截图保存失败"
-
     private const val PNG_QUALITY: Int = 100
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -65,20 +61,20 @@ internal object PlayerCapture {
             playerView?.videoSurfaceView as? SurfaceView
         }.getOrNull()
         if (surfaceView == null) {
-            onResult(CaptureResult.Failure(UNAVAILABLE_MESSAGE))
+            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_unavailable)))
             return
         }
         val width = surfaceView.width
         val height = surfaceView.height
         if (MediaCapturePolicy.fitDimensions(width, height) == null) {
-            onResult(CaptureResult.Failure(UNAVAILABLE_MESSAGE))
+            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_unavailable)))
             return
         }
         val bitmap = runCatching {
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         }.getOrNull()
         if (bitmap == null) {
-            onResult(CaptureResult.Failure(SAVE_FAILED_MESSAGE))
+            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
             return
         }
         val appContext = context.applicationContext ?: context
@@ -90,7 +86,7 @@ internal object PlayerCapture {
                 { copyResult ->
                     if (copyResult != PixelCopy.SUCCESS) {
                         if (!bitmap.isRecycled) bitmap.recycle()
-                        onResult(CaptureResult.Failure(SAVE_FAILED_MESSAGE))
+                        onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
                     } else {
                         persistCapturedBitmap(
                             appContext = appContext,
@@ -106,7 +102,7 @@ internal object PlayerCapture {
         }
         if (request.isFailure) {
             if (!bitmap.isRecycled) bitmap.recycle()
-            onResult(CaptureResult.Failure(SAVE_FAILED_MESSAGE))
+            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
         }
     }
 
@@ -130,7 +126,7 @@ internal object PlayerCapture {
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
-                onResult(CaptureResult.Failure(SAVE_FAILED_MESSAGE))
+                onResult(CaptureResult.Failure(appContext.getString(R.string.player_capture_failed)))
             } finally {
                 if (!bitmap.isRecycled) bitmap.recycle()
             }
@@ -143,7 +139,9 @@ internal object PlayerCapture {
         title: String,
     ): CaptureResult {
         val fit = MediaCapturePolicy.fitDimensions(sourceBitmap.width, sourceBitmap.height)
-            ?: return CaptureResult.Failure(UNAVAILABLE_MESSAGE)
+            ?: return CaptureResult.Failure(
+                context.getString(R.string.player_capture_unavailable),
+            )
         val scaledBitmap = if (fit.width == sourceBitmap.width && fit.height == sourceBitmap.height) {
             sourceBitmap
         } else {
@@ -158,7 +156,7 @@ internal object PlayerCapture {
                 bytes,
             )
             if (!compressed) {
-                return CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+                return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
             }
             val fileName = MediaCapturePolicy.buildFileName(
                 title = title,
@@ -172,7 +170,7 @@ internal object PlayerCapture {
                 saveToAppStorage(context, fileName, payload)
             }
         } catch (error: Throwable) {
-            CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         } finally {
             if (scaledBitmap !== sourceBitmap && !scaledBitmap.isRecycled) {
                 scaledBitmap.recycle()
@@ -195,7 +193,7 @@ internal object PlayerCapture {
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            ?: return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         return try {
             val outputStream = resolver.openOutputStream(uri)
                 ?: throw IOException("无法打开截图输出流")
@@ -204,10 +202,10 @@ internal object PlayerCapture {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
             resolver.update(uri, completed, null, null)
-            CaptureResult.Success(SAVED_MESSAGE)
+            CaptureResult.Success(context.getString(R.string.player_capture_saved))
         } catch (error: Exception) {
             runCatching { resolver.delete(uri, null, null) }
-            CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }
     }
 
@@ -217,17 +215,17 @@ internal object PlayerCapture {
         payload: ByteArray,
     ): CaptureResult {
         val picturesDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
-            ?: return CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            ?: return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         val targetDir = File(picturesDir, MediaCapturePolicy.DIRECTORY_NAME)
         if (!targetDir.exists() && !targetDir.mkdirs()) {
-            return CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }
         val targetFile = File(targetDir, fileName)
         return try {
             targetFile.outputStream().use { stream -> stream.write(payload) }
-            CaptureResult.Success(SAVED_APP_STORAGE_MESSAGE)
+            CaptureResult.Success(context.getString(R.string.player_capture_saved_app_storage))
         } catch (error: Exception) {
-            CaptureResult.Failure(SAVE_FAILED_MESSAGE)
+            CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }
     }
 }

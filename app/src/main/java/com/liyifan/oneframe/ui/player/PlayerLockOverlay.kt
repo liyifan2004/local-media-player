@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、gestures.detectTapGestures、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.pointer.pointerInput、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing
+[INPUT]: 依赖 Compose foundation（background、clickable、gestures.detectTapGestures、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、R.string.player_* 资源
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 56dp 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮）
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击以显示解锁浮层（3 秒自动隐藏，TalkBack 下常显并自动聚焦解锁按钮）并在点击解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击以显示解锁浮层（3 秒自动隐藏，TalkBack 下常显并自动聚焦解锁按钮）并在点击解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,11 +35,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -51,18 +53,20 @@ internal fun PlayerLockEntryButton(
     tint: Color,
     onClick: () -> Unit,
 ) {
+    val lockLabel = stringResource(R.string.player_lock_controls)
+    val unlockedState = stringResource(R.string.player_lock_state_unlocked)
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "锁定触控",
+                onClickLabel = lockLabel,
                 onClick = onClick,
             )
             .semantics {
-                contentDescription = "锁定触控"
-                stateDescription = "未锁定"
+                contentDescription = lockLabel
+                stateDescription = unlockedState
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -107,6 +111,9 @@ internal fun BoxScope.PlayerLockOverlay(
             },
     )
     if (showUnlockButton) {
+        val unlockLabel = stringResource(R.string.player_unlock_controls)
+        val lockedTapUnlockState = stringResource(R.string.player_lock_state_locked_tap_unlock)
+        val lockedTapUnlockText = stringResource(R.string.player_locked_tap_to_unlock)
         Column(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,12 +126,12 @@ internal fun BoxScope.PlayerLockOverlay(
                     .focusRequester(unlockFocusRequester)
                     .clickable(
                         role = Role.Button,
-                        onClickLabel = "解锁触控",
+                        onClickLabel = unlockLabel,
                         onClick = onUnlock,
                     )
                     .semantics {
-                        contentDescription = "解锁触控"
-                        stateDescription = "已锁定，点击解锁"
+                        contentDescription = unlockLabel
+                        stateDescription = lockedTapUnlockState
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -141,7 +148,7 @@ internal fun BoxScope.PlayerLockOverlay(
                 shape = MaterialTheme.shapes.medium,
             ) {
                 Text(
-                    text = "已锁定 · 点击解锁",
+                    text = lockedTapUnlockText,
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White,
                     modifier = Modifier.padding(
@@ -152,6 +159,8 @@ internal fun BoxScope.PlayerLockOverlay(
             }
         }
     } else if (PlayerLockPolicy.shouldShowLockBadge(locked = locked, controlsVisible = showUnlockButton)) {
+        val showUnlockLabel = stringResource(R.string.player_show_unlock_button)
+        val lockedShowUnlockState = stringResource(R.string.player_lock_state_locked_tap_show_unlock)
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -160,12 +169,12 @@ internal fun BoxScope.PlayerLockOverlay(
                 .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = "显示解锁按钮",
+                    onClickLabel = showUnlockLabel,
                     onClick = onTapLockedScreen,
                 )
                 .semantics {
-                    contentDescription = "显示解锁按钮"
-                    stateDescription = "已锁定，点击显示解锁按钮"
+                    contentDescription = showUnlockLabel
+                    stateDescription = lockedShowUnlockState
                 },
             contentAlignment = Alignment.Center,
         ) {

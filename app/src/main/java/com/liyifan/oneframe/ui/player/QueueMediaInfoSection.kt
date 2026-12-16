@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 OpenInNew/PhotoCamera/Share、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 资源
 [OUTPUT]: 导出 internal 可组合 MediaInfoSection 与文件内私有 MediaInfoRow、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（视频时「保存当前画面」、始终「分享播放时间点」「分享文件」「用其他应用打开」48dp 按钮，含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 格式化的画面/声音技术信息行；由 QueueSheetContent 在存在当前项时调用。
+[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（视频时「保存当前画面」、始终「分享播放时间点」「分享文件」「用其他应用打开」48dp 按钮，含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案与时长详述均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,12 +31,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaInfoPolicy
 import com.liyifan.oneframe.domain.MediaType
@@ -59,17 +61,19 @@ internal fun MediaInfoSection(
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
 ) {
+    val paneTitleText = stringResource(R.string.player_media_info_pane_title)
+    val unknownLabel = stringResource(R.string.player_media_info_unknown)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { paneTitle = "当前媒体信息" },
+            .semantics { paneTitle = paneTitleText },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "媒体信息",
+                text = stringResource(R.string.player_media_info_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
             )
@@ -96,27 +100,43 @@ internal fun MediaInfoSection(
             }
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
-        MediaInfoRow(label = "文件名", value = item.fileName)
         MediaInfoRow(
-            label = "类型",
-            value = if (item.mediaType == MediaType.VIDEO) "视频" else "音频",
+            label = stringResource(R.string.player_media_info_file_name),
+            value = item.fileName,
         )
         MediaInfoRow(
-            label = "时长",
-            value = MediaInfoPolicy.formatDurationVerbose(
+            label = stringResource(R.string.player_media_info_type),
+            value = if (item.mediaType == MediaType.VIDEO) {
+                stringResource(R.string.player_media_info_type_video)
+            } else {
+                stringResource(R.string.player_media_info_type_audio)
+            },
+        )
+        MediaInfoRow(
+            label = stringResource(R.string.player_media_info_duration),
+            value = formatDurationVerboseLocalized(
                 if (durationMs > 0L) durationMs else item.durationMs
             ),
         )
-        MediaInfoRow(label = "大小", value = MediaInfoPolicy.formatFileSize(item.sizeBytes))
+        MediaInfoRow(
+            label = stringResource(R.string.player_media_info_size),
+            value = localizeUnknown(
+                MediaInfoPolicy.formatFileSize(item.sizeBytes),
+                unknownLabel,
+            ),
+        )
         if (item.relativePath.isNotBlank()) {
-            MediaInfoRow(label = "相对路径", value = item.relativePath)
+            MediaInfoRow(
+                label = stringResource(R.string.player_media_info_relative_path),
+                value = item.relativePath,
+            )
         }
         MediaInfoRow(
-            label = "播放进度",
+            label = stringResource(R.string.player_media_info_progress),
             value = if (positionMs > 0L) {
                 "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(if (durationMs > 0L) durationMs else item.durationMs)}"
             } else {
-                "未开始"
+                stringResource(R.string.player_media_info_not_started)
             },
         )
         val techSummary = MediaInfoPolicy.formatTrackSummary(
@@ -126,20 +146,23 @@ internal fun MediaInfoSection(
         if (item.mediaType == MediaType.VIDEO) {
             if (techSummary.videoLine != null || techInfo.tracksLoaded) {
                 MediaInfoRow(
-                    label = "画面",
-                    value = techSummary.videoLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+                    label = stringResource(R.string.player_media_info_video),
+                    value = techSummary.videoLine?.let { localizeUnknown(it, unknownLabel) }
+                        ?: unknownLabel,
                 )
             }
             if (techSummary.audioLine != null || techInfo.tracksLoaded) {
                 MediaInfoRow(
-                    label = "声音",
-                    value = techSummary.audioLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+                    label = stringResource(R.string.player_media_info_audio),
+                    value = techSummary.audioLine?.let { localizeUnknown(it, unknownLabel) }
+                        ?: unknownLabel,
                 )
             }
         } else if (techSummary.audioLine != null || techInfo.tracksLoaded) {
             MediaInfoRow(
-                label = "声音",
-                value = techSummary.audioLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+                label = stringResource(R.string.player_media_info_audio),
+                value = techSummary.audioLine?.let { localizeUnknown(it, unknownLabel) }
+                    ?: unknownLabel,
             )
         }
     }
@@ -150,20 +173,30 @@ private fun CaptureFrameAction(
     isCapturing: Boolean,
     onClick: () -> Unit,
 ) {
-    val label = if (isCapturing) "保存中…" else "保存当前画面"
+    val saveFrameLabel = stringResource(R.string.player_capture_save_frame)
+    val label = if (isCapturing) {
+        stringResource(R.string.player_capture_saving)
+    } else {
+        saveFrameLabel
+    }
+    val stateText = if (isCapturing) {
+        stringResource(R.string.player_capture_state_saving)
+    } else {
+        stringResource(R.string.player_capture_state_ready)
+    }
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .clickable(
                 enabled = !isCapturing,
                 role = Role.Button,
-                onClickLabel = "保存当前画面",
+                onClickLabel = saveFrameLabel,
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = if (isCapturing) "正在保存截图" else "可保存截图"
+                stateDescription = stateText
             }
             .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +218,8 @@ private fun CaptureFrameAction(
 
 @Composable
 private fun SharePositionAction(onClick: () -> Unit) {
-    val label = "分享播放时间点"
+    val label = stringResource(R.string.player_share_position)
+    val stateText = stringResource(R.string.player_share_position_state)
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
@@ -197,7 +231,7 @@ private fun SharePositionAction(onClick: () -> Unit) {
             .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = "分享当前播放时间点与进度"
+                stateDescription = stateText
             }
             .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -219,19 +253,21 @@ private fun SharePositionAction(onClick: () -> Unit) {
 
 @Composable
 private fun ShareFileAction(onClick: () -> Unit) {
-    val label = "分享文件"
+    val label = stringResource(R.string.player_share_file)
+    val actionLabel = stringResource(R.string.player_share_media_file)
+    val stateText = stringResource(R.string.player_share_file_state)
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .clickable(
                 role = Role.Button,
-                onClickLabel = "分享媒体文件",
+                onClickLabel = actionLabel,
                 onClick = onClick,
             )
             .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {
-                contentDescription = "分享媒体文件"
-                stateDescription = "通过其他应用分享当前媒体文件"
+                contentDescription = actionLabel
+                stateDescription = stateText
             }
             .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -253,7 +289,8 @@ private fun ShareFileAction(onClick: () -> Unit) {
 
 @Composable
 private fun OpenExternallyAction(onClick: () -> Unit) {
-    val label = "用其他应用打开"
+    val label = stringResource(R.string.player_open_externally)
+    val stateText = stringResource(R.string.player_open_externally_state)
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
@@ -265,7 +302,7 @@ private fun OpenExternallyAction(onClick: () -> Unit) {
             .heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = "使用其他应用打开当前媒体"
+                stateDescription = stateText
             }
             .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
@@ -307,4 +344,22 @@ private fun MediaInfoRow(label: String, value: String) {
             modifier = Modifier.weight(1f),
         )
     }
+}
+
+private fun localizeUnknown(value: String, unknownLabel: String): String =
+    if (value == MediaInfoPolicy.UNKNOWN_LABEL) unknownLabel else value
+
+@Composable
+private fun formatDurationVerboseLocalized(durationMs: Long): String {
+    if (durationMs <= 0L) return stringResource(R.string.player_media_info_unknown)
+    val hours = durationMs / 3_600_000L
+    val minutes = (durationMs % 3_600_000L) / 60_000L
+    val seconds = (durationMs % 60_000L) / 1_000L
+    val parts = mutableListOf<String>()
+    if (hours > 0L) parts += stringResource(R.string.player_duration_hours, hours.toInt())
+    if (minutes > 0L) parts += stringResource(R.string.player_duration_minutes, minutes.toInt())
+    if (seconds > 0L || parts.isEmpty()) {
+        parts += stringResource(R.string.player_duration_seconds, seconds.toInt())
+    }
+    return parts.joinToString(" ")
 }

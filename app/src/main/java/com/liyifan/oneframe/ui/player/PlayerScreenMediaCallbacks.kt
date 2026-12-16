@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType、PlaybackSharePolicy）与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType、PlaybackSharePolicy）、R.string.player_capture_* 与 player_hud_* 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
 [OUTPUT]: 导出 internal capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数（失败经 showHud 弹对应 HUD）
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 在组合内把上下文、当前条目、PlayerView 与 showHud 绑定为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调，函数体从播放页抽出、行为不变；不持有状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 在组合内把上下文、当前条目、PlayerView 与 showHud 绑定为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调，函数体从播放页抽出、行为不变，失败 HUD 与选择器标题经字符串资源本地化；不持有状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Share
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaFileSharePolicy
 import com.liyifan.oneframe.domain.MediaType
@@ -34,7 +35,12 @@ internal fun capturePlayerFrame(
 ) {
     if (ui.isCapturing) return
     if (playerView == null) {
-        showHud(PlayerHud(Icons.Rounded.PhotoCamera, PlayerCapture.UNAVAILABLE_MESSAGE))
+        showHud(
+            PlayerHud(
+                Icons.Rounded.PhotoCamera,
+                context.getString(R.string.player_capture_unavailable),
+            ),
+        )
         return
     }
     ui.isCapturing = true
@@ -80,14 +86,22 @@ internal fun sharePlaybackPosition(
             PlaybackSharePolicy.shareSubject(shareTitle, shareFileName),
         )
     }
-    val chooser = Intent.createChooser(sendIntent, PlaybackSharePolicy.CHOOSER_TITLE)
+    val chooser = Intent.createChooser(
+        sendIntent,
+        context.getString(R.string.player_share_position),
+    )
     val shareContext: Context = activity ?: context
     if (activity == null) {
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     val result = runCatching { shareContext.startActivity(chooser) }
     if (result.isFailure) {
-        showHud(PlayerHud(Icons.Rounded.Share, "无法打开分享"))
+        showHud(
+            PlayerHud(
+                Icons.Rounded.Share,
+                context.getString(R.string.player_hud_share_failed_open),
+            ),
+        )
     }
 }
 
@@ -102,7 +116,12 @@ internal fun shareMediaFile(
     val subject = MediaFileSharePolicy.shareSubject(item.title, item.fileName)
     val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
     if (outcome == MediaFileActionOutcome.FAILED) {
-        showHud(PlayerHud(Icons.Rounded.Share, "无法分享此媒体"))
+        showHud(
+            PlayerHud(
+                Icons.Rounded.Share,
+                context.getString(R.string.player_hud_share_file_failed),
+            ),
+        )
     }
 }
 
@@ -117,10 +136,16 @@ internal fun openMediaExternally(
     when (val outcome = launchOpenMediaExternally(context, activity, uri, mimeType)) {
         MediaFileActionOutcome.STARTED -> Unit
         MediaFileActionOutcome.NO_HANDLER -> showHud(
-            PlayerHud(Icons.AutoMirrored.Rounded.OpenInNew, "没有可用的应用打开此媒体"),
+            PlayerHud(
+                Icons.AutoMirrored.Rounded.OpenInNew,
+                context.getString(R.string.player_hud_no_app_open),
+            ),
         )
         MediaFileActionOutcome.FAILED -> showHud(
-            PlayerHud(Icons.AutoMirrored.Rounded.OpenInNew, "无法打开此媒体"),
+            PlayerHud(
+                Icons.AutoMirrored.Rounded.OpenInNew,
+                context.getString(R.string.player_hud_open_failed),
+            ),
         )
     }
 }

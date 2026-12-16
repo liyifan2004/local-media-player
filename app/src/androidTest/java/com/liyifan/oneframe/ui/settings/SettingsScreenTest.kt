@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette 与 domain.AppThemeId
+[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette、domain.AppThemeId 与 R.string 的 settings_theme_*_title 字符串资源
 [OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新 1 个仪器测试，并备份/恢复本机设置）
-[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化。
+[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化；主题卡文案从 targetContext 字符串资源动态读取以兼容中英文环境。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
@@ -96,14 +97,16 @@ class SettingsScreenTest {
                 }
             }
         }
-        composeRule.onNode(hasText("锌白石墨") and isSelectable()).assertIsSelected()
+        val zincLightTitle = context.getString(R.string.settings_theme_zinc_light_title)
+        val inkGiltTitle = context.getString(R.string.settings_theme_ink_gilt_title)
+        composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertIsSelected()
         composeRule.onNodeWithText("OTHER_THEME").assertIsDisplayed()
 
-        composeRule.onNode(hasText("墨夜鎏金") and isSelectable()).performClick()
+        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNode(hasText("墨夜鎏金") and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText("锌白石墨") and isSelectable()).assertIsNotSelected()
+        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertIsNotSelected()
         composeRule.onNodeWithText("GILT_ACTIVE").assertIsDisplayed()
         assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
         assertEquals(AppThemeId.INK_GILT, AppSettingsRepository(context).settings.value.themeId)

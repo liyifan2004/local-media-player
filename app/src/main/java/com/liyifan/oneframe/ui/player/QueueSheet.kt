@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/verticalScroll/rememberScrollState、ui.components.ChoiceChip、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、RepeatMode）与同包 QueueAbRepeatSection.AbRepeatSection、QueueMediaInfoSection.MediaInfoSection、QueueItemRow.QueueItemRow、PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/verticalScroll/rememberScrollState、ui.components.ChoiceChip、ui.res.stringResource、R.string.player_* 资源、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、RepeatMode）与同包 QueueAbRepeatSection.AbRepeatSection、QueueMediaInfoSection.MediaInfoSection、QueueItemRow.QueueItemRow、PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
 [OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容，含 shuffleEnabled/onShuffleToggle 参数）
-[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）、循环模式与随机播放 ChoiceChip、调用 AbRepeatSection 渲染 A-B 循环控制区、调用 MediaInfoSection 渲染当前媒体信息与操作按钮区，并以最高 240dp 的 LazyColumn 经 QueueItemRow 渲染条目列表；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription。A-B 区、媒体信息区与条目行拆在同包 QueueAbRepeatSection.kt、QueueMediaInfoSection.kt 与 QueueItemRow.kt。
+[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）、循环模式与随机播放 ChoiceChip、调用 AbRepeatSection 渲染 A-B 循环控制区、调用 MediaInfoSection 渲染当前媒体信息与操作按钮区，并以最高 240dp 的 LazyColumn 经 QueueItemRow 渲染条目列表；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription；循环模式与全部文案取自字符串资源（RepeatMode 标签在 UI 层映射资源）。A-B 区、媒体信息区与条目行拆在同包 QueueAbRepeatSection.kt、QueueMediaInfoSection.kt 与 QueueItemRow.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,10 +25,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
@@ -72,18 +74,30 @@ fun QueueSheetContent(
                 bottom = AppSpacing.sheetBottom,
             ),
     ) {
+        val shuffleLabel = stringResource(R.string.player_shuffle)
+        val shuffleStateDescription = stringResource(
+            if (shuffleEnabled) {
+                R.string.player_shuffle_on_state
+            } else {
+                R.string.player_shuffle_off_state
+            },
+        )
+        val queueSubtitle = stringResource(
+            if (shuffleEnabled) {
+                R.string.player_queue_subtitle_shuffle_format
+            } else {
+                R.string.player_queue_subtitle_format
+            },
+            items.size,
+        )
         Text(
-            text = "播放队列",
+            text = stringResource(R.string.player_playback_queue),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = if (shuffleEnabled) {
-                "同目录同类型 · 共 ${items.size} 个 · 随机播放中"
-            } else {
-                "同目录同类型 · 共 ${items.size} 个"
-            },
+            text = queueSubtitle,
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
@@ -94,18 +108,18 @@ fun QueueSheetContent(
         ) {
             RepeatMode.entries.forEach { mode ->
                 ChoiceChip(
-                    text = mode.labelZh,
+                    text = stringResource(repeatModeLabelRes(mode)),
                     selected = mode == repeatMode,
                     onClick = { onRepeatModeChange(mode) },
                 )
             }
             ChoiceChip(
-                text = "随机播放",
+                text = shuffleLabel,
                 selected = shuffleEnabled,
                 onClick = onShuffleToggle,
                 modifier = Modifier.semantics {
-                    contentDescription = "随机播放"
-                    stateDescription = if (shuffleEnabled) "已开启随机播放" else "未开启随机播放"
+                    contentDescription = shuffleLabel
+                    stateDescription = shuffleStateDescription
                 },
             )
         }
@@ -136,7 +150,7 @@ fun QueueSheetContent(
         }
         if (items.isEmpty()) {
             Text(
-                text = "当前队列为空",
+                text = stringResource(R.string.player_queue_empty),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -158,4 +172,10 @@ fun QueueSheetContent(
             }
         }
     }
+}
+
+private fun repeatModeLabelRes(mode: RepeatMode): Int = when (mode) {
+    RepeatMode.OFF -> R.string.player_repeat_off
+    RepeatMode.ALL -> R.string.player_repeat_all
+    RepeatMode.ONE -> R.string.player_repeat_one
 }

@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、语义（LiveRegionMode、Role、liveRegion）；依赖 domain（AppThemeId、FontScalePolicy、PlaybackSpeedPolicy、PlaybackTrackPolicy、SettingsCodec）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow 与 BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；本文件不持有设置页状态，所有状态经参数与回调传入。
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、语义（LiveRegionMode、Role、liveRegion）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
+[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、BackupSection 可复用控件，以及主题/字体/字号/背景/颜色/方向标签资源映射函数
+[POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,16 +46,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
-import com.liyifan.oneframe.domain.PlaybackTrackPolicy
+import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
+import com.liyifan.oneframe.domain.SubtitleBackground
+import com.liyifan.oneframe.domain.SubtitleSize
+import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -85,13 +92,13 @@ internal fun TagsEntryRow(
         Spacer(Modifier.width(AppSpacing.inlineGap))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "标签管理",
+                text = stringResource(R.string.settings_tags_entry_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = "新建、重命名或删除媒体标签",
+                text = stringResource(R.string.settings_tags_entry_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -99,7 +106,7 @@ internal fun TagsEntryRow(
         if (tagCount != null) {
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
             Text(
-                text = "$tagCount 个标签",
+                text = stringResource(R.string.settings_tags_count_format, tagCount),
                 style = MaterialTheme.typography.labelMedium,
                 color = appColors.textTertiary,
             )
@@ -125,13 +132,13 @@ internal fun AboutEntryRow(onClick: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "关于一格",
+                text = stringResource(R.string.settings_about_entry_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = "版本信息、隐私说明与开源许可",
+                text = stringResource(R.string.settings_about_entry_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -215,6 +222,8 @@ internal fun ThemeGrid(
                 rowThemes.forEach { theme ->
                     ThemeCard(
                         theme = theme,
+                        title = stringResource(themeTitleRes(theme)),
+                        description = stringResource(themeDescriptionRes(theme)),
                         selected = theme == selectedTheme,
                         onClick = { onThemeSelect(theme) },
                         modifier = Modifier.weight(1f),
@@ -231,6 +240,8 @@ internal fun ThemeGrid(
 @Composable
 private fun ThemeCard(
     theme: AppThemeId,
+    title: String,
+    description: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -270,7 +281,7 @@ private fun ThemeCard(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
-                            contentDescription = "当前主题",
+                            contentDescription = stringResource(R.string.settings_theme_current_description),
                             tint = appColors.onAccent,
                             modifier = Modifier.size(14.dp),
                         )
@@ -280,20 +291,22 @@ private fun ThemeCard(
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = theme.title,
+                    text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = if (palette.isLight) "浅色" else "深色",
+                    text = stringResource(
+                        if (palette.isLight) R.string.settings_theme_light else R.string.settings_theme_dark,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = appColors.textTertiary,
                 )
             }
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = theme.description,
+                text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
                 minLines = 2,
@@ -431,13 +444,16 @@ internal fun LongPressInfoRow(
                 Spacer(Modifier.width(AppSpacing.inlineGap))
                 Column {
                     Text(
-                        text = "长按画面临时倍速",
+                        text = stringResource(R.string.settings_long_press_speed_title),
                         style = MaterialTheme.typography.labelLarge,
                         color = appColors.textPrimary,
                     )
                     Spacer(Modifier.height(AppSpacing.tightGap))
                     Text(
-                        text = "长按画面以 ${PlaybackSpeedPolicy.format(longPressSpeed)} 倍速播放，松手恢复原速",
+                        text = stringResource(
+                            R.string.settings_long_press_speed_subtitle_format,
+                            PlaybackSpeedPolicy.format(longPressSpeed),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textSecondary,
                     )
@@ -468,8 +484,8 @@ internal fun FontScaleSection(
 ) {
     val selectedOption = FontScalePolicy.resolve(selectedScale)
     SettingLabel(
-        title = "字体大小",
-        subtitle = "按系统字体比例额外缩放，即时生效",
+        title = stringResource(R.string.settings_font_size_title),
+        subtitle = stringResource(R.string.settings_font_size_subtitle),
     )
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
     FlowRow(
@@ -481,7 +497,7 @@ internal fun FontScaleSection(
     ) {
         FontScalePolicy.scaleOptions.forEach { option ->
             ChoiceChip(
-                text = option.label,
+                text = stringResource(fontScaleLabelRes(option)),
                 selected = selectedOption == option,
                 onClick = { onFontScaleSelect(option.scale) },
                 shape = MaterialTheme.shapes.small,
@@ -503,7 +519,7 @@ internal fun LanguagePreferenceSection(
     Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
         SettingsCodec.PREFERRED_LANGUAGE_CODES.forEach { code ->
             ChoiceChip(
-                text = PlaybackTrackPolicy.preferredLanguageLabel(code),
+                text = stringResource(preferredLanguageLabelRes(code)),
                 selected = selectedCode == code,
                 onClick = { onSelect(code) },
                 shape = MaterialTheme.shapes.small,
@@ -559,4 +575,75 @@ internal fun SwitchRow(
             ),
         )
     }
+}
+
+@StringRes
+internal fun themeTitleRes(theme: AppThemeId): Int = when (theme) {
+    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_title
+    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_title
+    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_title
+    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_title
+    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_title
+    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_title
+    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_title
+    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_title
+}
+
+@StringRes
+internal fun themeDescriptionRes(theme: AppThemeId): Int = when (theme) {
+    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_description
+    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_description
+    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_description
+    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_description
+    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_description
+    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_description
+    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_description
+    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_description
+}
+
+@StringRes
+internal fun fontScaleLabelRes(option: FontScaleOption): Int = when (option) {
+    FontScaleOption.SMALL -> R.string.settings_font_size_small
+    FontScaleOption.STANDARD -> R.string.settings_font_size_standard
+    FontScaleOption.LARGE -> R.string.settings_font_size_large
+    FontScaleOption.XLARGE -> R.string.settings_font_size_xlarge
+}
+
+@StringRes
+internal fun subtitleSizeLabelRes(size: SubtitleSize): Int = when (size) {
+    SubtitleSize.SMALL -> R.string.settings_subtitle_size_small
+    SubtitleSize.STANDARD -> R.string.settings_subtitle_size_standard
+    SubtitleSize.LARGE -> R.string.settings_subtitle_size_large
+    SubtitleSize.XLARGE -> R.string.settings_subtitle_size_xlarge
+}
+
+@StringRes
+internal fun subtitleBackgroundLabelRes(background: SubtitleBackground): Int = when (background) {
+    SubtitleBackground.NONE -> R.string.settings_subtitle_background_none
+    SubtitleBackground.OUTLINE -> R.string.settings_subtitle_background_outline
+    SubtitleBackground.SEMI -> R.string.settings_subtitle_background_semi
+    SubtitleBackground.SOLID -> R.string.settings_subtitle_background_solid
+}
+
+@StringRes
+internal fun subtitleColorLabelRes(color: SubtitleTextColor): Int = when (color) {
+    SubtitleTextColor.WHITE -> R.string.settings_subtitle_color_white
+    SubtitleTextColor.YELLOW -> R.string.settings_subtitle_color_yellow
+    SubtitleTextColor.CYAN -> R.string.settings_subtitle_color_cyan
+    SubtitleTextColor.GREEN -> R.string.settings_subtitle_color_green
+}
+
+@StringRes
+internal fun playerOrientationLabelRes(option: PlayerOrientationOption): Int = when (option) {
+    PlayerOrientationOption.AUTO -> R.string.settings_orientation_auto
+    PlayerOrientationOption.LANDSCAPE -> R.string.settings_orientation_landscape
+    PlayerOrientationOption.PORTRAIT -> R.string.settings_orientation_portrait
+}
+
+@StringRes
+internal fun preferredLanguageLabelRes(code: String): Int = when (code) {
+    "zh" -> R.string.settings_language_chinese
+    "en" -> R.string.settings_language_english
+    "ja" -> R.string.settings_language_japanese
+    else -> R.string.settings_language_follow_default
 }

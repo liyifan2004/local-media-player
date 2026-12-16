@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；全部文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,12 +44,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -70,6 +72,7 @@ fun BrightnessSheetContent(
 ) {
     val clampedBrightness = brightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
     val percentLabel = formatBrightnessPercent(clampedBrightness)
+    val sliderDescription = stringResource(R.string.player_brightness_slider_description)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -81,13 +84,13 @@ fun BrightnessSheetContent(
             ),
     ) {
         Text(
-            text = "画面亮度",
+            text = stringResource(R.string.player_brightness_title),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "仅调整播放页窗口亮度，离开播放页后恢复原亮度",
+            text = stringResource(R.string.player_brightness_description),
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
@@ -123,7 +126,7 @@ fun BrightnessSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
-                    contentDescription = "画面亮度调节"
+                    contentDescription = sliderDescription
                     stateDescription = percentLabel
                 },
         )
@@ -163,13 +166,13 @@ fun BrightnessSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SheetTextAction(
-                text = "跟随系统",
+                text = stringResource(R.string.player_follow_system_brightness),
                 enabled = true,
                 onClick = onFollowSystem,
             )
             Spacer(Modifier.weight(1f))
             SheetTextAction(
-                text = "完成",
+                text = stringResource(R.string.player_action_done),
                 enabled = true,
                 onClick = onClose,
             )
@@ -205,23 +208,26 @@ fun SleepTimerSheetContent(
             ),
     ) {
         Text(
-            text = "定时停止播放",
+            text = stringResource(R.string.player_sleep_timer_title),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "到点自动暂停，息屏后依然生效",
+            text = stringResource(R.string.player_sleep_timer_description),
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
         val choices = listOf(
-            SleepTimerOption.FIFTEEN to "15 分钟后停止",
-            SleepTimerOption.THIRTY to "30 分钟后停止",
-            SleepTimerOption.FORTY_FIVE to "45 分钟后停止",
-            SleepTimerOption.SIXTY to "60 分钟后停止",
-            SleepTimerOption.END_OF_CURRENT to "播完当前媒体后停止",
+            SleepTimerOption.FIFTEEN to stringResource(R.string.player_timer_minutes_format, 15),
+            SleepTimerOption.THIRTY to stringResource(R.string.player_timer_minutes_format, 30),
+            SleepTimerOption.FORTY_FIVE to stringResource(
+                R.string.player_timer_minutes_format,
+                45,
+            ),
+            SleepTimerOption.SIXTY to stringResource(R.string.player_timer_minutes_format, 60),
+            SleepTimerOption.END_OF_CURRENT to stringResource(R.string.player_timer_end_of_current),
         )
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
             choices.forEach { (option, title) ->
@@ -240,7 +246,7 @@ fun SleepTimerSheetContent(
             if (activeOption != null) {
                 Spacer(Modifier.height(Spacing.s8))
                 TimerOptionRow(
-                    title = "关闭定时",
+                    title = stringResource(R.string.player_timer_off),
                     selected = false,
                     isDismiss = true,
                     onClick = { onSelect(null) },
@@ -262,13 +268,18 @@ private fun CustomDurationSection(
         mutableIntStateOf(activeCustomMinutes ?: SleepTimerPolicy.CUSTOM_DEFAULT_MINUTES)
     }
     val clampedDraft = SleepTimerPolicy.clampCustomMinutes(draftMinutes)
-    val activeLabel = activeCustomMinutes?.let { "正在使用自定义 $it 分钟" }
+    val activeLabel = if (activeCustomMinutes != null) {
+        stringResource(R.string.player_timer_custom_active, activeCustomMinutes)
+    } else {
+        null
+    }
+    val activeStateDescription = if (active && activeLabel != null) activeLabel else null
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
-                if (active && activeLabel != null) {
-                    stateDescription = activeLabel
+                if (activeStateDescription != null) {
+                    stateDescription = activeStateDescription
                 }
             },
     ) {
@@ -277,7 +288,7 @@ private fun CustomDurationSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "自定义时长",
+                text = stringResource(R.string.player_timer_custom_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = if (active) appColors.accent else appColors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -304,14 +315,17 @@ private fun CustomDurationSection(
         ) {
             CustomStepButton(
                 icon = Icons.Rounded.Remove,
-                contentDescription = "减少 $CUSTOM_STEP_MINUTES 分钟自定义时长",
+                contentDescription = stringResource(
+                    R.string.player_timer_custom_decrease,
+                    CUSTOM_STEP_MINUTES,
+                ),
                 enabled = clampedDraft > SleepTimerPolicy.CUSTOM_MIN_MINUTES,
                 onClick = {
                     draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft - CUSTOM_STEP_MINUTES)
                 },
             )
             Text(
-                text = "$clampedDraft 分钟",
+                text = stringResource(R.string.player_timer_custom_minutes, clampedDraft),
                 style = MaterialTheme.typography.titleLarge.tabular(),
                 color = if (active) appColors.accent else appColors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -319,7 +333,10 @@ private fun CustomDurationSection(
             )
             CustomStepButton(
                 icon = Icons.Rounded.Add,
-                contentDescription = "增加 $CUSTOM_STEP_MINUTES 分钟自定义时长",
+                contentDescription = stringResource(
+                    R.string.player_timer_custom_increase,
+                    CUSTOM_STEP_MINUTES,
+                ),
                 enabled = clampedDraft < SleepTimerPolicy.CUSTOM_MAX_MINUTES,
                 onClick = {
                     draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft + CUSTOM_STEP_MINUTES)
@@ -332,13 +349,13 @@ private fun CustomDurationSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "1–180 分钟，步进 5 分钟",
+                text = stringResource(R.string.player_timer_custom_hint),
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 color = appColors.textTertiary,
                 modifier = Modifier.weight(1f),
             )
             SheetTextAction(
-                text = "开始",
+                text = stringResource(R.string.player_timer_start),
                 enabled = true,
                 onClick = { onSelectCustom(clampedDraft) },
             )
@@ -404,7 +421,7 @@ private fun TimerOptionRow(
         if (selected) {
             Icon(
                 imageVector = Icons.Rounded.Check,
-                contentDescription = "已选中",
+                contentDescription = stringResource(R.string.player_selected),
                 tint = appColors.accent,
                 modifier = Modifier.size(20.dp),
             )

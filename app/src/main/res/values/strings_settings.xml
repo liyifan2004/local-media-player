@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">设置</string>
+    <string name="settings_cancel">取消</string>
+    <string name="settings_off">关闭</string>
+    <string name="settings_seconds_format">%1$d 秒</string>
+    <string name="settings_state_selected">已选中</string>
+    <string name="settings_state_unselected">未选中</string>
+
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_playback_gestures">播放与手势</string>
+    <string name="settings_section_subtitles">字幕</string>
+    <string name="settings_section_screen_background">屏幕与后台</string>
+    <string name="settings_section_updates">软件更新</string>
+    <string name="settings_section_library">媒体库</string>
+    <string name="settings_section_about_data">关于与数据</string>
+
+    <string name="settings_follow_system_title">跟随系统深浅</string>
+    <string name="settings_follow_system_subtitle">开启后按系统深浅模式切换浅色/深色配对主题，主题卡选中基础主题</string>
+    <string name="settings_font_size_title">字体大小</string>
+    <string name="settings_font_size_subtitle">按系统字体比例额外缩放，即时生效</string>
+    <string name="settings_font_size_small">小</string>
+    <string name="settings_font_size_standard">标准</string>
+    <string name="settings_font_size_large">大</string>
+    <string name="settings_font_size_xlarge">超大</string>
+
+    <string name="settings_theme_zinc_light_title">锌白石墨</string>
+    <string name="settings_theme_zinc_light_description">中性 Zinc 灰阶 · 近黑主色 · 发丝描边</string>
+    <string name="settings_theme_zinc_dark_title">锌夜石墨</string>
+    <string name="settings_theme_zinc_dark_description">深 Zinc 灰阶 · 近白主色 · 低对比描边</string>
+    <string name="settings_theme_paper_cinnabar_title">宣纸朱砂</string>
+    <string name="settings_theme_paper_cinnabar_description">暖纸底 · 墨色文字 · 朱砂强调</string>
+    <string name="settings_theme_ink_gilt_title">墨夜鎏金</string>
+    <string name="settings_theme_ink_gilt_description">暖墨底 · 黄铜强调 · 影院感</string>
+    <string name="settings_theme_pine_persimmon_title">松烟柿渋</string>
+    <string name="settings_theme_pine_persimmon_description">松墨绿底 · 柿渋橘强调</string>
+    <string name="settings_theme_moon_bamboo_title">月白竹青</string>
+    <string name="settings_theme_moon_bamboo_description">月白底 · 深竹青强调</string>
+    <string name="settings_theme_rose_plum_title">藕粉梅子</string>
+    <string name="settings_theme_rose_plum_description">灰粉纸底 · 梅子紫红强调</string>
+    <string name="settings_theme_night_berry_title">夜莓酒红</string>
+    <string name="settings_theme_night_berry_description">近黑紫底 · 莓果玫瑰强调</string>
+    <string name="settings_theme_current_description">当前主题</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+
+    <string name="settings_player_orientation_title">播放器屏幕方向</string>
+    <string name="settings_player_orientation_subtitle">仅在播放页生效，离开后恢复系统方向</string>
+    <string name="settings_orientation_auto">跟随系统</string>
+    <string name="settings_orientation_landscape">锁定横屏</string>
+    <string name="settings_orientation_portrait">锁定竖屏</string>
+
+    <string name="settings_speed_scope_title">倍速生效范围</string>
+    <string name="settings_speed_scope_current_subtitle">仅对当前音视频生效，切换下一个恢复 1x</string>
+    <string name="settings_speed_scope_global_subtitle">记住上次选择的倍速，重启应用后仍沿用</string>
+    <string name="settings_speed_scope_current">仅当前音视频</string>
+    <string name="settings_speed_scope_global">全局记住倍速</string>
+
+    <string name="settings_double_tap_title">双击快进 / 快退步长</string>
+    <string name="settings_double_tap_subtitle">播放器画面左右两侧双击跳转的时长</string>
+
+    <string name="settings_resume_rewind_title">续播回退</string>
+    <string name="settings_resume_rewind_subtitle">继续观看时向前回退几秒，避免错过片头衔接</string>
+
+    <string name="settings_long_press_speed_title">长按画面临时倍速</string>
+    <string name="settings_long_press_speed_subtitle_format">长按画面以 %1$s 倍速播放，松手恢复原速</string>
+
+    <string name="settings_preferred_audio_title">首选音轨语言</string>
+    <string name="settings_preferred_audio_subtitle">播放时优先匹配对应语言的音轨，跟随默认则使用媒体自带标记</string>
+    <string name="settings_preferred_subtitle_title">首选字幕语言</string>
+    <string name="settings_preferred_subtitle_subtitle">播放时优先匹配对应语言的内嵌字幕，跟随默认则使用媒体自带标记</string>
+    <string name="settings_language_follow_default">跟随默认</string>
+    <string name="settings_language_chinese">中文</string>
+    <string name="settings_language_english">英语</string>
+    <string name="settings_language_japanese">日语</string>
+
+    <string name="settings_incognito_title">无痕播放</string>
+    <string name="settings_incognito_subtitle">开启后播放不写入播放进度与最近播放记录</string>
+    <string name="settings_auto_play_next_title">播完自动下一集</string>
+    <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
+
+    <string name="settings_gestures_title">播放手势</string>
+    <string name="settings_gestures_subtitle">关闭后对应手势在播放页不再触发，避免误触并满足无障碍偏好</string>
+    <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
+    <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>
+    <string name="settings_gesture_double_tap_title">双击快进 / 快退</string>
+    <string name="settings_gesture_double_tap_subtitle">双击画面左右两侧跳转进度，中间双击切换播放暂停</string>
+    <string name="settings_gesture_long_press_title">长按临时倍速</string>
+    <string name="settings_gesture_long_press_subtitle">长按画面按设定倍速播放，松手恢复原速</string>
+    <string name="settings_gesture_haptics_title">触觉反馈</string>
+    <string name="settings_gesture_haptics_subtitle">长按倍速、双击快进快退等操作时振动反馈</string>
+
+    <string name="settings_subtitle_size_title">字幕大小</string>
+    <string name="settings_subtitle_size_subtitle">调整视频字幕相对播放器画面的字号</string>
+    <string name="settings_subtitle_size_small">小</string>
+    <string name="settings_subtitle_size_standard">标准</string>
+    <string name="settings_subtitle_size_large">大</string>
+    <string name="settings_subtitle_size_xlarge">超大</string>
+    <string name="settings_subtitle_background_title">字幕背景</string>
+    <string name="settings_subtitle_background_subtitle">无背景 / 黑色描边 / 半透明黑底 / 实底黑底</string>
+    <string name="settings_subtitle_background_none">无</string>
+    <string name="settings_subtitle_background_outline">描边</string>
+    <string name="settings_subtitle_background_semi">半透明</string>
+    <string name="settings_subtitle_background_solid">实底</string>
+    <string name="settings_subtitle_color_title">字幕颜色</string>
+    <string name="settings_subtitle_color_subtitle">选择字幕文字颜色；黑底、半透明底与黑描边保持文字清晰可读</string>
+    <string name="settings_subtitle_color_white">白色</string>
+    <string name="settings_subtitle_color_yellow">黄色</string>
+    <string name="settings_subtitle_color_cyan">青色</string>
+    <string name="settings_subtitle_color_green">绿色</string>
+
+    <string name="settings_keep_screen_on_title">视频播放时保持亮屏</string>
+    <string name="settings_keep_screen_on_subtitle">关闭后长时间观看时按系统息屏时间自动锁屏</string>
+    <string name="settings_background_playback_title">息屏 / 切后台继续播放</string>
+    <string name="settings_background_playback_subtitle">锁屏或离开应用后继续播放，通知栏可暂停与停止</string>
+    <string name="settings_auto_pip_title">离开视频时自动画中画</string>
+    <string name="settings_auto_pip_subtitle">播放视频时按 Home 或切到其他应用自动进入画中画</string>
+    <string name="settings_offline_mode_title">仅离线模式</string>
+    <string name="settings_offline_mode_subtitle">开启后停止检查更新与下载，不发起任何网络请求</string>
+
+    <string name="settings_tags_entry_title">标签管理</string>
+    <string name="settings_tags_entry_subtitle">新建、重命名或删除媒体标签</string>
+    <string name="settings_tags_count_format">%1$d 个标签</string>
+    <string name="settings_stats_title">媒体库统计</string>
+    <string name="settings_stats_subtitle">只读总览：当前媒体库的条目数量、文件占用与已导入文件夹</string>
+    <string name="settings_stats_loading">正在统计…</string>
+    <string name="settings_stats_unavailable">暂时无法统计媒体库</string>
+    <string name="settings_stats_total_label">媒体总数</string>
+    <string name="settings_stats_count_format">%1$d 个</string>
+    <string name="settings_stats_used_label">总占用</string>
+    <string name="settings_stats_video_audio_label">视频 / 音频</string>
+    <string name="settings_stats_imported_folders_label">已导入文件夹</string>
+    <string name="settings_stats_empty_no_folders">媒体库还是空的，尚未导入任何文件夹</string>
+    <string name="settings_stats_empty_no_media">媒体库还是空的，已导入的文件夹暂无媒体</string>
+    <string name="settings_stats_top_folders_label">占用最多的文件夹</string>
+    <string name="settings_stats_other_folders_format">其他 %1$d 个文件夹</string>
+    <string name="settings_stats_unnamed_folder">未命名文件夹</string>
+    <string name="settings_stats_folder_meta_format">%1$d 个媒体 · %2$s</string>
+
+    <string name="settings_missing_media_title">清理失效媒体</string>
+    <string name="settings_missing_media_subtitle">检查原始文件已被删除或移动的媒体条目；仅移除应用内记录，不删除设备上的任何文件</string>
+    <string name="settings_missing_media_scan">检查失效媒体</string>
+    <string name="settings_missing_media_scanning">正在检查…</string>
+    <string name="settings_missing_media_scanning_description">正在检查失效媒体</string>
+    <string name="settings_missing_media_removing_description">正在移除失效条目</string>
+    <string name="settings_missing_media_removing">正在移除…</string>
+    <string name="settings_missing_media_remove_confirm">移除失效条目</string>
+    <string name="settings_missing_media_permission">无法检查，请确认已授予媒体权限</string>
+    <string name="settings_missing_media_unsupported">当前版本不支持检查失效媒体</string>
+    <string name="settings_missing_media_scan_failed">检查失败，请重试</string>
+    <string name="settings_missing_media_remove_failed">清理失败，请重试</string>
+    <string name="settings_missing_media_all_accessible">媒体文件均可访问</string>
+    <string name="settings_missing_media_unknown_ratio">无法检查：大量条目无法判断，请确认已授予媒体权限</string>
+    <string name="settings_missing_media_found_format">发现 %1$d 个失效媒体</string>
+    <string name="settings_missing_media_unknown_none_format">未发现失效媒体，另有 %1$d 项无法判断</string>
+    <string name="settings_missing_media_dialog_message">这些条目的原始文件已无法访问。仅从应用媒体库移除记录，不会删除设备上的任何文件。</string>
+    <string name="settings_missing_media_dialog_message_with_unknown_format">%1$s 另有 %2$d 项无法判断，将保留在媒体库中。</string>
+    <string name="settings_missing_media_removed_format">已清理 %1$d 个失效条目</string>
+    <string name="settings_missing_media_removed_none">未清理任何条目</string>
+    <string name="settings_missing_media_removed_missing_suffix_format">，另有 %1$d 条未找到</string>
+    <string name="settings_missing_media_removed_unknown_suffix_format">，%1$d 条无法判断未移除</string>
+
+    <string name="settings_cache_title">缩略图缓存</string>
+    <string name="settings_cache_subtitle">缩略图缓存在本机以加快加载；清除只删除缓存，不删除媒体文件与播放进度</string>
+    <string name="settings_cache_loading">正在读取缓存信息…</string>
+    <string name="settings_cache_read_failed">无法读取缓存信息</string>
+    <string name="settings_cache_empty">暂无缓存</string>
+    <string name="settings_cache_usage_format">已用 %1$s · %2$d 个文件</string>
+    <string name="settings_cache_clear">清除缓存</string>
+    <string name="settings_cache_clearing">正在清除…</string>
+    <string name="settings_cache_clearing_description">正在清除缩略图缓存</string>
+    <string name="settings_cache_clear_failed">清除缓存失败，请重试</string>
+    <string name="settings_cache_cleared_size_format">已清除 %1$s 缓存</string>
+    <string name="settings_cache_cleared_files_format">已清除 %1$d 个缓存文件</string>
+    <string name="settings_cache_cleared">缓存已清空</string>
+
+    <string name="settings_about_entry_title">关于一格</string>
+    <string name="settings_about_entry_subtitle">版本信息、隐私说明与开源许可</string>
+    <string name="settings_backup_settings_title">设置备份</string>
+    <string name="settings_backup_settings_subtitle">导出当前设置到 JSON 文件，或从备份文件恢复；仅读写本机所选文件，不包含媒体库、播放进度与收藏</string>
+    <string name="settings_backup_export_settings">导出设置</string>
+    <string name="settings_backup_import_settings">导入设置</string>
+    <string name="settings_backup_library_title">播放进度与收藏备份</string>
+    <string name="settings_backup_library_subtitle">导出各媒体的播放进度、最近播放时间与收藏到 JSON 文件，或从备份恢复；按媒体 URI 匹配当前媒体库，不包含文件名与路径</string>
+    <string name="settings_backup_export_library">导出播放进度与收藏</string>
+    <string name="settings_backup_import_library">导入播放进度与收藏</string>
+    <string name="settings_backup_export_success">设置已导出</string>
+    <string name="settings_backup_export_failed_format">导出失败：%1$s</string>
+    <string name="settings_backup_import_success">设置已导入并生效</string>
+    <string name="settings_backup_import_failed_format">导入失败：%1$s</string>
+    <string name="settings_backup_error_write_file">无法写入所选文件</string>
+    <string name="settings_backup_error_read_file">无法读取所选文件</string>
+    <string name="settings_backup_error_open_file">无法打开所选文件</string>
+    <string name="settings_backup_error_file_too_large_format">备份文件超过 %1$s 上限</string>
+    <string name="settings_library_backup_export_success_format">已导出 %1$d 条媒体记录（进度、收藏与标签）</string>
+    <string name="settings_library_backup_tags_added_format">，恢复 %1$d 个标签关联</string>
+    <string name="settings_library_backup_tags_failed_format">，%1$d 个标签恢复失败</string>
+    <string name="settings_library_backup_import_success_format">已恢复 %1$d 条，跳过 %2$d 条%3$s</string>
+    <string name="settings_library_backup_error_write_library">无法写入媒体库</string>
+
+    <string name="settings_reset_title">恢复默认设置</string>
+    <string name="settings_reset_subtitle">重置主题、播放、字幕、均衡器与手势等全部设置；不会影响媒体库和播放进度</string>
+    <string name="settings_reset_button">恢复默认设置</string>
+    <string name="settings_reset_in_progress">正在恢复…</string>
+    <string name="settings_reset_in_progress_description">正在恢复默认设置</string>
+    <string name="settings_reset_dialog_title">恢复默认设置？</string>
+    <string name="settings_reset_dialog_message">将重置所有设置项为默认值，包括主题、字体、播放、字幕、均衡器、手势与屏幕方向等。\n\n媒体库、播放进度、收藏、标签与缩略图缓存不会受影响。此操作不可撤销。</string>
+    <string name="settings_reset_confirm">恢复默认</string>
+    <string name="settings_reset_success">已恢复默认设置</string>
+    <string name="settings_reset_failure">恢复默认设置失败，请重试</string>
+</resources>

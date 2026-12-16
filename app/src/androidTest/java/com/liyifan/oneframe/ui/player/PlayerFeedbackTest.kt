@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test、OneFrameTheme、ui.components.PlayerGestureLayer/PlayerGestureHandlers、同包 LongPressSpeedBanner/PlayerHudPill/PlayerHud 与 material3 图标；依赖 JUnit4 断言
+[INPUT]: 依赖 Compose UI Test、OneFrameTheme、ui.components.PlayerGestureLayer/PlayerGestureHandlers、同包 LongPressSpeedBanner/PlayerHudPill/PlayerHud、material3 图标、InstrumentationRegistry 与 R.string.player_* 字符串资源；依赖 JUnit4 断言
 [OUTPUT]: 导出 PlayerFeedbackTest（长按显示 2x 倍速提示条、松手切换为恢复倍速 HUD 的集成仪器测试）
-[POS]: androidTest 的播放器长按反馈测试。组合真实手势层与长按提示条/HUD 组件，验证长按开始与松手后的界面反馈切换。
+[POS]: androidTest 的播放器长按反馈测试。组合真实手势层与长按提示条/HUD 组件，验证长按开始与松手后的界面反馈切换；断言文本经 targetContext 从字符串资源读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
 import com.liyifan.oneframe.ui.components.PlayerGestureLayer
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
@@ -33,8 +35,16 @@ class PlayerFeedbackTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    private val context
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
+
     @Test
     fun long_press_shows_banner_then_restore_hud_on_release() {
+        val restoreHudText = context.getString(R.string.player_hud_restore_speed, "1.5x")
+        val bannerText = context.getString(
+            R.string.player_long_press_speed_banner,
+            "2x",
+        )
         composeRule.setContent {
             OneFrameTheme {
                 var holding by remember { mutableStateOf(false) }
@@ -49,7 +59,7 @@ class PlayerFeedbackTest {
                                 holding = false
                                 hud = PlayerHud(
                                     icon = Icons.Rounded.Speed,
-                                    text = "恢复 1.5x 倍速",
+                                    text = restoreHudText,
                                 )
                             },
                             onHorizontalDragStart = {},
@@ -74,22 +84,22 @@ class PlayerFeedbackTest {
                 }
             }
         }
-        composeRule.onNodeWithText("2x 倍速播放中 · 松手恢复").assertDoesNotExist()
+        composeRule.onNodeWithText(bannerText).assertDoesNotExist()
         composeRule.onRoot().performTouchInput { down(center) }
         composeRule.waitUntil(timeoutMillis = 2_000L) {
-            composeRule.onAllNodesWithText("2x 倍速播放中 · 松手恢复")
+            composeRule.onAllNodesWithText(bannerText)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeRule.onNodeWithText("2x 倍速播放中 · 松手恢复").assertIsDisplayed()
+        composeRule.onNodeWithText(bannerText).assertIsDisplayed()
 
         composeRule.onRoot().performTouchInput { up() }
         composeRule.waitUntil(timeoutMillis = 1_500L) {
-            composeRule.onAllNodesWithText("恢复 1.5x 倍速")
+            composeRule.onAllNodesWithText(restoreHudText)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeRule.onNodeWithText("恢复 1.5x 倍速").assertIsDisplayed()
-        composeRule.onNodeWithText("2x 倍速播放中 · 松手恢复").assertDoesNotExist()
+        composeRule.onNodeWithText(restoreHudText).assertIsDisplayed()
+        composeRule.onNodeWithText(bannerText).assertDoesNotExist()
     }
 }

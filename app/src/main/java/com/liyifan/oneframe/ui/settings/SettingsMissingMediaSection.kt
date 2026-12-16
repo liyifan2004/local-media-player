@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Text、TextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、失效媒体文案纯函数
+[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Text、TextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,12 +24,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -57,6 +62,7 @@ internal fun rememberMissingMediaControls(
     mediaRepository: MediaRepository?,
     snackbarHostState: SnackbarHostState,
 ): MissingMediaControls? {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember(mediaRepository) { mutableStateOf(MissingMediaUiState()) }
 
@@ -73,12 +79,13 @@ internal fun rememberMissingMediaControls(
                     null
                 }
                 if (result == null) {
+                    val failureMessage = context.getString(R.string.settings_missing_media_scan_failed)
                     state = state.copy(
                         scanning = false,
-                        statusMessage = MISSING_MEDIA_SCAN_FAILURE_MESSAGE,
+                        statusMessage = failureMessage,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(MISSING_MEDIA_SCAN_FAILURE_MESSAGE)
+                    snackbarHostState.showSnackbar(failureMessage)
                 } else if (!result.aborted && result.missingIds.isNotEmpty()) {
                     state = state.copy(
                         scanning = false,
@@ -86,7 +93,7 @@ internal fun rememberMissingMediaControls(
                         statusMessage = null,
                     )
                 } else {
-                    val message = formatMissingMediaScanMessage(result)
+                    val message = localizedMissingMediaScanMessage(context, result)
                     state = state.copy(
                         scanning = false,
                         statusMessage = message,
@@ -112,15 +119,17 @@ internal fun rememberMissingMediaControls(
                     null
                 }
                 if (outcome == null) {
+                    val failureMessage = context.getString(R.string.settings_missing_media_remove_failed)
                     state = state.copy(
                         removing = false,
                         pendingMissing = null,
-                        statusMessage = MISSING_MEDIA_REMOVE_FAILURE_MESSAGE,
+                        statusMessage = failureMessage,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(MISSING_MEDIA_REMOVE_FAILURE_MESSAGE)
+                    snackbarHostState.showSnackbar(failureMessage)
                 } else {
-                    val message = formatMissingMediaRemovalMessage(
+                    val message = localizedMissingMediaRemovalMessage(
+                        context = context,
                         removedCount = outcome.removedCount,
                         missingCount = outcome.missingCount,
                         unknownCount = pending.unknownCount,
@@ -159,8 +168,8 @@ internal fun MissingMediaSection(
 ) {
     Column {
         SettingLabel(
-            title = "清理失效媒体",
-            subtitle = "检查原始文件已被删除或移动的媒体条目；仅移除应用内记录，不删除设备上的任何文件",
+            title = stringResource(R.string.settings_missing_media_title),
+            subtitle = stringResource(R.string.settings_missing_media_subtitle),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val status = state.statusMessage
@@ -173,16 +182,22 @@ internal fun MissingMediaSection(
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         }
+        val scanningDescription = stringResource(R.string.settings_missing_media_scanning_description)
+        val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
         AppSecondaryButton(
-            text = if (state.scanning) "正在检查…" else "检查失效媒体",
+            text = if (state.scanning) {
+                stringResource(R.string.settings_missing_media_scanning)
+            } else {
+                stringResource(R.string.settings_missing_media_scan)
+            },
             onClick = onScan,
             enabled = !state.scanning && !state.removing,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
                     when {
-                        state.scanning -> stateDescription = "正在检查失效媒体"
-                        state.removing -> stateDescription = "正在移除失效条目"
+                        state.scanning -> stateDescription = scanningDescription
+                        state.removing -> stateDescription = removingDescription
                     }
                 },
         )
@@ -197,6 +212,18 @@ internal fun MissingMediaConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val title = stringResource(R.string.settings_missing_media_found_format, missingCount)
+    val baseMessage = stringResource(R.string.settings_missing_media_dialog_message)
+    val message = if (unknownCount > 0) {
+        stringResource(
+            R.string.settings_missing_media_dialog_message_with_unknown_format,
+            baseMessage,
+            unknownCount,
+        )
+    } else {
+        baseMessage
+    }
+    val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
     AlertDialog(
         onDismissRequest = { if (!removing) onDismiss() },
         shape = MaterialTheme.shapes.extraLarge,
@@ -205,13 +232,13 @@ internal fun MissingMediaConfirmDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = formatMissingMediaDialogTitle(missingCount),
+                text = title,
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Text(
-                text = formatMissingMediaDialogMessage(unknownCount),
+                text = message,
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
@@ -220,11 +247,15 @@ internal fun MissingMediaConfirmDialog(
                 onClick = onConfirm,
                 enabled = !removing,
                 modifier = Modifier.semantics {
-                    if (removing) stateDescription = "正在移除失效条目"
+                    if (removing) stateDescription = removingDescription
                 },
             ) {
                 Text(
-                    text = if (removing) "正在移除…" else "移除失效条目",
+                    text = if (removing) {
+                        stringResource(R.string.settings_missing_media_removing)
+                    } else {
+                        stringResource(R.string.settings_missing_media_remove_confirm)
+                    },
                     color = if (removing) appColors.textTertiary else appColors.error,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -232,8 +263,54 @@ internal fun MissingMediaConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !removing) {
-                Text("取消", color = appColors.textSecondary)
+                Text(stringResource(R.string.settings_cancel), color = appColors.textSecondary)
             }
         },
     )
+}
+
+private fun localizedMissingMediaScanMessage(context: Context, result: MissingMediaScanResult): String =
+    when (result.abortReason) {
+        MissingMediaAbortReason.UNSUPPORTED ->
+            context.getString(R.string.settings_missing_media_unsupported)
+        MissingMediaAbortReason.PERMISSION_DENIED ->
+            context.getString(R.string.settings_missing_media_permission)
+        MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH ->
+            context.getString(R.string.settings_missing_media_unknown_ratio)
+        null -> when {
+            result.missingIds.isNotEmpty() ->
+                context.getString(R.string.settings_missing_media_found_format, result.missingIds.size)
+            result.unknownCount > 0 ->
+                context.getString(R.string.settings_missing_media_unknown_none_format, result.unknownCount)
+            else -> context.getString(R.string.settings_missing_media_all_accessible)
+        }
+    }
+
+private fun localizedMissingMediaRemovalMessage(
+    context: Context,
+    removedCount: Int,
+    missingCount: Int,
+    unknownCount: Int,
+): String = buildString {
+    if (removedCount > 0) {
+        append(context.getString(R.string.settings_missing_media_removed_format, removedCount))
+    } else {
+        append(context.getString(R.string.settings_missing_media_removed_none))
+    }
+    if (missingCount > 0) {
+        append(
+            context.getString(
+                R.string.settings_missing_media_removed_missing_suffix_format,
+                missingCount,
+            ),
+        )
+    }
+    if (unknownCount > 0) {
+        append(
+            context.getString(
+                R.string.settings_missing_media_removed_unknown_suffix_format,
+                unknownCount,
+            ),
+        )
+    }
 }

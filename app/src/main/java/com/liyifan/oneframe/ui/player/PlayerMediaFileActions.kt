@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 domain.MediaFileSharePolicy 的选择器标题常量
+[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file 与 player_open_externally 选择器标题资源
 [OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile 与 launchOpenMediaExternally
-[POS]: ui/player 的媒体文件外部动作工具。PlayerScreen 在队列弹层点击「分享文件」与「用其他应用打开」时调用它，构造带读取授权的选择器 Intent 并启动；不暂停播放、不触碰播放引擎状态。
+[POS]: ui/player 的媒体文件外部动作工具。PlayerScreen 在队列弹层点击「分享文件」与「用其他应用打开」时调用它，构造带读取授权的选择器 Intent（标题经字符串资源本地化）并启动；不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import com.liyifan.oneframe.domain.MediaFileSharePolicy
+import com.liyifan.oneframe.R
 
 internal enum class MediaFileActionOutcome {
     STARTED,
@@ -39,7 +39,10 @@ internal fun launchShareMediaFile(
         clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    val chooser = Intent.createChooser(sendIntent, MediaFileSharePolicy.SHARE_CHOOSER_TITLE).apply {
+    val chooser = Intent.createChooser(
+        sendIntent,
+        context.getString(R.string.player_share_media_file),
+    ).apply {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     startChooser(context, activity, chooser)
@@ -66,7 +69,10 @@ internal fun launchOpenMediaExternally(
     if (viewIntent.resolveActivity(context.packageManager) == null) {
         MediaFileActionOutcome.NO_HANDLER
     } else {
-        val chooser = Intent.createChooser(viewIntent, MediaFileSharePolicy.OPEN_CHOOSER_TITLE).apply {
+        val chooser = Intent.createChooser(
+            viewIntent,
+            context.getString(R.string.player_open_externally),
+        ).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startChooser(context, activity, chooser)

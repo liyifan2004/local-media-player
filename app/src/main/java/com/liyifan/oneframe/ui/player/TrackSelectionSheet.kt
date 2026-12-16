@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 Icons.Rounded.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 Icons.Rounded.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作。
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -63,6 +65,7 @@ fun TrackSelectionSheetContent(
     } else {
         subtitleChoices.firstOrNull { it.isSelected }?.id
     }
+    val subtitlesOffLabel = stringResource(R.string.player_subtitles_off)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -75,26 +78,26 @@ fun TrackSelectionSheetContent(
             ),
     ) {
         Text(
-            text = "音轨与字幕",
+            text = stringResource(R.string.player_tracks_and_subtitles),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = "来自当前媒体文件的内嵌轨道",
+            text = stringResource(R.string.player_tracks_source),
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
-            text = "音轨",
+            text = stringResource(R.string.player_audio_track),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(Spacing.s8))
         if (audioChoices.isEmpty()) {
             Text(
-                text = "当前媒体没有可切换的音轨",
+                text = stringResource(R.string.player_no_audio_tracks),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -116,14 +119,14 @@ fun TrackSelectionSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
-            text = "字幕",
+            text = stringResource(R.string.player_subtitles),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(Spacing.s8))
         if (!hasSubtitleTracks) {
             Text(
-                text = "当前媒体没有内嵌字幕",
+                text = stringResource(R.string.player_no_embedded_subtitles),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -131,7 +134,7 @@ fun TrackSelectionSheetContent(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                 subtitleChoices.forEach { choice ->
                     TrackOptionRow(
-                        label = choice.label,
+                        label = if (choice.id == null) subtitlesOffLabel else choice.label,
                         selected = choice.id == selectedSubtitleId,
                         onClick = {
                             optimisticSubtitleApplied = true
@@ -144,14 +147,14 @@ fun TrackSelectionSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
-            text = "外挂字幕",
+            text = stringResource(R.string.player_external_subtitles),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
         )
         Spacer(Modifier.height(Spacing.s8))
         if (externalSubtitleLabel != null) {
             Text(
-                text = "已为当前媒体记住，下次打开自动恢复",
+                text = stringResource(R.string.player_external_subtitle_remembered),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
@@ -172,21 +175,21 @@ fun TrackSelectionSheetContent(
                 )
                 Spacer(Modifier.width(Spacing.s8))
                 SheetTextAction(
-                    text = "移除外挂字幕",
+                    text = stringResource(R.string.player_remove_external_subtitle),
                     enabled = true,
                     onClick = onRemoveExternalSubtitle,
                 )
             }
         } else {
             Text(
-                text = "未添加外挂字幕，可从系统文件选择器选择本地字幕文件",
+                text = stringResource(R.string.player_no_external_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
         }
         Spacer(Modifier.height(Spacing.s8))
         SheetTextAction(
-            text = "选择字幕文件",
+            text = stringResource(R.string.player_pick_subtitle_file),
             enabled = true,
             onClick = onPickSubtitleFile,
         )
@@ -197,7 +200,7 @@ fun TrackSelectionSheetContent(
         ) {
             Spacer(Modifier.weight(1f))
             SheetTextAction(
-                text = "完成",
+                text = stringResource(R.string.player_action_done),
                 enabled = true,
                 onClick = onClose,
             )

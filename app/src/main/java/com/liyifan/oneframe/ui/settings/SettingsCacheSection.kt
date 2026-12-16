@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHostState、MaterialTheme、Text）、foundation/layout、runtime（mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect）；依赖 data.ThumbnailStore、ThumbnailCacheUsage；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3（SnackbarHostState、MaterialTheme、Text）、foundation/layout、runtime（mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect）；依赖 data.ThumbnailStore、ThumbnailCacheUsage；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 ThumbnailCacheUiState、ThumbnailCacheControls、rememberThumbnailCacheControls 与 ThumbnailCacheSection 可组合函数
-[POS]: ui/settings 的缩略图缓存管理区块。rememberThumbnailCacheControls 在进入页面与屏幕恢复时读取 cacheUsage，点击清除调用 clearCache 后刷新统计并经 Snackbar 提示结果；ThumbnailCacheSection 渲染缓存占用与文件数及 48dp 清除按钮，清除中禁用按钮防止重复提交。
+[POS]: ui/settings 的缩略图缓存管理区块。rememberThumbnailCacheControls 在进入页面与屏幕恢复时读取 cacheUsage，点击清除调用 clearCache 后刷新统计并经 Snackbar 提示资源化结果文案；ThumbnailCacheSection 经 stringResource 渲染缓存占用与文件数及 48dp 清除按钮，清除中禁用按钮防止重复提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,11 +21,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ThumbnailCacheUsage
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -51,6 +54,7 @@ internal fun rememberThumbnailCacheControls(
     thumbnailStore: ThumbnailStore,
     snackbarHostState: SnackbarHostState,
 ): ThumbnailCacheControls {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var state by remember(thumbnailStore) { mutableStateOf(ThumbnailCacheUiState()) }
 
@@ -84,11 +88,17 @@ internal fun rememberThumbnailCacheControls(
                     null
                 }
                 val message = when {
-                    outcome == null -> CLEAR_FAILURE_MESSAGE
-                    !outcome.isSuccess -> CLEAR_FAILURE_MESSAGE
-                    outcome.clearedBytes > 0L -> "已清除 ${formatCacheSize(outcome.clearedBytes)} 缓存"
-                    outcome.clearedFiles > 0 -> "已清除 ${outcome.clearedFiles} 个缓存文件"
-                    else -> "缓存已清空"
+                    outcome == null -> context.getString(R.string.settings_cache_clear_failed)
+                    !outcome.isSuccess -> context.getString(R.string.settings_cache_clear_failed)
+                    outcome.clearedBytes > 0L -> context.getString(
+                        R.string.settings_cache_cleared_size_format,
+                        formatCacheSize(outcome.clearedBytes),
+                    )
+                    outcome.clearedFiles > 0 -> context.getString(
+                        R.string.settings_cache_cleared_files_format,
+                        outcome.clearedFiles,
+                    )
+                    else -> context.getString(R.string.settings_cache_cleared)
                 }
                 val refreshedUsage = try {
                     thumbnailStore.cacheUsage()
@@ -119,8 +129,8 @@ internal fun ThumbnailCacheSection(
 ) {
     Column {
         SettingLabel(
-            title = "缩略图缓存",
-            subtitle = "缩略图缓存在本机以加快加载；清除只删除缓存，不删除媒体文件与播放进度",
+            title = stringResource(R.string.settings_cache_title),
+            subtitle = stringResource(R.string.settings_cache_subtitle),
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Text(
@@ -130,28 +140,36 @@ internal fun ThumbnailCacheSection(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        val clearingDescription = stringResource(R.string.settings_cache_clearing_description)
         AppSecondaryButton(
-            text = if (state.clearing) "正在清除…" else "清除缓存",
+            text = if (state.clearing) {
+                stringResource(R.string.settings_cache_clearing)
+            } else {
+                stringResource(R.string.settings_cache_clear)
+            },
             onClick = onClear,
             enabled = !state.clearing,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
-                    if (state.clearing) stateDescription = "正在清除缩略图缓存"
+                    if (state.clearing) stateDescription = clearingDescription
                 },
         )
     }
 }
 
+@Composable
 private fun cacheUsageSummary(state: ThumbnailCacheUiState): String {
     val usage = state.usage
     return when {
-        state.loading && usage == null -> "正在读取缓存信息…"
-        state.readFailed -> "无法读取缓存信息"
-        usage == null -> "暂无缓存"
-        usage.fileCount == 0 && usage.bytes == 0L -> "暂无缓存"
-        else -> "已用 ${formatCacheSize(usage.bytes)} · ${usage.fileCount} 个文件"
+        state.loading && usage == null -> stringResource(R.string.settings_cache_loading)
+        state.readFailed -> stringResource(R.string.settings_cache_read_failed)
+        usage == null -> stringResource(R.string.settings_cache_empty)
+        usage.fileCount == 0 && usage.bytes == 0L -> stringResource(R.string.settings_cache_empty)
+        else -> stringResource(
+            R.string.settings_cache_usage_format,
+            formatCacheSize(usage.bytes),
+            usage.fileCount,
+        )
     }
 }
-
-private const val CLEAR_FAILURE_MESSAGE = "清除缓存失败，请重试"

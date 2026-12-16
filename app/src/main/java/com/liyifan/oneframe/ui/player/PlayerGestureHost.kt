@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
+[INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、ui.platform.LocalContext、ui.res.stringResource、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime、R.string.player_hud_* 资源；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关与 hapticsEnabled 触觉开关，默认 true）
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；双击与长按的自定义触觉统一经 performPlayerHaptic 按 hapticsEnabled 过滤；关闭对应开关时经 PlayerGesturePolicy 禁止双击动作、横向 seek 与长按倍速（不触发触觉与 HUD，开关关闭时恢复正在进行的临时倍速）；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案（取自字符串资源）与节流；双击与长按的自定义触觉统一经 performPlayerHaptic 按 hapticsEnabled 过滤；关闭对应开关时经 PlayerGesturePolicy 禁止双击动作、横向 seek 与长按倍速（不触发触觉与 HUD，开关关闭时恢复正在进行的临时倍速）；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
@@ -48,6 +51,15 @@ internal fun PlayerGestureHost(
     hapticsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val restoreSpeedHudText = stringResource(
+        R.string.player_hud_restore_speed,
+        PlaybackSpeedPolicy.format(itemUi.speed),
+    )
+    val volumeHudText = stringResource(
+        R.string.player_hud_volume,
+        VolumeGainPolicy.percentLabel(ui.volumeLevel),
+    )
     LaunchedEffect(gestureLongPressSpeedEnabled) {
         if (!gestureLongPressSpeedEnabled && ui.longPressHolding) {
             ui.longPressHolding = false
@@ -103,7 +115,7 @@ internal fun PlayerGestureHost(
                         actions.showHud(
                             PlayerHud(
                                 Icons.Rounded.Speed,
-                                "恢复 ${PlaybackSpeedPolicy.format(itemUi.speed)} 倍速",
+                                restoreSpeedHudText,
                             ),
                         )
                     }
@@ -176,7 +188,7 @@ internal fun PlayerGestureHost(
                     actions.showHud(
                         PlayerHud(
                             icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                            text = "音量 ${VolumeGainPolicy.percentLabel(ui.volumeLevel)}",
+                            text = volumeHudText,
                             levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
                         ),
                     )
@@ -204,7 +216,10 @@ internal fun PlayerGestureHost(
                         actions.showHud(
                             PlayerHud(
                                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                                text = "音量 ${VolumeGainPolicy.percentLabel(newLevel)}",
+                                text = context.getString(
+                                    R.string.player_hud_volume,
+                                    VolumeGainPolicy.percentLabel(newLevel),
+                                ),
                                 levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
                             ),
                         )
