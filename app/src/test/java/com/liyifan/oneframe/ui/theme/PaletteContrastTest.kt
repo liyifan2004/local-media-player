@@ -238,6 +238,22 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun dark_themes_keep_border_subtle_distinct_from_outline_and_surface_high() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            if (palette.isLight) return@forEach
+            assertTrue(
+                "${themeId.name} borderSubtle 与 outline 相同",
+                palette.borderSubtle != palette.outline,
+            )
+            assertTrue(
+                "${themeId.name} borderSubtle 与 surfaceHigh 相同",
+                palette.borderSubtle != palette.surfaceHigh,
+            )
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,
