@@ -621,7 +621,7 @@
 - **VIS-A14** 主题名称与描述文案统一风格与长度（现描述 11–16 字，含“·”分隔）（状态 🔧；优先级 P2；AppSettings.kt；NUDGE 4 沟通）
 - **VIS-A15** 为每套主题补充一句情绪/场景定位（影院/日间/夜间/护眼）写入选择器说明（状态 ✅；v0.5.79；AppThemeId.description + 中英资源；优先级 P2；DS §2 表格“定位”列）
 - **VIS-A16** 深色主题 `borderSubtle` 可见性校准：锌夜石墨的 borderSubtle 与 surfaceHigh/outline 同为 `#27272A`（状态 ✅；v0.5.56；改为 #3F3F46 并加区分测试；优先级 P1；COLOR L62–66；PRORULE 对比度；NUDGE 3）
-- **VIS-A17** 新增「表面层级区分度」测试：背景/表面/抬升/高级四层色阶最小 ΔL 断言（状态 ⬜；优先级 P2；NUDGE 3 色彩深度；ID §7 图底关系）
+- **VIS-A17** 新增「表面层级区分度」测试：背景/表面/抬升/高级四层色阶最小 ΔL 断言（状态 ✅；v0.5.88；PaletteContrastTest ΔL ≥1.5；优先级 P2；NUDGE 3 色彩深度；ID §7 图底关系）
 - **VIS-A18** 新增非文本对比度测试：控件边框、图标、开关轨道 ≥ 3:1（状态 ✅；v0.5.51；controlBorder + PaletteContrastTest；优先级 P1；NUDGE 15；IMP colorize；PRORULE）
 - **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ⬜；优先级 P2；主题体系待办候选；IMP colorize）
 - **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ⬜；优先级 P2；ID §14 第 6 条；QIAOMU a11y）

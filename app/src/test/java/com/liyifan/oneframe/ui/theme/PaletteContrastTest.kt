@@ -329,6 +329,33 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun surface_layers_have_minimum_perceptual_lightness_steps() {
+        fun cielabLightness(color: Color): Double {
+            val red = if (color.red <= 0.04045f) color.red / 12.92 else ((color.red + 0.055) / 1.055).pow(2.4)
+            val green = if (color.green <= 0.04045f) color.green / 12.92 else ((color.green + 0.055) / 1.055).pow(2.4)
+            val blue = if (color.blue <= 0.04045f) color.blue / 12.92 else ((color.blue + 0.055) / 1.055).pow(2.4)
+            val y = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+            return 116.0 * (if (y > 0.008856) y.pow(1.0 / 3.0) else 7.787 * y + 16.0 / 116.0) - 16.0
+        }
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val layers = listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+                "surfaceHigh" to palette.surfaceHigh,
+            ).map { (name, color) -> name to cielabLightness(color) }
+            layers.zipWithNext().forEach { (first, second) ->
+                val delta = kotlin.math.abs(second.second - first.second)
+                assertTrue(
+                    "${themeId.name} ${first.first}→${second.first} ΔL=$delta < 1.5",
+                    delta >= 1.5,
+                )
+            }
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,
