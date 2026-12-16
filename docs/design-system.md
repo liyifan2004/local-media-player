@@ -254,7 +254,7 @@ omitted:
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；页面进入 220ms、退出 140ms；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s |
-| 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
+| 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线与 `MotionSpring.Snappy/Smooth` 弹簧 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
 | 减弱动态效果 | Compose 动画自动遵循系统动画时长缩放（设为 0 时跳过动画）；不使用自定义无限装饰动画 |
 | 加载感知 | Room/本地查询加载指示器延迟 180ms 出现，快速返回不闪现；转圈淡入 160ms |

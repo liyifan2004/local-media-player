@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、动画时长与缓动只允许引用 Motion.kt 的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、动画时长/缓动/弹簧只允许引用 Motion.kt 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -65,12 +65,13 @@ class DesignSystemGateTest {
     fun animation_durations_and_easing_only_use_motion_tokens() {
         val numericTween = Regex("""\btween\(\s*(?:durationMillis\s*=\s*)?\d""")
         val easingCurve = Regex("""CubicBezierEasing\(""")
+        val rawSpring = Regex("""\bspring\(""")
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
             if (path == "ui/theme/Motion.kt") return@flatMap emptyList()
             val content = stripComments(file.readText(Charsets.UTF_8))
             content.lineSequence().mapIndexedNotNull { index, line ->
-                if (numericTween.containsMatchIn(line) || easingCurve.containsMatchIn(line)) {
+                if (numericTween.containsMatchIn(line) || easingCurve.containsMatchIn(line) || rawSpring.containsMatchIn(line)) {
                     "$path:${index + 1}: ${line.trim()}"
                 } else {
                     null
@@ -78,7 +79,7 @@ class DesignSystemGateTest {
             }.toList()
         }
         assertTrue(
-            "动画规格出现数字时长或自定义缓动，请引用 MotionDuration / MotionEasing：\n${violations.joinToString("\n")}",
+            "动画规格出现数字时长、自定义缓动或裸弹簧，请引用 MotionDuration / MotionEasing / MotionSpring：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

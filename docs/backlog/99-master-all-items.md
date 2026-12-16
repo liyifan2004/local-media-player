@@ -749,7 +749,7 @@
 - **VIS-F2** `PaletteContrastTest` 作为配色硬门禁（状态 ✅；优先级 —；PaletteContrastTest.kt）
 - **VIS-F3** Token 三层架构落地：primitive（墨/纸色阶）→ semantic（`AppColors`）→ component（按钮/卡片/角标）（状态 ⬜；优先级 P1；DSYS token-architecture.md；IMP colorize）
 - **VIS-F4** 新增组件级 Token（按钮高、卡片内边距、角标圆角、图标尺寸等）替代散落常量（状态 ⬜；优先级 P2；DSYS component-tokens.md；SPACE 现有语义间距可扩展）
-- **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ⬜；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
+- **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ✅；v0.5.55；MotionDuration/MotionEasing/MotionSpring；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
 - **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ✅；v0.5.43；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
 - **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ⬜；优先级 P2；ID §14 第 7 条）
 - **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ⬜；优先级 P2；DS §1 视觉语言；IMP craft-floor）
@@ -774,7 +774,7 @@
 - **VIS-F27** 图片素材规范：缩略图尺寸阶梯、格式、压缩、暗色适配（状态 ⬜；优先级 P2；DS §8；PRORULE vector-only 原则）
 - **VIS-F28** 商店/宣传素材目录与命名规范（图标、feature graphic、截图、展示图）（状态 ⬜；优先级 P2；B26–B28）
 - **VIS-F29** 每套主题建立标准巡检截图（首页/目录/设置/播放器 4 屏）（状态 ⬜；优先级 P1；feature-ledger 待办；IMP polish）
-- **VIS-F30** 全局动画时长/缓动枚举检查：避免新增页面复制粘贴曲线（状态 ⬜；优先级 P1；F5；AppNavHost 私有 EaseOut）
+- **VIS-F30** 全局动画时长/缓动枚举检查：避免新增页面复制粘贴曲线（状态 ✅；v0.5.55；DesignSystemGateTest；优先级 P1；F5；AppNavHost 私有 EaseOut）
 - **VIS-F31** 颜色单一职责审计：结构色 vs 交互色不混用（状态 🔧；优先级 P2；NUDGE 3 色彩；DS accent 规则）
 - **VIS-F32** 设计系统文档补齐 8 套主题的完整色值表（background/surface/accent 等全 Token）（状态 🔧；优先级 P2；DS §2 仅列 6 列）
 - **VIS-F33** 沉淀「禁用渐变/玻璃后的替代手法库」：发丝描边、色阶、负空间、单一强调色（状态 ⬜；优先级 P2；DS §1.3；QIAOMU 极简/瑞士国际主义风格）
