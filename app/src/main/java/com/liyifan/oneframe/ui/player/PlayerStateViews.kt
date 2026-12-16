@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局、Material3 Surface/Text、图标 Replay/SkipNext/Info；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity 与 ui.theme
+[INPUT]: 依赖 Compose foundation 点击/背景/布局、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime LaunchedEffect/remember、ui.focus.FocusRequester/focusRequester 与 ui.semantics.paneTitle；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 可组合函数
-[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出。
+[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出；播完/错误弹层声明 paneTitle 并在进入时把 TalkBack 焦点移到主按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,10 +26,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,10 +53,16 @@ fun EndedOverlay(
     onReplay: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val primaryButtonFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        primaryButtonFocus.requestFocus()
+    }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
+            .semantics { paneTitle = "播放完毕" }
             .background(Color.Black.copy(alpha = 0.7f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -92,14 +103,18 @@ fun EndedOverlay(
                         text = "播放下一个",
                         onClick = onNext,
                         leadingIcon = Icons.Rounded.SkipNext,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(primaryButtonFocus),
                     )
                     Spacer(Modifier.height(AppSpacing.controlGap))
                 } else {
                     AppPrimaryButton(
                         text = "返回媒体库",
                         onClick = onBack,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(primaryButtonFocus),
                     )
                     Spacer(Modifier.height(AppSpacing.controlGap))
                 }
@@ -118,10 +133,16 @@ fun EndedOverlay(
 fun ErrorOverlay(
     message: String,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val primaryButtonFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        primaryButtonFocus.requestFocus()
+    }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
+            .semantics { paneTitle = "播放遇到问题" }
             .background(Color.Black.copy(alpha = 0.84f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -158,7 +179,9 @@ fun ErrorOverlay(
                 AppPrimaryButton(
                     text = "返回媒体库",
                     onClick = onBack,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(primaryButtonFocus),
                 )
             }
         }

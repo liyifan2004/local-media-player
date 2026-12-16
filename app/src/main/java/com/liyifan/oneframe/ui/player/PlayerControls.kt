@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -481,7 +481,7 @@ fun PlayerBottomControls(
             )
             Spacer(Modifier.width(Spacing.s4))
             PlayerUtilityButton(
-                icon = Icons.Rounded.VolumeUp,
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
                 contentDescription = "播放音量",
                 active = volumeLevel > 1f,

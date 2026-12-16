@@ -48,4 +48,53 @@ class SleepTimerPolicyTest {
         assertEquals("1:00:00", SleepTimerPolicy.formatRemaining(60 * 60_000L))
         assertEquals("1:05:09", SleepTimerPolicy.formatRemaining(65 * 60_000L + 8_500L))
     }
+
+    @Test
+    fun fade_volume_factor_linear_from_one_to_zero() {
+        assertEquals(1f, SleepTimerPolicy.fadeVolumeFactor(0L), 0f)
+        assertEquals(0.5f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L), 0f)
+        assertEquals(0.25f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS * 3L / 4L), 0f)
+        assertEquals(0f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS), 0f)
+    }
+
+    @Test
+    fun fade_volume_factor_clamps_negative_and_overflow() {
+        assertEquals(1f, SleepTimerPolicy.fadeVolumeFactor(-500L), 0f)
+        assertEquals(0f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS + 1L), 0f)
+        assertEquals(0f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS * 10L), 0f)
+    }
+
+    @Test
+    fun fade_volume_factor_is_monotonic_and_bounded() {
+        var previous = 2f
+        for (step in 0..SleepTimerPolicy.FADE_STEPS) {
+            val elapsed = step * SleepTimerPolicy.FADE_STEP_INTERVAL_MS
+            val factor = SleepTimerPolicy.fadeVolumeFactor(elapsed)
+            assertTrue(factor in 0f..1f)
+            assertTrue(factor <= previous)
+            previous = factor
+        }
+    }
+
+    @Test
+    fun should_pause_after_fade_only_at_or_after_duration() {
+        assertFalse(SleepTimerPolicy.shouldPauseAfterFade(-1L))
+        assertFalse(SleepTimerPolicy.shouldPauseAfterFade(0L))
+        assertFalse(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS - 1L))
+        assertTrue(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS))
+        assertTrue(SleepTimerPolicy.shouldPauseAfterFade(SleepTimerPolicy.FADE_DURATION_MS + 500L))
+    }
+
+    @Test
+    fun fade_timing_constants_are_consistent() {
+        assertEquals(3_000L, SleepTimerPolicy.FADE_DURATION_MS)
+        assertTrue(SleepTimerPolicy.FADE_STEPS > 0)
+        assertEquals(0L, SleepTimerPolicy.FADE_DURATION_MS % SleepTimerPolicy.FADE_STEPS)
+        assertEquals(
+            SleepTimerPolicy.FADE_DURATION_MS / SleepTimerPolicy.FADE_STEPS,
+            SleepTimerPolicy.FADE_STEP_INTERVAL_MS,
+        )
+        assertEquals(1f, SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L) +
+            SleepTimerPolicy.fadeVolumeFactor(SleepTimerPolicy.FADE_DURATION_MS / 2L), 0.0001f)
+    }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.foundation.layout、material3.Text、MaterialTheme、semantics heading 与 semantics；依赖 ui.theme.appColors 与 AppSpacing
-[OUTPUT]: 导出 SectionHeader 区块标题组件（带标题语义的主标题 + 可选数量说明）
-[POS]: ui/components 的区块标题统一组件。首页、目录页、导入页共用，仅用字号与颜色区分层级，不使用装饰性色条。
+[OUTPUT]: 导出 SectionHeader 区块标题组件（带标题语义的主标题 + 可选数量说明 + 可选右侧 trailing 操作槽）
+[POS]: ui/components 的区块标题统一组件。首页、目录页、导入页共用，仅用字号与颜色区分层级，不使用装饰性色条；trailing 槽供区块标题右侧放置文本按钮等操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -51,6 +52,10 @@ fun SectionHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (trailing != null) {
+            if (meta == null) Spacer(Modifier.weight(1f))
+            trailing()
         }
     }
 }

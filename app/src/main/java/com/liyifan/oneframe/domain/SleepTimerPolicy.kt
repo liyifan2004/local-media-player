@@ -25,6 +25,20 @@ data class SleepTimerState(
 }
 
 object SleepTimerPolicy {
+    const val FADE_DURATION_MS: Long = 3_000L
+    const val FADE_STEPS: Int = 15
+    const val FADE_STEP_INTERVAL_MS: Long = FADE_DURATION_MS / FADE_STEPS
+
+    /** 渐弱进度因子：0ms 为 1f，随耗时线性降到 0f，超出与负值分别夹取到 0f 与 1f。 */
+    fun fadeVolumeFactor(elapsedInFadeMs: Long): Float {
+        if (elapsedInFadeMs <= 0L) return 1f
+        if (elapsedInFadeMs >= FADE_DURATION_MS) return 0f
+        return 1f - elapsedInFadeMs.toFloat() / FADE_DURATION_MS.toFloat()
+    }
+
+    fun shouldPauseAfterFade(elapsedInFadeMs: Long): Boolean =
+        elapsedInFadeMs >= FADE_DURATION_MS
+
     fun start(option: SleepTimerOption, nowElapsedRealtimeMs: Long): SleepTimerState {
         val durationMinutes = option.durationMinutes
         return SleepTimerState(

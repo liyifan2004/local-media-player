@@ -59,9 +59,10 @@
 - v0.4.3 已发布：嵌入音轨与字幕轨道选择、关于/隐私/开源许可页、设置 JSON 导出/导入备份。
 - v0.4.4 已发布：视频画中画、亮度无障碍弹层、媒体收藏与收藏筛选（Room v1→v2 迁移）。
 - v0.4.5 已发布：首页「我的收藏」轨道与清空最近播放、更新下载进度条与「忽略此版本」策略。
-- v0.4.6 已发布：播放队列弹层、循环模式（关闭/列表循环/单曲循环）与自动下一集；GitHub Actions CI、SECURITY/ROADMAP/CONTRIBUTING 与发布检查清单；releases/latest 重定向指向 v0.4.6。
+- v0.4.6 已发布：播放队列弹层、循环模式（关闭/列表循环/单曲循环）与自动下一集；GitHub Actions CI、SECURITY/ROADMAP/CONTRIBUTING 与发布检查清单。
+- v0.4.7 已发布：静态应用快捷方式（搜索/导入）、播放历史页、睡眠定时 3 秒渐弱、弹层无障碍焦点与进度语义节流；releases/latest 重定向指向 v0.4.7。
 
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=13 / versionName=0.4.6`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=14 / versionName=0.4.7`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

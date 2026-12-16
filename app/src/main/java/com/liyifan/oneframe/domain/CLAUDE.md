@@ -14,10 +14,11 @@ members:
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
   ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）
   HomeLibraryPolicy.kt: 首页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder）
+  HistoryPolicy.kt: 播放历史纯规则（HistoryKey / HistoryProgressKind；isHistoryEntry 过滤 lastPlayedAt 必须为正、isEmpty 空状态判断、orderIds 按 id 去重保留最大时间戳并按 lastPlayedAt 与 id 倒序、progressKind 分组进行中/已看完/已播放、progressFraction 进度比例夹取）
   PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
   PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化
   VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、关键档位磁吸 snapToKeyLevel、百分比与 PCM16/PCM Float 增益削波
-  SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化与播完当前停止
+  SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化、播完当前停止与到期前渐弱规则（FADE_DURATION_MS/FADE_STEPS/FADE_STEP_INTERVAL_MS、fadeVolumeFactor 线性 1→0 夹取、shouldPauseAfterFade）
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
   PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）与 kotlinx.coroutines delay/isActive
 [OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开时暂停）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开时暂停）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -300,9 +300,15 @@ fun SleepTimerCountdownEffect(
     player: Player,
     onRemainingText: (String?) -> Unit,
     onTimerFinished: () -> Unit,
+    baseVolumeLevel: Float = 1f,
+    applyVolumeLevel: (Float) -> Unit = {},
+    restoreVolumeLevel: () -> Unit = {},
 ) {
     val currentOnRemainingText by rememberUpdatedState(onRemainingText)
     val currentOnTimerFinished by rememberUpdatedState(onTimerFinished)
+    val currentBaseVolumeLevel by rememberUpdatedState(baseVolumeLevel)
+    val currentApplyVolumeLevel by rememberUpdatedState(applyVolumeLevel)
+    val currentRestoreVolumeLevel by rememberUpdatedState(restoreVolumeLevel)
     LaunchedEffect(sleepDeadlineMs) {
         val deadline = sleepDeadlineMs
         if (deadline == null) {
@@ -312,8 +318,26 @@ fun SleepTimerCountdownEffect(
         while (isActive) {
             val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
             if (remaining <= 0L) {
-                player.pause()
-                currentOnTimerFinished()
+                var fadeStarted = false
+                try {
+                    fadeStarted = true
+                    val fadeStartMs = SystemClock.elapsedRealtime()
+                    while (isActive) {
+                        val elapsedInFadeMs = SystemClock.elapsedRealtime() - fadeStartMs
+                        currentApplyVolumeLevel(
+                            currentBaseVolumeLevel * SleepTimerPolicy.fadeVolumeFactor(elapsedInFadeMs),
+                        )
+                        if (SleepTimerPolicy.shouldPauseAfterFade(elapsedInFadeMs)) break
+                        delay(SleepTimerPolicy.FADE_STEP_INTERVAL_MS)
+                    }
+                    if (isActive) {
+                        player.pause()
+                        currentRestoreVolumeLevel()
+                        currentOnTimerFinished()
+                    }
+                } finally {
+                    if (fadeStarted) currentRestoreVolumeLevel()
+                }
                 break
             }
             currentOnRemainingText(SleepTimerPolicy.formatRemaining(remaining))

@@ -34,7 +34,7 @@ import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -342,6 +342,9 @@ internal fun PlayerScreen(
     SleepTimerCountdownEffect(
         sleepDeadlineMs = sleepDeadlineMs,
         player = player,
+        baseVolumeLevel = volumeLevel,
+        applyVolumeLevel = { level -> engine.applyVolumeLevel(level) },
+        restoreVolumeLevel = { engine.applyVolumeLevel(volumeLevel) },
         onRemainingText = { sleepRemainingText = it },
         onTimerFinished = {
             clearSleepTimer()
@@ -740,7 +743,7 @@ internal fun PlayerScreen(
                         verticalStartVolumeLevel = volumeLevel
                         showHud(
                             PlayerHud(
-                                icon = Icons.Rounded.VolumeUp,
+                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                                 text = "音量 ${VolumeGainPolicy.percentLabel(volumeLevel)}",
                                 levelFraction = volumeLevel / VolumeGainPolicy.MAX_LEVEL,
                             ),
@@ -768,7 +771,7 @@ internal fun PlayerScreen(
                             applyVolumeLevel(newLevel)
                             showHud(
                                 PlayerHud(
-                                    icon = Icons.Rounded.VolumeUp,
+                                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
                                     text = "音量 ${VolumeGainPolicy.percentLabel(newLevel)}",
                                     levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
                                 ),
@@ -975,7 +978,7 @@ internal fun PlayerScreen(
                 applyVolumeLevel(level)
                 showHud(
                     PlayerHud(
-                        icon = Icons.Rounded.VolumeUp,
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
                         text = "音量 ${VolumeGainPolicy.percentLabel(level)}",
                         levelFraction = level / VolumeGainPolicy.MAX_LEVEL,
                     ),

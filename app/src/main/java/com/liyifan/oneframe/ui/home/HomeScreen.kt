@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。统一顶栏（搜索、设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（标题右侧清空按钮与确认弹窗）+ 我的收藏横向轨道（标题计数、目录与类型元信息）+ 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；区块顺序与空态由 HomeLibraryPolicy 决定，空态引导导入，移除前确认。
+[POS]: ui/home 的首页。统一顶栏（搜索、设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（标题右侧「查看全部」与清空文本按钮、清空确认弹窗）+ 我的收藏横向轨道（标题计数、目录与类型元信息）+ 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；区块顺序与空态由 HomeLibraryPolicy 决定，空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,6 +98,7 @@ fun HomeRoute(
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
 ) {
@@ -118,6 +120,7 @@ fun HomeRoute(
         onImportClick = onImportClick,
         onSettingsClick = onSettingsClick,
         onSearchClick = onSearchClick,
+        onHistoryClick = onHistoryClick,
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onDeleteFolderRequest = { pendingDelete = it },
@@ -207,6 +210,7 @@ private fun HomeScreen(
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
@@ -319,6 +323,7 @@ private fun HomeScreen(
                                         RecentRail(
                                             items = state.recentlyPlayed,
                                             onPlayItem = onPlayItem,
+                                            onHistoryClick = onHistoryClick,
                                             onClearRequest = onClearRecentRequest,
                                         )
                                     }
@@ -531,27 +536,42 @@ private fun ContinueHeroCard(
 private fun RecentRail(
     items: List<MediaItemEntity>,
     onPlayItem: (Long) -> Unit,
+    onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
 ) {
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeader(
-                title = "最近播放",
-                modifier = Modifier.weight(1f),
-            )
-            if (items.isNotEmpty()) {
-                TextButton(onClick = onClearRequest) {
-                    Text(
-                        text = "清空",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = appColors.textSecondary,
-                    )
+        SectionHeader(
+            title = "最近播放",
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    TextButton(
+                        onClick = onHistoryClick,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "查看全部",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = appColors.textSecondary,
+                        )
+                    }
+                    if (items.isNotEmpty()) {
+                        TextButton(
+                            onClick = onClearRequest,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = "清空",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.textSecondary,
+                            )
+                        }
+                    }
                 }
-            }
-        }
+            },
+        )
         Spacer(Modifier.height(Spacing.s4))
         LazyRow(
             modifier = Modifier

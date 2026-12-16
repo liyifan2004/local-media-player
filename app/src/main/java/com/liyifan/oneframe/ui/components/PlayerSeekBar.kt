@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback、semantics（progressBarRangeInfo/customActions/stateDescription）、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
 [OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位。
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,10 +52,34 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val SeekBarHeight = 48.dp
 private val ScrubBubbleWidth = 76.dp
+private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
+
+/** 无障碍语义进度的节流器：非拖动时仅在位置差异达到 1 秒或拖动状态变化时更新。 */
+private class SemanticProgressThrottle(
+    initialPositionMs: Long,
+    initialScrubbing: Boolean,
+) {
+    private var lastSemanticPositionMs: Long = initialPositionMs
+    private var lastScrubbing: Boolean = initialScrubbing
+
+    fun update(positionMs: Long, isScrubbing: Boolean): Long {
+        if (isScrubbing) {
+            lastSemanticPositionMs = positionMs
+            lastScrubbing = true
+            return lastSemanticPositionMs
+        }
+        if (lastScrubbing || abs(positionMs - lastSemanticPositionMs) >= SEMANTIC_PROGRESS_STEP_MS) {
+            lastSemanticPositionMs = positionMs
+        }
+        lastScrubbing = false
+        return lastSemanticPositionMs
+    }
+}
 
 @Composable
 fun PlayerSeekBar(
@@ -85,6 +109,13 @@ fun PlayerSeekBar(
     } else {
         0f
     }
+    val semanticThrottle = remember { SemanticProgressThrottle(positionMs, isScrubbing) }
+    val semanticPositionMs = semanticThrottle.update(positionMs, isScrubbing)
+    val semanticFraction = if (durationMs > 0L) {
+        (semanticPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val currentOnScrubStart by rememberUpdatedState(onScrubStart)
@@ -101,8 +132,8 @@ fun PlayerSeekBar(
             .onSizeChanged { barWidthPx = it.width }
             .semantics {
                 contentDescription = "播放进度"
-                stateDescription = "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(durationMs)}"
-                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                stateDescription = "${formatPlaybackTime(semanticPositionMs)} / ${formatPlaybackTime(durationMs)}"
+                progressBarRangeInfo = ProgressBarRangeInfo(semanticFraction, 0f..1f)
                 fun seekRelative(deltaMs: Long): Boolean {
                     if (durationMs <= 0L) return false
                     val target = (positionMs + deltaMs).coerceIn(0L, durationMs)

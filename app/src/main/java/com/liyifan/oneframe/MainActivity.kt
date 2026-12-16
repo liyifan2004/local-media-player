@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.core.view.WindowCompat、同包的 AppContainer、ui.navigation.AppNavHost、ui.player.PipModeState、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings.LocalAppSettingsRepository、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.core.view.WindowCompat、android.content.Intent、kotlinx.coroutines.flow.MutableStateFlow、同包的 AppContainer、ui.navigation（AppNavHost、AppShortcut）、ui.player.PipModeState、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings.LocalAppSettingsRepository、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、设置、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色；启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层。
+[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色；启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -30,14 +31,18 @@ import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import androidx.compose.ui.Modifier
 import com.liyifan.oneframe.ui.navigation.AppNavHost
+import com.liyifan.oneframe.ui.navigation.AppShortcut
 import com.liyifan.oneframe.ui.player.PipModeState
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.toPalette
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateLifecycleEffect
 import com.liyifan.oneframe.ui.update.UpdatePromptHost
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private val pendingShortcut = MutableStateFlow<AppShortcut?>(null)
+
     override fun onPictureInPictureModeChanged(
         isInPictureInPictureMode: Boolean,
         newConfig: Configuration,
@@ -46,8 +51,17 @@ class MainActivity : ComponentActivity() {
         PipModeState.setInPip(isInPictureInPictureMode)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AppShortcut.fromAction(intent.action)?.let { pendingShortcut.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            pendingShortcut.value = AppShortcut.fromAction(intent?.action)
+        }
         val container = (application as OneFrameApplication).container
         val initialSettings = container.settingsRepository.settings.value
         val initialSystemDark = (resources.configuration.uiMode and
@@ -72,6 +86,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+            val shortcut by pendingShortcut.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val effectiveThemeId = if (settings.followSystemTheme) {
                 settings.themeId.resolveThemeId(systemDark)
@@ -98,7 +113,11 @@ class MainActivity : ComponentActivity() {
                 ) {
                     UpdateLifecycleEffect(container.updateManager)
                     Box(modifier = Modifier.fillMaxSize()) {
-                        AppNavHost(dependencies = container)
+                        AppNavHost(
+                            dependencies = container,
+                            pendingShortcut = shortcut,
+                            onShortcutHandled = { pendingShortcut.value = null },
+                        )
                         UpdatePromptHost(container.updateManager)
                     }
                 }

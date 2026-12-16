@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about 六个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings、search 与 about 路由）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、搜索、设置、关于、导入文件夹、目录浏览、播放器七屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置与搜索入口、设置到关于页、搜索结果到播放器的跳转。
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history 七个界面；依赖 domain.ImportSummary
+[OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、设置、关于、导入文件夹、目录浏览、播放器八屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel，并传递首页历史入口、导入结果提示、设置与搜索入口、设置到关于页、搜索结果到播放器与历史点击播放的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +31,8 @@ import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.folder.FolderRoute
 import com.liyifan.oneframe.ui.folder.FolderViewModel
+import com.liyifan.oneframe.ui.history.HistoryRoute
+import com.liyifan.oneframe.ui.history.HistoryViewModel
 import com.liyifan.oneframe.ui.home.HomeRoute
 import com.liyifan.oneframe.ui.home.HomeViewModel
 import com.liyifan.oneframe.ui.importflow.ImportRoute
@@ -43,10 +46,28 @@ import com.liyifan.oneframe.ui.settings.SettingsRoute
 /** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
+/** 静态 App Shortcuts 使用的自定义 action 常量，与 shortcuts.xml 及 AndroidManifest.xml 保持一致。 */
+object ShortcutActions {
+    const val SEARCH = "com.liyifan.oneframe.action.SEARCH"
+    const val IMPORT = "com.liyifan.oneframe.action.IMPORT"
+}
+
+/** 静态快捷方式到应用内路由的映射。 */
+enum class AppShortcut(val action: String, val route: String) {
+    SEARCH(ShortcutActions.SEARCH, Routes.SEARCH),
+    IMPORT(ShortcutActions.IMPORT, Routes.IMPORT);
+
+    companion object {
+        fun fromAction(action: String?): AppShortcut? =
+            entries.firstOrNull { it.action == action }
+    }
+}
+
 object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val IMPORT = "import"
+    const val HISTORY = "history"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
     const val FOLDER = "folder/{folderId}?path={path}"
@@ -63,7 +84,11 @@ object Routes {
 }
 
 @Composable
-fun AppNavHost(dependencies: AppDependencies) {
+fun AppNavHost(
+    dependencies: AppDependencies,
+    pendingShortcut: AppShortcut? = null,
+    onShortcutHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val application = LocalContext.current.applicationContext as Application
 
@@ -96,6 +121,7 @@ fun AppNavHost(dependencies: AppDependencies) {
                 onImportClick = { navController.navigate(Routes.IMPORT) },
                 onSettingsClick = { navController.navigate(Routes.SETTINGS) },
                 onSearchClick = { navController.navigate(Routes.SEARCH) },
+                onHistoryClick = { navController.navigate(Routes.HISTORY) },
                 onFolderClick = { folderId ->
                     navController.navigate(Routes.folder(folderId, ""))
                 },
@@ -113,6 +139,25 @@ fun AppNavHost(dependencies: AppDependencies) {
                 onBack = { navController.popBackStack() },
                 onPlayItem = { mediaId ->
                     navController.navigate(Routes.player(mediaId))
+                },
+            )
+        }
+
+        composable(Routes.HISTORY) {
+            HistoryRoute(
+                viewModel = viewModel(
+                    factory = HistoryViewModel.factory(dependencies.repository),
+                ),
+                onBack = { navController.popBackStack() },
+                onPlayItem = { mediaId ->
+                    navController.navigate(Routes.player(mediaId))
+                },
+                onBrowseLibrary = {
+                    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+                        navController.navigate(Routes.HOME) {
+                            launchSingleTop = true
+                        }
+                    }
                 },
             )
         }
@@ -192,6 +237,15 @@ fun AppNavHost(dependencies: AppDependencies) {
                     navController.navigate(Routes.folder(folderId, path))
                 },
             )
+        }
+    }
+
+    LaunchedEffect(pendingShortcut) {
+        if (pendingShortcut != null) {
+            navController.navigate(pendingShortcut.route) {
+                launchSingleTop = true
+            }
+            onShortcutHandled()
         }
     }
 }
