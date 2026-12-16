@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitleBackground、SubtitleTextColor、SubtitleEdgeType、SubtitleStylePolicy
-[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、背景与边线参数、字幕文字颜色 ARGB 与前景映射、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
-[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、四种背景 ARGB 颜色与描边参数、四种字幕文字颜色 ARGB 前景映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE 及显示标签。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleEdgeType、SubtitleStylePolicy
+[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、字幕位置三档底部安全比例、背景与边线参数、字幕文字颜色 ARGB 与前景映射、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
+[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、三档字幕位置底部安全比例（0.02/0.08/0.18 且标准与 Media3 默认 0.08 一致）、四种背景 ARGB 颜色与描边参数、四种字幕文字颜色 ARGB 前景映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE 及显示标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -150,6 +150,61 @@ class SubtitleStylePolicyTest {
         listOf("pink", "YELLOW", "WHITE", "", null).forEach { raw ->
             assertEquals(SubtitleTextColor.WHITE, SubtitleStylePolicy.parseTextColor(raw))
         }
+    }
+
+    @Test
+    fun positions_expose_storage_keys_labels_and_safe_padding_fractions() {
+        assertEquals("low", SubtitlePosition.LOW.storageKey)
+        assertEquals("standard", SubtitlePosition.STANDARD.storageKey)
+        assertEquals("high", SubtitlePosition.HIGH.storageKey)
+        assertEquals("较低", SubtitlePosition.LOW.displayLabel)
+        assertEquals("标准", SubtitlePosition.STANDARD.displayLabel)
+        assertEquals("较高", SubtitlePosition.HIGH.displayLabel)
+        assertEquals(0.02f, SubtitlePosition.LOW.bottomPaddingFraction, 0.0001f)
+        assertEquals(0.08f, SubtitlePosition.STANDARD.bottomPaddingFraction, 0.0001f)
+        assertEquals(0.18f, SubtitlePosition.HIGH.bottomPaddingFraction, 0.0001f)
+        assertEquals(0.08f, SubtitleStylePolicy.bottomPaddingFraction(SubtitlePosition.STANDARD), 0.0001f)
+        assertEquals(
+            listOf(SubtitlePosition.LOW, SubtitlePosition.STANDARD, SubtitlePosition.HIGH),
+            SubtitleStylePolicy.POSITIONS,
+        )
+        SubtitlePosition.entries.forEach { position ->
+            assertTrue(position.bottomPaddingFraction in 0f..0.5f)
+        }
+        assertEquals(SubtitlePosition.STANDARD, SubtitleStylePolicy.DEFAULT_POSITION)
+        assertEquals("较低", SubtitleStylePolicy.displayLabel(SubtitlePosition.LOW))
+        assertEquals("标准", SubtitleStylePolicy.displayLabel(SubtitlePosition.STANDARD))
+        assertEquals("较高", SubtitleStylePolicy.displayLabel(SubtitlePosition.HIGH))
+    }
+
+    @Test
+    fun parse_position_parses_storage_keys_and_falls_back_to_standard() {
+        SubtitlePosition.entries.forEach { position ->
+            assertEquals(position, SubtitleStylePolicy.parsePosition(position.storageKey))
+        }
+        listOf("bottom", "top", "HIGH", "STANDARD", "", null).forEach { raw ->
+            assertEquals(SubtitlePosition.STANDARD, SubtitleStylePolicy.parsePosition(raw))
+        }
+    }
+
+    @Test
+    fun resolve_includes_position_with_standard_default() {
+        val defaultResolved = SubtitleStylePolicy.resolve(
+            SubtitleSize.STANDARD,
+            SubtitleBackground.SEMI,
+        )
+        assertEquals(SubtitlePosition.STANDARD, defaultResolved.position)
+
+        val resolved = SubtitleStylePolicy.resolve(
+            SubtitleSize.LARGE,
+            SubtitleBackground.NONE,
+            SubtitleTextColor.YELLOW,
+            SubtitlePosition.HIGH,
+        )
+        assertEquals(SubtitlePosition.HIGH, resolved.position)
+        assertEquals(0.18f, resolved.position.bottomPaddingFraction, 0.0001f)
+        assertEquals(1.25f, resolved.fractionalTextSize, 0.0001f)
+        assertEquals(0xFFFFEB3B.toInt(), resolved.captionStyle.foregroundColor)
     }
 
     @Test

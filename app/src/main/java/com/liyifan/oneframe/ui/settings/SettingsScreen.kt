@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitleTextColor
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向、播放手势三个开关、触觉反馈开关与播完自动下一集开关）/字幕（含字幕大小、背景与文字颜色 SubtitleColorSection）/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组，全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向、播放手势三个开关、触觉反馈开关与播完自动下一集开关）/字幕（含字幕大小、位置 SubtitlePositionSection、背景与文字颜色 SubtitleColorSection）/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组，全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.domain.SubtitleBackground
+import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -112,6 +113,7 @@ fun SettingsRoute(
         onAutoPipEnabledChange = repository::setAutoPipEnabled,
         onAutoPlayNextChange = repository::setAutoPlayNext,
         onSubtitleSizeSelect = repository::setSubtitleSize,
+        onSubtitlePositionSelect = repository::setSubtitlePosition,
         onSubtitleBackgroundSelect = repository::setSubtitleBackground,
         onSubtitleTextColorSelect = repository::setSubtitleTextColor,
         onOfflineModeChange = { enabled ->
@@ -162,6 +164,7 @@ private fun SettingsScreen(
     onAutoPipEnabledChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onSubtitleSizeSelect: (SubtitleSize) -> Unit,
+    onSubtitlePositionSelect: (SubtitlePosition) -> Unit,
     onSubtitleBackgroundSelect: (SubtitleBackground) -> Unit,
     onSubtitleTextColorSelect: (SubtitleTextColor) -> Unit,
     onOfflineModeChange: (Boolean) -> Unit,
@@ -386,6 +389,11 @@ private fun SettingsScreen(
                             )
                         }
                     }
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    SubtitlePositionSection(
+                        selectedPosition = settings.subtitlePosition,
+                        onPositionSelect = onSubtitlePositionSelect,
+                    )
                     Spacer(Modifier.height(AppSpacing.sectionGap))
                     SettingLabel(
                         title = stringResource(R.string.settings_subtitle_background_title),

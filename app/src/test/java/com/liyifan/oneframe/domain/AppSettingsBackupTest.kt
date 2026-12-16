@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,7 @@ class AppSettingsBackupTest {
             autoPipEnabled = true,
             autoPlayNext = false,
             subtitleSize = SubtitleSize.XLARGE,
+            subtitlePosition = SubtitlePosition.HIGH,
             subtitleBackground = SubtitleBackground.SOLID,
             subtitleTextColor = SubtitleTextColor.GREEN,
             fontScale = FontScaleOption.XLARGE.scale,
@@ -66,6 +67,7 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"autoPipEnabled\":true"))
         assertTrue(encoded.contains("\"autoPlayNext\":false"))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
+        assertTrue(encoded.contains("\"subtitlePosition\":\"high\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
         assertTrue(encoded.contains("\"subtitleTextColor\":\"green\""))
         assertTrue(encoded.contains("\"fontScale\":1.3"))
@@ -349,6 +351,40 @@ class AppSettingsBackupTest {
         assertTrue(
             decodeFailure("""{"version":2,"subtitleTextColor":["white"]}""")
                 .message.contains("subtitleTextColor"),
+        )
+    }
+
+    @Test
+    fun subtitle_position_round_trips_parses_fallback_and_rejects_wrong_types() {
+        SubtitlePosition.entries.forEach { position ->
+            val original = AppSettings(subtitlePosition = position)
+            val encoded = AppSettingsBackup.encode(original)
+            assertTrue(encoded.contains("\"subtitlePosition\":\"${position.storageKey}\""))
+            assertEquals(original, decodeSuccess(encoded))
+        }
+        assertEquals(
+            SubtitlePosition.HIGH,
+            decodeSuccess("""{"version":2,"subtitlePosition":"high"}""").subtitlePosition,
+        )
+        assertEquals(
+            SubtitlePosition.STANDARD,
+            decodeSuccess("""{"version":2,"subtitlePosition":"bottom"}""").subtitlePosition,
+        )
+        assertEquals(
+            SubtitlePosition.STANDARD,
+            decodeSuccess("""{"version":2,"subtitleSize":"small"}""").subtitlePosition,
+        )
+        assertEquals(
+            SubtitlePosition.STANDARD,
+            decodeSuccess("""{"version":1}""").subtitlePosition,
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitlePosition":1}""")
+                .message.contains("subtitlePosition"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitlePosition":["high"]}""")
+                .message.contains("subtitlePosition"),
         )
     }
 

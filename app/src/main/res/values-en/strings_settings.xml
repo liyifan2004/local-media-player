@@ -96,6 +96,11 @@
     <string name="settings_subtitle_size_standard">Standard</string>
     <string name="settings_subtitle_size_large">Large</string>
     <string name="settings_subtitle_size_xlarge">Extra Large</string>
+    <string name="settings_subtitle_position_title">Subtitle Position</string>
+    <string name="settings_subtitle_position_subtitle">Adjust how far subtitles sit from the bottom edge to avoid overlap with landscape bars, notches, and gesture areas</string>
+    <string name="settings_subtitle_position_low">Lower</string>
+    <string name="settings_subtitle_position_standard">Standard</string>
+    <string name="settings_subtitle_position_high">Higher</string>
     <string name="settings_subtitle_background_title">Subtitle Background</string>
     <string name="settings_subtitle_background_subtitle">No background / Black outline / Translucent black / Solid black</string>
     <string name="settings_subtitle_background_none">None</string>

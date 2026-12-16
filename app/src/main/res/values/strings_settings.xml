@@ -96,6 +96,11 @@
     <string name="settings_subtitle_size_standard">标准</string>
     <string name="settings_subtitle_size_large">大</string>
     <string name="settings_subtitle_size_xlarge">超大</string>
+    <string name="settings_subtitle_position_title">字幕位置</string>
+    <string name="settings_subtitle_position_subtitle">调整字幕距画面底部的距离，避免横屏、刘海与手势区遮挡</string>
+    <string name="settings_subtitle_position_low">较低</string>
+    <string name="settings_subtitle_position_standard">标准</string>
+    <string name="settings_subtitle_position_high">较高</string>
     <string name="settings_subtitle_background_title">字幕背景</string>
     <string name="settings_subtitle_background_subtitle">无背景 / 黑色描边 / 半透明黑底 / 实底黑底</string>
     <string name="settings_subtitle_background_none">无</string>

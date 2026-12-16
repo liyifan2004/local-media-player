@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、liveRegion）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、BackupSection 可复用控件，以及主题/字体/字号/背景/颜色/方向标签资源映射函数
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、liveRegion）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
+[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
 [POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；TagsEntryRow 与 AboutEntryRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -63,6 +63,7 @@ import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SubtitleBackground
+import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -622,6 +623,13 @@ internal fun subtitleSizeLabelRes(size: SubtitleSize): Int = when (size) {
     SubtitleSize.STANDARD -> R.string.settings_subtitle_size_standard
     SubtitleSize.LARGE -> R.string.settings_subtitle_size_large
     SubtitleSize.XLARGE -> R.string.settings_subtitle_size_xlarge
+}
+
+@StringRes
+internal fun subtitlePositionLabelRes(position: SubtitlePosition): Int = when (position) {
+    SubtitlePosition.LOW -> R.string.settings_subtitle_position_low
+    SubtitlePosition.STANDARD -> R.string.settings_subtitle_position_standard
+    SubtitlePosition.HIGH -> R.string.settings_subtitle_position_high
 }
 
 @StringRes
