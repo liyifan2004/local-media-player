@@ -624,8 +624,8 @@
 - **VIS-A17** 新增「表面层级区分度」测试：背景/表面/抬升/高级四层色阶最小 ΔL 断言（状态 ✅；v0.5.88；PaletteContrastTest ΔL ≥1.5；优先级 P2；NUDGE 3 色彩深度；ID §7 图底关系）
 - **VIS-A18** 新增非文本对比度测试：控件边框、图标、开关轨道 ≥ 3:1（状态 ✅；v0.5.51；controlBorder + PaletteContrastTest；优先级 P1；NUDGE 15；IMP colorize；PRORULE）
 - **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ⬜；优先级 P2；主题体系待办候选；IMP colorize）
-- **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ⬜；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
-- **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ⬜；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
+- **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ✅；v0.5.78；high_text_contrast_enabled；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
+- **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ✅；v0.5.77；PaletteContrastTest 模拟；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
 - **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ✅；v0.5.45；AppStatusMessage；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）
 - **VIS-A23** 评估 Material You 动态取色（Android 12+）与「禁用蓝色」规则的兼容方案（去蓝暖化或仅取中性色）（状态 ⬜；优先级 P3；IMP android.md；DS §1.1 全局规则 1）
 - **VIS-A24** 主题导出为 JSON/文本分享，支持从文件导入（状态 ⬜；优先级 P3；主题体系候选）
@@ -657,7 +657,7 @@
 - **VIS-B18** 播放三角光学居中与视觉重心校正写入 SVG 源（状态 🔧；优先级 P2；NUDGE 7 精度；ID §9 光学对齐）
 - **VIS-B19** 功能图标集统一为 Material Rounded（现有 27 个），建立枚举白名单与用法表（状态 🔧；优先级 P1；DS §1.3；grep Icons.Rounded 27 个）
 - **VIS-B20** 图标尺寸 Token（16/20/24/28/36dp）替代各处 `Modifier.size(...)` 魔法数（状态 ✅；v0.5.57；AppIconSize + 源码门禁；优先级 P1；PRORULE 图标一致尺寸；SPACE）
-- **VIS-B21** 图标可访问性审计：装饰图标 `contentDescription = null`，独立图标按钮带语义（状态 ⬜；优先级 P1；PRORULE 语义；QIAOMU 33/57 焦点环）
+- **VIS-B21** 图标可访问性审计：装饰图标 `contentDescription = null`，独立图标按钮带语义（状态 ✅；v0.5.61；AccessibilityGateTest；优先级 P1；PRORULE 语义；QIAOMU 33/57 焦点环）
 - **VIS-B22** 图标对比度校验：功能图标与按压缩放后仍 ≥ 3:1（状态 ✅；v0.5.50；PaletteContrastTest 功能图标色 × 全部表面层；优先级 P1；NUDGE 15；PRORULE icon contrast）
 - **VIS-B23** 图标 filled/outlined 层级纪律：同级不混用实心与线框（状态 ✅；v0.5.87；brand-guidelines 图标层级纪律；优先级 P2；PRORULE；NUDGE 13 视觉）
 - **VIS-B24** 播放器步进按钮（10 秒）图标与内嵌文字的光学对齐校准（状态 🔧；优先级 P2；PlayerControls.kt；NUDGE 7）
@@ -755,17 +755,17 @@
 - **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ✅；v0.5.81；design-system §9.4；优先级 P2；DS §1 视觉语言；IMP craft-floor）
 - **VIS-F9** 若引入阴影：规定「偏移+柔化模糊、单一光源」，禁零偏移彩色光晕（状态 ⬜；优先级 P3；NUDGE 13 光源；IMP craft-floor）
 - **VIS-F10** Spacing 阶梯审计：`s44/s52/s60/s104/s112/s176` 等非连续值是否保留并文档化（状态 🔧；优先级 P1；SPACE L14–38；NUDGE 8 秩序）
-- **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ⬜；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
+- **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ✅；v0.5.89；全文检索无残留；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
 - **VIS-F12** 硬编码颜色门禁：静态检查 `Color(0x` 仅允许出现在 `ui/theme`（状态 ✅；v0.5.43；DesignSystemGateTest；优先级 P1；DS §1.1 规则 6；当前 grep 为 0，需防回归）
 - **VIS-F13** 硬编码间距门禁：检查 UI 层 `.dp` 直接使用，推动引用 Spacing/AppSpacing（状态 ⬜；优先级 P2；SPACE 头部声明；DSYS validate）
 - **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ✅；v0.5.63；AccessibilityGateTest；优先级 P2；DS §1.3；PRORULE 图标一致）
-- **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ⬜；优先级 P3；DS §1.3；IMP craft-floor）
+- **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ✅；v0.5.89；DesignSystemGateTest 禁止 blur/RenderEffect/glass；优先级 P3；DS §1.3；IMP craft-floor）
 - **VIS-F16** PR 模板加入设计评审检查清单（对比度、48dp、描边、等宽数字、字号缩放）（状态 ✅；v0.5.73；.github/pull_request_template.md；优先级 P2；DS §9.1 验收清单）
 - **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 ✅；v0.5.72；theme-audit.sh --compare 覆盖 8 主题四屏 + 字号 6 张 RMSE 对比；优先级 P2；IMP craft-floor server surfaces；ID 待办）
 - **VIS-F18** 视觉设计资产归档：`.tmp/design-20261216` 提案/图标/导出迁入版本化目录（状态 ✅；v0.5.59；docs/design-assets/；优先级 P1；DS §8；当前位于被 gitignore 语义的 `.tmp/`）
 - **VIS-F19** DESIGN.md 治理定位：确认 `docs/design-system.md` 继续作为唯一源或收敛到根 `DESIGN.md`（状态 🔀；优先级 P3；PROP 04 段；IMP document.md）
 - **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ⬜；优先级 P2；x-article 1+7；PROP 04 段）
-- **VIS-F21** 定期清零 `design-system.md` YAML `omitted` 待补清单（现 5 项）（状态 ⬜；优先级 P1；DS L25–30）
+- **VIS-F21** 定期清零 `design-system.md` YAML `omitted` 待补清单（现 5 项）（状态 ✅；v0.5.89；omitted: []；优先级 P1；DS L25–30）
 - **VIS-F22** 编写 OKLCH→Hex 色阶生成与对比度报告脚本（只读校验，不手改）（状态 ⬜；优先级 P3；IMP colorize；A26）
 - **VIS-F23** 生成 8 主题 × 18 配对对比度矩阵可视化文档（状态 ⬜；优先级 P3；PaletteContrastTest；NUDGE 15）
 - **VIS-F24** `design-system.md` 版本号与变更日志规范（seed→draft→verified）（状态 ✅；v0.5.63；meta verified v2.1 + 变更记录；优先级 P2；DS meta stage: draft；x-article）

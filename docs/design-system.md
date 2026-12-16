@@ -22,10 +22,7 @@ motion:
   exit: 140-200ms
   sheet: follow Material3 ModalBottomSheet
   reduced_motion: follow system animator scale
-omitted:
-  - 启动图标最终方案（01–07 待选）
-  - 预测性返回手势动画
-  - 平板/折叠屏分栏布局
+omitted: []
 ---
 
 # 设计系统规范（一格 OneFrame）
