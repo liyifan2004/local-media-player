@@ -1,0 +1,422 @@
+/*
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType）
+[OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义）。仅负责展示与手势回调，不持有业务状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.DurationBadge
+import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+
+@Composable
+internal fun SubfolderGridTile(
+    subfolder: FolderDirectoryNode,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = appColors.surface,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(Spacing.s12)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(appColors.surfaceElevated),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = appColors.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Text(
+                text = subfolder.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = buildString {
+                    append("${subfolder.mediaCount} 个媒体")
+                    if (subfolder.subfolderCount > 0) {
+                        append(" · ${subfolder.subfolderCount} 个子文件夹")
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MediaGridTile(
+    item: MediaItemEntity,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val progress = if (item.durationMs > 0L) {
+        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val shape = MaterialTheme.shapes.small
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(2.dp, appColors.accent, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClickLabel = if (isSelectionMode) "选择" else "播放",
+                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { if (isSelectionMode) selected = isSelected },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(shape),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = shape,
+            )
+            if (isSelectionMode) {
+                SelectionMarker(
+                    isSelected = isSelected,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(Spacing.s4),
+                )
+            }
+            if (item.durationMs > 0L) {
+                DurationBadge(
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.s8),
+                )
+            }
+            if (item.positionMs > 0L && item.durationMs > 0L) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+            FavoriteToggleButton(
+                isFavorite = item.isFavorite,
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(Spacing.s4)
+                    .background(
+                        color = appColors.surface.copy(alpha = 0.85f),
+                        shape = CircleShape,
+                    ),
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+    }
+}
+
+@Composable
+internal fun SubfolderListRow(
+    subfolder: FolderDirectoryNode,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.s8, vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(appColors.surfaceElevated),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.FolderOpen,
+                contentDescription = null,
+                tint = appColors.accent,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = subfolder.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = buildString {
+                    append("${subfolder.mediaCount} 个媒体文件")
+                    if (subfolder.subfolderCount > 0) {
+                        append(" · ${subfolder.subfolderCount} 个子文件夹")
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = appColors.textTertiary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MediaListRow(
+    item: MediaItemEntity,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val progress = if (item.durationMs > 0L) {
+        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val shape = MaterialTheme.shapes.small
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.5.dp, appColors.accent, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClickLabel = if (isSelectionMode) "选择" else "播放",
+                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { if (isSelectionMode) selected = isSelected }
+            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (isSelectionMode) {
+            SelectionMarker(
+                isSelected = isSelected,
+                modifier = Modifier.padding(end = Spacing.s8),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .width(112.dp)
+                .height(63.dp)
+                .clip(MaterialTheme.shapes.small),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = MaterialTheme.shapes.small,
+                iconSize = 24.dp,
+            )
+            if (item.durationMs > 0L) {
+                DurationBadge(
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.s4),
+                )
+            }
+            if (item.positionMs > 0L && item.durationMs > 0L) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+        }
+        FavoriteToggleButton(
+            isFavorite = item.isFavorite,
+            onClick = onToggleFavorite,
+        )
+    }
+}
+
+@Composable
+private fun SelectionMarker(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(
+                if (isSelected) appColors.accent else appColors.surface.copy(alpha = 0.9f),
+            )
+            .border(
+                width = 1.5.dp,
+                color = if (isSelected) appColors.accent else appColors.textSecondary,
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = appColors.onAccent,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoriteToggleButton(
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { selected = isFavorite },
+    ) {
+        Icon(
+            imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            contentDescription = if (isFavorite) "取消收藏" else "收藏",
+            tint = if (isFavorite) appColors.accent else appColors.textTertiary,
+        )
+    }
+}
+
+@Composable
+private fun MediaMetaText(
+    item: MediaItemEntity,
+    progressTextColor: Color,
+) {
+    val hasProgress = item.positionMs > 0L && item.durationMs > 0L
+    Text(
+        text = if (hasProgress) {
+            "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
+        } else {
+            "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
+        },
+        style = MaterialTheme.typography.bodySmall.tabular(),
+        color = if (hasProgress) progressTextColor else appColors.textTertiary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
