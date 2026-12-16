@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 路由）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player 五个界面；依赖 domain.ImportSummary
+[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 与 search 路由）
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、搜索、设置、导入文件夹、目录浏览、播放器六屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置与搜索入口、搜索结果到播放器的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,8 @@ import com.liyifan.oneframe.ui.importflow.ImportRoute
 import com.liyifan.oneframe.ui.importflow.ImportViewModel
 import com.liyifan.oneframe.ui.player.PlayerRoute
 import com.liyifan.oneframe.ui.player.PlayerViewModel
+import com.liyifan.oneframe.ui.search.SearchRoute
+import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 
 /** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
@@ -42,6 +44,7 @@ private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 object Routes {
     const val HOME = "home"
+    const val SEARCH = "search"
     const val IMPORT = "import"
     const val SETTINGS = "settings"
     const val FOLDER = "folder/{folderId}?path={path}"
@@ -90,9 +93,22 @@ fun AppNavHost(dependencies: AppDependencies) {
                 },
                 onImportClick = { navController.navigate(Routes.IMPORT) },
                 onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                onSearchClick = { navController.navigate(Routes.SEARCH) },
                 onFolderClick = { folderId ->
                     navController.navigate(Routes.folder(folderId, ""))
                 },
+                onPlayItem = { mediaId ->
+                    navController.navigate(Routes.player(mediaId))
+                },
+            )
+        }
+
+        composable(Routes.SEARCH) {
+            SearchRoute(
+                viewModel = viewModel(
+                    factory = SearchViewModel.factory(dependencies.repository),
+                ),
+                onBack = { navController.popBackStack() },
                 onPlayItem = { mediaId ->
                     navController.navigate(Routes.player(mediaId))
                 },

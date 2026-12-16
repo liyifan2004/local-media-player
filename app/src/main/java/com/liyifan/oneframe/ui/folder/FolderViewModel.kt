@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder
-[OUTPUT]: 导出 FolderViewModel 与 FolderUiState
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹与直属媒体，维护当前相对路径与向上跳转。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy 与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel 与 FolderUiState（含排序字段/方向、观看状态与媒体类型筛选及当前目录媒体总数）
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,13 +16,20 @@ import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.MediaBrowsePolicy
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaSortKey
+import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.NaturalOrder
+import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
+import com.liyifan.oneframe.domain.SortDirection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 
 data class FolderUiState(
     val isLoading: Boolean = true,
@@ -32,6 +39,19 @@ data class FolderUiState(
     val subfolders: List<FolderDirectoryNode> = emptyList(),
     val items: List<MediaItemEntity> = emptyList(),
     val totalMediaCount: Int = 0,
+    val sortField: MediaSortField = MediaSortField.NAME,
+    val sortDirection: SortDirection = SortDirection.ASC,
+    val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
+    val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
+    /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
+    val mediaInDirectoryCount: Int = 0,
+)
+
+private data class BrowseOptions(
+    val sortField: MediaSortField = MediaSortField.NAME,
+    val sortDirection: SortDirection = SortDirection.ASC,
+    val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
+    val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
 )
 
 class FolderViewModel(
@@ -40,35 +60,66 @@ class FolderViewModel(
     initialPath: String,
 ) : ViewModel() {
     private val currentPath = MutableStateFlow(RelativeFolderTree.normalizePath(initialPath))
+    private val browseOptions = MutableStateFlow(BrowseOptions())
 
     val uiState: StateFlow<FolderUiState> = combine(
         repository.observeFolderById(folderId),
         repository.observeItemsByFolder(folderId),
         currentPath,
-    ) { folder, allItems, path ->
+        browseOptions,
+    ) { folder, allItems, path, options ->
         if (folder == null) {
             FolderUiState(
                 isLoading = false,
                 notFound = true,
                 currentPath = path,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+                playbackFilter = options.playbackFilter,
+                mediaTypeFilter = options.mediaTypeFilter,
             )
         } else {
             val normalizedPath = RelativeFolderTree.normalizePath(path)
+            val subfolders = RelativeFolderTree.childDirectories(
+                parentPaths = allItems.map { it.parentPath },
+                currentPath = normalizedPath,
+            ).let { directories ->
+                if (options.sortDirection == SortDirection.DESC) directories.reversed() else directories
+            }
+            val directoryItems = allItems.filter {
+                RelativeFolderTree.normalizePath(it.parentPath) == normalizedPath
+            }
+            val filteredItems = directoryItems
+                .filter { item ->
+                    MediaBrowsePolicy.matchesPlaybackFilter(
+                        positionMs = item.positionMs,
+                        durationMs = item.durationMs,
+                        filter = options.playbackFilter,
+                    ) && MediaBrowsePolicy.matchesMediaTypeFilter(
+                        mediaType = item.mediaType,
+                        filter = options.mediaTypeFilter,
+                    )
+                }
+                .sortedWith { first, second ->
+                    MediaBrowsePolicy.compareMedia(
+                        first = first.toSortKey(),
+                        second = second.toSortKey(),
+                        field = options.sortField,
+                        direction = options.sortDirection,
+                    )
+                }
             FolderUiState(
                 isLoading = false,
                 folder = folder,
                 currentPath = normalizedPath,
-                subfolders = RelativeFolderTree.childDirectories(
-                    parentPaths = allItems.map { it.parentPath },
-                    currentPath = normalizedPath,
-                ),
-                items = allItems
-                    .filter { RelativeFolderTree.normalizePath(it.parentPath) == normalizedPath }
-                    .sortedWith { first, second ->
-                        val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
-                        if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
-                    },
+                subfolders = subfolders,
+                items = filteredItems,
                 totalMediaCount = allItems.size,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+                playbackFilter = options.playbackFilter,
+                mediaTypeFilter = options.mediaTypeFilter,
+                mediaInDirectoryCount = directoryItems.size,
             )
         }
     }.stateIn(
@@ -88,6 +139,38 @@ class FolderViewModel(
         currentPath.value = RelativeFolderTree.parentDirectory(current)
         return true
     }
+
+    fun setSortField(field: MediaSortField) {
+        browseOptions.update { it.copy(sortField = field) }
+    }
+
+    fun setSortDirection(direction: SortDirection) {
+        browseOptions.update { it.copy(sortDirection = direction) }
+    }
+
+    fun setPlaybackFilter(filter: PlaybackFilter) {
+        browseOptions.update { it.copy(playbackFilter = filter) }
+    }
+
+    fun setMediaTypeFilter(filter: MediaTypeFilter) {
+        browseOptions.update { it.copy(mediaTypeFilter = filter) }
+    }
+
+    /** 仅清空筛选条件，保留排序设置。 */
+    fun clearFilters() {
+        browseOptions.update {
+            it.copy(playbackFilter = PlaybackFilter.ALL, mediaTypeFilter = MediaTypeFilter.ALL)
+        }
+    }
+
+    private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(
+        id = id,
+        fileName = fileName,
+        addedAt = addedAt,
+        durationMs = durationMs,
+        sizeBytes = sizeBytes,
+        positionMs = positionMs,
+    )
 
     companion object {
         fun factory(

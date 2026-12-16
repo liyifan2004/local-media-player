@@ -1,13 +1,16 @@
 /*
 [INPUT]: 依赖 android.app.Service、NotificationManager、NotificationCompat、PendingIntent、PowerManager、Media3 Player；依赖 androidx.core.content.ContextCompat；依赖同包 LocalPlaybackEngine 所需的 PlaybackEngine 与 OneFrameApplication
-[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知使用单色小图标 ic_notification_oneframe、播放/暂停/停止操作、PARTIAL_WAKE_LOCK 保证息屏播放；前台启动与 startForeground 失败均降级不崩溃）
-[POS]: playback 层的后台播放保障。PlayerScreen 在进入播放页时同步标题并启动它；服务持有唤醒锁并监听播放器状态刷新通知，离开播放页时由 UI 停止服务。
+[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知使用单色小图标 ic_notification_oneframe、播放/暂停/停止操作、ACTION_AUDIO_BECOMING_NOISY 拔耳机自动暂停、PARTIAL_WAKE_LOCK 保证息屏播放；前台启动与 startForeground 失败均降级不崩溃）
+[POS]: playback 层的后台播放保障。PlayerScreen 在进入播放页时同步标题并启动它；服务持有唤醒锁并监听播放器状态与音频输出设备变化，暂停/停止时保留当前进度供续播，离开播放页时由 UI 停止服务。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.playback
 
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -37,6 +40,13 @@ class PlaybackService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var currentTitle: String = ""
     private var isForegroundStarted: Boolean = false
+    private val noisyAudioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                handleBecomingNoisy()
+            }
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -54,6 +64,10 @@ class PlaybackService : Service() {
         super.onCreate()
         createNotificationChannel()
         engine.player.addListener(playerListener)
+        registerReceiver(
+            noisyAudioReceiver,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+        )
         updateWakeLock()
     }
 
@@ -70,9 +84,7 @@ class PlaybackService : Service() {
             }
 
             ACTION_STOP -> {
-                val player = engine.player
-                player.pause()
-                player.seekTo(0L)
+                engine.player.pause()
                 stopForegroundCompat()
                 stopSelf()
             }
@@ -81,6 +93,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(noisyAudioReceiver) }
         engine.player.removeListener(playerListener)
         wakeLock?.let { lock ->
             if (lock.isHeld) lock.release()
@@ -90,6 +103,15 @@ class PlaybackService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun handleBecomingNoisy() {
+        val player = engine.player
+        if (player.playWhenReady) {
+            player.pause()
+            updateNotification()
+            updateWakeLock()
+        }
+    }
 
     private fun updateWakeLock() {
         val shouldHold = engine.player.playWhenReady

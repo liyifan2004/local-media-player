@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。统一顶栏（设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；空态引导导入，移除前确认。
+[POS]: ui/home 的首页。统一顶栏（搜索、设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AlertDialog
@@ -93,6 +94,7 @@ fun HomeRoute(
     onImportResultMessageShown: () -> Unit,
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onSearchClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
 ) {
@@ -112,6 +114,7 @@ fun HomeRoute(
         snackbarHostState = snackbarHostState,
         onImportClick = onImportClick,
         onSettingsClick = onSettingsClick,
+        onSearchClick = onSearchClick,
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onDeleteFolderRequest = { pendingDelete = it },
@@ -162,6 +165,7 @@ private fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onSearchClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
@@ -173,6 +177,16 @@ private fun HomeScreen(
             AppTopBar(
                 title = "媒体库",
                 actions = {
+                    IconButton(
+                        onClick = onSearchClick,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "搜索媒体",
+                            tint = appColors.textSecondary,
+                        )
+                    }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,

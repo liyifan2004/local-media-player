@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType
-[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、按导入计划落库、兄弟条目查询、进度保存、删除文件夹）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库。
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy
+[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、删除文件夹）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,12 @@ class MediaRepository(
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 
     suspend fun getItemById(mediaId: Long): MediaItemEntity? = mediaItemDao.getById(mediaId)
+
+    /** 按标题或文件名不区分大小写搜索；空白查询直接返回空列表，不访问数据库。 */
+    suspend fun searchItems(query: String): List<MediaItemEntity> {
+        val pattern = MediaSearchPolicy.buildLikePattern(query) ?: return emptyList()
+        return mediaItemDao.searchByPattern(pattern)
+    }
 
     suspend fun getSiblings(item: MediaItemEntity): List<MediaItemEntity> =
         mediaItemDao.getSiblings(

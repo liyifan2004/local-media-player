@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3（DropdownMenu/HorizontalDivider）、图标、foundation（horizontalScroll）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、ChoiceChip、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、ScreenLayoutPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度；每个目录与视图的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
+[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；顶栏排序菜单选择排序字段与升降序（文件夹按名称同步方向），当前目录有媒体时显示横向滚动筛选芯片行（观看状态与媒体类型）；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度；筛选后无结果显示「没有符合条件的媒体」空态与清除筛选；每个目录、视图与浏览选项组合的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +34,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,12 +71,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.MediaTypeFilter
+import com.liyifan.oneframe.domain.PlaybackFilter
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -98,6 +111,11 @@ fun FolderRoute(
         uiState = uiState,
         gridMode = gridMode,
         onToggleViewMode = { gridMode = !gridMode },
+        onSortFieldChange = viewModel::setSortField,
+        onSortDirectionChange = viewModel::setSortDirection,
+        onPlaybackFilterChange = viewModel::setPlaybackFilter,
+        onMediaTypeFilterChange = viewModel::setMediaTypeFilter,
+        onClearFilters = viewModel::clearFilters,
         onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
         onOpenDirectory = viewModel::openDirectory,
         onItemClick = onItemClick,
@@ -110,6 +128,11 @@ private fun FolderScreen(
     uiState: FolderUiState,
     gridMode: Boolean,
     onToggleViewMode: () -> Unit,
+    onSortFieldChange: (MediaSortField) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
+    onPlaybackFilterChange: (PlaybackFilter) -> Unit,
+    onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
+    onClearFilters: () -> Unit,
     onNavigateUp: () -> Unit,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
@@ -122,7 +145,15 @@ private fun FolderScreen(
     val scrollMemory = rememberSaveable(
         saver = FolderScrollMemory.Saver,
     ) { FolderScrollMemory() }
-    val scrollKey = "${if (gridMode) "grid" else "list"}:${uiState.currentPath}"
+    val scrollKey = buildString {
+        append(if (gridMode) "grid" else "list")
+        append(':').append(uiState.currentPath)
+        append(':').append(uiState.sortField.name)
+        append(':').append(uiState.sortDirection.name)
+        append(':').append(uiState.playbackFilter.name)
+        append(':').append(uiState.mediaTypeFilter.name)
+    }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = appColors.background,
         topBar = {
@@ -133,6 +164,54 @@ private fun FolderScreen(
                     onBack = onNavigateUp,
                     backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
                     actions = {
+                        Box {
+                            IconButton(onClick = { sortMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sort,
+                                    contentDescription = "排序方式",
+                                    tint = appColors.textSecondary,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false },
+                                containerColor = appColors.surfaceElevated,
+                            ) {
+                                MediaSortField.entries.forEach { field ->
+                                    SortMenuOption(
+                                        text = sortFieldLabel(field),
+                                        selected = uiState.sortField == field,
+                                        onClick = {
+                                            sortMenuExpanded = false
+                                            onSortFieldChange(field)
+                                        },
+                                    )
+                                }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = Spacing.s4),
+                                    color = appColors.borderSubtle,
+                                )
+                                SortDirection.entries.forEach { direction ->
+                                    SortMenuOption(
+                                        text = sortDirectionLabel(direction),
+                                        selected = uiState.sortDirection == direction,
+                                        onClick = {
+                                            sortMenuExpanded = false
+                                            onSortDirectionChange(direction)
+                                        },
+                                    )
+                                }
+                                Text(
+                                    text = "文件夹按名称排序",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = appColors.textTertiary,
+                                    modifier = Modifier.padding(
+                                        horizontal = Spacing.s16,
+                                        vertical = Spacing.s8,
+                                    ),
+                                )
+                            }
+                        }
                         IconButton(onClick = onToggleViewMode) {
                             Icon(
                                 imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
@@ -151,6 +230,14 @@ private fun FolderScreen(
                             end = AppSpacing.screenHorizontal,
                             bottom = Spacing.s4,
                         ),
+                    )
+                }
+                if (folder != null && uiState.mediaInDirectoryCount > 0) {
+                    FilterChipsRow(
+                        playbackFilter = uiState.playbackFilter,
+                        mediaTypeFilter = uiState.mediaTypeFilter,
+                        onPlaybackFilterChange = onPlaybackFilterChange,
+                        onMediaTypeFilterChange = onMediaTypeFilterChange,
                     )
                 }
             }
@@ -186,7 +273,7 @@ private fun FolderScreen(
                 }
             }
 
-            uiState.subfolders.isEmpty() && uiState.items.isEmpty() -> {
+            uiState.subfolders.isEmpty() && uiState.items.isEmpty() && uiState.mediaInDirectoryCount == 0 -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -223,6 +310,7 @@ private fun FolderScreen(
                             uiState = uiState,
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
+                            onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
                             modifier = Modifier
@@ -234,6 +322,7 @@ private fun FolderScreen(
                             uiState = uiState,
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
+                            onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
                             modifier = Modifier
@@ -245,6 +334,134 @@ private fun FolderScreen(
             }
         }
     }
+}
+
+private fun sortFieldLabel(field: MediaSortField): String = when (field) {
+    MediaSortField.NAME -> "名称"
+    MediaSortField.ADDED_AT -> "添加时间"
+    MediaSortField.DURATION -> "时长"
+    MediaSortField.SIZE -> "文件大小"
+    MediaSortField.PROGRESS -> "观看进度"
+}
+
+private fun sortDirectionLabel(direction: SortDirection): String = when (direction) {
+    SortDirection.ASC -> "升序"
+    SortDirection.DESC -> "降序"
+}
+
+private fun playbackFilterLabel(filter: PlaybackFilter): String = when (filter) {
+    PlaybackFilter.ALL -> "全部"
+    PlaybackFilter.UNWATCHED -> "未观看"
+    PlaybackFilter.IN_PROGRESS -> "观看中"
+    PlaybackFilter.WATCHED -> "已看完"
+}
+
+private fun mediaTypeFilterLabel(filter: MediaTypeFilter): String = when (filter) {
+    MediaTypeFilter.ALL -> "全部"
+    MediaTypeFilter.VIDEO -> "视频"
+    MediaTypeFilter.AUDIO -> "音频"
+}
+
+@Composable
+private fun SortMenuOption(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) appColors.accent else appColors.textPrimary,
+            )
+        },
+        leadingIcon = {
+            Box(
+                modifier = Modifier.size(20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "已选中",
+                        tint = appColors.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun FilterChipsRow(
+    playbackFilter: PlaybackFilter,
+    mediaTypeFilter: MediaTypeFilter,
+    onPlaybackFilterChange: (PlaybackFilter) -> Unit,
+    onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(
+                start = AppSpacing.screenHorizontal,
+                end = AppSpacing.screenHorizontal,
+                bottom = Spacing.s8,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "观看",
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textTertiary,
+        )
+        PlaybackFilter.entries.forEach { filter ->
+            ChoiceChip(
+                text = playbackFilterLabel(filter),
+                selected = playbackFilter == filter,
+                onClick = { onPlaybackFilterChange(filter) },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .padding(horizontal = Spacing.s4)
+                .width(1.dp)
+                .height(20.dp)
+                .background(appColors.borderSubtle),
+        )
+        Text(
+            text = "类型",
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textTertiary,
+        )
+        MediaTypeFilter.entries.forEach { filter ->
+            ChoiceChip(
+                text = mediaTypeFilterLabel(filter),
+                selected = mediaTypeFilter == filter,
+                onClick = { onMediaTypeFilterChange(filter) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilterEmptyState(
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    EmptyState(
+        icon = Icons.Rounded.FilterList,
+        title = "没有符合条件的媒体",
+        description = "当前观看状态或媒体类型筛选下没有匹配项，清除筛选可查看全部媒体。",
+        modifier = modifier,
+        action = {
+            AppSecondaryButton(text = "清除筛选", onClick = onClearFilters)
+        },
+    )
 }
 
 private fun buildBreadcrumbs(rootLabel: String, currentPath: String): List<Breadcrumb> {
@@ -262,6 +479,7 @@ private fun FolderGridContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -336,6 +554,17 @@ private fun FolderGridContent(
                 )
             }
         }
+        if (uiState.items.isEmpty() && uiState.mediaInDirectoryCount > 0) {
+            item(
+                key = "filter-empty",
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                FilterEmptyState(
+                    onClearFilters = onClearFilters,
+                    modifier = Modifier.padding(top = AppSpacing.blockGap),
+                )
+            }
+        }
     }
 }
 
@@ -344,6 +573,7 @@ private fun FolderListContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -401,6 +631,14 @@ private fun FolderListContent(
             ) { index ->
                 val item = uiState.items[index]
                 MediaListRow(item = item, onClick = { onItemClick(item.id) })
+            }
+        }
+        if (uiState.items.isEmpty() && uiState.mediaInDirectoryCount > 0) {
+            item(key = "filter-empty") {
+                FilterEmptyState(
+                    onClearFilters = onClearFilters,
+                    modifier = Modifier.padding(top = AppSpacing.blockGap),
+                )
             }
         }
     }
