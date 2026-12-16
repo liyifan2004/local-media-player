@@ -24,6 +24,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackEngine(context: Context) {
@@ -56,6 +57,21 @@ class PlaybackEngine(context: Context) {
         .apply {
             setWakeMode(C.WAKE_MODE_LOCAL)
             setHandleAudioBecomingNoisy(true)
+            addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    refreshExternalSurfaces()
+                }
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    refreshExternalSurfaces()
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED) {
+                        refreshExternalSurfaces()
+                    }
+                }
+            })
         }
 
     /** 当前媒体项附加的外挂字幕配置；无外挂字幕时为 null。 */
@@ -68,6 +84,11 @@ class PlaybackEngine(context: Context) {
     private var equalizerPreset: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
     private var equalizerCustomBands: List<Short> =
         AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT)
+
+    /** 播放状态变化时刷新桌面小组件播放/暂停按钮（无挂件时 updateAll 直接返回）。 */
+    private fun refreshExternalSurfaces() {
+        runCatching { ContinueWatchingWidgetProvider.updateAll(appContext) }
+    }
 
     /** 应用 0–200% 应用内音量：≤100% 调节播放器音量，>100% 额外启用软件增益。 */
     fun applyVolumeLevel(level: Float) {
