@@ -254,6 +254,55 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun color_vision_deficiency_simulations_keep_semantic_colors_distinguishable() {
+        val matrices = mapOf(
+            "protan" to listOf(
+                doubleArrayOf(0.152286, 1.052583, -0.204868),
+                doubleArrayOf(0.114503, 0.786281, 0.099216),
+                doubleArrayOf(-0.003882, -0.048116, 1.051998),
+            ),
+            "deutan" to listOf(
+                doubleArrayOf(0.367322, 0.860646, -0.227968),
+                doubleArrayOf(0.280085, 0.672501, 0.047413),
+                doubleArrayOf(-0.011820, 0.042940, 0.968881),
+            ),
+            "tritan" to listOf(
+                doubleArrayOf(1.255528, -0.076749, -0.178779),
+                doubleArrayOf(-0.078411, 0.930809, 0.147602),
+                doubleArrayOf(0.004733, 0.691367, 0.303900),
+            ),
+        )
+        fun simulate(color: Color, matrix: List<DoubleArray>): DoubleArray {
+            val rgb = doubleArrayOf(color.red.toDouble(), color.green.toDouble(), color.blue.toDouble())
+            return DoubleArray(3) { row ->
+                (matrix[row][0] * rgb[0] + matrix[row][1] * rgb[1] + matrix[row][2] * rgb[2])
+                    .coerceIn(0.0, 1.0)
+            }
+        }
+        fun distance(a: DoubleArray, b: DoubleArray): Double =
+            kotlin.math.sqrt((0 until 3).sumOf { index -> (a[index] - b[index]) * (a[index] - b[index]) })
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val semantic = mapOf(
+                "accent" to palette.accent,
+                "warning" to palette.warning,
+                "error" to palette.error,
+            )
+            matrices.forEach { (kind, matrix) ->
+                val simulated = semantic.mapValues { (_, color) -> simulate(color, matrix) }
+                val pairs = listOf("accent" to "warning", "accent" to "error", "warning" to "error")
+                pairs.forEach { (first, second) ->
+                    val delta = distance(simulated.getValue(first), simulated.getValue(second))
+                    assertTrue(
+                        "${themeId.name} $kind $first/$second 色弱模拟距离 $delta < 0.04",
+                        delta >= 0.04,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,

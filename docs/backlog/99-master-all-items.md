@@ -781,7 +781,7 @@
 - **VIS-F34** 设计系统验收清单补项：动态字号、主题巡检、非文本对比、图标对比（状态 ✅；v0.5.65；design-system.md §9.1；优先级 P1；DS §9.1；ID §10）
 - **VIS-G1** 8 主题文本与语义色 4.5:1 自动断言（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ✅；v0.5.51；PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
-- **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ⬜；优先级 P2；IMP colorize；QIAOMU a11y）
+- **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ✅；v0.5.77；PaletteContrastTest + color-vision-audit.md；优先级 P2；IMP colorize；QIAOMU a11y）
 - **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ⬜；优先级 P2；ID §14 第 6 条）
 - **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ⬜；优先级 P2；ID §10；IMP motion）
 - **VIS-G6** TalkBack 语义审计：图标按钮名称、选中/展开状态、装饰图标隐藏（状态 ✅；v0.5.61；AccessibilityGateTest 源码门禁；优先级 P1；PRORULE；QIAOMU 空状态）

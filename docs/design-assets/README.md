@@ -4,6 +4,7 @@
 
 ## 内容清单
 
+- `color-vision-audit.md`：色觉缺陷模拟审计（protan/deutan/tritan 三色区分度测试结论）。
 - `brand-guidelines.md`：品牌专项规范（字标字重/字距/最小尺寸、品牌色映射、图标禁止项与安全区）。
 
 - `icons/*.svg`：7 套图标候选 SVG 母版（01 单格、02 叠格、03 悬格、04 胶片、05 取景框、06 折格、07 一口）。
