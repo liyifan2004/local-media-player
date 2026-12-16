@@ -141,6 +141,83 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun functional_icon_colors_meet_three_to_one_on_all_surfaces() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val surfaces = listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+                "surfaceHigh" to palette.surfaceHigh,
+            )
+            val icons = listOf(
+                "textPrimary" to palette.textPrimary,
+                "textSecondary" to palette.textSecondary,
+                "textTertiary" to palette.textTertiary,
+                "accent" to palette.accent,
+                "warning" to palette.warning,
+                "error" to palette.error,
+            )
+            icons.forEach { (iconName, icon) ->
+                surfaces.forEach { (surfaceName, surface) ->
+                    val ratio = contrast(icon, surface)
+                    assertTrue(
+                        "${themeId.name} $iconName/$surfaceName contrast $ratio < 3",
+                        ratio >= 3.0,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun palettes_avoid_blue_accent_hues() {
+        fun maxChannel(color: Color): Float = maxOf(color.red, color.green, color.blue)
+        fun minChannel(color: Color): Float = minOf(color.red, color.green, color.blue)
+        fun hueDegrees(color: Color): Float {
+            val max = maxChannel(color)
+            val min = minChannel(color)
+            val delta = max - min
+            if (delta == 0f) return 0f
+            val hue = when (max) {
+                color.red -> 60f * (((color.green - color.blue) / delta) % 6f)
+                color.green -> 60f * (((color.blue - color.red) / delta) + 2f)
+                else -> 60f * (((color.red - color.green) / delta) + 4f)
+            }
+            return if (hue < 0f) hue + 360f else hue
+        }
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val colors = listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+                "surfaceHigh" to palette.surfaceHigh,
+                "outline" to palette.outline,
+                "borderSubtle" to palette.borderSubtle,
+                "accent" to palette.accent,
+                "onAccent" to palette.onAccent,
+                "accentContainer" to palette.accentContainer,
+                "onAccentContainer" to palette.onAccentContainer,
+                "warning" to palette.warning,
+                "error" to palette.error,
+                "textPrimary" to palette.textPrimary,
+                "textSecondary" to palette.textSecondary,
+                "textTertiary" to palette.textTertiary,
+            )
+            colors.forEach { (name, color) ->
+                val chroma = maxChannel(color) - minChannel(color)
+                val hue = hueDegrees(color)
+                val blueVioletRange = hue in 185f..270f
+                assertTrue(
+                    "${themeId.name} $name 出现禁止的蓝紫色相 hue=$hue chroma=$chroma",
+                    !(chroma > 0.2f && blueVioletRange),
+                )
+            }
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,
