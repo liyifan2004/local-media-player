@@ -645,7 +645,9 @@ private fun FolderNodeRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(appColors.surfaceElevated),
+                    .background(
+                        if (checked) appColors.accent.copy(alpha = 0.16f) else appColors.surfaceElevated,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -725,11 +727,13 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(AppSpacing.inlineGap))
-        Text(
-            text = formatDuration(candidate.durationMs),
-            style = MaterialTheme.typography.labelSmall.tabular(),
-            color = appColors.textTertiary,
-        )
+        if (candidate.durationMs > 0L) {
+            Spacer(Modifier.width(AppSpacing.inlineGap))
+            Text(
+                text = formatDuration(candidate.durationMs),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
     }
 }

@@ -633,7 +633,7 @@ internal fun PlayerScreen(
                 isLandscape = isLandscape,
                 controlsShown = controlsShown,
                 centerControls = { centerControlsContent(appColors.surfaceElevated) },
-                bottomControls = { bottomControlsContent(Modifier.navigationBarsPadding()) },
+                bottomControls = { bottomControlsContent(Modifier) },
             )
         }
 
@@ -691,7 +691,7 @@ internal fun PlayerScreen(
                 enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.92f),
                 exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
             ) {
-                centerControlsContent(Color.Black.copy(alpha = 0.56f))
+                centerControlsContent(appColors.surfaceElevated)
             }
 
             AnimatedVisibility(

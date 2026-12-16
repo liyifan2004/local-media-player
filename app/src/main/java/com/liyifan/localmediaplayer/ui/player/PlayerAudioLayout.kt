@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.layout、material3.Text/MaterialTheme、ui.components.MediaThumbnail、data.MediaItemEntity 与 ui.theme 颜色/间距
 [OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏）
-[POS]: ui/player 的音频页布局。PlayerScreen 在非视频媒体时调用它；竖屏将封面与标题居中在弹性区域、控制组靠近底部、底栏贴底；横屏左侧展示封面与标题信息、右侧居中控制组，并按可用高度收缩封面。
+[POS]: ui/player 的音频页布局。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,13 +42,13 @@ fun AudioPlayerLayout(
     centerControls: @Composable () -> Unit,
     bottomControls: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        Spacer(Modifier.height(56.dp))
-        if (isLandscape) {
+    if (isLandscape) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            Spacer(Modifier.height(56.dp))
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -81,7 +82,20 @@ fun AudioPlayerLayout(
                     }
                 }
             }
-        } else {
+            if (controlsShown) {
+                Box(Modifier.navigationBarsPadding()) {
+                    bottomControls()
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            Spacer(Modifier.height(56.dp))
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -89,30 +103,23 @@ fun AudioPlayerLayout(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.s24),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AudioArtwork(
                         item = item,
                         artworkSizeDp = artworkSizeDp,
                         isLandscape = false,
+                        modifier = Modifier.padding(horizontal = Spacing.s24),
                     )
+                    if (controlsShown) {
+                        Spacer(Modifier.height(Spacing.s24))
+                        centerControls()
+                        Spacer(Modifier.height(Spacing.s12))
+                        bottomControls()
+                    }
                 }
             }
-        }
-        if (controlsShown) {
-            if (!isLandscape) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    centerControls()
-                }
-                Spacer(Modifier.height(Spacing.s16))
-            }
-            bottomControls()
         }
     }
 }

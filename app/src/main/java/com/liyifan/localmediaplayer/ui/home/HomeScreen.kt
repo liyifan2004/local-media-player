@@ -201,33 +201,38 @@ private fun HomeScreen(
             }
 
             is HomeUiState.Ready -> {
-                val configuration = LocalConfiguration.current
-                val homeColumns = ScreenLayoutPolicy.gridColumns(
-                    configuration.screenWidthDp.toFloat(),
-                    180f,
-                )
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(homeColumns),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentPadding = PaddingValues(
-                        start = AppSpacing.screenHorizontal,
-                        end = AppSpacing.screenHorizontal,
-                        top = AppSpacing.screenTop,
-                        bottom = AppSpacing.screenBottom,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                ) {
-                    val isEmpty = state.continueCard == null &&
-                        state.folders.isEmpty() &&
-                        state.recentlyPlayed.isEmpty()
-                    if (isEmpty) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyHome(onImportClick = onImportClick)
-                        }
-                    } else {
+                val isEmpty = state.continueCard == null &&
+                    state.folders.isEmpty() &&
+                    state.recentlyPlayed.isEmpty()
+                if (isEmpty) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyHome(onImportClick = onImportClick)
+                    }
+                } else {
+                    val configuration = LocalConfiguration.current
+                    val homeColumns = ScreenLayoutPolicy.gridColumns(
+                        configuration.screenWidthDp.toFloat(),
+                        180f,
+                    )
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(homeColumns),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                        contentPadding = PaddingValues(
+                            start = AppSpacing.screenHorizontal,
+                            end = AppSpacing.screenHorizontal,
+                            top = AppSpacing.screenTop,
+                            bottom = AppSpacing.screenBottom,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                    ) {
                         state.continueCard?.let { card ->
                             item(
                                 key = "continue-hero",
@@ -630,10 +635,10 @@ private fun FolderTile(
                 )
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = if (summary.folder.sourcePath.isEmpty()) {
-                        "内部存储根目录"
-                    } else {
-                        summary.folder.sourcePath
+                    text = when {
+                        summary.folder.sourcePath.isEmpty() -> "内部存储根目录"
+                        summary.folder.sourcePath == summary.folder.name -> "内部存储"
+                        else -> summary.folder.sourcePath
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
@@ -689,23 +694,16 @@ private fun FolderCoverMosaic(items: List<MediaItemEntity>) {
 
 @Composable
 private fun EmptyHome(onImportClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Spacing.s48),
-        contentAlignment = Alignment.Center,
-    ) {
-        EmptyState(
-            icon = Icons.Rounded.FolderOpen,
-            title = "还没有导入媒体",
-            description = "选择本机的视频或音频文件夹，保留原有层级，按你的方式浏览和播放。",
-            action = {
-                AppPrimaryButton(
-                    text = "导入文件夹",
-                    onClick = onImportClick,
-                    leadingIcon = Icons.Rounded.Add,
-                )
-            },
-        )
-    }
+    EmptyState(
+        icon = Icons.Rounded.FolderOpen,
+        title = "还没有导入媒体",
+        description = "选择本机的视频或音频文件夹，保留原有层级，按你的方式浏览和播放。",
+        action = {
+            AppPrimaryButton(
+                text = "导入文件夹",
+                onClick = onImportClick,
+                leadingIcon = Icons.Rounded.Add,
+            )
+        },
+    )
 }

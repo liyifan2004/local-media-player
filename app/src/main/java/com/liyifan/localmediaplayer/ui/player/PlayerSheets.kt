@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +39,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -195,28 +193,43 @@ fun SpeedSheetContent(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(
+            SheetTextAction(
+                text = "恢复 1x",
+                enabled = canReset,
                 onClick = {
                     preview(1f)
                     onCommit(1f)
                 },
-                enabled = canReset,
-            ) {
-                Text(
-                    text = "恢复 1x",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (canReset) appColors.accent else appColors.textTertiary,
-                )
-            }
+            )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onClose) {
-                Text(
-                    text = "完成",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.accent,
-                )
-            }
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
         }
+    }
+}
+
+@Composable
+private fun SheetTextAction(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = Spacing.s4),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) appColors.accent else appColors.textTertiary,
+        )
     }
 }
 
@@ -367,13 +380,12 @@ fun VolumeSheetContent(
                 color = appColors.textTertiary,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = "完成",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.accent,
-                )
-            }
+            Spacer(Modifier.width(Spacing.s8))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onDismiss,
+            )
         }
     }
 }
@@ -440,40 +452,26 @@ private fun TimerOptionRow(
     onClick: () -> Unit,
     isDismiss: Boolean = false,
 ) {
-    val shape = MaterialTheme.shapes.small
-    val baseModifier = Modifier
-        .fillMaxWidth()
-        .clip(shape)
-        .background(
-            if (selected) appColors.accentContainer else Color.Transparent,
-        )
     val interactionModifier = if (isDismiss) {
         Modifier.clickable(role = Role.Button, onClick = onClick)
     } else {
         Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
     }
     Row(
-        modifier = baseModifier
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
             .then(interactionModifier)
             .heightIn(min = 52.dp)
-            .padding(horizontal = Spacing.s12, vertical = Spacing.s12),
+            .padding(vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isDismiss) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = null,
-                tint = appColors.error,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-        }
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = when {
                 isDismiss -> appColors.error
-                selected -> appColors.onAccentContainer
+                selected -> appColors.accent
                 else -> appColors.textPrimary
             },
             modifier = Modifier.weight(1f),

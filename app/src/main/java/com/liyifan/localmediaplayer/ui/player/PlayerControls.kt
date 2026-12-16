@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边深色半透明底，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式（次级圆钮为 surfaceElevated 实色底），主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -185,9 +185,7 @@ private fun PlayerIconButton(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(
-                if (enabled) background else background.copy(alpha = background.alpha * 0.45f),
-            )
+            .background(background)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -248,7 +246,7 @@ fun PlayerCenterControls(
     onTogglePlayPause: () -> Unit,
     onForward: () -> Unit,
     onNext: () -> Unit,
-    controlBackground: Color = ControlBackground,
+    controlBackground: Color,
 ) {
     val stepSeconds = stepMs / 1000L
     Row(
@@ -332,8 +330,7 @@ fun PlayerBottomControls(
                         onClickLabel = "调整定时停止",
                         onClick = onTimerClick,
                     )
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = Spacing.s4),
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
