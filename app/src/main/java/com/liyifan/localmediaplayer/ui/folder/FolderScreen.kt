@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 FolderViewModel、FolderUiState；依赖 ui.formatDuration、data.MediaItemEntity、domain.FolderDirectoryNode、MediaType
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components.MediaThumbnail、ui.formatDuration、ui.theme 颜色、data.MediaItemEntity、domain.FolderDirectoryNode、MediaType
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。顶部面包屑显示相对导入文件夹的路径并可点击任意层级跳转；列表先显示子文件夹再显示当前目录媒体（含续播进度）。
+[POS]: ui/folder 的目录浏览页。面包屑显示相对导入文件夹的路径并可点击任意层级跳转；子文件夹卡片与带缩略图的媒体卡片支持网格/列表双视图切换，媒体卡片显示续播进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.folder
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,9 +37,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,7 +47,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -53,10 +57,15 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +74,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.localmediaplayer.data.MediaItemEntity
 import com.liyifan.localmediaplayer.domain.FolderDirectoryNode
 import com.liyifan.localmediaplayer.domain.MediaType
+import com.liyifan.localmediaplayer.ui.components.MediaThumbnail
 import com.liyifan.localmediaplayer.ui.formatDuration
+import com.liyifan.localmediaplayer.ui.theme.AppAccent
+import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
+import com.liyifan.localmediaplayer.ui.theme.AppAccentWarm
+import com.liyifan.localmediaplayer.ui.theme.AppBackground
+import com.liyifan.localmediaplayer.ui.theme.AppGlassBorder
+import com.liyifan.localmediaplayer.ui.theme.AppHeroGradient
+import com.liyifan.localmediaplayer.ui.theme.AppSurface
+import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
+import com.liyifan.localmediaplayer.ui.theme.AppTextPrimary
+import com.liyifan.localmediaplayer.ui.theme.AppTextSecondary
+import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 import kotlinx.coroutines.delay
 
 @Composable
@@ -75,6 +96,7 @@ fun FolderRoute(
     onItemClick: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var gridMode by rememberSaveable { mutableStateOf(true) }
 
     BackHandler {
         if (!viewModel.navigateUp()) onBack()
@@ -82,6 +104,8 @@ fun FolderRoute(
 
     FolderScreen(
         uiState = uiState,
+        gridMode = gridMode,
+        onToggleViewMode = { gridMode = !gridMode },
         onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
         onOpenDirectory = viewModel::openDirectory,
         onItemClick = onItemClick,
@@ -93,6 +117,8 @@ fun FolderRoute(
 @Composable
 private fun FolderScreen(
     uiState: FolderUiState,
+    gridMode: Boolean,
+    onToggleViewMode: () -> Unit,
     onNavigateUp: () -> Unit,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
@@ -100,7 +126,7 @@ private fun FolderScreen(
 ) {
     val folder = uiState.folder
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = AppBackground,
         topBar = {
             Column {
                 TopAppBar(
@@ -109,7 +135,7 @@ private fun FolderScreen(
                             Text(
                                 text = folder?.name ?: "目录",
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -117,7 +143,7 @@ private fun FolderScreen(
                                 Text(
                                     text = "共 ${uiState.totalMediaCount} 个媒体文件",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = AppTextTertiary,
                                 )
                             }
                         }
@@ -130,9 +156,26 @@ private fun FolderScreen(
                             )
                         }
                     },
+                    actions = {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, AppGlassBorder),
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) {
+                            IconButton(onClick = onToggleViewMode, modifier = Modifier.size(40.dp)) {
+                                Icon(
+                                    imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                                    contentDescription = if (gridMode) "切换为列表视图" else "切换为网格视图",
+                                    tint = AppAccent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        containerColor = AppBackground,
+                        titleContentColor = AppTextPrimary,
                     ),
                 )
                 if (folder != null) {
@@ -153,7 +196,7 @@ private fun FolderScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = AppAccent)
                 }
             }
 
@@ -169,10 +212,11 @@ private fun FolderScreen(
                         Text(
                             text = "这个文件夹已不在媒体库中",
                             style = MaterialTheme.typography.titleMedium,
+                            color = AppTextPrimary,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onBack) {
+                        Button(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
                             Text("返回媒体库")
                         }
                     }
@@ -180,88 +224,83 @@ private fun FolderScreen(
             }
 
             uiState.subfolders.isEmpty() && uiState.items.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .padding(horizontal = 32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.FolderOpen,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "这个文件夹里没有媒体文件",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "可以点击上方的路径回到父级或导入文件夹根目录。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        if (uiState.currentPath.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(20.dp))
-                            OutlinedButton(onClick = onNavigateUp) {
-                                Text("返回上一级")
-                            }
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                LazyColumn(
+                EmptyDirectory(
+                    currentPath = uiState.currentPath,
+                    onNavigateUp = onNavigateUp,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        bottom = 28.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (uiState.subfolders.isNotEmpty()) {
-                        item(key = "subfolders-header") {
-                            DirectorySectionHeader("文件夹", "${uiState.subfolders.size} 个")
-                        }
-                        items(
-                            items = uiState.subfolders,
-                            key = { "dir-${it.path}" },
-                        ) { subfolder ->
-                            SubfolderCard(
-                                subfolder = subfolder,
-                                onClick = { onOpenDirectory(subfolder.path) },
-                            )
-                        }
-                    }
-                    if (uiState.items.isNotEmpty()) {
-                        item(key = "items-header") {
-                            DirectorySectionHeader(
-                                title = if (uiState.subfolders.isNotEmpty()) "此处的媒体" else "视频与音频",
-                                subtitle = "${uiState.items.size} 个",
-                                modifier = Modifier.padding(top = if (uiState.subfolders.isNotEmpty()) 8.dp else 0.dp),
-                            )
-                        }
-                        items(
-                            items = uiState.items,
-                            key = { it.id },
-                        ) { item ->
-                            FolderMediaCard(
-                                item = item,
-                                onClick = { onItemClick(item.id) },
-                            )
-                        }
-                    }
+                )
+            }
+
+            else -> {
+                if (gridMode) {
+                    FolderGridContent(
+                        uiState = uiState,
+                        onOpenDirectory = onOpenDirectory,
+                        onItemClick = onItemClick,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                    )
+                } else {
+                    FolderListContent(
+                        uiState = uiState,
+                        onOpenDirectory = onOpenDirectory,
+                        onItemClick = onItemClick,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDirectory(
+    currentPath: String,
+    onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.padding(horizontal = 32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(AppHeroGradient)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(44.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Text(
+                text = "这个文件夹里没有媒体文件",
+                style = MaterialTheme.typography.titleMedium,
+                color = AppTextPrimary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "点击上方路径可以回到父级或导入文件夹根目录。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppTextSecondary,
+                textAlign = TextAlign.Center,
+            )
+            if (currentPath.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(20.dp))
+                OutlinedButton(onClick = onNavigateUp, shape = RoundedCornerShape(14.dp)) {
+                    Text("返回上一级")
                 }
             }
         }
@@ -291,39 +330,45 @@ private fun BreadcrumbBar(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = AppSurface,
         shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, AppGlassBorder),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = Icons.Rounded.FolderOpen,
+                contentDescription = null,
+                tint = AppAccent,
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .size(16.dp),
+            )
             crumbs.forEachIndexed { index, (path, label) ->
                 val isCurrent = index == crumbs.lastIndex
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isCurrent) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isCurrent) AppAccent else AppTextSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
+                        .background(if (isCurrent) AppAccent.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(enabled = !isCurrent) { onOpenDirectory(path) }
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
                 if (!isCurrent) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = AppTextTertiary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -333,7 +378,7 @@ private fun BreadcrumbBar(
 }
 
 @Composable
-private fun DirectorySectionHeader(
+private fun GridSectionHeader(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
@@ -341,26 +386,276 @@ private fun DirectorySectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.Bottom,
+            .padding(start = 2.dp, top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(16.dp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(AppAccentGradient)),
+        )
+        Spacer(modifier = Modifier.width(9.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            color = AppTextPrimary,
+            fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 1.dp),
+            color = AppTextTertiary,
         )
     }
 }
 
 @Composable
-private fun SubfolderCard(
+private fun FolderGridContent(
+    uiState: FolderUiState,
+    onOpenDirectory: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (uiState.subfolders.isNotEmpty()) {
+            item(
+                key = "subfolders-header",
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                GridSectionHeader("文件夹", "${uiState.subfolders.size} 个 · 点击进入")
+            }
+            items(
+                items = uiState.subfolders,
+                key = { "dir-${it.path}" },
+            ) { subfolder ->
+                SubfolderGridTile(
+                    subfolder = subfolder,
+                    onClick = { onOpenDirectory(subfolder.path) },
+                )
+            }
+        }
+        if (uiState.items.isNotEmpty()) {
+            item(
+                key = "items-header",
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                GridSectionHeader(
+                    title = if (uiState.subfolders.isNotEmpty()) "此处的媒体" else "视频与音频",
+                    subtitle = "${uiState.items.size} 个",
+                )
+            }
+            items(
+                items = uiState.items,
+                key = { it.id },
+            ) { item ->
+                MediaGridTile(
+                    item = item,
+                    onClick = { onItemClick(item.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderListContent(
+    uiState: FolderUiState,
+    onOpenDirectory: (String) -> Unit,
+    onItemClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (uiState.subfolders.isNotEmpty()) {
+            item(key = "subfolders-header") {
+                GridSectionHeader("文件夹", "${uiState.subfolders.size} 个 · 点击进入")
+            }
+            items(
+                count = uiState.subfolders.size,
+                key = { index -> "dir-${uiState.subfolders[index].path}" },
+            ) { index ->
+                SubfolderListRow(
+                    subfolder = uiState.subfolders[index],
+                    onClick = { onOpenDirectory(uiState.subfolders[index].path) },
+                )
+            }
+        }
+        if (uiState.items.isNotEmpty()) {
+            item(key = "items-header") {
+                GridSectionHeader(
+                    title = if (uiState.subfolders.isNotEmpty()) "此处的媒体" else "视频与音频",
+                    subtitle = "${uiState.items.size} 个",
+                )
+            }
+            items(
+                count = uiState.items.size,
+                key = { index -> uiState.items[index].id },
+            ) { index ->
+                val item = uiState.items[index]
+                MediaListRow(item = item, onClick = { onItemClick(item.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubfolderGridTile(
+    subfolder: FolderDirectoryNode,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF3A2A12)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FolderOpen,
+                    contentDescription = null,
+                    tint = AppAccentWarm,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = subfolder.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = AppTextPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = "${subfolder.mediaCount} 个媒体",
+                style = MaterialTheme.typography.bodySmall,
+                color = AppTextSecondary,
+                maxLines = 1,
+            )
+            if (subfolder.subfolderCount > 0) {
+                Text(
+                    text = "${subfolder.subfolderCount} 个子文件夹",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppTextTertiary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaGridTile(
+    item: MediaItemEntity,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 10f)
+                .clip(RoundedCornerShape(16.dp)),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = RoundedCornerShape(16.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.55f)),
+                        ),
+                    ),
+            )
+            if (item.durationMs > 0L) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(7.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 7.dp, bottom = 9.dp),
+                ) {
+                    Text(
+                        text = formatDuration(item.durationMs),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            if (item.positionMs > 0L && item.durationMs > 0L) {
+                val progress = (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.25f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(3.dp)
+                            .background(AppAccent),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(9.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = AppTextPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = if (item.positionMs > 0L) {
+                "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
+            } else {
+                "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = if (item.positionMs > 0L) AppAccent else AppTextTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SubfolderListRow(
     subfolder: FolderDirectoryNode,
     onClick: () -> Unit,
 ) {
@@ -368,28 +663,24 @@ private fun SubfolderCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(13.dp),
-                    ),
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xFF3A2A12)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(24.dp),
+                    tint = AppAccentWarm,
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -397,6 +688,7 @@ private fun SubfolderCard(
                 Text(
                     text = subfolder.name,
                     style = MaterialTheme.typography.titleSmall,
+                    color = AppTextPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -410,7 +702,7 @@ private fun SubfolderCard(
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AppTextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -418,14 +710,14 @@ private fun SubfolderCard(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "进入文件夹",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = AppTextTertiary,
             )
         }
     }
 }
 
 @Composable
-private fun FolderMediaCard(
+private fun MediaListRow(
     item: MediaItemEntity,
     onClick: () -> Unit,
 ) {
@@ -433,87 +725,94 @@ private fun FolderMediaCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = AppSurface),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(13.dp),
-                    ),
-                contentAlignment = Alignment.Center,
+                    .width(108.dp)
+                    .height(62.dp)
+                    .clip(RoundedCornerShape(12.dp)),
             ) {
-                Icon(
-                    imageVector = if (item.mediaType == MediaType.VIDEO) {
-                        Icons.Rounded.Movie
-                    } else {
-                        Icons.Rounded.MusicNote
-                    },
-                    contentDescription = if (item.mediaType == MediaType.VIDEO) "视频" else "音频",
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp),
+                MediaThumbnail(
+                    uri = item.uri,
+                    mediaType = item.mediaType,
+                    modifier = Modifier.matchParentSize(),
+                    shape = RoundedCornerShape(12.dp),
+                    iconSize = 22.dp,
                 )
+                if (item.durationMs > 0L) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.66f),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 5.dp, bottom = 7.dp),
+                    ) {
+                        Text(
+                            text = formatDuration(item.durationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+                if (item.positionMs > 0L && item.durationMs > 0L) {
+                    val progress = (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color.White.copy(alpha = 0.25f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress)
+                                .height(3.dp)
+                                .background(AppAccent),
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
+                    color = AppTextPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (item.positionMs > 0L) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    val progress = if (item.durationMs > 0L) {
-                        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+                    text = if (item.positionMs > 0L) {
+                        "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
                     } else {
-                        0f
-                    }
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(
-                        text = "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                        "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (item.positionMs > 0L) AppAccent else AppTextTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = CircleShape,
-                    ),
+                    .clip(CircleShape)
+                    .background(AppSurfaceHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = "播放",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = AppAccent,
                     modifier = Modifier.size(20.dp),
                 )
             }

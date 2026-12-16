@@ -9,6 +9,11 @@ package com.liyifan.localmediaplayer.ui.navigation
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +59,10 @@ fun AppNavHost(container: AppContainer) {
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
+        enterTransition = { fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 18 } },
+        exitTransition = { fadeOut(tween(180)) },
+        popEnterTransition = { fadeIn(tween(220)) },
+        popExitTransition = { fadeOut(tween(180)) + slideOutVertically(tween(240)) { it / 18 } },
     ) {
         composable(Routes.HOME) { backStackEntry ->
             val importResultMessage by backStackEntry.savedStateHandle

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、同包的 AppContainer、ui.navigation.AppNavHost、ui.theme.LocalMediaPlayerTheme
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、同包的 AppContainer、ui.navigation.AppNavHost、ui.components.LocalThumbnailStore、ui.theme.LocalMediaPlayerTheme
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：媒体库、导入、播放器。不持有业务状态，只装配导航与主题。
+[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、导入、目录浏览、播放器。不持有业务状态，只装配导航、缩略图仓库注入与主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import com.liyifan.localmediaplayer.ui.components.LocalThumbnailStore
 import com.liyifan.localmediaplayer.ui.navigation.AppNavHost
 import com.liyifan.localmediaplayer.ui.theme.LocalMediaPlayerTheme
 
@@ -25,8 +27,10 @@ class MainActivity : ComponentActivity() {
         )
         val container = (application as LocalMediaPlayerApplication).container
         setContent {
-            LocalMediaPlayerTheme {
-                AppNavHost(container = container)
+            CompositionLocalProvider(LocalThumbnailStore provides container.thumbnailStore) {
+                LocalMediaPlayerTheme {
+                    AppNavHost(container = container)
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary、ContinueCardState
-[POS]: ui/home 的状态持有者。合并观察导入文件夹与全部媒体条目，计算文件夹汇总与首页继续观看卡片，并处理移除文件夹。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder
+[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState
+[POS]: ui/home 的状态持有者。合并观察导入文件夹与全部媒体条目，计算文件夹汇总与封面、最近播放列表和首页继续观看卡片，并处理移除文件夹。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,7 @@ import com.liyifan.localmediaplayer.data.MediaRepository
 import com.liyifan.localmediaplayer.domain.ContinueCandidate
 import com.liyifan.localmediaplayer.domain.ContinueWatchingPolicy
 import com.liyifan.localmediaplayer.domain.MediaType
+import com.liyifan.localmediaplayer.domain.NaturalOrder
 import com.liyifan.localmediaplayer.domain.RelativeFolderTree
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,7 @@ data class FolderSummary(
     val audioCount: Int,
     val subfolderCount: Int,
     val totalSizeBytes: Long,
+    val coverItems: List<MediaItemEntity>,
 )
 
 data class ContinueCardState(
@@ -45,6 +47,7 @@ sealed interface HomeUiState {
     data class Ready(
         val folders: List<FolderSummary>,
         val continueCard: ContinueCardState?,
+        val recentlyPlayed: List<MediaItemEntity>,
         val totalMediaCount: Int,
     ) : HomeUiState
 }
@@ -74,12 +77,17 @@ class HomeViewModel(
         val itemsByFolder = items.groupBy { it.folderId }
         val summaries = folders.map { folder ->
             val folderItems = itemsByFolder[folder.id].orEmpty()
+            val videos = folderItems.filter { it.mediaType == MediaType.VIDEO }
+            val coverPool = videos.ifEmpty { folderItems }
             FolderSummary(
                 folder = folder,
-                videoCount = folderItems.count { it.mediaType == MediaType.VIDEO },
+                videoCount = videos.size,
                 audioCount = folderItems.count { it.mediaType == MediaType.AUDIO },
                 subfolderCount = RelativeFolderTree.allDirectoryPaths(folderItems.map { it.parentPath }).size,
                 totalSizeBytes = folderItems.sumOf { it.sizeBytes },
+                coverItems = coverPool
+                    .sortedWith { first, second -> NaturalOrder.compare(first.relativePath, second.relativePath) }
+                    .take(4),
             )
         }
         val itemsById = items.associateBy { it.id }
@@ -94,9 +102,17 @@ class HomeViewModel(
                     lastPlayedItem = itemsById[suggestion.lastPlayedItemId] ?: primary,
                 )
             }
+        val recentlyPlayed = items
+            .filter { it.lastPlayedAt != null }
+            .sortedWith(
+                compareByDescending<MediaItemEntity> { it.lastPlayedAt ?: 0L }
+                    .thenByDescending { it.id },
+            )
+            .take(10)
         return HomeUiState.Ready(
             folders = summaries,
             continueCard = continueCard,
+            recentlyPlayed = recentlyPlayed,
             totalMediaCount = items.size,
         )
     }
