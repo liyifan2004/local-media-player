@@ -613,7 +613,7 @@
 - **VIS-A6** **跟随系统明暗**：新增 `SYSTEM` 模式，按系统 uiMode 解析为浅/深主题（状态 ⬜；优先级 P1；DS omitted；feature-ledger 待办）
 - **VIS-A7** 为 8 套主题建立「明暗配对」映射（如锌白↔锌夜、宣纸↔墨夜），跟随系统时成对切换（状态 ⬜；优先级 P1；主题体系；A6 的前置）
 - **VIS-A8** 评估 8 套主题是否收敛为 4–6 套，降低选择过载（状态 🔀；优先级 P2；NUDGE 11 效率；feature-ledger“保留方案收敛”）
-- **VIS-A9** 设置页主题网格按「浅色 / 深色」分段或分组，避免 2×4 平铺扫读成本（状态 ⬜；优先级 P1；NUDGE 2 网格、5 比例；SettingsScreen.kt chunked(2)）
+- **VIS-A9** 设置页主题网格按「浅色 / 深色」分段或分组，避免 2×4 平铺扫读成本（状态 ✅；v0.5.45；优先级 P1；NUDGE 2 网格、5 比例；SettingsScreen.kt chunked(2)）
 - **VIS-A10** 主题卡迷你预览升级为「真实组件缩略」（Hero 卡+主按钮+文字），替代抽象色块（状态 🔧；优先级 P2；SettingsScreen.kt ThemeMiniPreview；NUDGE 13 视觉）
 - **VIS-A11** 主题卡选中态用「2dp accent 边框 + 勾选圆点 + 屏幕阅读器选中」三重编码（状态 🔧；优先级 P1；SettingsScreen.kt；DS §6.4；NUDGE 15 无障碍）
 - **VIS-A12** 主题切换增加短促颜色过渡（约 180ms），避免整屏瞬变闪烁（状态 ⬜；优先级 P2；NUDGE 10 动效；IMP motion）
@@ -626,7 +626,7 @@
 - **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ⬜；优先级 P2；主题体系待办候选；IMP colorize）
 - **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ⬜；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
 - **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ⬜；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
-- **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ⬜；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）
+- **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ✅；v0.5.45；AppStatusMessage；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）
 - **VIS-A23** 评估 Material You 动态取色（Android 12+）与「禁用蓝色」规则的兼容方案（去蓝暖化或仅取中性色）（状态 ⬜；优先级 P3；IMP android.md；DS §1.1 全局规则 1）
 - **VIS-A24** 主题导出为 JSON/文本分享，支持从文件导入（状态 ⬜；优先级 P3；主题体系候选）
 - **VIS-A25** 自定义主题编辑器：用户选底色/强调色，自动生成全套语义 Token 并校验对比度（状态 ⬜；优先级 P3；QIAOMU 12 颜色井；A2 门禁复用）

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -224,21 +225,37 @@ internal fun ThemeGrid(
     onThemeSelect: (AppThemeId) -> Unit,
 ) {
     val themes = AppThemeId.entries
-    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-        themes.chunked(2).forEach { rowThemes ->
-            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                rowThemes.forEach { theme ->
-                    ThemeCard(
-                        theme = theme,
-                        title = stringResource(themeTitleRes(theme)),
-                        description = stringResource(themeDescriptionRes(theme)),
-                        selected = theme == selectedTheme,
-                        onClick = { onThemeSelect(theme) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (rowThemes.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
+    val groups = listOf(
+        R.string.settings_theme_group_light to themes.filter { it.toPalette().isLight },
+        R.string.settings_theme_group_dark to themes.filterNot { it.toPalette().isLight },
+    ).filter { it.second.isNotEmpty() }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+        groups.forEach { (labelRes, groupThemes) ->
+            Text(
+                text = stringResource(labelRes),
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.textSecondary,
+                modifier = Modifier
+                    .padding(top = Spacing.s4)
+                    .semantics { heading() },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                groupThemes.chunked(2).forEach { rowThemes ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                        rowThemes.forEach { theme ->
+                            ThemeCard(
+                                theme = theme,
+                                title = stringResource(themeTitleRes(theme)),
+                                description = stringResource(themeDescriptionRes(theme)),
+                                selected = theme == selectedTheme,
+                                onClick = { onThemeSelect(theme) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (rowThemes.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }

@@ -41,6 +41,8 @@
     <string name="settings_theme_night_berry_title">夜莓酒红</string>
     <string name="settings_theme_night_berry_description">近黑紫底 · 莓果玫瑰强调</string>
     <string name="settings_theme_current_description">当前主题</string>
+    <string name="settings_theme_group_light">浅色主题</string>
+    <string name="settings_theme_group_dark">深色主题</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色</string>
 

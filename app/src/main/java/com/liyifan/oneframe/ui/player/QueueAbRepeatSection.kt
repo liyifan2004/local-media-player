@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,6 +31,8 @@ import com.liyifan.oneframe.domain.AbRepeatError
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -122,10 +125,10 @@ internal fun AbRepeatSection(
             )
         }
         if (pendingError != null) {
-            Text(
+            AppStatusMessage(
                 text = abRepeatErrorLabel(pendingError),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.error,
+                severity = AppMessageSeverity.ERROR,
+                modifier = Modifier.padding(top = Spacing.s4),
             )
         }
     }

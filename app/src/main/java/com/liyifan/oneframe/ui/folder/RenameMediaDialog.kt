@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaTitlePolicy
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -138,12 +141,10 @@ internal fun RenameMediaDialog(
                     ),
                 )
                 if (errorMessage != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
+                    AppStatusMessage(
                         text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
                     )
                 }
                 Spacer(Modifier.height(Spacing.s8))

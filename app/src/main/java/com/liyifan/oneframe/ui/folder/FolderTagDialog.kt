@@ -59,6 +59,8 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -171,21 +173,17 @@ internal fun FolderTagDialog(
                 )
             }
             if (createErrorText != null) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
+                AppStatusMessage(
                     text = createErrorText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    severity = AppMessageSeverity.ERROR,
+                    modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
             if (stateErrorText != null) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
+                AppStatusMessage(
                     text = stateErrorText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    severity = AppMessageSeverity.ERROR,
+                    modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
             Spacer(Modifier.height(AppSpacing.controlGap))

@@ -60,7 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -197,12 +199,10 @@ private fun TagsScreen(
                 else -> tagsErrorMessage(error)
             }
             if (createErrorText != null) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
+                AppStatusMessage(
                     text = createErrorText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    severity = AppMessageSeverity.ERROR,
+                    modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
             if (tags.isEmpty()) {
@@ -356,12 +356,10 @@ private fun EditTagDialog(
                     else -> tagsErrorMessage(currentError)
                 }
                 if (errorText != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
+                    AppStatusMessage(
                         text = errorText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
                     )
                 }
                 Spacer(Modifier.height(Spacing.s8))
@@ -513,12 +511,10 @@ private fun MergeTagDialog(
                     else -> tagsErrorMessage(currentError)
                 }
                 if (errorText != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
+                    AppStatusMessage(
                         text = errorText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
                     )
                 }
             }

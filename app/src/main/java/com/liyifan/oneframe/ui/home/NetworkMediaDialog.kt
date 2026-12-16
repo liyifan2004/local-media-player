@@ -60,6 +60,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.NetworkUrlError
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -189,12 +191,10 @@ internal fun NetworkMediaDialog(
                     ),
                 )
                 if (errorMessage != null) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
+                    AppStatusMessage(
                         text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
                     )
                 }
                 Spacer(Modifier.height(Spacing.s8))

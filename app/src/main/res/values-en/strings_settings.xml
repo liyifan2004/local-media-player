@@ -41,6 +41,8 @@
     <string name="settings_theme_night_berry_title">Night Berry</string>
     <string name="settings_theme_night_berry_description">Near-black purple base · Berry rose accent</string>
     <string name="settings_theme_current_description">Current theme</string>
+    <string name="settings_theme_group_light">Light themes</string>
+    <string name="settings_theme_group_dark">Dark themes</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
 
