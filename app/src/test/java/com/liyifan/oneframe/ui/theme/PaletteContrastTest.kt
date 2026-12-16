@@ -102,6 +102,27 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun switch_control_boundaries_meet_three_to_one() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val pairs = listOf(
+                Triple("unchecked border / surface", palette.textTertiary, palette.surface),
+                Triple("unchecked border / surfaceHigh", palette.textTertiary, palette.surfaceHigh),
+                Triple("checked track / surface", palette.accent, palette.surface),
+                Triple("checked track / surfaceHigh", palette.accent, palette.surfaceHigh),
+                Triple("checked thumb / accent", palette.onAccent, palette.accent),
+            )
+            pairs.forEach { (label, foreground, background) ->
+                val ratio = contrast(foreground, background)
+                assertTrue(
+                    "${themeId.name} switch $label contrast $ratio < 3",
+                    ratio >= 3.0,
+                )
+            }
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,

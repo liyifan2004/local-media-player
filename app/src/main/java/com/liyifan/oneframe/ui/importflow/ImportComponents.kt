@@ -61,7 +61,9 @@ import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -86,10 +88,9 @@ internal fun ImportBottomBar(
                 .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s12),
         ) {
             if (errorMessage != null) {
-                Text(
+                AppStatusMessage(
                     text = errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.error,
+                    severity = AppMessageSeverity.ERROR,
                 )
                 Spacer(Modifier.height(AppSpacing.inlineGap))
             }

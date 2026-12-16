@@ -3,6 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   AppFocusIndication.kt: 统一键盘/TV 焦点视觉（AppFocusIndication IndicationNodeFactory 监听 Focus/Press Interaction，绘制 accent 2dp 焦点环 + onAccent 内衬与按压覆盖层；rememberAppFocusIndication 读取主题色）
+  ControlColors.kt: 统一开关配色 appSwitchColors()（开启轨道/边框 accent + onAccent 滑块；关闭边框/滑块 textTertiary + surfaceHigh 轨道），设置页与播放器弹层共用
   Color.kt: 八套自建浅深主题 AppColors（isLight/background/surface/surfaceElevated/surfaceHigh/outline/borderSubtle/accent/onAccent/accentContainer/onAccentContainer/warning/error/textPrimary/textSecondary/textTertiary）：锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红；MediaOverlayTokens（媒体遮罩固定色 PlayIconInk）；LocalAppColors、appColors 与按 isLight 选择 light/darkColorScheme 的 toColorScheme
   Motion.kt: 全局动效 token（MotionDuration Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320 毫秒，MotionEasing.Emphasized 强减速曲线 0.23,1,0.32,1）；页面转场、浮层显隐、缩略图淡入与选中变色统一引用，DesignSystemGateTest 禁止界面散落数字 tween 与自定义曲线
   Spacing.kt: 4dp 基础间距阶梯 Spacing 与按格式塔关系定义的语义间距 AppSpacing（页面/区块/卡片/行内/弹层）

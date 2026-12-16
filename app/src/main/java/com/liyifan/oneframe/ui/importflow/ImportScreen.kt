@@ -59,7 +59,9 @@ import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
@@ -204,11 +206,9 @@ private fun PermissionContent(
                         )
                         if (permanentlyDenied) {
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-                            Text(
+                            AppStatusMessage(
                                 text = stringResource(R.string.import_permission_denied_message),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = appColors.error,
-                                textAlign = TextAlign.Center,
+                                severity = AppMessageSeverity.ERROR,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))

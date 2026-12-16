@@ -40,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -72,6 +71,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.toPalette
 
 @Composable
@@ -590,14 +590,7 @@ internal fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = appColors.onAccent,
-                checkedTrackColor = appColors.accent,
-                checkedBorderColor = appColors.accent,
-                uncheckedThumbColor = appColors.textTertiary,
-                uncheckedTrackColor = appColors.surfaceHigh,
-                uncheckedBorderColor = appColors.outline,
-            ),
+            colors = appSwitchColors(),
         )
     }
 }

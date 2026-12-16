@@ -29,7 +29,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -251,14 +251,7 @@ private fun EqualizerSection(
                 checked = enabled && supported,
                 onCheckedChange = onEnabledChange,
                 enabled = supported,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = appColors.onAccent,
-                    checkedTrackColor = appColors.accent,
-                    checkedBorderColor = appColors.accent,
-                    uncheckedThumbColor = appColors.textTertiary,
-                    uncheckedTrackColor = appColors.surfaceHigh,
-                    uncheckedBorderColor = appColors.outline,
-                ),
+                colors = appSwitchColors(),
                 interactionSource = switchInteractionSource,
                 modifier = Modifier
                     .appFocusRing(

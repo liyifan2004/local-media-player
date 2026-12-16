@@ -634,7 +634,7 @@
 - **VIS-A27** 主题「收藏/最近使用」机制（仅当主题数量继续增长时）（状态 ⬜；优先级 P3；NUDGE 11 效率）
 - **VIS-A28** 亮暗切换支持按时间/日落自动切换（本地，无网络依赖）（状态 ⬜；优先级 P3；主题体系候选）
 - **VIS-A29** 启动窗口底色跟随上次主题（当前 themes.xml 固定 `#FAFAFA`）（状态 ✅；v0.5.44；StartupThemePolicy + 八套启动样式；优先级 P1；res/values/colors.xml、themes.xml；DS §2.2）
-- **VIS-A30** `themes.xml` 补齐 `windowLightNavigationBar` 与主题明暗同步（状态 ⬜；优先级 P1；代码只有 windowLightStatusBar，DS §2.2 已声明导航栏；文档漂移）
+- **VIS-A30** `themes.xml` 补齐 `windowLightNavigationBar` 与主题明暗同步（状态 ✅；v0.5.47；values-v27 八套启动样式；优先级 P1；代码只有 windowLightStatusBar，DS §2.2 已声明导航栏；文档漂移）
 - **VIS-A31** 播放器内强制白色系统栏图标、退出恢复主题明暗的回归测试（状态 🔧；优先级 P2；PlayerScreenEffects.kt；DS §6.5）
 - **VIS-A32** 媒体遮罩上的 accent 元素（进度、定时激活）对比度检查与必要提亮（状态 ⬜；优先级 P1；PlayerControls.kt；DS §2.2）
 - **VIS-B1** 七个启动图标方向 SVG（01 单格–07 一·口）+ 四配色 + 16/24/32/48 尺寸对照页（状态 ✅；优先级 —；ICON；icons-showcase.html）
@@ -735,7 +735,7 @@
 - **VIS-E6** 按钮按压 ripple 在浅色 zinc 与深色主题的可见性调校（状态 ⬜；优先级 P2；ID §7 变化盲视 🧪；NUDGE 9）
 - **VIS-E7** 卡片按压/选中态统一：主题卡、导入文件夹卡、目录卡片（状态 🔧；优先级 P2；SettingsScreen/ImportScreen/FolderScreen）
 - **VIS-E8** ChoiceChip 44dp 最小高、选中 accent 实色与未选文字对比校验（状态 🔧；优先级 P2；ChoiceChip.kt；DS §4.3）
-- **VIS-E9** Switch 关闭轨道/开启轨道与 UI 边界 ≥3:1 非文本对比度（状态 ⬜；优先级 P1；NUDGE 15；PRORULE）
+- **VIS-E9** Switch 关闭轨道/开启轨道与 UI 边界 ≥3:1 非文本对比度（状态 ✅；v0.5.47；appSwitchColors + PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
 - **VIS-E10** Checkbox 描边与勾选态在 8 套主题下的可见性（状态 ⬜；优先级 P2；ImportScreen.kt；DS §2.1 outline）
 - **VIS-E11** 时长角标黑底 64% 白字在亮/复杂缩略图上的可读性抽测（状态 🔧；优先级 P2；MediaBadges.kt；DS §5）
 - **VIS-E12** 缩略图底部 4dp 续播进度条在浅色图上的可见性（轨道色）（状态 🔧；优先级 P2；MediaBadges.kt PlaybackProgressBar）

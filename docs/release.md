@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.47 已发布：新增 `ui/theme/ControlColors.kt` 的 appSwitchColors() 统一设置页与均衡器 Switch 配色（关闭边框 textTertiary、开启轨道 accent，关闭/开启边界 ≥3:1）并补单测；`values-v27/themes.xml` 为八套启动样式补齐 windowLightNavigationBar 明暗同步；导入页内联错误迁移到 AppStatusMessage；releases/latest 重定向指向 v0.5.47。
 - v0.5.46 已发布：关于页品牌卡新增 72dp accentContainer 圆底 + 44dp 主题着色 ic_launcher_monochrome 品牌标记；新增 mipmap-anydpi-v33 自适应图标声明 monochrome 单色层支持 Android 13+ 主题图标；核销 P0 图标条目 VIS-B5–B9 与品牌标记 VIS-B12；releases/latest 重定向指向 v0.5.46。
 - v0.5.45 已发布：设置页主题网格按浅色/深色两段分组（ThemeGrid 分组标题 heading 语义与中英资源）；新增 AppStatusMessage 内联状态组件，表单错误统一带 ErrorOutline 图标与 polite liveRegion，警告使用 WarningAmber 图标（导入部分授权提示已切换），颜色+形状双重编码；releases/latest 重定向指向 v0.5.45。
 - v0.5.44 已发布：冷启动窗口底色跟随上次主题（StartupThemePolicy 纯规则 3 测试，MainActivity 在 super.onCreate 前读取 app_settings 并 setTheme 八套启动样式含对应状态栏图标明暗；主题存储键迁入 SettingsCodec.KEY_THEME/KEY_FOLLOW_SYSTEM_THEME）；releases/latest 重定向指向 v0.5.44。
@@ -153,4 +154,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=102 / versionName=0.5.46`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=103 / versionName=0.5.47`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
