@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（buildAnnotatedString、LinkAnnotation、TextLinkStyles）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader 与 ui.theme
+[INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（buildAnnotatedString、LinkAnnotation、TextLinkStyles）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中可点击的 GitHub 仓库链接）
 [POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -63,6 +63,8 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.update.LocalUpdateManager
+import com.liyifan.oneframe.ui.update.UpdateSettingsCard
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
 
@@ -105,6 +107,7 @@ fun AboutRoute(onBack: () -> Unit) {
 
 @Composable
 private fun AboutScreen(onBack: () -> Unit) {
+    val updateManager = LocalUpdateManager.current
     Scaffold(
         containerColor = appColors.background,
         topBar = {
@@ -138,6 +141,11 @@ private fun AboutScreen(onBack: () -> Unit) {
         ) {
             item(key = "brand") {
                 BrandCard()
+            }
+            if (updateManager != null) {
+                item(key = "update-card") {
+                    UpdateSettingsCard(updateManager)
+                }
             }
             item(key = "privacy-header") {
                 SectionHeader(

@@ -718,7 +718,7 @@
 - **VIS-D24** 列表行 112×63 缩略图与文字块的垂直节奏、两行标题对齐（状态 🔧；优先级 P2；FolderScreen.kt L597；NUDGE 7）
 - **VIS-D25** 底部弹层布局规范：横屏限宽、标题/内容/底部按钮间距统一（状态 🔧；优先级 P1；PlayerSheets.kt；QIAOMU 46 底部面板）
 - **VIS-D26** 导入底部操作栏避开导航栏与手势区域，滚动内容不被遮挡（状态 🔧；优先级 P1；ImportScreen.kt；PRORULE safe-area）
-- **VIS-D27** 新增「关于」页视觉：品牌标记、版本、开源许可、检查更新入口（状态 ⬜；优先级 P2；页面体系候选；NUDGE 4）
+- **VIS-D27** 新增「关于」页视觉：品牌标记、版本、开源许可、检查更新入口（状态 ✅；v0.6.4；AboutScreen 品牌卡 + UpdateSettingsCard；优先级 P2；页面体系候选；NUDGE 4）
 - **VIS-D28** 设置页软件更新卡的状态视觉：检查中/已是最新/可更新/下载中/失败（状态 🔧；优先级 P1；UpdatePrompt.kt；NUDGE 9 可供性）
 - **VIS-D29** 设置分组标题与内容间距 12dp、组间 24dp 在横竖屏一致性复核（状态 🔧；优先级 P2；SettingsScreen.kt；DS §6.4）
 - **VIS-D30** 播放器控制层横竖屏按钮排布与 8dp 最小间距审计（状态 🔧；优先级 P2；PlayerControls.kt）

@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.6.4 已发布：AboutScreen 在 LocalUpdateManager 存在时展示 UpdateSettingsCard（当前版本/检查更新/下载进度），关于页现包含品牌标记、版本、软件更新、隐私说明、开源许可与 GitHub 链接；核销 VIS-D27；releases/latest 重定向指向 v0.6.4。
 - v0.6.3 已发布：新增 scripts/design-token-audit.py 只读解析 Color.kt 输出九套主题对比度矩阵与 OKLCH 色阶报告 docs/design-assets/contrast-matrix.md，低于 4.5:1 返回非零；核销 VIS-F22/F23；releases/latest 重定向指向 v0.6.3。
 - v0.6.2 已发布：OneFrameTheme 新增 animatedColors 对九套主题 15 个语义颜色做 180ms 过渡动画，主题切换不再整屏瞬变；design-system 补充卡片密度两档内边距说明，核销 VIS-A12/D11；releases/latest 重定向指向 v0.6.2。
 - v0.6.1 已发布：design-system.md 新增 §9.6 评估记录（Material You 动态取色不启用理由、840dp 可读行宽、APCA 补充定位、品牌展示背景取舍），核销 VIS-A23/C23/G13/B27；releases/latest 重定向指向 v0.6.1。
@@ -210,4 +211,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=160 / versionName=0.6.3`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=161 / versionName=0.6.4`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
