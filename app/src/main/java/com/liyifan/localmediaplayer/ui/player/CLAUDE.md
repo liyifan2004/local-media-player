@@ -3,5 +3,11 @@ level: L2
 parent: ../CLAUDE.md
 members:
   PlayerViewModel.kt: 按 mediaId 加载条目与同目录同类型兄弟队列（自然排序），管理上一个/下一个/重播切换、各自续播起点与会话内最新位置，上报并后台保存进度
-  PlayerScreen.kt: 播放页；复用 PlaybackEngine 的 ExoPlayer 与前台服务，沉浸式系统栏、中性黑色遮罩玻璃控制层、自定义进度条、自由倍速弹层（预设/滑杆/±0.05x/恢复1x/作用域标签）、应用内音量 0–200% 手势与弹层、亮度手势、横向进度预览、双击步长、长按 2x 倍速、定时停止弹层与倒计时、亮度/音量/定时 HUD、横竖屏自适应（横屏音频左置封面）、播完与错误弹层；每秒/ON_STOP/切换/离开时落盘进度
+  PlayerRoute.kt: 播放页路由入口，按 PlayerUiState 分发加载态、媒体加载失败 PlayerErrorContent 与 PlayerScreen
+  PlayerScreen.kt: 播放页编排（≤800 行）；持有播放与界面状态、构建手势、对齐弹层开关与自动隐藏，装配视频控制层、音频布局、弹层宿主与终态视图
+  PlayerScreenEffects.kt: 播放副作用集合（通知权限、亮屏与亮度恢复、系统栏显隐、控制层自动隐藏、HUD 定时隐藏、进度轮询与落盘、定时停止倒计时、播放监听与 ON_STOP/离开清理）及 PlayerResizeModes/applyWindowBrightness
+  PlayerAudioLayout.kt: 音频页竖屏居中封面/标题（控件靠近底部）与横屏左封面信息/右控制组自适应布局、AudioArtwork 封面占位
+  PlayerControls.kt: 顶栏遮罩与图标（无底色）、居中控制组（72dp 白色主键、52dp 步长键带 N 秒标签、48dp 上一个/下一个）、底部控制栏（48dp 进度条、定时状态行、等宽时间、48dp 音量/倍速工具键）、HUD 与长按倍速提示条、PlayerHud、displayDirectory 路径辅助
+  PlayerSheets.kt: 倍速弹层（范围标签、±0.05x、滑杆、预设 ChoiceChip、恢复 1x/完成）、音量弹层（软件增益标签、大号百分比与增益倍数、滑杆与预设）、定时停止弹层（可选中行与关闭定时）与统一装配三个 ModalBottomSheet 的 PlayerSheetsHost
+  PlayerStateViews.kt: 播完弹层 EndedOverlay（纵向全宽主/次按钮）、播放错误遮罩 ErrorOverlay、媒体加载失败 PlayerErrorContent（EmptyState）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -3,5 +3,5 @@ level: L2
 parent: ../CLAUDE.md
 members:
   SettingsLocal.kt: LocalAppSettingsRepository CompositionLocal，由 MainActivity 注入
-  SettingsScreen.kt: 设置页；四套 Tailwind 主题预览卡切换、倍速生效范围、双击步长（5/10/15/30 秒）、长按倍速说明、视频保持亮屏与息屏/后台继续播放开关
+  SettingsScreen.kt: 设置页；AppTopBar、外观/播放与手势/屏幕与后台三组 SectionHeader、2×2 迷你预览主题卡（selectable RadioButton）、ChoiceChip 分段选项（倍速范围、双击步长）、长按倍速信息行、整行 toggleable 的亮屏/后台播放开关卡片；无开发者文案页脚
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

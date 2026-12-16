@@ -1,0 +1,116 @@
+/*
+[INPUT]: 依赖 Compose Material3 Surface、CircularProgressIndicator、Icon、Text、MaterialTheme，foundation.BorderStroke 与布局；依赖 ui.theme.appColors
+[OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态与前置图标）与 AppSecondaryButton（描边次按钮）
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一 48dp 高度、12dp 圆角与禁用态配色。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.localmediaplayer.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.liyifan.localmediaplayer.ui.theme.Spacing
+import com.liyifan.localmediaplayer.ui.theme.appColors
+
+@Composable
+fun AppPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+    leadingIcon: ImageVector? = null,
+    height: Dp = 48.dp,
+) {
+    val active = enabled && !loading
+    Surface(
+        onClick = onClick,
+        enabled = active,
+        shape = MaterialTheme.shapes.small,
+        color = if (enabled) appColors.accent else appColors.surfaceElevated,
+        contentColor = if (enabled) appColors.onAccent else appColors.textTertiary,
+        modifier = modifier.height(height),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s20),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = appColors.onAccent,
+                    strokeWidth = 2.dp,
+                )
+                Spacer(Modifier.width(Spacing.s8))
+            } else if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+fun AppSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+    height: Dp = 48.dp,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        color = appColors.surfaceElevated,
+        contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary,
+        border = BorderStroke(1.dp, appColors.outline),
+        modifier = modifier.height(height),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s20),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}

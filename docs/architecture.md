@@ -23,7 +23,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
-- **ui**：ViewModel + Screen + 可复用组件；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值。
+- **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
 - **依赖注入**：`AppContainer` 创建 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
 
 ## 数据与持久化
@@ -73,12 +73,12 @@ domain（纯 Kotlin，无 Android 依赖）
 
 1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列（自然排序），切换前记录进度；`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
 2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、10 个预设、长按 2x 生效/恢复与格式化；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；弹层内可滑杆预览（`onPreview`）并在松手/选档时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按由 `PlayerGestureLayer` 计时触发 `onLongPressStart/End`，临时 `setPlaybackSpeed(2f)` 且不写入记忆。
-3. **双击与按钮**：`PlayerControlMath.resolveDoubleTapAction` 判定左/中/右区域；步长来自设置，中心快进/快退按钮共用该步长并显示通用快退/快进图标与动态描述。
-4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–200% 变化；HUD 进度条按 0–200% 归一；音量胶囊打开滑杆与 0/50/100/150/200% 预设。
-5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新倒计时，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
+3. **双击与按钮**：`PlayerControlMath.resolveDoubleTapAction` 判定左/中/右区域；步长来自设置，中心快进/快退按钮共用该步长，并在按钮内显示「N 秒」标签与动态描述。
+4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–200% 变化；HUD 进度条按 0–200% 归一；底部音量按钮打开滑杆与 0/50/100/150/200% 预设，弹层关闭时持久化当前音量。
+5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新状态行「定时停止 · 剩余时间」，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
 6. **手势识别**：`PlayerGestureLayer` 使用 `awaitEachGesture` + `coroutineScope` 中的长按计时协程：按下启动计时，移动超过 `touchSlop` 取消长按并锁定横/纵方向；抬起时根据状态分派拖动结束、长按结束或单击/双击。
-7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；`MainActivity` 的 `configChanges` 保证旋转不重建 Activity，状态保留。
-8. **系统栏与亮度**：视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
+7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 的 `configChanges` 保证旋转不重建 Activity，状态保留。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
+8. **系统栏与亮度**：视频控制层可见时叠加 30% 黑色遮罩提升控件可读性；视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
 
 ## 关键决策
 

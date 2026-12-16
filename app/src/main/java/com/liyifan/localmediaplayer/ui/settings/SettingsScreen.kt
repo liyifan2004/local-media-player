@@ -1,17 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、SpeedScopePolicy、toPalette；依赖 ui.theme.appColors
+[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute 与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。四套 Tailwind 官方色板深色主题切换、倍速作用范围、双击步长、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效。
+[POS]: ui/settings 的设置页面。四套 Tailwind 官方色板深色主题切换、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.settings
 
-import com.liyifan.localmediaplayer.ui.theme.AppSpacing
-import com.liyifan.localmediaplayer.ui.theme.Spacing
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,31 +22,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.localmediaplayer.domain.AppSettings
@@ -57,9 +49,13 @@ import com.liyifan.localmediaplayer.domain.AppThemeId
 import com.liyifan.localmediaplayer.domain.PlaybackSpeedPolicy
 import com.liyifan.localmediaplayer.domain.SettingsCodec
 import com.liyifan.localmediaplayer.domain.SpeedApplyScope
-import com.liyifan.localmediaplayer.domain.SpeedScopePolicy
-import com.liyifan.localmediaplayer.ui.theme.toPalette
+import com.liyifan.localmediaplayer.ui.components.AppTopBar
+import com.liyifan.localmediaplayer.ui.components.ChoiceChip
+import com.liyifan.localmediaplayer.ui.components.SectionHeader
+import com.liyifan.localmediaplayer.ui.theme.AppSpacing
+import com.liyifan.localmediaplayer.ui.theme.Spacing
 import com.liyifan.localmediaplayer.ui.theme.appColors
+import com.liyifan.localmediaplayer.ui.theme.toPalette
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit) {
@@ -76,7 +72,6 @@ fun SettingsRoute(onBack: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(
     settings: AppSettings,
@@ -90,34 +85,7 @@ private fun SettingsScreen(
     Scaffold(
         containerColor = appColors.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "设置",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "外观主题 · 播放行为 · 长时间使用",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "返回",
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = appColors.background,
-                    titleContentColor = appColors.textPrimary,
-                ),
-            )
+            AppTopBar(title = "设置", onBack = onBack)
         },
     ) { padding ->
         LazyColumn(
@@ -130,77 +98,86 @@ private fun SettingsScreen(
                 top = AppSpacing.screenTop,
                 bottom = AppSpacing.screenBottom,
             ),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
-            item(key = "theme-header") {
-                SettingsSectionHeader("主题配色", "四套深色主题，均可长时间使用")
+            item(key = "appearance-header") {
+                SectionHeader(title = "外观")
             }
             item(key = "theme-grid") {
                 ThemeGrid(selectedTheme = settings.themeId, onThemeSelect = onThemeSelect)
             }
             item(key = "playback-header") {
-                SettingsSectionHeader("播放与手势", "倍速、双击与长按行为")
+                SectionHeader(
+                    title = "播放与手势",
+                    modifier = Modifier.padding(top = Spacing.s12),
+                )
             }
             item(key = "playback-card") {
                 SettingsCard {
                     SettingLabel(
                         title = "倍速生效范围",
                         subtitle = if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
-                            "仅对当前音视频生效，切换下一个会恢复 1x"
+                            "仅对当前音视频生效，切换下一个恢复 1x"
                         } else {
-                            "全局记住上次选择的倍速，重启应用后仍沿用"
+                            "记住上次选择的倍速，重启应用后仍沿用"
                         },
                     )
-                    Spacer(Modifier.height(Spacing.s12))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-                        OptionPill(
+                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                        ChoiceChip(
                             text = "仅当前音视频",
                             selected = settings.speedScope == SpeedApplyScope.CURRENT_MEDIA,
                             onClick = { onSpeedScopeSelect(SpeedApplyScope.CURRENT_MEDIA) },
+                            shape = MaterialTheme.shapes.small,
+                            expand = true,
                             modifier = Modifier.weight(1f),
                         )
-                        OptionPill(
+                        ChoiceChip(
                             text = "全局记住倍速",
                             selected = settings.speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
                             onClick = { onSpeedScopeSelect(SpeedApplyScope.REMEMBER_GLOBALLY) },
+                            shape = MaterialTheme.shapes.small,
+                            expand = true,
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    Spacer(Modifier.height(Spacing.s20))
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
                     SettingLabel(
                         title = "双击快进 / 快退步长",
                         subtitle = "播放器画面左右两侧双击跳转的时长",
                     )
-                    Spacer(Modifier.height(Spacing.s12))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
                         SettingsCodec.DOUBLE_TAP_STEPS_MS.forEach { stepMs ->
-                            OptionPill(
+                            ChoiceChip(
                                 text = "${stepMs / 1000} 秒",
                                 selected = settings.doubleTapSeekStepMs == stepMs,
                                 onClick = { onDoubleTapStepSelect(stepMs) },
+                                shape = MaterialTheme.shapes.small,
+                                expand = true,
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                    Spacer(Modifier.height(Spacing.s16))
-                    InfoLine(
-                        title = "长按倍速",
-                        text = "长按画面临时 ${PlaybackSpeedPolicy.format(settings.longPressSpeed)} 倍速，松手恢复原速",
-                    )
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    LongPressInfoRow(longPressSpeed = settings.longPressSpeed)
                 }
             }
             item(key = "screen-header") {
-                SettingsSectionHeader("屏幕与省电", "兼顾沉浸观看与息屏听音")
+                SectionHeader(
+                    title = "屏幕与后台",
+                    modifier = Modifier.padding(top = Spacing.s12),
+                )
             }
             item(key = "screen-card") {
-                SettingsCard {
+                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                     SwitchRow(
                         title = "视频播放时保持亮屏",
-                        subtitle = "关闭后长时间观看时可按系统息屏时间自动锁屏",
+                        subtitle = "关闭后长时间观看时按系统息屏时间自动锁屏",
                         checked = settings.keepScreenOnVideo,
                         onCheckedChange = onKeepScreenOnChange,
                     )
-                    Spacer(Modifier.height(Spacing.s8))
+                    HorizontalDivider(color = appColors.surfaceElevated)
                     SwitchRow(
                         title = "息屏 / 切后台继续播放",
                         subtitle = "锁屏或离开应用后继续播放，通知栏可暂停与停止",
@@ -209,46 +186,6 @@ private fun SettingsScreen(
                     )
                 }
             }
-            item(key = "footer") {
-                Text(
-                    text = "本地播放器 · 当前倍速策略：${if (SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) "全局记住" else "仅当前媒体"}\n设计规范见 docs/design-system.md",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = appColors.textTertiary,
-                    modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsSectionHeader(title: String, subtitle: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = Spacing.s4, start = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(20.dp)
-                .clip(CircleShape)
-                .background(appColors.accent),
-        )
-        Spacer(Modifier.width(Spacing.s12))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = appColors.textPrimary,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
         }
     }
 }
@@ -259,9 +196,9 @@ private fun ThemeGrid(
     onThemeSelect: (AppThemeId) -> Unit,
 ) {
     val themes = AppThemeId.entries
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
         themes.chunked(2).forEach { rowThemes ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
                 rowThemes.forEach { theme ->
                     ThemeCard(
                         theme = theme,
@@ -286,72 +223,57 @@ private fun ThemeCard(
     modifier: Modifier = Modifier,
 ) {
     val palette = theme.toPalette()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = MaterialTheme.shapes.medium
     Surface(
         shape = shape,
         color = appColors.surface,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) appColors.accent else appColors.glassBorder,
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) appColors.accent else appColors.outline.copy(alpha = 0.5f),
         ),
         modifier = modifier
             .clip(shape)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceElevated),
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(palette.background),
             ) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(Spacing.s12),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-                ) {
-                    listOf(palette.accent, palette.textSecondary, palette.textTertiary).forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(color),
-                        )
-                    }
-                }
+                ThemeMiniPreview(palette = palette)
                 if (selected) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(Spacing.s8)
-                            .size(24.dp)
+                            .size(20.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.92f)),
+                            .background(appColors.accent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "当前主题",
-                            tint = palette.onAccent,
-                            modifier = Modifier.size(16.dp),
+                            tint = appColors.onAccent,
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(Spacing.s12))
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
                 text = theme.title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
                 color = appColors.textPrimary,
             )
-            Spacer(Modifier.height(Spacing.s4))
+            Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = theme.description,
                 style = MaterialTheme.typography.bodySmall,
-                color = appColors.textSecondary,
+                color = appColors.textTertiary,
                 minLines = 2,
             )
         }
@@ -359,14 +281,74 @@ private fun ThemeCard(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
+private fun ThemeMiniPreview(palette: com.liyifan.localmediaplayer.ui.theme.AppColors) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s12, vertical = Spacing.s12),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent),
+            )
+            Spacer(Modifier.width(Spacing.s8))
+            Box(
+                modifier = Modifier
+                    .width(48.dp)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(palette.textPrimary.copy(alpha = 0.86f)),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(palette.surfaceElevated),
+            )
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(palette.surfaceHigh),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(palette.surfaceHigh),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.58f)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    contentPadding: PaddingValues = PaddingValues(Spacing.s16),
+    content: @Composable () -> Unit,
+) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.glassBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(Spacing.s16)) {
+        Column(modifier = Modifier.padding(contentPadding)) {
             content()
         }
     }
@@ -378,10 +360,9 @@ private fun SettingLabel(title: String, subtitle: String) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
             color = appColors.textPrimary,
         )
-        Spacer(Modifier.height(Spacing.s4))
+        Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -391,54 +372,10 @@ private fun SettingLabel(title: String, subtitle: String) {
 }
 
 @Composable
-private fun OptionPill(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Surface(
-        shape = shape,
-        color = if (selected) appColors.accent else appColors.surfaceElevated,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) appColors.accent else appColors.glassBorder,
-        ),
-        modifier = modifier
-            .clip(shape)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s12),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = appColors.onAccent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(Spacing.s4))
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) appColors.onAccent else appColors.textSecondary,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun InfoLine(title: String, text: String) {
+private fun LongPressInfoRow(longPressSpeed: Float) {
     Surface(
         color = appColors.surfaceElevated,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -446,20 +383,21 @@ private fun InfoLine(title: String, text: String) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Speed,
+                imageVector = Icons.Rounded.FastForward,
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.width(Spacing.s12))
+            Spacer(Modifier.width(AppSpacing.inlineGap))
             Column {
                 Text(
-                    text = title,
+                    text = "长按画面临时倍速",
                     style = MaterialTheme.typography.labelLarge,
                     color = appColors.textPrimary,
                 )
+                Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = text,
+                    text = "长按画面以 ${PlaybackSpeedPolicy.format(longPressSpeed)} 倍速播放，松手恢复原速",
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSecondary,
                 )
@@ -476,32 +414,40 @@ private fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = appColors.textPrimary,
             )
-            Spacer(Modifier.height(Spacing.s4))
+            Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
         }
-        Spacer(Modifier.width(Spacing.s12))
+        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = appColors.onAccent,
                 checkedTrackColor = appColors.accent,
+                checkedBorderColor = appColors.accent,
                 uncheckedThumbColor = appColors.textTertiary,
                 uncheckedTrackColor = appColors.surfaceHigh,
+                uncheckedBorderColor = appColors.outline,
             ),
         )
     }

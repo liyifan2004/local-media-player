@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.material3.Typography、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp
-[OUTPUT]: 导出 AppTypography 与 AppShapes
-[POS]: ui/theme 的字体层级与圆角形状唯一真相源。紧凑字距用于大标题，统一圆角体系用于卡片、弹层与按钮。
+[INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape
+[OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature 与 TextStyle.tabular() 扩展
+[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，时间与数字统一等宽数字特性，圆角阶梯收敛为 8/12/16/20/28dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,41 +18,46 @@ import androidx.compose.ui.unit.sp
 
 private val AppFontFamily = FontFamily.SansSerif
 
+/** 等宽数字特性：防止播放时间、时长与倍速数值在刷新时左右跳动。 */
+const val TabularNumberFeature: String = "tnum"
+
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TabularNumberFeature)
+
 val AppTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.6).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleLarge = TextStyle(
         fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.1).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        letterSpacing = (-0.1).sp,
+        letterSpacing = 0.sp,
     ),
     titleSmall = TextStyle(
         fontFamily = AppFontFamily,
@@ -71,8 +76,8 @@ val AppTypography = Typography(
     bodyMedium = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     bodySmall = TextStyle(
@@ -109,6 +114,6 @@ val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
