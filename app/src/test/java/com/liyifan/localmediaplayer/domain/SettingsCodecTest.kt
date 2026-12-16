@@ -42,6 +42,16 @@ class SettingsCodecTest {
     }
 
     @Test
+    fun app_volume_level_parses_clamps_and_defaults_to_normal() {
+        assertEquals(1f, SettingsCodec.parseAppVolumeLevel(null), 0.0001f)
+        assertEquals(1.5f, SettingsCodec.parseAppVolumeLevel(1.5f), 0.0001f)
+        assertEquals(2f, SettingsCodec.parseAppVolumeLevel(9f), 0.0001f)
+        assertEquals(0f, SettingsCodec.parseAppVolumeLevel(-1f), 0.0001f)
+        assertEquals(1f, SettingsCodec.parseAppVolumeLevel(Float.NaN), 0.0001f)
+        assertEquals(1f, AppSettings().appVolumeLevel, 0.0001f)
+    }
+
+    @Test
     fun booleans_and_speed_use_defaults_and_clamping() {
         assertTrue(SettingsCodec.parseBoolean(null, default = true))
         assertFalse(SettingsCodec.parseBoolean(false, default = true))

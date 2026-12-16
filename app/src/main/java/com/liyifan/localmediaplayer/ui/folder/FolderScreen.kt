@@ -7,6 +7,8 @@
 
 package com.liyifan.localmediaplayer.ui.folder
 
+import com.liyifan.localmediaplayer.ui.theme.AppSpacing
+import com.liyifan.localmediaplayer.ui.theme.Spacing
 import com.liyifan.localmediaplayer.ui.theme.appColors
 
 import androidx.activity.compose.BackHandler
@@ -154,7 +156,7 @@ private fun FolderScreen(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(1.dp, appColors.glassBorder),
-                            modifier = Modifier.padding(end = 8.dp),
+                            modifier = Modifier.padding(end = Spacing.s8),
                         ) {
                             IconButton(onClick = onToggleViewMode, modifier = Modifier.size(40.dp)) {
                                 Icon(
@@ -198,7 +200,7 @@ private fun FolderScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = Spacing.s32),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -208,8 +210,8 @@ private fun FolderScreen(
                             color = appColors.textPrimary,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
+                        Spacer(Modifier.height(Spacing.s16))
+                        Button(onClick = onBack, shape = RoundedCornerShape(16.dp)) {
                             Text("返回媒体库")
                         }
                     }
@@ -258,14 +260,14 @@ private fun EmptyDirectory(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.padding(horizontal = 32.dp),
+        modifier = modifier.padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
                     .size(96.dp)
-                    .clip(RoundedCornerShape(30.dp))
+                    .clip(RoundedCornerShape(32.dp))
                     .background(appColors.accentContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -276,14 +278,14 @@ private fun EmptyDirectory(
                     modifier = Modifier.size(44.dp),
                 )
             }
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(Modifier.height(Spacing.s24))
             Text(
                 text = "这个文件夹里没有媒体文件",
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.s8))
             Text(
                 text = "点击上方路径可以回到父级或导入文件夹根目录。",
                 style = MaterialTheme.typography.bodyMedium,
@@ -291,8 +293,8 @@ private fun EmptyDirectory(
                 textAlign = TextAlign.Center,
             )
             if (currentPath.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
-                OutlinedButton(onClick = onNavigateUp, shape = RoundedCornerShape(14.dp)) {
+                Spacer(Modifier.height(Spacing.s20))
+                OutlinedButton(onClick = onNavigateUp, shape = RoundedCornerShape(16.dp)) {
                     Text("返回上一级")
                 }
             }
@@ -324,16 +326,16 @@ private fun BreadcrumbBar(
 
     Surface(
         color = appColors.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, appColors.glassBorder),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+            .padding(start = Spacing.s16, end = Spacing.s16, bottom = Spacing.s12),
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -341,7 +343,7 @@ private fun BreadcrumbBar(
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier
-                    .padding(end = 6.dp)
+                    .padding(end = Spacing.s8)
                     .size(16.dp),
             )
             crumbs.forEachIndexed { index, (path, label) ->
@@ -355,7 +357,7 @@ private fun BreadcrumbBar(
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isCurrent) appColors.accent.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(enabled = !isCurrent) { onOpenDirectory(path) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                 )
                 if (!isCurrent) {
                     Icon(
@@ -379,7 +381,7 @@ private fun GridSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 2.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = Spacing.s4, top = Spacing.s8, bottom = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -389,14 +391,14 @@ private fun GridSectionHeader(
                 .clip(CircleShape)
                 .background(appColors.accent),
         )
-        Spacer(modifier = Modifier.width(9.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
@@ -420,9 +422,14 @@ private fun FolderGridContent(
     LazyVerticalGrid(
         columns = GridCells.Fixed(folderColumns),
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screenHorizontal,
+            end = AppSpacing.screenHorizontal,
+            top = AppSpacing.screenTop,
+            bottom = AppSpacing.screenBottom,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
     ) {
         if (uiState.subfolders.isNotEmpty()) {
             item(
@@ -473,8 +480,13 @@ private fun FolderListContent(
 ) {
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(
+            start = AppSpacing.screenHorizontal,
+            end = AppSpacing.screenHorizontal,
+            top = AppSpacing.screenTop,
+            bottom = AppSpacing.screenBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
     ) {
         if (uiState.subfolders.isNotEmpty()) {
             item(key = "subfolders-header") {
@@ -515,15 +527,15 @@ private fun SubfolderGridTile(
 ) {
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = appColors.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.s12)) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFF3A2A12)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -534,7 +546,7 @@ private fun SubfolderGridTile(
                     modifier = Modifier.size(24.dp),
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(Spacing.s12))
             Text(
                 text = subfolder.name,
                 style = MaterialTheme.typography.titleSmall,
@@ -543,7 +555,7 @@ private fun SubfolderGridTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(Modifier.height(Spacing.s4))
             Text(
                 text = "${subfolder.mediaCount} 个媒体",
                 style = MaterialTheme.typography.bodySmall,
@@ -570,7 +582,7 @@ private fun MediaGridTile(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick),
     ) {
         Box(
@@ -597,16 +609,16 @@ private fun MediaGridTile(
             if (item.durationMs > 0L) {
                 Surface(
                     color = Color.Black.copy(alpha = 0.65f),
-                    shape = RoundedCornerShape(7.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(end = 7.dp, bottom = 9.dp),
+                        .padding(end = Spacing.s8, bottom = Spacing.s8),
                 ) {
                     Text(
                         text = formatDuration(item.durationMs),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                     )
                 }
             }
@@ -616,19 +628,19 @@ private fun MediaGridTile(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .height(3.dp)
+                        .height(4.dp)
                         .background(Color.White.copy(alpha = 0.25f)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(progress)
-                            .height(3.dp)
+                            .height(4.dp)
                             .background(appColors.accent),
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(Modifier.height(Spacing.s8))
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,
@@ -637,7 +649,7 @@ private fun MediaGridTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Text(
             text = if (item.positionMs > 0L) {
                 "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
@@ -664,13 +676,13 @@ private fun SubfolderListRow(
         colors = CardDefaults.cardColors(containerColor = appColors.surface),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Color(0xFF3A2A12)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -678,10 +690,10 @@ private fun SubfolderListRow(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
                     tint = appColors.accentWarm,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(Modifier.width(Spacing.s12))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = subfolder.name,
@@ -691,7 +703,7 @@ private fun SubfolderListRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.s4))
                 Text(
                     text = buildString {
                         append("${subfolder.mediaCount} 个媒体文件")
@@ -726,13 +738,13 @@ private fun MediaListRow(
         colors = CardDefaults.cardColors(containerColor = appColors.surface),
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
                     .width(108.dp)
-                    .height(62.dp)
+                    .height(64.dp)
                     .clip(RoundedCornerShape(12.dp)),
             ) {
                 MediaThumbnail(
@@ -740,21 +752,21 @@ private fun MediaListRow(
                     mediaType = item.mediaType,
                     modifier = Modifier.matchParentSize(),
                     shape = RoundedCornerShape(12.dp),
-                    iconSize = 22.dp,
+                    iconSize = 24.dp,
                 )
                 if (item.durationMs > 0L) {
                     Surface(
                         color = Color.Black.copy(alpha = 0.66f),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 5.dp, bottom = 7.dp),
+                            .padding(end = Spacing.s4, bottom = Spacing.s8),
                     ) {
                         Text(
                             text = formatDuration(item.durationMs),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                         )
                     }
                 }
@@ -764,19 +776,19 @@ private fun MediaListRow(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .height(3.dp)
+                            .height(4.dp)
                             .background(Color.White.copy(alpha = 0.25f)),
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(progress)
-                                .height(3.dp)
+                                .height(4.dp)
                                 .background(appColors.accent),
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(Modifier.width(Spacing.s12))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.title,
@@ -786,7 +798,7 @@ private fun MediaListRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(Modifier.height(Spacing.s4))
                 Text(
                     text = if (item.positionMs > 0L) {
                         "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
@@ -799,10 +811,10 @@ private fun MediaListRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.s8))
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(appColors.surfaceHigh),
                 contentAlignment = Alignment.Center,

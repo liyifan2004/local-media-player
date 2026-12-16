@@ -1,12 +1,16 @@
 /*
 [INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.findActivity、ui.MediaFormat、ui.components、ui.theme.appColors
 [OUTPUT]: 导出 PlayerRoute 与 PlayerScreen 可组合函数
-[POS]: ui/player 的播放页面。复用全局 PlaybackEngine 的 ExoPlayer 并同步前台播放服务；沉浸式系统栏与中性黑色遮罩控制层；自定义进度条、自由倍速底部弹层（预设/滑杆/±0.05x/恢复 1x/作用域标签）、长按 2x 倍速、双击快进快退（步长可配）、亮度/应用内音量 0–200%/横向进度手势与 HUD、音量弹层与软件增益提示、定时停止弹层与倒计时、画面比例切换、横竖屏自适应（横屏音频左侧封面）、音频封面页、播完与错误弹层；每秒/ON_STOP/切换/离开时落盘进度。
+[POS]: ui/player 的播放页面。复用全局 PlaybackEngine 的 ExoPlayer 并同步前台播放服务；沉浸式系统栏与中性黑色遮罩控制层；自定义进度条、自由倍速底部弹层（预设/滑杆/±0.05x/恢复 1x/作用域标签）、长按 2x 倍速、双击快进快退（步长可配）、亮度/应用内音量 0–200%/横向进度手势与 HUD、音量弹层与软件增益提示（音量结束操作时写入设置持久化）、定时停止弹层与倒计时、画面比例切换、横竖屏自适应（横屏音频左侧封面）、音频封面页、播完与错误弹层、长按/双击触觉反馈；每秒/ON_STOP/切换/离开时落盘进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.player
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.liyifan.localmediaplayer.ui.theme.AppSpacing
+import com.liyifan.localmediaplayer.ui.theme.Spacing
 import com.liyifan.localmediaplayer.ui.settings.LocalAppSettingsRepository
 import com.liyifan.localmediaplayer.playback.PlaybackService
 import com.liyifan.localmediaplayer.playback.LocalPlaybackEngine
@@ -197,6 +201,7 @@ private fun PlayerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
+    val haptic = LocalHapticFeedback.current
     val settingsRepository = LocalAppSettingsRepository.current
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
     val currentSettings by rememberUpdatedState(settings)
@@ -234,7 +239,7 @@ private fun PlayerScreen(
     var speedSheetVisible by remember { mutableStateOf(false) }
     var volumeSheetVisible by remember { mutableStateOf(false) }
     var timerSheetVisible by remember { mutableStateOf(false) }
-    var volumeLevel by remember { mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL) }
+    var volumeLevel by remember { mutableFloatStateOf(settings.appVolumeLevel) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekPositionMs by remember { mutableStateOf(0L) }
     var resizeIndex by remember { mutableIntStateOf(0) }
@@ -629,11 +634,11 @@ private fun PlayerScreen(
                 modifier = if (isLandscape) {
                     Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 36.dp)
+                        .padding(start = Spacing.s36)
                 } else {
                     Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 104.dp)
+                        .padding(top = Spacing.s104)
                 },
             )
         }
@@ -646,17 +651,27 @@ private fun PlayerScreen(
                 },
                 onDoubleTap = { position, width ->
                     when (PlayerControlMath.resolveDoubleTapAction(position.x, width)) {
-                        DoubleTapAction.REWIND -> seekTo(player.currentPosition - seekStepMs, -seekStepMs)
-                        DoubleTapAction.FORWARD -> seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                        DoubleTapAction.REWIND -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+                        }
+
+                        DoubleTapAction.FORWARD -> {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                        }
+
                         DoubleTapAction.TOGGLE_PLAY -> togglePlayPause()
                     }
                 },
                 onLongPressStart = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     longPressHolding = true
                     player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(speed, true))
                     interactionTick++
                 },
                 onLongPressEnd = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     longPressHolding = false
                     player.setPlaybackSpeed(speed)
                     showHud(PlayerHud(Icons.Rounded.Speed, "恢复 ${PlaybackSpeedPolicy.format(speed)} 倍速"))
@@ -746,6 +761,9 @@ private fun PlayerScreen(
                     }
                 },
                 onVerticalDragEnd = {
+                    if (verticalMode == VerticalMode.VOLUME) {
+                        settingsRepository.setAppVolumeLevel(volumeLevel)
+                    }
                     verticalMode = VerticalMode.NONE
                     touchControls()
                 },
@@ -758,7 +776,7 @@ private fun PlayerScreen(
                 color = Color.White,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(42.dp),
+                    .size(44.dp),
             )
         }
 
@@ -767,26 +785,26 @@ private fun PlayerScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 62.dp),
+                .padding(top = Spacing.s64),
             enter = fadeIn(tween(120)),
             exit = fadeOut(tween(160)),
         ) {
             Surface(
                 color = Color.Black.copy(alpha = 0.68f),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 border = BorderStroke(1.dp, appColors.glassBorder),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FastForward,
                         contentDescription = null,
                         tint = appColors.accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(modifier = Modifier.width(7.dp))
+                    Spacer(Modifier.width(Spacing.s8))
                     Text(
                         text = "${PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.LONG_PRESS_SPEED)} 倍速播放中 · 松手恢复",
                         style = MaterialTheme.typography.labelMedium,
@@ -891,7 +909,7 @@ private fun PlayerScreen(
             visible = hudVisible && hud != null,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = (-112).dp),
+                .offset(y = (-Spacing.s112)),
             enter = fadeIn(tween(130)) + scaleIn(tween(150), initialScale = 0.9f),
             exit = fadeOut(tween(180)),
         ) {
@@ -974,7 +992,9 @@ private fun PlayerScreen(
                             ),
                         )
                     },
+                    onCommit = { level -> settingsRepository.setAppVolumeLevel(level) },
                     onDismiss = {
+                        settingsRepository.setAppVolumeLevel(volumeLevel)
                         volumeSheetVisible = false
                         touchControls()
                     },
@@ -1015,7 +1035,7 @@ private fun AudioArtwork(
     } else {
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp)
+            .padding(horizontal = Spacing.s40)
     }
     Column(
         modifier = columnModifier,
@@ -1030,10 +1050,10 @@ private fun AudioArtwork(
                 mediaType = item.mediaType,
                 modifier = Modifier.size(artworkSizeDp.dp),
                 shape = RoundedCornerShape(if (isLandscape) 28.dp else 36.dp),
-                iconSize = if (isLandscape) 52.dp else 70.dp,
+                iconSize = if (isLandscape) 52.dp else 72.dp,
             )
         }
-        Spacer(modifier = Modifier.height(if (isLandscape) 2.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 8.dp))
         Text(
             text = item.title,
             style = if (isLandscape) {
@@ -1047,7 +1067,7 @@ private fun AudioArtwork(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Text(
             text = item.relativePath,
             style = MaterialTheme.typography.bodySmall,
@@ -1088,10 +1108,10 @@ private fun TopBarOverlay(
             icon = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = "返回",
             onClick = onBack,
-            size = 38.dp,
+            size = 40.dp,
             iconSize = 20.dp,
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(Modifier.width(Spacing.s12))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
@@ -1101,7 +1121,7 @@ private fun TopBarOverlay(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(1.dp))
+            Spacer(Modifier.height(Spacing.s4))
             Text(
                 text = item.relativePath,
                 style = MaterialTheme.typography.labelSmall,
@@ -1110,26 +1130,26 @@ private fun TopBarOverlay(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.s8))
         GlassCircleButton(
             icon = Icons.Rounded.Timer,
             contentDescription = if (hasActiveTimer) "定时停止（进行中）" else "定时停止",
             onClick = onTimerClick,
-            size = 38.dp,
+            size = 40.dp,
             iconSize = 20.dp,
             tint = if (hasActiveTimer) appColors.accent else Color.White,
         )
         if (item.mediaType == MediaType.VIDEO) {
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.s8))
             GlassCircleButton(
                 icon = Icons.Rounded.AspectRatio,
                 contentDescription = "切换画面比例",
                 onClick = onCycleResize,
-                size = 38.dp,
+                size = 40.dp,
                 iconSize = 20.dp,
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Surface(
             shape = CircleShape,
             color = Color(0xCC0B1118),
@@ -1140,8 +1160,8 @@ private fun TopBarOverlay(
         ) {
             Row(
                 modifier = Modifier
-                    .height(38.dp)
-                    .padding(horizontal = 12.dp),
+                    .height(40.dp)
+                    .padding(horizontal = Spacing.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -1150,7 +1170,7 @@ private fun TopBarOverlay(
                     tint = Color.White,
                     modifier = Modifier.size(16.dp),
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(Modifier.width(Spacing.s4))
                 Text(
                     text = "目录",
                     color = Color.White,
@@ -1169,7 +1189,7 @@ private fun GlassCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: androidx.compose.ui.unit.Dp = 46.dp,
+    size: androidx.compose.ui.unit.Dp = 48.dp,
     iconSize: androidx.compose.ui.unit.Dp = 24.dp,
     tint: Color = Color.White,
     background: Color = Color(0xCC0B1118),
@@ -1207,14 +1227,14 @@ private fun CenterControls(
     val stepSeconds = stepMs / 1000L
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         GlassCircleButton(
             icon = Icons.Rounded.SkipPrevious,
             contentDescription = "上一个",
             onClick = onPrevious,
             enabled = hasPrevious,
-            size = 46.dp,
+            size = 48.dp,
             iconSize = 24.dp,
         )
         GlassCircleButton(
@@ -1222,7 +1242,7 @@ private fun CenterControls(
             contentDescription = "快退 $stepSeconds 秒",
             onClick = onRewind,
             size = 52.dp,
-            iconSize = 26.dp,
+            iconSize = 28.dp,
         )
         Box(
             modifier = Modifier
@@ -1237,7 +1257,7 @@ private fun CenterControls(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription = if (isPlaying) "暂停" else "播放",
                 tint = Color(0xFF071018),
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(44.dp),
             )
         }
         GlassCircleButton(
@@ -1245,14 +1265,14 @@ private fun CenterControls(
             contentDescription = "快进 $stepSeconds 秒",
             onClick = onForward,
             size = 52.dp,
-            iconSize = 26.dp,
+            iconSize = 28.dp,
         )
         GlassCircleButton(
             icon = Icons.Rounded.SkipNext,
             contentDescription = "下一个",
             onClick = onNext,
             enabled = hasNext,
-            size = 46.dp,
+            size = 48.dp,
             iconSize = 24.dp,
         )
     }
@@ -1287,8 +1307,8 @@ private fun BottomControls(
                 ),
             )
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = 8.dp),
+            .padding(horizontal = AppSpacing.screenHorizontal)
+            .padding(top = Spacing.s12, bottom = Spacing.s8),
     ) {
         PlayerSeekBar(
             positionMs = displayedPositionMs,
@@ -1299,7 +1319,7 @@ private fun BottomControls(
             onScrub = onScrub,
             onScrubEnd = onScrubEnd,
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = formatPlaybackTime(displayedPositionMs),
@@ -1323,16 +1343,16 @@ private fun BottomControls(
                         .clickable(onClick = onTimerClick),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s8),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = "定时停止",
                             tint = appColors.accent,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(16.dp),
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(Modifier.width(Spacing.s4))
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
@@ -1341,7 +1361,7 @@ private fun BottomControls(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.s8))
             }
             Surface(
                 shape = CircleShape,
@@ -1352,7 +1372,7 @@ private fun BottomControls(
                     .clickable(onClick = onVolumeClick),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1361,7 +1381,7 @@ private fun BottomControls(
                         tint = if (volumeLevel > 1f) appColors.accentWarm else appColors.accent,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(Modifier.width(Spacing.s4))
                     Text(
                         text = VolumeGainPolicy.percentLabel(volumeLevel),
                         style = MaterialTheme.typography.labelSmall,
@@ -1370,7 +1390,7 @@ private fun BottomControls(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.s8))
             Surface(
                 shape = CircleShape,
                 color = Color(0xCC0B1118),
@@ -1380,7 +1400,7 @@ private fun BottomControls(
                     .clickable(onClick = onSpeedClick),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1389,7 +1409,7 @@ private fun BottomControls(
                         tint = appColors.accent,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(Modifier.width(Spacing.s4))
                     Text(
                         text = PlaybackSpeedPolicy.format(speed),
                         style = MaterialTheme.typography.labelSmall,
@@ -1406,37 +1426,37 @@ private fun BottomControls(
 private fun HudPill(hud: PlayerHud) {
     Surface(
         color = Color.Black.copy(alpha = 0.7f),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, appColors.glassBorder),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = hud.icon,
                 contentDescription = null,
                 tint = appColors.accent,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(Modifier.width(Spacing.s12))
             hud.levelFraction?.let { fraction ->
                 Box(
                     modifier = Modifier
                         .width(96.dp)
-                        .height(6.dp)
+                        .height(8.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.22f)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .height(6.dp)
+                            .height(8.dp)
                             .clip(CircleShape)
                             .background(appColors.accent),
                     )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(Modifier.width(Spacing.s12))
             }
             Text(
                 text = hud.text,
@@ -1467,7 +1487,7 @@ private fun SpeedSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            .padding(start = AppSpacing.sheetHorizontal, end = AppSpacing.sheetHorizontal, bottom = AppSpacing.sheetBottom),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1476,7 +1496,7 @@ private fun SpeedSheetContent(
                 color = appColors.textPrimary,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(Modifier.width(Spacing.s12))
             Surface(
                 shape = CircleShape,
                 color = appColors.accentContainer,
@@ -1485,17 +1505,17 @@ private fun SpeedSheetContent(
                     text = speedScopeLabel,
                     style = MaterialTheme.typography.labelSmall,
                     color = appColors.onAccentContainer,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                 )
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Text(
             text = "0.25x – 4x 自由微调，步进 0.05x；长按画面临时 2x 倍速，松手恢复",
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(Spacing.s16))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1538,10 +1558,10 @@ private fun SpeedSheetContent(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.s4))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             PlaybackSpeedPolicy.PRESET_SPEEDS.forEach { option ->
                 val selected = kotlin.math.abs(option - draftSpeed) < 0.005f
@@ -1560,7 +1580,7 @@ private fun SpeedSheetContent(
                         },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s8),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (selected) {
@@ -1568,9 +1588,9 @@ private fun SpeedSheetContent(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
                                 tint = appColors.onAccent,
-                                modifier = Modifier.size(14.dp),
+                                modifier = Modifier.size(16.dp),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(Modifier.width(Spacing.s4))
                         }
                         Text(
                             text = PlaybackSpeedPolicy.format(option),
@@ -1582,7 +1602,7 @@ private fun SpeedSheetContent(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(Spacing.s16))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = CircleShape,
@@ -1598,7 +1618,7 @@ private fun SpeedSheetContent(
                     text = "恢复 1x",
                     style = MaterialTheme.typography.labelMedium,
                     color = appColors.textSecondary,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
@@ -1610,7 +1630,7 @@ private fun SpeedSheetContent(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onClose)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
             )
         }
     }
@@ -1635,7 +1655,7 @@ private fun RoundStepButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = appColors.textPrimary,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(24.dp),
         )
     }
 }
@@ -1645,13 +1665,14 @@ private fun RoundStepButton(
 private fun VolumeSheetContent(
     level: Float,
     onLevelChange: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
     onDismiss: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            .padding(start = AppSpacing.sheetHorizontal, end = AppSpacing.sheetHorizontal, bottom = AppSpacing.sheetBottom),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1660,25 +1681,25 @@ private fun VolumeSheetContent(
                 color = appColors.textPrimary,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(Modifier.width(Spacing.s12))
             if (level > 1f) {
                 Surface(shape = CircleShape, color = appColors.accentContainer) {
                     Text(
                         text = "软件增益生效中",
                         style = MaterialTheme.typography.labelSmall,
                         color = appColors.onAccentContainer,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Text(
             text = "应用内独立音量 0–200%：可低于系统最小音量，也可超过系统最大音量进行增益",
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(Spacing.s16))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = VolumeGainPolicy.percentLabel(level),
@@ -1700,6 +1721,7 @@ private fun VolumeSheetContent(
         Slider(
             value = level,
             onValueChange = onLevelChange,
+            onValueChangeFinished = { onCommit(level) },
             valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
@@ -1708,10 +1730,10 @@ private fun VolumeSheetContent(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.s4))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             listOf(0f, 0.5f, 1f, 1.5f, 2f).forEach { option ->
                 val selected = kotlin.math.abs(option - level) < 0.005f
@@ -1724,19 +1746,22 @@ private fun VolumeSheetContent(
                     ),
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable { onLevelChange(option) },
+                        .clickable {
+                            onLevelChange(option)
+                            onCommit(option)
+                        },
                 ) {
                     Text(
                         text = VolumeGainPolicy.percentLabel(option),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) appColors.onAccent else appColors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s8),
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(Spacing.s16))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "系统音量仍由手机音量键控制，应用内音量在其基础上叠加",
@@ -1752,7 +1777,7 @@ private fun VolumeSheetContent(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onDismiss)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
             )
         }
     }
@@ -1767,7 +1792,7 @@ private fun SleepTimerSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            .padding(start = AppSpacing.sheetHorizontal, end = AppSpacing.sheetHorizontal, bottom = AppSpacing.sheetBottom),
     ) {
         Text(
             text = "定时停止播放",
@@ -1775,13 +1800,13 @@ private fun SleepTimerSheetContent(
             color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.s4))
         Text(
             text = "到点自动暂停，适合睡前或长时间收听；息屏后依然生效",
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(Spacing.s16))
         val choices = listOf(
             Triple(SleepTimerOption.FIFTEEN, "15 分钟后停止", "短暂休息"),
             Triple(SleepTimerOption.THIRTY, "30 分钟后停止", "小憩片刻"),
@@ -1796,10 +1821,10 @@ private fun SleepTimerSheetContent(
                 selected = activeOption == option,
                 onClick = { onSelect(option) },
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.s8))
         }
         if (activeOption != null) {
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.s4))
             TimerOptionRow(
                 title = "关闭定时",
                 subtitle = "取消当前的定时停止设置",
@@ -1833,7 +1858,7 @@ private fun TimerOptionRow(
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -1843,7 +1868,7 @@ private fun TimerOptionRow(
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDismiss) appColors.error else appColors.textPrimary,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.s4))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -1879,11 +1904,11 @@ private fun EndedOverlay(
                 indication = null,
                 onClick = {},
             )
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(28.dp),
             color = appColors.surfaceElevated,
             border = BorderStroke(1.dp, appColors.glassBorder),
             modifier = Modifier.widthIn(max = 460.dp),
@@ -1891,7 +1916,7 @@ private fun EndedOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(Spacing.s24),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -1900,7 +1925,7 @@ private fun EndedOverlay(
                     color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(Modifier.height(Spacing.s8))
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1909,33 +1934,33 @@ private fun EndedOverlay(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(Spacing.s24))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
                     OutlinedButton(
                         onClick = onReplay,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, appColors.glassStrong),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Spacer(Modifier.width(Spacing.s4))
                         Text("重新播放", color = appColors.textPrimary)
                     }
                     if (hasNext) {
-                        Button(onClick = onNext, shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = onNext, shape = RoundedCornerShape(16.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.SkipNext,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(Modifier.width(Spacing.s4))
                             Text("播放下一个", fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Button(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
+                        Button(onClick = onBack, shape = RoundedCornerShape(16.dp)) {
                             Text("返回媒体库", fontWeight = FontWeight.Bold)
                         }
                     }
@@ -1959,7 +1984,7 @@ private fun ErrorOverlay(
                 indication = null,
                 onClick = {},
             )
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -1969,7 +1994,7 @@ private fun ErrorOverlay(
             modifier = Modifier.widthIn(max = 460.dp),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(Spacing.s24),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -1978,15 +2003,15 @@ private fun ErrorOverlay(
                     color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(Spacing.s12))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(22.dp))
-                Button(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
+                Spacer(Modifier.height(Spacing.s24))
+                Button(onClick = onBack, shape = RoundedCornerShape(16.dp)) {
                     Text("返回媒体库", fontWeight = FontWeight.Bold)
                 }
             }
@@ -2003,7 +2028,7 @@ private fun PlayerErrorContent(
         modifier = Modifier
             .fillMaxSize()
             .background(appColors.background)
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2013,8 +2038,8 @@ private fun PlayerErrorContent(
                 color = appColors.textPrimary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = onBack, shape = RoundedCornerShape(14.dp)) {
+            Spacer(Modifier.height(Spacing.s24))
+            Button(onClick = onBack, shape = RoundedCornerShape(16.dp)) {
                 Text("返回媒体库")
             }
         }

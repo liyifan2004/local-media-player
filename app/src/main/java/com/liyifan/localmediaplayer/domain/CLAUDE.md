@@ -15,5 +15,5 @@ members:
   SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化与播完当前停止
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
-  AppSettings.kt: AppThemeId 四套主题描述、AppSettings 默认模型与 SettingsCodec 存储解析回退
+  AppSettings.kt: AppThemeId 四套主题描述、AppSettings 默认模型（含 appVolumeLevel）与 SettingsCodec 存储解析回退
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

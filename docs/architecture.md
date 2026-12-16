@@ -23,7 +23,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
-- **ui**：ViewModel + Screen + 可复用组件；颜色全部通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色。
+- **ui**：ViewModel + Screen + 可复用组件；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值。
 - **依赖注入**：`AppContainer` 创建 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
 
 ## 数据与持久化
@@ -46,6 +46,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | keepScreenOnVideo | true | 视频播放保持亮屏 |
 | backgroundPlayback | true | 息屏/切后台继续播放 |
 | longPressSpeed | 2.0x | 长按临时倍速 |
+| appVolumeLevel | 1.0 | 应用内音量 0–200%，手势/弹层结束时持久化 |
 
 ## 数据流
 

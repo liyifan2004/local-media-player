@@ -74,7 +74,7 @@ fun PlayerSeekBar(
             val centerY = size.height / 2f
             val trackHeight = 4.dp.toPx()
             val trackCorner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-            val thumbRadius = if (isScrubbing) 7.5.dp.toPx() else 6.dp.toPx()
+            val thumbRadius = if (isScrubbing) 8.dp.toPx() else 8.dp.toPx()
 
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.18f),

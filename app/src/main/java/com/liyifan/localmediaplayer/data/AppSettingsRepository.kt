@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、倍速、双击步长、亮屏、后台播放与应用内音量）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -40,6 +40,9 @@ class AppSettingsRepository(context: Context) {
     fun setBackgroundPlayback(enabled: Boolean) =
         update { it.copy(backgroundPlayback = enabled) }
 
+    fun setAppVolumeLevel(level: Float) =
+        update { it.copy(appVolumeLevel = SettingsCodec.parseAppVolumeLevel(level)) }
+
     private fun readSettings(): AppSettings {
         val rawDoubleTapStep = if (preferences.contains(KEY_DOUBLE_TAP_STEP)) {
             preferences.getLong(KEY_DOUBLE_TAP_STEP, SettingsCodec.DEFAULT_DOUBLE_TAP_STEP_MS)
@@ -72,6 +75,13 @@ class AppSettingsRepository(context: Context) {
             longPressSpeed = SettingsCodec.sanitizeSpeed(
                 preferences.getFloat(KEY_LONG_PRESS_SPEED, PlaybackSpeedPolicy.LONG_PRESS_SPEED),
             ),
+            appVolumeLevel = SettingsCodec.parseAppVolumeLevel(
+                if (preferences.contains(KEY_APP_VOLUME)) {
+                    preferences.getFloat(KEY_APP_VOLUME, 1f)
+                } else {
+                    null
+                },
+            ),
         )
     }
 
@@ -91,6 +101,7 @@ class AppSettingsRepository(context: Context) {
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOnVideo)
             .putBoolean(KEY_BACKGROUND_PLAYBACK, next.backgroundPlayback)
             .putFloat(KEY_LONG_PRESS_SPEED, next.longPressSpeed)
+            .putFloat(KEY_APP_VOLUME, next.appVolumeLevel)
             .apply()
         _settings.value = next
     }
@@ -104,5 +115,6 @@ class AppSettingsRepository(context: Context) {
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on_video"
         const val KEY_BACKGROUND_PLAYBACK = "background_playback"
         const val KEY_LONG_PRESS_SPEED = "long_press_speed"
+        const val KEY_APP_VOLUME = "app_volume_level"
     }
 }

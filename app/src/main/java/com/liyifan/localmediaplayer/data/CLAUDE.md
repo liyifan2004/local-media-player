@@ -9,6 +9,6 @@ members:
   MediaLibraryDatabase.kt: Room 单例数据库 local_media_library.db（version 1，schema 导出到 app/schemas）与 MediaTypeConverter
   MediaStoreScanner.kt: 在 IO 线程查询系统 MediaStore 的 Video/Audio 集合，推导相对存储根的 directoryPath（RELATIVE_PATH 优先，旧版本从 DATA 推导）
   ThumbnailStore.kt: 通过 MediaMetadataRetriever 提取视频 1 秒关键帧与音频内嵌封面，提供 16MB 内存 LRU + cacheDir JPEG 磁盘缓存，同 URI 互斥合并、提取并发 2
-  AppSettingsRepository.kt: SharedPreferences（app_settings）持久化主题、倍速作用域/记忆倍速、双击步长、亮屏与后台播放开关，经 SettingsCodec 解析回退并暴露 StateFlow
+  AppSettingsRepository.kt: SharedPreferences（app_settings）持久化主题、倍速作用域/记忆倍速、双击步长、亮屏、后台播放开关与应用内音量，经 SettingsCodec 解析回退并暴露 StateFlow
   MediaRepository.kt: data 层唯一对外入口；按 PlannedImportFolder 计划落库并统计 ImportSummary、兄弟条目查询、观察文件夹与条目、立即/后台保存进度、删除文件夹
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

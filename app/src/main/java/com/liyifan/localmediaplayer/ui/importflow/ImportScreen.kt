@@ -7,6 +7,8 @@
 
 package com.liyifan.localmediaplayer.ui.importflow
 
+import com.liyifan.localmediaplayer.ui.theme.AppSpacing
+import com.liyifan.localmediaplayer.ui.theme.Spacing
 import com.liyifan.localmediaplayer.ui.theme.appColors
 
 import android.content.Context
@@ -179,21 +181,21 @@ private fun PrimaryActionButton(
     val background: Color = if (enabled) appColors.accent else appColors.surfaceHigh
     Box(
         modifier = modifier
-            .height(50.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(background)
             .clickable(enabled = enabled && !loading, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Spacing.s20),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                     color = appColors.onAccent,
                     strokeWidth = 2.dp,
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(Modifier.width(Spacing.s8))
             }
             Text(
                 text = text,
@@ -237,14 +239,14 @@ private fun PermissionContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 32.dp),
+                .padding(horizontal = Spacing.s32),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
                         .size(96.dp)
-                        .clip(RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(32.dp))
                         .background(appColors.accentContainer),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -252,40 +254,40 @@ private fun PermissionContent(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
                         tint = appColors.accent,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(44.dp),
                     )
                 }
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(Modifier.height(Spacing.s24))
                 Text(
                     text = "需要读取本机媒体",
                     style = MaterialTheme.typography.headlineSmall,
                     color = appColors.textPrimary,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(Spacing.s12))
                 Text(
                     text = "用于列出本机的视频和音频文件夹，由你选择要导入的文件夹。应用不会上传任何文件。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(Modifier.height(Spacing.s28))
                 PrimaryActionButton(
                     text = "允许访问媒体",
                     onClick = onRequestPermission,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (permanentlyDenied) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(Modifier.height(Spacing.s16))
                     Text(
                         text = "权限已被拒绝，请到系统设置中为本应用开启媒体权限。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(Modifier.height(Spacing.s12))
                     OutlinedButton(
                         onClick = onOpenSettings,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, appColors.glassBorder),
                     ) {
                         Text("打开系统设置", color = appColors.textPrimary)
@@ -346,7 +348,7 @@ private fun ImportContent(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(1.dp, appColors.glassBorder),
-                        modifier = Modifier.padding(end = 8.dp),
+                        modifier = Modifier.padding(end = Spacing.s8),
                     ) {
                         IconButton(onClick = onRefresh, enabled = !uiState.isImporting, modifier = Modifier.size(40.dp)) {
                             Icon(
@@ -371,7 +373,7 @@ private fun ImportContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = Spacing.s16, vertical = Spacing.s12),
                     ) {
                         uiState.errorMessage?.let { message ->
                             Text(
@@ -379,7 +381,7 @@ private fun ImportContent(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(Modifier.height(Spacing.s8))
                         }
                         val folderCount = uiState.selectedFolderCount
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -414,12 +416,12 @@ private fun ImportContent(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = appColors.accent,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s4),
                                     )
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(Modifier.height(Spacing.s12))
                         PrimaryActionButton(
                             text = when {
                                 uiState.isImporting -> "正在导入…"
@@ -446,7 +448,7 @@ private fun ImportContent(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = appColors.accent)
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(Modifier.height(Spacing.s16))
                         Text(
                             text = "正在扫描本机媒体…",
                             style = MaterialTheme.typography.bodyMedium,
@@ -461,7 +463,7 @@ private fun ImportContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = Spacing.s32),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -471,8 +473,8 @@ private fun ImportContent(
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(14.dp)) {
+                        Spacer(Modifier.height(Spacing.s16))
+                        OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(16.dp)) {
                             Text("重试")
                         }
                     }
@@ -484,14 +486,14 @@ private fun ImportContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .padding(horizontal = 32.dp),
+                        .padding(horizontal = Spacing.s32),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             modifier = Modifier
                                 .size(96.dp)
-                                .clip(RoundedCornerShape(30.dp))
+                                .clip(RoundedCornerShape(32.dp))
                                 .background(appColors.accentContainer),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -502,24 +504,24 @@ private fun ImportContent(
                                 modifier = Modifier.size(44.dp),
                             )
                         }
-                        Spacer(modifier = Modifier.height(22.dp))
+                        Spacer(Modifier.height(Spacing.s24))
                         Text(
                             text = "没有找到音视频文件",
                             style = MaterialTheme.typography.titleMedium,
                             color = appColors.textPrimary,
                             fontWeight = FontWeight.Bold,
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(Modifier.height(Spacing.s8))
                         Text(
                             text = "把视频或音频放到手机的 Movies、Music、Download 等文件夹后，点右上角重新扫描。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textSecondary,
                             textAlign = TextAlign.Center,
                         )
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(Modifier.height(Spacing.s20))
                         OutlinedButton(
                             onClick = onRefresh,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, appColors.glassBorder),
                         ) {
                             Text("重新扫描", color = appColors.textPrimary)
@@ -535,12 +537,12 @@ private fun ImportContent(
                         .fillMaxSize()
                         .padding(padding),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 4.dp,
-                        bottom = 16.dp,
+                        start = AppSpacing.screenHorizontal,
+                        end = AppSpacing.screenHorizontal,
+                        top = AppSpacing.screenTop,
+                        bottom = AppSpacing.cardPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                 ) {
                     if (limitedAccess) {
                         item(key = "limited-banner") {
@@ -608,22 +610,22 @@ private fun ImportContent(
 private fun LimitedAccessBanner(onOpenSettings: () -> Unit) {
     Surface(
         color = appColors.surfaceElevated,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, appColors.glassBorder),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = Spacing.s12, end = Spacing.s4, top = Spacing.s8, bottom = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Rounded.Info,
                 contentDescription = null,
                 tint = appColors.accentWarm,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.s8))
             Text(
                 text = "当前仅能读取你允许的部分视频。如需导入更多视频，请开启全部访问权限。",
                 style = MaterialTheme.typography.bodySmall,
@@ -652,14 +654,14 @@ private fun ImportBreadcrumbBar(
     }
     Surface(
         color = appColors.surface,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, appColors.glassBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(scrollState)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -667,7 +669,7 @@ private fun ImportBreadcrumbBar(
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier
-                    .padding(end = 6.dp)
+                    .padding(end = Spacing.s8)
                     .size(16.dp),
             )
             crumbs.forEachIndexed { index, crumb ->
@@ -681,7 +683,7 @@ private fun ImportBreadcrumbBar(
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isCurrent) appColors.accent.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(enabled = !isCurrent) { onOpenDirectory(crumb.path) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
                 )
                 if (!isCurrent) {
                     Icon(
@@ -727,7 +729,7 @@ private fun CurrentFolderCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(enabled = enabled, onClick = onToggleSelection)
-                .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s12, bottom = Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
@@ -748,7 +750,7 @@ private fun CurrentFolderCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.s4))
                 Text(
                     text = when {
                         coveredByAncestor -> "已包含在上级所选文件夹中"
@@ -761,7 +763,7 @@ private fun CurrentFolderCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(Modifier.width(Spacing.s12))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = "${node.recursiveMediaCount}",
@@ -798,13 +800,13 @@ private fun FolderNodeRow(
         label = "folder-row-border",
     )
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = backgroundColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp),
+            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
@@ -820,13 +822,13 @@ private fun FolderNodeRow(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onEnter)
-                    .padding(vertical = 11.dp),
+                    .padding(vertical = Spacing.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(13.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF3A2A12)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -834,10 +836,10 @@ private fun FolderNodeRow(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = null,
                         tint = appColors.accentWarm,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(Modifier.width(Spacing.s12))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = node.name,
@@ -847,7 +849,7 @@ private fun FolderNodeRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(Modifier.height(Spacing.s4))
                     Text(
                         text = buildString {
                             append("${node.recursiveMediaCount} 个媒体文件")
@@ -877,13 +879,13 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(appColors.surfaceElevated),
             contentAlignment = Alignment.Center,
         ) {
@@ -898,7 +900,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
                 modifier = Modifier.size(16.dp),
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(Modifier.width(Spacing.s12))
         Text(
             text = candidate.title,
             style = MaterialTheme.typography.bodyMedium,
@@ -907,7 +909,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = formatDuration(candidate.durationMs),
             style = MaterialTheme.typography.labelSmall,
@@ -924,8 +926,8 @@ private fun ImportSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp)
-            .padding(top = 4.dp),
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s4)
+            .padding(top = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -935,14 +937,14 @@ private fun ImportSectionHeader(
                 .clip(CircleShape)
                 .background(appColors.accent),
         )
-        Spacer(modifier = Modifier.width(9.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppThemeId、AppSettings 与 SettingsCodec（设置模型、默认值与存储字符串解析回退）
+[OUTPUT]: 导出 AppThemeId、AppSettings（含 appVolumeLevel）与 SettingsCodec（设置模型、默认值与存储字符串解析回退）
 [POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,7 @@ data class AppSettings(
     val keepScreenOnVideo: Boolean = true,
     val backgroundPlayback: Boolean = true,
     val longPressSpeed: Float = 2f,
+    val appVolumeLevel: Float = VolumeGainPolicy.DEFAULT_LEVEL,
 )
 
 object SettingsCodec {
@@ -47,4 +48,9 @@ object SettingsCodec {
     fun parseBoolean(raw: Boolean?, default: Boolean): Boolean = raw ?: default
 
     fun sanitizeSpeed(raw: Float): Float = PlaybackSpeedPolicy.clamp(raw)
+
+    fun parseAppVolumeLevel(raw: Float?): Float {
+        if (raw == null || raw.isNaN()) return VolumeGainPolicy.DEFAULT_LEVEL
+        return VolumeGainPolicy.clampLevel(raw)
+    }
 }
