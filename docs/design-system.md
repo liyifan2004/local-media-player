@@ -139,7 +139,7 @@
 | `ChoiceChip.kt` | `ChoiceChip`：单选芯片/分段选项，选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`，`Role.RadioButton` 语义 | 设置页选项、倍速预设、音量预设 |
 | `MediaThumbnail.kt` | `MediaThumbnail`：内存首帧 + 异步加载淡入，`surfaceElevated` 占位与类型图标，默认 12dp 圆角 | 首页、目录、音频封面 |
 | `MediaBadges.kt` | `DurationBadge`（黑底 64% 白字等宽时长）、`PlaybackProgressBar`（4dp 进度条，可指定轨道色） | 最近播放、目录网格/列表、Hero |
-| `PlayerSeekBar.kt` | `PlayerSeekBar`：48dp 热区；20% 白底轨、36% 白缓冲、`accent` 已播；滑块常态半径 6dp、拖动 8dp + 光晕；拖动时轨道加粗至 6dp 并在上方显示 76dp 时间气泡；带 `progressBarRangeInfo` 语义 | 播放器底部控制栏 |
+| `PlayerSeekBar.kt` | `PlayerSeekBar`：48dp 热区；20% 白底轨、36% 白缓冲、`accent` 已播；滑块常态半径 6dp、拖动 8dp + 光晕；拖动时轨道加粗至 6dp 并在上方显示 76dp 时间气泡；带「播放进度」内容描述与 `progressBarRangeInfo` 语义 | 播放器底部控制栏 |
 | `PlayerGestures.kt` | `PlayerGestureLayer`：单击/双击/长按/横纵拖动识别（300ms 单击延迟、touchSlop 方向锁定） | 播放器视频与音频页 |
 
 ## 7. 页面布局规范
@@ -265,7 +265,7 @@
 |---|---|
 | 主题 Token、字体、圆角 | `ui/theme/Color.kt`、`Type.kt`、`Spacing.kt`、`Theme.kt` |
 | 通用组件 | `ui/components/AppTopBar.kt`、`AppButtons.kt`、`SectionHeader.kt`、`BreadcrumbBar.kt`、`EmptyState.kt`、`ChoiceChip.kt`、`MediaThumbnail.kt`、`MediaBadges.kt`、`PlayerSeekBar.kt`、`PlayerGestures.kt` |
-| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`.../player/PlayerSheetsTest.kt`、`.../player/PlayerAudioLayoutTest.kt` |
+| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt` |
 | 首页 / 目录 / 导入 / 设置 | `ui/home/HomeScreen.kt`、`ui/folder/FolderScreen.kt`、`ui/importflow/ImportScreen.kt`、`ui/settings/SettingsScreen.kt` |
 | 播放器编排与控件 | `ui/player/PlayerRoute.kt`、`PlayerScreen.kt`、`PlayerScreenEffects.kt`、`PlayerAudioLayout.kt`、`PlayerControls.kt`、`PlayerSheets.kt`、`PlayerStateViews.kt` |
 | 播放规则与增益 | `domain/PlaybackSpeedPolicy.kt`、`VolumeGainPolicy.kt`、`SleepTimerPolicy.kt`、`SpeedScopePolicy.kt`、`PlayerControlMath.kt`、`playback/GainAudioProcessor.kt` |

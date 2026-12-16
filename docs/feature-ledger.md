@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **58** 个单元测试 + **12** 个 Compose UI 仪器测试（`am instrument` 在模拟器通过），全部通过。
+> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **58** 个单元测试 + **16** 个 Compose UI 仪器测试（`connectedDebugAndroidTest` 在模拟器 16/16 通过），全部通过。
 
 ## 1. 工程与环境
 
@@ -93,7 +93,7 @@
 | 播放器拆分与交互修复：`PlayerRoute`/`PlayerScreen`/`PlayerScreenEffects`/`PlayerAudioLayout`/`PlayerControls`/`PlayerSheets`/`PlayerStateViews`（最大文件 ≤800 行）；音频单击不隐藏控件、拖动/纵向手势暂停自动隐藏、进度条 48dp 热区与拖动时间气泡、弹层关闭提交设置 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证拖动时间气泡、长按提示、播完弹层、音频横竖屏 | 补充手势自动化测试 |
 | 导入页信息减法：根目录隐藏面包屑、文件夹与直属媒体分组容器、底部操作栏仅在有选中项时出现 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证根目录/选中态/子目录面包屑 | — |
 | 最近播放轨道贴屏幕边缘滚动与主题卡片迷你预览细化 | 近期 D1 | 🧪 | 模拟器截图验证首页与设置页 | — |
-| Compose UI 仪器测试：手势层 6、播放器弹层 3、音频横竖屏布局 3 | 近期 D2 | ✅ | 模拟器 `adb shell am instrument` 12/12 通过；`assembleDebugAndroidTest` 通过 | 接入 CI |
+| Compose UI 仪器测试：手势层 6、进度条 2、播放器弹层 3、长按反馈 1、音频横竖屏布局 3、主题切换 1 | 近期 D2/D3 | ✅ | `./gradlew connectedDebugAndroidTest` 16/16 通过；`am instrument` 同样通过 | 接入 CI |
 | 架构文档与分形文档同步 | 全局约定 GEB | ✅ | `docs/architecture.md`、各级 CLAUDE.md | — |
 
 ## 8. 明确待办（后续迭代）

@@ -89,7 +89,13 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 ## 验证状态
 
 - 单元测试 **58 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与双击区域、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含音量持久化）
-- Compose UI 仪器测试 **12 个全部通过**（`PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动；`PlayerSheetsTest` 3：倍速/音量/定时弹层；`PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层）
+- Compose UI 仪器测试 **16 个全部通过**（`adb shell am instrument` 与 `./gradlew connectedDebugAndroidTest` 均通过）：
+  - `PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动
+  - `PlayerSeekBarTest` 2：拖动时间气泡与松手消失、点击跳转
+  - `PlayerSheetsTest` 3：倍速/音量/定时弹层
+  - `PlayerFeedbackTest` 1：长按提示条与松手恢复 HUD
+  - `PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层
+  - `SettingsScreenTest` 1：主题卡片切换、全局强调色与 SharedPreferences 持久化
 - `./gradlew lintDebug` 通过（0 error）
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
@@ -116,13 +122,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Compose UI 仪器测试（模拟器已连接时）：
 
 ```bash
-# 方式一：Gradle 统一测试平台（需能下载 AGP UTP 依赖）
 ./gradlew connectedDebugAndroidTest
-# 方式二：本机 UTP 依赖下载受限时，直接通过 adb 运行已编译的测试 APK
+
+# 备选：直接通过 adb 运行已编译的测试 APK（无需 Gradle UTP）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w com.liyifan.localmediaplayer.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+若 Gradle 报 `Remote host terminated the handshake` 无法下载依赖，为本机 Gradle JVM 配置与系统代理一致的 `systemProp.http(s).proxyHost/proxyPort`（写入 `~/.gradle/gradle.properties`）后重试。
 
 `local.properties`（已 gitignore）写入 `sdk.dir=/Users/liyifan/Library/Android/sdk`。
 模拟器：AVD `medium_phone`（Android 16 / google_apis_playstore / arm64），启动：`android emulator --sdk=$ANDROID_HOME start medium_phone`（无窗口加 `--headless`）。
