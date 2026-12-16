@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup 与 domain.LibraryBackup；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
 [OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）与 rememberSettingsBackupControls 可组合函数
-[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库备份导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,7 +124,7 @@ internal fun rememberSettingsBackupControls(
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        val entries = target.exportLibraryBackupEntries()
+                        val entries = target.backup.exportLibraryBackupEntries()
                         writeBackupText(context, uri, LibraryBackup.encode(entries))
                         entries.size
                     }
@@ -156,7 +156,7 @@ internal fun rememberSettingsBackupControls(
                         when (result) {
                             is LibraryBackup.DecodeResult.Success -> {
                                 val imported = withContext(Dispatchers.IO) {
-                                    runCatching { target.importLibraryBackup(result.entries) }
+                                    runCatching { target.backup.importLibraryBackup(result.entries) }
                                 }
                                 imported.fold(
                                     onSuccess = { stats ->

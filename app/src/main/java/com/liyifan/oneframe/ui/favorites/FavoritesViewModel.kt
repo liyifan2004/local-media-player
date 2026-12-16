@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
 [OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库失败提示消息）与 consumeMessage。
+[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库失败提示消息）与 consumeMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,7 +51,7 @@ sealed interface FavoritesUiState {
         val filter: FavoritesFilter = FavoritesFilter.ALL,
         /** 当前生效的标签筛选 id；null 表示不按标签筛选。 */
         val selectedTagId: Long? = null,
-        /** 可供筛选的标签摘要列表，来自 observeTagSummaries，按名称自然序。 */
+        /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
         val tags: List<TagSummary> = emptyList(),
         val sortField: MediaSortField = MediaSortField.NAME,
         val sortDirection: SortDirection = SortDirection.ASC,
@@ -93,7 +93,7 @@ class FavoritesViewModel(
         FavoritesSource(favorites = favorites, folders = folders)
     }
     private val tagContext = combine(
-        repository.observeMediaTagPairs(),
+        repository.tags.observeMediaTagPairs(),
         tagSummaries,
     ) { pairs, tags ->
         FavoritesTagContext(pairs = pairs, tags = tags)
@@ -101,7 +101,7 @@ class FavoritesViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeTagSummaries().collect { summaries ->
+            repository.tags.observeSummaries().collect { summaries ->
                 tagSummaries.value = summaries
                 val selectedTagId = browseOptions.value.selectedTagId
                 if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {

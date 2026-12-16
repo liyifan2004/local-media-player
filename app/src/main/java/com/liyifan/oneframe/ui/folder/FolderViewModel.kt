@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore
 [OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、gridMode 网格/列表视图、观看状态、媒体类型、仅收藏与标签筛选、标签列表 tags 与派生 tagFilterActive、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSortField/setSortDirection/setGridMode 写偏好、setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流、tagState（FolderTagUiState）与 openTagDialog/tagState/dismissTagDialog/toggleTagForSelected/createTagForSelected 标签弹层入口及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
+[POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、经 repository.tags 观察全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,7 +102,7 @@ data class FolderUiState(
     val onlyFavorites: Boolean = false,
     /** 当前选中的标签筛选 id；null 表示不按标签筛选。 */
     val selectedTagId: Long? = null,
-    /** 可供筛选的标签摘要列表，来自 observeTagSummaries，按名称自然序。 */
+    /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
     val tags: List<TagSummary> = emptyList(),
     val searchQuery: String = "",
     val searchRecursive: Boolean = false,
@@ -174,7 +174,7 @@ class FolderViewModel(
     private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val tagContext = combine(
-        repository.observeMediaTagPairs(),
+        repository.tags.observeMediaTagPairs(),
         tagSummaries,
     ) { pairs, tags -> TagContext(pairs = pairs, tags = tags) }
     private val folderItems = combine(
@@ -188,7 +188,7 @@ class FolderViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeTagSummaries().collect { summaries ->
+            repository.tags.observeSummaries().collect { summaries ->
                 tagSummaries.value = summaries
                 val selectedTagId = browseOptions.value.selectedTagId
                 if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {

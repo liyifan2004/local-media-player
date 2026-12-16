@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
 [OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与提示。
+[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -114,7 +114,7 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            repository.observeTagSummaries().collect { summaries ->
+            repository.tags.observeSummaries().collect { summaries ->
                 _uiState.update { state ->
                     val selectedTagId = state.selectedTagId?.takeIf { selectedId ->
                         summaries.any { summary -> summary.id == selectedId }
@@ -125,7 +125,7 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            repository.observeMediaTagPairs().collect { pairs ->
+            repository.tags.observeMediaTagPairs().collect { pairs ->
                 tagPairs = pairs
                 rebuildResultsIfNeeded()
             }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、foundation.layout（Column、Spacer、height）、Material3.HorizontalDivider；依赖同包 SettingLabel、SwitchRow 与 ui.theme（Spacing、appColors）
-[OUTPUT]: 导出 PlayerGestureSettingsSection（横向滑动调进度、双击快进/快退、长按临时倍速三个独立开关区块）
-[POS]: ui/settings 的播放手势开关控件。SettingsScreen 在播放与手势分组中调用；三个 SwitchRow 实时经回调写回设置仓库，不持有状态；长按倍速档位选项保留在原设置卡中。
+[OUTPUT]: 导出 PlayerGestureSettingsSection（横向滑动调进度、双击快进/快退、长按临时倍速三个独立开关与触觉反馈开关区块）
+[POS]: ui/settings 的播放手势与触觉开关控件。SettingsScreen 在播放与手势分组中调用；四个 SwitchRow（含触觉反馈「长按倍速、双击快进快退等操作时振动反馈」）实时经回调写回设置仓库，不持有状态；长按倍速档位选项保留在原设置卡中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,9 +21,11 @@ internal fun PlayerGestureSettingsSection(
     horizontalSeekEnabled: Boolean,
     doubleTapSeekEnabled: Boolean,
     longPressSpeedEnabled: Boolean,
+    hapticsEnabled: Boolean,
     onHorizontalSeekChange: (Boolean) -> Unit,
     onDoubleTapSeekChange: (Boolean) -> Unit,
     onLongPressSpeedChange: (Boolean) -> Unit,
+    onHapticsChange: (Boolean) -> Unit,
 ) {
     Column {
         SettingLabel(
@@ -50,6 +52,13 @@ internal fun PlayerGestureSettingsSection(
             subtitle = "长按画面按设定倍速播放，松手恢复原速",
             checked = longPressSpeedEnabled,
             onCheckedChange = onLongPressSpeedChange,
+        )
+        HorizontalDivider(color = appColors.borderSubtle)
+        SwitchRow(
+            title = "触觉反馈",
+            subtitle = "长按倍速、双击快进快退等操作时振动反馈",
+            checked = hapticsEnabled,
+            onCheckedChange = onHapticsChange,
         )
     }
 }

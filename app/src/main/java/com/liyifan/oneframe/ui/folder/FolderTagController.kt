@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage
 [OUTPUT]: 导出 FolderTagUiState 与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
-[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器持续收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，通过 MediaRepository 批量写库，失败回滚乐观状态并回传错误消息。
+[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器持续收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，通过 MediaRepository.tags 批量写库，失败回滚乐观状态并回传错误消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,7 +51,7 @@ internal class FolderTagController(
 
     init {
         scope.launch {
-            repository.observeTagSummaries().collect { summaries ->
+            repository.tags.observeSummaries().collect { summaries ->
                 _state.update { it.copy(tags = summaries) }
             }
         }
@@ -71,7 +71,7 @@ internal class FolderTagController(
         }
         loadJob = scope.launch {
             try {
-                val map = repository.getTagIdsForMedia(ids)
+                val map = repository.tags.getTagIdsForMedia(ids)
                 _state.update { current ->
                     if (current.visible && current.selectedMediaIds == ids) {
                         current.copy(tagIdsByMedia = map, loading = false)
@@ -146,11 +146,11 @@ internal class FolderTagController(
         mutationJob = scope.launch {
             try {
                 if (selection == TagSelection.ALL) {
-                    repository.removeTagFromMedia(tagId, current.selectedMediaIds)
+                    repository.tags.removeTagFromMedia(tagId, current.selectedMediaIds)
                 } else {
-                    repository.addTagToMedia(tagId, current.selectedMediaIds)
+                    repository.tags.addTagToMedia(tagId, current.selectedMediaIds)
                 }
-                val refreshed = repository.getTagIdsForMedia(current.selectedMediaIds)
+                val refreshed = repository.tags.getTagIdsForMedia(current.selectedMediaIds)
                 _state.update { latest ->
                     if (latest.visible && latest.selectedMediaIds == current.selectedMediaIds) {
                         latest.copy(tagIdsByMedia = refreshed)
@@ -199,11 +199,11 @@ internal class FolderTagController(
         _state.update { it.copy(creating = true, errorMessage = null) }
         createJob = scope.launch {
             try {
-                when (val result = repository.createTag(normalized)) {
+                when (val result = repository.tags.createTag(normalized)) {
                     is TagWriteResult.Success -> {
                         try {
-                            repository.addTagToMedia(result.tag.id, mediaIds)
-                            val refreshed = repository.getTagIdsForMedia(mediaIds)
+                            repository.tags.addTagToMedia(result.tag.id, mediaIds)
+                            val refreshed = repository.tags.getTagIdsForMedia(mediaIds)
                             _state.update { latest ->
                                 if (latest.visible && latest.selectedMediaIds == mediaIds) {
                                     latest.copy(tagIdsByMedia = refreshed)

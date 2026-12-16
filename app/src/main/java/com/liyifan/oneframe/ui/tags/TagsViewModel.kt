@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（MutableStateFlow、StateFlow、SharingStarted、asStateFlow、stateIn、combine）；依赖 data.MediaRepository、TagWriteResult、TagMergeResult；依赖 domain（TagSummary、TagPolicy、TagNameError、TagMergeError）
 [OUTPUT]: 导出 TagsUiState（全部标签、searchQuery、派生 visibleTags 与 isSearchActive）与 TagsViewModel（观察标签摘要、按名称搜索过滤标签、创建/重命名/删除/合并标签、busy 防重复提交状态与 Snackbar 消息流）与 factory
-[POS]: ui/tags 的状态持有者。只通过 MediaRepository 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，过滤经 TagPolicy.filterSummaries 保持自然序，setSearchQuery/clearSearch 只改查询不改标签数据；创建与重命名先经 TagPolicy 同步校验并返回可读错误，重名与缺失映射为内联提示；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，成功写入「已合并到「目标」」消息流，失败通过回调返回可读错误；写库异常转为可读消息，删除异常写入单次消息流供页面 Snackbar 显示。
+[POS]: ui/tags 的状态持有者。只通过 MediaRepository.tags 读写标签，不直接接触 DAO；将标签摘要流与搜索词合并为 TagsUiState，过滤经 TagPolicy.filterSummaries 保持自然序，setSearchQuery/clearSearch 只改查询不改标签数据；创建与重命名先经 TagPolicy 同步校验并返回可读错误，重名与缺失映射为内联提示；合并标签先经 TagPolicy.validateMerge 校验同 id 与存在性，成功写入「已合并到「目标」」消息流，失败通过回调返回可读错误；写库异常转为可读消息，删除异常写入单次消息流供页面 Snackbar 显示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,7 +48,7 @@ class TagsViewModel(
     private val _message = MutableStateFlow<String?>(null)
     private val _searchQuery = MutableStateFlow("")
 
-    val tags: StateFlow<List<TagSummary>> = repository.observeTagSummaries()
+    val tags: StateFlow<List<TagSummary>> = repository.tags.observeSummaries()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
@@ -89,7 +89,7 @@ class TagsViewModel(
         _busy.value = true
         viewModelScope.launch {
             val error = try {
-                tagWriteErrorMessage(repository.createTag(rawName))
+                tagWriteErrorMessage(repository.tags.createTag(rawName))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -110,7 +110,7 @@ class TagsViewModel(
         _busy.value = true
         viewModelScope.launch {
             val error = try {
-                tagWriteErrorMessage(repository.renameTag(tagId, rawName))
+                tagWriteErrorMessage(repository.tags.renameTag(tagId, rawName))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
@@ -127,7 +127,7 @@ class TagsViewModel(
         _busy.value = true
         viewModelScope.launch {
             try {
-                val deleted = repository.deleteTag(tagId)
+                val deleted = repository.tags.deleteTag(tagId)
                 _message.value = if (deleted) "已删除标签" else "标签已不存在"
             } catch (cancellation: CancellationException) {
                 throw cancellation
@@ -158,7 +158,7 @@ class TagsViewModel(
         _busy.value = true
         viewModelScope.launch {
             val error = try {
-                when (val result = repository.mergeTags(sourceId, targetId)) {
+                when (val result = repository.tags.mergeTags(sourceId, targetId)) {
                     is TagMergeResult.Success -> {
                         _message.value = "已合并到「$targetName」"
                         null

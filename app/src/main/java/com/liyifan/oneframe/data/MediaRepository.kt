@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats、TagSummary、TagPolicy、TagNameError、FolderAliasPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名（FolderRenameResult：Success / Invalid / NotFound / Failure，仅改 name）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份、findMissingMediaIds 失效媒体扫描）
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -8,24 +8,13 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportSummary
-import com.liyifan.oneframe.domain.LibraryBackup
-import com.liyifan.oneframe.domain.LibraryBackupEntry
 import com.liyifan.oneframe.domain.MediaSearchPolicy
-import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
-import android.database.sqlite.SQLiteConstraintException
-import com.liyifan.oneframe.domain.MergeStats
 import com.liyifan.oneframe.domain.PlannedImportFolder
-import com.liyifan.oneframe.domain.TagMergeError
-import com.liyifan.oneframe.domain.TagNameError
-import com.liyifan.oneframe.domain.TagPolicy
-import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,34 +46,6 @@ sealed interface PlaybackProgressResult {
     data object Failure : PlaybackProgressResult
 }
 
-sealed interface TagWriteResult {
-    data class Success(val tag: TagEntity) : TagWriteResult
-    data object EmptyName : TagWriteResult
-    data object TooLong : TagWriteResult
-    data object InvalidCharacter : TagWriteResult
-    data object DuplicateName : TagWriteResult
-    data object NotFound : TagWriteResult
-}
-
-sealed interface TagMergeResult {
-    /** 合并成功：sourceMediaCount 为来源原有媒体数，addedMediaCount 为新归入目标的媒体数。 */
-    data class Success(
-        val sourceMediaCount: Int,
-        val addedMediaCount: Int,
-    ) : TagMergeResult
-
-    data object SameTag : TagMergeResult
-    data object SourceNotFound : TagMergeResult
-    data object TargetNotFound : TagMergeResult
-    data object Failure : TagMergeResult
-}
-
-/** 导入标签阶段的统计：tagsAdded 为新增媒体-标签关联数，tagFailures 为未恢复的标签关联数。 */
-private data class BackupTagStats(
-    val tagsAdded: Int,
-    val tagFailures: Int,
-)
-
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
     private val mediaItemDao: MediaItemDao,
@@ -94,6 +55,12 @@ class MediaRepository(
     private val tagDao: TagDao? = null,
     private val mediaAccessChecker: MediaAccessChecker? = null,
 ) {
+    /** 标签读写边界：摘要与关联对观察、标签校验与合并、媒体批量关联。 */
+    val tags: MediaTagRepository = MediaTagRepository(tagDao)
+
+    /** 媒体库备份边界：导出备份条目与按 uri 导入恢复进度、收藏与标签。 */
+    val backup: MediaBackupRepository = MediaBackupRepository(mediaItemDao, tagDao)
+
     /**
      * 扫描媒体库中无法访问的条目，只读不写库。
      * 未注入检查器返回 UNSUPPORTED；权限预检失败返回 PERMISSION_DENIED 且不检查任何条目；
@@ -129,119 +96,6 @@ class MediaRepository(
         mediaItemDao.observeByFolder(folderId)
 
     fun observeFavorites(): Flow<List<MediaItemEntity>> = mediaItemDao.observeFavorites()
-
-    /** 观察全部标签摘要并按名称自然序排序；未注入标签 DAO 时返回空列表流。 */
-    fun observeTagSummaries(): Flow<List<TagSummary>> =
-        tagDao?.observeSummaries()?.map(TagPolicy::sortSummaries) ?: flowOf(emptyList<TagSummary>())
-
-    /** 观察全部媒体-标签关联对，供目录页按标签响应式过滤；未注入标签 DAO 时返回空列表流。 */
-    fun observeMediaTagPairs(): Flow<List<MediaTagPair>> =
-        tagDao?.observeAllMediaTagPairs() ?: flowOf(emptyList<MediaTagPair>())
-
-    /** 查询每个媒体已关联的标签 id 集合；空集合早返回，不访问数据库。 */
-    suspend fun getTagIdsForMedia(mediaIds: Collection<Long>): Map<Long, Set<Long>> {
-        val uniqueIds = mediaIds.distinct()
-        if (uniqueIds.isEmpty()) return emptyMap()
-        val dao = tagDao ?: return uniqueIds.associateWith { emptySet<Long>() }
-        val result: MutableMap<Long, Set<Long>> =
-            uniqueIds.associateWithTo(LinkedHashMap()) { emptySet<Long>() }
-        for (chunk in uniqueIds.chunked(TAG_QUERY_CHUNK_SIZE)) {
-            for (ref in dao.getCrossRefsForMedia(chunk)) {
-                result[ref.mediaId] = result[ref.mediaId].orEmpty() + ref.tagId
-            }
-        }
-        return result
-    }
-
-    /** 新建标签：规范化并校验名称，重名返回 DuplicateName，成功后返回带 id 的实体。 */
-    suspend fun createTag(rawName: String): TagWriteResult {
-        val validation = TagPolicy.validateName(rawName)
-        if (validation != null) return validation.toTagWriteResult()
-        val dao = requireTagDao()
-        val name = TagPolicy.normalizeName(rawName)
-        if (dao.getByName(name) != null) return TagWriteResult.DuplicateName
-        val entity = TagEntity(name = name, createdAt = System.currentTimeMillis())
-        val id = dao.insertTag(entity)
-        if (id == -1L) return TagWriteResult.DuplicateName
-        return TagWriteResult.Success(entity.copy(id = id))
-    }
-
-    /** 重命名标签：规范化并校验名称，重名返回 DuplicateName，标签不存在返回 NotFound。 */
-    suspend fun renameTag(tagId: Long, rawName: String): TagWriteResult {
-        val validation = TagPolicy.validateName(rawName)
-        if (validation != null) return validation.toTagWriteResult()
-        val dao = requireTagDao()
-        val existing = dao.getById(tagId) ?: return TagWriteResult.NotFound
-        val name = TagPolicy.normalizeName(rawName)
-        if (name == existing.name) return TagWriteResult.Success(existing)
-        val duplicate = dao.getByName(name)
-        if (duplicate != null && duplicate.id != tagId) return TagWriteResult.DuplicateName
-        return try {
-            dao.updateName(tagId, name)
-            TagWriteResult.Success(existing.copy(name = name))
-        } catch (_: SQLiteConstraintException) {
-            TagWriteResult.DuplicateName
-        }
-    }
-
-    /** 删除标签并级联清理媒体关联；标签不存在返回 false。 */
-    suspend fun deleteTag(tagId: Long): Boolean = requireTagDao().deleteTag(tagId) > 0
-
-    /**
-     * 将来源标签合并到目标标签：来源的全部媒体关联去重后归入目标，随后删除来源标签。
-     * 校验同 id 与来源/目标存在性；事务内来源或目标消失时返回 Failure。
-     */
-    suspend fun mergeTags(sourceId: Long, targetId: Long): TagMergeResult {
-        val dao = requireTagDao()
-        when (TagPolicy.validateMerge(sourceId, targetId, dao.getSummaries())) {
-            TagMergeError.SAME_TAG -> return TagMergeResult.SameTag
-            TagMergeError.SOURCE_NOT_FOUND -> return TagMergeResult.SourceNotFound
-            TagMergeError.TARGET_NOT_FOUND -> return TagMergeResult.TargetNotFound
-            null -> Unit
-        }
-        val stats = dao.mergeTag(sourceId, targetId) ?: return TagMergeResult.Failure
-        return TagMergeResult.Success(
-            sourceMediaCount = stats.sourceMediaCount,
-            addedMediaCount = stats.addedMediaCount,
-        )
-    }
-
-    /** 为多个媒体添加同一标签：媒体 id 去重、空集合早返回、重复关联由 IGNORE 忽略，返回新增关联数。 */
-    suspend fun addTagToMedia(tagId: Long, mediaIds: Collection<Long>): Int {
-        val uniqueIds = mediaIds.distinct()
-        if (uniqueIds.isEmpty()) return 0
-        val dao = requireTagDao()
-        val refs = uniqueIds.map { mediaId -> MediaTagCrossRef(mediaId = mediaId, tagId = tagId) }
-        return dao.insertCrossRefs(refs).count { rowId -> rowId != -1L }
-    }
-
-    /** 从多个媒体移除同一标签：媒体 id 去重、空集合早返回，返回移除的关联数。 */
-    suspend fun removeTagFromMedia(tagId: Long, mediaIds: Collection<Long>): Int {
-        val uniqueIds = mediaIds.distinct()
-        if (uniqueIds.isEmpty()) return 0
-        val dao = requireTagDao()
-        return uniqueIds.chunked(TAG_QUERY_CHUNK_SIZE).sumOf { chunk ->
-            dao.deleteCrossRefs(chunk, listOf(tagId))
-        }
-    }
-
-    /** 覆盖设置多个媒体的标签集合：先清空这些媒体的关联，再批量写入新关联；空媒体集合早返回。 */
-    suspend fun setTagsForMedia(mediaIds: Collection<Long>, tagIds: Collection<Long>) {
-        val uniqueMediaIds = mediaIds.distinct()
-        if (uniqueMediaIds.isEmpty()) return
-        val uniqueTagIds = tagIds.distinct()
-        val dao = requireTagDao()
-        for (chunk in uniqueMediaIds.chunked(TAG_QUERY_CHUNK_SIZE)) {
-            dao.deleteCrossRefsByMedia(chunk)
-            if (uniqueTagIds.isEmpty()) continue
-            val refs = chunk.flatMap { mediaId ->
-                uniqueTagIds.map { tagId -> MediaTagCrossRef(mediaId = mediaId, tagId = tagId) }
-            }
-            for (refChunk in refs.chunked(TAG_INSERT_CHUNK_SIZE)) {
-                dao.insertCrossRefs(refChunk)
-            }
-        }
-    }
 
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 
@@ -473,149 +327,5 @@ class MediaRepository(
     suspend fun restoreMediaItems(items: List<MediaItemEntity>) {
         if (items.isEmpty()) return
         mediaItemDao.restoreAll(items)
-    }
-
-    /** 导出有播放进度、收藏标记或标签的条目，按 uri 排序；不包含文件名与路径。 */
-    suspend fun exportLibraryBackupEntries(): List<LibraryBackupEntry> {
-        val entities = mediaItemDao.getAll()
-        if (entities.isEmpty()) return emptyList()
-        val tagNamesByMediaId = loadTagNamesByMediaId()
-        return entities.asSequence()
-            .map { entity ->
-                LibraryBackup.sanitizeEntry(
-                    LibraryBackupEntry(
-                        uri = entity.uri,
-                        positionMs = entity.positionMs,
-                        lastPlayedAt = entity.lastPlayedAt,
-                        isFavorite = entity.isFavorite,
-                        tags = LibraryBackup.sanitizeTags(tagNamesByMediaId[entity.id].orEmpty()),
-                    ),
-                )
-            }
-            .filter(LibraryBackup::shouldExport)
-            .sortedBy { entry -> entry.uri }
-            .toList()
-    }
-
-    private suspend fun loadTagNamesByMediaId(): Map<Long, List<String>> {
-        val dao = tagDao ?: return emptyMap()
-        val result = HashMap<Long, MutableList<String>>()
-        for (row in dao.getAllMediaTagNames()) {
-            result.getOrPut(row.mediaId) { ArrayList() } += row.name
-        }
-        return result
-    }
-
-    private companion object {
-        /** 单条 SQL 的 IN 绑定参数上限留出余量（SQLite 默认 999）。 */
-        const val TAG_QUERY_CHUNK_SIZE = 900
-
-        /** 单次批量关联插入的分块大小，控制内存峰值。 */
-        const val TAG_INSERT_CHUNK_SIZE = 500
-    }
-
-    private fun requireTagDao(): TagDao =
-        tagDao ?: error("MediaRepository 未注入 TagDao")
-
-    private fun TagNameError.toTagWriteResult(): TagWriteResult = when (this) {
-        TagNameError.EMPTY -> TagWriteResult.EmptyName
-        TagNameError.TOO_LONG -> TagWriteResult.TooLong
-        TagNameError.INVALID_CHARACTER -> TagWriteResult.InvalidCharacter
-    }
-
-    /**
-     * 按 uri 匹配现有媒体库条目并写回进度、最近播放时间与收藏，同时恢复/合并标签：
-     * 仅新增备份中的标签关联，缺失标签经 TagPolicy 规范化后批量创建并复用同名标签，不删除现有标签。
-     * 未知 uri 跳过并计入 skipped；标签阶段按块容错，失败数计入 MergeStats.tagFailures。
-     */
-    suspend fun importLibraryBackup(entries: List<LibraryBackupEntry>): MergeStats {
-        if (entries.isEmpty()) return MergeStats(updated = 0, skipped = 0)
-        val mediaIdByUri = mediaItemDao.getAll().associate { entity -> entity.uri to entity.id }
-        val plan = LibraryBackup.mergeIntoExisting(entries, mediaIdByUri.keys)
-        for (entry in plan.entries) {
-            mediaItemDao.applyBackupEntry(
-                uri = entry.uri,
-                positionMs = entry.positionMs,
-                playedAt = entry.lastPlayedAt,
-                isFavorite = entry.isFavorite,
-            )
-        }
-        val tagStats = restoreBackupTags(plan.entries, mediaIdByUri)
-        return plan.stats.copy(
-            tagsAdded = tagStats.tagsAdded,
-            tagFailures = tagStats.tagFailures,
-        )
-    }
-
-    private suspend fun restoreBackupTags(
-        entries: List<LibraryBackupEntry>,
-        mediaIdByUri: Map<String, Long>,
-    ): BackupTagStats {
-        val tagsByMediaId = LinkedHashMap<Long, Set<String>>()
-        for (entry in entries) {
-            if (entry.tags.isEmpty()) continue
-            val mediaId = mediaIdByUri[entry.uri] ?: continue
-            tagsByMediaId[mediaId] = tagsByMediaId[mediaId].orEmpty() + entry.tags
-        }
-        if (tagsByMediaId.isEmpty()) return BackupTagStats(tagsAdded = 0, tagFailures = 0)
-        val plannedAssociations = tagsByMediaId.values.sumOf { tags -> tags.size }
-        val dao = tagDao ?: return BackupTagStats(tagsAdded = 0, tagFailures = plannedAssociations)
-        val names = LinkedHashSet<String>().apply {
-            tagsByMediaId.values.forEach { tags -> addAll(tags) }
-        }.toList()
-        val tagIdByName = try {
-            resolveBackupTagIds(dao, names)
-        } catch (error: Exception) {
-            if (error is CancellationException) throw error
-            return BackupTagStats(tagsAdded = 0, tagFailures = plannedAssociations)
-        }
-        val refs = ArrayList<MediaTagCrossRef>(plannedAssociations)
-        var failed = 0
-        for ((mediaId, tags) in tagsByMediaId) {
-            for (name in tags) {
-                val tagId = tagIdByName[name]
-                if (tagId == null) {
-                    failed++
-                } else {
-                    refs += MediaTagCrossRef(mediaId = mediaId, tagId = tagId)
-                }
-            }
-        }
-        var added = 0
-        for (chunk in refs.chunked(TAG_INSERT_CHUNK_SIZE)) {
-            try {
-                added += dao.insertCrossRefs(chunk).count { rowId -> rowId != -1L }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                failed += chunk.size
-            }
-        }
-        return BackupTagStats(tagsAdded = added, tagFailures = failed)
-    }
-
-    /** 批量按名查询标签，缺失名称经 IGNORE 批量新建后回查 id；单块异常不中断其余块。 */
-    private suspend fun resolveBackupTagIds(dao: TagDao, names: List<String>): Map<String, Long> {
-        val resolved = HashMap<String, Long>()
-        for (chunk in names.chunked(TAG_QUERY_CHUNK_SIZE)) {
-            for (tag in dao.getByNames(chunk)) resolved[tag.name] = tag.id
-        }
-        val missing = names.filter { name -> name !in resolved }
-        if (missing.isEmpty()) return resolved
-        val createdAt = System.currentTimeMillis()
-        for (chunk in missing.chunked(TAG_INSERT_CHUNK_SIZE)) {
-            try {
-                dao.insertTags(chunk.map { name -> TagEntity(name = name, createdAt = createdAt) })
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-            }
-            val unresolved = chunk.filter { name -> name !in resolved }
-            if (unresolved.isEmpty()) continue
-            try {
-                for (tag in dao.getByNames(unresolved)) resolved[tag.name] = tag.id
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-            }
-        }
-        return resolved
     }
 }

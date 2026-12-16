@@ -18,8 +18,9 @@ members:
   QueueAbRepeatSection.kt: 队列弹层 A-B 循环控制区 AbRepeatSection 与错误文案 abRepeatErrorLabel
   QueueMediaInfoSection.kt: 队列弹层当前媒体信息区 MediaInfoSection（文件信息/技术信息/操作按钮与 MediaInfoRow）
   QueueItemRow.kt: 队列条目行 QueueItemRow
+  PlayerHaptics.kt: 播放页触觉统一闸门（performPlayerHaptic 与 gatedPlayerHapticFeedback 读取 settings.hapticsEnabled，关闭时全部自定义触觉不触发；覆盖播放暂停、双击快进快退、长按倍速与进度条拖动/磁吸）
   PlayerLockOverlay.kt: 锁定时只显示的触控锁定浮层与 56dp 解锁按钮（3 秒后自动隐藏、TalkBack 自动聚焦解锁按钮），以及底部 48dp 锁定/解锁入口按钮
-  PlayerGestureHost.kt: 手势层宿主；PlayerScreenLayout 在视频与音频页装配 PlayerGestureHost，把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速与恢复提示、横向拖动进度（取消回滚 HUD）、左右半屏纵向亮度/音量调整与取消回滚、长按取消映射到 PlayerScreenState 与 PlayerScreenActions；透传设置中的横向滑动/双击/长按倍速开关（默认 true），锁定时经 enabled=false 禁用手势层
+  PlayerGestureHost.kt: 手势层宿主；PlayerScreenLayout 在视频与音频页装配 PlayerGestureHost，把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速与恢复提示、横向拖动进度（取消回滚 HUD）、左右半屏纵向亮度/音量调整与取消回滚、长按取消映射到 PlayerScreenState 与 PlayerScreenActions；透传设置中的横向滑动/双击/长按倍速开关（默认 true）与触觉反馈开关 hapticsEnabled，锁定时经 enabled=false 禁用手势层
   PlayerSheetsBinding.kt: 弹层绑定层；PlayerScreen 在布局后调用，将状态容器、定时停止（含 activeCustomMinutes 与 onSelectCustom）、轨道选项与外挂字幕标签映射到 PlayerSheetsHost 六个弹层参数（倍速作用域标签、音量/均衡器、定时停止、音轨与字幕/外挂字幕选择与移除、亮度、队列与 A-B 循环，以及可选的 isCapturing、onCaptureFrame、onSharePlaybackPosition、onShareMediaFile 与 onOpenMediaExternally 参数）
   PlayerScreenEffects.kt: 播放副作用集合（通知权限、亮屏与亮度恢复、系统栏显隐与图标明暗（PiP 中不触碰系统栏）、控制层自动隐藏与轨道/亮度/队列弹层联动、HUD 定时隐藏（revision 重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（到期前 3 秒按 FADE_STEP_INTERVAL_MS 逐级渐弱、暂停后恢复音量，协程取消时 finally 恢复；END_OF_CURRENT 不渐弱）、播放监听与 ON_STOP/离开清理，PiP 中 ON_STOP 不暂停；PlayerTrackUiState 含 techInfo 技术信息）及 PlayerResizeModes/applyWindowBrightness/resolveSystemBrightness、PlayerTrackUiState、rememberPlayerTrackUiState（Tracks 监听与选项转换）、selectAudioChoice/selectSubtitleChoice/resetTrackSelection（TrackSelectionOverride 与字幕禁用）、applyTrackLanguagePreferences（buildUpon 写入首选音轨/字幕语言并保留 overrides，空偏好清空为 null）
   PlayerAudioLayout.kt: 音频页竖屏将封面/标题/控制组/进度时间组整体居中，横屏左封面信息、右控制组并按可用高度收缩封面，AudioArtwork 封面占位

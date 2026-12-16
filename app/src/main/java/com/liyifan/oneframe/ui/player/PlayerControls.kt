@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
+[INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
+[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调，同时用稳定包装的 gatedPlayerHapticFeedback 经 LocalHapticFeedback 包裹 PlayerSeekBar，使拖动起步与端点磁吸触觉按 hapticsEnabled 实时生效；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,12 +47,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -393,10 +397,16 @@ fun PlayerBottomControls(
     modifier: Modifier = Modifier,
     darkOverlay: Boolean = true,
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
+    hapticsEnabled: Boolean = true,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
     val overlayAccent = if (darkOverlay && appColors.isLight) Color.White else appColors.accent
+    val platformHaptic = LocalHapticFeedback.current
+    val currentHapticsEnabled = rememberUpdatedState(hapticsEnabled)
+    val seekBarHaptic = remember(platformHaptic) {
+        gatedPlayerHapticFeedback(platformHaptic) { currentHapticsEnabled.value }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -429,18 +439,20 @@ fun PlayerBottomControls(
                 )
             }
         }
-        PlayerSeekBar(
-            positionMs = displayedPositionMs,
-            bufferedPositionMs = bufferedPositionMs,
-            durationMs = durationMs,
-            isScrubbing = isScrubbing,
-            onScrubStart = onScrubStart,
-            onScrub = onScrub,
-            onScrubEnd = onScrubEnd,
-            darkBackground = darkOverlay,
-            onScrubCancel = onScrubCancel,
-            onAccessibilitySeek = onAccessibilitySeek,
-        )
+        CompositionLocalProvider(LocalHapticFeedback provides seekBarHaptic) {
+            PlayerSeekBar(
+                positionMs = displayedPositionMs,
+                bufferedPositionMs = bufferedPositionMs,
+                durationMs = durationMs,
+                isScrubbing = isScrubbing,
+                onScrubStart = onScrubStart,
+                onScrub = onScrub,
+                onScrubEnd = onScrubEnd,
+                darkBackground = darkOverlay,
+                onScrubCancel = onScrubCancel,
+                onAccessibilitySeek = onAccessibilitySeek,
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

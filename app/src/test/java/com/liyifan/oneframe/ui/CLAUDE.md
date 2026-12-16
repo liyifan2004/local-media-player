@@ -2,6 +2,7 @@ module: test/ui/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
+  player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射）
   folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案）
   history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案）

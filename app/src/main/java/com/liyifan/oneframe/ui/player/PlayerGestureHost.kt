@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
-[OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关，默认 true）
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；关闭对应开关时经 PlayerGesturePolicy 禁止双击动作、横向 seek 与长按倍速（不触发触觉与 HUD，开关关闭时恢复正在进行的临时倍速）；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
+[OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关与 hapticsEnabled 触觉开关，默认 true）
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；双击与长按的自定义触觉统一经 performPlayerHaptic 按 hapticsEnabled 过滤；关闭对应开关时经 PlayerGesturePolicy 禁止双击动作、横向 seek 与长按倍速（不触发触觉与 HUD，开关关闭时恢复正在进行的临时倍速）；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,7 @@ internal fun PlayerGestureHost(
     gestureHorizontalSeekEnabled: Boolean = true,
     gestureDoubleTapSeekEnabled: Boolean = true,
     gestureLongPressSpeedEnabled: Boolean = true,
+    hapticsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(gestureLongPressSpeedEnabled) {
@@ -73,12 +74,12 @@ internal fun PlayerGestureHost(
                 )
                 when (action) {
                     DoubleTapAction.REWIND -> {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                         actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
                     }
 
                     DoubleTapAction.FORWARD -> {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                         actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
                     }
 
@@ -89,7 +90,7 @@ internal fun PlayerGestureHost(
             },
             onLongPressStart = {
                 if (PlayerGesturePolicy.shouldEnterLongPressSpeed(gestureLongPressSpeedEnabled)) {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                     ui.longPressHolding = true
                     player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true))
                     ui.interactionTick++
@@ -98,7 +99,7 @@ internal fun PlayerGestureHost(
             onLongPressEnd = {
                 if (ui.longPressHolding) {
                     if (gestureLongPressSpeedEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                         actions.showHud(
                             PlayerHud(
                                 Icons.Rounded.Speed,
