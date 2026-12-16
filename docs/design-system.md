@@ -326,9 +326,17 @@ omitted: []
 
 模块化导航见 `docs/design-system-modules.md`；素材与命名规范见 `docs/design-assets/asset-naming.md`。
 
+
+### 9.6 评估记录（Material You / 可读行宽 / APCA / 品牌展示背景）
+
+- **Material You 动态取色（VIS-A23）**：不启用系统动态取色，避免引入用户壁纸中的蓝色/青色系与对比度不可控风险；保留九套人工校准主题。若未来提供动态中性色，须先经过 `PaletteContrastTest` 的对比度、色弱与表面 ΔL 门禁。
+- **可读行宽（VIS-C23）**：设置页与关于页在 expanded 宽度通过 `contentMaxWidthDp = 840dp` 居中限宽，约 65–75ch；长说明文本不跨满屏。
+- **APCA 补充评估（VIS-G13）**：当前以 WCAG 2.1 AA（4.5:1 文本 / 3:1 非文本）作为强制门禁；APCA 仅作为后续可选参考，不替代现有自动断言。
+- **品牌展示背景（VIS-B27）**：采用暖纸编辑（浅色）与深墨影院（深色）两套背景；其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）不纳入应用内视觉，避免玻璃/流体效果与无渐变原则冲突。
+
 ## 10. 变更记录
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |

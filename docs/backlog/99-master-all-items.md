@@ -627,7 +627,7 @@
 - **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ✅；v0.5.78；high_text_contrast_enabled；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
 - **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ✅；v0.5.77；PaletteContrastTest 模拟；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
 - **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ✅；v0.5.45；AppStatusMessage；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）
-- **VIS-A23** 评估 Material You 动态取色（Android 12+）与「禁用蓝色」规则的兼容方案（去蓝暖化或仅取中性色）（状态 ⬜；优先级 P3；IMP android.md；DS §1.1 全局规则 1）
+- **VIS-A23** 评估 Material You 动态取色（Android 12+）与「禁用蓝色」规则的兼容方案（去蓝暖化或仅取中性色）（状态 ✅；v0.6.1；design-system §9.6 评估；优先级 P3；IMP android.md；DS §1.1 全局规则 1）
 - **VIS-A24** 主题导出为 JSON/文本分享，支持从文件导入（状态 ⬜；优先级 P3；主题体系候选）
 - **VIS-A25** 自定义主题编辑器：用户选底色/强调色，自动生成全套语义 Token 并校验对比度（状态 ⬜；优先级 P3；QIAOMU 12 颜色井；A2 门禁复用）
 - **VIS-A26** 以 OKLCH 重新派生全部色阶，消除手工色偏并保证色相感知均匀（状态 ⬜；优先级 P3；ID §7 感知均匀性；IMP colorize；DSYS）
@@ -663,7 +663,7 @@
 - **VIS-B24** 播放器步进按钮（10 秒）图标与内嵌文字的光学对齐校准（状态 🔧；优先级 P2；PlayerControls.kt；NUDGE 7）
 - **VIS-B25** 通知栏大图标/颜色 accent 与主题一致性（状态 ⬜；优先级 P2；PlaybackService.kt；PRORULE）
 - **VIS-B26** 用 logo-generator 12 背景中的 4 选（纸本编辑/磨砂穹顶/UI 容器/瑞士扁平）产出品牌展示图（状态 ⬜；优先级 P2；ICON 展示背景段；LOGO background_styles.md）
-- **VIS-B27** 评估其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）取舍（状态 ⬜；优先级 P3；LOGO background_styles.md）
+- **VIS-B27** 评估其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）取舍（状态 ✅；v0.6.1；design-system §9.6 结论；优先级 P3；LOGO background_styles.md）
 - **VIS-B28** 应用商店图标 512×512、Feature Graphic 1024×500、手机截图模板（状态 ⬜；优先级 P2；LOGO SKILL；PRORULE 资产）
 - **VIS-B29** 应用内主视觉/商店宣传图统一暖纸编辑或深墨影院两套背景（状态 ⬜；优先级 P2；ICON 展示背景；QIAOMU 纸本/编辑风格）
 - **VIS-B30** 品牌色定义：墨白、朱砂、松烟、鎏金四色与 8 套主题 accent 的从属关系（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；ICON 配色约束；COLOR）
@@ -691,7 +691,7 @@
 - **VIS-C20** 空态/错误态文案层级：标题 titleMedium + 说明 bodyMedium + 操作按钮，措辞不责备（状态 🔧；优先级 P2；NUDGE 4 沟通；QIAOMU 58 空状态）
 - **VIS-C21** 检查中文 SemiBold 在 14sp 以下笔画粘连，必要时改 Medium（状态 ✅；v0.5.94；≤12sp 使用 Medium，SemiBold 仅 ≥14sp；优先级 P3；TYPE titleSmall/labelLarge）
 - **VIS-C22** 主题卡说明文字 `minLines = 2` 与不同字体缩放下的卡片等高对齐（状态 🔧；优先级 P2；SettingsScreen.kt ThemeCard）
-- **VIS-C23** 设置/关于等说明类长文本最大行宽（平板/横屏不超过 65–75ch）（状态 ⬜；优先级 P2；IMP craft-floor；PRORULE 可读 measure）
+- **VIS-C23** 设置/关于等说明类长文本最大行宽（平板/横屏不超过 65–75ch）（状态 ✅；v0.6.1；contentMaxWidthDp 840dp ≈ 65–75ch；优先级 P2；IMP craft-floor；PRORULE 可读 measure）
 - **VIS-D1** 4dp 间距网格 + `AppSpacing` 语义间距（screen/card/section/sheet）（状态 ✅；优先级 —；SPACE；DS §4.1）
 - **VIS-D2** 圆角阶梯 6/10/12/16/24dp，卡片 12、按钮 10、弹层 24（状态 ✅；优先级 —；TYPE AppShapes；DS §4.2）
 - **VIS-D3** 触控目标 48dp、芯片 44dp、相邻热区 ≥8dp（状态 ✅；优先级 —；DS §4.3；ID §8）
@@ -791,7 +791,7 @@
 - **VIS-G10** 深色主题对比度独立评审（不沿用浅色结论）（状态 ✅；优先级 —；PaletteContrastTest；PRORULE）
 - **VIS-G11** 外接键盘/焦点遍历可见性与焦点归还测试（状态 ⬜；优先级 P3；ID §3 焦点管理 🧪）
 - **VIS-G12** 横竖屏、分屏、小屏回归矩阵文档化（状态 ✅；v0.5.81；docs/regression-matrix.md；优先级 P2；DS §9.1；PRORULE pre-delivery）
-- **VIS-G13** APCA 对比度补充评估（可选，作为 WCAG 之外的参考）（状态 ⬜；优先级 P3；QIAOMU / IMP colorize）
+- **VIS-G13** APCA 对比度补充评估（可选，作为 WCAG 之外的参考）（状态 ✅；v0.6.1；design-system §9.6 评估；优先级 P3；QIAOMU / IMP colorize）
 - **R2PV-001** 定义 320dp 窄屏下视频五键控制组（48+52+72+52+48 + 4×8dp=304dp，加两侧 16dp 栅格=336dp）的溢出收缩规则：缩间距或步长键改 48dp（类别 播放器视觉；优先级 P1；PlayerControls.kt PlayerCenterControls；NUDGE 16；IMP craft-floor）
 - **R2PV-002** 修复 `PlayerHudPill` 音量/亮度进度条填充在浅色主题的近黑不可见问题：改用白色或专用 HUD 填充 token（类别 播放器视觉；优先级 P0；PlayerControls.kt L486 `appColors.accent`；NUDGE 15 对比度；IMP android）
 - **R2PV-003** 建立三套浮层的视觉角色 token 表：瞬时 HUD（78% 黑底、0.9 缩放入场）、长按倍速条（76% 黑底、无缩放）、进度拖动气泡（surfaceElevated、8dp 圆角），禁止互相混用（类别 播放器视觉；优先级 P2；PlayerScreen.kt L733、PlayerControls.kt L459/L504、PlayerSeekBar.kt；NUDGE 13 视觉；DSYS component tokens）
