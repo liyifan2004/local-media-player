@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -50,8 +51,8 @@ internal fun BoxScope.PlayerTopBarOverlay(
     AnimatedVisibility(
         visible = topBarVisible,
         modifier = Modifier.align(Alignment.TopCenter),
-        enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(160)),
+        enter = fadeIn(tween(MotionDuration.Comfortable)),
+        exit = fadeOut(tween(MotionDuration.Standard)),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             val showDirectory = !isExternalMediaId(item.id)
@@ -113,8 +114,8 @@ internal fun BoxScope.PlayerHudOverlay(
         modifier = Modifier
             .align(Alignment.Center)
             .offset(y = (-Spacing.s112)),
-        enter = fadeIn(tween(130)) + scaleIn(tween(150), initialScale = 0.9f),
-        exit = fadeOut(tween(180)),
+        enter = fadeIn(tween(MotionDuration.Micro)) + scaleIn(tween(MotionDuration.Fast), initialScale = 0.9f),
+        exit = fadeOut(tween(MotionDuration.Comfortable)),
     ) {
         hud?.let { currentHud ->
             PlayerHudPill(hud = currentHud)

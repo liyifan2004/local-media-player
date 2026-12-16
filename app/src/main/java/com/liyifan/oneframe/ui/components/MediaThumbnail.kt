@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.components
 
+import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.appColors
 
 import android.graphics.Bitmap
@@ -83,7 +84,7 @@ fun MediaThumbnail(
         val imageBitmap = bitmap?.asImageBitmap()
         val imageAlpha by animateFloatAsState(
             targetValue = if (imageBitmap != null) 1f else 0f,
-            animationSpec = tween(durationMillis = 320),
+            animationSpec = tween(durationMillis = MotionDuration.Slow),
             label = "media-thumbnail-alpha",
         )
         if (imageBitmap != null) {

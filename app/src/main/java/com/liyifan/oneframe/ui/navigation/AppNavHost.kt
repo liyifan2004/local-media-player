@@ -12,7 +12,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,13 +60,12 @@ import com.liyifan.oneframe.ui.settings.SettingsRoute
 import com.liyifan.oneframe.ui.tags.TagsRoute
 import com.liyifan.oneframe.ui.tags.TagsViewModel
 import kotlinx.coroutines.CancellationException
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.Locale
-
-/** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
-private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 /** 静态 App Shortcuts 使用的自定义 action 常量，与 shortcuts.xml 及 AndroidManifest.xml 保持一致。 */
 object ShortcutActions {
@@ -144,14 +142,14 @@ fun AppNavHost(
         navController = navController,
         startDestination = Routes.HOME,
         enterTransition = {
-            fadeIn(tween(180, easing = EaseOut)) +
-                slideInVertically(tween(220, easing = EaseOut)) { it / 24 }
+            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                slideInVertically(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { it / 24 }
         },
-        exitTransition = { fadeOut(tween(140, easing = EaseOut)) },
-        popEnterTransition = { fadeIn(tween(180, easing = EaseOut)) },
+        exitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) },
+        popEnterTransition = { fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) },
         popExitTransition = {
-            fadeOut(tween(140, easing = EaseOut)) +
-                slideOutVertically(tween(200, easing = EaseOut)) { it / 24 }
+            fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                slideOutVertically(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) { it / 24 }
         },
     ) {
         composable(Routes.HOME) { backStackEntry ->

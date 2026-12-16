@@ -58,6 +58,7 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
+import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -256,8 +257,8 @@ internal fun PlayerScreenLayout(
             AnimatedVisibility(
                 visible = videoControlsVisible,
                 modifier = Modifier.matchParentSize(),
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(160)),
+                enter = fadeIn(tween(MotionDuration.Comfortable)),
+                exit = fadeOut(tween(MotionDuration.Standard)),
             ) {
                 Box(
                     modifier = Modifier
@@ -312,8 +313,8 @@ internal fun PlayerScreenLayout(
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = Spacing.s64),
-            enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(160)),
+            enter = fadeIn(tween(MotionDuration.Micro)),
+            exit = fadeOut(tween(MotionDuration.Standard)),
         ) {
             LongPressSpeedBanner()
         }
@@ -334,8 +335,8 @@ internal fun PlayerScreenLayout(
             AnimatedVisibility(
                 visible = videoControlsVisible,
                 modifier = Modifier.align(Alignment.Center),
-                enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.92f),
-                exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
+                enter = fadeIn(tween(MotionDuration.Standard)) + scaleIn(tween(MotionDuration.Comfortable), initialScale = 0.92f),
+                exit = fadeOut(tween(MotionDuration.Fast)) + scaleOut(tween(MotionDuration.Fast), targetScale = 0.94f),
             ) {
                 centerControlsContent(videoControlBackground, Color.White)
             }
@@ -343,8 +344,8 @@ internal fun PlayerScreenLayout(
             AnimatedVisibility(
                 visible = videoControlsVisible,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(160)),
+                enter = fadeIn(tween(MotionDuration.Comfortable)),
+                exit = fadeOut(tween(MotionDuration.Standard)),
             ) {
                 Box(
                     modifier = Modifier
@@ -372,8 +373,8 @@ internal fun PlayerScreenLayout(
 
         AnimatedVisibility(
             visible = !ui.isControlsLocked && ui.isEnded && ui.playbackErrorCategory == null,
-            enter = fadeIn(tween(220)),
-            exit = fadeOut(tween(160)),
+            enter = fadeIn(tween(MotionDuration.Entrance)),
+            exit = fadeOut(tween(MotionDuration.Standard)),
         ) {
             EndedOverlay(
                 item = item,

@@ -750,13 +750,13 @@
 - **VIS-F3** Token 三层架构落地：primitive（墨/纸色阶）→ semantic（`AppColors`）→ component（按钮/卡片/角标）（状态 ⬜；优先级 P1；DSYS token-architecture.md；IMP colorize）
 - **VIS-F4** 新增组件级 Token（按钮高、卡片内边距、角标圆角、图标尺寸等）替代散落常量（状态 ⬜；优先级 P2；DSYS component-tokens.md；SPACE 现有语义间距可扩展）
 - **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ⬜；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
-- **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ⬜；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
+- **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ✅；v0.5.43；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
 - **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ⬜；优先级 P2；ID §14 第 7 条）
 - **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ⬜；优先级 P2；DS §1 视觉语言；IMP craft-floor）
 - **VIS-F9** 若引入阴影：规定「偏移+柔化模糊、单一光源」，禁零偏移彩色光晕（状态 ⬜；优先级 P3；NUDGE 13 光源；IMP craft-floor）
 - **VIS-F10** Spacing 阶梯审计：`s44/s52/s60/s104/s112/s176` 等非连续值是否保留并文档化（状态 🔧；优先级 P1；SPACE L14–38；NUDGE 8 秩序）
 - **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ⬜；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
-- **VIS-F12** 硬编码颜色门禁：静态检查 `Color(0x` 仅允许出现在 `ui/theme`（状态 ⬜；优先级 P1；DS §1.1 规则 6；当前 grep 为 0，需防回归）
+- **VIS-F12** 硬编码颜色门禁：静态检查 `Color(0x` 仅允许出现在 `ui/theme`（状态 ✅；v0.5.43；DesignSystemGateTest；优先级 P1；DS §1.1 规则 6；当前 grep 为 0，需防回归）
 - **VIS-F13** 硬编码间距门禁：检查 UI 层 `.dp` 直接使用，推动引用 Spacing/AppSpacing（状态 ⬜；优先级 P2；SPACE 头部声明；DSYS validate）
 - **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ⬜；优先级 P2；DS §1.3；PRORULE 图标一致）
 - **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ⬜；优先级 P3；DS §1.3；IMP craft-floor）

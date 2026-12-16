@@ -76,6 +76,7 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
@@ -83,9 +84,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val ControlBackground = Color.Black.copy(alpha = 0.56f)
-
-/** 白色主播放圆上的固定深色图标，不随浅色主题变成近白。 */
-private val PlayerPlayIconInk = Color(0xFF14120F)
 
 data class PlayerHud(
     val icon: ImageVector,
@@ -380,7 +378,7 @@ fun PlayerCenterControls(
                 } else {
                     stringResource(R.string.player_play)
                 },
-                tint = PlayerPlayIconInk,
+                tint = MediaOverlayTokens.PlayIconInk,
                 modifier = Modifier.size(36.dp),
             )
         }

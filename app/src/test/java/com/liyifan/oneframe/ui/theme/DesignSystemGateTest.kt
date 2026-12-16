@@ -1,0 +1,90 @@
+/*
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、动画时长与缓动只允许引用 Motion.kt 的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class DesignSystemGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+
+    private fun resolveMainJavaDir(): File {
+        val candidates = buildList {
+            add(File(workingDir, "src/main/java"))
+            add(File(workingDir, "app/src/main/java"))
+            var cursor: File? = workingDir
+            while (cursor != null) {
+                add(File(cursor, "src/main/java"))
+                add(File(cursor, "app/src/main/java"))
+                cursor = cursor.parentFile
+            }
+        }.distinct()
+        return candidates.firstOrNull { it.isDirectory } ?: throw AssertionError(
+            "找不到主源码目录。当前工作目录：${workingDir.absolutePath}",
+        )
+    }
+
+    private fun kotlinSources(): List<File> =
+        resolveMainJavaDir().walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+
+    private fun stripComments(source: String): String {
+        val withoutBlockComments = source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
+        return withoutBlockComments.lineSequence()
+            .filterNot { it.trimStart().startsWith("//") }
+            .joinToString("\n")
+    }
+
+    private fun relativePath(file: File): String =
+        file.relativeTo(resolveMainJavaDir()).invariantSeparatorsPath
+            .removePrefix("com/liyifan/oneframe/")
+
+    @Test
+    fun hardcoded_color_literals_only_allowed_in_theme_package() {
+        val colorLiteral = Regex("""Color\(\s*0x[0-9A-Fa-f_]+\s*\)""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path.startsWith("ui/theme/")) return@flatMap emptyList()
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            content.lineSequence().mapIndexedNotNull { index, line ->
+                if (colorLiteral.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+            }.toList()
+        }
+        assertTrue(
+            "ui/theme 之外出现硬编码颜色字面量，请迁入 Color.kt：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun animation_durations_and_easing_only_use_motion_tokens() {
+        val numericTween = Regex("""\btween\(\s*(?:durationMillis\s*=\s*)?\d""")
+        val easingCurve = Regex("""CubicBezierEasing\(""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/theme/Motion.kt") return@flatMap emptyList()
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            content.lineSequence().mapIndexedNotNull { index, line ->
+                if (numericTween.containsMatchIn(line) || easingCurve.containsMatchIn(line)) {
+                    "$path:${index + 1}: ${line.trim()}"
+                } else {
+                    null
+                }
+            }.toList()
+        }
+        assertTrue(
+            "动画规格出现数字时长或自定义缓动，请引用 MotionDuration / MotionEasing：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun main_source_directory_is_scanned() {
+        assertTrue("主源码目录应包含 ui/theme/Motion.kt", kotlinSources().any { relativePath(it) == "ui/theme/Motion.kt" })
+    }
+}

@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 
@@ -43,8 +44,8 @@ fun DelayedLoadingIndicator(
     }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(160)),
-        exit = fadeOut(tween(120)),
+        enter = fadeIn(tween(MotionDuration.Standard)),
+        exit = fadeOut(tween(MotionDuration.Micro)),
         modifier = modifier,
     ) {
         CircularProgressIndicator(

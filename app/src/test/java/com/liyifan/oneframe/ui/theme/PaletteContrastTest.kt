@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（八套主题全部语义配色组合 WCAG AA 4.5:1 对比度断言）
-[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1 即失败。
+[OUTPUT]: 导出 PaletteContrastTest（八套主题语义配色 WCAG AA 4.5:1 对比度、图形色 3:1 非文本对比度与浅深色标记断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1，或图形色对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,33 @@ class PaletteContrastTest {
             val onSurface = contrast(palette.textPrimary, palette.surface)
             assertTrue("${themeId.name} textPrimary/background $onBackground < 7", onBackground >= 7.0)
             assertTrue("${themeId.name} textPrimary/surface $onSurface < 7", onSurface >= 7.0)
+        }
+    }
+
+    @Test
+    fun semantic_graphical_colors_meet_three_to_one_on_all_surfaces() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val backgrounds = listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+                "surfaceHigh" to palette.surfaceHigh,
+            )
+            val foregrounds = listOf(
+                "accent" to palette.accent,
+                "warning" to palette.warning,
+                "error" to palette.error,
+            )
+            foregrounds.forEach { (foregroundName, foreground) ->
+                backgrounds.forEach { (backgroundName, background) ->
+                    val ratio = contrast(foreground, background)
+                    assertTrue(
+                        "${themeId.name} $foregroundName/$backgroundName contrast $ratio < 3",
+                        ratio >= 3.0,
+                    )
+                }
+            }
         }
     }
 

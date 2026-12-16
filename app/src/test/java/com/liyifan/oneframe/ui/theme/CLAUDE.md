@@ -2,5 +2,6 @@ module: test/ui/theme/
 level: L2
 parent: ../CLAUDE.md
 members:
-  PaletteContrastTest.kt: 遍历 AppThemeId 全部八套调色板，断言 18 组文字/强调/警告/错误语义配对对比度 ≥4.5:1，并核对浅色/深色标记
+  PaletteContrastTest.kt: 遍历 AppThemeId 全部八套调色板，断言 18 组文字/强调/警告/错误语义配对对比度 ≥4.5:1，断言 accent/warning/error 对全部表面层 ≥3:1 非文本对比度，并核对浅色/深色标记
+  DesignSystemGateTest.kt: 扫描 app/src/main/java 全部 Kotlin 源码，门禁 ui/theme 之外不得出现 Color(0x…) 字面量、除 Motion.kt 外不得写数字 tween 时长或 CubicBezierEasing 曲线
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

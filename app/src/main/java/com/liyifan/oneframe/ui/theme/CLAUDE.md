@@ -3,7 +3,8 @@ level: L2
 parent: ../CLAUDE.md
 members:
   AppFocusIndication.kt: 统一键盘/TV 焦点视觉（AppFocusIndication IndicationNodeFactory 监听 Focus/Press Interaction，绘制 accent 2dp 焦点环 + onAccent 内衬与按压覆盖层；rememberAppFocusIndication 读取主题色）
-  Color.kt: 八套自建浅深主题 AppColors（isLight/background/surface/surfaceElevated/surfaceHigh/outline/borderSubtle/accent/onAccent/accentContainer/onAccentContainer/warning/error/textPrimary/textSecondary/textTertiary）：锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红；LocalAppColors、appColors 与按 isLight 选择 light/darkColorScheme 的 toColorScheme
+  Color.kt: 八套自建浅深主题 AppColors（isLight/background/surface/surfaceElevated/surfaceHigh/outline/borderSubtle/accent/onAccent/accentContainer/onAccentContainer/warning/error/textPrimary/textSecondary/textTertiary）：锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红；MediaOverlayTokens（媒体遮罩固定色 PlayIconInk）；LocalAppColors、appColors 与按 isLight 选择 light/darkColorScheme 的 toColorScheme
+  Motion.kt: 全局动效 token（MotionDuration Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320 毫秒，MotionEasing.Emphasized 强减速曲线 0.23,1,0.32,1）；页面转场、浮层显隐、缩略图淡入与选中变色统一引用，DesignSystemGateTest 禁止界面散落数字 tween 与自定义曲线
   Spacing.kt: 4dp 基础间距阶梯 Spacing 与按格式塔关系定义的语义间距 AppSpacing（页面/区块/卡片/行内/弹层）
   Type.kt: AppTypography 字体层级（标题 SemiBold、正文 14–15sp）、TabularNumberFeature 与 TextStyle.tabular() 等宽数字扩展、AppShapes 圆角形状体系（6/10/12/16/24dp）
   Theme.kt: OneFrameTheme(themeId, followSystemTheme, fontScale) 主题入口（在 MaterialTheme 内容层提供 LocalIndication 为 AppFocusIndication），按 isSystemInDarkTheme 解析配对生效主题并注入调色板与 Material3 ColorScheme、字体与形状，并按 FontScalePolicy.clampedThemeScale 缩放 LocalDensity 字体倍率即时生效

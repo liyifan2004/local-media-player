@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.importflow
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +65,7 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 
@@ -289,6 +291,7 @@ internal fun CurrentFolderCard(
     }
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) appColors.accentContainer else appColors.surface,
+        animationSpec = tween(MotionDuration.Fast),
         label = "current-folder-bg",
     )
 
@@ -390,6 +393,7 @@ internal fun FolderNodeRow(
     val folderMetaText = mediaText + childrenSuffix + coveredSuffix
     val backgroundColor by animateColorAsState(
         targetValue = if (checked) appColors.accentContainer else appColors.surface,
+        animationSpec = tween(MotionDuration.Fast),
         label = "folder-row-bg",
     )
     Row(
