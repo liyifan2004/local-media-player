@@ -14,8 +14,9 @@ members:
   PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null）
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
+  FolderSearchPolicy.kt: 目录内搜索纯规则（normalizeQuery 复用 MediaSearchPolicy 去首尾空白、isSearchActive 空白返回 false、matchesKeyword 空白不过滤且标题/文件名不区分大小写匹配、belongsToDirectory 直属匹配规范化 parentPath 相等且递归匹配当前目录与后代目录并用「当前目录/」前缀避免 dir 误匹配 directory2、matches 组合目录归属与关键词），供 FolderViewModel 使用
   ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）
-  HomeLibraryPolicy.kt: 首页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder）
+  HomeLibraryPolicy.kt: 首页与收藏页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection / FavoritesFilter / FavoritesKey / FavoritesStats / FavoriteLocationGroup；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder；收藏页筛选 favoriteMatchesFilter / filterFavorites、类型计数 favoritesStats、自然序稳定排序 sortFavorites 与按位置分组 groupFavoritesByLocation）
   HistoryPolicy.kt: 播放历史纯规则（HistoryKey / HistoryProgressKind / HistoryFilter / HistoryRecord / HistoryStats；isHistoryEntry 过滤 lastPlayedAt 必须为正、isEmpty 空状态判断、orderIds 按 id 去重保留最大时间戳并按 lastPlayedAt 与 id 倒序、progressKind 分组进行中/已看完/已播放、progressFraction 进度比例夹取、matchesFilter 与 filter 按全部/视频/音频/收藏/未看完筛选（未看完复用 MediaSearchPolicy.isUnfinished）、watchedDurationMs 累计观看时长（已看完计全长、观看中计进度并夹取到全长）、stats 汇总总条数/已看完/观看中/收藏/累计观看时长）
   PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
   PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化

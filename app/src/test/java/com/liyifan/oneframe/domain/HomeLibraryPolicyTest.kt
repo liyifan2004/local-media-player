@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.HomeLibraryPolicy、HomeSection、HomePlayedKey、HomeFavoriteKey、MediaType
-[OUTPUT]: 导出 HomeLibraryPolicyTest（首页区块顺序与可见性、空态、最近播放排序截断、收藏标签与分组规则测试）
-[POS]: domain 层首页纯规则的单元测试。覆盖区块顺序、可见区块过滤、空态判断、最近播放倒序与截断、同时间戳 id 兜底、收藏目录/类型标签与按文件夹分组。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.HomeLibraryPolicy、HomeSection、HomePlayedKey、HomeFavoriteKey、FavoritesKey、FavoritesFilter、FavoriteLocationGroup、MediaType
+[OUTPUT]: 导出 HomeLibraryPolicyTest（首页区块顺序与可见性、空态、最近播放排序截断、收藏标签与分组、收藏页筛选/统计/排序/位置分组规则测试）
+[POS]: domain 层首页与收藏页纯规则的单元测试。覆盖区块顺序、可见区块过滤、空态判断、最近播放倒序与截断、同时间戳 id 兜底、收藏目录/类型标签与按文件夹分组、收藏筛选、类型计数、自然序稳定排序与按位置分组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -163,4 +163,105 @@ class HomeLibraryPolicyTest {
         assertEquals(FavoriteFolderGroup(2L, "音乐", listOf(11L, 13L)), groups[0])
         assertEquals(FavoriteFolderGroup(1L, "电影", listOf(12L)), groups[1])
     }
+
+    @Test
+    fun favorites_stats_count_total_video_and_audio() {
+        val favorites = listOf(
+            favoriteKey(id = 1L, title = "A", mediaType = MediaType.VIDEO),
+            favoriteKey(id = 2L, title = "B", mediaType = MediaType.AUDIO),
+            favoriteKey(id = 3L, title = "C", mediaType = MediaType.VIDEO),
+        )
+        assertEquals(
+            FavoritesStats(totalCount = 3, videoCount = 2, audioCount = 1),
+            HomeLibraryPolicy.favoritesStats(favorites),
+        )
+        assertEquals(
+            FavoritesStats(totalCount = 0, videoCount = 0, audioCount = 0),
+            HomeLibraryPolicy.favoritesStats(emptyList()),
+        )
+    }
+
+    @Test
+    fun favorite_filter_matches_media_type() {
+        assertTrue(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.VIDEO, FavoritesFilter.ALL))
+        assertTrue(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.AUDIO, FavoritesFilter.ALL))
+        assertTrue(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.VIDEO, FavoritesFilter.VIDEO))
+        assertFalse(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.AUDIO, FavoritesFilter.VIDEO))
+        assertTrue(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.AUDIO, FavoritesFilter.AUDIO))
+        assertFalse(HomeLibraryPolicy.favoriteMatchesFilter(MediaType.VIDEO, FavoritesFilter.AUDIO))
+    }
+
+    @Test
+    fun sort_favorites_orders_by_folder_then_path_then_natural_title_then_id() {
+        val favorites = listOf(
+            favoriteKey(id = 5L, folderName = "音乐", title = "Track 10"),
+            favoriteKey(id = 4L, folderName = "音乐", title = "Track 2"),
+            favoriteKey(id = 3L, folderName = "电影", parentPath = "Season2", title = "A"),
+            favoriteKey(id = 2L, folderName = "电影", parentPath = "Season1", title = "B"),
+            favoriteKey(id = 1L, folderName = "电影", parentPath = "Season1", title = "B"),
+        )
+        val sorted = HomeLibraryPolicy.sortFavorites(favorites)
+        assertEquals(
+            listOf(1L, 2L, 3L, 4L, 5L),
+            sorted.map { it.id },
+        )
+    }
+
+    @Test
+    fun filter_favorites_applies_filter_and_preserves_stable_order() {
+        val favorites = listOf(
+            favoriteKey(id = 1L, folderName = "音乐", title = "B", mediaType = MediaType.AUDIO),
+            favoriteKey(id = 2L, folderName = "音乐", title = "A", mediaType = MediaType.AUDIO),
+            favoriteKey(id = 3L, folderName = "电影", title = "C", mediaType = MediaType.VIDEO),
+        )
+        assertEquals(
+            listOf(3L),
+            HomeLibraryPolicy.filterFavorites(favorites, FavoritesFilter.VIDEO).map { it.id },
+        )
+        assertEquals(
+            listOf(2L, 1L),
+            HomeLibraryPolicy.filterFavorites(favorites, FavoritesFilter.AUDIO).map { it.id },
+        )
+        assertEquals(
+            listOf(3L, 2L, 1L),
+            HomeLibraryPolicy.filterFavorites(favorites, FavoritesFilter.ALL).map { it.id },
+        )
+    }
+
+    @Test
+    fun group_favorites_by_location_merges_same_folder_and_parent_path() {
+        val favorites = listOf(
+            favoriteKey(id = 1L, folderName = "电影", parentPath = "Season1", title = "A"),
+            favoriteKey(id = 2L, folderName = "电影", parentPath = "Season2", title = "B"),
+            favoriteKey(id = 3L, folderName = "电影", parentPath = "Season1", title = "C"),
+            favoriteKey(id = 4L, folderName = "", parentPath = "", title = "D"),
+        )
+        val groups = HomeLibraryPolicy.groupFavoritesByLocation(favorites)
+        assertEquals(
+            listOf(
+                FavoriteLocationGroup(1L, "Season1", "电影 / Season1", listOf(1L, 3L)),
+                FavoriteLocationGroup(1L, "Season2", "电影 / Season2", listOf(2L)),
+                FavoriteLocationGroup(1L, "", "媒体库", listOf(4L)),
+            ),
+            groups,
+        )
+    }
+
+    private fun favoriteKey(
+        id: Long,
+        folderId: Long = 1L,
+        folderName: String = "电影",
+        parentPath: String = "",
+        relativePath: String = "$id.mp4",
+        title: String = "Title $id",
+        mediaType: MediaType = MediaType.VIDEO,
+    ): FavoritesKey = FavoritesKey(
+        id = id,
+        folderId = folderId,
+        folderName = folderName,
+        parentPath = parentPath,
+        relativePath = relativePath,
+        title = title,
+        mediaType = mediaType,
+    )
 }

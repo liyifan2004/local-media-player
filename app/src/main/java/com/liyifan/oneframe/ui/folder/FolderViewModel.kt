@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、选择集合 selectedIds 与派生 selectionMode、toggleFavorite、removeSelectedMedia）及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项；维护媒体多选集合与多选模式（仅可见媒体可选，切换目录或筛选时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，向页面发送批量结果消息。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia）及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，向页面发送批量结果消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,13 +17,13 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
 import com.liyifan.oneframe.domain.MediaSelectionTarget
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTypeFilter
-import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
@@ -60,6 +60,8 @@ data class FolderUiState(
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
     val onlyFavorites: Boolean = false,
+    val searchQuery: String = "",
+    val searchRecursive: Boolean = false,
     /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
     val mediaInDirectoryCount: Int = 0,
     /** 当前可见媒体中被选中的条目 id 集合；只包含当前可见项。 */
@@ -68,6 +70,16 @@ data class FolderUiState(
     /** 有选中项即处于多选模式。 */
     val selectionMode: Boolean
         get() = selectedIds.isNotEmpty()
+
+    /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */
+    val isSearchActive: Boolean
+        get() = FolderSearchPolicy.isSearchActive(searchQuery)
+
+    /** 观看状态、媒体类型或仅收藏任一筛选生效。 */
+    val hasActiveFilters: Boolean
+        get() = playbackFilter != PlaybackFilter.ALL ||
+            mediaTypeFilter != MediaTypeFilter.ALL ||
+            onlyFavorites
 }
 
 private data class BrowseOptions(
@@ -76,6 +88,8 @@ private data class BrowseOptions(
     val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
     val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
     val onlyFavorites: Boolean = false,
+    val searchQuery: String = "",
+    val searchRecursive: Boolean = false,
 )
 
 class FolderViewModel(
@@ -109,32 +123,45 @@ class FolderViewModel(
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
+                searchQuery = options.searchQuery,
+                searchRecursive = options.searchRecursive,
             )
         } else {
             val normalizedPath = RelativeFolderTree.normalizePath(path)
-            val subfolders = RelativeFolderTree.childDirectories(
-                parentPaths = allItems.map { it.parentPath },
-                currentPath = normalizedPath,
-            ).let { directories ->
-                if (options.sortDirection == SortDirection.DESC) directories.reversed() else directories
+            val searchActive = FolderSearchPolicy.isSearchActive(options.searchQuery)
+            val subfolders = if (searchActive) {
+                emptyList()
+            } else {
+                RelativeFolderTree.childDirectories(
+                    parentPaths = allItems.map { it.parentPath },
+                    currentPath = normalizedPath,
+                ).let { directories ->
+                    if (options.sortDirection == SortDirection.DESC) {
+                        directories.reversed()
+                    } else {
+                        directories
+                    }
+                }
             }
             val directoryItems = allItems.filter {
                 RelativeFolderTree.normalizePath(it.parentPath) == normalizedPath
             }
-            val filteredItems = directoryItems
-                .filter { item ->
-                    MediaBrowsePolicy.matchesPlaybackFilter(
-                        positionMs = item.positionMs,
-                        durationMs = item.durationMs,
-                        filter = options.playbackFilter,
-                    ) && MediaBrowsePolicy.matchesMediaTypeFilter(
-                        mediaType = item.mediaType,
-                        filter = options.mediaTypeFilter,
-                    ) && MediaBrowsePolicy.matchesFavorite(
-                        isFavorite = item.isFavorite,
-                        onlyFavorites = options.onlyFavorites,
+            val candidates = if (searchActive) {
+                allItems.filter { item ->
+                    FolderSearchPolicy.matches(
+                        title = item.title,
+                        fileName = item.fileName,
+                        parentPath = item.parentPath,
+                        currentPath = normalizedPath,
+                        query = options.searchQuery,
+                        recursive = options.searchRecursive,
                     )
                 }
+            } else {
+                directoryItems
+            }
+            val filteredItems = candidates
+                .filter { it.matchesBrowseOptions(options) }
                 .sortedWith { first, second ->
                     MediaBrowsePolicy.compareMedia(
                         first = first.toSortKey(),
@@ -160,6 +187,8 @@ class FolderViewModel(
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
+                searchQuery = options.searchQuery,
+                searchRecursive = options.searchRecursive,
                 mediaInDirectoryCount = directoryItems.size,
                 selectedIds = visibleSelectedIds,
             )
@@ -174,7 +203,7 @@ class FolderViewModel(
         val normalized = RelativeFolderTree.normalizePath(path)
         if (normalized == currentPath.value) return
         currentPath.value = normalized
-        clearSelection()
+        resetSearchAndSelection()
     }
 
     /** 返回上一级相对目录；已在根目录时返回 false。 */
@@ -182,8 +211,28 @@ class FolderViewModel(
         val current = currentPath.value
         if (current.isEmpty()) return false
         currentPath.value = RelativeFolderTree.parentDirectory(current)
-        clearSelection()
+        resetSearchAndSelection()
         return true
+    }
+
+    /** 更新当前文件夹内搜索关键词；切换关键词时清空选择，空白关键词回退正常目录浏览。 */
+    fun setSearchQuery(query: String) {
+        if (browseOptions.value.searchQuery == query) return
+        browseOptions.update { it.copy(searchQuery = query) }
+        clearSelection()
+    }
+
+    /** 切换是否递归搜索子文件夹；切换时清空选择，避免批量操作作用于不可见结果。 */
+    fun toggleSearchRecursive() {
+        browseOptions.update { it.copy(searchRecursive = !it.searchRecursive) }
+        clearSelection()
+    }
+
+    /** 清除搜索关键词并清空选择，返回正常目录浏览；空白关键词时保持现状。 */
+    fun clearSearch() {
+        if (browseOptions.value.searchQuery.isEmpty()) return
+        browseOptions.update { it.copy(searchQuery = "") }
+        clearSelection()
     }
 
     fun setSortField(field: MediaSortField) {
@@ -308,6 +357,24 @@ class FolderViewModel(
         result.missingCount > 0 ->
             "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
         else -> "已从媒体库移除 ${result.removedCount} 项"
+    }
+
+    private fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boolean =
+        MediaBrowsePolicy.matchesPlaybackFilter(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            filter = options.playbackFilter,
+        ) && MediaBrowsePolicy.matchesMediaTypeFilter(
+            mediaType = mediaType,
+            filter = options.mediaTypeFilter,
+        ) && MediaBrowsePolicy.matchesFavorite(
+            isFavorite = isFavorite,
+            onlyFavorites = options.onlyFavorites,
+        )
+
+    private fun resetSearchAndSelection() {
+        browseOptions.update { it.copy(searchQuery = "") }
+        clearSelection()
     }
 
     private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(

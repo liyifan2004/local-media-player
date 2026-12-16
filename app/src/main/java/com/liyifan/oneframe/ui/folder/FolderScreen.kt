@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态收集、Snackbar、网格/列表切换状态、移除所选媒体确认弹窗状态、系统返回键优先级（退出多选 → 逐级上移 → 退出页面）、顶栏与排序菜单入口、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态收集、Snackbar、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口与排序菜单入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DropdownMenu
@@ -67,6 +68,7 @@ fun FolderRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var gridMode by rememberSaveable { mutableStateOf(true) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -74,10 +76,19 @@ fun FolderRoute(
             snackbarHostState.showSnackbar(message)
         }
     }
+    LaunchedEffect(uiState.currentPath) {
+        searchExpanded = false
+    }
 
     BackHandler {
         if (uiState.selectionMode) {
             viewModel.exitSelection()
+        } else if (uiState.folder != null && (searchExpanded || uiState.isSearchActive)) {
+            if (uiState.searchQuery.isNotEmpty()) {
+                viewModel.clearSearch()
+            } else {
+                searchExpanded = false
+            }
         } else if (!viewModel.navigateUp()) {
             onBack()
         }
@@ -86,8 +97,17 @@ fun FolderRoute(
     FolderScreen(
         uiState = uiState,
         gridMode = gridMode,
+        searchExpanded = searchExpanded,
         snackbarHostState = snackbarHostState,
         onToggleViewMode = { gridMode = !gridMode },
+        onOpenSearch = { searchExpanded = true },
+        onCloseSearch = {
+            viewModel.clearSearch()
+            searchExpanded = false
+        },
+        onSearchQueryChange = viewModel::setSearchQuery,
+        onToggleSearchRecursive = viewModel::toggleSearchRecursive,
+        onClearSearch = viewModel::clearSearch,
         onSortFieldChange = viewModel::setSortField,
         onSortDirectionChange = viewModel::setSortDirection,
         onPlaybackFilterChange = viewModel::setPlaybackFilter,
@@ -111,8 +131,14 @@ fun FolderRoute(
 private fun FolderScreen(
     uiState: FolderUiState,
     gridMode: Boolean,
+    searchExpanded: Boolean,
     snackbarHostState: SnackbarHostState,
     onToggleViewMode: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onToggleSearchRecursive: () -> Unit,
+    onClearSearch: () -> Unit,
     onSortFieldChange: (MediaSortField) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
     onPlaybackFilterChange: (PlaybackFilter) -> Unit,
@@ -157,6 +183,8 @@ private fun FolderScreen(
         append(':').append(uiState.playbackFilter.name)
         append(':').append(uiState.mediaTypeFilter.name)
         append(':').append(uiState.onlyFavorites)
+        append(':').append(if (uiState.isSearchActive) "search" else "browse")
+        append(':').append(uiState.searchRecursive)
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showRemoveDialog by remember { mutableStateOf(false) }
@@ -201,6 +229,31 @@ private fun FolderScreen(
                         onBack = onNavigateUp,
                         backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
                         actions = {
+                            if (folder != null) {
+                                IconButton(
+                                    onClick = {
+                                        if (searchExpanded) onCloseSearch() else onOpenSearch()
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = if (searchExpanded) {
+                                            Icons.Rounded.Close
+                                        } else {
+                                            Icons.Rounded.Search
+                                        },
+                                        contentDescription = if (searchExpanded) {
+                                            "关闭搜索"
+                                        } else {
+                                            "搜索当前文件夹"
+                                        },
+                                        tint = if (searchExpanded) {
+                                            appColors.accent
+                                        } else {
+                                            appColors.textSecondary
+                                        },
+                                    )
+                                }
+                            }
                             Box {
                                 IconButton(onClick = { sortMenuExpanded = true }) {
                                     Icon(
@@ -258,6 +311,20 @@ private fun FolderScreen(
                             }
                         },
                     )
+                    if (folder != null && searchExpanded) {
+                        FolderSearchInput(
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClearQuery = onClearSearch,
+                        )
+                        if (uiState.isSearchActive) {
+                            FolderSearchOptionsRow(
+                                recursive = uiState.searchRecursive,
+                                resultCount = uiState.items.size,
+                                onToggleRecursive = onToggleSearchRecursive,
+                            )
+                        }
+                    }
                     if (folder != null && uiState.currentPath.isNotEmpty()) {
                         BreadcrumbBar(
                             crumbs = crumbs,
@@ -269,7 +336,7 @@ private fun FolderScreen(
                             ),
                         )
                     }
-                    if (folder != null && uiState.mediaInDirectoryCount > 0) {
+                    if (folder != null && (uiState.isSearchActive || uiState.mediaInDirectoryCount > 0)) {
                         FilterChipsRow(
                             playbackFilter = uiState.playbackFilter,
                             mediaTypeFilter = uiState.mediaTypeFilter,
@@ -314,7 +381,10 @@ private fun FolderScreen(
                 }
             }
 
-            uiState.subfolders.isEmpty() && uiState.items.isEmpty() && uiState.mediaInDirectoryCount == 0 -> {
+            uiState.subfolders.isEmpty() &&
+                uiState.items.isEmpty() &&
+                uiState.mediaInDirectoryCount == 0 &&
+                !uiState.isSearchActive -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -354,6 +424,7 @@ private fun FolderScreen(
                             onToggleFavorite = onToggleFavorite,
                             onToggleSelection = onToggleSelection,
                             onClearFilters = onClearFilters,
+                            onClearSearch = onClearSearch,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
                             modifier = Modifier
@@ -368,6 +439,7 @@ private fun FolderScreen(
                             onToggleFavorite = onToggleFavorite,
                             onToggleSelection = onToggleSelection,
                             onClearFilters = onClearFilters,
+                            onClearSearch = onClearSearch,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
                             modifier = Modifier

@@ -6,8 +6,9 @@ members:
   MediaFormat.kt: 展示格式化工具 formatDuration、formatPlaybackTime、formatFileSize、formatPlaybackSpeed
   components/CLAUDE.md: 通用组件子包（统一顶栏、按钮、区块标题、面包屑、空态、选项芯片、缩略图、时长/进度徽标、进度条、手势层、延迟加载指示器）
   about/CLAUDE.md: 关于子包（版本与定位品牌区、隐私说明、开源许可与 GitHub 链接）
-  navigation/CLAUDE.md: 导航子包（八屏路由、静态快捷方式消费、转场与装配）
+  navigation/CLAUDE.md: 导航子包（九屏路由、静态快捷方式消费、转场与装配）
   history/CLAUDE.md: 播放历史子包（全部播放记录倒序列表、观看进度与清空确认）
+  favorites/CLAUDE.md: 收藏聚合子包（跨文件夹收藏媒体按位置分组、全部/视频/音频计数筛选、播放与取消收藏）
   update/CLAUDE.md: 更新提示弹窗（UpdatePromptHost）、生命周期触发与设置页软件更新卡
   theme/CLAUDE.md: 主题子包（八套自建浅深主题、对比度门禁、字体层级、圆角形状与主题切换入口）
   home/CLAUDE.md: 首页子包（继续观看 Hero、最近播放轨道、文件夹封面卡与更多菜单、搜索/设置/导入入口）

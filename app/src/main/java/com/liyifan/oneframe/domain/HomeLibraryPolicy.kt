@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 MediaType，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 HomePlayedKey、HomeFavoriteKey、FavoriteFolderGroup、HomeSection 与 HomeLibraryPolicy（首页区块顺序与可见性、空态判断、最近播放排序截断、收藏展示标签与按文件夹分组）
-[POS]: domain 层的首页纯规则。HomeViewModel 用 recentlyPlayedIds 生成最近播放列表，HomeScreen 用 visibleSections 决定区块与空态，收藏卡片用 favoriteMetaLabel 展示目录与类型；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖同包的 MediaType 与 NaturalOrder，仅使用 Kotlin 标准库
+[OUTPUT]: 导出 HomePlayedKey、HomeFavoriteKey、FavoriteFolderGroup、HomeSection、FavoritesFilter、FavoritesKey、FavoritesStats、FavoriteLocationGroup 与 HomeLibraryPolicy（首页区块顺序与可见性、空态判断、最近播放排序截断、收藏展示标签与按文件夹分组、收藏页筛选/统计/稳定排序与按位置分组）
+[POS]: domain 层的首页与收藏页纯规则。HomeViewModel 用 recentlyPlayedIds 生成最近播放列表，HomeScreen 用 visibleSections 决定区块与空态，收藏卡片用 favoriteMetaLabel 展示目录与类型；FavoritesViewModel 用 filterFavorites、favoritesStats 与 groupFavoritesByLocation 生成收藏页列表、计数与位置分组；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,39 @@ data class HomeFavoriteKey(
 data class FavoriteFolderGroup(
     val folderId: Long,
     val folderName: String,
+    val itemIds: List<Long>,
+)
+
+/** 收藏页筛选维度：全部、视频、音频。 */
+enum class FavoritesFilter {
+    ALL,
+    VIDEO,
+    AUDIO,
+}
+
+/** 收藏页排序、筛选与分组所需的最小键；folderName 由调用方从导入文件夹映射。 */
+data class FavoritesKey(
+    val id: Long,
+    val folderId: Long,
+    val folderName: String,
+    val parentPath: String,
+    val relativePath: String,
+    val title: String,
+    val mediaType: MediaType,
+)
+
+/** 收藏页统计：总数、视频数与音频数。 */
+data class FavoritesStats(
+    val totalCount: Int,
+    val videoCount: Int,
+    val audioCount: Int,
+)
+
+/** 收藏页按文件夹内位置归并的条目组；同组共享 locationLabel。 */
+data class FavoriteLocationGroup(
+    val folderId: Long,
+    val parentPath: String,
+    val locationLabel: String,
     val itemIds: List<Long>,
 )
 
@@ -146,6 +179,68 @@ object HomeLibraryPolicy {
             FavoriteFolderGroup(
                 folderId = folderId,
                 folderName = folderNames[folderId].orEmpty(),
+                itemIds = itemIds,
+            )
+        }
+    }
+
+    /** 收藏项是否匹配筛选维度。 */
+    fun favoriteMatchesFilter(mediaType: MediaType, filter: FavoritesFilter): Boolean =
+        when (filter) {
+            FavoritesFilter.ALL -> true
+            FavoritesFilter.VIDEO -> mediaType == MediaType.VIDEO
+            FavoritesFilter.AUDIO -> mediaType == MediaType.AUDIO
+        }
+
+    /** 收藏计数不受筛选影响。 */
+    fun favoritesStats(favorites: List<FavoritesKey>): FavoritesStats = FavoritesStats(
+        totalCount = favorites.size,
+        videoCount = favorites.count { it.mediaType == MediaType.VIDEO },
+        audioCount = favorites.count { it.mediaType == MediaType.AUDIO },
+    )
+
+    /**
+     * 收藏稳定排序：先按文件夹名自然序，再按 parentPath 自然序，
+     * 再按标题自然序，最后按 id 升序兜底。
+     */
+    fun sortFavorites(favorites: List<FavoritesKey>): List<FavoritesKey> =
+        favorites.sortedWith { first, second ->
+            var result = NaturalOrder.compare(first.folderName, second.folderName)
+            if (result != 0) return@sortedWith result
+            result = NaturalOrder.compare(first.parentPath, second.parentPath)
+            if (result != 0) return@sortedWith result
+            result = NaturalOrder.compare(first.title, second.title)
+            if (result != 0) return@sortedWith result
+            first.id.compareTo(second.id)
+        }
+
+    /** 先按筛选维度过滤，再按 [sortFavorites] 稳定排序。 */
+    fun filterFavorites(
+        favorites: List<FavoritesKey>,
+        filter: FavoritesFilter,
+    ): List<FavoritesKey> = sortFavorites(
+        favorites.filter { favoriteMatchesFilter(it.mediaType, filter) },
+    )
+
+    /** 按 folderId 与 parentPath 归并位置分组，组与组内保持输入顺序。 */
+    fun groupFavoritesByLocation(
+        favorites: List<FavoritesKey>,
+    ): List<FavoriteLocationGroup> {
+        val groupKeyToIds = LinkedHashMap<Pair<Long, String>, MutableList<Long>>()
+        val labels = LinkedHashMap<Pair<Long, String>, String>()
+        favorites.forEach { favorite ->
+            val key = favorite.folderId to favorite.parentPath
+            groupKeyToIds.getOrPut(key) { mutableListOf() }.add(favorite.id)
+            labels.putIfAbsent(
+                key,
+                favoriteLocationLabel(favorite.folderName, favorite.parentPath),
+            )
+        }
+        return groupKeyToIds.map { (key, itemIds) ->
+            FavoriteLocationGroup(
+                folderId = key.first,
+                parentPath = key.second,
+                locationLabel = labels[key].orEmpty(),
                 itemIds = itemIds,
             )
         }

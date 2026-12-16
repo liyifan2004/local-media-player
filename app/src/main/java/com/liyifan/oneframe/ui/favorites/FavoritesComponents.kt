@@ -1,0 +1,248 @@
+/*
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy）
+[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList 与筛选中文标签扩展 FavoritesFilter.label
+[POS]: ui/favorites 的筛选芯片行与分组列表层。FavoritesScreen 装配它们展示全部/视频/音频计数筛选与按位置分组的收藏条目行。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.favorites
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.FavoritesFilter
+import com.liyifan.oneframe.domain.FavoritesStats
+import com.liyifan.oneframe.domain.HistoryPolicy
+import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.DurationBadge
+import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+
+@Composable
+internal fun FavoritesFilterRow(
+    selected: FavoritesFilter,
+    stats: FavoritesStats,
+    onSelect: (FavoritesFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FavoritesFilter.entries.forEach { filter ->
+            FavoritesCountChip(
+                filter = filter,
+                stats = stats,
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesCountChip(
+    filter: FavoritesFilter,
+    stats: FavoritesStats,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val count = when (filter) {
+        FavoritesFilter.ALL -> stats.totalCount
+        FavoritesFilter.VIDEO -> stats.videoCount
+        FavoritesFilter.AUDIO -> stats.audioCount
+    }
+    ChoiceChip(
+        text = "${filter.label} $count",
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.small,
+    )
+}
+
+@Composable
+internal fun FavoritesGroupList(
+    groups: List<FavoriteGroup>,
+    onPlayItem: (Long) -> Unit,
+    onRemoveFavorite: (MediaItemEntity) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            start = AppSpacing.screenHorizontal,
+            end = AppSpacing.screenHorizontal,
+            top = Spacing.s4,
+            bottom = AppSpacing.screenBottom,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+    ) {
+        groups.forEach { group ->
+            item(key = "header-${group.key}") {
+                SectionHeader(
+                    title = group.locationLabel,
+                    meta = "${group.entries.size} 个",
+                    modifier = Modifier.padding(top = Spacing.s8),
+                )
+            }
+            items(
+                items = group.entries,
+                key = { entry -> entry.item.id },
+            ) { entry ->
+                FavoriteRow(
+                    entry = entry,
+                    onClick = { onPlayItem(entry.item.id) },
+                    onRemoveFavorite = { onRemoveFavorite(entry.item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteRow(
+    entry: FavoriteEntry,
+    onClick: () -> Unit,
+    onRemoveFavorite: () -> Unit,
+) {
+    val item = entry.item
+    val durationMs = item.durationMs
+    val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
+    val progressLabel = when {
+        item.positionMs <= 0L -> null
+        durationMs > 0L ->
+            "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
+        else -> "已看到 ${formatDuration(item.positionMs)}"
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(onClickLabel = "播放", onClick = onClick)
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(112.dp)
+                    .height(63.dp)
+                    .clip(MaterialTheme.shapes.small),
+            ) {
+                MediaThumbnail(
+                    uri = item.uri,
+                    mediaType = item.mediaType,
+                    modifier = Modifier.matchParentSize(),
+                    shape = MaterialTheme.shapes.small,
+                    iconSize = 24.dp,
+                )
+                if (durationMs > 0L) {
+                    DurationBadge(
+                        durationMs = durationMs,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(Spacing.s4),
+                    )
+                }
+                if (progress > 0f) {
+                    PlaybackProgressBar(
+                        progress = progress,
+                        trackColor = Color.Black.copy(alpha = 0.4f),
+                        modifier = Modifier.align(Alignment.BottomStart),
+                    )
+                }
+            }
+            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = entry.locationLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (progressLabel != null) {
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = progressLabel,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = appColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        IconButton(
+            onClick = onRemoveFavorite,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = "取消收藏",
+                tint = appColors.accent,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+internal val FavoritesFilter.label: String
+    get() = when (this) {
+        FavoritesFilter.ALL -> "全部"
+        FavoritesFilter.VIDEO -> "视频"
+        FavoritesFilter.AUDIO -> "音频"
+    }

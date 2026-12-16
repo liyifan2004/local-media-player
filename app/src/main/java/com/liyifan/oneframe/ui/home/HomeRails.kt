@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.HomeLibraryPolicy
-[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail
-[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）
+[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -107,22 +107,25 @@ internal fun FavoritesRail(
     items: List<MediaItemEntity>,
     folderNames: Map<Long, String>,
     onPlayItem: (Long) -> Unit,
+    onFavoritesClick: () -> Unit,
 ) {
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeader(
-                title = "我的收藏",
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${items.size} 个",
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
-            )
-        }
+        SectionHeader(
+            title = "我的收藏",
+            meta = "${items.size} 个",
+            trailing = {
+                TextButton(
+                    onClick = onFavoritesClick,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "查看全部",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = appColors.textSecondary,
+                    )
+                }
+            },
+        )
         Spacer(Modifier.height(Spacing.s4))
         LazyRow(
             modifier = Modifier
