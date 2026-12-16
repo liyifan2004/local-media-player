@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.Intent、android.content.pm.ActivityInfo、android.net.Uri、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（OpenInNew、PhotoCamera、Repeat、Share、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaFileSharePolicy、MediaType、PipAspectPolicy、PlaybackSharePolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PlayerMediaFileActions（MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally）、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、播放页屏幕方向（按 settings.playerOrientation 经 findActivity 设置 requestedOrientation：AUTO→UNSPECIFIED、LANDSCAPE→SENSOR_LANDSCAPE、PORTRAIT→SENSOR_PORTRAIT，PiP 中跳过，离开组合恢复进入前方向）、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用（读取 settings 中三个播放手势开关透传给 PlayerScreenLayout 与 PlayerGestureHost）、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示）、「分享播放时间点」回调（按 PlaybackSharePolicy 生成纯文本并经 ACTION_SEND 选择器分享，失败弹 HUD「无法打开分享」）、「分享文件」回调（按 MediaFileSharePolicy 解析 MIME，ACTION_SEND + EXTRA_STREAM + ClipData 授权并经选择器分享，失败 HUD「无法分享此媒体」）以及「用其他应用打开」回调（ACTION_VIEW + setDataAndType + ClipData 授权并经选择器打开，无可用应用 HUD「没有可用的应用打开此媒体」，启动失败 HUD「无法打开此媒体」），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，按 settings.subtitleSize/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式并随设置变化重组、驱动通知权限、亮屏与系统栏、播放页屏幕方向（按 settings.playerOrientation 经 findActivity 设置 requestedOrientation：AUTO→UNSPECIFIED、LANDSCAPE→SENSOR_LANDSCAPE、PORTRAIT→SENSOR_PORTRAIT，PiP 中跳过，离开组合恢复进入前方向）、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用（读取 settings 中三个播放手势开关透传给 PlayerScreenLayout 与 PlayerGestureHost）、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示）、「分享播放时间点」回调（按 PlaybackSharePolicy 生成纯文本并经 ACTION_SEND 选择器分享，失败弹 HUD「无法打开分享」）、「分享文件」回调（按 MediaFileSharePolicy 解析 MIME，ACTION_SEND + EXTRA_STREAM + ClipData 授权并经选择器分享，失败 HUD「无法分享此媒体」）以及「用其他应用打开」回调（ACTION_VIEW + setDataAndType + ClipData 授权并经选择器打开，无可用应用 HUD「没有可用的应用打开此媒体」，启动失败 HUD「无法打开此媒体」），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -72,8 +72,16 @@ internal fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val settingsRepository = LocalAppSettingsRepository.current
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
-    val subtitleStyle = remember(settings.subtitleSize, settings.subtitleBackground) {
-        SubtitleStylePolicy.resolve(settings.subtitleSize, settings.subtitleBackground)
+    val subtitleStyle = remember(
+        settings.subtitleSize,
+        settings.subtitleBackground,
+        settings.subtitleTextColor,
+    ) {
+        SubtitleStylePolicy.resolve(
+            settings.subtitleSize,
+            settings.subtitleBackground,
+            settings.subtitleTextColor,
+        )
     }
     val subtitleStore = remember(context) { SubtitleAssociationStore(context) }
     val updateManager = LocalUpdateManager.current

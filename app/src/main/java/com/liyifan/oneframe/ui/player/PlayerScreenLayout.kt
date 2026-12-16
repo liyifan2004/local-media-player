@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes
 [OUTPUT]: 导出 PlayerScreenLayout 可组合函数
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作与三个播放手势开关；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主（透传手势开关）、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口）、HUD、播完弹层与错误遮罩，防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作与三个播放手势开关；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数）向 subtitleView 写入 CaptionStyleCompat 样式与字号、渲染 30% 遮罩，叠放手势宿主（透传手势开关）、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口）、HUD、播完弹层与错误遮罩，防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

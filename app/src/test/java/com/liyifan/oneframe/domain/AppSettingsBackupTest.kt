@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、PlayerOrientationOption
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/字幕大小与背景/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/字幕大小与背景/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,7 @@ class AppSettingsBackupTest {
             autoPlayNext = false,
             subtitleSize = SubtitleSize.XLARGE,
             subtitleBackground = SubtitleBackground.SOLID,
+            subtitleTextColor = SubtitleTextColor.GREEN,
             fontScale = FontScaleOption.XLARGE.scale,
             equalizerEnabled = true,
             equalizerPreset = EqualizerPreset.CUSTOM,
@@ -65,6 +66,7 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"autoPlayNext\":false"))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
+        assertTrue(encoded.contains("\"subtitleTextColor\":\"green\""))
         assertTrue(encoded.contains("\"fontScale\":1.3"))
         assertTrue(encoded.contains("\"equalizerEnabled\":true"))
         assertTrue(encoded.contains("\"equalizerPreset\":\"custom\""))
@@ -234,6 +236,7 @@ class AppSettingsBackupTest {
         assertTrue(settings.autoPlayNext)
         assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, settings.subtitleBackground)
+        assertEquals(SubtitleTextColor.WHITE, settings.subtitleTextColor)
         assertEquals(1.0f, settings.fontScale, 0.0001f)
         assertFalse(settings.equalizerEnabled)
         assertEquals(EqualizerPreset.FLAT, settings.equalizerPreset)
@@ -300,16 +303,33 @@ class AppSettingsBackupTest {
     @Test
     fun subtitle_style_fields_parse_keys_fall_back_to_defaults_and_reject_wrong_types() {
         val custom = decodeSuccess(
-            """{"version":2,"subtitleSize":"small","subtitleBackground":"outline"}""",
+            """{"version":2,"subtitleSize":"small","subtitleBackground":"outline","subtitleTextColor":"yellow"}""",
         )
         assertEquals(SubtitleSize.SMALL, custom.subtitleSize)
         assertEquals(SubtitleBackground.OUTLINE, custom.subtitleBackground)
+        assertEquals(SubtitleTextColor.YELLOW, custom.subtitleTextColor)
 
         val fallback = decodeSuccess(
-            """{"version":2,"subtitleSize":"huge","subtitleBackground":"blur"}""",
+            """{"version":2,"subtitleSize":"huge","subtitleBackground":"blur","subtitleTextColor":"pink"}""",
         )
         assertEquals(SubtitleSize.STANDARD, fallback.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, fallback.subtitleBackground)
+        assertEquals(SubtitleTextColor.WHITE, fallback.subtitleTextColor)
+
+        SubtitleTextColor.entries.forEach { color ->
+            val original = AppSettings(subtitleTextColor = color)
+            val encoded = AppSettingsBackup.encode(original)
+            assertTrue(encoded.contains("\"subtitleTextColor\":\"${color.storageKey}\""))
+            assertEquals(original, decodeSuccess(encoded))
+        }
+        assertEquals(
+            SubtitleTextColor.WHITE,
+            decodeSuccess("""{"version":2,"subtitleSize":"small"}""").subtitleTextColor,
+        )
+        assertEquals(
+            SubtitleTextColor.WHITE,
+            decodeSuccess("""{"version":1}""").subtitleTextColor,
+        )
 
         assertTrue(
             decodeFailure("""{"version":2,"subtitleSize":1}""")
@@ -318,6 +338,14 @@ class AppSettingsBackupTest {
         assertTrue(
             decodeFailure("""{"version":2,"subtitleBackground":true}""")
                 .message.contains("subtitleBackground"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitleTextColor":1}""")
+                .message.contains("subtitleTextColor"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitleTextColor":["white"]}""")
+                .message.contains("subtitleTextColor"),
         )
     }
 

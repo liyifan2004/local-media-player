@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
 [OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
 [POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、播完自动下一集开启、屏幕方向 AUTO、均衡器关闭等。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,6 +37,7 @@ class AppSettingsDefaultsTest {
         assertTrue(defaults.autoPlayNext)
         assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
+        assertEquals(SubtitleTextColor.WHITE, defaults.subtitleTextColor)
         assertEquals(1f, defaults.fontScale, 0f)
         assertFalse(defaults.equalizerEnabled)
         assertEquals(EqualizerPreset.FLAT, defaults.equalizerPreset)
@@ -58,6 +59,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"playerOrientation\":\"auto\""))
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
         assertTrue(encoded.contains("\"autoPlayNext\":true"))
+        assertTrue(encoded.contains("\"subtitleTextColor\":\"white\""))
     }
 
     @Test
@@ -66,6 +68,7 @@ class AppSettingsDefaultsTest {
         assertEquals(FontScalePolicy.DEFAULT_SCALE, SettingsCodec.parseFontScale(null), 0f)
         assertEquals(PlayerOrientationOption.AUTO, SettingsCodec.parsePlayerOrientationKey(null))
         assertEquals(EqualizerPreset.FLAT, SettingsCodec.parseEqualizerPresetKey(null))
+        assertEquals(SubtitleTextColor.WHITE, SettingsCodec.parseSubtitleTextColor(null))
         assertEquals(
             AudioEqualizerPolicy.resetCustom(),
             SettingsCodec.parseEqualizerBandValues(null),

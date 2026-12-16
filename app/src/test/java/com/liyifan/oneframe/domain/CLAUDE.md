@@ -32,8 +32,8 @@ members:
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：开启且视频活跃播放时进入、关闭设置/音频或非播放页/暂停/已在 PiP/页面结束不进入、宽高比未知回退 16:9、横竖屏约分保留与超宽超窄夹取（9 个用例）
-  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含均衡器持久化字段 round-trip/旧备份缺省/非法回退/类型错误）：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、八套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
-  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、四种背景 ARGB 颜色与描边/边线色、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI、默认值与中文显示标签（8 个用例）
+  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试（含字幕文字颜色、均衡器、屏幕方向、手势开关、自动连播等字段 round-trip/旧备份缺省/非法回退/类型错误，23 个用例）：v2 全字段（含首选音轨/字幕语言、续播回退、仅离线模式、无痕播放、自动画中画与字幕大小/背景）与非默认设置 round-trip、八套主题与默认值 round-trip、v1 旧备份兼容导入且新字段用默认值、离线/无痕/自动画中画布尔解析、默认 false 及类型错误、字幕大小/背景存储键解析、未知值回退 STANDARD/SEMI 与字段类型错误、续播回退仅接受 0/3/5/10 与非法回退 0、语言偏好规范化与回退、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（16 个用例）
+  SubtitleStylePolicyTest.kt: 字幕样式纯规则测试：四档字号 fractionalTextSize、四种背景与四种文字颜色 ARGB/描边、resolve 组合、存储键解析与未知值回退 STANDARD/SEMI/WHITE、默认值与中文显示标签（12 个用例）
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、五种排序字段与升降序及兜底顺序测试（22 个用例）

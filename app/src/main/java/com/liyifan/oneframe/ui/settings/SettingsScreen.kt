@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitleTextColor
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向、播放手势三个开关与播完自动下一集开关）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，播放手势开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向、播放手势三个开关与播完自动下一集开关）/字幕（含字幕大小、背景与文字颜色 SubtitleColorSection）/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleSize
+import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
@@ -109,6 +110,7 @@ fun SettingsRoute(
         onAutoPlayNextChange = repository::setAutoPlayNext,
         onSubtitleSizeSelect = repository::setSubtitleSize,
         onSubtitleBackgroundSelect = repository::setSubtitleBackground,
+        onSubtitleTextColorSelect = repository::setSubtitleTextColor,
         onOfflineModeChange = { enabled ->
             repository.setOfflineMode(enabled)
             updateManager?.setOfflineMode(enabled)
@@ -157,6 +159,7 @@ private fun SettingsScreen(
     onAutoPlayNextChange: (Boolean) -> Unit,
     onSubtitleSizeSelect: (SubtitleSize) -> Unit,
     onSubtitleBackgroundSelect: (SubtitleBackground) -> Unit,
+    onSubtitleTextColorSelect: (SubtitleTextColor) -> Unit,
     onOfflineModeChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
     onTagsClick: () -> Unit,
@@ -378,7 +381,7 @@ private fun SettingsScreen(
                     Spacer(Modifier.height(AppSpacing.sectionGap))
                     SettingLabel(
                         title = "字幕背景",
-                        subtitle = "无背景 / 白色描边 / 半透明黑底 / 实底黑底",
+                        subtitle = "无背景 / 黑色描边 / 半透明黑底 / 实底黑底",
                     )
                     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
                     Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
@@ -393,6 +396,11 @@ private fun SettingsScreen(
                             )
                         }
                     }
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    SubtitleColorSection(
+                        selectedColor = settings.subtitleTextColor,
+                        onColorSelect = onSubtitleTextColorSelect,
+                    )
                 }
             }
             item(key = "screen-header") {

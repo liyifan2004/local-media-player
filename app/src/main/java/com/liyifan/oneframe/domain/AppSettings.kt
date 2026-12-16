@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitleBackground、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset
-[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与中文标签）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、PlayerOrientationOption（AUTO/LANDSCAPE/PORTRAIT 存储键与中文标签）、PlayerOrientationPolicy（options、parse、storageKey、label）、AppSettings（含 followSystemTheme、longPressSpeed、gestureHorizontalSeekEnabled、gestureDoubleTapSeekEnabled、gestureLongPressSpeedEnabled、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、autoPlayNext、subtitleSize、subtitleBackground、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues、playerOrientation）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景解析回退、字体大小解析回退、播放器屏幕方向解析回退、均衡器开关/预设键/5 段增益编解码与回退、播放手势三个开关键常量与解析回退、播完自动下一集键 KEY_AUTO_PLAY_NEXT 常量与解析回退、app_settings 存储键常量与解析回退）
-[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑），fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。播放手势三个独立开关（横向滑动调进度、双击快进/快退、长按临时倍速）默认开启，键为 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled，缺失或非法值回退 true；播放页手势层按三个开关分别禁用对应手势。播完自动下一集默认开启，键为 auto_play_next，缺失或非法值回退 true；播放结束处理按该开关与循环模式决定自动前进、重播当前项或停在结束页。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。播放器屏幕方向默认 AUTO，以 auto/landscape/portrait 存储键持久化，忽略大小写解析，非法值回退 AUTO；domain 层只持有纯值键，不引用 Android ActivityInfo 常量。
+[INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitleBackground、SubtitleTextColor、SubtitleStylePolicy、AudioEqualizerPolicy、EqualizerPreset
+[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption（小 0.9 / 标准 1.0 / 大 1.15 / 超大 1.3 四档存储键与中文标签）、FontScalePolicy（scaleOptions、resolve、parse、storageKey、label、clampedThemeScale）、PlayerOrientationOption（AUTO/LANDSCAPE/PORTRAIT 存储键与中文标签）、PlayerOrientationPolicy（options、parse、storageKey、label）、AppSettings（含 followSystemTheme、longPressSpeed、gestureHorizontalSeekEnabled、gestureDoubleTapSeekEnabled、gestureLongPressSpeedEnabled、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、autoPlayNext、subtitleSize、subtitleBackground、subtitleTextColor、fontScale、equalizerEnabled、equalizerPreset、equalizerBandValues、playerOrientation）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景/文字颜色解析回退、字体大小解析回退、播放器屏幕方向解析回退、均衡器开关/预设键/5 段增益编解码与回退、播放手势三个开关键常量与解析回退、播完自动下一集键 KEY_AUTO_PLAY_NEXT 常量与解析回退、app_settings 存储键常量与解析回退）
+[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑）、subtitleTextColor 默认 WHITE，fontScale 只接受四档合法倍率其余回退 1.0f，OneFrameTheme 用 clampedThemeScale 将倍率夹取到 0.8–1.4 叠加到系统字体缩放，UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。播放手势三个独立开关（横向滑动调进度、双击快进/快退、长按临时倍速）默认开启，键为 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled，缺失或非法值回退 true；播放页手势层按三个开关分别禁用对应手势。播完自动下一集默认开启，键为 auto_play_next，缺失或非法值回退 true；播放结束处理按该开关与循环模式决定自动前进、重播当前项或停在结束页。均衡器默认关闭、预设 FLAT、5 段增益全 0；预设键以小写枚举名存储（flat/rock/pop/classical/bass_boost/custom），经 AudioEqualizerPolicy.parsePreset 忽略大小写解析，非法值回退 FLAT；5 段增益以逗号分隔 5 个整数编码，解码经 normalizeBandValues 夹取到 -15..+15，非法数字或错长度回退全 0。播放器屏幕方向默认 AUTO，以 auto/landscape/portrait 存储键持久化，忽略大小写解析，非法值回退 AUTO；domain 层只持有纯值键，不引用 Android ActivityInfo 常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -130,6 +130,7 @@ data class AppSettings(
     val autoPlayNext: Boolean = true,
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
     val subtitleBackground: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND,
+    val subtitleTextColor: SubtitleTextColor = SubtitleStylePolicy.DEFAULT_TEXT_COLOR,
     val fontScale: Float = FontScalePolicy.DEFAULT_SCALE,
     val equalizerEnabled: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED,
     val equalizerPreset: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET,
@@ -163,6 +164,7 @@ object SettingsCodec {
     const val KEY_AUTO_PLAY_NEXT: String = "auto_play_next"
     const val KEY_SUBTITLE_SIZE: String = "subtitle_size"
     const val KEY_SUBTITLE_BACKGROUND: String = "subtitle_background"
+    const val KEY_SUBTITLE_TEXT_COLOR: String = "subtitle_text_color"
     const val KEY_FONT_SCALE: String = "font_scale"
     const val KEY_EQUALIZER_ENABLED: String = "equalizer_enabled"
     const val KEY_EQUALIZER_PRESET: String = "equalizer_preset"
@@ -172,6 +174,7 @@ object SettingsCodec {
     val DEFAULT_PLAYER_ORIENTATION: PlayerOrientationOption = PlayerOrientationPolicy.DEFAULT_OPTION
     val DEFAULT_SUBTITLE_SIZE: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE
     val DEFAULT_SUBTITLE_BACKGROUND: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND
+    val DEFAULT_SUBTITLE_TEXT_COLOR: SubtitleTextColor = SubtitleStylePolicy.DEFAULT_TEXT_COLOR
     const val DEFAULT_EQUALIZER_ENABLED: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED
     val DEFAULT_EQUALIZER_PRESET: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
 
@@ -220,6 +223,9 @@ object SettingsCodec {
 
     fun parseSubtitleBackground(raw: String?): SubtitleBackground =
         SubtitleStylePolicy.parseBackground(raw)
+
+    fun parseSubtitleTextColor(raw: String?): SubtitleTextColor =
+        SubtitleStylePolicy.parseTextColor(raw)
 
     fun parseLongPressSpeed(raw: Float?): Float {
         if (raw == null || raw.isNaN()) return PlaybackSpeedPolicy.LONG_PRESS_SPEED

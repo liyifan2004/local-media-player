@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitleBackground、SubtitleEdgeType、SubtitleStylePolicy
-[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、背景与边线参数、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
-[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、四种背景 ARGB 颜色与描边参数、未知存储键回落 STANDARD/SEMI 及显示标签。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitleBackground、SubtitleTextColor、SubtitleEdgeType、SubtitleStylePolicy
+[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、背景与边线参数、字幕文字颜色 ARGB 与前景映射、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
+[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、四种背景 ARGB 颜色与描边参数、四种字幕文字颜色 ARGB 前景映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE 及显示标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,9 +83,84 @@ class SubtitleStylePolicyTest {
     }
 
     @Test
+    fun text_colors_expose_storage_keys_labels_and_argb_values() {
+        assertEquals("white", SubtitleTextColor.WHITE.storageKey)
+        assertEquals("yellow", SubtitleTextColor.YELLOW.storageKey)
+        assertEquals("cyan", SubtitleTextColor.CYAN.storageKey)
+        assertEquals("green", SubtitleTextColor.GREEN.storageKey)
+        assertEquals("白色", SubtitleTextColor.WHITE.displayLabel)
+        assertEquals("黄色", SubtitleTextColor.YELLOW.displayLabel)
+        assertEquals("青色", SubtitleTextColor.CYAN.displayLabel)
+        assertEquals("绿色", SubtitleTextColor.GREEN.displayLabel)
+        assertEquals(0xFFFFFFFF.toInt(), SubtitleTextColor.WHITE.argb)
+        assertEquals(0xFFFFEB3B.toInt(), SubtitleTextColor.YELLOW.argb)
+        assertEquals(0xFF80DEEA.toInt(), SubtitleTextColor.CYAN.argb)
+        assertEquals(0xFFA5D6A7.toInt(), SubtitleTextColor.GREEN.argb)
+        SubtitleTextColor.entries.forEach { color ->
+            assertEquals(0xFF, (color.argb ushr 24) and 0xFF)
+        }
+        assertEquals(SubtitleTextColor.entries, SubtitleStylePolicy.TEXT_COLORS)
+    }
+
+    @Test
+    fun caption_style_maps_text_color_to_foreground_and_keeps_background_strategy() {
+        SubtitleTextColor.entries.forEach { color ->
+            val none = SubtitleStylePolicy.captionStyle(SubtitleBackground.NONE, color)
+            assertEquals(color.argb, none.foregroundColor)
+            assertEquals(0x00000000, none.backgroundColor)
+            assertEquals(SubtitleEdgeType.NONE, none.edgeType)
+
+            val outline = SubtitleStylePolicy.captionStyle(SubtitleBackground.OUTLINE, color)
+            assertEquals(color.argb, outline.foregroundColor)
+            assertEquals(SubtitleEdgeType.OUTLINE, outline.edgeType)
+            assertEquals(0xFF000000.toInt(), outline.edgeColor)
+
+            val semi = SubtitleStylePolicy.captionStyle(SubtitleBackground.SEMI, color)
+            assertEquals(color.argb, semi.foregroundColor)
+            assertEquals(0x99000000.toInt(), semi.backgroundColor)
+            assertEquals(SubtitleEdgeType.NONE, semi.edgeType)
+
+            val solid = SubtitleStylePolicy.captionStyle(SubtitleBackground.SOLID, color)
+            assertEquals(color.argb, solid.foregroundColor)
+            assertEquals(0xFF000000.toInt(), solid.backgroundColor)
+            assertEquals(SubtitleEdgeType.NONE, solid.edgeType)
+        }
+    }
+
+    @Test
+    fun resolve_combines_size_background_and_text_color() {
+        val resolved = SubtitleStylePolicy.resolve(
+            SubtitleSize.LARGE,
+            SubtitleBackground.SOLID,
+            SubtitleTextColor.YELLOW,
+        )
+        assertEquals(1.25f, resolved.fractionalTextSize, 0.0001f)
+        assertEquals(0xFFFFEB3B.toInt(), resolved.captionStyle.foregroundColor)
+        assertEquals(0xFF000000.toInt(), resolved.captionStyle.backgroundColor)
+
+        val defaultColor = SubtitleStylePolicy.resolve(SubtitleSize.STANDARD, SubtitleBackground.SEMI)
+        assertEquals(SubtitleTextColor.WHITE.argb, defaultColor.captionStyle.foregroundColor)
+    }
+
+    @Test
+    fun parse_text_color_parses_storage_keys_and_falls_back_to_white() {
+        SubtitleTextColor.entries.forEach { color ->
+            assertEquals(color, SubtitleStylePolicy.parseTextColor(color.storageKey))
+        }
+        listOf("pink", "YELLOW", "WHITE", "", null).forEach { raw ->
+            assertEquals(SubtitleTextColor.WHITE, SubtitleStylePolicy.parseTextColor(raw))
+        }
+    }
+
+    @Test
     fun defaults_and_display_labels_are_stable() {
         assertEquals(SubtitleSize.STANDARD, SubtitleStylePolicy.DEFAULT_SIZE)
         assertEquals(SubtitleBackground.SEMI, SubtitleStylePolicy.DEFAULT_BACKGROUND)
+        assertEquals(SubtitleTextColor.WHITE, SubtitleStylePolicy.DEFAULT_TEXT_COLOR)
+        assertEquals("白色", SubtitleStylePolicy.displayLabel(SubtitleTextColor.WHITE))
+        assertEquals("黄色", SubtitleStylePolicy.displayLabel(SubtitleTextColor.YELLOW))
+        assertEquals("青色", SubtitleStylePolicy.displayLabel(SubtitleTextColor.CYAN))
+        assertEquals("绿色", SubtitleStylePolicy.displayLabel(SubtitleTextColor.GREEN))
         assertEquals("小", SubtitleStylePolicy.displayLabel(SubtitleSize.SMALL))
         assertEquals("标准", SubtitleStylePolicy.displayLabel(SubtitleSize.STANDARD))
         assertEquals("大", SubtitleStylePolicy.displayLabel(SubtitleSize.LARGE))

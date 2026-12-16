@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕背景、字体大小、均衡器启用/预设/5 段增益与播放器屏幕方向；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitleBackground、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 并回写默认 AppSettings 返回是否成功）
+[INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground、SubtitleTextColor、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、播完自动下一集、字幕大小、字幕背景、字幕文字颜色、字体大小、均衡器启用/预设/5 段增益与播放器屏幕方向；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setAutoPlayNext、setSubtitleSize、setSubtitleBackground、setSubtitleTextColor、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow，resetToDefaults 清空 app_settings 并回写默认 AppSettings 返回是否成功）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；播完自动下一集以 auto_play_next 键存布尔，读取 getBoolean 默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；resetToDefaults 仅清空 app_settings 文件并通过 commit 确认后把 StateFlow 置为 AppSettings()，不触碰媒体库数据库、缩略图缓存与其他 SharedPreferences；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,7 @@ import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleSize
+import com.liyifan.oneframe.domain.SubtitleTextColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +65,7 @@ class AppSettingsRepository(context: Context) {
             autoPlayNext = settings.autoPlayNext,
             subtitleSize = settings.subtitleSize,
             subtitleBackground = settings.subtitleBackground,
+            subtitleTextColor = settings.subtitleTextColor,
             fontScale = SettingsCodec.parseFontScale(settings.fontScale),
             equalizerEnabled = settings.equalizerEnabled,
             equalizerPreset = settings.equalizerPreset,
@@ -151,6 +153,9 @@ class AppSettingsRepository(context: Context) {
 
     fun setSubtitleBackground(background: SubtitleBackground) =
         update { it.copy(subtitleBackground = background) }
+
+    fun setSubtitleTextColor(textColor: SubtitleTextColor) =
+        update { it.copy(subtitleTextColor = textColor) }
 
     fun setFontScale(scale: Float) =
         update { it.copy(fontScale = SettingsCodec.parseFontScale(scale)) }
@@ -296,6 +301,9 @@ class AppSettingsRepository(context: Context) {
             subtitleBackground = SettingsCodec.parseSubtitleBackground(
                 preferences.getString(SettingsCodec.KEY_SUBTITLE_BACKGROUND, null),
             ),
+            subtitleTextColor = SettingsCodec.parseSubtitleTextColor(
+                preferences.getString(SettingsCodec.KEY_SUBTITLE_TEXT_COLOR, null),
+            ),
             fontScale = SettingsCodec.parseFontScale(
                 if (preferences.contains(SettingsCodec.KEY_FONT_SCALE)) {
                     preferences.getFloat(SettingsCodec.KEY_FONT_SCALE, FontScalePolicy.DEFAULT_SCALE)
@@ -363,6 +371,10 @@ class AppSettingsRepository(context: Context) {
             .putString(
                 SettingsCodec.KEY_SUBTITLE_BACKGROUND,
                 next.subtitleBackground.storageKey,
+            )
+            .putString(
+                SettingsCodec.KEY_SUBTITLE_TEXT_COLOR,
+                next.subtitleTextColor.storageKey,
             )
             .putFloat(SettingsCodec.KEY_FONT_SCALE, next.fontScale)
             .putBoolean(SettingsCodec.KEY_EQUALIZER_ENABLED, next.equalizerEnabled)

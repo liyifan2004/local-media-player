@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、VolumeGainPolicy、PlayerOrientationPolicy；仅使用 Kotlin 标准库（不依赖 Android org.json）
-[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、subtitleSize、subtitleBackground、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）与字符串 playerOrientation（auto/landscape/portrait），旧备份缺失字段回落默认（自动画中画关闭、播完自动下一集开启、播放手势三个开关开启、字幕大小 STANDARD、背景 SEMI、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO），fontScale 非法数值、均衡器非法值与屏幕方向非法值回退默认，字段类型不符触发类型失败。
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成含 autoPlayNext 与 subtitleTextColor 的紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、布尔 autoPlayNext、subtitleSize、subtitleBackground、subtitleTextColor、数值 fontScale、布尔 gestureHorizontalSeekEnabled、布尔 gestureDoubleTapSeekEnabled、布尔 gestureLongPressSpeedEnabled、布尔 equalizerEnabled、字符串 equalizerPreset（小写枚举名）、字符串 equalizerBands（逗号分隔 5 整数）与字符串 playerOrientation（auto/landscape/portrait），旧备份缺失字段回落默认（自动画中画关闭、播完自动下一集开启、播放手势三个开关开启、字幕大小 STANDARD、背景 SEMI、文字颜色 WHITE、字体倍率 1.0f、均衡器关闭/FLAT/全 0、屏幕方向 AUTO），fontScale 非法数值、均衡器非法值与屏幕方向非法值回退默认，字段类型不符触发类型失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,7 @@ object AppSettingsBackup {
         append(",\"autoPlayNext\":").append(settings.autoPlayNext)
         append(",\"subtitleSize\":").append(quote(settings.subtitleSize.storageKey))
         append(",\"subtitleBackground\":").append(quote(settings.subtitleBackground.storageKey))
+        append(",\"subtitleTextColor\":").append(quote(settings.subtitleTextColor.storageKey))
         append(",\"fontScale\":").append(
             formatFloat(SettingsCodec.parseFontScale(settings.fontScale), FontScalePolicy.DEFAULT_SCALE),
         )
@@ -154,6 +155,9 @@ object AppSettingsBackup {
         val subtitleBackground = SettingsCodec.parseSubtitleBackground(
             root.optionalString("subtitleBackground"),
         )
+        val subtitleTextColor = SettingsCodec.parseSubtitleTextColor(
+            root.optionalString("subtitleTextColor"),
+        )
         val fontScale = SettingsCodec.parseFontScale(
             root.optionalNumber("fontScale")?.toFloat(),
         )
@@ -192,6 +196,7 @@ object AppSettingsBackup {
                 autoPlayNext = autoPlayNext,
                 subtitleSize = subtitleSize,
                 subtitleBackground = subtitleBackground,
+                subtitleTextColor = subtitleTextColor,
                 fontScale = fontScale,
                 equalizerEnabled = equalizerEnabled,
                 equalizerPreset = equalizerPreset,
