@@ -20,6 +20,11 @@ val AppTextSecondary = Color(0xFF9AA7B5)
 val AppOutline = Color(0xFF354150)
 val AppWarning = Color(0xFFF4A261)
 val AppError = Color(0xFFFF6B6B)
+val AppGradientStart = Color(0xFF14566B)
+val AppGradientEnd = Color(0xFF2A3A73)
+val AppGradientAccent = Color(0xFF7FE3FF)
+val AppOnGradient = Color(0xFFF2FAFF)
+val AppOverlayScrim = Color(0x99000000)
 
 val AppDarkColorScheme = darkColorScheme(
     primary = AppAccent,

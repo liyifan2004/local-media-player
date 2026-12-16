@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner、MediaCandidate、ImportResult
-[OUTPUT]: 导出 ImportViewModel、ImportUiState、ImportFolder
-[POS]: ui/importflow 的状态持有者。调用 MediaStoreScanner 扫描本机媒体，按文件夹分组，维护勾选集合，并把选中项交给 MediaRepository 导入。
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary
+[OUTPUT]: 导出 ImportViewModel、ImportUiState、ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径与已选文件夹集合（互不嵌套），把所选文件夹转为导入计划并落库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,31 +13,33 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.liyifan.localmediaplayer.data.ImportResult
-import com.liyifan.localmediaplayer.data.MediaCandidate
 import com.liyifan.localmediaplayer.data.MediaRepository
 import com.liyifan.localmediaplayer.data.MediaStoreScanner
+import com.liyifan.localmediaplayer.domain.ImportFolderTreeNode
+import com.liyifan.localmediaplayer.domain.ImportSummary
+import com.liyifan.localmediaplayer.domain.MediaFolderTree
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class ImportFolder(
-    val folderKey: String,
-    val folderName: String,
-    val items: List<MediaCandidate>,
-)
-
 data class ImportUiState(
     val isLoading: Boolean = false,
-    val folders: List<ImportFolder> = emptyList(),
-    val selectedUris: Set<String> = emptySet(),
+    val root: ImportFolderTreeNode? = null,
+    val currentPath: String = "",
+    val selectedPaths: Set<String> = emptySet(),
     val isImporting: Boolean = false,
     val errorMessage: String? = null,
 ) {
-    val totalFileCount: Int get() = folders.sumOf { it.items.size }
-    val selectedCount: Int get() = selectedUris.size
+    val currentNode: ImportFolderTreeNode?
+        get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
+
+    val selectedFolderCount: Int
+        get() = MediaFolderTree.normalizeSelection(selectedPaths).size
+
+    val selectedMediaCount: Int
+        get() = root?.let { MediaFolderTree.countMediaInSubtree(it, selectedPaths) } ?: 0
 }
 
 class ImportViewModel(
@@ -47,36 +49,30 @@ class ImportViewModel(
     private val _uiState = MutableStateFlow(ImportUiState())
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
 
-    private var candidatesByUri: Map<String, MediaCandidate> = emptyMap()
-
     fun loadCandidates() {
         if (_uiState.value.isImporting) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = runCatching {
+            runCatching {
                 MediaStoreScanner.scan(application.contentResolver)
-            }
-            result.onSuccess { candidates ->
-                val byUri = candidates.associateBy { it.uri }
-                candidatesByUri = byUri
-                val folders = candidates
-                    .groupBy { it.folderKey }
-                    .map { (folderKey, items) ->
-                        ImportFolder(
-                            folderKey = folderKey,
-                            folderName = items.first().folderName,
-                            items = items,
-                        )
-                    }
-                    .sortedWith(
-                        compareByDescending<ImportFolder> { it.items.size }
-                            .thenBy { it.folderName.lowercase() },
-                    )
+            }.onSuccess { candidates ->
+                val root = MediaFolderTree.build(candidates)
                 _uiState.update { state ->
+                    val targetPath = if (MediaFolderTree.findNode(root, state.currentPath) != null) {
+                        state.currentPath
+                    } else {
+                        ""
+                    }
+                    val selectedPaths = MediaFolderTree.normalizeSelection(
+                        state.selectedPaths
+                            .filter { MediaFolderTree.findNode(root, it) != null }
+                            .toSet(),
+                    )
                     state.copy(
                         isLoading = false,
-                        folders = folders,
-                        selectedUris = state.selectedUris.filter { it in byUri }.toSet(),
+                        root = root,
+                        currentPath = targetPath,
+                        selectedPaths = selectedPaths,
                     )
                 }
             }.onFailure { error ->
@@ -90,60 +86,64 @@ class ImportViewModel(
         }
     }
 
-    fun toggleFile(uri: String) {
+    fun enterDirectory(path: String) {
+        val root = _uiState.value.root ?: return
+        val node = MediaFolderTree.findNode(root, path) ?: return
+        _uiState.update { it.copy(currentPath = node.path) }
+    }
+
+    /** 返回上一级系统目录；已在存储根目录时返回 false。 */
+    fun navigateUp(): Boolean {
+        val current = _uiState.value.currentPath
+        if (current.isEmpty()) return false
+        _uiState.update { it.copy(currentPath = MediaFolderTree.parentDirectory(current)) }
+        return true
+    }
+
+    fun toggleSelection(path: String) {
+        val root = _uiState.value.root ?: return
+        val normalized = MediaFolderTree.normalizePath(path)
+        if (MediaFolderTree.findNode(root, normalized) == null) return
         _uiState.update { state ->
-            val selected = state.selectedUris
-            state.copy(
-                selectedUris = if (uri in selected) selected - uri else selected + uri,
-            )
+            val selected = MediaFolderTree.normalizeSelection(state.selectedPaths)
+            when {
+                normalized in selected -> state.copy(selectedPaths = selected - normalized)
+                MediaFolderTree.isCoveredBySelectedAncestor(normalized, selected) -> state
+                else -> {
+                    val remaining = selected.filterNot { MediaFolderTree.isSameOrDescendant(it, normalized) }
+                    state.copy(selectedPaths = (remaining + normalized).toSet())
+                }
+            }
         }
     }
 
-    fun toggleFolder(folderKey: String) {
-        val folder = _uiState.value.folders.firstOrNull { it.folderKey == folderKey } ?: return
-        val folderUris = folder.items.map { it.uri }.toSet()
-        _uiState.update { state ->
-            val allSelected = folderUris.isNotEmpty() && state.selectedUris.containsAll(folderUris)
-            state.copy(
-                selectedUris = if (allSelected) {
-                    state.selectedUris - folderUris
-                } else {
-                    state.selectedUris + folderUris
-                },
-            )
-        }
-    }
-
-    fun selectAll() {
-        _uiState.update { state ->
-            state.copy(selectedUris = candidatesByUri.keys.toSet())
-        }
-    }
-
-    fun clearSelection() {
-        _uiState.update { it.copy(selectedUris = emptySet()) }
-    }
-
-    fun importSelected(onDone: (ImportResult) -> Unit) {
+    fun importSelected(onDone: (ImportSummary) -> Unit) {
         val state = _uiState.value
+        val root = state.root ?: return
         if (state.isImporting) return
-        val selected = state.selectedUris.mapNotNull { candidatesByUri[it] }
-        if (selected.isEmpty()) return
+        val plans = MediaFolderTree.planImport(root, state.selectedPaths)
+        if (plans.isEmpty()) return
 
         _uiState.update { it.copy(isImporting = true, errorMessage = null) }
         viewModelScope.launch {
-            val result = runCatching { repository.importCandidates(selected) }
-            result.onSuccess { importResult ->
-                _uiState.update { it.copy(isImporting = false, selectedUris = emptySet()) }
-                onDone(importResult)
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        isImporting = false,
-                        errorMessage = "导入失败：${error.message ?: "未知错误"}",
-                    )
+            runCatching { repository.importFolders(plans) }
+                .onSuccess { summary ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            selectedPaths = emptySet(),
+                        )
+                    }
+                    onDone(summary)
                 }
-            }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            errorMessage = "导入失败：${error.message ?: "未知错误"}",
+                        )
+                    }
+                }
         }
     }
 

@@ -2,11 +2,11 @@ module: data/
 level: L2
 parent: ../CLAUDE.md
 members:
-  MediaType.kt: 媒体类型枚举 VIDEO / AUDIO，由 MediaTypeConverter 以字符串存库
-  MediaCandidate.kt: 扫描结果值对象 MediaCandidate 与导入计数 ImportResult
-  MediaItemEntity.kt: media_items 表实体（uri 唯一索引），保存元数据、positionMs 续播进度与 lastPlayedAt
-  MediaItemDao.kt: Room DAO，提供媒体库 Flow 查询、IGNORE 策略批量插入、进度更新、按 id 删除
+  ImportedFolderEntity.kt: imported_folders 表实体，sourcePath 相对存储根且唯一
+  MediaItemEntity.kt: media_items 表实体，外键关联文件夹，保存 relativePath/parentPath、元数据与 positionMs/lastPlayedAt 进度
+  ImportedFolderDao.kt: 文件夹 Flow 观察、按 sourcePath 查询、IGNORE 插入，事务级联删除文件夹及其条目
+  MediaItemDao.kt: 条目 Flow 观察（全库/按文件夹）、按 id/兄弟查询、IGNORE 批量插入、进度更新
   MediaLibraryDatabase.kt: Room 单例数据库 local_media_library.db（version 1，schema 导出到 app/schemas）与 MediaTypeConverter
-  MediaStoreScanner.kt: 在 IO 线程查询系统 MediaStore 的 Video/Audio 集合，兼容 API 26-28 与 29+ 的列差异，按修改时间倒序返回
-  MediaRepository.kt: data 层唯一对外入口；去重导入、立即/后台保存进度（应用级作用域）、删除
+  MediaStoreScanner.kt: 在 IO 线程查询系统 MediaStore 的 Video/Audio 集合，推导相对存储根的 directoryPath（RELATIVE_PATH 优先，旧版本从 DATA 推导）
+  MediaRepository.kt: data 层唯一对外入口；按 PlannedImportFolder 计划落库并统计 ImportSummary、兄弟条目查询、观察文件夹与条目、立即/后台保存进度、删除文件夹
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

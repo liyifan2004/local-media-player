@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 MediaItemEntity、MediaItemDao、MediaType
+[INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、两个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，只包含 media_items 一张表。由 LocalMediaPlayerApplication 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，包含 imported_folders 与 media_items 两张表。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,14 +13,17 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import com.liyifan.localmediaplayer.domain.MediaType
 
 @Database(
-    entities = [MediaItemEntity::class],
+    entities = [ImportedFolderEntity::class, MediaItemEntity::class],
     version = 1,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
 abstract class MediaLibraryDatabase : RoomDatabase() {
+    abstract fun importedFolderDao(): ImportedFolderDao
+
     abstract fun mediaItemDao(): MediaItemDao
 
     companion object {

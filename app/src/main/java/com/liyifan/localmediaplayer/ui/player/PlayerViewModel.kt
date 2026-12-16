@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、NaturalOrder
 [OUTPUT]: 导出 PlayerViewModel 与 PlayerUiState
-[POS]: ui/player 的状态持有者。按 id 加载媒体条目，接收播放器上报的位置，经 PlaybackResumePolicy 过滤后写入媒体库。不持有 ExoPlayer 实例。
+[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），管理上一次/下一个/重播切换与各自的续播起点，接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,41 +14,117 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.localmediaplayer.data.MediaItemEntity
 import com.liyifan.localmediaplayer.data.MediaRepository
+import com.liyifan.localmediaplayer.domain.NaturalOrder
 import com.liyifan.localmediaplayer.domain.PlaybackResumePolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-sealed interface PlayerUiState {
-    data object Loading : PlayerUiState
-    data class Ready(val item: MediaItemEntity) : PlayerUiState
-    data class Error(val message: String) : PlayerUiState
+data class PlayerUiState(
+    val isLoading: Boolean = true,
+    val errorMessage: String? = null,
+    val item: MediaItemEntity? = null,
+    val siblings: List<MediaItemEntity> = emptyList(),
+    val currentIndex: Int = 0,
+    val startPositionMs: Long = 0L,
+    val playRequestId: Int = 0,
+) {
+    val hasPrevious: Boolean get() = currentIndex > 0
+    val hasNext: Boolean get() = currentIndex in 0 until siblings.lastIndex
+    val nextItem: MediaItemEntity? get() = siblings.getOrNull(currentIndex + 1)
+    val previousItem: MediaItemEntity? get() = siblings.getOrNull(currentIndex - 1)
 }
 
 class PlayerViewModel(
     private val repository: MediaRepository,
     private val mediaId: Long,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow<PlayerUiState>(PlayerUiState.Loading)
+    private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    /** 本次播放页会话内每个条目的最新位置，避免切换剧集时读到尚未落库的旧进度。 */
+    private val latestPositions = mutableMapOf<Long, Long>()
 
     init {
         viewModelScope.launch {
-            val item = runCatching { repository.getById(mediaId) }.getOrNull()
-            _uiState.value = if (item == null) {
-                PlayerUiState.Error("媒体不存在，可能已从媒体库移除")
-            } else {
-                PlayerUiState.Ready(item)
+            val item = runCatching { repository.getItemById(mediaId) }.getOrNull()
+            if (item == null) {
+                _uiState.value = PlayerUiState(
+                    isLoading = false,
+                    errorMessage = "媒体不存在，可能已从媒体库移除",
+                )
+                return@launch
             }
+            val rawSiblings = runCatching { repository.getSiblings(item) }.getOrDefault(emptyList())
+            val siblings = (if (rawSiblings.any { it.id == item.id } || rawSiblings.isEmpty()) {
+                rawSiblings
+            } else {
+                rawSiblings + item
+            }).sortedWith { first, second ->
+                val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
+                if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
+            }
+            val index = siblings.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+            val current = siblings.getOrNull(index) ?: item
+            _uiState.value = PlayerUiState(
+                isLoading = false,
+                item = current,
+                siblings = siblings,
+                currentIndex = index,
+                startPositionMs = PlaybackResumePolicy.startPositionMs(
+                    current.positionMs,
+                    current.durationMs,
+                ),
+                playRequestId = 0,
+            )
         }
     }
 
-    /** 播放器上报当前位置；durationMs 未知（<= 0）或非法时忽略本次上报。 */
+    /** 播放器上报当前位置；durationMs 未知（<= 0）时忽略本次上报。 */
     fun recordPosition(positionMs: Long, durationMs: Long) {
+        val current = _uiState.value.item ?: return
         if (durationMs <= 0L) return
         val persistable = PlaybackResumePolicy.persistablePositionMs(positionMs, durationMs)
-        repository.saveProgressInBackground(mediaId, persistable)
+        latestPositions[current.id] = persistable
+        repository.saveProgressInBackground(current.id, persistable)
+    }
+
+    fun playNext() {
+        switchToIndex(_uiState.value.currentIndex + 1)
+    }
+
+    fun playPrevious() {
+        switchToIndex(_uiState.value.currentIndex - 1)
+    }
+
+    fun replayCurrent() {
+        val current = _uiState.value.item ?: return
+        latestPositions[current.id] = 0L
+        repository.saveProgressInBackground(current.id, 0L)
+        _uiState.update {
+            it.copy(
+                startPositionMs = 0L,
+                playRequestId = it.playRequestId + 1,
+            )
+        }
+    }
+
+    private fun switchToIndex(index: Int) {
+        val state = _uiState.value
+        if (index !in state.siblings.indices) return
+        val target = state.siblings[index]
+        val savedPosition = latestPositions[target.id] ?: target.positionMs
+        _uiState.update {
+            it.copy(
+                item = target,
+                currentIndex = index,
+                startPositionMs = PlaybackResumePolicy.startPositionMs(savedPosition, target.durationMs),
+                playRequestId = it.playRequestId + 1,
+                errorMessage = null,
+            )
+        }
     }
 
     companion object {

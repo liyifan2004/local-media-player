@@ -1,0 +1,98 @@
+/*
+[INPUT]: 依赖同包的 NaturalOrder
+[OUTPUT]: 导出 ContinueCandidate、ContinueSuggestion 与 ContinueWatchingPolicy（首页继续观看建议）
+[POS]: domain 层的续播入口规则。HomeViewModel 把媒体条目映射为 ContinueCandidate 后调用 suggest，得到一键继续/下一个的目标。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.localmediaplayer.domain
+
+data class ContinueCandidate(
+    val id: Long,
+    val folderId: Long,
+    val parentPath: String,
+    val fileName: String,
+    val mediaType: String,
+    val positionMs: Long,
+    val durationMs: Long,
+    val lastPlayedAtMs: Long?,
+)
+
+data class ContinueSuggestion(
+    val primaryItemId: Long,
+    val nextItemId: Long?,
+    val primaryIsResume: Boolean,
+    val lastPlayedItemId: Long,
+    val lastPlayedPositionMs: Long,
+    val lastPlayedDurationMs: Long,
+)
+
+object ContinueWatchingPolicy {
+    /**
+     * 规则：
+     * 1. 取最近播放过的条目（lastPlayedAtMs 最大）。
+     * 2. 它有未看完进度（positionMs > 0）时：一键继续它；同时给出同目录同类型自然排序的下一个。
+     * 3. 它已看完（positionMs == 0）时：一键开始同目录的下一个。
+     * 4. 它已看完且同目录没有下一个时：回退到最近一个未看完的条目；仍没有则返回 null。
+     */
+    fun suggest(candidates: List<ContinueCandidate>): ContinueSuggestion? {
+        val played = candidates.filter { it.lastPlayedAtMs != null }
+        val latest = played
+            .maxWithOrNull(
+                compareBy<ContinueCandidate> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
+                    .thenBy { it.id },
+            )
+            ?: return null
+        val latestSuggestion = suggestionFor(candidates, latest)
+        if (latestSuggestion != null) return latestSuggestion
+        val fallback = played
+            .filter { it.id != latest.id && it.positionMs > 0L }
+            .maxWithOrNull(
+                compareBy<ContinueCandidate> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
+                    .thenBy { it.id },
+            )
+            ?: return null
+        return suggestionFor(candidates, fallback)
+    }
+
+    private fun suggestionFor(
+        candidates: List<ContinueCandidate>,
+        target: ContinueCandidate,
+    ): ContinueSuggestion? {
+        val siblings = candidates
+            .filter {
+                it.folderId == target.folderId &&
+                    it.parentPath == target.parentPath &&
+                    it.mediaType == target.mediaType
+            }
+            .sortedWith { first, second ->
+                val nameComparison = NaturalOrder.compare(first.fileName, second.fileName)
+                if (nameComparison != 0) nameComparison else first.id.compareTo(second.id)
+            }
+        val index = siblings.indexOfFirst { it.id == target.id }
+        if (index < 0) return null
+        val next = siblings.getOrNull(index + 1)
+        val afterNext = siblings.getOrNull(index + 2)
+        return when {
+            target.positionMs > 0L -> ContinueSuggestion(
+                primaryItemId = target.id,
+                nextItemId = next?.id,
+                primaryIsResume = true,
+                lastPlayedItemId = target.id,
+                lastPlayedPositionMs = target.positionMs,
+                lastPlayedDurationMs = target.durationMs,
+            )
+
+            next != null -> ContinueSuggestion(
+                primaryItemId = next.id,
+                nextItemId = afterNext?.id,
+                primaryIsResume = false,
+                lastPlayedItemId = target.id,
+                lastPlayedPositionMs = target.positionMs,
+                lastPlayedDurationMs = target.durationMs,
+            )
+
+            else -> null
+        }
+    }
+}

@@ -1,9 +1,9 @@
-project: local-media-player - Android 本地音视频播放器，先选择性导入再在独立媒体库中播放
+project: local-media-player - Android 本地音视频播放器，将系统文件夹按原层级导入媒体库并浏览、播放、续播
 stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1 + Room 2.6.1 (KSP) + Navigation Compose 2.8.5 + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
 directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test）
   app/src/main/java/com/liyifan/localmediaplayer/: 应用源码根（3 个根文件 + 3 个子包：data/、domain/、ui/）
-  docs/: 设计与流程文档
+  docs/: 架构说明与设计文档
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper
 config:
   settings.gradle.kts: 仓库源与模块包含（:app）
@@ -19,5 +19,5 @@ build:
     test: ./gradlew testDebugUnitTest
     lint: ./gradlew lintDebug
 docs:
-  README.md: 产品定位、功能清单、技术选型与开发进度
-  docs/architecture.md: 模块边界、数据流、关键决策与后续演进
+  README.md: 产品定位、功能清单、技术选型、验证状态与构建说明
+  docs/architecture.md: 分层边界、数据流、关键决策与后续演进

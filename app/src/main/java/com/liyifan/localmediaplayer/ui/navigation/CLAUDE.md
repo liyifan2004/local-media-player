@@ -2,5 +2,5 @@ module: ui/navigation/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppNavHost.kt: Routes 常量与 AppNavHost，连接媒体库/导入/播放器三屏，创建各 ViewModel 并通过 savedStateHandle 回传导入结果提示
+  AppNavHost.kt: Routes 与 AppNavHost，连接首页/导入/目录浏览/播放器四屏，创建各 ViewModel，传递导入结果提示与播放器到所在目录的跳转
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
