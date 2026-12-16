@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaInfoPolicy
@@ -222,7 +223,7 @@ private fun ScreenRecordingAction(
             imageVector = if (isRecording) Icons.Rounded.StopCircle else Icons.Rounded.Videocam,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -270,7 +271,7 @@ private fun CaptureFrameAction(
             imageVector = Icons.Rounded.PhotoCamera,
             contentDescription = null,
             tint = if (isCapturing) appColors.textTertiary else appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -312,7 +313,7 @@ private fun FrameStepAction(
             },
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -347,7 +348,7 @@ private fun SharePositionAction(onClick: () -> Unit) {
             imageVector = Icons.Rounded.Share,
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -383,7 +384,7 @@ private fun ShareFileAction(onClick: () -> Unit) {
             imageVector = Icons.Rounded.Share,
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -418,7 +419,7 @@ private fun OpenExternallyAction(onClick: () -> Unit) {
             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(

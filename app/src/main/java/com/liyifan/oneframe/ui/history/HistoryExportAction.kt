@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.channels.Channel
@@ -97,7 +98,7 @@ internal fun HistoryTopBarActions(
             imageVector = Icons.Rounded.FileDownload,
             contentDescription = stringResource(R.string.history_export_playlist),
             tint = if (exportEnabled) appColors.textSecondary else appColors.textTertiary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(AppIconSize.s24),
         )
     }
 }

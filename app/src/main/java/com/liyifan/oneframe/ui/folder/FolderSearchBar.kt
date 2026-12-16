@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -86,7 +87,7 @@ internal fun FolderSearchInput(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         },
         trailingIcon = {
@@ -102,7 +103,7 @@ internal fun FolderSearchInput(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.folder_search_clear),
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
             }

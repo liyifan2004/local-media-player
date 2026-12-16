@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -67,7 +68,7 @@ internal fun HistoryRowMenu(
                 imageVector = Icons.Rounded.MoreVert,
                 contentDescription = null,
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
         DropdownMenu(
@@ -96,7 +97,7 @@ internal fun HistoryRowMenu(
                         } else {
                             appColors.textTertiary
                         },
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 enabled = markWatchedEnabled,
@@ -127,7 +128,7 @@ internal fun HistoryRowMenu(
                         } else {
                             appColors.textTertiary
                         },
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 enabled = resetEnabled,
@@ -150,7 +151,7 @@ internal fun HistoryRowMenu(
                         imageVector = Icons.Rounded.VisibilityOff,
                         contentDescription = null,
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 modifier = Modifier.heightIn(min = 48.dp),
@@ -172,7 +173,7 @@ internal fun HistoryRowMenu(
                         imageVector = Icons.Rounded.DeleteOutline,
                         contentDescription = null,
                         tint = appColors.error,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 modifier = Modifier.heightIn(min = 48.dp),

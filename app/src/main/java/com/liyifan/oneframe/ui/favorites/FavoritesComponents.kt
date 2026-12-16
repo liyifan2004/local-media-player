@@ -41,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
@@ -271,7 +272,7 @@ private fun FavoriteRow(
                 imageVector = Icons.Rounded.VisibilityOff,
                 contentDescription = stringResource(R.string.favorites_hide_media),
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
         IconButton(
@@ -282,7 +283,7 @@ private fun FavoriteRow(
                 imageVector = Icons.Rounded.Star,
                 contentDescription = stringResource(R.string.favorites_remove_favorite),
                 tint = appColors.accent,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
     }

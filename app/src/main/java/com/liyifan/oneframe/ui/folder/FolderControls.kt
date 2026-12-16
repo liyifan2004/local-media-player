@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.domain.MediaSortField
@@ -137,7 +138,7 @@ internal fun SortMenuOption(
         },
         leadingIcon = {
             Box(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) {
@@ -145,7 +146,7 @@ internal fun SortMenuOption(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIconSize.s18),
                     )
                 }
             }
@@ -188,7 +189,7 @@ private fun TagFilterMenuOption(
         },
         leadingIcon = {
             Box(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) {
@@ -196,7 +197,7 @@ private fun TagFilterMenuOption(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIconSize.s18),
                     )
                 }
             }
@@ -419,7 +420,7 @@ internal fun PlayQueueMenu(
                         imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
                         contentDescription = null,
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 onClick = {
@@ -443,7 +444,7 @@ internal fun PlayQueueMenu(
                         imageVector = Icons.Rounded.Shuffle,
                         contentDescription = null,
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 onClick = {
@@ -468,7 +469,7 @@ internal fun PlayQueueMenu(
                         imageVector = Icons.Rounded.FileDownload,
                         contentDescription = null,
                         tint = if (exportInProgress) appColors.textTertiary else appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 onClick = {
@@ -493,7 +494,7 @@ internal fun PlayQueueMenu(
                         imageVector = Icons.Rounded.FileUpload,
                         contentDescription = null,
                         tint = if (importInProgress) appColors.textTertiary else appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
                 onClick = {

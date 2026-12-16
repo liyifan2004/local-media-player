@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -105,7 +106,7 @@ internal fun QueueItemRow(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = null,
                     tint = appColors.textTertiary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIconSize.s20),
                 )
             }
         }

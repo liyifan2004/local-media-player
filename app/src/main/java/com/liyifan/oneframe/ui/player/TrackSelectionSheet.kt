@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -291,7 +292,7 @@ private fun TrackOptionRow(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
                 tint = appColors.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         }
     }

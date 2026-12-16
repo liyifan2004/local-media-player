@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、动画时长/缓动/弹簧只允许引用 Motion.kt 的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,6 +80,23 @@ class DesignSystemGateTest {
         }
         assertTrue(
             "动画规格出现数字时长、自定义缓动或裸弹簧，请引用 MotionDuration / MotionEasing / MotionSpring：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun icon_sizes_use_app_icon_size_tokens() {
+        val rawIconSize = Regex("""Modifier\.size\((12|14|16|18|20|22|24|28|32|36|44)\.dp\)""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path.startsWith("ui/theme/")) return@flatMap emptyList()
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            content.lineSequence().mapIndexedNotNull { index, line ->
+                if (rawIconSize.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+            }.toList()
+        }
+        assertTrue(
+            "发现未使用 AppIconSize 的图标尺寸字面量：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

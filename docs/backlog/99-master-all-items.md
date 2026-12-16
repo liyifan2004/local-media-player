@@ -656,7 +656,7 @@
 - **VIS-B17** 16dp 小尺寸简化版：为 01/06/02 之外方案提供简化稿或限定最小使用尺寸（状态 ⬜；优先级 P2；ICON 小尺寸取舍）
 - **VIS-B18** 播放三角光学居中与视觉重心校正写入 SVG 源（状态 🔧；优先级 P2；NUDGE 7 精度；ID §9 光学对齐）
 - **VIS-B19** 功能图标集统一为 Material Rounded（现有 27 个），建立枚举白名单与用法表（状态 🔧；优先级 P1；DS §1.3；grep Icons.Rounded 27 个）
-- **VIS-B20** 图标尺寸 Token（16/20/24/28/36dp）替代各处 `Modifier.size(...)` 魔法数（状态 ⬜；优先级 P1；PRORULE 图标一致尺寸；SPACE）
+- **VIS-B20** 图标尺寸 Token（16/20/24/28/36dp）替代各处 `Modifier.size(...)` 魔法数（状态 ✅；v0.5.57；AppIconSize + 源码门禁；优先级 P1；PRORULE 图标一致尺寸；SPACE）
 - **VIS-B21** 图标可访问性审计：装饰图标 `contentDescription = null`，独立图标按钮带语义（状态 ⬜；优先级 P1；PRORULE 语义；QIAOMU 33/57 焦点环）
 - **VIS-B22** 图标对比度校验：功能图标与按压缩放后仍 ≥ 3:1（状态 ✅；v0.5.50；PaletteContrastTest 功能图标色 × 全部表面层；优先级 P1；NUDGE 15；PRORULE icon contrast）
 - **VIS-B23** 图标 filled/outlined 层级纪律：同级不混用实心与线框（状态 ⬜；优先级 P2；PRORULE；NUDGE 13 视觉）

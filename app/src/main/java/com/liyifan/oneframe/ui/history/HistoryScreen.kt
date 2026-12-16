@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HistoryDateLabel
@@ -571,7 +572,7 @@ private fun HistoryRow(
                     },
                 ),
                 tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
         HistoryRowMenu(

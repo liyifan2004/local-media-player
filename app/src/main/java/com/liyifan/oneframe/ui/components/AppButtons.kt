@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -88,7 +89,7 @@ fun AppPrimaryButton(
         ) {
             if (loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIconSize.s18),
                     color = appColors.onAccent,
                     strokeWidth = 2.dp,
                 )
@@ -97,7 +98,7 @@ fun AppPrimaryButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIconSize.s18),
                 )
                 Spacer(Modifier.width(Spacing.s8))
             }
@@ -144,7 +145,7 @@ fun AppSecondaryButton(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIconSize.s18),
                 )
                 Spacer(Modifier.width(Spacing.s8))
             }

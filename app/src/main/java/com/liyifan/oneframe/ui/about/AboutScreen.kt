@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -233,7 +234,7 @@ private fun BrandCard() {
                     painter = painterResource(R.drawable.ic_launcher_monochrome),
                     contentDescription = null,
                     tint = appColors.onAccentContainer,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(AppIconSize.s44),
                 )
             }
             Spacer(Modifier.height(Spacing.s12))

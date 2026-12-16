@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.57 已发布：新增 ui/theme/IconSize.kt 的 AppIconSize 图标尺寸 token（12–44dp 阶梯与 inline/compact/standard/large/extraLarge 别名），替换界面 32 个文件约 101 处 Modifier.size 数字字面量；DesignSystemGateTest 新增图标尺寸源码门禁；releases/latest 重定向指向 v0.5.57。
 - v0.5.56 已发布：锌夜石墨 borderSubtle 由 #27272A 调整为 #3F3F46 与 outline/surfaceHigh 区分并补深色主题区分断言；新增 HiddenMediaFontScaleTest 验证 1.5×/2.0× 字号下隐藏管理页标题/条目/取消隐藏按钮可见；releases/latest 重定向指向 v0.5.56。
 - v0.5.55 已发布：Motion.kt 新增 MotionSpring.Snappy/Smooth 弹簧 token，DesignSystemGateTest 新增禁止 Motion.kt 之外裸 spring() 源码门禁；核销 VIS-F5/F30；releases/latest 重定向指向 v0.5.55。
 - v0.5.54 已发布：搜索结果行与收藏行新增 48dp VisibilityOff 隐藏按钮；SearchViewModel.hideResult 成功即时从结果移除并提示标题，FavoritesViewModel.hideFavorite 写 isHidden 后由收藏流自动移除并提示结果；补充中英字符串与 L2 文档；releases/latest 重定向指向 v0.5.54。
@@ -163,4 +164,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=112 / versionName=0.5.56`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=113 / versionName=0.5.57`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

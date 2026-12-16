@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
@@ -231,7 +232,7 @@ internal fun ContinueHeroCard(
                                 Icon(
                                     imageVector = Icons.Rounded.SkipNext,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(AppIconSize.s18),
                                 )
                                 Spacer(Modifier.width(Spacing.s4))
                                 Text(
@@ -312,7 +313,7 @@ internal fun FolderTile(
                             imageVector = Icons.Rounded.FolderOpen,
                             contentDescription = null,
                             tint = appColors.accent,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(AppIconSize.s32),
                         )
                     }
                 } else {
@@ -338,7 +339,7 @@ internal fun FolderTile(
                                 imageVector = Icons.Rounded.MoreVert,
                                 contentDescription = folderActionsLabel,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(AppIconSize.s18),
                             )
                         }
                     }
@@ -363,7 +364,7 @@ internal fun FolderTile(
                             leadingIcon = {
                                 if (isScanning) {
                                     CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(AppIconSize.s20),
                                         strokeWidth = 2.dp,
                                         color = appColors.accent,
                                     )
@@ -376,7 +377,7 @@ internal fun FolderTile(
                                         } else {
                                             appColors.textTertiary
                                         },
-                                        modifier = Modifier.size(20.dp),
+                                        modifier = Modifier.size(AppIconSize.s20),
                                     )
                                 }
                             },
@@ -398,7 +399,7 @@ internal fun FolderTile(
                                     imageVector = Icons.Rounded.Edit,
                                     contentDescription = null,
                                     tint = appColors.textSecondary,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(AppIconSize.s20),
                                 )
                             },
                             modifier = Modifier.heightIn(min = Spacing.s48),
@@ -420,7 +421,7 @@ internal fun FolderTile(
                                     imageVector = Icons.Rounded.Delete,
                                     contentDescription = null,
                                     tint = appColors.error,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(AppIconSize.s20),
                                 )
                             },
                             onClick = {
@@ -462,7 +463,7 @@ internal fun FolderTile(
                 if (isScanning) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(AppIconSize.s12),
                             strokeWidth = 1.5.dp,
                             color = appColors.accent,
                         )

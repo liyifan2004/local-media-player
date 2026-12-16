@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.components.appFocusRing
@@ -90,7 +91,7 @@ internal fun PlayerLockEntryButton(
             imageVector = Icons.Rounded.Lock,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
     }
 }
@@ -176,7 +177,7 @@ internal fun BoxScope.PlayerLockOverlay(
                     imageVector = Icons.Rounded.LockOpen,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(AppIconSize.s28),
                 )
             }
             Spacer(Modifier.height(Spacing.s8))
@@ -227,7 +228,7 @@ internal fun BoxScope.PlayerLockOverlay(
                 imageVector = Icons.Rounded.Lock,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         }
     }

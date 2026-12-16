@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -237,7 +238,7 @@ private fun RoundStepButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = appColors.textPrimary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(AppIconSize.s24),
         )
     }
 }

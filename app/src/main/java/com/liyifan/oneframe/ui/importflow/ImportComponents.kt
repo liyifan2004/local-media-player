@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
@@ -153,7 +154,7 @@ internal fun LimitedAccessBanner(
                 imageVector = Icons.Rounded.WarningAmber,
                 contentDescription = null,
                 tint = appColors.warning,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
             Spacer(Modifier.width(AppSpacing.inlineGap))
             Text(
@@ -454,7 +455,7 @@ internal fun FolderNodeRow(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
                     tint = appColors.accent,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(AppIconSize.s22),
                 )
             }
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
@@ -519,7 +520,7 @@ internal fun DirectMediaRow(candidate: MediaCandidate) {
                     stringResource(R.string.import_media_type_audio)
                 },
                 tint = appColors.textSecondary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(AppIconSize.s16),
             )
         }
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))

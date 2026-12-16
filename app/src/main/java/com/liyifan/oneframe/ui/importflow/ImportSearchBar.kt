@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -76,7 +77,7 @@ internal fun ImportSearchInput(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         },
         trailingIcon = {
@@ -92,7 +93,7 @@ internal fun ImportSearchInput(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.import_clear_search),
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
             }

@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
@@ -143,7 +144,7 @@ private fun SearchSortMenuOption(
         },
         leadingIcon = {
             Box(
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) {
@@ -151,7 +152,7 @@ private fun SearchSortMenuOption(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = stringResource(R.string.search_selected),
                         tint = appColors.accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIconSize.s18),
                     )
                 }
             }

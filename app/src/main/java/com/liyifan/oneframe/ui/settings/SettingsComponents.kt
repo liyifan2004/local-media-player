@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FontScaleOption
@@ -94,7 +95,7 @@ internal fun TagsEntryRow(
             imageVector = Icons.Rounded.Sell,
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(AppSpacing.inlineGap))
         Column(modifier = Modifier.weight(1f)) {
@@ -147,7 +148,7 @@ internal fun HiddenMediaEntryRow(
             imageVector = Icons.Rounded.VisibilityOff,
             contentDescription = null,
             tint = appColors.accent,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(AppIconSize.s20),
         )
         Spacer(Modifier.width(AppSpacing.inlineGap))
         Column(modifier = Modifier.weight(1f)) {
@@ -362,7 +363,7 @@ private fun ThemeCard(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = stringResource(R.string.settings_theme_current_description),
                             tint = appColors.onAccent,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(AppIconSize.s14),
                         )
                     }
                 }
@@ -518,7 +519,7 @@ internal fun LongPressInfoRow(
                     imageVector = Icons.Rounded.FastForward,
                     contentDescription = null,
                     tint = appColors.accent,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(AppIconSize.s20),
                 )
                 Spacer(Modifier.width(AppSpacing.inlineGap))
                 Column {

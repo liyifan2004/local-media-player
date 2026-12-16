@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
@@ -368,7 +369,7 @@ private fun RecentSearches(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
                     tint = appColors.textTertiary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(AppIconSize.s18),
                 )
                 Spacer(Modifier.width(AppSpacing.controlGap))
                 Text(
@@ -387,7 +388,7 @@ private fun RecentSearches(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.search_history_delete_format, query),
                         tint = appColors.textTertiary,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(AppIconSize.s18),
                     )
                 }
             }
@@ -446,7 +447,7 @@ private fun SearchInput(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         },
         trailingIcon = {
@@ -462,7 +463,7 @@ private fun SearchInput(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.search_clear_query),
                         tint = appColors.textSecondary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
             }

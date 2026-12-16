@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
@@ -317,7 +318,7 @@ private fun SeekStepButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = foreground,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
             Text(
                 text = stringResource(R.string.player_seek_step_seconds, seconds.toInt()),
@@ -381,7 +382,7 @@ fun PlayerCenterControls(
                     stringResource(R.string.player_play)
                 },
                 tint = MediaOverlayTokens.PlayIconInk,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(AppIconSize.s36),
             )
         }
         SeekStepButton(
@@ -457,7 +458,7 @@ fun PlayerBottomControls(
                     imageVector = Icons.Rounded.Timer,
                     contentDescription = null,
                     tint = overlayAccent,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(AppIconSize.s16),
                 )
                 Spacer(Modifier.width(Spacing.s8))
                 Text(
@@ -575,7 +576,7 @@ private fun PlayerUtilityButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(AppIconSize.s16),
         )
         Spacer(Modifier.width(Spacing.s4))
         Text(
@@ -604,7 +605,7 @@ fun PlayerHudPill(hud: PlayerHud) {
                 imageVector = hud.icon,
                 contentDescription = null,
                 tint = if (appColors.isLight) Color.White else appColors.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
             Spacer(Modifier.width(Spacing.s12))
             hud.levelFraction?.let { fraction ->
@@ -649,7 +650,7 @@ fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
                 imageVector = Icons.Rounded.FastForward,
                 contentDescription = null,
                 tint = if (appColors.isLight) Color.White else appColors.accent,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(AppIconSize.s18),
             )
             Spacer(Modifier.width(Spacing.s8))
             Text(

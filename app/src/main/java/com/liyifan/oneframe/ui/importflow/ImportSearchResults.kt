@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
@@ -147,7 +148,7 @@ internal fun FolderSearchContextRow(node: ImportFolderTreeNode) {
             imageVector = Icons.Rounded.FolderOpen,
             contentDescription = null,
             tint = appColors.textTertiary,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(AppIconSize.s18),
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(

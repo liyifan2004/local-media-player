@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderDirectoryNode
@@ -89,7 +90,7 @@ internal fun SubfolderGridTile(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
                     tint = appColors.accent,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(AppIconSize.s22),
                 )
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
@@ -249,7 +250,7 @@ internal fun SubfolderListRow(
                 imageVector = Icons.Rounded.FolderOpen,
                 contentDescription = null,
                 tint = appColors.accent,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(AppIconSize.s22),
             )
         }
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
@@ -435,7 +436,7 @@ private fun SelectionMarker(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
                 tint = appColors.onAccent,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(AppIconSize.s16),
             )
         }
     }

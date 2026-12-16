@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
@@ -197,7 +198,7 @@ internal fun FolderTagDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(AppIconSize.s24),
                             color = appColors.accent,
                             strokeWidth = 2.dp,
                         )
@@ -293,7 +294,7 @@ private fun FolderTagRow(
             imageVector = icon,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(AppIconSize.s24),
         )
         Spacer(Modifier.width(Spacing.s12))
         Column(modifier = Modifier.weight(1f)) {

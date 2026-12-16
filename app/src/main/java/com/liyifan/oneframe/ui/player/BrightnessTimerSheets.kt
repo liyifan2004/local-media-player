@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
@@ -303,7 +304,7 @@ private fun CustomDurationSection(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = appColors.accent,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(AppIconSize.s16),
                 )
                 Spacer(Modifier.size(Spacing.s4))
                 Text(
@@ -399,7 +400,7 @@ private fun CustomStepButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (enabled) appColors.textPrimary else appColors.textTertiary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(AppIconSize.s24),
         )
     }
 }
@@ -440,7 +441,7 @@ private fun TimerOptionRow(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = stringResource(R.string.player_selected),
                 tint = appColors.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(AppIconSize.s20),
             )
         }
     }

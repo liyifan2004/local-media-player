@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchPolicy
@@ -209,7 +210,7 @@ private fun SearchResultRow(
                 imageVector = Icons.Rounded.VisibilityOff,
                 contentDescription = hideContentDescription,
                 tint = appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
         IconButton(
@@ -220,7 +221,7 @@ private fun SearchResultRow(
                 imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                 contentDescription = favoriteContentDescription,
                 tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(AppIconSize.s24),
             )
         }
     }
