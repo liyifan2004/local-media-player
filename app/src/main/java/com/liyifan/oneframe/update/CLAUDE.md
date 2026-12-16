@@ -2,9 +2,10 @@ module: update/
 level: L2
 parent: ../CLAUDE.md
 members:
-  UpdateModels.kt: ReleaseInfo（versionName/tagName/apkUrl/releaseNotes/releaseUrl）与 UpdateUiState（检查/下载/等待 Wi-Fi/就绪/权限/错误/最近检查时间）
+  UpdateModels.kt: ReleaseInfo（versionName/tagName/apkUrl/releaseNotes/releaseUrl）与 UpdateUiState（检查/下载/等待 Wi-Fi/就绪/权限/错误/最近检查时间/promptSuspended 播放页暂缓弹窗）
   GitHubReleaseSource.kt: 访问公开仓库 releases/latest，由 302 Location 解析最新 tag（parseLatestReleaseLocation 为纯解析函数），并按固定资产名 app-release.apk 拼装下载地址
-  UpdateDownloader.kt: HTTPS 下载 APK 到 filesDir/updates，校验包名、versionCode 高于当前 BuildConfig.VERSION_CODE、versionName 与标签一致，并清理旧包
-  UpdateManager.kt: 单例协调器：前台节流检查、手动检查、后台检查/下载、StateFlow 状态、Wi-Fi 判定、下载就绪持久化、FileProvider 安装器启动、「允许安装未知应用」权限引导与返回续装
+  UpdateVerification.kt: 安全校验纯函数：isAllowedDownloadUrl（仅 https 且 github.com 或 *.githubusercontent.com）、sha256Hex、isPathInsideUpdatesDir（canonicalPath 边界）
+  UpdateDownloader.kt: HTTPS 下载 APK 到 filesDir/updates，逐跳校验 GitHub 白名单与重定向，校验包名、versionCode 高于当前 BuildConfig.VERSION_CODE、versionName 与标签一致及签名证书 SHA-256 集合与当前应用一致，并清理旧包
+  UpdateManager.kt: 单例协调器：前台节流检查、手动检查、后台检查/下载、StateFlow 状态、Wi-Fi 判定、下载就绪与「稍后」版本持久化、播放页暂缓弹窗、APK 路径校验、FileProvider 安装器启动、「允许安装未知应用」权限引导与返回续装
   UpdateWorkers.kt: UpdateScheduler（15 分钟周期检查 + UNMETERED 单次下载任务）与 UpdateCheckWorker/UpdateDownloadWorker
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

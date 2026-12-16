@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
-[OUTPUT]: 导出 VolumeGainPolicy（0–200% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 增益与削波）
+[OUTPUT]: 导出 VolumeGainPolicy（0–200% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与削波）
 [POS]: domain 层的应用内音量规则。低于 100% 用播放器音量衰减以突破系统最小音量限制；高于 100% 用软件增益突破系统最大音量限制。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,4 +53,12 @@ object VolumeGainPolicy {
 
     fun applyGain(samples: ShortArray, gain: Float): ShortArray =
         ShortArray(samples.size) { index -> applyGainPcm16(samples[index], gain) }
+
+    /** PCM Float 采样放大并削波到 [-1, 1]；非有限采样归零，非有限增益回退为 1，负增益归零。 */
+    fun applyGainPcmFloat(sample: Float, gain: Float): Float {
+        if (!sample.isFinite()) return 0f
+        val safeGain = if (gain.isFinite()) gain.coerceAtLeast(0f) else 1f
+        if (safeGain == 0f) return 0f
+        return (sample * safeGain).coerceIn(-1f, 1f)
+    }
 }

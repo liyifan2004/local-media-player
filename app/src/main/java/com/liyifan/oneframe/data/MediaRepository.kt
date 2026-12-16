@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType
 [OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、按导入计划落库、兄弟条目查询、进度保存、删除文件夹）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。进度写入走应用级 externalScope，保证界面关闭后仍能落盘。
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

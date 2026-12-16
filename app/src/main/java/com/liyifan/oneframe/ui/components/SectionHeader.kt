@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 androidx.compose.foundation.layout、material3.Text、MaterialTheme；依赖 ui.theme.appColors 与 AppSpacing
-[OUTPUT]: 导出 SectionHeader 区块标题组件（主标题 + 可选数量说明）
+[INPUT]: 依赖 androidx.compose.foundation.layout、material3.Text、MaterialTheme、semantics heading 与 semantics；依赖 ui.theme.appColors 与 AppSpacing
+[OUTPUT]: 导出 SectionHeader 区块标题组件（带标题语义的主标题 + 可选数量说明）
 [POS]: ui/components 的区块标题统一组件。首页、目录页、导入页共用，仅用字号与颜色区分层级，不使用装饰性色条。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -37,6 +39,7 @@ fun SectionHeader(
             text = title,
             style = MaterialTheme.typography.titleMedium,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         if (meta != null) {
             Spacer(Modifier.width(AppSpacing.inlineGap))

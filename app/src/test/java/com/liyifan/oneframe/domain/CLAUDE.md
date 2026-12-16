@@ -10,7 +10,7 @@ members:
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
   PlayerControlMathTest.kt: 双击区域、手势进度、进度边缘磁吸、亮度与音量计算规则测试（5 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
-  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16 增益削波测试（5 个用例）
+  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16/PCM Float 增益削波及非有限值保护测试（7 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式与播完停止测试（4 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/rememberLauncherForActivityResult/rememberUpdatedState、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException、domain（SleepTimerPolicy/SleepTimerState）与 kotlinx.coroutines delay/isActive
 [OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏、进度轮询与持久化、定时停止倒计时，以及播放器监听与 ON_STOP/离开清理。
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时，以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.ui.theme.appColors
@@ -210,10 +211,11 @@ fun AutoHideControlsEffect(
 @Composable
 fun HudAutoHideEffect(
     hudVisible: Boolean,
+    revision: Int = 0,
     onHide: () -> Unit,
 ) {
     val currentOnHide by rememberUpdatedState(onHide)
-    LaunchedEffect(hudVisible) {
+    LaunchedEffect(hudVisible, revision) {
         if (hudVisible) {
             delay(1_100L)
             currentOnHide()
@@ -255,7 +257,7 @@ fun PlaybackProgressEffect(
                 ),
             )
             val now = SystemClock.elapsedRealtime()
-            if (player.isPlaying && now - lastSavedAt >= 1_000L) {
+            if (PlaybackResumePolicy.shouldPersist(now, lastSavedAt, player.isPlaying)) {
                 currentOnPersistProgress(player.currentPosition, playerDuration)
                 lastSavedAt = now
             }

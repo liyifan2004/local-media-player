@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3 Surface、CircularProgressIndicator、Icon、Text、MaterialTheme，foundation.BorderStroke 与布局；依赖 ui.theme.appColors
-[OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态与前置图标）与 AppSecondaryButton（描边次按钮）
+[INPUT]: 依赖 Compose Material3 Surface、CircularProgressIndicator、Icon、Text、MaterialTheme，foundation.BorderStroke、布局与 semantics（stateDescription、liveRegion）；依赖 ui.theme.appColors
+[OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态、前置图标与「正在处理」无障碍播报）与 AppSecondaryButton（描边次按钮）
 [POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一 48dp 高度、10dp 圆角与禁用/加载态配色；加载中保持强调色底与 onAccent 转圈以保证对比度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -47,7 +51,18 @@ fun AppPrimaryButton(
         shape = MaterialTheme.shapes.small,
         color = if (emphasized) appColors.accent else appColors.surfaceElevated,
         contentColor = if (emphasized) appColors.onAccent else appColors.textTertiary,
-        modifier = modifier.height(height),
+        modifier = modifier
+            .height(height)
+            .then(
+                if (loading) {
+                    Modifier.semantics {
+                        stateDescription = "正在处理"
+                        liveRegion = LiveRegionMode.Polite
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s20),

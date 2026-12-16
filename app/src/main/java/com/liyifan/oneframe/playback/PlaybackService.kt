@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.app.Service、NotificationManager、NotificationCompat、PendingIntent、PowerManager、Media3 Player；依赖同包 LocalPlaybackEngine 所需的 PlaybackEngine 与 OneFrameApplication
-[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知、播放/暂停/停止操作、PARTIAL_WAKE_LOCK 保证息屏播放）
+[INPUT]: 依赖 android.app.Service、NotificationManager、NotificationCompat、PendingIntent、PowerManager、Media3 Player；依赖 androidx.core.content.ContextCompat；依赖同包 LocalPlaybackEngine 所需的 PlaybackEngine 与 OneFrameApplication
+[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知、播放/暂停/停止操作、PARTIAL_WAKE_LOCK 保证息屏播放；前台启动与 startForeground 失败均降级不崩溃）
 [POS]: playback 层的后台播放保障。PlayerScreen 在进入播放页时同步标题并启动它；服务持有唤醒锁并监听播放器状态刷新通知，离开播放页时由 UI 停止服务。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -126,16 +126,19 @@ class PlaybackService : Service() {
 
     private fun startForegroundWithNotification() {
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-        isForegroundStarted = true
+        val started = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        }.isSuccess
+        isForegroundStarted = started
+        if (!started) stopSelf()
     }
 
     private fun stopForegroundCompat() {
@@ -194,6 +197,7 @@ class PlaybackService : Service() {
             .setSilent(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(
                 if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
                 if (isPlaying) "暂停" else "播放",
@@ -218,7 +222,7 @@ class PlaybackService : Service() {
             val intent = Intent(context, PlaybackService::class.java)
                 .setAction(ACTION_SYNC)
                 .putExtra(EXTRA_TITLE, title)
-            ContextCompat.startForegroundService(context, intent)
+            runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 
         fun stop(context: Context) {

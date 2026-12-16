@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
 [OUTPUT]: 导出 ReleaseInfo（GitHub Release 更新信息）与 UpdateUiState（更新检查、下载与就绪提示状态）
-[POS]: update 包的数据模型。GitHubReleaseSource 产出 ReleaseInfo；UpdateManager 暴露 UpdateUiState 给提示弹窗与设置页。
+[POS]: update 包的数据模型。GitHubReleaseSource 产出 ReleaseInfo；UpdateManager 暴露 UpdateUiState 给提示弹窗与设置页，promptSuspended 标记播放页期间暂缓弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ data class UpdateUiState(
     val readyVersionName: String? = null,
     val readyApkPath: String? = null,
     val promptDismissed: Boolean = false,
+    val promptSuspended: Boolean = false,
     val needsInstallPermission: Boolean = false,
     val errorMessage: String? = null,
     val lastCheckedAtMs: Long? = null,

@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
+[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调、控制视频 30% 遮罩与音频布局插槽，并装配控件/弹层/终态视图；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，并装配控件/弹层/终态视图；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.content.Context
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,6 +80,7 @@ import com.liyifan.oneframe.ui.components.PlayerGestureLayer
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.isActive
@@ -98,6 +102,11 @@ internal fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val settingsRepository = LocalAppSettingsRepository.current
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val updateManager = LocalUpdateManager.current
+    DisposableEffect(updateManager) {
+        updateManager?.setPlaybackScreenActive(true)
+        onDispose { updateManager?.setPlaybackScreenActive(false) }
+    }
     val engine = LocalPlaybackEngine.current
     val player = engine.player
     val item = state.item ?: return
@@ -108,6 +117,23 @@ internal fun PlayerScreen(
     )
     val isVideo = item.mediaType == MediaType.VIDEO
     val seekStepMs = settings.doubleTapSeekStepMs
+    var touchExplorationEnabled by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val accessibilityManager =
+            context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        if (accessibilityManager == null) {
+            onDispose { }
+        } else {
+            touchExplorationEnabled = accessibilityManager.isTouchExplorationEnabled
+            val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+                touchExplorationEnabled = enabled
+            }
+            accessibilityManager.addTouchExplorationStateChangeListener(listener)
+            onDispose {
+                accessibilityManager.removeTouchExplorationStateChangeListener(listener)
+            }
+        }
+    }
 
     var isPlaying by remember { mutableStateOf(false) }
     var playWhenReady by remember { mutableStateOf(false) }
@@ -138,6 +164,7 @@ internal fun PlayerScreen(
     var resizeIndex by remember { mutableIntStateOf(0) }
     var hud by remember { mutableStateOf<PlayerHud?>(null) }
     var hudVisible by remember { mutableStateOf(false) }
+    var hudRevision by remember { mutableIntStateOf(0) }
     var brightnessValue by remember { mutableFloatStateOf(0.5f) }
     var horizontalDragStartPositionMs by remember { mutableStateOf(0L) }
     var verticalMode by remember { mutableStateOf(VerticalMode.NONE) }
@@ -167,6 +194,7 @@ internal fun PlayerScreen(
     val showHud: (PlayerHud) -> Unit = { newHud ->
         hud = newHud
         hudVisible = true
+        hudRevision++
     }
 
     val applyVolumeLevel: (Float) -> Unit = { level ->
@@ -236,6 +264,9 @@ internal fun PlayerScreen(
         endedBySleepTimer = false
         longPressHolding = false
         playbackErrorMessage = null
+        hud = null
+        hudVisible = false
+        hudRevision++
         isDraggingSeek = false
         currentPositionMs = state.startPositionMs
         bufferedPositionMs = state.startPositionMs
@@ -322,7 +353,7 @@ internal fun PlayerScreen(
         onAutoHide = { controlsVisible = false },
     )
 
-    HudAutoHideEffect(hudVisible = hudVisible) {
+    HudAutoHideEffect(hudVisible = hudVisible, revision = hudRevision) {
         hudVisible = false
     }
 
@@ -449,6 +480,11 @@ internal fun PlayerScreen(
                 isDraggingSeek = false
                 touchControls()
             },
+            onScrubCancel = {
+                isDraggingSeek = false
+                dragSeekPositionMs = currentPositionMs
+                touchControls()
+            },
             onSpeedClick = {
                 speedSheetVisible = true
                 touchControls()
@@ -463,6 +499,14 @@ internal fun PlayerScreen(
             },
             modifier = controlModifier,
             darkOverlay = darkOverlay,
+            onAccessibilitySeek = { fraction ->
+                if (durationMs > 0L) {
+                    val target = (fraction * durationMs).toLong().coerceIn(0L, durationMs)
+                    player.seekTo(target)
+                    currentPositionMs = target
+                    touchControls()
+                }
+            },
         )
     }
 
@@ -503,6 +547,7 @@ internal fun PlayerScreen(
         }
 
         PlayerGestureLayer(
+            enabled = !touchExplorationEnabled,
             handlers = PlayerGestureHandlers(
                 onTap = {
                     if (isVideo) {
@@ -553,7 +598,11 @@ internal fun PlayerScreen(
                     dragSeekPositionMs = target
                     showHud(
                         PlayerHud(
-                            icon = Icons.Rounded.FastForward,
+                            icon = if (target >= horizontalDragStartPositionMs) {
+                                Icons.Rounded.FastForward
+                            } else {
+                                Icons.Rounded.FastRewind
+                            },
                             text = "${formatPlaybackTime(target)} / ${formatPlaybackTime(durationMs)}",
                         ),
                     )
@@ -565,6 +614,11 @@ internal fun PlayerScreen(
                         currentPositionMs = target
                     }
                     isDraggingSeek = false
+                    touchControls()
+                },
+                onHorizontalDragCancel = {
+                    isDraggingSeek = false
+                    dragSeekPositionMs = currentPositionMs
                     touchControls()
                 },
                 onVerticalDragStart = { isLeftHalf ->
@@ -627,6 +681,29 @@ internal fun PlayerScreen(
                     }
                     verticalMode = VerticalMode.NONE
                     touchControls()
+                },
+                onVerticalDragCancel = {
+                    when (verticalMode) {
+                        VerticalMode.BRIGHTNESS -> {
+                            brightnessValue = verticalStartBrightness
+                            applyBrightness(verticalStartBrightness)
+                        }
+
+                        VerticalMode.VOLUME -> {
+                            applyVolumeLevel(verticalStartVolumeLevel)
+                        }
+
+                        VerticalMode.NONE -> Unit
+                    }
+                    verticalMode = VerticalMode.NONE
+                    touchControls()
+                },
+                onLongPressCancel = {
+                    if (longPressHolding) {
+                        longPressHolding = false
+                        player.setPlaybackSpeed(speed)
+                        touchControls()
+                    }
                 },
             ),
             modifier = Modifier.matchParentSize(),

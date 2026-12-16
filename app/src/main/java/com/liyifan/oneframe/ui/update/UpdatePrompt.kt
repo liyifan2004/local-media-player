@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState 与 ui.theme
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost 与 UpdateSettingsCard
+[INPUT]: 依赖 Compose Material3（AlertDialog、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout）、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState 与 ui.theme
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（播放页期间按 promptSuspended 暂缓弹窗，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、忙碌按钮 stateDescription）
 [POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查状态与手动检查/安装入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,6 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -47,7 +51,7 @@ fun UpdateLifecycleEffect(updateManager: UpdateManager) {
 fun UpdatePromptHost(updateManager: UpdateManager) {
     val state by updateManager.state.collectAsStateWithLifecycle()
     val readyVersion = state.readyVersionName ?: return
-    if (state.promptDismissed) return
+    if (state.promptDismissed || state.promptSuspended) return
     AlertDialog(
         onDismissRequest = updateManager::dismissPrompt,
         shape = MaterialTheme.shapes.extraLarge,
@@ -58,6 +62,7 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             Text(
                 text = "新版本 $readyVersion 已就绪",
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
@@ -68,10 +73,20 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
                     "新版本已在 Wi-Fi 下下载完成，点击「立即更新」即可安装。"
                 },
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         confirmButton = {
-            TextButton(onClick = updateManager::startInstall) {
+            TextButton(
+                onClick = updateManager::startInstall,
+                modifier = Modifier.semantics {
+                    stateDescription = if (state.needsInstallPermission) {
+                        "前往开启安装权限后自动继续安装"
+                    } else {
+                        "安装新版本 v$readyVersion"
+                    }
+                },
+            ) {
                 Text(
                     text = "立即更新",
                     color = appColors.accent,
@@ -80,7 +95,10 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             }
         },
         dismissButton = {
-            TextButton(onClick = updateManager::dismissPrompt) {
+            TextButton(
+                onClick = updateManager::dismissPrompt,
+                modifier = Modifier.semantics { stateDescription = "稍后在设置中更新" },
+            ) {
                 Text(
                     text = "稍后",
                     color = appColors.textSecondary,
@@ -115,6 +133,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 } else {
                     appColors.textTertiary
                 },
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             val readyVersion = state.readyVersionName
@@ -126,16 +145,24 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 )
             } else {
                 val busy = state.checking || state.downloading || state.waitingForWifi
+                val buttonText = when {
+                    state.checking -> "正在检查更新…"
+                    state.downloading -> "正在下载更新…"
+                    state.waitingForWifi -> "等待 Wi-Fi 自动下载…"
+                    else -> "检查更新"
+                }
+                val buttonModifier = if (busy) {
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics { stateDescription = "$buttonText，请稍候" }
+                } else {
+                    Modifier.fillMaxWidth()
+                }
                 AppSecondaryButton(
-                    text = when {
-                        state.checking -> "正在检查更新…"
-                        state.downloading -> "正在下载更新…"
-                        state.waitingForWifi -> "等待 Wi-Fi 自动下载…"
-                        else -> "检查更新"
-                    },
+                    text = buttonText,
                     onClick = updateManager::manualCheck,
                     enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = buttonModifier,
                 )
             }
         }

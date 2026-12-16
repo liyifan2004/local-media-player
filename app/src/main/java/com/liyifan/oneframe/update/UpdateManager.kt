@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion、同包 GitHubReleaseSource/UpdateDownloader/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow）
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗；首次安装需引导用户授予「安装未知应用」权限，授权返回后自动继续安装。
+[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow）
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、setPlaybackScreenActive、startInstall、onHostResumed）
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」与播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,14 +13,12 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
-import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.AppVersion
 import java.io.File
-import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -53,27 +51,40 @@ class UpdateManager private constructor(context: Context) {
     @Volatile
     private var lastForegroundCheckElapsedMs: Long = 0L
 
+    private fun updatesDirectory(): File = File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
+
     private fun loadInitialState(): UpdateUiState {
         val currentVersion = BuildConfig.VERSION_NAME
         val storedReadyVersion = preferences.getString(KEY_READY_VERSION, null)
         val storedReadyPath = preferences.getString(KEY_READY_PATH, null)
+        val storedDismissedVersion = preferences.getString(KEY_DISMISSED_VERSION, null)
+        val storedReadyFile = storedReadyPath?.let(::File)
         val validReady = storedReadyVersion != null &&
-            storedReadyPath != null &&
-            File(storedReadyPath).exists() &&
+            storedReadyFile != null &&
+            UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile) &&
+            storedReadyFile.exists() &&
             AppVersion.isNewer(storedReadyVersion, currentVersion)
-        if (!validReady && (storedReadyVersion != null || storedReadyPath != null)) {
-            storedReadyPath?.let { path -> runCatching { File(path).delete() } }
+        if (!validReady && (storedReadyVersion != null || storedReadyPath != null || storedDismissedVersion != null)) {
+            if (storedReadyFile != null &&
+                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile)
+            ) {
+                runCatching { storedReadyFile.delete() }
+            }
             preferences.edit()
                 .remove(KEY_READY_VERSION)
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
+                .remove(KEY_DISMISSED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
+        } else if (validReady && storedDismissedVersion != null && storedDismissedVersion != storedReadyVersion) {
+            preferences.edit().remove(KEY_DISMISSED_VERSION).apply()
         }
         return UpdateUiState(
             currentVersionName = currentVersion,
             readyVersionName = if (validReady) storedReadyVersion else null,
             readyApkPath = if (validReady) storedReadyPath else null,
+            promptDismissed = validReady && storedDismissedVersion == storedReadyVersion,
             needsInstallPermission = !canRequestInstall(),
             lastCheckedAtMs = preferences.getLong(KEY_LAST_CHECKED_AT, 0L).takeIf { it > 0L },
         )
@@ -122,7 +133,11 @@ class UpdateManager private constructor(context: Context) {
             }
             val readyPath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
             val readyVersion = _state.value.readyVersionName ?: preferences.getString(KEY_READY_VERSION, null)
-            if (readyVersion == latest.versionName && readyPath != null && File(readyPath).exists()) {
+            if (readyVersion == latest.versionName &&
+                readyPath != null &&
+                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), File(readyPath)) &&
+                File(readyPath).exists()
+            ) {
                 _state.update {
                     it.copy(
                         checking = false,
@@ -153,6 +168,7 @@ class UpdateManager private constructor(context: Context) {
                         .putString(KEY_READY_VERSION, latest.versionName)
                         .putString(KEY_READY_PATH, apkFile.absolutePath)
                         .remove(KEY_PENDING_INSTALL)
+                        .remove(KEY_DISMISSED_VERSION)
                         .apply()
                     pendingInstallAfterPermission = false
                     _state.update {
@@ -196,17 +212,29 @@ class UpdateManager private constructor(context: Context) {
     private fun clearStaleReadyLocked() {
         val readyVersion = _state.value.readyVersionName
         if (readyVersion == null || !AppVersion.isNewer(readyVersion, BuildConfig.VERSION_NAME)) {
+            val stalePath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
+            if (stalePath != null) {
+                val staleFile = File(stalePath)
+                if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), staleFile)) {
+                    runCatching { staleFile.delete() }
+                }
+            }
             preferences.edit()
                 .remove(KEY_READY_VERSION)
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
+                .remove(KEY_DISMISSED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
-            if (_state.value.readyVersionName != null || _state.value.readyApkPath != null) {
+            if (_state.value.readyVersionName != null ||
+                _state.value.readyApkPath != null ||
+                _state.value.promptDismissed
+            ) {
                 _state.update {
                     it.copy(
                         readyVersionName = null,
                         readyApkPath = null,
+                        promptDismissed = false,
                         needsInstallPermission = !canRequestInstall(),
                     )
                 }
@@ -215,14 +243,28 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun dismissPrompt() {
+        val readyVersion = _state.value.readyVersionName
+        if (readyVersion != null) {
+            preferences.edit().putString(KEY_DISMISSED_VERSION, readyVersion).apply()
+        }
         _state.update { it.copy(promptDismissed = true) }
+    }
+
+    fun setPlaybackScreenActive(active: Boolean) {
+        if (_state.value.promptSuspended != active) {
+            _state.update { it.copy(promptSuspended = active) }
+        }
     }
 
     fun startInstall() {
         val apkPath = _state.value.readyApkPath ?: return
         val apkFile = File(apkPath)
         if (!apkFile.exists()) {
-            clearReadyAfterMissingFile()
+            clearReadyState("更新包已不存在，请重新检查更新")
+            return
+        }
+        if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
+            clearReadyState("更新包路径不合法，请重新检查更新")
             return
         }
         if (!canRequestInstall()) {
@@ -253,6 +295,10 @@ class UpdateManager private constructor(context: Context) {
             preferences.edit().putBoolean(KEY_PENDING_INSTALL, false).apply()
             val apkFile = _state.value.readyApkPath?.let(::File)
             if (apkFile != null && apkFile.exists()) {
+                if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
+                    clearReadyState("更新包路径不合法，请重新检查更新")
+                    return
+                }
                 launchInstaller(apkFile)
                 return
             }
@@ -260,11 +306,19 @@ class UpdateManager private constructor(context: Context) {
         checkOnForeground()
     }
 
-    private fun clearReadyAfterMissingFile() {
+    private fun clearReadyState(message: String) {
+        val apkPath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
+        if (apkPath != null) {
+            val apkFile = File(apkPath)
+            if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
+                runCatching { apkFile.delete() }
+            }
+        }
         preferences.edit()
             .remove(KEY_READY_VERSION)
             .remove(KEY_READY_PATH)
             .remove(KEY_PENDING_INSTALL)
+            .remove(KEY_DISMISSED_VERSION)
             .apply()
         pendingInstallAfterPermission = false
         _state.update {
@@ -273,17 +327,27 @@ class UpdateManager private constructor(context: Context) {
                 readyApkPath = null,
                 downloading = false,
                 waitingForWifi = false,
-                errorMessage = "更新包已不存在，请重新检查更新",
+                promptDismissed = false,
+                errorMessage = message,
             )
         }
     }
 
     private fun launchInstaller(apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            appContext,
-            "${appContext.packageName}.fileprovider",
-            apkFile,
-        )
+        if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
+            clearReadyState("更新包路径不合法，请重新检查更新")
+            return
+        }
+        val uri = runCatching {
+            FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                apkFile,
+            )
+        }.getOrElse { error ->
+            clearReadyState("无法准备安装文件：${error.message ?: "请稍后重试"}")
+            return
+        }
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, APK_MIME_TYPE)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -314,6 +378,7 @@ class UpdateManager private constructor(context: Context) {
         private const val KEY_READY_PATH = "ready_apk_path"
         private const val KEY_LAST_CHECKED_AT = "last_checked_at"
         private const val KEY_PENDING_INSTALL = "pending_install"
+        private const val KEY_DISMISSED_VERSION = "dismissed_version"
         private const val FOREGROUND_CHECK_THROTTLE_MS = 60_000L
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 

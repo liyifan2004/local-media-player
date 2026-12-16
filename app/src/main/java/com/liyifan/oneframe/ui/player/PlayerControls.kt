@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式（次级圆钮为 surfaceElevated 实色底），主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -323,11 +326,13 @@ fun PlayerBottomControls(
     onScrubStart: (Float) -> Unit,
     onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit,
+    onScrubCancel: () -> Unit = {},
     onSpeedClick: () -> Unit,
     onVolumeClick: () -> Unit,
     onTimerClick: () -> Unit,
     modifier: Modifier = Modifier,
     darkOverlay: Boolean = true,
+    onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
@@ -373,6 +378,8 @@ fun PlayerBottomControls(
             onScrub = onScrub,
             onScrubEnd = onScrubEnd,
             darkBackground = darkOverlay,
+            onScrubCancel = onScrubCancel,
+            onAccessibilitySeek = onAccessibilitySeek,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -458,6 +465,7 @@ fun PlayerHudPill(hud: PlayerHud) {
     Surface(
         color = Color.Black.copy(alpha = 0.78f),
         shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
@@ -500,7 +508,7 @@ fun PlayerHudPill(hud: PlayerHud) {
 @Composable
 fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = Color.Black.copy(alpha = 0.76f),
         shape = MaterialTheme.shapes.medium,
     ) {

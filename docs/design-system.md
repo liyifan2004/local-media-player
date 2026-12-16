@@ -187,8 +187,8 @@ omitted:
 | `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 44dp |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
 | `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
-| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；76dp 时间气泡；「播放进度」内容描述与 `progressBarRangeInfo` 语义 |
-| `PlayerGestures.kt` | `PlayerGestureLayer` | 单击（300ms 延迟区分双击）、双击、长按、横纵拖动；`touchSlop` 轴锁定；左右半屏亮度/音量 |
+| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 时间气泡；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
+| `PlayerGestures.kt` | `PlayerGestureLayer` | 单击抬起立即响应（无 300ms 延迟与按压死区）、系统 `doubleTapTimeout` 双击窗口、长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
 | `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
 
 ## 6. 页面布局与交互规范
@@ -252,7 +252,7 @@ omitted:
 
 | 主题 | 规范 |
 |---|---|
-| 手势参数 | `touchSlop` 来自系统；单击延迟 300ms 区分双击；双击窗口 320ms；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴 |
+| 手势参数 | `touchSlop` 来自系统；单击抬起立即触发，第二次按下在系统 `doubleTapTimeout` 窗口内触发双击；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴；手势取消调用 cancel 回调回滚；TalkBack 触摸探索开启时禁用手势层 |
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 动效时长 | 页面进入 220ms、退出 140ms；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s；按压反馈由 Material ripple 即时响应 |
@@ -260,7 +260,7 @@ omitted:
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
 | 减弱动态效果 | Compose 动画自动遵循系统动画时长缩放（设为 0 时跳过动画）；不使用自定义无限装饰动画 |
 | 加载感知 | Room/本地查询加载指示器延迟 180ms 出现，快速返回不闪现；转圈淡入 160ms |
-| 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 1s 节流落盘；进程重建保留网格/列表模式与定时状态 |
+| 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 5s 节流落盘（仅位置变化时写库，暂停/退出/切后台另存）；进程重建保留网格/列表模式与定时状态 |
 | 破坏性操作 | 移除导入文件夹先 `AlertDialog` 确认并说明原文件不被删除；导入防重复提交（`isImporting` 守卫 + 按钮禁用/加载态） |
 | 反馈梯度 | HUD（1.1s 淡出）→ Snackbar（导入结果）→ 弹层（倍速/音量/定时）→ AlertDialog（移除确认、更新就绪） |
 

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation.layout、shape、material3.Icon/Text/MaterialTheme、graphics.vector.ImageVector；依赖 ui.theme.appColors 与 AppSpacing
-[OUTPUT]: 导出 EmptyState 空状态/错误状态统一组件（图标容器 + 标题 + 说明 + 可选操作区）
+[INPUT]: 依赖 Compose foundation.layout、shape、material3.Icon/Text/MaterialTheme、graphics.vector.ImageVector、semantics heading 与 semantics；依赖 ui.theme.appColors 与 AppSpacing
+[OUTPUT]: 导出 EmptyState 空状态/错误状态统一组件（图标容器 + 带标题语义的标题 + 说明 + 可选操作区）
 [POS]: ui/components 的空状态统一组件。首页空库、目录空状态/不存在、导入权限与空扫描、播放器加载失败共用，保证间距与层级一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -66,6 +68,7 @@ fun EmptyState(
             style = MaterialTheme.typography.titleMedium,
             color = appColors.textPrimary,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(AppSpacing.inlineGap))
         Text(

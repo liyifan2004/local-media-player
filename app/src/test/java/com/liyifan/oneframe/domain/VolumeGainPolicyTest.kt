@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.VolumeGainPolicy
-[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸与 PCM16 增益削波测试）
+[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸与 PCM16/PCM Float 增益削波测试）
 [POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益、关键档位磁吸与削波保护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,5 +60,24 @@ class VolumeGainPolicyTest {
         assertEquals(2f, VolumeGainPolicy.snapToKeyLevel(1.99f), 0.0001f)
         assertEquals(1.4f, VolumeGainPolicy.snapToKeyLevel(1.4f), 0.0001f)
         assertEquals(1f, VolumeGainPolicy.snapToKeyLevel(Float.NaN), 0.0001f)
+    }
+
+    @Test
+    fun pcm_float_gain_scales_and_clips_to_unit_range() {
+        assertEquals(0.5f, VolumeGainPolicy.applyGainPcmFloat(0.25f, 2f), 0.0001f)
+        assertEquals(-0.5f, VolumeGainPolicy.applyGainPcmFloat(-0.25f, 2f), 0.0001f)
+        assertEquals(1f, VolumeGainPolicy.applyGainPcmFloat(0.75f, 2f), 0.0001f)
+        assertEquals(-1f, VolumeGainPolicy.applyGainPcmFloat(-0.75f, 2f), 0.0001f)
+        assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(0f, 2f), 0.0001f)
+    }
+
+    @Test
+    fun pcm_float_handles_non_finite_values_safely() {
+        assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(Float.NaN, 2f), 0.0001f)
+        assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(Float.POSITIVE_INFINITY, 2f), 0.0001f)
+        assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(Float.NEGATIVE_INFINITY, 2f), 0.0001f)
+        assertEquals(0.5f, VolumeGainPolicy.applyGainPcmFloat(0.5f, Float.NaN), 0.0001f)
+        assertEquals(0.5f, VolumeGainPolicy.applyGainPcmFloat(0.5f, Float.POSITIVE_INFINITY), 0.0001f)
+        assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(0.5f, -1f), 0.0001f)
     }
 }

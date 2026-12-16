@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、动画、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions；依赖 ui.findActivity、ui.formatDuration、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary、MediaCandidate
-[OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数
-[POS]: ui/importflow 的导入页面。先处理媒体读取权限（兼容 Android 14 部分授权），再以系统文件夹层级浏览：紧凑面包屑、当前文件夹整夹选择卡、分组容器内的子文件夹行（勾选整夹 + 点击进入）、直属媒体预览；有选中项时才出现底部汇总与确认按钮。
+[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions；依赖 ui.findActivity、ui.formatDuration、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary、MediaCandidate
+[OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数；导出内部纯函数 folderSelectionStateDescription 供单元测试
+[POS]: ui/importflow 的导入页面。先处理媒体读取权限（兼容 Android 14 部分授权），再以系统文件夹层级浏览：紧凑面包屑、当前文件夹整夹选择卡、外层 LazyColumn 虚拟化的子文件夹行（整行 Checkbox 切换 + 内容区按钮进入）与直属媒体行分组；有选中项时才出现底部汇总与确认按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +32,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -61,7 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -337,8 +344,11 @@ private fun ImportContent(
                         top = AppSpacing.screenTop,
                         bottom = AppSpacing.cardPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                 ) {
+                    var hasPrecedingSection = false
+                    fun sectionTopSpacing(): Modifier =
+                        if (hasPrecedingSection) Modifier.padding(top = AppSpacing.cardGap) else Modifier
+
                     if (limitedAccess) {
                         item(key = "limited-banner") {
                             LimitedAccessBanner(
@@ -346,92 +356,79 @@ private fun ImportContent(
                                 modifier = Modifier.padding(horizontal = Spacing.s8),
                             )
                         }
+                        hasPrecedingSection = true
                     }
                     if (uiState.currentPath.isNotEmpty()) {
+                        val topSpacing = sectionTopSpacing()
                         item(key = "breadcrumb") {
                             BreadcrumbBar(
                                 crumbs = MediaFolderTree.breadcrumbs(uiState.currentPath),
                                 onNavigate = onEnterDirectory,
+                                modifier = topSpacing,
                             )
                         }
+                        hasPrecedingSection = true
                     }
+                    val currentFolderSpacing = sectionTopSpacing()
                     item(key = "current-folder") {
                         CurrentFolderCard(
                             node = currentNode,
                             currentPath = uiState.currentPath,
                             selectedPaths = selectedPaths,
                             onToggleSelection = { onToggleSelection(uiState.currentPath) },
-                            modifier = Modifier.padding(horizontal = Spacing.s8),
+                            modifier = currentFolderSpacing.padding(horizontal = Spacing.s8),
                         )
                     }
+                    hasPrecedingSection = true
                     if (currentNode.children.isNotEmpty()) {
+                        val headerSpacing = sectionTopSpacing()
                         item(key = "children-header") {
                             SectionHeader(
                                 title = "子文件夹",
                                 meta = "${currentNode.children.size} 个 · 勾选整夹导入",
-                                modifier = Modifier.padding(horizontal = Spacing.s8),
+                                modifier = headerSpacing.padding(horizontal = Spacing.s8),
                             )
                         }
-                        item(key = "children-list") {
-                            Surface(
-                                color = appColors.surface,
-                                shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, appColors.borderSubtle),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Spacing.s8),
+                        itemsIndexed(
+                            items = currentNode.children,
+                            key = { _, child -> "dir:" + child.path },
+                        ) { index, child ->
+                            GroupedRowContainer(
+                                isFirst = index == 0,
+                                isLast = index == currentNode.children.lastIndex,
                             ) {
-                                Column {
-                                    currentNode.children.forEachIndexed { index, child ->
-                                        FolderNodeRow(
-                                            node = child,
-                                            selected = child.path in selectedPaths,
-                                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                                                child.path,
-                                                selectedPaths,
-                                            ),
-                                            onEnter = { onEnterDirectory(child.path) },
-                                            onToggleSelection = { onToggleSelection(child.path) },
-                                        )
-                                        if (index < currentNode.children.lastIndex) {
-                                            HorizontalDivider(
-                                                color = appColors.borderSubtle,
-                                                modifier = Modifier.padding(start = Spacing.s56),
-                                            )
-                                        }
-                                    }
-                                }
+                                FolderNodeRow(
+                                    node = child,
+                                    selected = child.path in selectedPaths,
+                                    coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                        child.path,
+                                        selectedPaths,
+                                    ),
+                                    onEnter = { onEnterDirectory(child.path) },
+                                    onToggleSelection = { onToggleSelection(child.path) },
+                                )
                             }
                         }
+                        hasPrecedingSection = true
                     }
                     if (currentNode.directMedia.isNotEmpty()) {
+                        val headerSpacing = sectionTopSpacing()
                         item(key = "media-header") {
                             SectionHeader(
                                 title = "当前文件夹的媒体",
                                 meta = "${currentNode.directMedia.size} 个",
-                                modifier = Modifier.padding(horizontal = Spacing.s8),
+                                modifier = headerSpacing.padding(horizontal = Spacing.s8),
                             )
                         }
-                        item(key = "media-list") {
-                            Surface(
-                                color = appColors.surface,
-                                shape = MaterialTheme.shapes.medium,
-                                border = BorderStroke(1.dp, appColors.borderSubtle),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Spacing.s8),
+                        itemsIndexed(
+                            items = currentNode.directMedia,
+                            key = { _, media -> "media:" + media.uri },
+                        ) { index, media ->
+                            GroupedRowContainer(
+                                isFirst = index == 0,
+                                isLast = index == currentNode.directMedia.lastIndex,
                             ) {
-                                Column {
-                                    currentNode.directMedia.forEachIndexed { index, media ->
-                                        DirectMediaRow(candidate = media)
-                                        if (index < currentNode.directMedia.lastIndex) {
-                                            HorizontalDivider(
-                                                color = appColors.borderSubtle,
-                                                modifier = Modifier.padding(start = Spacing.s56),
-                                            )
-                                        }
-                                    }
-                                }
+                                DirectMediaRow(candidate = media)
                             }
                         }
                     }
@@ -526,6 +523,61 @@ private fun LimitedAccessBanner(
     }
 }
 
+private val GroupedCornerRadius = 12.dp
+
+internal fun folderSelectionStateDescription(selected: Boolean, coveredByAncestor: Boolean): String =
+    when {
+        coveredByAncestor -> "已包含在上级文件夹中"
+        selected -> "已选中"
+        else -> "未选中"
+    }
+
+private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
+    when {
+        isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
+        isFirst -> RoundedCornerShape(
+            topStart = GroupedCornerRadius,
+            topEnd = GroupedCornerRadius,
+        )
+        isLast -> RoundedCornerShape(
+            bottomStart = GroupedCornerRadius,
+            bottomEnd = GroupedCornerRadius,
+        )
+        else -> RectangleShape
+    }
+
+@Composable
+private fun GroupedRowContainer(
+    isFirst: Boolean,
+    isLast: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = Spacing.s8,
+                end = Spacing.s8,
+                top = if (isFirst) AppSpacing.cardGap else 0.dp,
+            ),
+    ) {
+        Surface(
+            color = appColors.surface,
+            shape = groupedRowShape(isFirst, isLast),
+            border = BorderStroke(1.dp, appColors.borderSubtle),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            content()
+        }
+        if (!isLast) {
+            HorizontalDivider(
+                color = appColors.borderSubtle,
+                modifier = Modifier.padding(start = Spacing.s56),
+            )
+        }
+    }
+}
+
 @Composable
 private fun CurrentFolderCard(
     node: ImportFolderTreeNode,
@@ -553,13 +605,21 @@ private fun CurrentFolderCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onToggleSelection)
+                .toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Checkbox,
+                    onValueChange = { onToggleSelection() },
+                )
+                .semantics {
+                    stateDescription = folderSelectionStateDescription(directlySelected, coveredByAncestor)
+                }
                 .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
                 checked = checked,
-                onCheckedChange = { if (enabled) onToggleSelection() },
+                onCheckedChange = null,
                 enabled = enabled,
                 colors = CheckboxDefaults.colors(
                     checkedColor = appColors.accent,
@@ -627,22 +687,41 @@ private fun FolderNodeRow(
             .background(backgroundColor),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = { if (checkboxEnabled) onToggleSelection() },
-            enabled = checkboxEnabled,
-            colors = CheckboxDefaults.colors(
-                checkedColor = appColors.accent,
-                checkmarkColor = appColors.onAccent,
-                uncheckedColor = appColors.textSecondary,
-                disabledCheckedColor = appColors.accent,
-                disabledUncheckedColor = appColors.textTertiary,
-            ),
-        )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .toggleable(
+                    value = checked,
+                    enabled = checkboxEnabled,
+                    role = Role.Checkbox,
+                    onValueChange = { onToggleSelection() },
+                )
+                .semantics {
+                    stateDescription = folderSelectionStateDescription(selected, coveredByAncestor)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = null,
+                enabled = checkboxEnabled,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = appColors.accent,
+                    checkmarkColor = appColors.onAccent,
+                    uncheckedColor = appColors.textSecondary,
+                    disabledCheckedColor = appColors.accent,
+                    disabledUncheckedColor = appColors.textTertiary,
+                ),
+            )
+        }
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onEnter)
+                .clickable(
+                    onClickLabel = "进入文件夹",
+                    role = Role.Button,
+                    onClick = onEnter,
+                )
                 .padding(vertical = Spacing.s12, horizontal = Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -688,7 +767,7 @@ private fun FolderNodeRow(
             }
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = "进入文件夹",
+                contentDescription = null,
                 tint = if (checked) appColors.onAccentContainer else appColors.textTertiary,
                 modifier = Modifier.size(20.dp),
             )

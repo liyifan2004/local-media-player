@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity、semantics 进度语义、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、拖动时放大滑块并显示时间气泡、点击与拖动定位）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
+[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback、semantics（progressBarRangeInfo/customActions/stateDescription）、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述）
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,10 +37,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.PlayerControlMath
@@ -48,6 +51,7 @@ import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 private val SeekBarHeight = 48.dp
@@ -64,6 +68,8 @@ fun PlayerSeekBar(
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
     darkBackground: Boolean = true,
+    onScrubCancel: () -> Unit = {},
+    onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
 ) {
     val accent = if (darkBackground && appColors.isLight) Color.White else appColors.accent
     val trackColor = if (darkBackground) Color.White.copy(alpha = 0.20f) else appColors.surfaceHigh
@@ -84,6 +90,8 @@ fun PlayerSeekBar(
     val currentOnScrubStart by rememberUpdatedState(onScrubStart)
     val currentOnScrub by rememberUpdatedState(onScrub)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
+    val currentOnScrubCancel by rememberUpdatedState(onScrubCancel)
+    val currentOnAccessibilitySeek by rememberUpdatedState(onAccessibilitySeek)
     var barWidthPx by remember { mutableIntStateOf(0) }
 
     Box(
@@ -93,36 +101,69 @@ fun PlayerSeekBar(
             .onSizeChanged { barWidthPx = it.width }
             .semantics {
                 contentDescription = "播放进度"
+                stateDescription = "${formatPlaybackTime(positionMs)} / ${formatPlaybackTime(durationMs)}"
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                fun seekRelative(deltaMs: Long): Boolean {
+                    if (durationMs <= 0L) return false
+                    val target = (positionMs + deltaMs).coerceIn(0L, durationMs)
+                    val targetFraction = (target.toFloat() / durationMs).coerceIn(0f, 1f)
+                    val direct = currentOnAccessibilitySeek
+                    if (direct != null) {
+                        direct(targetFraction)
+                    } else {
+                        currentOnScrubStart(targetFraction)
+                        currentOnScrub(targetFraction)
+                        currentOnScrubEnd()
+                    }
+                    return true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction("后退 10 秒") { seekRelative(-10_000L) },
+                    CustomAccessibilityAction("前进 10 秒") { seekRelative(10_000L) },
+                    CustomAccessibilityAction("跳到开头") {
+                        if (durationMs <= 0L) false else seekRelative(-durationMs)
+                    },
+                    CustomAccessibilityAction("跳到结尾") {
+                        if (durationMs <= 0L) false else seekRelative(durationMs)
+                    },
+                )
             }
             .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val width = size.width.toFloat()
-                    if (width <= 0f) return@awaitEachGesture
-                    fun toFraction(x: Float): Float =
-                        PlayerControlMath.snapSeekFraction(x / width)
-                    var lastSnappedEdge = false
-                    fun update(x: Float) {
-                        val fraction = toFraction(x)
-                        val atEdge = fraction == 0f || fraction == 1f
-                        if (atEdge && !lastSnappedEdge) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                var scrubbing = false
+                try {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val width = size.width.toFloat()
+                        if (width <= 0f) return@awaitEachGesture
+                        fun toFraction(x: Float): Float =
+                            PlayerControlMath.snapSeekFraction(x / width)
+                        var lastSnappedEdge = false
+                        fun update(x: Float) {
+                            val fraction = toFraction(x)
+                            val atEdge = fraction == 0f || fraction == 1f
+                            if (atEdge && !lastSnappedEdge) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            lastSnappedEdge = atEdge
+                            currentOnScrub(fraction)
                         }
-                        lastSnappedEdge = atEdge
-                        currentOnScrub(fraction)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        scrubbing = true
+                        currentOnScrubStart(toFraction(down.position.x))
+                        currentOnScrub(toFraction(down.position.x))
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            update(change.position.x)
+                            change.consume()
+                        }
+                        currentOnScrubEnd()
+                        scrubbing = false
                     }
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    currentOnScrubStart(toFraction(down.position.x))
-                    currentOnScrub(toFraction(down.position.x))
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        update(change.position.x)
-                        change.consume()
-                    }
-                    currentOnScrubEnd()
+                } catch (cancelled: CancellationException) {
+                    if (scrubbing) currentOnScrubCancel()
+                    throw cancelled
                 }
             },
     ) {

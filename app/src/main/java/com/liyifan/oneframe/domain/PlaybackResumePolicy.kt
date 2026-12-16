@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlaybackResumePolicy（续播起点与进度落盘规则）和 END_THRESHOLD_MS 常量
-[POS]: domain 层的纯业务规则。PlayerScreen 启动播放时调用 startPositionMs，进度落盘前调用 persistablePositionMs。无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 PlaybackResumePolicy（续播起点、进度落盘规则与 5 秒落盘节流判定）和 END_THRESHOLD_MS / SAVE_INTERVAL_MS 常量
+[POS]: domain 层的纯业务规则。PlayerScreen 用 startPositionMs/persistablePositionMs 处理续播与落盘，PlaybackProgressEffect 用 shouldPersist 将数据库写入节流到 5 秒一次。无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,11 @@ package com.liyifan.oneframe.domain
  */
 object PlaybackResumePolicy {
     const val END_THRESHOLD_MS: Long = 3_000L
+    const val SAVE_INTERVAL_MS: Long = 5_000L
+
+    /** 播放中进度落盘节流：每次写入至少间隔 [SAVE_INTERVAL_MS]，暂停/退出/切后台另行落盘。 */
+    fun shouldPersist(nowElapsedMs: Long, lastSavedElapsedMs: Long, isPlaying: Boolean): Boolean =
+        isPlaying && nowElapsedMs - lastSavedElapsedMs >= SAVE_INTERVAL_MS
 
     /** 计算进入播放器时的起始位置。 */
     fun startPositionMs(savedPositionMs: Long, durationMs: Long): Long {

@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageManager、Build、BuildConfig、java.io.File/IOException、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext
-[OUTPUT]: 导出 UpdateDownloader.download(release)（下载 APK 到 filesDir/updates、校验包名/版本名/versionCode 新于当前版本、清理旧包）
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它；只使用 HTTPS 公开资产地址，不修改系统或其它应用数据。
+[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File/IOException、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext、同包 UpdateVerification
+[OUTPUT]: 导出 UpdateDownloader.download(release)（下载 APK 到 filesDir/updates、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包）
+[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.update
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import com.liyifan.oneframe.BuildConfig
@@ -22,7 +23,7 @@ class UpdateDownloader(private val context: Context) {
     private val appContext = context.applicationContext
 
     suspend fun download(release: ReleaseInfo): File = withContext(Dispatchers.IO) {
-        val directory = File(appContext.filesDir, UPDATES_DIRECTORY).apply { mkdirs() }
+        val directory = updatesDirectory().apply { mkdirs() }
         val tempFile = File(directory, "download-${release.versionName}.tmp")
         val targetFile = File(directory, "update-${release.versionName}.apk")
         try {
@@ -41,39 +42,55 @@ class UpdateDownloader(private val context: Context) {
         }
     }
 
+    private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
+
     private fun downloadToFile(url: String, destination: File) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "oneframe-player-updater")
-            setRequestProperty("Accept", "application/octet-stream")
-        }
-        try {
-            val code = connection.responseCode
-            if (code !in 200..299) throw IOException("下载服务器返回 HTTP $code")
-            connection.inputStream.use { input ->
-                destination.outputStream().use { output ->
-                    input.copyTo(output)
-                }
+        var currentUrl = url
+        var redirects = 0
+        while (true) {
+            if (!UpdateVerification.isAllowedDownloadUrl(currentUrl)) {
+                throw IOException("更新下载地址不安全：仅支持 GitHub HTTPS 链接")
             }
-        } finally {
-            connection.disconnect()
+            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "oneframe-player-updater")
+                setRequestProperty("Accept", "application/octet-stream")
+            }
+            try {
+                connection.connect()
+                val finalUrl = connection.url?.toString().orEmpty()
+                if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
+                    throw IOException("更新下载被重定向到不安全地址")
+                }
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                        ?: throw IOException("下载服务器未返回跳转地址")
+                    redirects++
+                    if (redirects > MAX_REDIRECTS) throw IOException("更新下载重定向次数过多")
+                    currentUrl = runCatching { URL(URL(currentUrl), location).toString() }
+                        .getOrElse { throw IOException("更新下载跳转地址无效") }
+                    continue
+                }
+                if (code !in 200..299) throw IOException("下载服务器返回 HTTP $code")
+                connection.inputStream.use { input ->
+                    destination.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                return
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
     private fun validateDownloadedApk(file: File, expectedVersionName: String) {
         if (file.length() <= 0L) throw IOException("下载的更新包为空")
-        val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            appContext.packageManager.getPackageArchiveInfo(
-                file.absolutePath,
-                PackageManager.PackageInfoFlags.of(0),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            appContext.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
-        } ?: throw IOException("下载的更新包无法解析")
+        val archiveInfo = loadArchiveInfo(file) ?: throw IOException("下载的更新包无法解析")
         if (archiveInfo.packageName != appContext.packageName) {
             throw IOException("更新包与应用包名不匹配")
         }
@@ -89,6 +106,60 @@ class UpdateDownloader(private val context: Context) {
         if (archiveInfo.versionName != null && archiveInfo.versionName != expectedVersionName) {
             throw IOException("更新包版本名与发布标签不一致")
         }
+        val archiveSignatures = signingDigests(archiveInfo)
+        if (archiveSignatures.isEmpty()) throw IOException("无法读取更新包签名")
+        val installedSignatures = installedSigningDigests()
+        if (installedSignatures.isEmpty()) throw IOException("无法读取当前应用签名")
+        if (archiveSignatures != installedSignatures) {
+            throw IOException("更新包签名与应用不一致")
+        }
+    }
+
+    private fun loadArchiveInfo(file: File): PackageInfo? {
+        val packageManager = appContext.packageManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageArchiveInfo(
+                file.absolutePath,
+                PackageManager.PackageInfoFlags.of(signatureFlag().toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageArchiveInfo(file.absolutePath, signatureFlag())
+        }
+    }
+
+    private fun installedSigningDigests(): Set<String> {
+        val packageManager = appContext.packageManager
+        val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(
+                appContext.packageName,
+                PackageManager.PackageInfoFlags.of(signatureFlag().toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(appContext.packageName, signatureFlag())
+        }
+        return signingDigests(packageInfo)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signatureFlag(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+
+    @Suppress("DEPRECATION")
+    private fun signingDigests(packageInfo: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.signingInfo?.apkContentsSigners
+        } else {
+            packageInfo.signatures
+        } ?: return emptySet()
+        return signatures.mapNotNull { signature ->
+            signature?.toByteArray()?.let(UpdateVerification::sha256Hex)
+        }.toSet()
     }
 
     private fun cleanupOldFiles(directory: File, keepFile: File) {
@@ -99,7 +170,8 @@ class UpdateDownloader(private val context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
         const val UPDATES_DIRECTORY = "updates"
+        private const val MAX_REDIRECTS = 5
     }
 }
