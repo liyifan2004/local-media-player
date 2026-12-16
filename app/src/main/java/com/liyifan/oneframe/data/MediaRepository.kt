@@ -21,7 +21,7 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -67,11 +67,11 @@ class MediaRepository(
 
     /** 观察全部标签摘要并按名称自然序排序；未注入标签 DAO 时返回空列表流。 */
     fun observeTagSummaries(): Flow<List<TagSummary>> =
-        tagDao?.observeSummaries()?.map(TagPolicy::sortSummaries) ?: emptyFlow<List<TagSummary>>()
+        tagDao?.observeSummaries()?.map(TagPolicy::sortSummaries) ?: flowOf(emptyList<TagSummary>())
 
     /** 观察全部媒体-标签关联对，供目录页按标签响应式过滤；未注入标签 DAO 时返回空列表流。 */
     fun observeMediaTagPairs(): Flow<List<MediaTagPair>> =
-        tagDao?.observeAllMediaTagPairs() ?: emptyFlow<List<MediaTagPair>>()
+        tagDao?.observeAllMediaTagPairs() ?: flowOf(emptyList<MediaTagPair>())
 
     /** 查询每个媒体已关联的标签 id 集合；空集合早返回，不访问数据库。 */
     suspend fun getTagIdsForMedia(mediaIds: Collection<Long>): Map<Long, Set<Long>> {
