@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net.URI、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
-[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、firstSupportedIncomingUri、displayTitleFromUri、mediaTypeFromMime）
+[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、firstSupportedIncomingUri、displayTitleFromUri、mediaTypeFromMime）
 [POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -51,11 +51,19 @@ object ExternalFilePolicy {
         }
     }
 
+    /** 从候选 URI 列表中按原顺序取全部受支持 URI（去首尾空白并去重）；没有则返回空列表。 */
+    fun supportedIncomingUris(candidates: List<String?>): List<String> {
+        val supported = LinkedHashSet<String>()
+        for (candidate in candidates) {
+            val trimmed = candidate?.trim() ?: continue
+            if (isSupportedIncomingUri(trimmed)) supported += trimmed
+        }
+        return supported.toList()
+    }
+
     /** 从候选 URI 列表中取第一个受支持的 URI（去首尾空白）；没有则返回 null。 */
     fun firstSupportedIncomingUri(candidates: List<String?>): String? =
-        candidates.firstNotNullOfOrNull { candidate ->
-            candidate?.trim()?.takeIf { isSupportedIncomingUri(it) }
-        }
+        supportedIncomingUris(candidates).firstOrNull()
 
     /** 生成展示标题：优先 displayName，其次 URI 路径末段，均无有效文本时按来源回退。 */
     fun displayTitleFromUri(

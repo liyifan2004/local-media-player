@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain（ExternalFilePolicy、MediaType）
-[OUTPUT]: 导出 ExternalFilePolicyTest（外部 URI 校验、多文件首项选择、标题提取与截断、MIME 媒体类型推断测试）
+[OUTPUT]: 导出 ExternalFilePolicyTest（外部 URI 校验、多文件全部筛选与首项选择、标题提取与截断、MIME 媒体类型推断测试）
 [POS]: domain 层系统「打开方式」与分享音视频纯规则的单元测试。锁定 content/file 协议白名单、displayName 与路径末段清洗、回退标题与 80 码点截断、MIME 与扩展名回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -83,6 +83,37 @@ class ExternalFilePolicyTest {
             "file:///sdcard/song.mp3",
             ExternalFilePolicy.firstSupportedIncomingUri(
                 listOf("javascript:void(0)", "file:///sdcard/song.mp3"),
+            ),
+        )
+    }
+
+    @Test
+    fun supportedIncomingUris_keeps_order_filters_invalid_and_deduplicates() {
+        assertEquals(
+            emptyList<String>(),
+            ExternalFilePolicy.supportedIncomingUris(emptyList()),
+        )
+        assertEquals(
+            emptyList<String>(),
+            ExternalFilePolicy.supportedIncomingUris(
+                listOf(null, "  ", "https://example.com/a.mp4", "content://"),
+            ),
+        )
+        assertEquals(
+            listOf(
+                "content://media/external/video/media/1",
+                "file:///sdcard/song.mp3",
+                "content://media/external/video/media/2",
+            ),
+            ExternalFilePolicy.supportedIncomingUris(
+                listOf(
+                    "  content://media/external/video/media/1  ",
+                    "https://example.com/ignored.mp4",
+                    null,
+                    "file:///sdcard/song.mp3",
+                    "  content://media/external/video/media/1 ",
+                    "content://media/external/video/media/2",
+                ),
             ),
         )
     }

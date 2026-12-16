@@ -3,4 +3,5 @@ level: L2
 parent: ../CLAUDE.md
 members:
   PlayerHapticsTest.kt: 播放页触觉统一闸门测试（开关过滤与 gatedPlayerHapticFeedback 实时读取最新状态，3 个用例）
+  ExternalMediaHandoffTest.kt: 外部媒体交接纯规则测试（负值 id 唯一、isExternalMediaId、单条目兼容构造、消费清空、截断与 startIndex 夹取、空列表处理）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

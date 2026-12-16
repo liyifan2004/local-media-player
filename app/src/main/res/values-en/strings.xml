@@ -12,7 +12,6 @@
     <string name="shortcut_continue_disabled">This device cannot open the Continue Watching shortcut</string>
     <string name="shortcut_continue_empty">No unfinished media to continue</string>
     <string name="external_media_unsupported">Unable to open: only local video or audio files are supported</string>
-    <string name="external_media_multiple_only_first">Only one file can be played at a time. Opened the first of %1$d files.</string>
     <string name="widget_continue_watching_label">Continue Watching</string>
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
     <string name="widget_continue_watching_empty_title">No watch history yet</string>

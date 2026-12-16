@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 import_result_*、shortcut_continue_empty、external_media_unsupported、external_media_multiple_only_first 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary、ContinueWatchingPolicy、ResumeHistoryEntry 与 ExternalFilePolicy
+[INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 import_result_*、shortcut_continue_empty、external_media_unsupported 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary、ContinueWatchingPolicy、ResumeHistoryEntry 与 ExternalFilePolicy
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量（search、import、continue_watching）与 AppShortcut 快捷方式枚举（route 仅搜索/导入有值，continue_watching 走播放历史）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut 与 pendingExternalMedia；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入；continue_watching 读取 repository.observeHistory().first() 经 ContinueWatchingPolicy.latestResumable 选最近未看完媒体并导航到播放器（popUpTo 首页保留首页在栈底），无记录时回到首页并 Toast shortcut_continue_empty，处理结束回调清空；消费 pendingExternalMedia 时在 IO 协程查询 ContentResolver 的 displayName 与 MIME，经 ExternalFilePolicy 生成标题与媒体类型写入 ExternalMediaHandoff，多文件 Toast 仅播放首个，再以 popUpTo 首页导航到 Routes.player(EXTERNAL_MEDIA_ID) 重建播放页消费新交接，处理结束回调清空；创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut 与 pendingExternalMedia；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入；continue_watching 读取 repository.observeHistory().first() 经 ContinueWatchingPolicy.latestResumable 选最近未看完媒体并导航到播放器（popUpTo 首页保留首页在栈底），无记录时回到首页并 Toast shortcut_continue_empty，处理结束回调清空；消费 pendingExternalMedia 时按顺序解析全部受支持 URI，在 IO 协程逐个查询 ContentResolver 的 displayName 与 MIME，经 ExternalFilePolicy 生成标题与媒体类型后整队列写入 ExternalMediaHandoff（startIndex=0），全部无效时 Toast external_media_unsupported，再以 popUpTo 首页导航到 Routes.player(EXTERNAL_MEDIA_ID) 重建播放页消费新交接，处理结束回调清空；创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,6 +49,7 @@ import com.liyifan.oneframe.ui.importflow.ImportRoute
 import com.liyifan.oneframe.ui.importflow.ImportViewModel
 import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
+import com.liyifan.oneframe.ui.player.ExternalMediaItem
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.player.PlayerRoute
 import com.liyifan.oneframe.ui.player.PlayerViewModel
@@ -109,12 +110,11 @@ object Routes {
 
 /**
  * MainActivity 从 ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE 解析出的一次性外部媒体请求。
- * requestId 让重复分享同一 URI 也触发新的消费；ignoredFileCount 大于 0 时提示仅播放首个文件。
+ * uris 按 Intent 原顺序保存全部受支持 URI；requestId 让重复分享同一 URI 也触发新的消费。
  */
 data class PendingExternalMedia(
-    val uri: String,
+    val uris: List<String>,
     val mimeType: String?,
-    val ignoredFileCount: Int,
     val requestId: Long,
 )
 
@@ -342,50 +342,32 @@ fun AppNavHost(
     }
 }
 
-/** 解析外部媒体意图：后台查询 displayName 与 MIME，写入一次性交接后重建播放页消费。 */
+/** 解析外部媒体意图：后台按顺序查询每个 URI 的 displayName 与 MIME，整队列写入一次性交接后重建播放页消费。 */
 private suspend fun openIncomingExternalMedia(
     pending: PendingExternalMedia,
     context: Context,
     navController: NavHostController,
 ) {
-    if (!ExternalFilePolicy.isSupportedIncomingUri(pending.uri)) {
+    val supportedUris = ExternalFilePolicy.supportedIncomingUris(pending.uris)
+    if (supportedUris.isEmpty()) {
         Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
         return
     }
-    val uri = Uri.parse(pending.uri)
-    val (displayName, resolverMime) = withContext(Dispatchers.IO) {
-        queryDisplayName(context, uri) to queryMimeType(context, uri)
+    val items = withContext(Dispatchers.IO) {
+        supportedUris.mapNotNull { uriString ->
+            runCatching { resolveExternalMediaItem(context, pending.mimeType, uriString) }.getOrNull()
+        }
     }
-    val mimeType = resolverMime?.takeIf { it.isNotBlank() && !isGenericMimeType(it) }
-        ?: pending.mimeType?.takeIf { it.isNotBlank() }
-        ?: resolverMime
-    val mediaType = ExternalFilePolicy.mediaTypeFromMime(
-        mimeType = mimeType,
-        fallbackTitle = displayName,
-        uri = pending.uri,
-    )
-    val title = ExternalFilePolicy.displayTitleFromUri(
-        uriString = pending.uri,
-        displayName = displayName,
-        fallbackType = mediaType,
-    )
+    if (items.isEmpty()) {
+        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+        return
+    }
     ExternalMediaHandoff.set(
         ExternalMediaRequest(
-            uri = pending.uri,
-            title = title,
-            mediaType = mediaType,
+            items = items,
+            startIndex = 0,
         ),
     )
-    if (pending.ignoredFileCount > 0) {
-        Toast.makeText(
-            context,
-            context.getString(
-                R.string.external_media_multiple_only_first,
-                pending.ignoredFileCount + 1,
-            ),
-            Toast.LENGTH_SHORT,
-        ).show()
-    }
     // 当前已在播放页时先出栈，再 popUpTo 首页导航，确保新建 ViewModel 消费本次交接。
     if (navController.currentDestination?.route == Routes.PLAYER) {
         navController.popBackStack()
@@ -393,6 +375,34 @@ private suspend fun openIncomingExternalMedia(
     navController.navigate(Routes.player(EXTERNAL_MEDIA_ID)) {
         popUpTo(Routes.HOME) { inclusive = false }
     }
+}
+
+private fun resolveExternalMediaItem(
+    context: Context,
+    pendingMimeType: String?,
+    uriString: String,
+): ExternalMediaItem {
+    val uri = Uri.parse(uriString)
+    val displayName = queryDisplayName(context, uri)
+    val resolverMime = queryMimeType(context, uri)
+    val mimeType = resolverMime?.takeIf { it.isNotBlank() && !isGenericMimeType(it) }
+        ?: pendingMimeType?.takeIf { it.isNotBlank() }
+        ?: resolverMime
+    val mediaType = ExternalFilePolicy.mediaTypeFromMime(
+        mimeType = mimeType,
+        fallbackTitle = displayName,
+        uri = uriString,
+    )
+    val title = ExternalFilePolicy.displayTitleFromUri(
+        uriString = uriString,
+        displayName = displayName,
+        fallbackType = mediaType,
+    )
+    return ExternalMediaItem(
+        uri = uriString,
+        title = title,
+        mediaType = mediaType,
+    )
 }
 
 private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
