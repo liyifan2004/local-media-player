@@ -732,7 +732,7 @@
 - **VIS-E3** 修正组件文件头与文档漂移：AppButtons 头部写 12dp 圆角，实际 `shapes.small`=10dp（状态 🔧；优先级 P1；AppButtons.kt L3；DS §5 写 10dp，注释需统一）
 - **VIS-E4** 按钮全状态规范：默认/按下/禁用/加载/聚焦的视觉与对比检查（状态 🔧；优先级 P1；AppButtons.kt；QIAOMU 状态）
 - **VIS-E5** 禁用态对比度复核：`textTertiary` on `surfaceElevated` 的禁用按钮辨识度（状态 🔧；优先级 P2；AppButtons.kt；NUDGE 15）
-- **VIS-E6** 按钮按压 ripple 在浅色 zinc 与深色主题的可见性调校（状态 ⬜；优先级 P2；ID §7 变化盲视 🧪；NUDGE 9）
+- **VIS-E6** 按钮按压 ripple 在浅色 zinc 与深色主题的可见性调校（状态 ✅；v0.5.95；AppFocusIndication 16%/12% 按压覆盖层；优先级 P2；ID §7 变化盲视 🧪；NUDGE 9）
 - **VIS-E7** 卡片按压/选中态统一：主题卡、导入文件夹卡、目录卡片（状态 🔧；优先级 P2；SettingsScreen/ImportScreen/FolderScreen）
 - **VIS-E8** ChoiceChip 44dp 最小高、选中 accent 实色与未选文字对比校验（状态 🔧；优先级 P2；ChoiceChip.kt；DS §4.3）
 - **VIS-E9** Switch 关闭轨道/开启轨道与 UI 边界 ≥3:1 非文本对比度（状态 ✅；v0.5.47；appSwitchColors + PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）

@@ -269,6 +269,7 @@ omitted: []
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
+| 按压覆盖层 | 全局 `AppFocusIndication` 叠加 16% accent + 12% onAccent 圆角覆盖层；浅色锌白与深色主题下按压反馈清晰可辨 |
 | 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；页面进入 220ms、退出 140ms；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s |
 | 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线与 `MotionSpring.Snappy/Smooth` 弹簧 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke）及 Dp；依赖同包 appColors
 [OUTPUT]: 导出 AppFocusDefaults 常量、AppFocusIndication（IndicationNodeFactory，焦点双色内描边与可选按压覆盖层）与 rememberAppFocusIndication 组合函数
-[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环。焦点环在组件边界内侧绘制 2dp accent 描边与 1dp onAccent 内衬描边，按压覆盖层叠加 10% accent 与 8% onAccent 圆角矩形。
+[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环。焦点环在组件边界内侧绘制 2dp accent 描边与 1dp onAccent 内衬描边，按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形（浅色与深色主题下按压变化更清晰）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,8 +31,8 @@ import kotlinx.coroutines.launch
 object AppFocusDefaults {
     val CornerRadius: Dp = 12.dp
     val StrokeWidth: Dp = 2.dp
-    const val PressAccentAlpha: Float = 0.10f
-    const val PressOnAccentAlpha: Float = 0.08f
+    const val PressAccentAlpha: Float = 0.16f
+    const val PressOnAccentAlpha: Float = 0.12f
 }
 
 private val FocusEdgeMargin: Dp = 0.5.dp
