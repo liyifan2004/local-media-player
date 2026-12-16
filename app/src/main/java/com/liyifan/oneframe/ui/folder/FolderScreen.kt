@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、QueuePlaybackPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、网格/列表切换状态、搜索栏展开状态、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口、排序菜单入口与播放选项入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调。FolderRoute 的「播放全部」把当前可见媒体 id 经 QueuePlaybackPolicy 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列，播放页消费后即清空。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签弹层状态收集、经 showFolderMessage 展示的 Snackbar（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、搜索栏展开状态（网格/列表视图状态取自 uiState.gridMode 并经 viewModel.setGridMode 持久化）、移除所选媒体确认弹窗状态、系统返回键优先级（关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口、排序菜单入口与播放选项入口、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调。FolderRoute 的「播放全部」把当前可见媒体 id 经 QueuePlaybackPolicy 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列，播放页消费后即清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -70,7 +70,6 @@ fun FolderRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tagState by viewModel.tagState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    var gridMode by rememberSaveable { mutableStateOf(true) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
@@ -112,10 +111,9 @@ fun FolderRoute(
 
     FolderScreen(
         uiState = uiState,
-        gridMode = gridMode,
         searchExpanded = searchExpanded,
         snackbarHostState = snackbarHostState,
-        onToggleViewMode = { gridMode = !gridMode },
+        onToggleViewMode = { viewModel.setGridMode(!uiState.gridMode) },
         onOpenSearch = { searchExpanded = true },
         onCloseSearch = {
             viewModel.clearSearch()
@@ -161,7 +159,6 @@ fun FolderRoute(
 @Composable
 private fun FolderScreen(
     uiState: FolderUiState,
-    gridMode: Boolean,
     searchExpanded: Boolean,
     snackbarHostState: SnackbarHostState,
     onToggleViewMode: () -> Unit,
@@ -211,7 +208,7 @@ private fun FolderScreen(
         saver = FolderScrollMemory.Saver,
     ) { FolderScrollMemory() }
     val scrollKey = buildString {
-        append(if (gridMode) "grid" else "list")
+        append(if (uiState.gridMode) "grid" else "list")
         append(':').append(uiState.currentPath)
         append(':').append(uiState.sortField.name)
         append(':').append(uiState.sortDirection.name)
@@ -346,8 +343,8 @@ private fun FolderScreen(
                             }
                             IconButton(onClick = onToggleViewMode) {
                                 Icon(
-                                    imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
-                                    contentDescription = if (gridMode) "切换为列表视图" else "切换为网格视图",
+                                    imageVector = if (uiState.gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                                    contentDescription = if (uiState.gridMode) "切换为列表视图" else "切换为网格视图",
                                     tint = appColors.textSecondary,
                                 )
                             }
@@ -461,7 +458,7 @@ private fun FolderScreen(
                     val saveScroll: (Int, Int) -> Unit = { index, offset ->
                         scrollMemory.put(scrollKey, index, offset)
                     }
-                    if (gridMode) {
+                    if (uiState.gridMode) {
                         FolderGridContent(
                             uiState = uiState,
                             onOpenDirectory = onOpenDirectory,
