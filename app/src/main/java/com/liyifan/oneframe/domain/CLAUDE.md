@@ -14,6 +14,8 @@ members:
   PlaybackResumePolicy.kt: 续播起点（startPositionMs 可传 rewindMs 向前回退且不低于 0，仅对已保存进度且未到片尾生效）与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
   PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null）
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
+  ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
+  PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；shareSubject 与常量）
   FolderRescanPolicy.kt: 单文件夹重新扫描纯规则（buildPlan 按已有 sourcePath 复用 MediaFolderTree.planImport 生成与首次导入一致的 PlannedImportFolder，无候选返回 null；resultMessage 与提示文案常量）
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索纯规则（FolderTreeSearchRow 节点/深度/是否命中；normalizeQuery/isSearchActive；目录名大小写不敏感匹配与含斜杠相对路径匹配 matchesNode；visibleRows 返回前序全量或命中节点加祖先链上下文且共享祖先去重）
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数

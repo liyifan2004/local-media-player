@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
+[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（搜索结果列表与无结果空态）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选与进入行为，祖先行只作层级上下文；自身不持有状态。
+[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选、进入与已导入标记，标记状态由 importedSourcePaths 经 ImportedFolderMarkerPolicy 派生，祖先行只作层级上下文；自身不持有状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
+import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -46,6 +47,7 @@ private const val MAX_SEARCH_INDENT_DEPTH = 6
 internal fun FolderSearchResults(
     rows: List<FolderTreeSearchRow>,
     selectedPaths: Set<String>,
+    importedSourcePaths: Set<String> = emptySet(),
     limitedAccess: Boolean,
     onOpenSettings: () -> Unit,
     onEnterDirectory: (String) -> Unit,
@@ -114,6 +116,10 @@ internal fun FolderSearchResults(
                             ),
                             onEnter = { onEnterDirectory(row.node.path) },
                             onToggleSelection = { onToggleSelection(row.node.path) },
+                            importedStatus = ImportedFolderMarkerPolicy.importedStatus(
+                                row.node.path,
+                                importedSourcePaths,
+                            ),
                         )
                     } else {
                         FolderSearchContextRow(node = row.node)

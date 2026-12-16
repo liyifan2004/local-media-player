@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable、图标 PhotoCamera、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、QueueItemRow
-[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（标题行在视频时提供 48dp「保存当前画面」按钮，含保存中禁用态与 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
+[INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable、图标 PhotoCamera 与 Share、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、SharePositionAction、QueueItemRow
+[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（操作 FlowRow 在视频时提供 48dp「保存当前画面」按钮并始终提供 48dp「分享播放时间点」按钮，含 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,6 +77,7 @@ fun QueueSheetContent(
     onClearAb: () -> Unit = {},
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
+    onSharePlaybackPosition: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -129,6 +131,7 @@ fun QueueSheetContent(
                 durationMs = durationMs,
                 isCapturing = isCapturing,
                 onCaptureFrame = onCaptureFrame,
+                onSharePlaybackPosition = onSharePlaybackPosition,
             )
             Spacer(Modifier.height(AppSpacing.sectionGap))
         }
@@ -245,6 +248,7 @@ private fun AbRepeatSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaInfoSection(
     item: MediaItemEntity,
@@ -252,6 +256,7 @@ private fun MediaInfoSection(
     durationMs: Long,
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
+    onSharePlaybackPosition: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -268,11 +273,19 @@ private fun MediaInfoSection(
                 color = appColors.textPrimary,
             )
             Spacer(Modifier.weight(1f))
-            if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
-                CaptureFrameAction(
-                    isCapturing = isCapturing,
-                    onClick = onCaptureFrame,
-                )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
+                    CaptureFrameAction(
+                        isCapturing = isCapturing,
+                        onClick = onCaptureFrame,
+                    )
+                }
+                if (onSharePlaybackPosition != null) {
+                    SharePositionAction(onClick = onSharePlaybackPosition)
+                }
             }
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
@@ -336,6 +349,40 @@ private fun CaptureFrameAction(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = if (isCapturing) appColors.textTertiary else appColors.accent,
+        )
+    }
+}
+
+@Composable
+private fun SharePositionAction(onClick: () -> Unit) {
+    val label = "分享播放时间点"
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = label,
+                onClick = onClick,
+            )
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = "分享当前播放时间点与进度"
+            }
+            .padding(horizontal = Spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Share,
+            contentDescription = null,
+            tint = appColors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = appColors.accent,
         )
     }
 }

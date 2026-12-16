@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.4.33 已发布：队列弹层新增「分享播放时间点」（系统分享面板、标题/进度/路径文本、未知时长与长标题纯规则）；导入页对已导入文件夹显示「已导入」/「已包含在已导入中」标记（兼容搜索与递归上下文）；清理 AutoMirrored 排序图标弃用警告；releases/latest 重定向指向 v0.4.33。
 - v0.4.32 已发布：播放页新增触控锁定防误触（底部锁定按钮、锁定时禁用手势并隐藏控制层、解锁浮层与返回键解锁、切集/进入 PiP 自动解锁）；设置页新增缩略图缓存占用统计与清除缓存（互斥锁 + 清除代数防回写）；releases/latest 重定向指向 v0.4.32。
 - v0.4.31 已发布：首页导入文件夹卡菜单新增「重新扫描更新」（复用 MediaStoreScanner 与导入计划，增量补入新文件并提示结果）；收藏聚合页新增按标签筛选与五种字段升降序排序；releases/latest 重定向指向 v0.4.31。
 - v0.4.30 已发布：均衡器启用状态、当前预设与自定义 5 段增益持久化到设置并纳入设置备份/恢复（进入播放页单次恢复，避免设置变化重置）；标签管理页新增按名称搜索过滤与无匹配空态；releases/latest 重定向指向 v0.4.30。
@@ -90,4 +91,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=39 / versionName=0.4.32`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=40 / versionName=0.4.33`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

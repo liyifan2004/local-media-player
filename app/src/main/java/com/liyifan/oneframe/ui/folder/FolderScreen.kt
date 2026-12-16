@@ -17,7 +17,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -273,7 +273,7 @@ private fun FolderScreen(
                             Box {
                                 IconButton(onClick = { sortMenuExpanded = true }) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Sort,
+                                        imageVector = Icons.AutoMirrored.Rounded.Sort,
                                         contentDescription = "排序方式",
                                         tint = appColors.textSecondary,
                                     )

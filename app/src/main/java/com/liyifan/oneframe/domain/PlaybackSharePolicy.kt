@@ -1,0 +1,89 @@
+/*
+[INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库
+[OUTPUT]: 导出 PlaybackSharePolicy（播放时间点分享纯规则：buildShareText 生成分享正文、shareSubject 生成分享主题、CHOOSER_TITLE 选择器标题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、UNKNOWN_DURATION_LABEL）
+[POS]: domain 层的播放时间点分享文案唯一入口。供播放页在队列弹层点击「分享播放时间点」时生成 ACTION_SEND 文本；不依赖 Android，也不接触 data 层实体。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+object PlaybackSharePolicy {
+    const val MAX_TITLE_CODE_POINTS = 80
+    const val FALLBACK_TITLE = "未命名媒体"
+    const val UNKNOWN_DURATION_LABEL = "时长未知"
+    const val CHOOSER_TITLE = "分享播放时间点"
+
+    /**
+     * 生成分享正文：标题优先非空 title，否则回退 fileName，再回退「未命名媒体」。
+     * 标题折叠连续空白并按码点截断至 MAX_TITLE_CODE_POINTS；位置 ≤0 显示 0:00；
+     * 总时长 ≤0 显示「时长未知」；relativePath 为空时省略位置行。
+     */
+    fun buildShareText(
+        title: String,
+        fileName: String,
+        relativePath: String,
+        positionMs: Long,
+        durationMs: Long,
+    ): String {
+        val displayTitle = resolveTitle(title, fileName)
+        val position = formatClock(positionMs.coerceAtLeast(0L))
+        val durationLabel = if (durationMs > 0L) formatClock(durationMs) else UNKNOWN_DURATION_LABEL
+        val location = collapseWhitespace(relativePath)
+        return buildString {
+            append("我正在用一格播放《").append(displayTitle).append("》\n")
+            append("进度 ").append(position).append(" / ").append(durationLabel)
+            if (location.isNotEmpty()) {
+                append("\n位置 ").append(location)
+            }
+        }
+    }
+
+    /** 生成 Intent EXTRA_SUBJECT 主题文本，标题回退与截断规则与 buildShareText 一致。 */
+    fun shareSubject(title: String, fileName: String): String =
+        "分享《${resolveTitle(title, fileName)}》播放时间点"
+
+    private fun resolveTitle(title: String, fileName: String): String {
+        val primary = collapseWhitespace(title)
+        val fallback = collapseWhitespace(fileName)
+        val chosen = primary.ifEmpty { fallback }.ifEmpty { FALLBACK_TITLE }
+        return truncateByCodePoints(chosen, MAX_TITLE_CODE_POINTS)
+    }
+
+    private fun collapseWhitespace(raw: String): String {
+        val builder = StringBuilder(raw.length)
+        var pendingSpace = false
+        for (character in raw) {
+            if (character.isWhitespace()) {
+                if (builder.isNotEmpty()) pendingSpace = true
+            } else {
+                if (pendingSpace) {
+                    builder.append(' ')
+                    pendingSpace = false
+                }
+                builder.append(character)
+            }
+        }
+        return builder.toString()
+    }
+
+    private fun truncateByCodePoints(text: String, maxCodePoints: Int): String {
+        val codePoints = text.codePointCount(0, text.length)
+        if (codePoints <= maxCodePoints) return text
+        val endIndex = text.offsetByCodePoints(0, maxCodePoints)
+        return text.substring(0, endIndex) + "…"
+    }
+
+    private fun formatClock(durationMs: Long): String {
+        val totalSeconds = durationMs.coerceAtLeast(0L) / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            "$hours:${minutes.twoDigits()}:${seconds.twoDigits()}"
+        } else {
+            "$minutes:${seconds.twoDigits()}"
+        }
+    }
+
+    private fun Long.twoDigits(): String = if (this < 10L) "0$this" else toString()
+}

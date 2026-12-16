@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数
-[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；返回键优先清空搜索词或收起搜索面板，再逐级上移。
+[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,8 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
+import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
+import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -245,6 +247,7 @@ private fun ImportContent(
         MediaFolderTree.normalizeSelection(uiState.selectedPaths)
     }
     val folderCount = uiState.selectedFolderCount
+    val importedStatusForPath: (String) -> ImportedFolderStatus = { path -> ImportedFolderMarkerPolicy.importedStatus(path, uiState.importedSourcePaths) }
 
     Scaffold(
         containerColor = appColors.background,
@@ -376,6 +379,7 @@ private fun ImportContent(
                         FolderSearchResults(
                             rows = searchRows,
                             selectedPaths = selectedPaths,
+                            importedSourcePaths = uiState.importedSourcePaths,
                             limitedAccess = limitedAccess,
                             onOpenSettings = onOpenSettings,
                             onEnterDirectory = onEnterDirectory,
@@ -428,6 +432,7 @@ private fun ImportContent(
                                     currentPath = uiState.currentPath,
                                     selectedPaths = selectedPaths,
                                     onToggleSelection = { onToggleSelection(uiState.currentPath) },
+                                    importedStatus = importedStatusForPath(uiState.currentPath),
                                     modifier = currentFolderSpacing.padding(horizontal = Spacing.s8),
                                 )
                             }
@@ -458,6 +463,7 @@ private fun ImportContent(
                                             ),
                                             onEnter = { onEnterDirectory(child.path) },
                                             onToggleSelection = { onToggleSelection(child.path) },
+                                            importedStatus = importedStatusForPath(child.path),
                                         )
                                     }
                                 }
