@@ -22,9 +22,10 @@
 - `theme-screens/folder/*.jpg`：八套主题目录网格页基线截图（含示例文件夹媒体卡）。
 - `theme-screens/home/*.jpg`：八套主题首页基线截图（含示例文件夹卡与空白占位）。
 - `theme-screens/player/*.jpg`：八套主题音频播放器布局基线截图（AudioPlayerLayout + TopBarOverlay + 播放/进度控件）。
+- `theme-screens/font/*.jpg`：字号巡检基线（设置页 1.3×/1.5×/2.0× 与目录网格 2.0×，Zinc 浅色）。
 - 重新生成：`./scripts/theme-audit.sh`（自动安装 debug/androidTest APK，运行截图测试并拉取到 `build/theme-audit/`）。
 - 像素对比：`./scripts/theme-audit.sh --compare`（使用 ImageMagick RMSE 与 32 张基线对比，默认阈值 0.03，可用 `THEME_AUDIT_RMSE_THRESHOLD` 覆盖）。
-- 四屏 × 八主题共 32 张基线截图齐全；`--compare` 模式提供自动像素差异对比。
+- 四屏 × 八主题 32 张 + 字号巡检 4 张基线截图齐全；`--compare` 模式提供自动像素差异对比。
 
 ## 导出流程
 

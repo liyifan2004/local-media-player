@@ -19,7 +19,7 @@ mkdir -p "$OUT_DIR"
   com.liyifan.oneframe.ui.theme.ThemeAuditScreenshotTest \
   com.liyifan.oneframe.test/androidx.test.runner.AndroidJUnitRunner
 "$ADB" pull "$REMOTE_DIR/." "$OUT_DIR/" >/dev/null
-echo "已输出四屏×八主题巡检截图到 $OUT_DIR/"
+echo "已输四屏×八主题与字号巡检截图到 $OUT_DIR/"
 
 if [ "$COMPARE" = "1" ]; then
   if command -v magick >/dev/null 2>&1; then
@@ -36,6 +36,7 @@ if [ "$COMPARE" = "1" ]; then
   for generated in "$OUT_DIR"/*.jpg; do
     base_name="$(basename "$generated")"
     case "$base_name" in
+      font_*) baseline="$BASELINE_DIR/font/$base_name" ;;
       folder_*) baseline="$BASELINE_DIR/folder/$base_name" ;;
       home_*) baseline="$BASELINE_DIR/home/$base_name" ;;
       player_*) baseline="$BASELINE_DIR/player/$base_name" ;;

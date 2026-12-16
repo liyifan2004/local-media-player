@@ -680,7 +680,7 @@
 - **VIS-C9** 正文行高校准：15sp/22sp（1.47）接近下限，中文建议 ≥1.5 并实测长句（状态 🔧；优先级 P2；TYPE bodyLarge；IMP typeset）
 - **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ⬜；优先级 P3；ID §9 标点悬挂）
 - **VIS-C11** 按钮/按钮内文字与关键标签强制单行省略的全量审计（状态 🔧；优先级 P1；DS §3；PRORULE 溢出）
-- **VIS-C12** 系统字体缩放 1.3× / 1.5× / 2.0× 全屏截图回归，修复固定高度卡片截断（状态 🧪；v0.5.60 大字号设置/隐藏/首页/目录/播放器冒烟通过，截图对比待补；优先级 P0；ID §10 动态字号；IMP android.md）
+- **VIS-C12** 系统字体缩放 1.3× / 1.5× / 2.0× 全屏截图回归，修复固定高度卡片截断（状态 🧪；v0.5.71 设置页三档字号+目录 2.0× 截图基线与 RMSE 对比通过，首页/播放器字号截图待补；优先级 P0；ID §10 动态字号；IMP android.md）
 - **VIS-C13** 小屏 320dp + 最大字体 + 横屏组合的排版压力测试（状态 ✅；v0.5.65；SettingsScreenTest 320×320dp + 2.0×；优先级 P1；IMP typeset stress；PRORULE）
 - **VIS-C14** 三级文字对比度复验：textTertiary 在 surfaceElevated 上（8 主题已测，保留）（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ⬜；优先级 P3；IMP colorize 对比表）
@@ -761,7 +761,7 @@
 - **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ✅；v0.5.63；AccessibilityGateTest；优先级 P2；DS §1.3；PRORULE 图标一致）
 - **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ⬜；优先级 P3；DS §1.3；IMP craft-floor）
 - **VIS-F16** PR 模板加入设计评审检查清单（对比度、48dp、描边、等宽数字、字号缩放）（状态 ⬜；优先级 P2；DS §9.1 验收清单）
-- **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 🧪；v0.5.70；theme-audit.sh --compare 覆盖 8 主题四屏 RMSE 对比，1.3× 字体截图待补；优先级 P2；IMP craft-floor server surfaces；ID 待办）
+- **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 🧪；v0.5.71；theme-audit.sh --compare 覆盖 8 主题四屏 + 字号 4 张 RMSE 对比，首页/播放器字号截图待补；优先级 P2；IMP craft-floor server surfaces；ID 待办）
 - **VIS-F18** 视觉设计资产归档：`.tmp/design-20261216` 提案/图标/导出迁入版本化目录（状态 ✅；v0.5.59；docs/design-assets/；优先级 P1；DS §8；当前位于被 gitignore 语义的 `.tmp/`）
 - **VIS-F19** DESIGN.md 治理定位：确认 `docs/design-system.md` 继续作为唯一源或收敛到根 `DESIGN.md`（状态 🔀；优先级 P3；PROP 04 段；IMP document.md）
 - **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ⬜；优先级 P2；x-article 1+7；PROP 04 段）
@@ -785,7 +785,7 @@
 - **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ⬜；优先级 P2；ID §14 第 6 条）
 - **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ⬜；优先级 P2；ID §10；IMP motion）
 - **VIS-G6** TalkBack 语义审计：图标按钮名称、选中/展开状态、装饰图标隐藏（状态 ✅；v0.5.61；AccessibilityGateTest 源码门禁；优先级 P1；PRORULE；QIAOMU 空状态）
-- **VIS-G7** 200% 字体缩放全屏无截断验收（状态 🧪；v0.5.60 关键页面冒烟通过，截图验收待补；优先级 P1；IMP android.md font_scale；ID §10）
+- **VIS-G7** 200% 字体缩放全屏无截断验收（状态 🧪；v0.5.71 设置页 2.0× 与目录 2.0× 截图基线通过，首页/播放器 2.0× 基线待补；优先级 P1；IMP android.md font_scale；ID §10）
 - **VIS-G8** 触控目标 48dp 截图/代码审计（含相邻 ≥8dp）（状态 🔧；优先级 P2；DS §4.3；PRORULE）
 - **VIS-G9** 状态非纯色编码审计：选中、进度、错误、定时、当前主题（状态 🔧；优先级 P2；DS §1.3；ID §10）
 - **VIS-G10** 深色主题对比度独立评审（不沿用浅色结论）（状态 ✅；优先级 —；PaletteContrastTest；PRORULE）

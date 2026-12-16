@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、AudioPlayerLayout、TopBarOverlay、PlayerCenterControls、PlayerBottomControls、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页、首页与音频播放器布局并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页、首页与音频播放器布局，并生成字号线（1.3×/1.5×/2.0× 设置页与 2.0× 目录网格）JPEG 巡检截图到应用外部文件目录 theme-audit/）
 [POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -328,6 +328,92 @@ class ThemeAuditScreenshotTest {
             }
             assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
         }
+    }
+
+    @Test
+    fun capture_settings_at_font_scale_variants() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        val currentScale = mutableStateOf(1.3f)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = currentScale.value) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        SettingsRoute(onBack = {})
+                    }
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        listOf("1.3" to 1.3f, "1.5" to 1.5f, "2.0" to 2.0f).forEach { (label, scale) ->
+            composeRule.runOnUiThread { currentScale.value = scale }
+            composeRule.waitForIdle()
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(outputDir, "font_${label}_settings.jpg")
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            }
+            assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+        }
+    }
+
+    @Test
+    fun capture_folder_at_max_font_scale() {
+        val thumbnailStore = ThumbnailStore(context)
+        val folder = ImportedFolderEntity(
+            id = 1L,
+            name = "示例文件夹",
+            sourcePath = "Movies/Sample",
+            importedAt = 1L,
+        )
+        val items = listOf(
+            sampleItem(1L, "晨间片段", MediaType.VIDEO, "晨间片段.mp4"),
+            sampleItem(2L, "夜间配乐", MediaType.AUDIO, "夜间配乐.mp3"),
+            sampleItem(3L, "胶片记录", MediaType.VIDEO, "胶片记录.mkv"),
+            sampleItem(4L, "旅行声音", MediaType.AUDIO, "旅行声音.flac"),
+        )
+        val uiState = FolderUiState(
+            isLoading = false,
+            folder = folder,
+            items = items,
+            allItems = items,
+            totalMediaCount = items.size,
+            mediaInDirectoryCount = items.size,
+        )
+        composeRule.setContent {
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, fontScale = 2.0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(appColors.background),
+                    ) {
+                        FolderGridContent(
+                            uiState = uiState,
+                            onOpenDirectory = {},
+                            onItemClick = {},
+                            onToggleFavorite = {},
+                            onToggleSelection = {},
+                            onClearFilters = {},
+                            onClearSearch = {},
+                            initialScroll = null,
+                            onSaveScroll = { _, _ -> },
+                        )
+                    }
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        composeRule.waitForIdle()
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val file = File(outputDir, "font_2.0_folder.jpg")
+        FileOutputStream(file).use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+        }
+        assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
     }
 
 }
