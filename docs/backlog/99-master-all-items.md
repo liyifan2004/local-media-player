@@ -710,7 +710,7 @@
 - **VIS-D16** 空态插画体系：线稿/几何/品牌图形三选一，统一 56dp 容器与留白（状态 ✅；v0.5.94；EmptyState 56dp 容器 + Rounded 图标统一体系；优先级 P2；QIAOMU 58 空状态；IMP craft）
 - **VIS-D17** 首页 Hero 四段中性黑遮罩参数固化为常量与暗/亮图可读性实测（状态 🔧；优先级 P1；HomeScreen.kt；DS §6.1）
 - **VIS-D18** Hero 标题过长两行截断与底部按钮安全区复核（状态 🔧；优先级 P1；NUDGE 16 真实内容；PRORULE）
-- **VIS-D19** 最近播放 168dp 卡片与 16:9 缩略图在字体放大时的宽度自适应（状态 ⬜；优先级 P2；HomeScreen.kt L478）
+- **VIS-D19** 最近播放 168dp 卡片与 16:9 缩略图在字体放大时的宽度自适应（状态 ✅；v0.5.97；recentCardWidthDp 168/188/208dp；优先级 P2；HomeScreen.kt L478）
 - **VIS-D20** 文件夹封面拼图（最多 4 格）间隙/圆角/单格内容视觉规则细化（状态 🔧；优先级 P2；HomeScreen.kt FolderCoverMosaic）
 - **VIS-D21** 缩略图 1dp borderSubtle 描边在小尺寸(112×63)上的存在感复核（状态 🔧；优先级 P2；MediaThumbnail.kt；DS §5）
 - **VIS-D22** 媒体封面裁切焦点策略（人像/居中/顶部）与非常规比例兜底（状态 ⬜；优先级 P3；QIAOMU 视觉；NUDGE 13）

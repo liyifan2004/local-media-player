@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +40,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
@@ -176,9 +178,10 @@ internal fun FavoriteCard(
         locationLabel,
         typeLabel,
     )
+    val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     Column(
         modifier = Modifier
-            .width(168.dp)
+            .width(cardWidth.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(
                 onClickLabel = stringResource(R.string.home_play_action),
@@ -251,9 +254,10 @@ internal fun RecentCard(
     } else {
         stringResource(R.string.home_recent_finished)
     }
+    val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
     Column(
         modifier = Modifier
-            .width(168.dp)
+            .width(cardWidth.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick),
     ) {
