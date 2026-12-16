@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Surface、CircularProgressIndicator、Icon、Text、MaterialTheme，foundation.BorderStroke 与布局；依赖 ui.theme.appColors
 [OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态与前置图标）与 AppSecondaryButton（描边次按钮）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一 48dp 高度、12dp 圆角与禁用态配色。
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一 48dp 高度、10dp 圆角与禁用/加载态配色；加载中保持强调色底与 onAccent 转圈以保证对比度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,12 +40,13 @@ fun AppPrimaryButton(
     height: Dp = 48.dp,
 ) {
     val active = enabled && !loading
+    val emphasized = enabled || loading
     Surface(
         onClick = onClick,
         enabled = active,
         shape = MaterialTheme.shapes.small,
-        color = if (enabled) appColors.accent else appColors.surfaceElevated,
-        contentColor = if (enabled) appColors.onAccent else appColors.textTertiary,
+        color = if (emphasized) appColors.accent else appColors.surfaceElevated,
+        contentColor = if (emphasized) appColors.onAccent else appColors.textTertiary,
         modifier = modifier.height(height),
     ) {
         Row(

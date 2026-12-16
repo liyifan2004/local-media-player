@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.background/layout/shape、material3.Text/MaterialTheme；依赖 ui.formatDuration、ui.theme 的颜色、圆角与等宽数字扩展 tabular()
 [OUTPUT]: 导出 DurationBadge（时长角标）与 PlaybackProgressBar（续播进度条）
-[POS]: ui/components 的媒体卡片叠加信息组件。首页最近播放、目录网格与列表卡片共用，统一角标配色、圆角与进度条高度。
+[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标配色、圆角与进度条高度；媒体图上的进度条填充在浅色主题使用白色、深色主题使用主题 accent。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,7 +62,7 @@ fun PlaybackProgressBar(
             modifier = Modifier
                 .fillMaxWidth(clamped)
                 .height(4.dp)
-                .background(appColors.accent),
+                .background(if (appColors.isLight) Color.White else appColors.accent),
         )
     }
 }

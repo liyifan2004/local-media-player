@@ -113,7 +113,7 @@ omitted:
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层，不随主题变色；进度条与激活态仍使用当前主题 `accent`。
 - 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
-- 启动器窗口底色 `#FAFAFA` 与默认主题锌白石墨一致；`themes.xml` 的 `windowLightStatusBar` 与 `windowLightNavigationBar` 为 true。
+- 启动器窗口底色 `#FAFAFA` 与默认主题锌白石墨一致；`themes.xml` 的 `windowLightStatusBar` 为 true；导航栏图标明暗由 `enableEdgeToEdge` 与 `MainActivity` 运行时同步（`windowLightNavigationBar` 需要 API 27，未写入 values/themes.xml）。
 
 ## 3. 字体与排版（`ui/theme/Type.kt`）
 

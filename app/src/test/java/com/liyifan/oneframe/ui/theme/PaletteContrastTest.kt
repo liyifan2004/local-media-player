@@ -64,6 +64,17 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun primary_text_meets_wcag_aaa_seven_to_one_on_background_and_surface() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val onBackground = contrast(palette.textPrimary, palette.background)
+            val onSurface = contrast(palette.textPrimary, palette.surface)
+            assertTrue("${themeId.name} textPrimary/background $onBackground < 7", onBackground >= 7.0)
+            assertTrue("${themeId.name} textPrimary/surface $onSurface < 7", onSurface >= 7.0)
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,

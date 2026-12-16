@@ -483,7 +483,7 @@ fun PlayerHudPill(hud: PlayerHud) {
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .height(4.dp)
                             .clip(CircleShape)
-                            .background(appColors.accent),
+                            .background(if (appColors.isLight) Color.White else appColors.accent),
                     )
                 }
                 Spacer(Modifier.width(Spacing.s12))
