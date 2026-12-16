@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
@@ -51,7 +52,7 @@ fun AppPrimaryButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     leadingIcon: ImageVector? = null,
-    height: Dp = 48.dp,
+    height: Dp = AppComponentTokens.ButtonHeight,
 ) {
     val active = enabled && !loading
     val emphasized = enabled || loading
@@ -117,7 +118,7 @@ fun AppSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
-    height: Dp = 48.dp,
+    height: Dp = AppComponentTokens.ButtonHeight,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndication(

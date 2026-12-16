@@ -4,6 +4,7 @@ parent: ../CLAUDE.md
 members:
   AppFocusIndication.kt: 统一键盘/TV 焦点视觉（AppFocusIndication IndicationNodeFactory 监听 Focus/Press Interaction，绘制 accent 2dp 焦点环 + onAccent 内衬与按压覆盖层；rememberAppFocusIndication 读取主题色）
   ControlColors.kt: 统一开关配色 appSwitchColors()（开启轨道/边框 accent + onAccent 滑块；关闭边框/滑块 textTertiary + surfaceHigh 轨道），设置页与播放器弹层共用
+  ComponentTokens.kt: 组件级 token（按钮高 48dp、芯片最小高 44dp、图标按钮 48dp、卡片 1dp 边框、角标圆角 6dp），供 AppButtons/ChoiceChip 等组件统一引用
   Color.kt: 八套自建浅深主题 AppColors（isLight/background/surface/surfaceElevated/surfaceHigh/outline/borderSubtle/accent/onAccent/accentContainer/onAccentContainer/warning/error/textPrimary/textSecondary/textTertiary）：锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红；MediaOverlayTokens（媒体遮罩固定色 PlayIconInk）；LocalAppColors、appColors 与按 isLight 选择 light/darkColorScheme 的 toColorScheme
   IconSize.kt: 图标尺寸 token AppIconSize（s12/s14/s16/s18/s20/s22/s24/s28/s32/s36/s44 与 inline/compact/standard/large/extraLarge 语义别名），界面图标统一引用
   Motion.kt: 全局动效 token（MotionDuration Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320 毫秒，MotionEasing.Emphasized 强减速曲线 0.23,1,0.32,1，MotionSpring.Snappy/Smooth 弹簧）；页面转场、浮层显隐、缩略图淡入与选中变色统一引用，DesignSystemGateTest 禁止界面散落数字 tween 与自定义曲线

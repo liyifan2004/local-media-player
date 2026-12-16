@@ -714,7 +714,7 @@
 - **VIS-D20** 文件夹封面拼图（最多 4 格）间隙/圆角/单格内容视觉规则细化（状态 🔧；优先级 P2；HomeScreen.kt FolderCoverMosaic）
 - **VIS-D21** 缩略图 1dp borderSubtle 描边在小尺寸(112×63)上的存在感复核（状态 🔧；优先级 P2；MediaThumbnail.kt；DS §5）
 - **VIS-D22** 媒体封面裁切焦点策略（人像/居中/顶部）与非常规比例兜底（状态 ⬜；优先级 P3；QIAOMU 视觉；NUDGE 13）
-- **VIS-D23** 目录媒体卡 16:10 与首页最近播放 16:9 的比例差异统一评估（状态 ⬜；优先级 P2；FolderScreen.kt aspectRatio(16/10)）
+- **VIS-D23** 目录媒体卡 16:10 与首页最近播放 16:9 的比例差异统一评估（状态 ✅；v0.5.90；design-system §5.1 保留差异说明；优先级 P2；FolderScreen.kt aspectRatio(16/10)）
 - **VIS-D24** 列表行 112×63 缩略图与文字块的垂直节奏、两行标题对齐（状态 🔧；优先级 P2；FolderScreen.kt L597；NUDGE 7）
 - **VIS-D25** 底部弹层布局规范：横屏限宽、标题/内容/底部按钮间距统一（状态 🔧；优先级 P1；PlayerSheets.kt；QIAOMU 46 底部面板）
 - **VIS-D26** 导入底部操作栏避开导航栏与手势区域，滚动内容不被遮挡（状态 🔧；优先级 P1；ImportScreen.kt；PRORULE safe-area）
@@ -748,7 +748,7 @@
 - **VIS-F1** `docs/design-system.md` v2.0 唯一事实源：YAML 参数头 + omitted + 五段正文 + 速查卡（状态 ✅；优先级 —；DS 全文）
 - **VIS-F2** `PaletteContrastTest` 作为配色硬门禁（状态 ✅；优先级 —；PaletteContrastTest.kt）
 - **VIS-F3** Token 三层架构落地：primitive（墨/纸色阶）→ semantic（`AppColors`）→ component（按钮/卡片/角标）（状态 ⬜；优先级 P1；DSYS token-architecture.md；IMP colorize）
-- **VIS-F4** 新增组件级 Token（按钮高、卡片内边距、角标圆角、图标尺寸等）替代散落常量（状态 ⬜；优先级 P2；DSYS component-tokens.md；SPACE 现有语义间距可扩展）
+- **VIS-F4** 新增组件级 Token（按钮高、卡片内边距、角标圆角、图标尺寸等）替代散落常量（状态 ✅；v0.5.90；ComponentTokens.kt；优先级 P2；DSYS component-tokens.md；SPACE 现有语义间距可扩展）
 - **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ✅；v0.5.55；MotionDuration/MotionEasing/MotionSpring；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
 - **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ✅；v0.5.43；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
 - **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ⬜；优先级 P2；ID §14 第 7 条）

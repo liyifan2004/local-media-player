@@ -134,6 +134,8 @@ omitted: []
 
 ## 4. 间距、圆角与触控尺寸
 
+组件级 Token 见 `ui/theme/ComponentTokens.kt`（`ButtonHeight 48dp`、`ChipMinHeight 44dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`）。
+
 ### 4.1 间距（`ui/theme/Spacing.kt`）
 
 `Spacing` 提供 4dp 网格阶梯（`s4 / s8 / s12 / s16 / s20 / s24 / ...`）；`AppSpacing` 提供语义间距：
@@ -186,6 +188,10 @@ omitted: []
 | `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 时间气泡；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
 | `PlayerGestures.kt` | `PlayerGestureLayer` | 单击抬起立即响应（无 300ms 延迟与按压死区）、系统 `doubleTapTimeout` 双击窗口、长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
 | `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
+
+### 5.1 缩略图比例
+
+目录媒体卡采用 16:10（信息密度更高），首页继续观看与最近播放卡采用 16:9（与视频帧比例一致）；两者服务场景不同，保留差异并在组件内各自固定。
 
 ## 6. 页面布局与交互规范
 

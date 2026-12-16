@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 
@@ -51,7 +52,7 @@ fun ChoiceChip(
                 onClick = onClick,
             )
             .then(if (expand) Modifier.fillMaxWidth() else Modifier)
-            .heightIn(min = 44.dp)
+            .heightIn(min = AppComponentTokens.ChipMinHeight)
             .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
         contentAlignment = Alignment.Center,
     ) {
