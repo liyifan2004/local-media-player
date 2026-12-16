@@ -1,0 +1,107 @@
+/*
+[INPUT]: 依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage、FolderUiState 与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、restoredMessage
+[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage；FolderScreen 据 FolderUiState 渲染，FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRemovalResult
+import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.FolderSearchPolicy
+import com.liyifan.oneframe.domain.MediaSelectionTarget
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaTypeFilter
+import com.liyifan.oneframe.domain.PlaybackFilter
+import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagSummary
+
+internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSelectionTarget(
+    id = id,
+    isMediaItem = true,
+    isFavorite = isFavorite,
+    durationMs = durationMs,
+)
+
+/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用。 */
+data class MediaUndo(
+    val items: List<MediaItemEntity>,
+    val message: String,
+)
+
+/** 目录页一次性提示消息；Undoable 由页面展示带「撤销」操作的 Snackbar。 */
+sealed interface FolderMessage {
+    val text: String
+
+    data class Info(override val text: String) : FolderMessage
+
+    data class Undoable(override val text: String) : FolderMessage
+}
+
+internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"
+internal const val RESTORE_FAILED_MESSAGE = "恢复失败，请重试"
+
+internal fun mediaUndoFor(result: MediaRemovalResult, message: String): MediaUndo? =
+    if (result.removedItems.isEmpty()) {
+        null
+    } else {
+        MediaUndo(items = result.removedItems, message = message)
+    }
+
+internal fun removalMessage(result: MediaRemovalResult): String = when {
+    result.removedCount == 0 -> "所选媒体已不在媒体库中"
+    result.missingCount > 0 ->
+        "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
+    else -> "已从媒体库移除 ${result.removedCount} 项"
+}
+
+internal fun restoredMessage(count: Int): String = "已恢复 $count 项"
+
+data class FolderUiState(
+    val isLoading: Boolean = true,
+    val notFound: Boolean = false,
+    val folder: ImportedFolderEntity? = null,
+    val currentPath: String = "",
+    val subfolders: List<FolderDirectoryNode> = emptyList(),
+    val items: List<MediaItemEntity> = emptyList(),
+    val totalMediaCount: Int = 0,
+    val sortField: MediaSortField = MediaSortField.NAME,
+    val sortDirection: SortDirection = SortDirection.ASC,
+    /** 网格视图为 true，列表视图为 false；跨会话持久化。 */
+    val gridMode: Boolean = true,
+    val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
+    val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
+    val onlyFavorites: Boolean = false,
+    /** 当前选中的标签筛选 id；null 表示不按标签筛选。 */
+    val selectedTagId: Long? = null,
+    /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
+    val tags: List<TagSummary> = emptyList(),
+    val searchQuery: String = "",
+    val searchRecursive: Boolean = false,
+    /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
+    val mediaInDirectoryCount: Int = 0,
+    /** 当前可见媒体中被选中的条目 id 集合；只包含当前可见项。 */
+    val selectedIds: Set<Long> = emptySet(),
+) {
+    /** 有选中项即处于多选模式。 */
+    val selectionMode: Boolean
+        get() = selectedIds.isNotEmpty()
+
+    /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */
+    val isSearchActive: Boolean
+        get() = FolderSearchPolicy.isSearchActive(searchQuery)
+
+    /** 当前是否启用了标签筛选。 */
+    val tagFilterActive: Boolean
+        get() = selectedTagId != null
+
+    /** 观看状态、媒体类型、仅收藏或标签任一筛选生效。 */
+    val hasActiveFilters: Boolean
+        get() = playbackFilter != PlaybackFilter.ALL ||
+            mediaTypeFilter != MediaTypeFilter.ALL ||
+            onlyFavorites ||
+            selectedTagId != null
+}

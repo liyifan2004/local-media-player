@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -181,7 +181,7 @@ internal fun FavoritesSortMenu(
                 .semantics { stateDescription = description },
         ) {
             Icon(
-                imageVector = Icons.Rounded.Sort,
+                imageVector = Icons.AutoMirrored.Rounded.Sort,
                 contentDescription = "排序方式",
                 tint = appColors.textSecondary,
             )

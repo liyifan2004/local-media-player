@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、gridMode 网格/列表视图、观看状态、媒体类型、仅收藏与标签筛选、标签列表 tags 与派生 tagFilterActive、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSortField/setSortDirection/setGridMode 写偏好、setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流、tagState（FolderTagUiState）与 openTagDialog/tagState/dismissTagDialog/toggleTagForSelected/createTagForSelected 标签弹层入口及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、经 repository.tags 观察全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层状态。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagController、FolderTitleController
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）
+[POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、经 repository.tags 观察全部媒体标签关联对与标签摘要，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记、更新单条所选媒体显示标题（委托 FolderTitleController，成功清空选择并提示「标题已更新」），并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层与标题编辑状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,14 +14,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
-import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaSelectionPolicy
-import com.liyifan.oneframe.domain.MediaSelectionTarget
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTypeFilter
@@ -43,93 +40,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSelectionTarget(
-    id = id,
-    isMediaItem = true,
-    isFavorite = isFavorite,
-    durationMs = durationMs,
-)
-
-/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用。 */
-data class MediaUndo(
-    val items: List<MediaItemEntity>,
-    val message: String,
-)
-
-/** 目录页一次性提示消息；Undoable 由页面展示带「撤销」操作的 Snackbar。 */
-sealed interface FolderMessage {
-    val text: String
-
-    data class Info(override val text: String) : FolderMessage
-
-    data class Undoable(override val text: String) : FolderMessage
-}
-
-internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"
-internal const val RESTORE_FAILED_MESSAGE = "恢复失败，请重试"
-
-internal fun mediaUndoFor(result: MediaRemovalResult, message: String): MediaUndo? =
-    if (result.removedItems.isEmpty()) {
-        null
-    } else {
-        MediaUndo(items = result.removedItems, message = message)
-    }
-
-internal fun removalMessage(result: MediaRemovalResult): String = when {
-    result.removedCount == 0 -> "所选媒体已不在媒体库中"
-    result.missingCount > 0 ->
-        "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
-    else -> "已从媒体库移除 ${result.removedCount} 项"
-}
-
-internal fun restoredMessage(count: Int): String = "已恢复 $count 项"
-
-data class FolderUiState(
-    val isLoading: Boolean = true,
-    val notFound: Boolean = false,
-    val folder: ImportedFolderEntity? = null,
-    val currentPath: String = "",
-    val subfolders: List<FolderDirectoryNode> = emptyList(),
-    val items: List<MediaItemEntity> = emptyList(),
-    val totalMediaCount: Int = 0,
-    val sortField: MediaSortField = MediaSortField.NAME,
-    val sortDirection: SortDirection = SortDirection.ASC,
-    /** 网格视图为 true，列表视图为 false；跨会话持久化。 */
-    val gridMode: Boolean = true,
-    val playbackFilter: PlaybackFilter = PlaybackFilter.ALL,
-    val mediaTypeFilter: MediaTypeFilter = MediaTypeFilter.ALL,
-    val onlyFavorites: Boolean = false,
-    /** 当前选中的标签筛选 id；null 表示不按标签筛选。 */
-    val selectedTagId: Long? = null,
-    /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
-    val tags: List<TagSummary> = emptyList(),
-    val searchQuery: String = "",
-    val searchRecursive: Boolean = false,
-    /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
-    val mediaInDirectoryCount: Int = 0,
-    /** 当前可见媒体中被选中的条目 id 集合；只包含当前可见项。 */
-    val selectedIds: Set<Long> = emptySet(),
-) {
-    /** 有选中项即处于多选模式。 */
-    val selectionMode: Boolean
-        get() = selectedIds.isNotEmpty()
-
-    /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */
-    val isSearchActive: Boolean
-        get() = FolderSearchPolicy.isSearchActive(searchQuery)
-
-    /** 当前是否启用了标签筛选。 */
-    val tagFilterActive: Boolean
-        get() = selectedTagId != null
-
-    /** 观看状态、媒体类型、仅收藏或标签任一筛选生效。 */
-    val hasActiveFilters: Boolean
-        get() = playbackFilter != PlaybackFilter.ALL ||
-            mediaTypeFilter != MediaTypeFilter.ALL ||
-            onlyFavorites ||
-            selectedTagId != null
-}
 
 private data class BrowseOptions(
     val sortField: MediaSortField = MediaSortField.NAME,
@@ -185,6 +95,12 @@ class FolderViewModel(
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
         _messages.tryEmit(message)
     }
+    private val titleController = FolderTitleController(
+        repository = repository,
+        scope = viewModelScope,
+        messageSink = { message -> _messages.tryEmit(message) },
+        onRenamed = { clearSelection() },
+    )
 
     init {
         viewModelScope.launch {
@@ -212,6 +128,9 @@ class FolderViewModel(
 
     /** 多选批量打标签弹层状态。 */
     val tagState: StateFlow<FolderTagUiState> = tagController.state
+
+    /** 单条媒体显示标题编辑弹窗状态。 */
+    val titleEditState: StateFlow<FolderTitleEditState> = titleController.state
 
     val uiState: StateFlow<FolderUiState> = combine(
         folderItems,
@@ -439,11 +358,34 @@ class FolderViewModel(
         selectedIds.value = MediaSelectionPolicy.selectAll(targets)
     }
 
-    /** 清空多选集合并退出多选模式，同时关闭打标签弹层并清理临时状态。 */
+    /** 清空多选集合并退出多选模式，同时关闭打标签与编辑标题弹层并清理临时状态。 */
     fun clearSelection() {
         selectedIds.value = emptySet()
         tagController.reset()
+        titleController.reset()
     }
+
+    /** 为当前恰好选中的单个可见媒体打开标题编辑弹窗；仅选中单个媒体时生效。 */
+    fun openTitleEditor() {
+        val state = uiState.value
+        val mediaIds = MediaSelectionPolicy.selectedMediaIds(
+            state.selectedIds,
+            state.items.map { it.toSelectionTarget() },
+        )
+        if (mediaIds.size != 1) return
+        val mediaId = mediaIds.single()
+        val item = state.items.firstOrNull { it.id == mediaId } ?: return
+        titleController.open(mediaId = item.id, title = item.title, fileName = item.fileName)
+    }
+
+    /** 关闭标题编辑弹窗并清理临时状态；保存中忽略关闭请求。 */
+    fun dismissTitleEditor() = titleController.dismiss()
+
+    /** 清除标题编辑弹窗内的服务端结果错误。 */
+    fun clearTitleEditError() = titleController.clearError()
+
+    /** 提交标题编辑；成功后关闭弹窗、清空多选并发送「标题已更新」消息，失败保留弹窗并显示错误。 */
+    fun renameMediaTitle(newTitle: String) = titleController.rename(newTitle)
 
     /** 为当前可见选中媒体打开标签弹层；没有选中项时不操作。 */
     fun openTagDialog() {

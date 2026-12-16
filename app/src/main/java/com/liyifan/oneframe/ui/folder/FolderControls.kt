@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
 [OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」与「随机播放」）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」与「随机播放」）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Sell
@@ -397,6 +398,7 @@ internal fun SelectionActionBar(
     desiredFavorite: Boolean?,
     onToggleSelectAll: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
+    onRequestRename: () -> Unit,
     onRequestTags: () -> Unit,
     onRequestRemove: () -> Unit,
 ) {
@@ -409,7 +411,6 @@ internal fun SelectionActionBar(
                 bottom = Spacing.s8,
             )
             .semantics { paneTitle = "批量操作" },
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(
@@ -422,39 +423,63 @@ internal fun SelectionActionBar(
                 color = appColors.accent,
             )
         }
-        Spacer(Modifier.weight(1f))
-        if (desiredFavorite != null) {
-            AppPrimaryButton(
-                text = if (desiredFavorite) "收藏所选" else "取消收藏所选",
-                leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                onClick = { onSetFavorite(desiredFavorite) },
-            )
-        }
-        IconButton(
-            onClick = onRequestTags,
-            enabled = summary.selectedCount > 0,
-            modifier = Modifier.semantics {
-                stateDescription = "为所选 ${summary.selectedCount} 项管理标签"
-            },
+        Spacer(Modifier.width(AppSpacing.controlGap))
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Sell,
-                contentDescription = "标签",
-                tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
-            )
-        }
-        IconButton(
-            onClick = onRequestRemove,
-            enabled = summary.selectedCount > 0,
-            modifier = Modifier.semantics {
-                stateDescription = "从媒体库移除所选 ${summary.selectedCount} 项"
-            },
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "移除",
-                tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
-            )
+            if (desiredFavorite != null) {
+                AppPrimaryButton(
+                    text = if (desiredFavorite) "收藏所选" else "取消收藏所选",
+                    leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    onClick = { onSetFavorite(desiredFavorite) },
+                )
+            }
+            if (summary.selectedCount == 1) {
+                IconButton(
+                    onClick = onRequestRename,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics {
+                            stateDescription = "编辑所选媒体的显示标题"
+                        },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "编辑标题",
+                        tint = appColors.textPrimary,
+                    )
+                }
+            }
+            IconButton(
+                onClick = onRequestTags,
+                enabled = summary.selectedCount > 0,
+                modifier = Modifier.semantics {
+                    stateDescription = "为所选 ${summary.selectedCount} 项管理标签"
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Sell,
+                    contentDescription = "标签",
+                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
+                )
+            }
+            IconButton(
+                onClick = onRequestRemove,
+                enabled = summary.selectedCount > 0,
+                modifier = Modifier.semantics {
+                    stateDescription = "从媒体库移除所选 ${summary.selectedCount} 项"
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "移除",
+                    tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
+                )
+            }
         }
     }
 }

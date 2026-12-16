@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Repeat、Speed、Timer、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、AbRepeatPolicy、AudioEqualizerPolicy、EqualizerPreset、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SleepTimerPolicy、SleepTimerState、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
 [OUTPUT]: 导出 PlayerScreenActions（播放页回调集合）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage
-[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停与受 settings.hapticsEnabled 控制的轻触觉反馈（经 performPlayerHaptic）、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关/预设/自定义 5 段增益实时调节与归属预设判定（引擎应用成功后经 AppSettingsRepository.saveEqualizerState/setEqualizerEnabled 持久化，失败不写入）、亮度调整、定时停止预设与自定义分钟选择及清除、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态（定时停止结束优先显示结束态）、外挂字幕移除、防误触锁定/解锁（锁定时收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏 HUD 与纵向模式，解锁时恢复控制层并重置自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截），保持原回调时机与文案。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停与受 settings.hapticsEnabled 控制的轻触觉反馈（经 performPlayerHaptic）、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态（定时停止结束优先显示结束态）、外挂字幕移除、防误触锁定/解锁（锁定时收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏 HUD 与纵向模式，解锁时恢复控制层并重置自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions，保持原成员名、回调时机与文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,7 +10,6 @@ package com.liyifan.oneframe.ui.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
-import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -18,17 +17,13 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.media3.common.Player
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.AbRepeatError
-import com.liyifan.oneframe.domain.AbRepeatPolicy
-import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.PipAspectPolicy
@@ -37,8 +32,6 @@ import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
-import com.liyifan.oneframe.domain.SleepTimerPolicy
-import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -230,95 +223,29 @@ internal class PlayerScreenActions(
         viewModel.playNext()
     }
 
-    private fun applySleepTimerState(newState: SleepTimerState, nowElapsedRealtimeMs: Long, label: String) {
-        sleepTimer.optionKey = newState.option?.name
-        sleepTimer.deadlineMs = newState.deadlineElapsedRealtimeMs
-        sleepTimer.customMinutes = newState.customMinutes
-        sleepTimer.remainingText = newState.deadlineElapsedRealtimeMs?.let { deadline ->
-            SleepTimerPolicy.formatRemaining(deadline - nowElapsedRealtimeMs)
-        }
-        showHud(PlayerHud(Icons.Rounded.Timer, label))
-    }
+    private val sleepTimerActions = PlayerSleepTimerActions(
+        sleepTimer = sleepTimer,
+        ui = ui,
+        showHud = showHud,
+        touchControls = touchControls,
+    )
 
-    val selectSleepTimer: (SleepTimerOption?) -> Unit = { option ->
-        if (option == null) {
-            sleepTimer.clear()
-            showHud(PlayerHud(Icons.Rounded.Timer, "已关闭定时停止"))
-        } else {
-            val now = SystemClock.elapsedRealtime()
-            if (option == SleepTimerOption.CUSTOM) {
-                val newState = SleepTimerPolicy.startCustom(SleepTimerPolicy.CUSTOM_DEFAULT_MINUTES, now)
-                applySleepTimerState(
-                    newState = newState,
-                    nowElapsedRealtimeMs = now,
-                    label = "定时停止 · ${newState.customMinutes} 分钟",
-                )
-            } else {
-                val newState = SleepTimerPolicy.start(option, now)
-                val label = when (option) {
-                    SleepTimerOption.END_OF_CURRENT -> "播完当前媒体后停止"
-                    else -> "定时停止 · ${option.durationMinutes} 分钟"
-                }
-                applySleepTimerState(newState, now, label)
-            }
-        }
-        ui.timerSheetVisible = false
-        ui.interactionTick++
-    }
+    val selectSleepTimer: (SleepTimerOption?) -> Unit = sleepTimerActions.selectSleepTimer
 
-    val selectCustomSleepTimer: (Int) -> Unit = { minutes ->
-        val now = SystemClock.elapsedRealtime()
-        val clamped = SleepTimerPolicy.clampCustomMinutes(minutes)
-        val newState = SleepTimerPolicy.startCustom(clamped, now)
-        applySleepTimerState(newState, now, "定时停止 · $clamped 分钟")
-        ui.timerSheetVisible = false
-        ui.interactionTick++
-    }
+    val selectCustomSleepTimer: (Int) -> Unit = sleepTimerActions.selectCustomSleepTimer
 
-    private fun displayedPositionMs(): Long =
-        if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
+    private val abLoopActions = PlayerAbLoopActions(
+        ui = ui,
+        itemUi = itemUi,
+        showHud = showHud,
+        touchControls = touchControls,
+    )
 
-    private fun knownDurationForAb(): Long? = ui.durationMs.takeIf { it > 0L }
+    val setAbPointA: () -> Unit = abLoopActions.setAbPointA
 
-    val setAbPointA: () -> Unit = {
-        val target = displayedPositionMs().coerceAtLeast(0L)
-        val knownDuration = knownDurationForAb()
-        val error = AbRepeatPolicy.validateA(target, knownDuration)
-        val updated = AbRepeatPolicy.setA(itemUi.abRepeatState, target, knownDuration)
-        if (error == null && updated != null) {
-            itemUi.abRepeatState = updated
-            itemUi.lastAbLoopSeekAtMs = 0L
-            itemUi.abLoopHintShown = false
-            showHud(PlayerHud(Icons.Rounded.Repeat, "已设置 A 点 ${formatPlaybackTime(target)}"))
-        } else {
-            showHud(PlayerHud(Icons.Rounded.Repeat, abRepeatErrorMessage(error)))
-        }
-        touchControls()
-    }
+    val setAbPointB: () -> Unit = abLoopActions.setAbPointB
 
-    val setAbPointB: () -> Unit = {
-        val target = displayedPositionMs().coerceAtLeast(0L)
-        val knownDuration = knownDurationForAb()
-        val error = AbRepeatPolicy.validateB(itemUi.abRepeatState, target, knownDuration)
-        val updated = AbRepeatPolicy.setB(itemUi.abRepeatState, target, knownDuration)
-        if (error == null && updated != null) {
-            itemUi.abRepeatState = updated
-            itemUi.lastAbLoopSeekAtMs = 0L
-            itemUi.abLoopHintShown = false
-            showHud(PlayerHud(Icons.Rounded.Repeat, "已设置 B 点 ${formatPlaybackTime(target)} · A-B 循环"))
-        } else {
-            showHud(PlayerHud(Icons.Rounded.Repeat, abRepeatErrorMessage(error)))
-        }
-        touchControls()
-    }
-
-    val clearAbRepeat: () -> Unit = {
-        itemUi.abRepeatState = AbRepeatPolicy.clear()
-        itemUi.lastAbLoopSeekAtMs = 0L
-        itemUi.abLoopHintShown = false
-        showHud(PlayerHud(Icons.Rounded.Repeat, "已清除 A-B 循环"))
-        touchControls()
-    }
+    val clearAbRepeat: () -> Unit = abLoopActions.clearAbRepeat
 
     private fun showEndedState() {
         ui.isEnded = true
@@ -464,108 +391,19 @@ internal class PlayerScreenActions(
         settingsRepository.setAppVolumeLevel(level)
     }
 
-    val onEqualizerEnabledChange: (Boolean) -> Unit = { enabledValue ->
-        if (!enabledValue) {
-            val disabled = runCatching { engine.setEqualizerEnabled(false) }.getOrDefault(false)
-            if (disabled) {
-                ui.equalizerEnabled = false
-                settingsRepository.setEqualizerEnabled(false)
-            }
-        } else {
-            val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            ui.equalizerSupported = supported
-            if (supported) {
-                val customBands = if (ui.equalizerPreset == EqualizerPreset.CUSTOM) {
-                    clampedBandShorts(ui.equalizerValues)
-                } else {
-                    null
-                }
-                val applied = runCatching {
-                    engine.applyEqualizerPreset(ui.equalizerPreset, customBands)
-                }.getOrDefault(false)
-                ui.equalizerEnabled = applied
-                if (applied) {
-                    ui.equalizerValues = engine.currentEqualizerBandValues()
-                    settingsRepository.saveEqualizerState(
-                        enabled = true,
-                        preset = ui.equalizerPreset,
-                        values = ui.equalizerValues,
-                    )
-                } else {
-                    showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器启用失败"))
-                }
-            } else {
-                ui.equalizerEnabled = false
-                showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "当前设备不支持均衡器"))
-            }
-        }
-        touchControls()
-    }
+    private val equalizerActions = PlayerEqualizerActions(
+        engine = engine,
+        settingsRepository = settingsRepository,
+        ui = ui,
+        showHud = showHud,
+        touchControls = touchControls,
+    )
 
-    val onEqualizerPresetSelect: (EqualizerPreset) -> Unit = { preset ->
-        val customBands = if (preset == EqualizerPreset.CUSTOM) {
-            clampedBandShorts(ui.equalizerValues)
-        } else {
-            null
-        }
-        val applied = runCatching {
-            engine.applyEqualizerPreset(preset, customBands)
-        }.getOrDefault(false)
-        ui.equalizerSupported = applied || engine.isEqualizerAvailable()
-        if (applied) {
-            ui.equalizerPreset = preset
-            ui.equalizerEnabled = true
-            ui.equalizerValues = if (preset == EqualizerPreset.CUSTOM) {
-                engine.currentEqualizerBandValues()
-            } else {
-                AudioEqualizerPolicy.valuesFor(preset).map { it.toInt() }
-            }
-            settingsRepository.saveEqualizerState(
-                enabled = true,
-                preset = preset,
-                values = ui.equalizerValues,
-            )
-        } else {
-            showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器预设应用失败"))
-        }
-        touchControls()
-    }
+    val onEqualizerEnabledChange: (Boolean) -> Unit = equalizerActions.onEqualizerEnabledChange
 
-    val onEqualizerBandChange: (Int, Int) -> Unit = { index, level ->
-        val updated = AudioEqualizerPolicy.updateBand(ui.equalizerValues, index, level)
-        if (updated != ui.equalizerValues) {
-            val assigned = AudioEqualizerPolicy.assignedPresetAfterManualEdit(updated)
-            val applied = runCatching {
-                if (assigned == EqualizerPreset.CUSTOM) {
-                    engine.applyEqualizerBandValues(updated)
-                } else {
-                    engine.applyEqualizerPreset(assigned)
-                }
-            }.getOrDefault(false)
-            ui.equalizerSupported = applied || engine.isEqualizerAvailable()
-            if (applied) {
-                ui.equalizerPreset = assigned
-                ui.equalizerValues = updated
-                ui.equalizerEnabled = true
-                settingsRepository.saveEqualizerState(
-                    enabled = true,
-                    preset = assigned,
-                    values = updated,
-                )
-            } else {
-                showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器调节失败"))
-            }
-        }
-        touchControls()
-    }
+    val onEqualizerPresetSelect: (EqualizerPreset) -> Unit = equalizerActions.onEqualizerPresetSelect
 
-    private fun clampedBandShorts(values: List<Int>): List<Short> =
-        values.map { level ->
-            level.coerceIn(
-                AudioEqualizerPolicy.MIN_GAIN_DB.toInt(),
-                AudioEqualizerPolicy.MAX_GAIN_DB.toInt(),
-            ).toShort()
-        }
+    val onEqualizerBandChange: (Int, Int) -> Unit = equalizerActions.onEqualizerBandChange
 
     val onAudioSelect: (String) -> Unit = { id ->
         itemUi.manualTrackOverride = true

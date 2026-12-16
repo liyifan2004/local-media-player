@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.data
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.domain.MediaTitleError
+import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import kotlinx.coroutines.CancellationException
@@ -44,6 +46,17 @@ sealed interface PlaybackProgressResult {
     data object NotFound : PlaybackProgressResult
 
     data object Failure : PlaybackProgressResult
+}
+
+/** 媒体显示标题更新结果：成功、标题校验失败、条目不存在或写库失败。 */
+sealed interface MediaTitleRenameResult {
+    data object Success : MediaTitleRenameResult
+
+    data class Invalid(val error: MediaTitleError) : MediaTitleRenameResult
+
+    data object NotFound : MediaTitleRenameResult
+
+    data object Failure : MediaTitleRenameResult
 }
 
 class MediaRepository(
@@ -293,6 +306,27 @@ class MediaRepository(
             throw error
         } catch (_: Exception) {
             FolderRenameResult.Failure
+        }
+    }
+
+    /**
+     * 仅更新媒体库中媒体的显示标题，不改 fileName、uri、路径、原始文件、进度、收藏与标签。
+     * 非法 id 返回 NotFound；标题经 MediaTitlePolicy 校验，非法返回 Invalid；更新行数非正或异常返回 Failure。
+     */
+    suspend fun renameMediaTitle(mediaId: Long, newTitle: String): MediaTitleRenameResult {
+        if (mediaId <= 0L) return MediaTitleRenameResult.NotFound
+        val validation = MediaTitlePolicy.validateTitle(newTitle)
+        if (validation != null) return MediaTitleRenameResult.Invalid(validation)
+        val normalized = MediaTitlePolicy.normalizeTitle(newTitle)
+        return try {
+            val existing = mediaItemDao.getById(mediaId) ?: return MediaTitleRenameResult.NotFound
+            if (existing.title == normalized) return MediaTitleRenameResult.Success
+            if (mediaItemDao.updateTitle(mediaId, normalized) > 0) MediaTitleRenameResult.Success
+            else MediaTitleRenameResult.Failure
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            MediaTitleRenameResult.Failure
         }
     }
 
