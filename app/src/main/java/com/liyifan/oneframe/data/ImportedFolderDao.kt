@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 ImportedFolderEntity
-[OUTPUT]: 导出 ImportedFolderDao 接口（导入文件夹的观察、插入去重、级联删除）
-[POS]: data 层的文件夹表访问边界。仅被 MediaRepository 使用；删除文件夹时在同一事务内先删其媒体条目再删根记录。
+[OUTPUT]: 导出 ImportedFolderDao 接口（导入文件夹的观察、插入去重、重命名显示名、级联删除）
+[POS]: data 层的文件夹表访问边界。仅被 MediaRepository 使用；重命名只更新 name 列，删除文件夹时在同一事务内先删其媒体条目再删根记录。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,9 @@ interface ImportedFolderDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(folder: ImportedFolderEntity): Long
+
+    @Query("UPDATE imported_folders SET name = :name WHERE id = :id")
+    suspend fun updateName(id: Long, name: String): Int
 
     @Query("DELETE FROM media_items WHERE folderId = :folderId")
     suspend fun deleteFolderItems(folderId: Long)

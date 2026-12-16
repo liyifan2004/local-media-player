@@ -2,6 +2,7 @@ module: test/ui/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
+  home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射）
   folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案）
   history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案）
   importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射）

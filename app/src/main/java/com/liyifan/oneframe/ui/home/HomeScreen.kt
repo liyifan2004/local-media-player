@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
 [OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗及导入/扫描结果 Snackbar；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId 与重新扫描回调。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗及导入/扫描/重命名结果 Snackbar；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -62,8 +63,10 @@ fun HomeRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val rescanState by viewModel.rescanState.collectAsStateWithLifecycle()
+    val renamingFolderId by viewModel.renamingFolderId.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<FolderSummary?>(null) }
+    var pendingRename by remember { mutableStateOf<FolderSummary?>(null) }
     var showClearRecentDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(importResultMessage) {
@@ -91,6 +94,7 @@ fun HomeRoute(
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onRescanFolderRequest = { viewModel.rescanFolder(it) },
+        onRenameFolderRequest = { pendingRename = it },
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
     )
@@ -115,6 +119,17 @@ fun HomeRoute(
             onDismiss = { pendingDelete = null },
         )
     }
+
+    pendingRename?.let { summary ->
+        RenameFolderDialog(
+            summary = summary,
+            busy = renamingFolderId == summary.folder.id,
+            onConfirm = { newName, onResult ->
+                viewModel.renameFolder(summary.folder.id, newName, onResult)
+            },
+            onDismiss = { pendingRename = null },
+        )
+    }
 }
 
 @Composable
@@ -130,6 +145,7 @@ private fun HomeScreen(
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
+    onRenameFolderRequest: (FolderSummary) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
     onClearRecentRequest: () -> Unit,
 ) {
@@ -203,7 +219,12 @@ private fun HomeScreen(
                         180f,
                     )
                     val folderNames = remember(state.folders) {
-                        state.folders.associate { it.folder.id to it.folder.name }
+                        state.folders.associate { summary ->
+                            summary.folder.id to FolderAliasPolicy.displayName(
+                                summary.folder.name,
+                                summary.folder.sourcePath,
+                            )
+                        }
                     }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(homeColumns),
@@ -290,6 +311,7 @@ private fun HomeScreen(
                                             onRescanRequest = {
                                                 onRescanFolderRequest(summary.folder.id)
                                             },
+                                            onRenameRequest = { onRenameFolderRequest(summary) },
                                             onDeleteRequest = { onDeleteFolderRequest(summary) },
                                         )
                                     }

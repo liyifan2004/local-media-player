@@ -7,7 +7,8 @@ members:
   TagEntity.kt: tags 表实体，name 唯一索引保存 TagPolicy 规范化后的标签名，createdAt 记录创建时间
   MediaTagCrossRef.kt: media_tags 表多对多关联实体，mediaId 与 tagId 联合主键，两列外键均级联删除，tagId 建普通索引
   TagDao.kt: 标签摘要 LEFT JOIN media_tags 计数 Flow 观察、observeAllMediaTagPairs 全部关联对 Flow、按名/按 id 查询、IGNORE 插入标签、重命名、删除标签、按 mediaIds 查询关联对、IGNORE 批量插入关联、按 mediaIds 与 tagIds 删除关联、按 mediaIds 删除全部关联、@Transaction mergeTag 合并标签（校验同 id 与存在性、INSERT OR IGNORE 复制来源关联到目标并删除来源标签）、MediaTagName 投影与 getAllMediaTagNames 媒体标签名称查询、getByNames 批量按名查标签、insertTags 批量 IGNORE 插入标签
-  ImportedFolderDao.kt: 文件夹 Flow 观察、按 sourcePath 查询、IGNORE 插入，事务级联删除文件夹及其条目
+  ImportedFolderDao.kt: 文件夹 Flow 观察、按 sourcePath 查询、IGNORE 插入、updateName 更新显示名称，事务级联删除文件夹及其条目
+  FolderRenameResult.kt: 文件夹重命名结果密封类型（Success/Invalid(别名错误)/NotFound/Failure）
   MediaItemDao.kt: 条目 Flow 观察（全库/按文件夹/播放历史/仅收藏）、按 id 单条查询与按 id 列表批量查询 getByIds、按 id 列表批量删除 deleteByIds（WHERE id IN，返回删除行数）、兄弟查询、全库快照 getAll、按标题或文件名 LIKE 模式（ESCAPE '\\'）搜索、IGNORE 批量插入、REPLACE 批量恢复 restoreAll（按快照原 id 写回，冲突替换）、进度条件更新（仅 positionMs 变化时写库）、仅进度精确写入 updatePosition 与 resetPlaybackProgress（positionMs 归零且 lastPlayedAt 置空）重置进度并移出历史、按 id 更新收藏标记与按 id 列表批量更新收藏标记（setFavoriteBatch，WHERE id IN）、单条清除与恢复最近播放时间戳（clearLastPlayedAt/restoreLastPlayedAt，仅改 lastPlayedAt，保留 positionMs 与 isFavorite）、清空最近播放时间戳（lastPlayedAt 置空，保留 positionMs）、按 uri 整体写回备份条目 applyBackupEntry（positionMs/lastPlayedAt/isFavorite）；播放历史 SQL 过滤 lastPlayedAt > 0 并按 lastPlayedAt、id 倒序
   MediaLibraryDatabase.kt: Room 单例数据库 local_media_library.db（version 3，schema 导出到 app/schemas，MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表、唯一索引与 tagId 索引）与 MediaTypeConverter 及 tagDao()
   MediaAccessChecker.kt: 媒体条目可访问性检查接口与 ContentResolverMediaAccessChecker（file:// 检查存在，content:// 用 openAssetFileDescriptor 打开即关；FileNotFoundException 判 MISSING，SecurityException 与其他异常判 UNKNOWN；hasRequiredAccess 预检完整媒体权限）

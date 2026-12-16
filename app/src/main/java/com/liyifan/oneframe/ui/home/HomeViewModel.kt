@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.ContentResolver、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、RescanUiState（scanningFolderId 与结果 message）以及 consumeRescanMessage
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与结果文案。
+[INPUT]: 依赖 android.content.ContentResolver、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy
+[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、RescanUiState（scanningFolderId 与结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameErrorMessage
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与结果文案；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误文案复用 RescanUiState.message 供 Snackbar 展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,12 +13,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.data.FolderRenameResult
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
+import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.FolderRescanPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomePlayedKey
@@ -88,9 +90,37 @@ class HomeViewModel(
     private val _rescanState = MutableStateFlow(RescanUiState())
     val rescanState: StateFlow<RescanUiState> = _rescanState.asStateFlow()
 
+    private val _renamingFolderId = MutableStateFlow<Long?>(null)
+    val renamingFolderId: StateFlow<Long?> = _renamingFolderId.asStateFlow()
+
     fun deleteFolder(folderId: Long) {
         viewModelScope.launch {
             repository.deleteFolder(folderId)
+        }
+    }
+
+    /**
+     * 重命名导入文件夹在媒体库中的显示名称；成功后文件夹 Flow 自动刷新。
+     * 同一时间只允许一个重命名任务；结果文案写入 RescanUiState.message 供首页 Snackbar 展示。
+     * 回调参数为 null 表示成功，非空为可读错误文案；异常转换为失败文案不抛出。
+     */
+    fun renameFolder(folderId: Long, newName: String, onResult: (String?) -> Unit = {}) {
+        if (_renamingFolderId.value != null) return
+        _renamingFolderId.value = folderId
+        viewModelScope.launch {
+            val normalized = FolderAliasPolicy.normalizeAlias(newName)
+            val error = try {
+                folderRenameErrorMessage(repository.renameFolder(folderId, newName))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                FolderAliasPolicy.MESSAGE_RENAME_FAILED
+            } finally {
+                _renamingFolderId.value = null
+            }
+            val message = error ?: FolderAliasPolicy.renameSuccessMessage(normalized)
+            _rescanState.update { it.copy(message = message) }
+            onResult(error)
         }
     }
 
@@ -201,6 +231,14 @@ class HomeViewModel(
             }
         }
     }
+}
+
+/** 将文件夹重命名结果映射为可读错误文案；成功返回 null。 */
+internal fun folderRenameErrorMessage(result: FolderRenameResult): String? = when (result) {
+    FolderRenameResult.Success -> null
+    is FolderRenameResult.Invalid -> FolderAliasPolicy.aliasErrorMessage(result.error)
+    FolderRenameResult.NotFound -> FolderAliasPolicy.MESSAGE_FOLDER_MISSING
+    FolderRenameResult.Failure -> FolderAliasPolicy.MESSAGE_RENAME_FAILED
 }
 
 private fun MediaItemEntity.toContinueCandidate(): ContinueCandidate = ContinueCandidate(

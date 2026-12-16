@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome
-[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；FolderTile 更多菜单提供「重新扫描更新」与「从媒体库移除」，扫描中禁用菜单项并在卡片底部显示进度指示；不含轨道列表与弹窗。
+[INPUT]: 依赖 Compose Material3、图标、foundation；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome
+[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -55,6 +57,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -227,8 +230,13 @@ internal fun FolderTile(
     rescanEnabled: Boolean,
     onClick: () -> Unit,
     onRescanRequest: () -> Unit,
+    onRenameRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
 ) {
+    val displayName = FolderAliasPolicy.displayName(
+        summary.folder.name,
+        summary.folder.sourcePath,
+    )
     val footerText = buildList {
         if (summary.videoCount > 0) add("视频 ${summary.videoCount}")
         if (summary.audioCount > 0) add("音频 ${summary.audioCount}")
@@ -336,6 +344,28 @@ internal fun FolderTile(
                         DropdownMenuItem(
                             text = {
                                 Text(
+                                    text = "重命名",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = appColors.textPrimary,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = appColors.textSecondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = Spacing.s48),
+                            onClick = {
+                                menuExpanded = false
+                                onRenameRequest()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
                                     text = "从媒体库移除",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = appColors.error,
@@ -366,7 +396,7 @@ internal fun FolderTile(
                 ),
             ) {
                 Text(
-                    text = summary.folder.name,
+                    text = displayName,
                     style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     maxLines = 1,

@@ -1,12 +1,12 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats、TagSummary、TagPolicy、TagNameError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份、findMissingMediaIds 失效媒体扫描）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。失效媒体扫描在 IO 线程以固定并发 4 调用可选 MediaAccessChecker，未注入时返回 UNSUPPORTED，权限预检失败或无法判断比例过半时安全中止并清空候选；扫描结果只读不写库，移除仍经 removeMediaByIds。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 拆分词元并转义 LIKE 通配符，空白查询不访问数据库，多词查询对每个词元各发起一次本地查询（N ≤ MAX_QUERY_TOKENS=8）并按媒体 id 取交集、保持首个词元结果顺序；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；markAsWatched 按 id 查条目，时长非正返回 DurationUnknown，否则仅写 positionMs = durationMs；resetPlaybackProgress 按 id 查条目后写入 positionMs = 0 且 lastPlayedAt 置空（移出播放历史）；两者非法 id 或条目缺失返回 NotFound、更新行数非正返回 Failure，均不改 isFavorite；markAsWatched 不改 lastPlayedAt；标签名称写入前经 TagPolicy 规范化与校验，重名检查与唯一索引双保险，摘要观察经 TagPolicy.sortSummaries 排序，全部媒体标签对观察未注入 TagDao 时返回空流；getTagIdsForMedia 空集合早返回不访问数据库，否则为每个媒体返回关联 tagId 集合；addTagToMedia/removeTagFromMedia 对媒体 id 去重并空集合早返回，关联插入使用 IGNORE；setTagsForMedia 先清空这些媒体的关联再批量插入新关联；合并标签先经 TagPolicy.validateMerge 校验同 id 与来源/目标存在性，再调用 TagDao.mergeTag 单事务复制关联去重并删除来源标签，并发消失返回 Failure；删除媒体与删除标签的关联由外键级联清理；批量移除按 id 去重后先查询完整实体再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回，结果携带实际删除对应的实体快照；恢复按快照原 id REPLACE 写回完整实体（保留文件夹、路径、进度与收藏字段），空列表早返回，缩略图缓存不恢复（按需重建），已清除的外挂字幕关联不恢复；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；removeHistoryEntry 按 id 查询条目，仅当 lastPlayedAt 为正时置空并返回带标题与原时间戳的快照，条目缺失或非历史条目返回 null，不改动 positionMs 与 isFavorite；restoreHistoryEntry 仅当快照时间戳为正时写回 lastPlayedAt，返回是否命中现存条目；导出备份包含 positionMs 大于 0、已收藏或至少有一个合法标签的条目并按 uri 排序，标签名经 TagDao.getAllMediaTagNames 关联查询与 LibraryBackup.sanitizeTags 规范化，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，逐条写回进度、最近播放时间与收藏标记，并将匹配条目的标签名批量查找或新建标签（IGNORE 处理唯一名冲突并回查 id）、IGNORE 写入媒体关联（仅新增不删除），空集合早返回，标签阶段失败按块计入 MergeStats.tagFailures 不中断进度写回。
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats、TagSummary、TagPolicy、TagNameError、FolderAliasPolicy
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、TagWriteResult（成功返回标签实体，其余区分空名/超长/非法字符/重名/未找到）、TagMergeResult（成功含来源媒体数与新增归入数，其余区分同标签/来源缺失/目标缺失/失败）与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、标签摘要观察、全部媒体标签对观察、标签读写与合并、媒体标签批量关联/取消关联、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名（FolderRenameResult：Success / Invalid / NotFound / Failure，仅改 name）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、导出媒体库备份条目、按 URI 匹配导入媒体库备份、findMissingMediaIds 失效媒体扫描）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
+import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.domain.LibraryBackupEntry
@@ -419,6 +419,27 @@ class MediaRepository(
 
     suspend fun deleteFolder(folderId: Long) {
         folderDao.deleteFolderWithItems(folderId)
+    }
+
+    /**
+     * 仅更新媒体库中的文件夹显示名称，不改 sourcePath、媒体条目、进度、收藏与标签。
+     * 非法 id 返回 NotFound；名称经 FolderAliasPolicy 校验，非法返回 Invalid；更新行数非正或异常返回 Failure。
+     */
+    suspend fun renameFolder(folderId: Long, newName: String): FolderRenameResult {
+        if (folderId <= 0L) return FolderRenameResult.NotFound
+        val validation = FolderAliasPolicy.validateAlias(newName)
+        if (validation != null) return FolderRenameResult.Invalid(validation)
+        val normalized = FolderAliasPolicy.normalizeAlias(newName)
+        return try {
+            val existing = folderDao.getById(folderId) ?: return FolderRenameResult.NotFound
+            if (existing.name == normalized) return FolderRenameResult.Success
+            if (folderDao.updateName(folderId, normalized) > 0) FolderRenameResult.Success
+            else FolderRenameResult.Failure
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            FolderRenameResult.Failure
+        }
     }
 
     /**

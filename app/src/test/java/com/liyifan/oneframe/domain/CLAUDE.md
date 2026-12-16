@@ -16,6 +16,7 @@ members:
   MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 去空白与空值回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（9 个用例）
   AppSettingsDefaultsTest.kt: 设置默认值一致性、默认对象备份往返与清键解析回退测试（3 个用例）
   PlaybackSharePolicyTest.kt: 播放时间点分享纯规则测试：正常文本、标题回退文件名与未命名、未知/零/负时长、小时级、相对路径空/有、空白换行折叠、超长按码点截断、emoji 代理对安全与分享主题（10 个用例）
+  FolderAliasPolicyTest.kt: 文件夹显示名纯规则测试：空白折叠、中文与 Emoji、40 码点边界、控制字符/斜杠拒绝、错误与成功文案、displayName 回退（10 个用例）
   LibraryStatsPolicyTest.kt: 媒体库统计纯规则测试：空库、音视频汇总、负大小夹取、零条目文件夹、未知 folderId、五层排序、topFolders 上下界、重复文件夹去重与总量一致（9 个用例）
   FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致及结果文案（10 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
@@ -45,7 +46,7 @@ members:
   ImportSelectionPreviewPolicyTest.kt: 导入已选总大小纯规则测试：空/单/多选择、父子归一防重复、负值夹取、根目录、无媒体与未知路径、大小格式化边界与进位（13 个用例）
   FolderTreeSearchPolicyTest.kt: 导入文件夹树搜索纯规则测试：空白恢复全量、子节点命中保留祖先链、父名不带动子节点、大小写、共享祖先去重、斜杠路径匹配、多命中保序、根节点命中、无匹配与空白不命中（14 个用例）
   PlayerGesturePolicyTest.kt: 播放手势开关纯规则测试（横向滑动/双击/长按开关与锁定状态判定，3 个用例）
-  PlaybackErrorPolicyTest.kt: 播放错误分类纯规则测试：文件/格式/IO/未知 code 映射、message 关键词兜底、空白与详情截断（8 个用例）
+  PlaybackErrorPolicyTest.kt: 播放错误分类纯规则测试：文件/格式/IO/未知 code 映射、message 关键词兜底、空白与详情截断（16 个用例）
   PlayerLockPolicyTest.kt: 播放页触控锁定纯规则测试：手势拦截、锁徽标显示、返回键解锁与默认放行、切集与进入 PiP 解锁（8 个用例）
   PipAspectPolicyTest.kt: 画中画宽高比规则测试：标准横屏约分、竖屏保留、超宽/超窄夹取至 0.418410–2.39、未知/非法尺寸回退 16:9 与全样本范围内正数分子分母（6 个用例）
   WidgetPolicyTest.kt: 桌面小组件展示规则测试：短标题与空白折叠、超长中文按 18 码点含省略号截断、空白/非法上限/emoji 代理对安全、进度百分比夹取与四舍五入、片尾 3 秒未看完边界、时钟 mm:ss 与 h:mm:ss 及负值、进度副文案与未知时长、空态文案、更新时间空值与刚刚/分钟/小时/天边界（12 个用例）
