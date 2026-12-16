@@ -59,7 +59,7 @@ fi
 
 git add app/build.gradle.kts
 git commit -m "chore(release): v$VERSION_NAME"
-git tag "v$VERSION_NAME"
+git tag -a "v$VERSION_NAME" -m "v$VERSION_NAME"
 git push origin main
 git push origin "v$VERSION_NAME"
 gh release create "v$VERSION_NAME" "$APK" --title "v$VERSION_NAME" --notes "$NOTES"
