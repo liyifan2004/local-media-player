@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 LibraryBackupTest（28 个用例：v2 全字段含标签 round-trip、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围、BackupDecodeError/fieldName/position 分类）
-[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=2 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags，兼容 v1 解码）、512KB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
+[OUTPUT]: 导出 LibraryBackupTest（29 个用例：v3 全字段含标签与隐藏标记 round-trip、v2 旧备份隐藏默认 false、空库、字符串转义与 Unicode、v1 旧备份兼容、v2 标签缺失/null/空数组、标签规范化去重过滤、标签类型错误、标签超 32 截断、未知字段忽略、版本校验与精确版本拒绝、坏 JSON、字段类型错误、缺失/空 URI、缺少条目列表、超大文件、负进度与缺失字段归一化、合并匹配统计、重复 URI 去重与标签合并、空 URI 跳过、同时间戳保留后者、sanitizeEntry、sanitizeTags、shouldExport 导出范围、BackupDecodeError/fieldName/position 分类）
+[POS]: domain 层媒体库备份编解码与合并规则的纯 JVM 单元测试。锁定 version=3 的 JSON 契约（uri/positionMs/lastPlayedAt/isFavorite/tags/isHidden，兼容 v1/v2 解码）、512KB 上限、标签规范化排序与每媒体 32 个上限、字段校验、进度夹取、导出范围判定与按 URI 合并统计规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,7 +49,7 @@ class LibraryBackupTest {
             ),
         )
         val encoded = LibraryBackup.encode(original)
-        assertTrue(encoded.contains("\"version\":2"))
+        assertTrue(encoded.contains("\"version\":3"))
         assertTrue(encoded.contains("\"items\":["))
         assertTrue(encoded.contains("\"tags\":[]"))
         assertEquals(original, decodeSuccess(encoded))
@@ -83,7 +84,7 @@ class LibraryBackupTest {
     @Test
     fun empty_library_round_trips() {
         val encoded = LibraryBackup.encode(emptyList())
-        assertEquals("""{"version":2,"items":[]}""", encoded)
+        assertEquals("""{"version":3,"items":[]}""", encoded)
         assertEquals(emptyList<LibraryBackupEntry>(), decodeSuccess(encoded))
     }
 
@@ -232,7 +233,7 @@ class LibraryBackupTest {
     @Test
     fun unsupported_or_missing_version_fails() {
         val failures = listOf(
-            """{"version":3,"items":[]}""",
+            """{"version":4,"items":[]}""",
             """{"version":0,"items":[]}""",
             """{"version":1.5,"items":[]}""",
             """{"version":2.5,"items":[]}""",
@@ -596,7 +597,7 @@ class LibraryBackupTest {
         assertEquals(BackupDecodeError.INVALID_JSON_ROOT, decodeFailure("[]").errorKind)
         assertEquals(
             BackupDecodeError.UNSUPPORTED_VERSION,
-            decodeFailure("""{"version":3,"items":[]}""").errorKind,
+            decodeFailure("""{"version":4,"items":[]}""").errorKind,
         )
         assertEquals(
             BackupDecodeError.MISSING_ITEMS,
@@ -618,4 +619,21 @@ class LibraryBackupTest {
         assertEquals(BackupDecodeError.ENTRY_EMPTY_URI, blankUri.errorKind)
         assertEquals(1, blankUri.position)
     }
+    @Test
+    fun v3_round_trip_preserves_hidden_flag_and_v2_defaults_false() {
+        val original = listOf(
+            LibraryBackupEntry(uri = "content://media/hidden", isHidden = true),
+            LibraryBackupEntry(uri = "content://media/visible", positionMs = 10L),
+        )
+        val encoded = LibraryBackup.encode(original)
+        assertTrue(encoded.contains("\"isHidden\":true"))
+        assertEquals(original, decodeSuccess(encoded))
+
+        val oldV2 = decodeSuccess("""{"version":2,"items":[{"uri":"u1"}]}""").single()
+        assertFalse(oldV2.isHidden)
+        val invalidHidden = decodeFailure("""{"version":3,"items":[{"uri":"u1","isHidden":1}]}""")
+        assertTrue(invalidHidden.message.contains("isHidden"))
+        assertTrue(LibraryBackup.shouldExport(LibraryBackupEntry(uri = "u1", isHidden = true)))
+    }
+
 }

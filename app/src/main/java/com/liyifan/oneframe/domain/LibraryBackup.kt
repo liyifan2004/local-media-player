@@ -1,7 +1,7 @@
 /*
 [INPUT]: Kotlin 标准库（不依赖 Android org.json）；复用同包 TagPolicy 的名称校验/规范化与 NaturalOrder 自然排序
-[OUTPUT]: 导出 LibraryBackupEntry（含 tags）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=2、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
-[POS]: domain 层的媒体库备份纯规则。v2 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite 与 tags（始终输出 tags 数组），不包含文件名与路径；decode 兼容 v1（tags 为空）与 v2（tags 缺失/null 视为空、元素必须是字符串、按 TagPolicy 规范化并忽略非法/空/超长、去重后自然排序并截断 32 个），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏或标签任一存在的导出范围。
+[OUTPUT]: 导出 LibraryBackupEntry（含 tags、isHidden）、MergeStats（含 tagsAdded/tagFailures，默认 0）与 object LibraryBackup（VERSION=3、MAX_BYTES=512KB、MAX_TAGS_PER_MEDIA=32、encode/decode、sanitizeEntry、sanitizeTags、shouldExport、mergeIntoExisting；DecodeResult.Failure 携带 BackupDecodeError 结构化错误类型与可选 fieldName/position）
+[POS]: domain 层的媒体库备份纯规则。v3 JSON 记录 uri、positionMs、lastPlayedAt、isFavorite、tags 与 isHidden（始终输出 tags 数组与 isHidden），不包含文件名与路径；decode 兼容 v1/v2（tags 为空或按规则解析，isHidden 缺失默认 false）与 v3（isHidden 必须为布尔），内置解析器忽略未知字段、校验版本与字段类型/整数范围、夹取负进度；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 合并标签并保留最近播放时间、跳过未知/空 URI；shouldExport 判定进度、收藏、标签或隐藏任一存在的导出范围。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ data class LibraryBackupEntry(
     val lastPlayedAt: Long? = null,
     val isFavorite: Boolean = false,
     val tags: List<String> = emptyList(),
+    val isHidden: Boolean = false,
 )
 
 data class MergeStats(
@@ -23,7 +24,7 @@ data class MergeStats(
 )
 
 object LibraryBackup {
-    const val VERSION: Int = 2
+    const val VERSION: Int = 3
     const val MAX_BYTES: Int = 512 * 1024
     const val MAX_TAGS_PER_MEDIA: Int = 32
 
@@ -60,6 +61,7 @@ object LibraryBackup {
                 append(quote(tag))
             }
             append(']')
+            append(",\"isHidden\":").append(entry.isHidden)
             append('}')
         }
         append("]}")
@@ -84,9 +86,9 @@ object LibraryBackup {
             )
         }
         val version = (root.entries["version"] as? LibraryJsonNumber)?.value
-        if (version == null || (version != 1.0 && version != 2.0)) {
+        if (version == null || (version != 1.0 && version != 2.0 && version != 3.0)) {
             return DecodeResult.Failure(
-                "不支持的备份版本，仅支持 v1 与 v$VERSION",
+                "不支持的备份版本，仅支持 v1–v$VERSION",
                 BackupDecodeError.UNSUPPORTED_VERSION,
             )
         }
@@ -141,7 +143,7 @@ object LibraryBackup {
     /** 导出范围：有播放进度、已收藏或至少有一个合法标签的条目。 */
     fun shouldExport(entry: LibraryBackupEntry): Boolean {
         val sanitized = sanitizeEntry(entry)
-        return sanitized.positionMs > 0L || sanitized.isFavorite || sanitized.tags.isNotEmpty()
+        return sanitized.positionMs > 0L || sanitized.isFavorite || sanitized.tags.isNotEmpty() || sanitized.isHidden
     }
 
     fun mergeIntoExisting(
@@ -220,6 +222,11 @@ object LibraryBackup {
                 else -> throw LibraryFieldTypeException("isFavorite")
             }
             val tags = if (version >= 2) decodeTags(obj.entries["tags"]) else emptyList()
+            val isHidden = when (val rawHidden = obj.entries["isHidden"]) {
+                null -> false
+                is LibraryJsonBoolean -> rawHidden.value
+                else -> throw LibraryFieldTypeException("isHidden")
+            }
             entries += sanitizeEntry(
                 LibraryBackupEntry(
                     uri = uri,
@@ -227,6 +234,7 @@ object LibraryBackup {
                     lastPlayedAt = lastPlayedAt,
                     isFavorite = isFavorite,
                     tags = tags,
+                    isHidden = isHidden,
                 ),
             )
         }
