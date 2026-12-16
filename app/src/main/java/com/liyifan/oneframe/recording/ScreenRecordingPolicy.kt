@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
-[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、MIME/目录/编码/通知常量、错误到结果映射）
-[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名、分段文件名、计算安全偶数分辨率与按旋转后方向尺寸与映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射）
+[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名与分段文件名、计算安全偶数分辨率与按旋转后方向尺寸、选择前台服务类型模式与判断是否录制麦克风、映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,12 @@ enum class ScreenRecordingOutcome {
     PERMISSION_DENIED,
 }
 
+enum class ScreenRecordingForegroundMode {
+    NONE,
+    MEDIA_PROJECTION,
+    MEDIA_PROJECTION_AND_MICROPHONE,
+}
+
 fun ScreenRecordingError.toOutcome(): ScreenRecordingOutcome = when (this) {
     ScreenRecordingError.PERMISSION_DENIED -> ScreenRecordingOutcome.PERMISSION_DENIED
     else -> ScreenRecordingOutcome.FAILED
@@ -51,7 +57,11 @@ object ScreenRecordingPolicy {
     const val VIDEO_BITRATE_BPS: Int = 6_000_000
     const val VIDEO_FRAME_RATE: Int = 30
     const val VIDEO_IFRAME_INTERVAL_SECONDS: Int = 1
+    const val AUDIO_SAMPLING_RATE_HZ: Int = 44_100
+    const val AUDIO_ENCODING_BITRATE_BPS: Int = 128_000
+    const val AUDIO_CHANNEL_COUNT: Int = 1
     const val MEDIASTORE_MIN_SDK: Int = 29
+    const val FOREGROUND_SERVICE_TYPE_MIN_SDK: Int = 29
     const val NOTIFICATION_CHANNEL_ID: String = "screen_recording"
     const val NOTIFICATION_ID: Int = 2002
 
@@ -136,6 +146,15 @@ object ScreenRecordingPolicy {
     }
 
     fun usesMediaStore(sdkInt: Int): Boolean = sdkInt >= MEDIASTORE_MIN_SDK
+
+    fun shouldRecordAudio(requested: Boolean, permissionGranted: Boolean): Boolean =
+        requested && permissionGranted
+
+    fun foregroundMode(recordAudio: Boolean, sdkInt: Int): ScreenRecordingForegroundMode = when {
+        sdkInt < FOREGROUND_SERVICE_TYPE_MIN_SDK -> ScreenRecordingForegroundMode.NONE
+        recordAudio -> ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE
+        else -> ScreenRecordingForegroundMode.MEDIA_PROJECTION
+    }
 
     private fun Int.toEvenAtLeastTwo(): Int = (this and 1.inv()).coerceAtLeast(MIN_EDGE_PX)
 

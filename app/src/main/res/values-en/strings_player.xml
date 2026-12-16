@@ -232,9 +232,11 @@
     <string name="player_record_screen_saved_segments_app_storage">Saved %1$d screen recording segments to app storage</string>
     <string name="player_record_screen_failed">Screen recording failed</string>
     <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
+    <string name="player_record_screen_audio_denied">Microphone permission not granted. Recording screen only.</string>
     <string name="player_recording_channel_name">Screen Recording</string>
     <string name="player_recording_notification_title">Recording screen</string>
     <string name="player_recording_notification_text">Tap the notification to return, or tap Stop Recording to finish</string>
+    <string name="player_recording_notification_text_with_audio">Recording screen and microphone. Tap the notification to return, or tap Stop Recording to finish</string>
     <string name="player_recording_notification_stop">Stop Recording</string>
     <string name="player_notification_rationale_title">Turn on playback notifications</string>
     <string name="player_notification_rationale_message">Allow notifications to control playback from the background and lock screen.</string>

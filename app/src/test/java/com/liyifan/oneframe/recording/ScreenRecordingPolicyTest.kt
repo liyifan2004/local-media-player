@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingDimensions、ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingPolicy、toOutcome）
-[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定与错误到结果映射的单元测试）
-[POS]: recording 包纯规则的单元测试。锁定屏幕录制输出文件名、分辨率约束与结果映射契约，不依赖 Android 运行时。
+[INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingDimensions、ScreenRecordingError、ScreenRecordingForegroundMode、ScreenRecordingOutcome、ScreenRecordingPolicy、toOutcome）
+[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定、音频编码参数与服务类型模式判定、错误到结果映射的单元测试）
+[POS]: recording 包纯规则的单元测试。锁定屏幕录制输出文件名、分辨率约束、音频录制参数与前台服务类型判定契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -270,6 +270,54 @@ class ScreenRecordingPolicyTest {
         assertFalse(ScreenRecordingPolicy.usesMediaStore(28))
         assertTrue(ScreenRecordingPolicy.usesMediaStore(29))
         assertTrue(ScreenRecordingPolicy.usesMediaStore(35))
+    }
+
+    @Test
+    fun audio_constants_describe_mic_aac_mono_output() {
+        assertEquals(44_100, ScreenRecordingPolicy.AUDIO_SAMPLING_RATE_HZ)
+        assertEquals(128_000, ScreenRecordingPolicy.AUDIO_ENCODING_BITRATE_BPS)
+        assertEquals(1, ScreenRecordingPolicy.AUDIO_CHANNEL_COUNT)
+        assertEquals(29, ScreenRecordingPolicy.FOREGROUND_SERVICE_TYPE_MIN_SDK)
+    }
+
+    @Test
+    fun record_audio_requires_both_request_and_permission() {
+        assertFalse(ScreenRecordingPolicy.shouldRecordAudio(requested = false, permissionGranted = false))
+        assertFalse(ScreenRecordingPolicy.shouldRecordAudio(requested = false, permissionGranted = true))
+        assertFalse(ScreenRecordingPolicy.shouldRecordAudio(requested = true, permissionGranted = false))
+        assertTrue(ScreenRecordingPolicy.shouldRecordAudio(requested = true, permissionGranted = true))
+    }
+
+    @Test
+    fun foreground_mode_uses_no_type_before_api_29() {
+        assertEquals(
+            ScreenRecordingForegroundMode.NONE,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = false, sdkInt = 26),
+        )
+        assertEquals(
+            ScreenRecordingForegroundMode.NONE,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = true, sdkInt = 28),
+        )
+    }
+
+    @Test
+    fun foreground_mode_combines_microphone_only_when_audio_enabled() {
+        assertEquals(
+            ScreenRecordingForegroundMode.MEDIA_PROJECTION,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = false, sdkInt = 29),
+        )
+        assertEquals(
+            ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = true, sdkInt = 29),
+        )
+        assertEquals(
+            ScreenRecordingForegroundMode.MEDIA_PROJECTION,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = false, sdkInt = 35),
+        )
+        assertEquals(
+            ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE,
+            ScreenRecordingPolicy.foregroundMode(recordAudio = true, sdkInt = 35),
+        )
     }
 
     @Test

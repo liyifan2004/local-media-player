@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries、FileProvider 资源 update_file_paths 与 TV 横幅 drawable/tv_banner
-[OUTPUT]: 声明应用权限、非必需 leanback 与 touchscreen 特性并注册 MainActivity（含 LAUNCHER 与 LEANBACK_LAUNCHER 双入口及 android:banner、VIEW 音视频文件关联、oneframe://player 与 oneframe://folder 应用内深链与 SEND/SEND_MULTIPLE 分享接收 intent-filter）、PlaybackService（mediaPlayback）、ScreenRecordingService（mediaProjection）与更新用 FileProvider，通过 localeConfig 声明支持语言（中文、英文）
-[POS]: 应用清单单一真相源。特性声明决定电视与触屏设备均可安装；权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务、屏幕录制服务与更新安装器，localeConfig 指向 res/xml/locales_config.xml 供系统语言选择读取。MainActivity 的 VIEW intent-filter 匹配 content/file 协议的常见音视频 MIME（DEFAULT + BROWSABLE），另有独立 VIEW intent-filter 仅匹配 oneframe 协议的 player/folder 主机（DEFAULT + BROWSABLE）；SEND 与 SEND_MULTIPLE intent-filter 仅匹配音视频 MIME（DEFAULT），承载系统「打开方式」与分享入口。屏幕录制仅捕获画面，不声明 RECORD_AUDIO。
+[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务与麦克风前台服务类型、运行时麦克风 RECORD_AUDIO、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries、FileProvider 资源 update_file_paths 与 TV 横幅 drawable/tv_banner
+[OUTPUT]: 声明应用权限、非必需 leanback 与 touchscreen 特性并注册 MainActivity（含 LAUNCHER 与 LEANBACK_LAUNCHER 双入口及 android:banner、VIEW 音视频文件关联、oneframe://player 与 oneframe://folder 应用内深链与 SEND/SEND_MULTIPLE 分享接收 intent-filter）、PlaybackService（mediaPlayback）、ScreenRecordingService（mediaProjection|microphone）与更新用 FileProvider，通过 localeConfig 声明支持语言（中文、英文）
+[POS]: 应用清单单一真相源。特性声明决定电视与触屏设备均可安装；权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务、屏幕录制服务与更新安装器，localeConfig 指向 res/xml/locales_config.xml 供系统语言选择读取。MainActivity 的 VIEW intent-filter 匹配 content/file 协议的常见音视频 MIME（DEFAULT + BROWSABLE），另有独立 VIEW intent-filter 仅匹配 oneframe 协议的 player/folder 主机（DEFAULT + BROWSABLE）；SEND 与 SEND_MULTIPLE intent-filter 仅匹配音视频 MIME（DEFAULT），承载系统「打开方式」与分享入口。ScreenRecordingService 声明 mediaProjection|microphone 前台服务类型与 FOREGROUND_SERVICE_MICROPHONE 权限以支持可选麦克风录音（RECORD_AUDIO 运行时权限由播放页录制入口按需请求）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -44,6 +44,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -132,7 +134,7 @@
         <service
             android:name=".recording.ScreenRecordingService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|microphone" />
 
         <receiver
             android:name=".widget.ContinueWatchingWidgetProvider"

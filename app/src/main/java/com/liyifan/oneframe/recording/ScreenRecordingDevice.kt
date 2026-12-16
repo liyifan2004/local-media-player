@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 RecordingDimensions、ScreenRecordingPolicy
 [OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、createRecorder、configureRecorder）
-[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder、提交或删除输出；不持有任何资源生命周期，描述符关闭与释放由服务负责。
+[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出；不持有任何资源生命周期，描述符关闭与释放由服务负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -126,14 +126,24 @@ internal class ScreenRecordingDevice(private val context: Context) {
         recorder: MediaRecorder,
         descriptor: ParcelFileDescriptor,
         dimensions: RecordingDimensions,
+        includeAudio: Boolean = false,
     ) {
         recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+        if (includeAudio) {
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+        }
         recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        recorder.setOutputFile(descriptor.fileDescriptor)
         recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         recorder.setVideoSize(dimensions.width, dimensions.height)
         recorder.setVideoFrameRate(ScreenRecordingPolicy.VIDEO_FRAME_RATE)
         recorder.setVideoEncodingBitRate(ScreenRecordingPolicy.VIDEO_BITRATE_BPS)
-        recorder.setOutputFile(descriptor.fileDescriptor)
+        if (includeAudio) {
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioSamplingRate(ScreenRecordingPolicy.AUDIO_SAMPLING_RATE_HZ)
+            recorder.setAudioEncodingBitRate(ScreenRecordingPolicy.AUDIO_ENCODING_BITRATE_BPS)
+            recorder.setAudioChannels(ScreenRecordingPolicy.AUDIO_CHANNEL_COUNT)
+        }
         recorder.prepare()
     }
 
