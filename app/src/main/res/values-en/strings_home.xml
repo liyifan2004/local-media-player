@@ -59,4 +59,14 @@
     <string name="home_rescan_no_media">No media files found in this folder</string>
     <string name="home_rescan_folder_missing">This folder is no longer in the library</string>
     <string name="home_rescan_failed">Scan failed. Try again.</string>
+    <string name="home_network_media">Play Network Media</string>
+    <string name="home_network_dialog_title">Play Network Media</string>
+    <string name="home_network_dialog_placeholder">https://example.com/video.mp4</string>
+    <string name="home_network_dialog_helper">HTTPS direct links only. Nothing is added to your library and playback progress is not saved.</string>
+    <string name="home_network_error_empty">Enter a network media link</string>
+    <string name="home_network_error_too_long">Link is too long. Maximum 2048 characters.</string>
+    <string name="home_network_error_invalid_format">Invalid link format</string>
+    <string name="home_network_error_insecure_scheme">Only HTTPS links are supported. Change http:// to https://.</string>
+    <string name="home_network_error_unsupported_scheme">Only HTTPS links are supported</string>
+    <string name="home_network_error_missing_host">Link is missing a host address</string>
 </resources>

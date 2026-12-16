@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeMessage.resolveText、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
-[OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗及导入/扫描/重命名结果 Snackbar，重新扫描结果 HomeMessage 经 LocalContext 按当前语言解析后展示；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译），把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
+[INPUT]: 依赖 Compose Material3、图标（含 Rounded.Link）、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeMessage.resolveText、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy）
+[OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页与 onOpenNetworkMedia 导航到播放页
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗、网络媒体输入弹窗及导入/扫描/重命名结果 Snackbar，重新扫描结果 HomeMessage 经 LocalContext 按当前语言解析后展示；网络媒体弹窗提交后调用 NetworkMediaPolicy 生成标题与类型、写入 ExternalMediaHandoff 并触发 onOpenNetworkMedia；HomeScreen 组装统一顶栏（含网络媒体入口）、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译），把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -43,10 +44,13 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
+import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
+import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -63,6 +67,7 @@ fun HomeRoute(
     onFavoritesClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
+    onOpenNetworkMedia: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val rescanState by viewModel.rescanState.collectAsStateWithLifecycle()
@@ -71,6 +76,7 @@ fun HomeRoute(
     var pendingDelete by remember { mutableStateOf<FolderSummary?>(null) }
     var pendingRename by remember { mutableStateOf<FolderSummary?>(null) }
     var showClearRecentDialog by remember { mutableStateOf(false) }
+    var showNetworkMediaDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(importResultMessage) {
@@ -101,7 +107,24 @@ fun HomeRoute(
         onRenameFolderRequest = { pendingRename = it },
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
+        onNetworkMediaClick = { showNetworkMediaDialog = true },
     )
+
+    if (showNetworkMediaDialog) {
+        NetworkMediaDialog(
+            onPlay = { rawUrl ->
+                ExternalMediaHandoff.set(
+                    ExternalMediaRequest(
+                        uri = rawUrl.trim(),
+                        title = NetworkMediaPolicy.titleFromUrl(rawUrl),
+                        mediaType = NetworkMediaPolicy.mediaTypeFromUrl(rawUrl),
+                    ),
+                )
+                onOpenNetworkMedia()
+            },
+            onDismiss = { showNetworkMediaDialog = false },
+        )
+    }
 
     if (showClearRecentDialog) {
         ClearRecentDialog(
@@ -152,6 +175,7 @@ private fun HomeScreen(
     onRenameFolderRequest: (FolderSummary) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
     onClearRecentRequest: () -> Unit,
+    onNetworkMediaClick: () -> Unit,
 ) {
     Scaffold(
         containerColor = appColors.background,
@@ -167,6 +191,16 @@ private fun HomeScreen(
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = stringResource(R.string.home_search_media),
+                            tint = appColors.textSecondary,
+                        )
+                    }
+                    IconButton(
+                        onClick = onNetworkMediaClick,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Link,
+                            contentDescription = stringResource(R.string.home_network_media),
                             tint = appColors.textSecondary,
                         )
                     }

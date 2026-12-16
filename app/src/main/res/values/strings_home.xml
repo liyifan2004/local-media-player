@@ -59,4 +59,14 @@
     <string name="home_rescan_no_media">文件夹下未找到媒体文件</string>
     <string name="home_rescan_folder_missing">该文件夹已不在媒体库中</string>
     <string name="home_rescan_failed">扫描失败，请重试</string>
+    <string name="home_network_media">播放网络媒体</string>
+    <string name="home_network_dialog_title">播放网络媒体</string>
+    <string name="home_network_dialog_placeholder">https://example.com/video.mp4</string>
+    <string name="home_network_dialog_helper">仅支持 HTTPS 媒体直链；不写入媒体库，也不记录播放进度。</string>
+    <string name="home_network_error_empty">请输入网络媒体链接</string>
+    <string name="home_network_error_too_long">链接过长，最多 2048 个字符</string>
+    <string name="home_network_error_invalid_format">链接格式不正确</string>
+    <string name="home_network_error_insecure_scheme">仅支持 HTTPS 链接，请将 http:// 改为 https://</string>
+    <string name="home_network_error_unsupported_scheme">仅支持 HTTPS 链接</string>
+    <string name="home_network_error_missing_host">链接缺少主机地址</string>
 </resources>

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、Compose foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found）
+[INPUT]: 依赖 androidx.annotation.StringRes、Compose foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found、player_error_external_missing）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
 [POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 分发加载态、媒体加载失败态 PlayerErrorContent 与主体 PlayerScreen；PlayerRoute 先把 state.loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -69,4 +69,5 @@ fun PlayerRoute(
 @StringRes
 internal fun playerLoadErrorMessageRes(error: PlayerLoadError): Int = when (error) {
     PlayerLoadError.MEDIA_NOT_FOUND -> R.string.player_error_media_not_found
+    PlayerLoadError.EXTERNAL_MEDIA_MISSING -> R.string.player_error_external_missing
 }

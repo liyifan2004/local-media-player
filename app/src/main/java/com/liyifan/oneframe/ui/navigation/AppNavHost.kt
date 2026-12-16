@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext 与 R.string 的 import_result_* 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
+[INPUT]: 依赖 android.content.Context、android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext 与 R.string 的 import_result_* 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
 [OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史与收藏入口、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,7 @@ import com.liyifan.oneframe.ui.home.HomeRoute
 import com.liyifan.oneframe.ui.home.HomeViewModel
 import com.liyifan.oneframe.ui.importflow.ImportRoute
 import com.liyifan.oneframe.ui.importflow.ImportViewModel
+import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 import com.liyifan.oneframe.ui.player.PlayerRoute
 import com.liyifan.oneframe.ui.player.PlayerViewModel
 import com.liyifan.oneframe.ui.search.SearchRoute
@@ -137,6 +138,9 @@ fun AppNavHost(
                 },
                 onPlayItem = { mediaId ->
                     navController.navigate(Routes.player(mediaId))
+                },
+                onOpenNetworkMedia = {
+                    navController.navigate(Routes.player(EXTERNAL_MEDIA_ID))
                 },
             )
         }

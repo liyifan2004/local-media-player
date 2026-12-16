@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder；依赖同包 PlaybackQueueHandoff
-[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度；retryCurrent 原位重新准备当前媒体且不写进度；toggleShuffle/setShuffle 切换随机播放）、PlayerUiState（含重复模式 repeatMode、shuffleEnabled、hasPrevious/hasNext、结构化加载错误 loadError 与兼容字段 errorMessage）与 PlayerLoadError（MEDIA_NOT_FOUND）
-[POS]: ui/player 的状态持有者。初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。条目不存在时写入 loadError=MEDIA_NOT_FOUND（不写中文文案，由 PlayerRoute 按资源展示）。私有持有 originalSiblings 原始顺序，经 PlaybackShufflePolicy 在开启随机播放时保留当前条目位置洗牌其余条目（不改 item/startPositionMs/playRequestId），关闭时按当前条目 id 恢复原始队列与下标；切换队列条目始终使用当前 siblings 播放顺序。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换、错误原位重试（沿用当前条目的会话内最近位置或 state.startPositionMs 并经 PlaybackResumePolicy 计算续播起点）与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID
+[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度；retryCurrent 原位重新准备当前媒体且不写进度；toggleShuffle/setShuffle 切换随机播放）、PlayerUiState（含重复模式 repeatMode、shuffleEnabled、hasPrevious/hasNext、结构化加载错误 loadError 与兼容字段 errorMessage）与 PlayerLoadError（MEDIA_NOT_FOUND、EXTERNAL_MEDIA_MISSING）
+[POS]: ui/player 的状态持有者。mediaId 等于 EXTERNAL_MEDIA_ID 时同步消费一次 ExternalMediaHandoff（清空残留 PlaybackQueueHandoff）构造单条目网络媒体状态，交接为空写入 loadError=EXTERNAL_MEDIA_MISSING，id 非正时不写进度与最近播放，重播仍按 startPositionMs=0 重新准备。普通初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。条目不存在时写入 loadError=MEDIA_NOT_FOUND（不写中文文案，由 PlayerRoute 按资源展示）。私有持有 originalSiblings 原始顺序，经 PlaybackShufflePolicy 在开启随机播放时保留当前条目位置洗牌其余条目（不改 item/startPositionMs/playRequestId），关闭时按当前条目 id 恢复原始队列与下标；切换队列条目始终使用当前 siblings 播放顺序。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换、错误原位重试（沿用当前条目的会话内最近位置或 state.startPositionMs 并经 PlaybackResumePolicy 计算续播起点）与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 /** 播放页媒体加载失败类别；UI 层经字符串资源映射为当前语言的提示文案。 */
 enum class PlayerLoadError {
     MEDIA_NOT_FOUND,
+    EXTERNAL_MEDIA_MISSING,
 }
 
 data class PlayerUiState(
@@ -81,29 +82,68 @@ class PlayerViewModel(
     private var originalSiblings: List<MediaItemEntity> = emptyList()
 
     init {
-        // 在协程启动前同步消费，确保队列只被本次播放页初始化取走一次。
-        val pendingQueue = PlaybackQueueHandoff.consume()
-        viewModelScope.launch {
-            val handoffQueue = pendingQueue?.let { loadHandoffQueue(it) }
-            if (handoffQueue != null) {
-                originalSiblings = handoffQueue.siblings
-                val current = handoffQueue.siblings[handoffQueue.index]
-                _uiState.value = PlayerUiState(
-                    isLoading = false,
-                    item = current,
-                    siblings = handoffQueue.siblings,
-                    currentIndex = handoffQueue.index,
-                    startPositionMs = PlaybackResumePolicy.startPositionMs(
-                        current.positionMs,
-                        current.durationMs,
-                        resumeRewindMs,
-                    ),
-                    playRequestId = 0,
-                )
-            } else {
-                loadSiblingQueue()
+        if (mediaId == EXTERNAL_MEDIA_ID) {
+            loadExternalMedia()
+        } else {
+            // 在协程启动前同步消费，确保队列只被本次播放页初始化取走一次。
+            val pendingQueue = PlaybackQueueHandoff.consume()
+            viewModelScope.launch {
+                val handoffQueue = pendingQueue?.let { loadHandoffQueue(it) }
+                if (handoffQueue != null) {
+                    originalSiblings = handoffQueue.siblings
+                    val current = handoffQueue.siblings[handoffQueue.index]
+                    _uiState.value = PlayerUiState(
+                        isLoading = false,
+                        item = current,
+                        siblings = handoffQueue.siblings,
+                        currentIndex = handoffQueue.index,
+                        startPositionMs = PlaybackResumePolicy.startPositionMs(
+                            current.positionMs,
+                            current.durationMs,
+                            resumeRewindMs,
+                        ),
+                        playRequestId = 0,
+                    )
+                } else {
+                    loadSiblingQueue()
+                }
             }
         }
+    }
+
+    /** 外部网络媒体：同步消费一次性交接构造单条目状态，不访问媒体库数据库。 */
+    private fun loadExternalMedia() {
+        PlaybackQueueHandoff.clear()
+        val request = ExternalMediaHandoff.consume()
+        if (request == null) {
+            _uiState.value = PlayerUiState(
+                isLoading = false,
+                loadError = PlayerLoadError.EXTERNAL_MEDIA_MISSING,
+            )
+            return
+        }
+        val item = MediaItemEntity(
+            id = EXTERNAL_MEDIA_ID,
+            folderId = -1L,
+            uri = request.uri,
+            title = request.title,
+            fileName = request.title,
+            mediaType = request.mediaType,
+            durationMs = 0L,
+            sizeBytes = 0L,
+            relativePath = "",
+            parentPath = "",
+            addedAt = 0L,
+        )
+        originalSiblings = listOf(item)
+        _uiState.value = PlayerUiState(
+            isLoading = false,
+            item = item,
+            siblings = listOf(item),
+            currentIndex = 0,
+            startPositionMs = 0L,
+            playRequestId = 0,
+        )
     }
 
     /** 按交接队列顺序加载条目；缺失条目跳过，当前媒体不在队列或未成功加载时返回 null 以回退兄弟队列。 */
@@ -173,6 +213,7 @@ class PlayerViewModel(
     /** 播放器上报当前位置；durationMs 未知（<= 0）时忽略本次上报。 */
     fun recordPosition(positionMs: Long, durationMs: Long) {
         val current = _uiState.value.item ?: return
+        if (current.id <= 0L) return
         if (durationMs <= 0L) return
         val persistable = PlaybackResumePolicy.persistablePositionMs(positionMs, durationMs)
         latestPositions[current.id] = persistable
@@ -262,7 +303,7 @@ class PlayerViewModel(
 
     fun replayCurrent(persistProgress: Boolean = true) {
         val current = _uiState.value.item ?: return
-        if (persistProgress) {
+        if (persistProgress && current.id > 0L) {
             latestPositions[current.id] = 0L
             repository.saveProgressInBackground(current.id, 0L)
         }

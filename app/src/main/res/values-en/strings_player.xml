@@ -55,6 +55,7 @@
     <string name="player_retry_playback">Retry Playback</string>
     <string name="player_media_load_failed">Unable to Load Media</string>
     <string name="player_error_media_not_found">Media not found. It may have been removed from the library.</string>
+    <string name="player_error_external_missing">This network media link is no longer available. Enter it again.</string>
     <string name="player_action_done">Done</string>
     <string name="player_speed_scope_global">Remember Speed Globally</string>
     <string name="player_speed_scope_current">Current Media Only</string>

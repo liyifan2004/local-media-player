@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、statusBarsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime.Composable、ui（Alignment、Modifier、graphics.Color）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.theme（Spacing、appColors）、R.string.player_incognito_badge；依赖同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、statusBarsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime.Composable、ui（Alignment、Modifier、graphics.Color）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.theme（Spacing、appColors）、R.string.player_incognito_badge；依赖同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、EXTERNAL_MEDIA_ID
 [OUTPUT]: 导出 PlayerTopBarOverlay 与 PlayerHudOverlay 可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们；顶栏按可见条件与 hasPlaybackError 淡入淡出并提供返回、定时、画面比例、打开目录、音轨字幕、画中画与播放队列入口，防误触锁定期间整体隐藏，无痕播放开启时在顶栏下方显示「无痕播放中」标识（取字符串资源）；HUD 在非 PiP 可见时居中偏上淡入并渲染 PlayerHudPill。
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们；顶栏按可见条件与 hasPlaybackError 淡入淡出并提供返回、定时、画面比例、音轨字幕、画中画与播放队列入口，防误触锁定期间整体隐藏，外部网络媒体（EXTERNAL_MEDIA_ID）隐藏打开目录入口，无痕播放开启时在顶栏下方显示「无痕播放中」标识（取字符串资源）；HUD 在非 PiP 可见时居中偏上淡入并渲染 PlayerHudPill。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,6 +54,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
         exit = fadeOut(tween(160)),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            val showDirectory = item.id != EXTERNAL_MEDIA_ID
             TopBarOverlay(
                 item = item,
                 hasActiveTimer = hasActiveTimer,
@@ -62,12 +63,17 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 onBack = actions.onBack,
                 onTimerClick = actions.openTimerSheet,
                 onCycleResize = actions.cycleResize,
-                onOpenDirectory = { actions.onOpenDirectory(item.folderId, item.parentPath) },
+                onOpenDirectory = {
+                    if (showDirectory) {
+                        actions.onOpenDirectory(item.folderId, item.parentPath)
+                    }
+                },
                 onTracksClick = actions.openTracksSheet,
                 showPipButton = isVideo,
                 onPipClick = actions.enterPip,
                 showQueue = true,
                 onQueueClick = actions.openQueueSheet,
+                showDirectory = showDirectory,
             )
             if (incognitoActive) {
                 Surface(

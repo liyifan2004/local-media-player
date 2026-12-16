@@ -55,6 +55,7 @@
     <string name="player_retry_playback">重试播放</string>
     <string name="player_media_load_failed">无法加载媒体</string>
     <string name="player_error_media_not_found">媒体不存在，可能已从媒体库移除</string>
+    <string name="player_error_external_missing">外部媒体地址已失效，请重新输入</string>
     <string name="player_action_done">完成</string>
     <string name="player_speed_scope_global">全局记住倍速</string>
     <string name="player_speed_scope_current">仅当前音视频</string>
