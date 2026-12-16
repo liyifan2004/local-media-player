@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 horizontalScroll、clickable、rememberScrollState、layout、shape；依赖 material3 图标 ChevronRight、Text、MaterialTheme；依赖 domain.Breadcrumb；依赖 ui.theme
-[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级高亮，父级可点击跳转并自动滚到末尾）
-[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，替代原先带边框与底色的整块路径卡片。
+[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级高亮，父级可点击跳转并自动滚到末尾，每级 48dp 触控高度）
+[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，统一 48dp 触控热区与 8dp 水平内边距。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,18 +52,14 @@ fun BreadcrumbBar(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(scrollState)
-            .heightIn(min = 40.dp),
+            .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { index, crumb ->
             val isCurrent = index == crumbs.lastIndex
-            Text(
-                text = crumb.label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isCurrent) appColors.textPrimary else appColors.textSecondary,
-                maxLines = 1,
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .then(
                         if (isCurrent) {
@@ -73,8 +70,17 @@ fun BreadcrumbBar(
                             }
                         },
                     )
-                    .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
-            )
+                    .padding(horizontal = Spacing.s8),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = crumb.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isCurrent) appColors.textPrimary else appColors.textSecondary,
+                    maxLines = 1,
+                )
+            }
             if (!isCurrent) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,

@@ -8,11 +8,11 @@ members:
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
-  PlayerControlMathTest.kt: 双击区域、手势进度、亮度与音量计算规则测试（4 个用例）
-  PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、长按 2x 与格式化测试（5 个用例）
-  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽与 PCM16 增益削波测试（4 个用例）
+  PlayerControlMathTest.kt: 双击区域、手势进度、进度边缘磁吸、亮度与音量计算规则测试（5 个用例）
+  PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
+  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16 增益削波测试（5 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式与播完停止测试（4 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
-  SettingsCodecTest.kt: 主题/倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（5 个用例）
+  SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

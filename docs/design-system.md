@@ -1,75 +1,123 @@
+---
+meta:
+  mode: 视觉与交互设计规范（唯一事实源）
+  stage: draft
+  version: 2.0
+palette:
+  themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry]
+  default: zinc_light
+  accent_rule: 只用于主操作、选中态、进度、激活图标与主题选中边框
+  forbidden_hues: [blue, sky, cyan, teal]
+typography:
+  family: system-sans
+  scale: { display: 32, headline: 22, title: 20, body: 15, caption: 12 }
+  numerals: tabular
+shape:
+  radius: [6, 10, 12, 16, 24]
+  spacing_grid: 4
+  touch_min: 48
+motion:
+  press_feedback: 0-160ms
+  enter: 180-220ms
+  exit: 140-200ms
+  sheet: follow Material3 ModalBottomSheet
+  reduced_motion: follow system animator scale
+omitted:
+  - 启动图标最终方案（01–07 待选）
+  - 自适应图标前景/背景/单色层生成
+  - 跟随系统明暗模式
+  - 预测性返回手势动画
+  - 平板/折叠屏分栏布局
+---
+
 # 设计系统规范（一格 OneFrame）
 
-> 适用于全部页面、弹层与播放器控件。新增界面必须先读取本规范并复用既有 Token 与 `ui/components` 组件。
+> 本文件是一格 App 设计的唯一事实源。任何视觉、布局、组件状态或交互调整，先修改本规范，再同步 Compose 代码；代码是规范的渲染产物。
 
-## 1. 设计方向与借鉴来源
+## 1. 整体设计与全局规则
 
-气质：**克制的深色媒体工具**。内容优先、单强调色、少装饰、清晰层级；现代但不追逐装饰潮流，长时间观看不疲劳。
+**画面锚点**：熄灯后的一间小型放映厅，幕布是暖纸或干净的白；播放键是唯一最亮的光。
 
-| 参考对象 | 借鉴的做法 | 在本项目的落地 |
-|---|---|---|
-| Material 3（Google） | 深色表面层级、标准顶栏与底部弹层、Selectable/Switch 语义 | `ui/theme/*` 令牌、`AppTopBar`、`ModalBottomSheet`、`ChoiceChip`、`SwitchRow` |
-| VLC for Android / Just Player / mpv | 播放控制只保留必要层级；进度条与时间信息清晰；控制层自动隐藏 | 单一白色主播放键 + 深色实色圆底次级键、底部进度/工具行、3.5s 自动隐藏 + 播放器遮罩 |
-| Plex / Jellyfin / Infuse | 内容卡片以真实缩略图与标题为主，元信息克制，角标只承载时长与进度 | 首页 Hero、最近播放、封面拼图文件夹卡、目录网格/列表媒体卡 |
-| Spotify / Apple Music | 音频页以封面与标题为视觉中心，控制靠近底部便于拇指操作，大数值使用清晰字阶 | 音频页居中封面 + 标题 + 靠近底栏的控制组；倍速/音量弹层的大数值与滑杆层级 |
-| YouTube 移动端 | 缩略图时长角标、续播进度条、进度拖动实时时间提示 | `DurationBadge`、`PlaybackProgressBar`、`PlayerSeekBar` 拖动时间气泡 |
+**视觉语言**：Material 3 负责结构、导航与原生控件语义；shadcn/ui 式的干净组件作为表面语言——圆角卡片（12dp）、1dp 发丝描边、克制的单一强调色、无装饰渐变与无意义阴影。
 
-不复制第三方代码，仅借鉴公开交互惯例与信息架构，并统一收口为本项目 Token 与组件。
+### 1.1 不可违背的全局规则
 
-## 2. 设计原则
+1. 界面不出现蓝色、天蓝、青色、青绿等冷蓝色相；强调色由各主题的暖调或中性色承担。
+2. 一屏只有一个主操作焦点；视频播放页的 72dp 白色主播放键权重最高。
+3. 一级文字与背景对比度 ≥ 7:1，二级/三级文字、强调色、警告与错误色 ≥ 4.5:1；由 `PaletteContrastTest` 自动断言。
+4. 全部间距使用 4dp 网格；触控目标最小 48dp（`ChoiceChip` 最小 44dp），相邻可点控件间距 ≥ 8dp。
+5. 所有时间、时长、进度、倍速、音量百分比与计数启用等宽数字 `TextStyle.tabular()`。
+6. 颜色只能通过 `appColors` 语义 Token 读取；媒体画面上的中性黑遮罩与白色文字是唯一例外。
+7. 底部弹层统一 `ModalBottomSheet`；确认与破坏性操作才使用 `AlertDialog`；瞬时反馈使用 HUD 或 Snackbar。
+8. 手势、动画与分布反馈遵循 `docs/interaction-design.md`；系统 Back、边到边安全区与系统字体缩放必须可用。
 
-1. **内容优先**：缩略图、封面、标题占主导；控件只在需要时出现（视频控制层 3.5 秒无操作自动隐藏并隐藏系统栏）。
-2. **克制装饰**：不使用装饰性彩色渐变、无意义的圆角卡片堆叠、毛玻璃描边或彩色图标；层级主要靠**表面色阶、字号字重、间距**建立。
-3. **单一强调色**：`accent` 只用于主操作、选中态、播放进度与激活图标；`warning` 只用于音量增益提示与提醒；`error` 只用于错误与危险操作。
-4. **触控与可达性**：图标按钮、按钮、进度条、底部工具按钮至少 48dp 触控高度；选项芯片至少 44dp；正文与辅助文字对比度达 WCAG AA；可选项暴露选中语义。
-5. **同一语言**：所有页面复用同一套顶栏、区块标题、按钮、空状态、面包屑与选项芯片；横竖屏只改变布局密度，不改变语义。
+### 1.2 冲突取舍顺序（从高到低）
 
-## 3. 色彩系统（Tailwind CSS v3 官方色板）
+1. **内容可读**：标题、时长、文件名不被遮挡或截断。
+2. **无障碍与对比度**：WCAG AA、48dp 触控、语义标签、系统减弱动态效果。
+3. **信息层级**：一屏一个主焦点。
+4. **品牌气质**：暖纸墨色或干净锌灰、单一强调色、编辑感。
+5. **组件复用与成本**：优先扩展既有 `ui/components`。
+6. **装饰与动效**：永远最后，删掉不影响理解。
 
-每个主题 = 一套 Tailwind 中性色阶（Slate / Zinc / Stone / Gray）负责背景、表面、文字与边框 + **单一强调色**（Sky / Blue / Amber / Teal）。
+### 1.3 设计禁忌
 
-| 主题 | 中性色阶 | 强调色 | 定位 |
-|---|---|---|---|
-| 极光夜色 Aurora（默认） | Slate | Sky | 冷灰底 + 天蓝强调 |
-| 曜石纯黑 Obsidian | Zinc | Blue | 近黑省电高对比 + 蓝色强调 |
-| 暖琥珀 Amber Dusk | Stone | Amber | 暖灰低蓝光 + 琥珀强调 |
-| 青瓷薄雾 Jade Mist | Gray | Teal | 中性灰 + 青绿强调 |
+- 禁止蓝色系强调色与 Tailwind 冷灰底（Slate / Zinc + Blue 组合）。
+- 禁止高饱和 400 号强调色大面积铺底或一屏出现六处以上。
+- 禁止装饰渐变、渐变文字、玻璃描边；仅媒体图上的黑色可读性遮罩例外。
+- 禁止卡片套卡片与无意义圆角框；禁止胶囊标签滥用。
+- 禁止裸色值；禁止混用图标风格（功能图标统一 Material Rounded，品牌标记只用选定方案一套）。
+- 禁止用 emoji 充当图标；禁止颜色成为唯一状态编码。
+- 禁止去掉可见按压反馈、焦点态或减少动画降级。
 
-### 3.1 语义 Token（`ui/theme/Color.kt`）
+## 2. 色彩系统（`ui/theme/Color.kt`）
 
-| Token | 用途 | Aurora | Obsidian | Amber Dusk | Jade Mist |
-|---|---|---|---|---|---|
-| `background` | 页面底色（中性 950） | `#020617` | `#09090B` | `#0C0A09` | `#030712` |
-| `surface` | 卡片、列表容器、底部弹层基底（900） | `#0F172A` | `#18181B` | `#1C1917` | `#111827` |
-| `surfaceElevated` | 次级控件底、输入区、弹层内未选项、图标容器、分隔线（800） | `#1E293B` | `#27272A` | `#292524` | `#1F2937` |
-| `surfaceHigh` | 轨道底、开关关闭轨道、强按压层（700） | `#334155` | `#3F3F46` | `#44403C` | `#374151` |
-| `outline` | 细描边：次按钮边框、主题卡边框、主题卡未选边框（700） | `#334155` | `#3F3F46` | `#44403C` | `#374151` |
-| `accent` | 主操作、选中、进度、激活图标（强调色 400） | `#38BDF8` | `#60A5FA` | `#FBBF24` | `#2DD4BF` |
-| `onAccent` | 强调色上的文字/图标（950） | `#082F49` | `#172554` | `#451A03` | `#042F2E` |
-| `accentContainer` | 选中行/选中卡/标签的强调容器底（强调色 950） | `#082F49` | `#172554` | `#451A03` | `#042F2E` |
-| `onAccentContainer` | 强调容器上的文字（强调色 100） | `#E0F2FE` | `#DBEAFE` | `#FEF3C7` | `#CCFBF1` |
-| `warning` | 音量 >100% 软件增益提示（Amber 400；暖琥珀主题用 Orange 400 区分） | `#FBBF24` | `#FBBF24` | `#FB923C` | `#FBBF24` |
-| `error` | 错误与危险操作（Red 400） | `#F87171` | `#F87171` | `#F87171` | `#F87171` |
-| `textPrimary` | 标题、正文强调（中性 50） | `#F8FAFC` | `#FAFAFA` | `#FAFAF9` | `#F9FAFB` |
-| `textSecondary` | 次要文案、未选选项、列表元信息（中性 300） | `#CBD5E1` | `#D4D4D8` | `#D6D3D1` | `#D1D5DB` |
-| `textTertiary` | 辅助说明、计数、路径、占位（中性 400） | `#94A3B8` | `#A1A1AA` | `#A8A29E` | `#9CA3AF` |
+八套主题 = 一套完整自建中性色阶（浅色或深色） + 一个强调色。全部主题不含蓝色系；浅色主题走 `lightColorScheme`，深色主题走 `darkColorScheme`。
 
-### 3.2 对比度约定
+| 主题 | 明暗 | 背景 | 表面 | 抬升表面 | 强调色 | 定位 |
+|---|---|---|---|---|---|---|
+| 锌白石墨（默认） | 浅色 | `#FAFAFA` | `#FFFFFF` | `#F4F4F5` | `#18181B` | shadcn/ui 中性 Zinc · 近黑主色 · 发丝描边 |
+| 锌夜石墨 | 深色 | `#09090B` | `#111113` | `#18181B` | `#FAFAFA` | 深 Zinc · 近白主色 · 低对比描边 |
+| 宣纸朱砂 | 浅色 | `#F2EDE2` | `#FAF6EE` | `#EBE4D6` | `#AD3622` | 暖纸底 + 墨色文字 + 朱砂 |
+| 墨夜鎏金 | 深色 | `#100F0D` | `#191714` | `#23201C` | `#D8A25B` | 暖墨底 + 黄铜 · 影院感 |
+| 松烟柿渋 | 深色 | `#101713` | `#17211C` | `#202D26` | `#DF7444` | 松墨绿底 + 柿渋橘 |
+| 月白竹青 | 浅色 | `#F1F2EC` | `#F9FAF5` | `#E8EBE2` | `#2F6B53` | 月白底 + 深竹青 |
+| 藕粉梅子 | 浅色 | `#F6F1F2` | `#FCF9FA` | `#EEE6E8` | `#8E3B5B` | 灰粉纸底 + 梅子紫红 |
+| 夜莓酒红 | 深色 | `#120E10` | `#1B1518` | `#261D21` | `#E08A9C` | 近黑紫底 + 莓果玫瑰 |
 
-- 三级文字全部使用中性 300/400，确保最小对比度：`textSecondary` 在 `surfaceElevated` 上 ≥ 9.8:1；`textTertiary` 在 `surfaceElevated` 上 ≥ 5.7:1、在 `background` 上 ≥ 7.8:1（满足 WCAG AA 正文 4.5:1）。
-- `accent` 在 `background` 上 ≥ 7.8:1；`onAccent` 在 `accent` 上 ≥ 5.7:1；`accent` 在 `accentContainer` 上 ≥ 5.7:1。
-- 不使用 `accent` 作为 `surfaceHigh` 之上的小号正文颜色。
+### 2.1 语义 Token
 
-### 3.3 使用约束
+| Token | 用途 |
+|---|---|
+| `isLight` | 当前主题是否为浅色；驱动 `lightColorScheme`、系统栏图标明暗与窗口底色 |
+| `background` | 页面底色 |
+| `surface` | 卡片、列表容器、底部弹层基底 |
+| `surfaceElevated` | 次级控件底、输入区、弹层内未选项、图标容器 |
+| `surfaceHigh` | 轨道底、开关关闭轨道、强按压层 |
+| `outline` | 次按钮、系统控件与复选框描边 |
+| `borderSubtle` | 卡片、顶栏底部分隔线、缩略图与列表分隔线的 1dp 发丝描边 |
+| `accent` | 主操作、选中态、进度、激活图标、主题选中边框 |
+| `onAccent` | 强调色上的文字/图标 |
+| `accentContainer` | 选中行/选中卡/标签的强调容器底 |
+| `onAccentContainer` | 强调容器上的文字 |
+| `warning` | 音量 >100% 软件增益提示 |
+| `error` | 错误与危险操作 |
+| `textPrimary` | 标题、正文强调 |
+| `textSecondary` | 次要文案、未选选项、元信息 |
+| `textTertiary` | 辅助说明、计数、路径、占位 |
 
-- 通过 `appColors` 取色；禁止在界面写裸色值。仅媒体叠加层允许使用中性黑/白透明色（`Color.Black/White` 加 alpha）实现可读性遮罩。
-- **描边克制**：常规内容卡片不使用边框，仅靠 `surface` 与 `background` 色差分层；`outline` 用于次按钮、未选主题卡和系统控件；播放器控件不使用玻璃描边。
-- **渐变克制**：仅媒体图片/视频上的中性黑色遮罩允许线性渐变，用于保证白字与控件可读；其余界面不使用渐变。
-- `AppColors.toColorScheme()` 把 Token 映射到 Material3 `ColorScheme`（含 `surfaceTint = surface`、`inverseSurface = surfaceElevated`），系统组件与自定义 Token 一致。
+### 2.2 对比度与用色规则
 
-## 4. 字体与排版（`ui/theme/Type.kt`）
+- `textPrimary` / 背景 ≥ 7:1；`textSecondary`、`textTertiary`、`accent` 在 `background` / `surface` / `surfaceElevated` 上 ≥ 4.5:1；`onAccent` / `accent` ≥ 4.5:1；`accent` / `accentContainer` ≥ 4.5:1；`warning`、`error` 在背景与表面 ≥ 4.5:1。
+- 强调色只出现在：主按钮与主操作、选中芯片与主题卡选中边框、进度条与滑块、激活图标、首页 Hero 的状态圆点。
+- 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
+- 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层，不随主题变色；进度条与激活态仍使用当前主题 `accent`。
+- 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
+- 启动器窗口底色 `#FAFAFA` 与默认主题锌白石墨一致；`themes.xml` 的 `windowLightStatusBar` 与 `windowLightNavigationBar` 为 true。
 
-系统无衬线字体（中文由系统回退），标题统一使用 SemiBold（不再全站 Bold）。
+## 3. 字体与排版（`ui/theme/Type.kt`）
+
+系统无衬线字体（中文由系统回退），标题统一 SemiBold。
 
 | 样式 | 字号 / 行高 / 字重 | 典型用途 |
 |---|---|---|
@@ -84,14 +132,15 @@
 | labelMedium | 12 / 16sp Medium | 标签、工具按钮文字、胶囊文本 |
 | labelSmall | 11 / 14sp Medium | 时长角标、弹层范围标签、小计数 |
 
-- **等宽数字**：所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`（`fontFeatureSettings = "tnum"`），防止刷新抖动。
-- 标题层级不超过三档：页面标题 `titleLarge` → 区块标题 `titleMedium` → 卡片标题 `titleSmall`；正文与辅助信息用字号和 `textSecondary / textTertiary` 区分。
+- 标题层级不超过三档：页面标题 `titleLarge` → 区块标题 `titleMedium` → 卡片标题 `titleSmall`。
+- 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`。
+- 字号使用 `sp`，跟随系统字体缩放；按钮与关键标签保持 `maxLines = 1` 与省略号保护。
 
-## 5. 间距、圆角与触控尺寸
+## 4. 间距、圆角与触控尺寸
 
-### 5.1 间距（`ui/theme/Spacing.kt`）
+### 4.1 间距（`ui/theme/Spacing.kt`）
 
-间距与内边距引用 `Spacing` 基础阶梯（4dp 网格：`s4 / s8 / s12 / s16 / s20 / s24 / ...`）或语义 `AppSpacing`：
+`Spacing` 提供 4dp 网格阶梯（`s4 / s8 / s12 / s16 / s20 / s24 / ...`）；`AppSpacing` 提供语义间距：
 
 | 语义 Token | 值 | 用途 |
 |---|---|---|
@@ -108,79 +157,74 @@
 | `screenBottom` | 32dp | 列表底部安全留白 |
 | `sheetHorizontal` / `sheetBottom` | 20dp / 24dp | 底部弹层左右与底部内边距 |
 
-页面结构：页面左右 16 → 大区块 24 → 卡片内 16 → 行内 4–8。控件固定尺寸（顶栏高度由 `TopAppBar` 决定、按钮 48dp、图标 16–24dp、缩略图比例）以具名 dp 表达。
-
-### 5.2 圆角形状（`AppShapes = MaterialTheme.shapes`）
+### 4.2 圆角形状（`AppShapes = MaterialTheme.shapes`）
 
 | Token | 值 | 用途 |
 |---|---|---|
-| extraSmall | 8dp | 时长角标、小图标容器、面包屑点击态、工具按钮按压态 |
-| small | 12dp | 按钮、缩略图、列表行、分隔选项片、次级容器 |
-| medium | 16dp | 内容卡片、文件夹卡、空态图标容器、音频封面 |
-| large | 20dp | 首页 Hero 卡片 |
-| extraLarge | 28dp | 对话框、底部弹层 |
-| CircleShape | 全圆角 | 选项胶囊、圆形图标按钮、主播放键 |
+| extraSmall | 6dp | 时长角标、小图标容器、面包屑点击态、工具按钮按压态 |
+| small | 10dp | 按钮、选择芯片、缩略图、列表行、次级容器 |
+| medium | 12dp | 内容卡片、文件夹卡、空态图标容器、主题卡 |
+| large | 16dp | 首页 Hero 卡片 |
+| extraLarge | 24dp | 对话框、底部弹层 |
+| CircleShape | 全圆角 | 圆形图标按钮、主播放键、开关 |
 
-### 5.3 触控目标
+### 4.3 触控目标
 
 - 顶栏图标按钮、主/次按钮、底部工具按钮、进度条热区、更多菜单按钮：48dp。
-- 选项芯片（`ChoiceChip`）：最小高度 44dp；定时选项行最小高度 52dp。
+- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小高度 44dp；定时选项行：最小高度 52dp。
+- 相邻热区保持 ≥ 8dp 间距；媒体卡片整卡可点。
 - 主播放/暂停按钮 72dp；快进/快退步长按钮 52dp；上一个/下一个 48dp。
 
-## 6. 通用组件（`ui/components`）
+## 5. 通用组件（`ui/components`）
 
-| 文件 | 组件 | 使用页面 |
+| 文件 | 组件 | 规范要点 |
 |---|---|---|
-| `AppTopBar.kt` | `AppTopBar`：统一顶栏，可返回、可选副标题、右侧 `IconButton` 操作区（无圆形外框） | 首页、设置、导入、目录 |
-| `AppButtons.kt` | `AppPrimaryButton`（实色强调、加载态、前置图标）、`AppSecondaryButton`（`surfaceElevated` + `outline` 1dp） | 首页空态/Hero、导入、目录空态、播完/错误弹层 |
-| `SectionHeader.kt` | `SectionHeader`：`titleMedium` 标题 + 可选 `bodySmall` 计数（无装饰色条） | 首页、目录、导入、设置 |
-| `BreadcrumbBar.kt` | `BreadcrumbBar`：横向滚动路径，当前层级 `textPrimary` SemiBold，父级可点并自动滚到末尾，无外框 | 目录页（子目录）、导入页（子目录） |
-| `EmptyState.kt` | `EmptyState`：图标容器 + 标题 + 说明 + 可选操作 | 首页空库、目录空/不存在、导入权限/扫描/错误、播放器加载失败 |
-| `ChoiceChip.kt` | `ChoiceChip`：单选芯片/分段选项，选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`，`Role.RadioButton` 语义 | 设置页选项、倍速预设、音量预设 |
-| `MediaThumbnail.kt` | `MediaThumbnail`：内存首帧 + 异步加载淡入，`surfaceElevated` 占位与类型图标，默认 12dp 圆角 | 首页、目录、音频封面 |
-| `MediaBadges.kt` | `DurationBadge`（黑底 64% 白字等宽时长）、`PlaybackProgressBar`（4dp 进度条，可指定轨道色） | 最近播放、目录网格/列表、Hero |
-| `PlayerSeekBar.kt` | `PlayerSeekBar`：48dp 热区；20% 白底轨、36% 白缓冲、`accent` 已播；滑块常态半径 6dp、拖动 8dp + 光晕；拖动时轨道加粗至 6dp 并在上方显示 76dp 时间气泡；带「播放进度」内容描述与 `progressBarRangeInfo` 语义 | 播放器底部控制栏 |
-| `PlayerGestures.kt` | `PlayerGestureLayer`：单击/双击/长按/横纵拖动识别（300ms 单击延迟、touchSlop 方向锁定） | 播放器视频与音频页 |
+| `AppTopBar.kt` | `AppTopBar` | 统一顶栏：返回、标题/副标题、右侧 48dp 操作区；底部 1dp `borderSubtle` 发丝分隔线 |
+| `AppButtons.kt` | `AppPrimaryButton` / `AppSecondaryButton` | 实色 `accent` 主按钮（加载态、前置图标）；`surfaceElevated` + 1dp `outline` 次按钮；统一 48dp 高与 10dp 圆角 |
+| `SectionHeader.kt` | `SectionHeader` | `titleMedium` 标题 + 可选 `bodySmall` 计数，无装饰色条 |
+| `BreadcrumbBar.kt` | `BreadcrumbBar` | 横向滚动路径；当前层级 `textPrimary` SemiBold；父级可点并自动滚到末尾；每级 48dp 热区 |
+| `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
+| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 44dp |
+| `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
+| `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
+| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；76dp 时间气泡；「播放进度」内容描述与 `progressBarRangeInfo` 语义 |
+| `PlayerGestures.kt` | `PlayerGestureLayer` | 单击（300ms 延迟区分双击）、双击、长按、横纵拖动；`touchSlop` 轴锁定；左右半屏亮度/音量 |
+| `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
 
-## 7. 页面布局规范
+## 6. 页面布局与交互规范
 
-### 7.1 首页
-- `AppTopBar(title = "媒体库")`：右侧设置图标（`textSecondary`）与导入 `+` 图标（`accent`）。
-- **继续观看 Hero**：`shapes.large`，竖屏高 216dp / 横屏 176dp；缩略图满铺 + 中性黑四段遮罩（顶部 52% → 12% → 36% → 90%）；顶部为 `accent` 圆点 + 「继续观看/接下来观看」与「已看 N%」；底部为标题、已看/还剩时间、进度条、`AppPrimaryButton`（继续播放/播放下一个）与深色半透明「下一个」按钮。
-- **最近播放轨道**：横向 `LazyRow`，卡片宽 168dp、16:9 缩略图，右下 `DurationBadge`，底部续播进度条（黑色 40% 轨道），标题 `titleSmall`，元信息「已看到 mm:ss / 已看完」；轨道突破页面 16dp 栅格贴屏幕边缘裁切，首尾通过列表 `contentPadding` 保持 16dp 对齐。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium`，上部封面等比 1.5（单文件夹为 2.2）拼图（最多 4 格，不足补底色），右上 48dp 热区的更多按钮（32dp 半透明圆底 + 竖排三点）打开 `DropdownMenu`「从媒体库移除」；下部依次为文件夹名、位置说明（嵌套目录显示相对路径，顶层目录显示「内部存储」，根目录显示「内部存储根目录」）、分类计数；无覆盖文字与渐变遮罩。
-- **空状态**：`EmptyState` +「导入文件夹」主按钮，垂直居中于顶栏下方内容区。
+### 6.1 首页
+- `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
+- **继续观看 Hero**：`shapes.large`，竖屏 216dp / 横屏 176dp；缩略图满铺 + 中性黑四段遮罩；顶部 `accent` 圆点 + 「继续观看/接下来观看」+「已看 N%」；底部标题、进度、`AppPrimaryButton` 与深色半透明「下一个」。
+- **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动。
+- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格），右上 48dp 更多按钮打开 `DropdownMenu`「从媒体库移除」；下部文件夹名、位置说明、分类计数。
+- **空状态**：`EmptyState` +「导入文件夹」主按钮，居中于内容区。
 
-### 7.2 目录页
-- 顶栏标题为导入文件夹名，副标题「共 N 个媒体文件」，右侧网格/列表切换图标。
-- 面包屑仅在进入子目录后显示于顶栏下方，根目录不重复显示。
-- 网格：子文件夹卡（`surface`、40dp 图标容器、名称、媒体/子文件夹计数）；媒体卡无外框，16:10 缩略图 + 时长角标 + 进度条，标题与「已看到 / 视频·音频 · 时长」元信息。
-- 列表：子文件夹行与媒体行直接排在页面上（无逐行卡片边框），媒体行 112×63 缩略图 + 文本列；卡片/行点击为 12dp 圆角 ripple。
-- 空目录与不存在目录使用 `EmptyState`，按路径层级提供「返回上一级」或「返回媒体库」。
+### 6.2 目录页
+- 顶栏为文件夹名、媒体总数与网格/列表切换；子目录显示 48dp 热区的 `BreadcrumbBar`。
+- 网格：子文件夹卡（`surface` + `borderSubtle`）、媒体卡（16:10 缩略图 + 时长角标 + 进度条 + 标题/元信息）。
+- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图。
+- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；进程重建由 `rememberSaveable` 保留。
 
-### 7.3 导入页
-- 权限页：`EmptyState`（锁图标）+「允许访问媒体」主按钮；永久拒绝时追加错误说明与「打开系统设置」次按钮。
-- 根目录不显示面包屑；进入子目录后显示 `BreadcrumbBar`，点击任意父级跳转。
-- 当前文件夹整夹选择卡：`surface`，选中后变 `accentContainer` 且文字切换 `onAccentContainer`；整行与 Checkbox 均可切换（被上级覆盖时禁用并说明）。
-- 子文件夹放入一个 `surface` 分组容器，行间 1dp `surfaceElevated` 分隔线（起点 `s56` 与图标容器对齐）；每行 = Checkbox（切换选中）+ 可点击内容区（进入文件夹，含 40dp 图标容器、名称、计数、右箭头）。选中行背景 `accentContainer`，文字、箭头与图标容器（`accent` 16% 叠色）切换为强调色系。
-- 直属媒体放入另一个 `surface` 分组容器，行高约 48dp：32dp 类型图标容器 + 标题 + 等宽时长。
-- 底部操作栏**仅在有选中文件夹时出现**：`surface` 底栏 + 导航栏安全区，汇总「已选 N 个文件夹 / 共 M 个媒体文件 · 保留原有层级」+ 全宽 `AppPrimaryButton`（导入中显示加载态）；导入错误显示在按钮上方。
+### 6.3 导入页
+- 权限页 `EmptyState`（锁图标）+ 主按钮；永久拒绝时追加说明与「打开系统设置」次按钮。
+- 根目录不显示面包屑；进入子目录显示 `BreadcrumbBar`。
+- 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹分组容器（`surface` + `borderSubtle`）内 Checkbox + 内容区进入；直属媒体独立分组。
+- 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交。
 
-### 7.4 设置页
+### 6.4 设置页
 - 顶栏仅标题「设置」。
-- 分组：外观 → 播放与手势 → 屏幕与后台，使用 `SectionHeader`，分组间距 24dp。
-- 主题选择 2×2 卡片：卡片内 68dp 主题迷你预览（缩略图块、标题/副标题条、主/次按钮与续播进度条），右上角选中勾；`Role.RadioButton` 语义，选中主强调色描边 2dp。
-- 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段，不再使用对勾图标造成文字偏移。
-- 长按倍速为 `surfaceElevated` 信息行（快进图标 + 标题 + 说明）。
-- 开关卡片：整行 `toggleable(role = Role.Switch)`，Switch 自身不单独接收点击；行间细分隔线。
-- 软件更新分组：`UpdateSettingsCard` 显示当前版本、检查/下载/等待 Wi‑Fi/就绪/错误状态；非就绪时提供「检查更新」次按钮，就绪时提供「立即更新到 vX」主按钮。
-- 更新就绪弹窗：`UpdatePromptHost` 使用 `AlertDialog`（`surfaceElevated`、28dp 圆角），标题「新版本 vX 已就绪」，主操作「立即更新」、次操作「稍后」；首次缺少安装权限时文案说明将先前往系统设置授权。
-- 不出现面向开发者的文案或文档路径。
+- 分组：外观 → 播放与手势 → 屏幕与后台 → 软件更新，使用 `SectionHeader`，分组间距 24dp。
+- **主题选择**：2 列 × 4 行共 8 张主题卡；卡片内 68dp 真实配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。
+- 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
+- 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
+- 开关卡片整行 `toggleable(role = Role.Switch)`；分隔线用 `borderSubtle`。
+- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）。
 
-### 7.5 播放器（视频）
+### 6.5 播放器（视频）
 ```
 顶栏（顶部黑色遮罩 + 状态栏安全区）
-[返回] 标题 / 所在目录（不含重复文件名）        [定时] [画面比例] [所在目录]
+[返回] 标题 / 所在目录        [定时] [画面比例] [所在目录]
 中心控制组（可见控制层时叠加 30% 黑色遮罩）
 [上一个 48] [◀◀ 10秒 52] [播放/暂停 72 白圆] [▶▶ 10秒 52] [下一个 48]
 底栏（底部黑色遮罩 + 导航栏安全区）
@@ -188,97 +232,57 @@
 ━━━━━━●━━━━━━ 48dp 热区 · 已播强调 / 缓冲 / 底轨 · 拖动时间气泡
 00:14 / 02:00                             🔊 148%   ⚡ 1.5x
 ```
-- 顶栏操作均为 48dp 无底色 `IconButton`（白色图标，激活定时为 `accent`）；文字与图标靠中性黑遮罩保证可读。
-- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边（不在高饱和画面上透出彩色玻璃感）；主播放/暂停为白色实心 72dp 圆，深色图标，全屏唯一最高视觉权重；快退/快进按钮内直接标注当前步长「N 秒」。
-- 底部时间左对齐（当前时间 `labelLarge`，总时长 `labelMedium` + 64% 白）；右侧音量与倍速为 48dp 热区图标文字按钮，非默认值时分别以 `warning` / `accent` 着色提示激活。
-- 定时生效时在进度条上方显示可点击状态行「定时停止 · 剩余时间」，不挤占底部工具行。
-- 控制层显示且视频播放中 3.5 秒无操作后隐藏控制层与系统栏；拖动进度条、纵向手势、长按倍速、弹层打开或暂停时不隐藏。
+- 播放/暂停采用乐观更新：点按后立即刷新图标，不等 200ms 进度轮询；并给轻触觉反馈。
+- 次级控制按钮为 `surfaceElevated` 实色圆底、无描边；主播放为 72dp 白色实心圆。
+- 进度条靠近 0%/100% 各 1.2% 范围时磁吸到端点，起步与吸附端点触发轻触觉反馈。
+- 控制层显示且视频播放中 3.5 秒无操作后隐藏控制层与系统栏；拖动、手势、弹层、长按、暂停时不隐藏。
+- 视频页系统栏图标强制为白色（覆盖层为黑色）；离开播放器恢复当前主题明暗。
 
-### 7.6 播放器（音频）
-- 背景为 `appColors.background`；顶栏不重复显示标题，仅保留返回、定时、所在目录图标。
-- 竖屏：封面 196dp（`shapes.medium`）+ 标题 `headlineSmall` + 所在目录 + 控制组 + 进度条与时间/工具行作为一组，在顶栏下方的可用区域内整体垂直居中；整页控制始终可见（单击背景不隐藏控制层）。
-- 横屏：左侧约 44% 宽度展示封面与标题，右侧居中控制组；封面尺寸按可用高度收缩（不小于 72dp），底部进度与工具行横跨全宽。
-- 音频背景上次级圆钮使用 `surfaceElevated` 实色底，保证结构可见。
+### 6.6 播放器（音频）
+- 背景为 `appColors.background`，浅色主题使用纸白/白底与墨色文字，深色主题使用深色底。
+- 竖屏：封面 196dp + 标题 `headlineSmall` + 目录 + 控制组 + 进度时间整体居中；横屏左侧封面信息、右侧控制组，封面按可用高度收缩。
+- 音频页控制始终可见；系统栏图标跟随当前主题明暗。
 
-### 7.7 底部弹层
-统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`，拖拽条 `outline`，内容区左右 20dp、底部 24dp + 导航栏安全区。
+### 6.7 底部弹层
+- 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `outline`，内容区左右 20dp、底部 24dp + 导航栏安全区。
+- 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
+- 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
 
-- **播放速度**：标题 + 作用域胶囊（`accentContainer`）；说明「0.25x–4x，步进 0.05x；长按画面临时 2x 加速」；48dp ± 微调按钮围绕 `displaySmall` 等宽速度值；滑杆 + 两端 `0.25x / 4x` 标签；10 档 `ChoiceChip` 预设；底部「恢复 1x」（等于 1x 时禁用）与「完成」。
-- **播放音量**：标题 + >100% 时显示「软件增益」胶囊；说明「0–200%，超过 100% 时启用软件增益突破系统最大音量」；大号百分比（>100% 用 `warning`）与右侧「增益 ×1.48 / 标准范围」；滑杆与 0%/200% 标签（>100% 激活色为 `warning`）；0/50/100/150/200% 预设芯片；底部说明「系统音量由音量键单独控制，应用内音量叠加其上」与「完成」。
-- **定时停止**：标题 +「到点自动暂停，息屏后依然生效」；选项行（15/30/45/60 分钟、播完当前媒体后停止）为左对齐标题的 `selectable` 行，选中态以 `accent` 文字 + 右侧 `accent` 对勾表达，不使用整行色块；已有定时时追加错误色文字行「关闭定时」。
-- 弹层底部「恢复 1x / 完成」为 48dp 高度的文字动作，不用默认带内边距的 TextButton。
-- 滑杆拖动、预设点击、微调按钮立即生效；弹层关闭（完成/下滑/返回）时提交当前倍速与音量设置。
+## 7. 交互与动效规范
 
-### 7.8 终态与错误视图
-- 播完弹层：全屏 70% 黑遮罩 + 360dp 限宽卡片（`surfaceElevated`，28dp 圆角），标题「播放完毕」、媒体标题、纵向全宽按钮——有下一集时主按钮「播放下一个」+ 次按钮「重新播放」，否则主按钮「返回媒体库」+ 次按钮「重新播放」。
-- 播放错误弹层：84% 黑遮罩 + 卡片（标题「播放遇到问题」、原因说明、主按钮「返回媒体库」）。
-- 媒体加载失败页：`EmptyState`（错误图标 + 错误容器色）+ 返回主按钮。
-
-## 8. 手势与反馈
-
-定义集中于 `ui/components/PlayerGestures.kt` 与 `domain/PlayerControlMath.kt`。
-
-| 手势 | 区域/条件 | 行为 | 反馈 |
-|---|---|---|---|
-| 单击 | 视频画面任意处 | 显示/隐藏控制层（300ms 延迟区分双击） | 控制层与 30% 遮罩淡入淡出；隐藏时系统栏隐藏 |
-| 单击 | 音频页画面 | 不改变控制层可见性 | 控件始终可见 |
-| 双击 | 左侧 < 38% / 右侧 > 62% / 中间 | 快退 N 秒 / 快进 N 秒 / 播放暂停 | 触觉反馈 + HUD 文案 |
-| 长按 | 画面任意处按住 ≥ 系统长按时长 | 临时 2x 倍速，松手恢复 | 触觉反馈 + 顶部提示条「2x 倍速播放中 · 松手恢复」+ 松手 HUD |
-| 横向拖动 | 画面，水平位移优先 | 全屏宽度映射时长，松手 seek | HUD「mm:ss / 总时长」，进度滑块同步 |
-| 纵向拖动（左半屏） | 起点在左侧 50% | 调节窗口亮度 1%–100%，离开恢复 | HUD：亮度图标 + 进度条 + 百分比 |
-| 纵向拖动（右半屏） | 起点在右侧 50% | 调节应用内音量 0–200% | HUD：音量图标 + 进度条 + 百分比 |
-| 拖动进度条 | 底部 48dp 进度条 | 按下即预览，拖动更新目标，松手 seek | 轨道加粗 + 滑块放大光晕 + 上方时间气泡 + 底部时间实时更新 |
-| 双击画面比例按钮 | 顶栏画面比例图标 | 适应 / 铺满裁剪 / 拉伸填充循环 | HUD「画面 · 模式名」 |
-
-- 拖动进度条或纵向调节期间暂停自动隐藏计时。
-- 按钮与行均有 Material ripple；弹层打开时视频控制层暂停自动隐藏。
-- 操作反馈文本具体可读（「快进 10 秒」「音量 149%」「倍速 1.5x」），不依赖纯图标闪烁。
-
-## 9. 动效
-
-| 场景 | 动效 | 时长 |
-|---|---|---|
-| 页面切换 | 淡入 + 轻微上滑 1/18；返回淡出 + 下滑 | 180–300ms |
-| 控制层 / 顶栏 / 底栏 | 淡入淡出；中心控制组 0.92→1 缩放 | 140–180ms |
-| 视频控制遮罩 | 淡入淡出 30% 黑 | 160–180ms |
-| HUD | 淡入 + 0.9→1 缩放，停留 1.1s 后淡出 | 130–180ms |
-| 缩略图加载完成 | 透明度 0→1 | 320ms |
-| 导入选择态背景 | 颜色过渡 | 默认 spring |
-
-## 10. 应用内音量与定时设计
-
-- **应用内音量 0–200%**：0–100% 映射 `player.volume`；>100% 启用 `GainAudioProcessor` 对 PCM16 采样乘增益并削波保护，播放器音量保持 1.0；系统音量键独立叠加。弹层与 HUD 明确显示百分比、增益倍数与「软件增益」标签；底部工具按钮 >100% 以 `warning` 着色。
-- **定时停止**：15/30/45/60 分钟或播完当前媒体后停止；以 `elapsedRealtime` 计算截止时间，每 500ms 刷新状态行；到点自动暂停并 HUD 提示；播完停止时播完弹层不显示「播放下一个」。
-
-## 11. 设置项（SharedPreferences `app_settings`）
-
-| 设置 | 选项 | 默认 | 生效位置 |
-|---|---|---|---|
-| 主题配色 | 极光夜色 / 曜石纯黑 / 暖琥珀 / 青瓷薄雾 | 极光夜色 | `OneFrameTheme` 全局即时切换 |
-| 倍速生效范围 | 仅当前音视频 / 全局记住倍速 | 全局记住倍速 | `SpeedScopePolicy` + 播放器初始化 |
-| 双击步长 | 5 / 10 / 15 / 30 秒 | 10 秒 | 双击手势与中心快进/快退按钮 |
-| 长按倍速 | 固定 2x | 2x | `PlaybackSpeedPolicy.LONG_PRESS_SPEED` |
-| 视频播放时保持亮屏 | 开 / 关 | 开 | `PlayerScreen` keepScreenOn |
-| 息屏 / 切后台继续播放 | 开 / 关 | 开 | `ON_STOP` 行为与前台服务 |
-
-## 12. 实施映射
-
-| 规范 | 代码 |
+| 主题 | 规范 |
 |---|---|
-| 主题 Token、字体、圆角 | `ui/theme/Color.kt`、`Type.kt`、`Spacing.kt`、`Theme.kt` |
-| 通用组件 | `ui/components/AppTopBar.kt`、`AppButtons.kt`、`SectionHeader.kt`、`BreadcrumbBar.kt`、`EmptyState.kt`、`ChoiceChip.kt`、`MediaThumbnail.kt`、`MediaBadges.kt`、`PlayerSeekBar.kt`、`PlayerGestures.kt` |
-| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/oneframe/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt`、`.../flow/AppPlayerFlowTest.kt` |
-| 首页 / 目录 / 导入 / 设置 | `ui/home/HomeScreen.kt`、`ui/folder/FolderScreen.kt`、`ui/importflow/ImportScreen.kt`、`ui/settings/SettingsScreen.kt` |
-| 播放器编排与控件 | `ui/player/PlayerRoute.kt`、`PlayerScreen.kt`、`PlayerScreenEffects.kt`、`PlayerAudioLayout.kt`、`PlayerControls.kt`、`PlayerSheets.kt`、`PlayerStateViews.kt` |
-| 播放规则与增益 | `domain/PlaybackSpeedPolicy.kt`、`VolumeGainPolicy.kt`、`SleepTimerPolicy.kt`、`SpeedScopePolicy.kt`、`PlayerControlMath.kt`、`playback/GainAudioProcessor.kt` |
-| 横竖屏与列数策略 | `domain/ScreenLayoutPolicy.kt` |
+| 手势参数 | `touchSlop` 来自系统；单击延迟 300ms 区分双击；双击窗口 320ms；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴 |
+| 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
+| 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
+| 动效时长 | 页面进入 220ms、退出 140ms；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s；按压反馈由 Material ripple 即时响应 |
+| 缓动 | 进入/退出使用强 ease-out `CubicBezierEasing(0.23, 1, 0.32, 1)`；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起 |
+| 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
+| 减弱动态效果 | Compose 动画自动遵循系统动画时长缩放（设为 0 时跳过动画）；不使用自定义无限装饰动画 |
+| 加载感知 | Room/本地查询加载指示器延迟 180ms 出现，快速返回不闪现；转圈淡入 160ms |
+| 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 1s 节流落盘；进程重建保留网格/列表模式与定时状态 |
+| 破坏性操作 | 移除导入文件夹先 `AlertDialog` 确认并说明原文件不被删除；导入防重复提交（`isImporting` 守卫 + 按钮禁用/加载态） |
+| 反馈梯度 | HUD（1.1s 淡出）→ Snackbar（导入结果）→ 弹层（倍速/音量/定时）→ AlertDialog（移除确认、更新就绪） |
 
-## 13. 新增界面检查清单
+更完整的交互概念审计与后续清单见 `docs/interaction-design.md`。
 
-1. 颜色只用 `appColors` / `MaterialTheme`，时间数字使用 `tabular()`。
-2. 复用 `AppTopBar`、`SectionHeader`、`AppPrimaryButton/AppSecondaryButton`、`ChoiceChip`、`EmptyState`、`BreadcrumbBar`，不重新发明样式。
-3. 卡片不随意加边框；不使用装饰性渐变、色条或多色图标；圆角只取 `AppShapes` 阶梯或 `CircleShape`。
-4. 触控目标 ≥ 48dp（选项芯片 ≥ 44dp），图标按钮提供中文 `contentDescription`，可选控件使用 `selectable` / `toggleable` 语义。
-5. 所有状态（空、加载、错误、禁用、选中、激活）都有明确视觉反馈；弹层关闭时提交修改。
-6. 竖屏与横屏均不溢出、不遮挡；弹层卡片限宽。
-7. 完成后同步本文件、`docs/feature-ledger.md`、README、架构文档与各级 `CLAUDE.md`。
+## 8. 素材与交付
+
+- 字体：系统无衬线字体，无额外字体文件。
+- 启动图标：当前 `res/drawable/ic_launcher.xml` 为旧占位；七个 SVG 方向与四配色预览在 `.tmp/design-20261216/icons/`（01 单格 / 02 叠格 / 03 选格 / 04 胶片一格 / 05 取景框 / 06 折格 / 07 一·口），最终方案在 `omitted` 中待选定后生成自适应图标（前景 / 背景 / 单色主题层）。
+- 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`。
+
+## 9. 验收、设计禁忌与速查卡
+
+### 9.1 验收清单
+
+- [ ] `./gradlew testDebugUnitTest` 通过（含 `PaletteContrastTest` 对 8 套主题 18 组配对 ≥ 4.5:1 的断言）。
+- [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 通过。
+- [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
+- [ ] 触控目标 ≥48dp（芯片 ≥44dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
+- [ ] 系统字体放大、横竖屏、小屏宽度下无截断、无横向溢出。
+- [ ] 交互规则（磁吸、触觉、乐观更新、延迟加载、滚动恢复）由单元测试或模拟器实测验证。
+
+### 9.2 Agent 速查卡
+
+三行速查：**默认锌白石墨**；**强调色只给主操作/选中/进度/激活**；**浅深双主题 + 48dp + 发丝描边**。

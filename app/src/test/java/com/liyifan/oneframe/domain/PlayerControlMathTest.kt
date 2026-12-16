@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlayerControlMath
-[OUTPUT]: 导出 PlayerControlMathTest（手势进度、亮度、音量计算规则测试）
-[POS]: domain 层播放器手势计算的单元测试。锁定比例换算、方向与边界夹取三条行为。
+[OUTPUT]: 导出 PlayerControlMathTest（手势进度、边缘磁吸、亮度、音量计算规则测试）
+[POS]: domain 层播放器手势计算的单元测试。锁定比例换算、方向、边界夹取与进度边缘磁吸四条行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,5 +41,17 @@ class PlayerControlMathTest {
         assertEquals(10, PlayerControlMath.adjustVolumeIndex(9, -1f, 10))
         assertEquals(0, PlayerControlMath.adjustVolumeIndex(1, 1f, 10))
         assertEquals(0, PlayerControlMath.adjustVolumeIndex(3, -0.5f, 0))
+    }
+
+
+    @Test
+    fun snapSeekFraction_snaps_near_edges_only() {
+        assertEquals(0f, PlayerControlMath.snapSeekFraction(0.005f), 0.0001f)
+        assertEquals(0f, PlayerControlMath.snapSeekFraction(0.012f), 0.0001f)
+        assertEquals(1f, PlayerControlMath.snapSeekFraction(0.992f), 0.0001f)
+        assertEquals(0.5f, PlayerControlMath.snapSeekFraction(0.5f), 0.0001f)
+        assertEquals(0f, PlayerControlMath.snapSeekFraction(-1f), 0.0001f)
+        assertEquals(1f, PlayerControlMath.snapSeekFraction(2f), 0.0001f)
+        assertEquals(0f, PlayerControlMath.snapSeekFraction(Float.NaN), 0.0001f)
     }
 }

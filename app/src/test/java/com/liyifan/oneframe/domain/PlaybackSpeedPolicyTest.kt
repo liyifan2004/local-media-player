@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlaybackSpeedPolicy
-[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、长按临时倍速与格式化测试）
-[POS]: domain 层播放速度规则的单元测试。锁定 0.25x–4x 范围、0.05x 微调、长按 2x 与恢复原速。
+[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、预设磁吸、长按临时倍速与格式化测试）
+[POS]: domain 层播放速度规则的单元测试。锁定 0.25x–4x 范围、0.05x 微调、预设磁吸、长按 2x 与恢复原速。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,5 +50,15 @@ class PlaybackSpeedPolicyTest {
         assertEquals("0.75x", PlaybackSpeedPolicy.format(0.75f))
         assertEquals("2.5x", PlaybackSpeedPolicy.format(2.5f))
         assertEquals("1.05x", PlaybackSpeedPolicy.format(1.05f))
+    }
+
+
+    @Test
+    fun snapToPreset_pulls_nearby_values_to_presets_and_rounds_others() {
+        assertEquals(1f, PlaybackSpeedPolicy.snapToPreset(1.015f), 0.0001f)
+        assertEquals(1.25f, PlaybackSpeedPolicy.snapToPreset(1.235f), 0.0001f)
+        assertEquals(1.12f, PlaybackSpeedPolicy.snapToPreset(1.12f), 0.0001f)
+        assertEquals(4f, PlaybackSpeedPolicy.snapToPreset(3.99f), 0.0001f)
+        assertEquals(1f, PlaybackSpeedPolicy.snapToPreset(Float.NaN), 0.0001f)
     }
 }

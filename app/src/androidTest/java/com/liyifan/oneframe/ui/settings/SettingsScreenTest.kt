@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、SettingsRoute、OneFrameTheme、appColors、AmberDuskPalette 与 domain.AppThemeId
-[OUTPUT]: 导出 SettingsScreenTest（点击暖琥珀主题卡后选中态、全局强调色与持久化同步更新 1 个仪器测试，并备份/恢复本机设置）
-[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证卡片单选语义、主题令牌生效与 SharedPreferences 持久化。
+[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette 与 domain.AppThemeId
+[OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新 1 个仪器测试，并备份/恢复本机设置）
+[POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,7 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.ui.theme.AmberDuskPalette
+import com.liyifan.oneframe.ui.theme.InkGiltPalette
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import org.junit.After
@@ -70,7 +70,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun selecting_amber_theme_updates_selection_palette_and_persistence() {
+    fun selecting_ink_gilt_theme_updates_selection_palette_and_persistence() {
         val repository = AppSettingsRepository(context)
         composeRule.setContent {
             val settings by repository.settings.collectAsState()
@@ -79,8 +79,8 @@ class SettingsScreenTest {
                     Box(modifier = Modifier.fillMaxSize()) {
                         SettingsRoute(onBack = {})
                         Text(
-                            text = if (appColors.accent == AmberDuskPalette.accent) {
-                                "AMBER_ACTIVE"
+                            text = if (appColors.accent == InkGiltPalette.accent) {
+                                "GILT_ACTIVE"
                             } else {
                                 "OTHER_THEME"
                             },
@@ -90,16 +90,16 @@ class SettingsScreenTest {
                 }
             }
         }
-        composeRule.onNode(hasText("极光夜色") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText("锌白石墨") and isSelectable()).assertIsSelected()
         composeRule.onNodeWithText("OTHER_THEME").assertIsDisplayed()
 
-        composeRule.onNode(hasText("暖琥珀") and isSelectable()).performClick()
+        composeRule.onNode(hasText("墨夜鎏金") and isSelectable()).performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNode(hasText("暖琥珀") and isSelectable()).assertIsSelected()
-        composeRule.onNode(hasText("极光夜色") and isSelectable()).assertIsNotSelected()
-        composeRule.onNodeWithText("AMBER_ACTIVE").assertIsDisplayed()
-        assertEquals(AppThemeId.AMBER_DUSK, repository.settings.value.themeId)
-        assertEquals(AppThemeId.AMBER_DUSK, AppSettingsRepository(context).settings.value.themeId)
+        composeRule.onNode(hasText("墨夜鎏金") and isSelectable()).assertIsSelected()
+        composeRule.onNode(hasText("锌白石墨") and isSelectable()).assertIsNotSelected()
+        composeRule.onNodeWithText("GILT_ACTIVE").assertIsDisplayed()
+        assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
+        assertEquals(AppThemeId.INK_GILT, AppSettingsRepository(context).settings.value.themeId)
     }
 }

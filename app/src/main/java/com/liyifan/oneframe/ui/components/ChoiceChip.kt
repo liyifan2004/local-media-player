@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role；依赖 material3.Text、MaterialTheme；依赖 ui.theme
-[OUTPUT]: 导出 ChoiceChip 单选选项组件（实色强调已选态、无描边、统一 44dp 最小高度与选中语义）
-[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，取代各自手写的描边胶囊。
+[OUTPUT]: 导出 ChoiceChip 单选选项组件（实色强调已选态、无描边、默认 AppShapes.small 圆角、统一 44dp 最小高度与选中语义）
+[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +34,7 @@ fun ChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = CircleShape,
+    shape: Shape = MaterialTheme.shapes.small,
     expand: Boolean = false,
 ) {
     val contentColor = if (selected) appColors.onAccent else appColors.textSecondary

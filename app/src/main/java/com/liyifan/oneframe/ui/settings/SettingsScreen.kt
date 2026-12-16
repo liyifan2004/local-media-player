@@ -1,13 +1,15 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute 与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。四套 Tailwind 官方色板深色主题切换、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,7 +184,7 @@ private fun SettingsScreen(
                         checked = settings.keepScreenOnVideo,
                         onCheckedChange = onKeepScreenOnChange,
                     )
-                    HorizontalDivider(color = appColors.surfaceElevated)
+                    HorizontalDivider(color = appColors.borderSubtle)
                     SwitchRow(
                         title = "息屏 / 切后台继续播放",
                         subtitle = "锁屏或离开应用后继续播放，通知栏可暂停与停止",
@@ -243,9 +245,9 @@ private fun ThemeCard(
     Surface(
         shape = shape,
         color = appColors.surface,
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) appColors.accent else appColors.outline.copy(alpha = 0.5f),
+            color = if (selected) appColors.accent else appColors.borderSubtle,
         ),
         modifier = modifier
             .clip(shape)
@@ -257,7 +259,8 @@ private fun ThemeCard(
                     .fillMaxWidth()
                     .height(68.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .background(palette.background),
+                    .background(palette.background)
+                    .border(1.dp, palette.borderSubtle, MaterialTheme.shapes.extraSmall),
             ) {
                 ThemeMiniPreview(palette = palette)
                 if (selected) {
@@ -280,11 +283,19 @@ private fun ThemeCard(
                 }
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            Text(
-                text = theme.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = theme.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (palette.isLight) "浅色" else "深色",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = appColors.textTertiary,
+                )
+            }
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = theme.description,
@@ -309,7 +320,7 @@ private fun ThemeMiniPreview(palette: com.liyifan.oneframe.ui.theme.AppColors) {
                 modifier = Modifier
                     .width(30.dp)
                     .height(20.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(6.dp))
                     .background(palette.surfaceElevated),
             )
             Spacer(Modifier.width(Spacing.s8))
@@ -377,6 +388,7 @@ private fun SettingsCard(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(contentPadding)) {
@@ -407,6 +419,7 @@ private fun LongPressInfoRow(longPressSpeed: Float) {
     Surface(
         color = appColors.surfaceElevated,
         shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

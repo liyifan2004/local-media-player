@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、动画、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions；依赖 ui.findActivity、ui.formatDuration、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary、MediaCandidate
+[INPUT]: 依赖 Compose Material3、图标、foundation、动画、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions；依赖 ui.findActivity、ui.formatDuration、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary、MediaCandidate
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数
 [POS]: ui/importflow 的导入页面。先处理媒体读取权限（兼容 Android 14 部分授权），再以系统文件夹层级浏览：紧凑面包屑、当前文件夹整夹选择卡、分组容器内的子文件夹行（勾选整夹 + 点击进入）、直属媒体预览；有选中项时才出现底部汇总与确认按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,6 +76,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
@@ -275,7 +276,7 @@ private fun ImportContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = appColors.accent)
+                        DelayedLoadingIndicator()
                         Spacer(Modifier.height(AppSpacing.blockGap))
                         Text(
                             text = "正在扫描本机媒体…",
@@ -375,6 +376,7 @@ private fun ImportContent(
                             Surface(
                                 color = appColors.surface,
                                 shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(1.dp, appColors.borderSubtle),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = Spacing.s8),
@@ -393,7 +395,7 @@ private fun ImportContent(
                                         )
                                         if (index < currentNode.children.lastIndex) {
                                             HorizontalDivider(
-                                                color = appColors.surfaceElevated,
+                                                color = appColors.borderSubtle,
                                                 modifier = Modifier.padding(start = Spacing.s56),
                                             )
                                         }
@@ -414,6 +416,7 @@ private fun ImportContent(
                             Surface(
                                 color = appColors.surface,
                                 shape = MaterialTheme.shapes.medium,
+                                border = BorderStroke(1.dp, appColors.borderSubtle),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = Spacing.s8),
@@ -423,7 +426,7 @@ private fun ImportContent(
                                         DirectMediaRow(candidate = media)
                                         if (index < currentNode.directMedia.lastIndex) {
                                             HorizontalDivider(
-                                                color = appColors.surfaceElevated,
+                                                color = appColors.borderSubtle,
                                                 modifier = Modifier.padding(start = Spacing.s56),
                                             )
                                         }
@@ -496,6 +499,7 @@ private fun LimitedAccessBanner(
     Surface(
         color = appColors.surfaceElevated,
         shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -543,6 +547,7 @@ private fun CurrentFolderCard(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = backgroundColor,
+        border = BorderStroke(1.dp, if (checked) appColors.accent.copy(alpha = 0.5f) else appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

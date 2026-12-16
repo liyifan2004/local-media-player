@@ -1,0 +1,82 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
+[OUTPUT]: 导出 PaletteContrastTest（八套主题全部语义配色组合 WCAG AA 4.5:1 对比度断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1 即失败。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import com.liyifan.oneframe.domain.AppThemeId
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+
+class PaletteContrastTest {
+    private fun relativeLuminance(color: Color): Double {
+        fun channel(value: Float): Double {
+            val c = value.toDouble()
+            return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        }
+        return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
+    }
+
+    private fun contrast(foreground: Color, background: Color): Double {
+        val first = relativeLuminance(foreground)
+        val second = relativeLuminance(background)
+        return (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
+    }
+
+    private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> = listOf(
+        Triple("textPrimary / background", palette.textPrimary, palette.background),
+        Triple("textPrimary / surface", palette.textPrimary, palette.surface),
+        Triple("textSecondary / background", palette.textSecondary, palette.background),
+        Triple("textSecondary / surface", palette.textSecondary, palette.surface),
+        Triple("textSecondary / surfaceElevated", palette.textSecondary, palette.surfaceElevated),
+        Triple("textTertiary / background", palette.textTertiary, palette.background),
+        Triple("textTertiary / surface", palette.textTertiary, palette.surface),
+        Triple("textTertiary / surfaceElevated", palette.textTertiary, palette.surfaceElevated),
+        Triple("accent / background", palette.accent, palette.background),
+        Triple("accent / surface", palette.accent, palette.surface),
+        Triple("accent / surfaceElevated", palette.accent, palette.surfaceElevated),
+        Triple("onAccent / accent", palette.onAccent, palette.accent),
+        Triple("accent / accentContainer", palette.accent, palette.accentContainer),
+        Triple("onAccentContainer / accentContainer", palette.onAccentContainer, palette.accentContainer),
+        Triple("warning / background", palette.warning, palette.background),
+        Triple("warning / surface", palette.warning, palette.surface),
+        Triple("error / background", palette.error, palette.background),
+        Triple("error / surface", palette.error, palette.surface),
+    )
+
+    @Test
+    fun all_theme_palettes_meet_wcag_aa_for_text_and_semantic_colors() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            pairs(palette).forEach { (label, foreground, background) ->
+                val ratio = contrast(foreground, background)
+                assertTrue(
+                    "${themeId.name} $label contrast $ratio < 4.5",
+                    ratio >= 4.5,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun light_and_dark_flags_match_theme_design() {
+        val lightThemes = setOf(
+            AppThemeId.ZINC_LIGHT,
+            AppThemeId.PAPER_CINNABAR,
+            AppThemeId.MOON_BAMBOO,
+            AppThemeId.ROSE_PLUM,
+        )
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            assertTrue(
+                "${themeId.name} isLight flag mismatch",
+                palette.isLight == (themeId in lightThemes),
+            )
+        }
+    }
+}

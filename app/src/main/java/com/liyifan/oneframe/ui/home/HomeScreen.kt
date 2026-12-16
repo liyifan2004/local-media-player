@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。统一顶栏（设置与导入图标入口）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（更多菜单移除）；空态引导导入，移除前确认。
+[POS]: ui/home 的首页。统一顶栏（设置与导入图标入口，带发丝分隔线）+ 主视觉继续观看卡片（缩略图背景、中性黑色遮罩、进度条、继续/下一个）+ 最近播放横向轨道（贴边出血滚动） + 按宽度自适应列数的文件夹封面拼图卡片（surface + borderSubtle 描边、更多菜单移除）；空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +40,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -73,6 +73,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -198,7 +199,7 @@ private fun HomeScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = appColors.accent)
+                    DelayedLoadingIndicator()
                 }
             }
 
@@ -548,6 +549,7 @@ private fun FolderTile(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {

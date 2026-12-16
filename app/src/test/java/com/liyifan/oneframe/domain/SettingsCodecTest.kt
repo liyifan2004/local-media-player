@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SettingsCodec、AppThemeId、SpeedApplyScope、AppSettings
-[OUTPUT]: 导出 SettingsCodecTest（主题、倍速作用域、双击步长与数值设置解析回退测试）
-[POS]: domain 层设置编解码规则的单元测试。锁定未知存储值回退默认值、非法步长回退 10 秒与速度夹取。
+[OUTPUT]: 导出 SettingsCodecTest（八套主题存储键、旧主题键回落默认、倍速作用域、双击步长与数值设置解析测试）
+[POS]: domain 层设置编解码规则的单元测试。锁定八套新主题键、旧主题键与未知值回落锌白石墨、非法步长回退 10 秒与速度夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,13 +14,23 @@ import org.junit.Test
 
 class SettingsCodecTest {
     @Test
-    fun theme_id_parses_known_keys_and_falls_back_to_aurora() {
-        assertEquals(AppThemeId.AURORA, SettingsCodec.parseThemeId("aurora"))
-        assertEquals(AppThemeId.OBSIDIAN, SettingsCodec.parseThemeId("obsidian"))
-        assertEquals(AppThemeId.AMBER_DUSK, SettingsCodec.parseThemeId("amber_dusk"))
-        assertEquals(AppThemeId.JADE_MIST, SettingsCodec.parseThemeId("jade_mist"))
-        assertEquals(AppThemeId.AURORA, SettingsCodec.parseThemeId("unknown"))
-        assertEquals(AppThemeId.AURORA, SettingsCodec.parseThemeId(null))
+    fun theme_id_parses_all_eight_keys_and_falls_back_to_zinc_light() {
+        assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId("zinc_light"))
+        assertEquals(AppThemeId.ZINC_DARK, SettingsCodec.parseThemeId("zinc_dark"))
+        assertEquals(AppThemeId.PAPER_CINNABAR, SettingsCodec.parseThemeId("paper_cinnabar"))
+        assertEquals(AppThemeId.INK_GILT, SettingsCodec.parseThemeId("ink_gilt"))
+        assertEquals(AppThemeId.PINE_PERSIMMON, SettingsCodec.parseThemeId("pine_persimmon"))
+        assertEquals(AppThemeId.MOON_BAMBOO, SettingsCodec.parseThemeId("moon_bamboo"))
+        assertEquals(AppThemeId.ROSE_PLUM, SettingsCodec.parseThemeId("rose_plum"))
+        assertEquals(AppThemeId.NIGHT_BERRY, SettingsCodec.parseThemeId("night_berry"))
+        assertEquals(8, AppThemeId.entries.size)
+    }
+
+    @Test
+    fun legacy_and_unknown_theme_keys_fall_back_to_zinc_light() {
+        listOf("aurora", "obsidian", "amber_dusk", "jade_mist", "unknown", null).forEach { key ->
+            assertEquals(AppThemeId.ZINC_LIGHT, SettingsCodec.parseThemeId(key))
+        }
     }
 
     @Test
@@ -58,7 +68,7 @@ class SettingsCodecTest {
         assertEquals(1f, SettingsCodec.sanitizeSpeed(Float.NaN), 0.0001f)
         assertEquals(4f, SettingsCodec.sanitizeSpeed(8f), 0.0001f)
         assertEquals(0.25f, SettingsCodec.sanitizeSpeed(0.1f), 0.0001f)
-        assertEquals(AppThemeId.AURORA, AppSettings().themeId)
+        assertEquals(AppThemeId.ZINC_LIGHT, AppSettings().themeId)
         assertEquals(10_000L, AppSettings().doubleTapSeekStepMs)
         assertEquals(2f, AppSettings().longPressSpeed, 0.0001f)
     }

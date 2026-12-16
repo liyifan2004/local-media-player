@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.lang.Math
-[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、亮度与音量调节纯计算规则）
-[POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层把位移换算后调用它；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、进度边缘磁吸、亮度与音量调节纯计算规则）
+[POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层与 PlayerSeekBar 把位移换算后调用它；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,18 @@ object PlayerControlMath {
             positionX < width * 0.38f -> DoubleTapAction.REWIND
             positionX > width * 0.62f -> DoubleTapAction.FORWARD
             else -> DoubleTapAction.TOGGLE_PLAY
+        }
+    }
+
+    /** 进度磁吸：拖动比例靠近两端 threshold 以内时吸附到 0 或 1，减少精确拖到端点的手抖。 */
+    fun snapSeekFraction(fraction: Float, threshold: Float = 0.012f): Float {
+        if (fraction.isNaN()) return 0f
+        val clamped = fraction.coerceIn(0f, 1f)
+        val safeThreshold = threshold.coerceIn(0f, 0.5f)
+        return when {
+            clamped <= safeThreshold -> 0f
+            clamped >= 1f - safeThreshold -> 1f
+            else -> clamped
         }
     }
 

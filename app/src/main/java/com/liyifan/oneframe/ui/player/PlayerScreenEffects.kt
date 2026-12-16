@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/rememberLauncherForActivityResult/rememberUpdatedState、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException、domain（SleepTimerPolicy/SleepTimerState）与 kotlinx.coroutines delay/isActive
 [OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐、控制层自动隐藏、HUD 定时隐藏、进度轮询与持久化、定时停止倒计时，以及播放器监听与 ON_STOP/离开清理。
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏、进度轮询与持久化、定时停止倒计时，以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -101,6 +102,7 @@ fun PlayerSystemBarsEffect(
     timerSheetVisible: Boolean,
     longPressHolding: Boolean,
 ) {
+    val paletteIsLight = appColors.isLight
     DisposableEffect(
         controlsVisible,
         isEnded,
@@ -117,6 +119,9 @@ fun PlayerSystemBarsEffect(
         if (window != null) {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            val lightIcons = if (isVideo) false else paletteIsLight
+            controller.isAppearanceLightStatusBars = lightIcons
+            controller.isAppearanceLightNavigationBars = lightIcons
             val shouldHideSystemBars = isVideo &&
                 !controlsVisible &&
                 !isEnded &&
@@ -140,11 +145,15 @@ fun RestoreSystemBarsEffect(
     activity: Activity?,
     view: View,
 ) {
+    val paletteIsLight = appColors.isLight
     DisposableEffect(activity, view) {
         val window = activity?.window
         onDispose {
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                controller.isAppearanceLightStatusBars = paletteIsLight
+                controller.isAppearanceLightNavigationBars = paletteIsLight
             }
         }
     }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape
 [OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature 与 TextStyle.tabular() 扩展
-[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，时间与数字统一等宽数字特性，圆角阶梯收敛为 8/12/16/20/28dp。
+[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp（圆角卡片 12dp、按钮 10dp、弹层 24dp）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,9 +111,9 @@ val AppTypography = Typography(
 )
 
 val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )

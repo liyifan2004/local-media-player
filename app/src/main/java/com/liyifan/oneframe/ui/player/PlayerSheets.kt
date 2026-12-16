@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable；依赖 ui.components.ChoiceChip；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption）与 ui.theme
 [OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent 与装配三个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、28dp 圆角、outline 拖拽条）并装配倍速/音量/定时内容；PlayerScreen 传入可见性、SheetState 与提交回调。
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；PlayerScreen 传入可见性、SheetState 与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -145,7 +145,7 @@ fun SpeedSheetContent(
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Slider(
             value = draftSpeed,
-            onValueChange = { preview(it) },
+            onValueChange = { preview(PlaybackSpeedPolicy.snapToPreset(it)) },
             onValueChangeFinished = { onCommit(draftSpeed) },
             valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
             colors = SliderDefaults.colors(
@@ -326,7 +326,7 @@ fun VolumeSheetContent(
         }
         Slider(
             value = level,
-            onValueChange = onLevelChange,
+            onValueChange = { onLevelChange(VolumeGainPolicy.snapToKeyLevel(it)) },
             onValueChangeFinished = { onCommit(level) },
             valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
             colors = SliderDefaults.colors(

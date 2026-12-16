@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **65** 个单元测试 + **20** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 在模拟器 20/20 通过），全部通过。
+> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **71** 个单元测试 + **20** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 20/20 通过），全部通过。
 
 ## 1. 工程与环境
 
@@ -64,9 +64,9 @@
 
 | 功能 | 需求来源 | 状态 | 测试覆盖 | 待办 |
 |---|---|---|---|---|
-| 四套深色主题（Tailwind v3 官方色板：Slate+Sky / Zinc+Blue / Stone+Amber / Gray+Teal），无装饰渐变 | 本轮需求 1 + 配色规范补充 | ✅ | `SettingsCodecTest`（4）；模拟器切换+重启持久化与新配色截图验证 | 增加跟随系统明暗（可选） |
-| 全局主题切换即时生效与持久化 | 本轮需求 1 | ✅ | `SettingsCodecTest`；模拟器验证 | 跟随系统明暗模式开关 |
-| 设置页面（主题/倍速范围/双击步长/亮屏/后台播放） | 本轮需求 1 | 🧪 | `SettingsCodecTest`；模拟器页面与持久化验证 | 补充 Compose UI 测试 |
+| 八套浅深主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红），全部不含蓝色系，shadcn/ui 式圆角卡片与发丝描边，无装饰渐变 | 本轮主题扩展与整体设计优化 | ✅ | `SettingsCodecTest`（6）、`PaletteContrastTest`（2，18 组配对 × 8 主题）；模拟器设置页/锌白石墨/墨夜鎏金截图验证 | 选定默认主题与最终保留方案；跟随系统明暗 |
+| 全局主题切换即时生效与持久化、系统栏图标随明暗切换 | 本轮需求 1 + 主题扩展 | ✅ | `SettingsCodecTest`；模拟器切换与截图验证 | 跟随系统明暗模式开关 |
+| 设置页面（八套主题 2 列卡片含浅深色标注/倍速范围/双击步长/亮屏/后台播放） | 本轮需求 1 | 🧪 | `SettingsCodecTest`；`SettingsScreenTest`；模拟器页面与持久化验证 | 主题保留方案收敛 |
 | 定时停止播放（15/30/45/60 分钟） | 本轮需求 1 | ✅ | `SleepTimerPolicyTest`（4）；模拟器验证倒计时胶囊 14:58 | 真机后台倒计时验证 |
 | 定时停止「播完当前媒体」 | 本轮需求 1 | ✅ | `SleepTimerPolicyTest`；模拟器验证播完弹层隐藏下一集且清空定时 | — |
 | 息屏/切后台继续播放（前台服务+媒体通知+唤醒锁） | 本轮需求 1「息屏播放」 | ✅ | 模拟器息屏 4 秒后播放位置继续前进；dumpsys 验证 FGS 与 wake lock | 通知栏切集/进度拖动的 MediaSession 升级 |
@@ -88,12 +88,13 @@
 |---|---|---|---|---|
 | TDD 流程：功能先写失败测试再实现 | 本轮任务 3 | ✅ | 新增 6 个测试类 + 1 个扩展（共 58 用例），红灯→绿灯记录于开发过程 | 为 Compose UI 交互补充仪器测试（androidTest） |
 | 功能账簿 | 本轮任务 2 | ✅ | 本文档 | 每次提交同步 |
-| 统一设计系统规范（克制深色工具语言、Tailwind 单强调色、AA 三级文字、等宽数字、4dp 间距、8/12/16/20/28 圆角） | 本轮任务 4 + 配色/间距规范补充 + UI/UX 升级 | ✅ | `docs/design-system.md`；四套主题文字对比度计算校验 | 新页面按检查清单评审 |
+| 统一设计系统规范（YAML 参数头 + 五段正文 + 设计禁令 + 速查卡，八套主题、AA 三级文字、等宽数字、4dp 间距、6/10/12/16/24 圆角、1dp 发丝描边） | 本轮任务 4 + 整体设计优化 | ✅ | `docs/design-system.md`；`PaletteContrastTest` | 新页面按检查清单评审 |
 | UI/UX 系统性重构：通用组件库（AppTopBar/按钮/区块标题/面包屑/空态/ChoiceChip/时长角标与进度条）并重构首页/目录/导入/设置/播放器 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器竖屏/横屏、极光/暖琥珀截图；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 通过 | 补充 Compose UI 截图测试；其余两套主题人工巡检 |
 | 播放器拆分与交互修复：`PlayerRoute`/`PlayerScreen`/`PlayerScreenEffects`/`PlayerAudioLayout`/`PlayerControls`/`PlayerSheets`/`PlayerStateViews`（最大文件 ≤800 行）；音频单击不隐藏控件、拖动/纵向手势暂停自动隐藏、进度条 48dp 热区与拖动时间气泡、弹层关闭提交设置 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证拖动时间气泡、长按提示、播完弹层、音频横竖屏 | 补充手势自动化测试 |
 | 导入页信息减法：根目录隐藏面包屑、文件夹与直属媒体分组容器、底部操作栏仅在有选中项时出现 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证根目录/选中态/子目录面包屑 | — |
 | 最近播放轨道贴屏幕边缘滚动与主题卡片迷你预览细化 | 近期 D1 | 🧪 | 模拟器截图验证首页与设置页 | — |
-| Compose UI 仪器测试：手势层 6、进度条 2、播放器弹层 3、长按反馈 1、音频横竖屏布局 3、主题切换 1 | 近期 D2/D3 | ✅ | `./gradlew connectedDebugAndroidTest` 17/17 通过；`am instrument` 同样通过 | 接入 CI |
+| 交互细节优化：进度/倍速/音量磁吸档位、轻触觉反馈、播放暂停乐观更新、延迟 180ms 加载指示器、目录按路径记忆滚动位置、面包屑 48dp 热区、220/140ms 强 ease-out 转场 | 用户交互设计清单 + Emil/Impeccable 规范 | ✅ | 新增 4 项域层单测；`testDebugUnitTest`、`assembleDebug`、`connectedDebugAndroidTest` 与模拟器实测 | 预测性返回、音频焦点、MediaSession 等（见 `docs/interaction-design.md`） |
+| Compose UI 仪器测试：手势层 6、进度条 2、播放器弹层 3、长按反馈 1、音频横竖屏布局 3、主题切换 1 | 近期 D2/D3 | ✅ | `./gradlew connectedDebugAndroidTest` 20/20 通过；`am instrument` 同样通过 | 接入 CI |
 | 端到端播放链路测试（AppNavHost + 内存 Room + 真实 ExoPlayer） | 近期端到端补充 | ✅ | `AppPlayerFlowTest`：自动播放、暂停/恢复、返回栈与进度落盘 | 多集切换、倍速/定时全链路 |
 | 应用内检查更新（公开 GitHub Releases/latest 重定向，匿名无 token，无 API 限流） | 自动更新需求 | ✅ | `AppVersionTest`（7）、`GitHubReleaseSourceTest`（3）；模拟器 Release APK 检查最新版与断网错误 | 多端/弱网细化 |
 | Wi‑Fi 自动下载 + 移动网络等待 Wi‑Fi（WorkManager UNMETERED） | 自动更新需求 | ✅ | 模拟器实测 v0.2.1 在 Wi‑Fi 自动下载完成；`dumpsys jobscheduler` 确认周期任务注册 | 真机弱网/省电策略验证 |

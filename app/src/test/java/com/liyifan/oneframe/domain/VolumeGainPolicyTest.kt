@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.VolumeGainPolicy
-[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节与 PCM16 增益测试）
-[POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益与削波保护。
+[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸与 PCM16 增益削波测试）
+[POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益、关键档位磁吸与削波保护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,5 +50,15 @@ class VolumeGainPolicyTest {
             shortArrayOf(100, -200, Short.MAX_VALUE),
             VolumeGainPolicy.applyGain(shortArrayOf(50, -100, 30000), 2f),
         )
+    }
+
+
+    @Test
+    fun snapToKeyLevel_pulls_near_zero_full_and_max_levels() {
+        assertEquals(0f, VolumeGainPolicy.snapToKeyLevel(0.015f), 0.0001f)
+        assertEquals(1f, VolumeGainPolicy.snapToKeyLevel(0.985f), 0.0001f)
+        assertEquals(2f, VolumeGainPolicy.snapToKeyLevel(1.99f), 0.0001f)
+        assertEquals(1.4f, VolumeGainPolicy.snapToKeyLevel(1.4f), 0.0001f)
+        assertEquals(1f, VolumeGainPolicy.snapToKeyLevel(Float.NaN), 0.0001f)
     }
 }

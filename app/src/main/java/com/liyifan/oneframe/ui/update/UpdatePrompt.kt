@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、Surface、Text、TextButton、MaterialTheme）、foundation.layout、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState 与 ui.theme
+[INPUT]: 依赖 Compose Material3（AlertDialog、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState 与 ui.theme
 [OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost 与 UpdateSettingsCard
 [POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查状态与手动检查/安装入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.update
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -95,6 +97,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(AppSpacing.cardPadding)) {

@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度。
+[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度；每个目录与视图的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +29,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +43,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +69,7 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.BreadcrumbBar
+import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -112,6 +119,10 @@ private fun FolderScreen(
     val crumbs = remember(folder?.name, uiState.currentPath) {
         buildBreadcrumbs(folder?.name.orEmpty(), uiState.currentPath)
     }
+    val scrollMemory = rememberSaveable(
+        saver = FolderScrollMemory.Saver,
+    ) { FolderScrollMemory() }
+    val scrollKey = "${if (gridMode) "grid" else "list"}:${uiState.currentPath}"
     Scaffold(
         containerColor = appColors.background,
         topBar = {
@@ -153,7 +164,7 @@ private fun FolderScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = appColors.accent)
+                    DelayedLoadingIndicator()
                 }
             }
 
@@ -202,24 +213,34 @@ private fun FolderScreen(
             }
 
             else -> {
-                if (gridMode) {
-                    FolderGridContent(
-                        uiState = uiState,
-                        onOpenDirectory = onOpenDirectory,
-                        onItemClick = onItemClick,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                    )
-                } else {
-                    FolderListContent(
-                        uiState = uiState,
-                        onOpenDirectory = onOpenDirectory,
-                        onItemClick = onItemClick,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                    )
+                key(scrollKey) {
+                    val initialScroll = scrollMemory[scrollKey]
+                    val saveScroll: (Int, Int) -> Unit = { index, offset ->
+                        scrollMemory.put(scrollKey, index, offset)
+                    }
+                    if (gridMode) {
+                        FolderGridContent(
+                            uiState = uiState,
+                            onOpenDirectory = onOpenDirectory,
+                            onItemClick = onItemClick,
+                            initialScroll = initialScroll,
+                            onSaveScroll = saveScroll,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding),
+                        )
+                    } else {
+                        FolderListContent(
+                            uiState = uiState,
+                            onOpenDirectory = onOpenDirectory,
+                            onItemClick = onItemClick,
+                            initialScroll = initialScroll,
+                            onSaveScroll = saveScroll,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding),
+                        )
+                    }
                 }
             }
         }
@@ -241,6 +262,8 @@ private fun FolderGridContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    initialScroll: List<Int>?,
+    onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val configuration = LocalConfiguration.current
@@ -248,8 +271,23 @@ private fun FolderGridContent(
         configuration.screenWidthDp.toFloat(),
         180f,
     )
+    val gridState = rememberLazyGridState(
+        initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
+        initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
+    )
+    val currentGridState by rememberUpdatedState(gridState)
+    val currentOnSaveScroll by rememberUpdatedState(onSaveScroll)
+    DisposableEffect(Unit) {
+        onDispose {
+            currentOnSaveScroll(
+                currentGridState.firstVisibleItemIndex,
+                currentGridState.firstVisibleItemScrollOffset,
+            )
+        }
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(folderColumns),
+        state = gridState,
         modifier = modifier,
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
@@ -306,9 +344,26 @@ private fun FolderListContent(
     uiState: FolderUiState,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    initialScroll: List<Int>?,
+    onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
+        initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
+    )
+    val currentListState by rememberUpdatedState(listState)
+    val currentOnSaveScroll by rememberUpdatedState(onSaveScroll)
+    DisposableEffect(Unit) {
+        onDispose {
+            currentOnSaveScroll(
+                currentListState.firstVisibleItemIndex,
+                currentListState.firstVisibleItemScrollOffset,
+            )
+        }
+    }
     LazyColumn(
+        state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
@@ -360,6 +415,7 @@ private fun SubfolderGridTile(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
@@ -597,4 +653,24 @@ private fun MediaMetaText(
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** 记忆每个「视图+目录路径」的滚动位置；onDispose 时写回，返回上级目录时恢复。 */
+private class FolderScrollMemory(initial: Map<String, List<Int>> = emptyMap()) {
+    private val offsets: MutableMap<String, List<Int>> = LinkedHashMap(initial)
+
+    operator fun get(key: String): List<Int>? = offsets[key]
+
+    fun put(key: String, index: Int, offset: Int) {
+        offsets[key] = listOf(index, offset)
+    }
+
+    fun snapshot(): Map<String, List<Int>> = offsets.toMap()
+
+    companion object {
+        val Saver: Saver<FolderScrollMemory, Map<String, List<Int>>> = Saver(
+            save = { it.snapshot() },
+            restore = { FolderScrollMemory(it) },
+        )
+    }
 }

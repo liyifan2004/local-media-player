@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
-[OUTPUT]: 导出 PlaybackSpeedPolicy（倍速预设、范围夹取、0.05x 微调、长按临时倍速与格式化）
+[OUTPUT]: 导出 PlaybackSpeedPolicy（倍速预设、范围夹取、0.05x 微调、预设磁吸、长按临时倍速与格式化）
 [POS]: domain 层的播放速度规则。PlayerScreen 与播放速度底部弹层、长按 2x 手势与设置持久化共用它。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ object PlaybackSpeedPolicy {
     const val MAX_SPEED: Float = 4f
     const val FINE_STEP: Float = 0.05f
     const val LONG_PRESS_SPEED: Float = 2f
+    const val PRESET_SNAP_THRESHOLD: Float = 0.02f
 
     fun clamp(speed: Float): Float {
         if (speed.isNaN()) return 1f
@@ -26,6 +27,18 @@ object PlaybackSpeedPolicy {
     fun stepUp(current: Float): Float = adjust(current, FINE_STEP)
 
     fun stepDown(current: Float): Float = adjust(current, -FINE_STEP)
+
+    /** 滑杆靠近预设值（默认 ±0.02x）时吸附到该预设，其余位置按 0.01x 取整。 */
+    fun snapToPreset(speed: Float, threshold: Float = PRESET_SNAP_THRESHOLD): Float {
+        if (speed.isNaN()) return 1f
+        val clamped = speed.coerceIn(MIN_SPEED, MAX_SPEED)
+        val nearest = PRESET_SPEEDS.minByOrNull { kotlin.math.abs(it - clamped) } ?: return clamp(clamped)
+        return if (kotlin.math.abs(nearest - clamped) <= threshold.coerceAtLeast(0f)) {
+            nearest
+        } else {
+            clamp(clamped)
+        }
+    }
 
     fun effectiveSpeed(baseSpeed: Float, isLongPressHolding: Boolean): Float =
         if (isLongPressHolding) LONG_PRESS_SPEED else clamp(baseSpeed)

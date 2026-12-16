@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调、控制视频 30% 遮罩与音频布局插槽，并装配控件/弹层/终态视图；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调、控制视频 30% 遮罩与音频布局插槽，并装配控件/弹层/终态视图；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -370,7 +370,10 @@ internal fun PlayerScreen(
         if (isEnded) {
             viewModel.replayCurrent()
         } else {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             if (player.playWhenReady) player.pause() else player.play()
+            // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
+            playWhenReady = player.playWhenReady
             touchControls()
         }
     }

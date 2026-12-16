@@ -42,7 +42,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
-| themeId | AURORA | 四套深色主题 |
+| themeId | ZINC_LIGHT | 八套浅深主题（锌白石墨默认；旧主题键回落默认） |
 | speedScope | REMEMBER_GLOBALLY | 倍速仅当前媒体或全局记住 |
 | rememberedSpeed | 1.0x | 全局记忆的上次倍速 |
 | doubleTapSeekStepMs | 10000 | 5/10/15/30 秒 |
@@ -63,7 +63,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 1. `SettingsScreen` 读取 `LocalAppSettingsRepository.settings` 并调用 setter。
 2. `AppSettingsRepository` 写入 SharedPreferences 并更新 `StateFlow`。
-3. `MainActivity` 订阅设置流 → `OneFrameTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
+3. `MainActivity` 订阅设置流 → `OneFrameTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme（浅色 `lightColorScheme` / 深色 `darkColorScheme`）；同时同步系统栏图标明暗与窗口底色；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
 
 ### 播放内核、音量增益与后台播放
 
@@ -98,7 +98,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 应用级共享 `PlaybackEngine` + 自建前台服务 | 无需引入 MediaSession 依赖即可实现息屏继续播放与通知控制 | 通知栏无进度拖拽/系统媒体中心；后续升级 MediaSession |
 | 0–200% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
 | SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
-| 四套深色主题 + CompositionLocal Token | 满足长时使用（OLED/低蓝/低饱和）且不改动组件 API；全部界面统一换肤 | 未提供浅色主题；后续可加跟随系统 |
+| 八套浅深主题 + CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
 | 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复 | 密钥文件与密码必须本地备份，丢失后无法原地升级 |

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
 [OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 路由）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场，创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.navigation
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +37,9 @@ import com.liyifan.oneframe.ui.player.PlayerRoute
 import com.liyifan.oneframe.ui.player.PlayerViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 
+/** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
+private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
 object Routes {
     const val HOME = "home"
     const val IMPORT = "import"
@@ -61,10 +65,16 @@ fun AppNavHost(dependencies: AppDependencies) {
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
-        enterTransition = { fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 18 } },
-        exitTransition = { fadeOut(tween(180)) },
-        popEnterTransition = { fadeIn(tween(220)) },
-        popExitTransition = { fadeOut(tween(180)) + slideOutVertically(tween(240)) { it / 18 } },
+        enterTransition = {
+            fadeIn(tween(180, easing = EaseOut)) +
+                slideInVertically(tween(220, easing = EaseOut)) { it / 24 }
+        },
+        exitTransition = { fadeOut(tween(140, easing = EaseOut)) },
+        popEnterTransition = { fadeIn(tween(180, easing = EaseOut)) },
+        popExitTransition = {
+            fadeOut(tween(140, easing = EaseOut)) +
+                slideOutVertically(tween(200, easing = EaseOut)) { it / 24 }
+        },
     ) {
         composable(Routes.HOME) { backStackEntry ->
             val importResultMessage by backStackEntry.savedStateHandle

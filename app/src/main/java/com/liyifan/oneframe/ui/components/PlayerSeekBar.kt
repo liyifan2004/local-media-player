@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity、semantics 进度语义、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、拖动时放大滑块并显示时间气泡、点击与拖动定位）
-[POS]: ui/components 的播放器进度条组件。PlayerScreen 的底部控制栏调用它；拖动时同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、两端 1.2% 磁吸、起步轻触觉反馈、拖动时放大滑块并显示时间气泡、点击与拖动定位）
+[POS]: ui/components 的播放器进度条组件。PlayerScreen 的底部控制栏调用它；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,15 +32,18 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -73,6 +76,7 @@ fun PlayerSeekBar(
         0f
     }
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val currentOnScrubStart by rememberUpdatedState(onScrubStart)
     val currentOnScrub by rememberUpdatedState(onScrub)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
@@ -92,14 +96,26 @@ fun PlayerSeekBar(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val width = size.width.toFloat()
                     if (width <= 0f) return@awaitEachGesture
-                    fun toFraction(x: Float): Float = (x / width).coerceIn(0f, 1f)
+                    fun toFraction(x: Float): Float =
+                        PlayerControlMath.snapSeekFraction(x / width)
+                    var lastSnappedEdge = false
+                    fun update(x: Float) {
+                        val fraction = toFraction(x)
+                        val atEdge = fraction == 0f || fraction == 1f
+                        if (atEdge && !lastSnappedEdge) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        lastSnappedEdge = atEdge
+                        currentOnScrub(fraction)
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     currentOnScrubStart(toFraction(down.position.x))
                     currentOnScrub(toFraction(down.position.x))
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
-                        currentOnScrub(toFraction(change.position.x))
+                        update(change.position.x)
                         change.consume()
                     }
                     currentOnScrubEnd()
