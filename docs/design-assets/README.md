@@ -1,0 +1,24 @@
+# 设计资产归档
+
+本目录保存 OneFrame（一格）视觉设计阶段产出的提案、图标母版与导出脚本，取代未纳入版本控制的 `.tmp/design-20261216/`。
+
+## 内容清单
+
+- `icons/*.svg`：7 套图标候选 SVG 母版（01 单格、02 叠格、03 悬格、04 胶片、05 取景框、06 折格、07 一口）。
+- `proposals/ui-proposal.html`：整体 UI 改版提案（配色、组件与页面方向）。
+- `proposals/icons-showcase.html`：图标候选展示对比页。
+- `build_icons.py`：从 SVG 母版导出 PNG 尺寸与自适应图标的生成脚本。
+
+## 已落地到应用
+
+- 自适应图标：`res/mipmap-anydpi-v26/ic_launcher.xml`、`res/mipmap-anydpi-v26/ic_launcher_round.xml`（前景 `drawable/ic_launcher_foreground.xml` + 背景 `color/ic_launcher_background`）。
+- Android 13+ 单色主题图标：`res/mipmap-anydpi-v33/ic_launcher*.xml`（`drawable/ic_launcher_monochrome.xml`）。
+- 启动画面图标：`values/themes.xml` 中八套 `Theme.OneFrame.Splash.*` 引用 `@drawable/ic_launcher_foreground`。
+- 关于页品牌标记：`AboutScreen.kt` 使用 `ic_launcher_monochrome` 主题着色显示。
+
+## 导出流程
+
+1. 修改 `icons/*.svg` 母版。
+2. 运行 `python3 docs/design-assets/build_icons.py` 生成 24/48/512/1024 PNG 预览。
+3. 将最终图形同步到 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml` / `ic_launcher.xml`。
+4. 运行 `./gradlew assembleDebug lintDebug` 并核对启动画面与关于页品牌标记。

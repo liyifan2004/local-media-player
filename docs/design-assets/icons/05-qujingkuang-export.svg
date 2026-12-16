@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="OneFrame icon concept">
+  <style>:root { color: #221F1A; } .logo-accent { color: #AD3622; fill: #AD3622; }</style>
+  <g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M 22 40 V 28 Q 22 22 28 22 H 40"/>
+  <path d="M 60 22 H 72 Q 78 22 78 28 V 40"/>
+  <path d="M 78 60 V 72 Q 78 78 72 78 H 60"/>
+  <path d="M 40 78 H 28 Q 22 78 22 72 V 60"/>
+</g>
+<path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/>
+</svg>

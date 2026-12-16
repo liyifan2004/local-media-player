@@ -1,0 +1,614 @@
+<meta charset="utf-8">
+<title>一格图标提案</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="OneFrame 一格播放器的应用图标设计提案。页面并排展示七个 SVG 图标概念，每个都说明设计理由，并在四种配色与三种安卓自适应图标外形下预览，附带 16 到 48 像素的小尺寸核对。">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #EDE7DA;
+    --panel: #F7F2E7;
+    --panel-deep: #E4DCCB;
+    --ink: #1E1B16;
+    --muted: #6A6152;
+    --rule: #CFC4B0;
+    --cinnabar: #AD3622;
+    --pine: #1E332A;
+    --gold: #A97C3C;
+    --tile-bg: #F2EDE2;
+    --icon-fg: #221F1A;
+    --icon-accent: #221F1A;
+    --tile-radius: 24%;
+    --sans: "PingFang SC", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --serif: "Songti SC", "Noto Serif SC", Georgia, serif;
+    --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.65;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 40px 64px;
+  }
+
+  .wrap { max-width: 1160px; margin: 0 auto; }
+
+  a { color: var(--cinnabar); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
+    gap: 40px;
+    align-items: center;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .hero h1 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(36px, 6vw, 68px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    margin: 18px 0 16px;
+    text-wrap: balance;
+  }
+
+  .hero .lead {
+    max-width: 36em;
+    font-size: 16px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  .hero-specimen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .launcher {
+    width: min(220px, 100%);
+    aspect-ratio: 1;
+    background: var(--tile-bg);
+    border-radius: var(--tile-radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 22px 44px -26px rgba(30, 27, 22, 0.65);
+    transition: border-radius 220ms ease, background-color 220ms ease;
+  }
+
+  .launcher svg { width: 62%; height: 62%; color: var(--icon-fg); }
+  .launcher svg .logo-accent { fill: var(--icon-accent); color: var(--icon-accent); }
+
+  .launcher-caption {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-align: center;
+  }
+
+  section { padding-block: 40px; border-bottom: 1px solid var(--rule); }
+  section:last-child { border-bottom: 0; }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 22px;
+  }
+
+  .section-head h2 {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: clamp(24px, 3vw, 32px);
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .section-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 42em; }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 28px;
+    align-items: center;
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    margin-bottom: 28px;
+  }
+
+  .control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .control-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+
+  .pill {
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+    padding: 9px 13px;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .pill:hover { border-color: var(--ink); }
+  .pill[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--panel);
+  }
+  .pill:focus-visible, .copy-btn:focus-visible {
+    outline: 2px solid var(--cinnabar);
+    outline-offset: 2px;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    flex: none;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 0;
+    border-top: 1px solid var(--rule);
+    border-left: 1px solid var(--rule);
+  }
+
+  .card {
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding: 24px 22px 20px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+  .card-index { font-family: var(--mono); font-size: 12px; color: var(--cinnabar); letter-spacing: 0.06em; }
+  .card-en { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; text-align: right; }
+
+  .icon-stage {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 0 16px;
+  }
+
+  .icon-tile {
+    width: 132px;
+    height: 132px;
+    flex: none;
+    background: var(--tile-bg);
+    border-radius: var(--tile-radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-radius 220ms ease, background-color 220ms ease;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) inset;
+  }
+
+  .icon-tile svg { width: 82px; height: 82px; color: var(--icon-fg); }
+  .icon-tile svg .logo-accent { fill: var(--icon-accent); color: var(--icon-accent); }
+
+  .sizes { display: flex; flex-direction: column; gap: 10px; }
+  .size-row { display: flex; align-items: flex-end; gap: 12px; }
+  .size-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .size-item svg { color: var(--icon-fg); display: block; }
+  .size-item svg .logo-accent { fill: var(--icon-accent); color: var(--icon-accent); }
+  .size-item span { font-family: var(--mono); font-size: 9px; color: var(--muted); }
+
+  .card h3 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .card h3 small { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0.04em; }
+
+  .card p { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .copy-btn {
+    font: inherit;
+    font-size: 12px;
+    background: transparent;
+    border: 0;
+    padding: 4px 0;
+    color: var(--cinnabar);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .band {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    padding: 24px 22px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 18px 12px;
+  }
+
+  .app-row { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .app-row .launcher { width: 92px; }
+  .app-row .launcher svg { width: 62%; height: 62%; }
+  .app-row b { font-weight: 600; font-size: 13px; }
+  .app-row span { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px 32px;
+  }
+
+  .note h3 { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cinnabar); margin: 0 0 8px; font-weight: 500; }
+  .note p { margin: 0; font-size: 14px; color: var(--muted); }
+  .note strong { color: var(--ink); font-weight: 600; }
+
+  .bg-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-top: 22px;
+  }
+
+  .bg-card { padding: 16px; border: 1px solid var(--rule); background: var(--panel); }
+  .bg-swatch { height: 74px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .bg-swatch svg { width: 44px; height: 44px; }
+  .bg-card b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .bg-card span { font-size: 12px; color: var(--muted); display: block; line-height: 1.55; }
+
+  .bg-editorial { background: #F2EDE2; color: #221F1A; }
+  .bg-editorial svg .logo-accent { fill: #AD3622; color: #AD3622; }
+  .bg-frosted { background: #1D1C1A; color: #F4EEE2; }
+  .bg-frosted svg .logo-accent { fill: #D8A25B; color: #D8A25B; }
+  .bg-container { background: #EBE4D6; color: #221F1A; }
+  .bg-container .inner { background: #FAF6EE; border: 1px solid #CFC4B1; padding: 12px 22px; border-radius: 14px; }
+  .bg-container svg .logo-accent { fill: #AD3622; color: #AD3622; }
+  .bg-swiss { background: #AD3622; color: #FFF7F0; }
+  .bg-swiss svg .logo-accent { fill: #FFF7F0; color: #FFF7F0; }
+
+  footer { padding-top: 28px; color: var(--muted); font-size: 12px; font-family: var(--mono); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; gap: 26px; }
+    .hero-specimen { align-items: flex-start; }
+    .launcher { width: 150px; }
+    .icon-stage { flex-direction: column; align-items: flex-start; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">OneFrame · Icon Study · 2026.12.16</p>
+      <h1>一格，定格一个画面</h1>
+      <p class="lead">七个应用图标方向，全部从「一格」出发：一个圆角方格、一枚播放三角、一段胶片或一只文件夹。每个方案只保留一到两个核心形体，至少四成画布留白，并逐一核对 16、24、32、48 像素下的清晰度。配色不使用蓝色，提供墨白、朱砂、松烟、鎏金四种落地方式。</p>
+    </div>
+    <div class="hero-specimen" aria-hidden="true">
+      <div class="launcher" id="heroLauncher">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/>
+        </svg>
+      </div>
+      <div class="launcher-caption">01 单格 · 当前配色预览</div>
+    </div>
+  </header>
+
+  <section aria-labelledby="directions-title">
+    <div class="section-head">
+      <h2 id="directions-title">七个方向</h2>
+      <p>点击配色与外形切换整页预览。每个方案都给出 SVG 矢量源码，选定方向后再导出安卓自适应图标资源。</p>
+    </div>
+
+    <div class="controls" role="group" aria-label="图标预览控制">
+      <div class="control-group" role="group" aria-label="配色">
+        <span class="control-label">配色</span>
+        <button class="pill" type="button" data-colorway="ink" aria-pressed="true"><span class="dot" style="background:#F2EDE2"></span>墨白</button>
+        <button class="pill" type="button" data-colorway="cinnabar" aria-pressed="false"><span class="dot" style="background:#AD3622"></span>朱砂</button>
+        <button class="pill" type="button" data-colorway="pine" aria-pressed="false"><span class="dot" style="background:#DF7444"></span>松烟</button>
+        <button class="pill" type="button" data-colorway="gilt" aria-pressed="false"><span class="dot" style="background:#D8A25B"></span>鎏金</button>
+      </div>
+      <div class="control-group" role="group" aria-label="应用图标外形">
+        <span class="control-label">外形</span>
+        <button class="pill" type="button" data-mask="squircle" aria-pressed="true">圆角方</button>
+        <button class="pill" type="button" data-mask="circle" aria-pressed="false">圆形</button>
+        <button class="pill" type="button" data-mask="soft" aria-pressed="false">超椭圆</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <article class="card">
+        <div class="card-top"><span class="card-index">01</span><span class="card-en">Framed Play</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>单格 <small>Framed Play</small></h3>
+        <p>实心圆角方格中挖出一枚圆角播放三角。方格是「一格」，挖空是「播放」，一块形体承担全部含义。最克制，缩小到 16 像素仍是清楚的盾形，默认推荐。</p>
+        <div class="card-foot"><span class="tag">单一形体 · 强烈缩小稳定性</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">02</span><span class="card-en">Stacked Frames</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>叠格 <small>Stacked Frames</small></h3>
+        <p>描边底格与实色前格错位叠放，前格内挖播放口。两格暗示连续画面与帧队列，朱砂只落在正在播放的那一格上，是七个方案里层次最丰富的一个。</p>
+        <div class="card-foot"><span class="tag">双形体 · 强调色落点明确</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">03</span><span class="card-en">Grid Select</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>选格 <small>Grid Select</small></h3>
+        <p>三个圆点代表媒体库中待选的缩略格，右下角实色格代表被选中的一帧，内部挖播放口。把「从一格格里挑一个来播」画成图形，最有产品语义。</p>
+        <div class="card-foot"><span class="tag">点阵 + 选中态 · 略带故事性</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">04</span><span class="card-en">Film Cell</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>胶片一格 <small>Film Cell</small></h3>
+        <p>一截横向胶片：左侧两枚齿孔定位画幅，右侧播放键点亮。电影感最强，在桌面图标或启动页上很有气氛；16 像素时齿孔会变弱，适合 32 像素以上的位置。</p>
+        <div class="card-foot"><span class="tag">胶片隐喻 · 横构图</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">05</span><span class="card-en">Viewfinder</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>取景框 <small>Viewfinder</small></h3>
+        <p>四角取景框围住播放三角，取「取景、定帧」之意。留白最大、最有编辑感；细描边在 16 像素下会变淡，建议只用于大尺寸图标或品牌物料。</p>
+        <div class="card-foot"><span class="tag">四角线框 · 编辑感最强</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">06</span><span class="card-en">Folder Play</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>折格 <small>Folder Play</small></h3>
+        <p>文件夹肩部轮廓内挖播放口，把「从系统文件夹导入」和「播放」压进一个厚实剪影。与产品功能最贴合，缩小稳定性接近方案 01，也是七个方案里最容易被一眼读懂的。</p>
+        <div class="card-foot"><span class="tag">文件夹剪影 · 功能语义直白</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-index">07</span><span class="card-en">一 · 口 Monogram</span></div>
+        <div class="icon-stage">
+          <div class="icon-tile"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg></div>
+          <div class="sizes" aria-label="小尺寸预览">
+            <div class="size-row">
+              <div class="size-item"><svg width="48" height="48" viewBox="0 0 100 100"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg><span>48</span></div>
+              <div class="size-item"><svg width="32" height="32" viewBox="0 0 100 100"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg><span>32</span></div>
+              <div class="size-item"><svg width="24" height="24" viewBox="0 0 100 100"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg><span>24</span></div>
+              <div class="size-item"><svg width="16" height="16" viewBox="0 0 100 100"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg><span>16</span></div>
+            </div>
+          </div>
+        </div>
+        <h3>一 · 口 <small>Monogram</small></h3>
+        <p>横画为「一」，下方方框为「格」，框中嵌播放三角，把中文品牌名直接图形化。辨识度独一无二；在英文语境中需要同时出现「OneFrame」字标，且横画在 16 像素下偏细。</p>
+        <div class="card-foot"><span class="tag">中文造字 · 需配字标</span><button class="copy-btn" type="button">复制 SVG</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="launcher-title">
+    <div class="section-head">
+      <h2 id="launcher-title">作为应用图标</h2>
+      <p>下方按当前配色与外形显示七个方案的桌面图标效果。安卓自适应图标由 108dp 前景层、背景色与单色主题层组成，选定方向后一次生成。</p>
+    </div>
+    <div class="band" id="appBand">
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div><b>01 单格</b><span>Framed Play</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><rect x="19" y="19" width="48" height="48" rx="13" stroke="currentColor" stroke-width="3.6"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 52 37 H 70 A 13 13 0 0 1 83 50 V 68 A 13 13 0 0 1 70 81 H 52 A 13 13 0 0 1 39 68 V 50 A 13 13 0 0 1 52 37 Z M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"/></svg></div><b>02 叠格</b><span>Stacked Frames</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><circle cx="34" cy="34" r="5" fill="currentColor"/><circle cx="64" cy="34" r="5" fill="currentColor"/><circle cx="34" cy="64" r="5" fill="currentColor"/><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 58 48 H 70 A 10 10 0 0 1 80 58 V 70 A 10 10 0 0 1 70 80 H 58 A 10 10 0 0 1 48 70 V 58 A 10 10 0 0 1 58 48 Z M 57 57.5 Q 57 54 60.05 55.72 L 69.95 61.28 Q 73 63 69.95 64.72 L 60.05 70.28 Q 57 72 57 68.5 Z"/></svg></div><b>03 选格</b><span>Grid Select</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><rect x="16" y="32" width="68" height="36" rx="10" stroke="currentColor" stroke-width="3.8"/><circle cx="26" cy="43" r="3" fill="currentColor"/><circle cx="26" cy="57" r="3" fill="currentColor"/><path class="logo-accent" fill="currentColor" d="M 45 44.5 Q 45 41 48.13 42.57 L 59.87 48.43 Q 63 50 59.87 51.57 L 48.13 57.43 Q 45 59 45 55.5 Z"/></svg></div><b>04 胶片</b><span>Film Cell</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M 22 40 V 28 Q 22 22 28 22 H 40"/><path d="M 60 22 H 72 Q 78 22 78 28 V 40"/><path d="M 78 60 V 72 Q 78 78 72 78 H 60"/><path d="M 40 78 H 28 Q 22 78 22 72 V 60"/></g><path class="logo-accent" fill="currentColor" d="M 42 43 Q 42 37 47.17 40.05 L 58.83 46.95 Q 64 50 58.83 53.05 L 47.17 59.95 Q 42 63 42 57 Z"/></svg></div><b>05 取景框</b><span>Viewfinder</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 27 23 H 41 Q 45.2 23 47.8 26.6 L 51 31 H 73 Q 80 31 80 38 V 70 Q 80 78 72 78 H 28 Q 20 78 20 70 V 30 Q 20 23 27 23 Z M 42 50 Q 42 44 47.41 46.59 L 59.59 52.41 Q 65 55 59.59 57.59 L 47.41 63.41 Q 42 66 42 60 Z"/></svg></div><b>06 折格</b><span>Folder Play</span></div>
+      <div class="app-row"><div class="launcher"><svg viewBox="0 0 100 100"><rect x="24" y="20" width="52" height="9" rx="4.5" fill="currentColor"/><rect x="26" y="40" width="48" height="42" rx="12" stroke="currentColor" stroke-width="4.2"/><path class="logo-accent" fill="currentColor" d="M 44 55 Q 44 51 47.5 52.94 L 58.5 59.06 Q 62 61 58.5 62.94 L 47.5 69.06 Q 44 71 44 67 Z"/></svg></div><b>07 一 · 口</b><span>Monogram</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="display-title">
+    <div class="section-head">
+      <h2 id="display-title">展示背景与落地建议</h2>
+      <p>从 Logo Generator 的十二种背景风格里挑出四种与产品气质一致的：纸本编辑、磨砂穹顶、UI 容器、瑞士扁平。前两种用于宣传图，后两种用于应用内与商店物料。</p>
+    </div>
+    <div class="bg-strip">
+      <div class="bg-card">
+        <div class="bg-swatch bg-editorial"><svg viewBox="0 0 100 100"><path fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div>
+        <b>纸本编辑</b><span>暖纸底与大面积留白，最贴合「一格」的编辑气质，作主展示。</span>
+      </div>
+      <div class="bg-card">
+        <div class="bg-swatch bg-frosted"><svg viewBox="0 0 100 100"><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div>
+        <b>磨砂穹顶</b><span>深钛灰和轻微颗粒，用来呈现鎏金或松烟配色的夜间模式。</span>
+      </div>
+      <div class="bg-card">
+        <div class="bg-swatch bg-container"><div class="inner"><svg viewBox="0 0 100 100"><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div></div>
+        <b>UI 容器</b><span>把图标放进浅色卡片容器里，适合应用内空态与设置页品牌标识。</span>
+      </div>
+      <div class="bg-card">
+        <div class="bg-swatch bg-swiss"><svg viewBox="0 0 100 100"><path class="logo-accent" fill="currentColor" fill-rule="evenodd" d="M 36 17 H 64 A 19 19 0 0 1 83 36 V 64 A 19 19 0 0 1 64 83 H 36 A 19 19 0 0 1 17 64 V 36 A 19 19 0 0 1 36 17 Z M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"/></svg></div>
+        <b>瑞士扁平</b><span>纯朱砂底与白色图形，用于应用商店横幅和发布说明。</span>
+      </div>
+    </div>
+
+    <div class="notes" style="margin-top:32px;">
+      <div class="note"><h3>设计原则</h3><p><strong>一到两个核心形体</strong>，至少 40% 负空间。描边统一 3.6–4.6，所有切角用圆角，避免尖锐缺口。每个方案只设一个视觉焦点。</p></div>
+      <div class="note"><h3>配色约束</h3><p>图标不绑定单一主题色。默认用<strong>墨白</strong>单色；需要彩色时只在叠格、选格、胶片、取景框、一·口的第二形体上落<strong>朱砂</strong>，其余保持大面积留白。</p></div>
+      <div class="note"><h3>小尺寸取舍</h3><p>01 单格、06 折格、02 叠格在 16 像素仍可读；04 胶片、05 取景框、07 一·口建议限制在 32 像素以上，或为小尺寸单独提供简化版。</p></div>
+      <div class="note"><h3>待你拍板</h3><p>在反馈里给出编号即可：<strong>A</strong> 选 01–07 的首选，<strong>B</strong> 选配色（墨白 / 朱砂 / 松烟 / 鎏金），<strong>C</strong> 选安卓外形（圆角方 / 圆形 / 超椭圆）。选定后接入自适应图标与启动页。</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>ONEFRAME · ICON STUDY</span>
+    <span>SVG 源码位于 .tmp/design-20261216/icons/svg/ · 512px PNG 位于 exports/</span>
+  </footer>
+</div>
+
+<script>
+  const colorways = {
+    ink:      { bg: '#F2EDE2', fg: '#221F1A', accent: '#221F1A' },
+    cinnabar: { bg: '#F2EDE2', fg: '#221F1A', accent: '#AD3622' },
+    pine:     { bg: '#17211C', fg: '#F2EFE4', accent: '#DF7444' },
+    gilt:     { bg: '#100F0D', fg: '#F4EEE2', accent: '#D8A25B' }
+  };
+  const masks = { squircle: '24%', circle: '50%', soft: '32%' };
+
+  const root = document.documentElement;
+  function setColorway(key) {
+    const c = colorways[key];
+    root.style.setProperty('--tile-bg', c.bg);
+    root.style.setProperty('--icon-fg', c.fg);
+    root.style.setProperty('--icon-accent', c.accent);
+    document.querySelectorAll('[data-colorway]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.colorway === key));
+    });
+  }
+  function setMask(key) {
+    root.style.setProperty('--tile-radius', masks[key]);
+    document.querySelectorAll('[data-mask]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.mask === key));
+    });
+  }
+  document.querySelectorAll('[data-colorway]').forEach(b => {
+    b.addEventListener('click', () => setColorway(b.dataset.colorway));
+  });
+  document.querySelectorAll('[data-mask]').forEach(b => {
+    b.addEventListener('click', () => setMask(b.dataset.mask));
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const card = btn.closest('.card');
+      const svg = card.querySelector('.icon-tile svg');
+      const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + svg.innerHTML + '</svg>';
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(source);
+        btn.textContent = '已复制';
+      } catch (err) {
+        btn.textContent = '复制失败，请手动复制';
+      }
+      setTimeout(() => { btn.textContent = original; }, 1600);
+    });
+  });
+</script>
