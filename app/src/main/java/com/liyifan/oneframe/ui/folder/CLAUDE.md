@@ -16,5 +16,6 @@ members:
   FolderTagDialog.kt: 批量标签底部弹层（ModalBottomSheet：surface 底与 extraLarge 圆角、标题「选择标签」与已选媒体数说明、新建输入框与「添加」按钮带内联校验错误、加载指示器、空标签引导文案「还没有标签，可在上方新建或到设置 > 标签管理」、LazyColumn 标签行以 52dp 最小触发行与 triStateToggleable(ToggleableState.On/Indeterminate/Off、Role.Checkbox) 呈现三态图标、标签名与媒体数、禁用态随 loading/creating/pending、弹层内错误文案 liveRegion 与底部 48dp「关闭」按钮）
   FolderPreferences.kt: 目录偏好模型 FolderPreferences（sortField/sortDirection/gridMode）与 FolderPreferencesStore/SharedPreferencesFolderPreferencesStore（folder_preferences 键 sort_field/sort_direction/grid_mode，异常 runCatching 回退默认）及纯 Kotlin FolderPreferencesCodec 解析/编码（枚举小写忽略大小写与空白，未知回退默认）
   FolderPlaylistExporter.kt: 目录 M3U 导出协调器（rememberFolderPlaylistExport：ActivityResultContracts.CreateDocument 选择路径、缓存待导出条目快照、IO 写 UTF-8、导出中禁用、成功/失败经 FolderMessage 提示）
-  FolderPlaylistImporter.kt: M3U 导入协调器（rememberFolderPlaylistImport：OpenDocument 多 MIME 选择、1MB 上限 UTF-8 读取、parseM3u/matchEntries 匹配 allItems 快照、结果消息提示与写入 PlaybackQueueHandoff 后导航）
+  FolderPlaylistImporter.kt: M3U 导入协调器（rememberFolderPlaylistImport：OpenDocument 多 MIME 选择、1MB 上限 UTF-8 读取、parseM3u/matchEntries 匹配 allItems 快照；部分匹配/重复时生成 PendingPlaylistImport 待确认，全部匹配直接写入 PlaybackQueueHandoff 后导航；无匹配/过大/读取失败提示）
+  FolderPlaylistImportDialog.kt: M3U 导入确认弹窗（展示已匹配/未匹配/重复跳过摘要与顺序播放说明，取消不播放、开始播放回调，48dp/liveRegion/stateDescription）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

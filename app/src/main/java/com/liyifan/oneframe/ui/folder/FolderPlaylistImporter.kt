@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
-[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE 与 playlistImportSuccessMessage
-[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U 并与媒体 URI 精确匹配，成功按播放列表顺序回传匹配媒体 id 供 FolderRoute 写入 PlaybackQueueHandoff 并导航首项；无匹配、文件过大、读取或解析失败经 onMessage 回传提示；取消选择不提示。
+[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
+[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE
+[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U 并与媒体 URI 精确匹配；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、读取或解析失败经 onMessage 回传提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,9 +40,19 @@ internal const val PLAYLIST_IMPORT_MAX_BYTES: Int = 1_048_576
 internal const val PLAYLIST_IMPORT_FAILED_MESSAGE = "读取播放列表失败，请重试"
 internal const val PLAYLIST_IMPORT_TOO_LARGE_MESSAGE = "播放列表文件过大"
 internal const val PLAYLIST_IMPORT_NO_MATCH_MESSAGE = "播放列表中没有找到当前文件夹内的媒体"
+internal const val PLAYLIST_IMPORT_CONFIRM_NOTE = "确认后将按播放列表顺序播放已匹配条目"
 
 internal data class PlaylistImportQueue(
     val mediaIds: List<Long>,
+    val unmatchedCount: Int,
+    val duplicateCount: Int,
+)
+
+/** 等待用户确认的播放列表导入结果；匹配媒体 id 已按播放列表顺序排好。 */
+internal data class PendingPlaylistImport(
+    val mediaIds: List<Long>,
+    val firstMediaId: Long,
+    val matchedCount: Int,
     val unmatchedCount: Int,
     val duplicateCount: Int,
 )
@@ -64,20 +75,37 @@ internal fun matchPlaylistToLibrary(
     )
 }
 
-internal fun playlistImportSuccessMessage(
+/** 无匹配条目时不弹窗；存在未匹配或重复跳过条目时需用户确认后才播放。 */
+internal fun shouldConfirmPlaylistImport(result: PlaylistImportQueue): Boolean =
+    result.mediaIds.isNotEmpty() && (result.unmatchedCount > 0 || result.duplicateCount > 0)
+
+internal fun pendingPlaylistImportFor(result: PlaylistImportQueue): PendingPlaylistImport? {
+    val firstMediaId = result.mediaIds.firstOrNull() ?: return null
+    return PendingPlaylistImport(
+        mediaIds = result.mediaIds,
+        firstMediaId = firstMediaId,
+        matchedCount = result.mediaIds.size,
+        unmatchedCount = result.unmatchedCount,
+        duplicateCount = result.duplicateCount,
+    )
+}
+
+internal fun playlistImportSummaryMessage(
     matchedCount: Int,
     unmatchedCount: Int,
     duplicateCount: Int,
-): String {
-    val builder = StringBuilder("已从播放列表匹配 $matchedCount 个条目")
-    if (unmatchedCount > 0) builder.append("，另有 $unmatchedCount 个条目未找到")
-    if (duplicateCount > 0) builder.append("，已跳过 $duplicateCount 个重复条目")
-    return builder.toString()
-}
+): String = buildList {
+    add("已匹配 $matchedCount 个条目")
+    if (unmatchedCount > 0) add("另有 $unmatchedCount 个未在当前文件夹找到")
+    if (duplicateCount > 0) add("已跳过 $duplicateCount 个重复条目")
+}.joinToString("\n")
 
 internal class FolderPlaylistImport(
     val isImporting: Boolean,
+    val pendingImport: PendingPlaylistImport?,
     val onImportRequested: () -> Unit,
+    val onConfirmPendingImport: () -> Unit,
+    val onDismissPendingImport: () -> Unit,
 )
 
 @Composable
@@ -85,6 +113,7 @@ internal fun rememberFolderPlaylistImport(
     libraryItems: () -> List<MediaItemEntity>,
     onPlayQueue: (List<Long>) -> Unit,
     onMessage: (String) -> Unit,
+    resetKey: Any? = null,
 ): FolderPlaylistImport {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -92,6 +121,11 @@ internal fun rememberFolderPlaylistImport(
     val latestOnPlayQueue by rememberUpdatedState(onPlayQueue)
     val latestOnMessage by rememberUpdatedState(onMessage)
     var isImporting by remember { mutableStateOf(false) }
+    var pendingImport by remember { mutableStateOf<PendingPlaylistImport?>(null) }
+
+    LaunchedEffect(resetKey) {
+        pendingImport = null
+    }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -118,14 +152,9 @@ internal fun rememberFolderPlaylistImport(
                 onSuccess = { queue ->
                     if (queue.mediaIds.isEmpty()) {
                         latestOnMessage(PLAYLIST_IMPORT_NO_MATCH_MESSAGE)
+                    } else if (shouldConfirmPlaylistImport(queue)) {
+                        pendingImport = pendingPlaylistImportFor(queue)
                     } else {
-                        latestOnMessage(
-                            playlistImportSuccessMessage(
-                                matchedCount = queue.mediaIds.size,
-                                unmatchedCount = queue.unmatchedCount,
-                                duplicateCount = queue.duplicateCount,
-                            ),
-                        )
                         latestOnPlayQueue(queue.mediaIds)
                     }
                 },
@@ -144,8 +173,10 @@ internal fun rememberFolderPlaylistImport(
 
     return FolderPlaylistImport(
         isImporting = isImporting,
+        pendingImport = pendingImport,
         onImportRequested = {
-            if (!isImporting) {
+            if (!isImporting && pendingImport == null) {
+                pendingImport = null
                 isImporting = true
                 val launched = runCatching { launcher.launch(PLAYLIST_IMPORT_MIME_TYPES) }
                 if (launched.isFailure) {
@@ -153,6 +184,14 @@ internal fun rememberFolderPlaylistImport(
                     latestOnMessage(PLAYLIST_IMPORT_FAILED_MESSAGE)
                 }
             }
+        },
+        onConfirmPendingImport = {
+            val pending = pendingImport
+            pendingImport = null
+            if (pending != null) latestOnPlayQueue(pending.mediaIds)
+        },
+        onDismissPendingImport = {
+            pendingImport = null
         },
     )
 }

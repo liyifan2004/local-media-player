@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 ui.folder（PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PlaylistImportQueue、matchPlaylistToLibrary、playlistImportSuccessMessage）；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
-[OUTPUT]: 导出 FolderPlaylistImportTest（导入 MIME、上限与文案常量、匹配媒体 id 队列顺序与解析集成测试）
-[POS]: ui/folder 的单元测试。锁定 M3U 播放列表导入的文件选择 MIME 列表、读取上限、无匹配/过大/失败提示、成功数量文案与播放列表到媒体 id 的顺序映射去重规则。
+[INPUT]: 依赖 JUnit 4；依赖主源码 ui.folder（PLAYLIST_IMPORT_CONFIRM_NOTE、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PendingPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、pendingPlaylistImportFor、playlistImportSummaryMessage、shouldConfirmPlaylistImport）；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
+[OUTPUT]: 导出 FolderPlaylistImportTest（导入 MIME、上限与文案常量、确认条件、待确认数据转换、摘要文案、匹配媒体 id 队列顺序与解析集成测试）
+[POS]: ui/folder 的单元测试。锁定 M3U 播放列表导入的文件选择 MIME 列表、读取上限、无匹配/过大/失败提示、需确认条件（存在未匹配或重复跳过且已匹配非空）、摘要文案与播放列表到媒体 id 的顺序映射去重规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,8 @@ import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.domain.MediaType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,15 +55,44 @@ class FolderPlaylistImportTest {
     }
 
     @Test
-    fun success_message_reports_matched_unmatched_and_duplicate_counts() {
-        assertEquals("已从播放列表匹配 3 个条目", playlistImportSuccessMessage(3, 0, 0))
+    fun confirm_only_when_matched_non_empty_and_has_unmatched_or_duplicates() {
+        assertFalse(shouldConfirmPlaylistImport(PlaylistImportQueue(listOf(1L, 2L), 0, 0)))
+        assertTrue(shouldConfirmPlaylistImport(PlaylistImportQueue(listOf(1L, 2L), 1, 0)))
+        assertTrue(shouldConfirmPlaylistImport(PlaylistImportQueue(listOf(1L, 2L), 0, 2)))
+        assertTrue(shouldConfirmPlaylistImport(PlaylistImportQueue(listOf(1L), 1, 2)))
+        assertFalse(shouldConfirmPlaylistImport(PlaylistImportQueue(emptyList(), 3, 1)))
+    }
+
+    @Test
+    fun pending_import_maps_queue_and_returns_null_for_empty_match() {
+        assertNull(pendingPlaylistImportFor(PlaylistImportQueue(emptyList(), 2, 0)))
         assertEquals(
-            "已从播放列表匹配 2 个条目，另有 1 个条目未找到",
-            playlistImportSuccessMessage(2, 1, 0),
+            PendingPlaylistImport(
+                mediaIds = listOf(7L, 3L),
+                firstMediaId = 7L,
+                matchedCount = 2,
+                unmatchedCount = 1,
+                duplicateCount = 2,
+            ),
+            pendingPlaylistImportFor(PlaylistImportQueue(listOf(7L, 3L), 1, 2)),
+        )
+    }
+
+    @Test
+    fun summary_message_lists_non_zero_counts_and_confirm_note() {
+        assertEquals("确认后将按播放列表顺序播放已匹配条目", PLAYLIST_IMPORT_CONFIRM_NOTE)
+        assertEquals("已匹配 3 个条目", playlistImportSummaryMessage(3, 0, 0))
+        assertEquals(
+            "已匹配 2 个条目\n另有 1 个未在当前文件夹找到",
+            playlistImportSummaryMessage(2, 1, 0),
         )
         assertEquals(
-            "已从播放列表匹配 2 个条目，另有 1 个条目未找到，已跳过 2 个重复条目",
-            playlistImportSuccessMessage(2, 1, 2),
+            "已匹配 2 个条目\n已跳过 2 个重复条目",
+            playlistImportSummaryMessage(2, 0, 2),
+        )
+        assertEquals(
+            "已匹配 2 个条目\n另有 1 个未在当前文件夹找到\n已跳过 2 个重复条目",
+            playlistImportSummaryMessage(2, 1, 2),
         )
     }
 

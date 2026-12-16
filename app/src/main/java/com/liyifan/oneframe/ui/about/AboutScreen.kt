@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（buildAnnotatedString、LinkAnnotation、TextLinkStyles）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader 与 ui.theme
+[INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（buildAnnotatedString、LinkAnnotation、TextLinkStyles）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader 与 ui.theme
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中可点击的 GitHub 仓库链接）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号与常量文案，不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.BuildConfig
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -57,23 +59,23 @@ import com.liyifan.oneframe.ui.theme.appColors
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
 
-private val privacyStatements = listOf(
-    "媒体库元数据与播放进度仅保存在本机 Room 数据库。",
-    "应用设置与更新状态仅保存在本机 SharedPreferences。",
-    "无账号、无广告、无统计上报、无内嵌追踪。",
-    "网络仅用于检查更新、从 GitHub 下载安装包，以及未来用户主动发起的在线能力。",
-    "已关闭系统云备份（allowBackup=false），数据不会随系统备份离开本机。",
-    "导出设置只在用户主动选择文件后写入本地，不会自动上传任何内容。",
-    "媒体库备份包含媒体 URI、播放进度与收藏，仅由用户主动导出到本地文件，不包含文件名与路径。",
+private val privacyStatementResources = listOf(
+    R.string.about_privacy_local_database,
+    R.string.about_privacy_local_preferences,
+    R.string.about_privacy_no_account_or_tracking,
+    R.string.about_privacy_network_usage,
+    R.string.about_privacy_cloud_backup_disabled,
+    R.string.about_privacy_settings_export,
+    R.string.about_privacy_library_backup,
 )
 
-private val openSourceComponents = listOf(
-    "Kotlin / Coroutines" to "Apache-2.0",
-    "Jetpack Compose / Material3" to "Apache-2.0",
-    "Media3 ExoPlayer" to "Apache-2.0",
-    "Room" to "Apache-2.0",
-    "WorkManager" to "Apache-2.0",
-    "Navigation Compose" to "Apache-2.0",
+private val openSourceComponentResources = listOf(
+    R.string.about_license_component_kotlin_coroutines to R.string.about_license_apache_2_0,
+    R.string.about_license_component_jetpack_compose to R.string.about_license_apache_2_0,
+    R.string.about_license_component_media3_exoplayer to R.string.about_license_apache_2_0,
+    R.string.about_license_component_room to R.string.about_license_apache_2_0,
+    R.string.about_license_component_workmanager to R.string.about_license_apache_2_0,
+    R.string.about_license_component_navigation_compose to R.string.about_license_apache_2_0,
 )
 
 @Composable
@@ -99,7 +101,7 @@ private fun AboutScreen(onBack: () -> Unit) {
     Scaffold(
         containerColor = appColors.background,
         topBar = {
-            AppTopBar(title = "关于一格", onBack = onBack)
+            AppTopBar(title = stringResource(R.string.about_title), onBack = onBack)
         },
     ) { padding ->
         LazyColumn(
@@ -119,44 +121,44 @@ private fun AboutScreen(onBack: () -> Unit) {
             }
             item(key = "privacy-header") {
                 SectionHeader(
-                    title = "隐私说明",
+                    title = stringResource(R.string.about_privacy_section_title),
                     modifier = Modifier.padding(top = Spacing.s12),
                 )
             }
             item(key = "privacy-card") {
                 AboutCard {
-                    privacyStatements.forEachIndexed { index, statement ->
+                    privacyStatementResources.forEachIndexed { index, statementRes ->
                         if (index > 0) Spacer(Modifier.height(Spacing.s12))
-                        BulletLine(text = statement)
+                        BulletLine(text = stringResource(statementRes))
                     }
                 }
             }
             item(key = "license-header") {
                 SectionHeader(
-                    title = "开源许可",
+                    title = stringResource(R.string.about_license_section_title),
                     modifier = Modifier.padding(top = Spacing.s12),
                 )
             }
             item(key = "license-card") {
                 AboutCard {
                     Text(
-                        text = "本应用基于以下开源组件构建：",
+                        text = stringResource(R.string.about_license_intro),
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textSecondary,
                     )
                     Spacer(Modifier.height(Spacing.s12))
-                    openSourceComponents.forEachIndexed { index, (component, license) ->
+                    openSourceComponentResources.forEachIndexed { index, (component, license) ->
                         if (index > 0) Spacer(Modifier.height(Spacing.s8))
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = component,
+                                text = stringResource(component),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = appColors.textPrimary,
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(Spacing.s8))
                             Text(
-                                text = license,
+                                text = stringResource(license),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = appColors.textTertiary,
                             )
@@ -164,7 +166,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(Spacing.s12))
                     Text(
-                        text = "完整许可证文本可在仓库中查看。",
+                        text = stringResource(R.string.about_license_footer),
                         style = MaterialTheme.typography.bodySmall,
                         color = appColors.textTertiary,
                     )
@@ -172,7 +174,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                     HorizontalDivider(color = appColors.borderSubtle)
                     Spacer(Modifier.height(Spacing.s12))
                     Text(
-                        text = "GitHub 仓库",
+                        text = stringResource(R.string.about_github_repo_label),
                         style = MaterialTheme.typography.titleSmall,
                         color = appColors.textPrimary,
                     )
@@ -219,20 +221,20 @@ private fun BrandCard() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "一格 OneFrame",
+                text = stringResource(R.string.about_brand_name),
                 style = MaterialTheme.typography.headlineSmall,
                 color = appColors.textPrimary,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = "v${BuildConfig.VERSION_NAME}",
+                text = stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textSecondary,
             )
             Spacer(Modifier.height(Spacing.s12))
             Text(
-                text = "本地音视频播放器 · 按系统文件夹层级导入、浏览与续播 · 离线本地优先",
+                text = stringResource(R.string.about_brand_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textSecondary,
                 textAlign = TextAlign.Center,

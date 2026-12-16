@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OneFrame</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search Media</string>
+    <string name="shortcut_search_disabled">This device cannot open the Search Media shortcut</string>
+    <string name="shortcut_import_short">Import</string>
+    <string name="shortcut_import_long">Import Folder</string>
+    <string name="shortcut_import_disabled">This device cannot open the Import Folder shortcut</string>
+    <string name="widget_continue_watching_label">Continue Watching</string>
+    <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
+    <string name="widget_continue_watching_empty_title">No watch history yet</string>
+    <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame and import media</string>
+
+    <string name="about_title">About OneFrame</string>
+    <string name="about_brand_name">OneFrame</string>
+    <string name="about_version_format">v%1$s</string>
+    <string name="about_brand_tagline">Local audio and video player · Import, browse, and resume by system folder hierarchy · Offline and local-first</string>
+    <string name="about_privacy_section_title">Privacy</string>
+    <string name="about_privacy_local_database">Media library metadata and playback progress are stored only in the local Room database.</string>
+    <string name="about_privacy_local_preferences">App settings and update state are stored only in local SharedPreferences.</string>
+    <string name="about_privacy_no_account_or_tracking">No accounts, no ads, no analytics, no embedded tracking.</string>
+    <string name="about_privacy_network_usage">Network access is used only to check for updates, download installers from GitHub, and for future online features the user starts on purpose.</string>
+    <string name="about_privacy_cloud_backup_disabled">System cloud backup is disabled (allowBackup=false), so data never leaves this device through system backup.</string>
+    <string name="about_privacy_settings_export">Exported settings are written locally only after the user picks a file. Nothing is uploaded automatically.</string>
+    <string name="about_privacy_library_backup">Media library backups contain media URIs, playback progress, and favorites. They are exported to a local file only when the user asks, and never include file names or paths.</string>
+    <string name="about_license_section_title">Open-Source Licenses</string>
+    <string name="about_license_intro">This app is built with the following open-source components:</string>
+    <string name="about_license_component_kotlin_coroutines">Kotlin / Coroutines</string>
+    <string name="about_license_component_jetpack_compose">Jetpack Compose / Material3</string>
+    <string name="about_license_component_media3_exoplayer">Media3 ExoPlayer</string>
+    <string name="about_license_component_room">Room</string>
+    <string name="about_license_component_workmanager">WorkManager</string>
+    <string name="about_license_component_navigation_compose">Navigation Compose</string>
+    <string name="about_license_apache_2_0">Apache-2.0</string>
+    <string name="about_license_footer">Full license texts are available in the repository.</string>
+    <string name="about_github_repo_label">GitHub Repository</string>
+</resources>
