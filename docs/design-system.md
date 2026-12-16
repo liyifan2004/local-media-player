@@ -326,7 +326,7 @@ omitted: []
 - **中文小字号字重**：SemiBold 仅用于 14sp 及以上的 `titleSmall` / `labelLarge` 等；12sp 及以下标签使用 Medium（`labelMedium` / `labelSmall`），避免低字号中文笔画粘连。
 - **多窗口最小宽度**：320dp 宽度归类 COMPACT，网格保持最小两列、主题网格两列、内容不强制限宽，由 `ScreenLayoutPolicy.widthClass` 统一判定。
 
-模块化导航见 `docs/design-system-modules.md`；素材与命名规范见 `docs/design-assets/asset-naming.md`。
+模块化导航见 `docs/design-system-modules.md`；未实施项决策见 `docs/decision-log.md`；素材与命名规范见 `docs/design-assets/asset-naming.md`。
 
 
 ### 9.6 评估记录（Material You / 可读行宽 / APCA / 品牌展示背景）

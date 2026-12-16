@@ -628,11 +628,11 @@
 - **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ✅；v0.5.77；PaletteContrastTest 模拟；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
 - **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ✅；v0.5.45；AppStatusMessage；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）
 - **VIS-A23** 评估 Material You 动态取色（Android 12+）与「禁用蓝色」规则的兼容方案（去蓝暖化或仅取中性色）（状态 ✅；v0.6.1；design-system §9.6 评估；优先级 P3；IMP android.md；DS §1.1 全局规则 1）
-- **VIS-A24** 主题导出为 JSON/文本分享，支持从文件导入（状态 ⬜；优先级 P3；主题体系候选）
-- **VIS-A25** 自定义主题编辑器：用户选底色/强调色，自动生成全套语义 Token 并校验对比度（状态 ⬜；优先级 P3；QIAOMU 12 颜色井；A2 门禁复用）
-- **VIS-A26** 以 OKLCH 重新派生全部色阶，消除手工色偏并保证色相感知均匀（状态 ⬜；优先级 P3；ID §7 感知均匀性；IMP colorize；DSYS）
-- **VIS-A27** 主题「收藏/最近使用」机制（仅当主题数量继续增长时）（状态 ⬜；优先级 P3；NUDGE 11 效率）
-- **VIS-A28** 亮暗切换支持按时间/日落自动切换（本地，无网络依赖）（状态 ⬜；优先级 P3；主题体系候选）
+- **VIS-A24** 主题导出为 JSON/文本分享，支持从文件导入（状态 ✅（v0.6.5；由设置备份 JSON 覆盖）；优先级 P3；主题体系候选）
+- **VIS-A25** 自定义主题编辑器：用户选底色/强调色，自动生成全套语义 Token 并校验对比度（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；QIAOMU 12 颜色井；A2 门禁复用）
+- **VIS-A26** 以 OKLCH 重新派生全部色阶，消除手工色偏并保证色相感知均匀（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；ID §7 感知均匀性；IMP colorize；DSYS）
+- **VIS-A27** 主题「收藏/最近使用」机制（仅当主题数量继续增长时）（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；NUDGE 11 效率）
+- **VIS-A28** 亮暗切换支持按时间/日落自动切换（本地，无网络依赖）（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；主题体系候选）
 - **VIS-A29** 启动窗口底色跟随上次主题（当前 themes.xml 固定 `#FAFAFA`）（状态 ✅；v0.5.44；StartupThemePolicy + 八套启动样式；优先级 P1；res/values/colors.xml、themes.xml；DS §2.2）
 - **VIS-A30** `themes.xml` 补齐 `windowLightNavigationBar` 与主题明暗同步（状态 ✅；v0.5.47；values-v27 八套启动样式；优先级 P1；代码只有 windowLightStatusBar，DS §2.2 已声明导航栏；文档漂移）
 - **VIS-A31** 播放器内强制白色系统栏图标、退出恢复主题明暗的回归测试（状态 🔧；优先级 P2；PlayerScreenEffects.kt；DS §6.5）
@@ -661,11 +661,11 @@
 - **VIS-B22** 图标对比度校验：功能图标与按压缩放后仍 ≥ 3:1（状态 ✅；v0.5.50；PaletteContrastTest 功能图标色 × 全部表面层；优先级 P1；NUDGE 15；PRORULE icon contrast）
 - **VIS-B23** 图标 filled/outlined 层级纪律：同级不混用实心与线框（状态 ✅；v0.5.87；brand-guidelines 图标层级纪律；优先级 P2；PRORULE；NUDGE 13 视觉）
 - **VIS-B24** 播放器步进按钮（10 秒）图标与内嵌文字的光学对齐校准（状态 🔧；优先级 P2；PlayerControls.kt；NUDGE 7）
-- **VIS-B25** 通知栏大图标/颜色 accent 与主题一致性（状态 ⬜；优先级 P2；PlaybackService.kt；PRORULE）
-- **VIS-B26** 用 logo-generator 12 背景中的 4 选（纸本编辑/磨砂穹顶/UI 容器/瑞士扁平）产出品牌展示图（状态 ⬜；优先级 P2；ICON 展示背景段；LOGO background_styles.md）
+- **VIS-B25** 通知栏大图标/颜色 accent 与主题一致性（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；PlaybackService.kt；PRORULE）
+- **VIS-B26** 用 logo-generator 12 背景中的 4 选（纸本编辑/磨砂穹顶/UI 容器/瑞士扁平）产出品牌展示图（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；ICON 展示背景段；LOGO background_styles.md）
 - **VIS-B27** 评估其余 8 种展示背景（void/frosted/fluid/spotlight/analog_liquid/led_matrix/iridescent/morning/clinical）取舍（状态 ✅；v0.6.1；design-system §9.6 结论；优先级 P3；LOGO background_styles.md）
-- **VIS-B28** 应用商店图标 512×512、Feature Graphic 1024×500、手机截图模板（状态 ⬜；优先级 P2；LOGO SKILL；PRORULE 资产）
-- **VIS-B29** 应用内主视觉/商店宣传图统一暖纸编辑或深墨影院两套背景（状态 ⬜；优先级 P2；ICON 展示背景；QIAOMU 纸本/编辑风格）
+- **VIS-B28** 应用商店图标 512×512、Feature Graphic 1024×500、手机截图模板（状态 ✅（v0.6.5；docs/design-assets/store/）；优先级 P2；LOGO SKILL；PRORULE 资产）
+- **VIS-B29** 应用内主视觉/商店宣传图统一暖纸编辑或深墨影院两套背景（状态 ✅（v0.6.5；暖纸编辑 + 深墨影院两张 Feature Graphic）；优先级 P2；ICON 展示背景；QIAOMU 纸本/编辑风格）
 - **VIS-B30** 品牌色定义：墨白、朱砂、松烟、鎏金四色与 8 套主题 accent 的从属关系（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；ICON 配色约束；COLOR）
 - **VIS-B31** 品牌资产清单与导出流程：SVG master → PNG 24/48/512/1024 → 自适应 XML → 单色层（状态 ✅；v0.5.59；docs/design-assets/README.md；优先级 P1；ICON 落地建议；LOGO SKILL 交付）
 - **VIS-B32** 编写图标/品牌专项规范（禁止拉伸、改色、旋转、加描边阴影）（状态 ✅；v0.5.75；brand-guidelines.md；优先级 P2；F20 1+7 图标专项；QIAOMU 视觉风格）
@@ -673,10 +673,10 @@
 - **VIS-C2** 时间、时长、进度、倍速、音量与计数统一 `TextStyle.tabular()`（状态 ✅；优先级 —；TYPE；DS §1.1 规则 5）
 - **VIS-C3** 评估引入品牌字体或保持系统字体（包体、中文覆盖、动态字重成本）（状态 🔀；优先级 P2；DS §8 无字体文件；IMP typeset.md）
 - **VIS-C4** 明确中英文混排规则：中文字体回退、英文/数字主字体、混排基线与空格（状态 ✅；v0.5.82；design-system §3 混排规则；优先级 P2；Type.kt `FontFamily.SansSerif`；IMP typeset）
-- **VIS-C5** 数字字体专项：验证 `tnum` 在系统字体及各厂商 ROM 是否生效并提供兜底（状态 ⬜；优先级 P2；Type.kt TabularNumberFeature；PRORULE）
+- **VIS-C5** 数字字体专项：验证 `tnum` 在系统字体及各厂商 ROM 是否生效并提供兜底（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；Type.kt TabularNumberFeature；PRORULE）
 - **VIS-C6** 核对字阶实际使用面：headlineMedium 26sp、displaySmall 32sp 是否每屏不超过三档字号（状态 🔧；优先级 P1；NUDGE 1 排版；TYPE）
 - **VIS-C7** 按语言区分字距：负字距仅用于拉丁/数字，中文标题字距归零（状态 ✅；v0.5.82；Type.kt 标题字距统一 0；优先级 P2；TYPE displaySmall -0.4sp 等）
-- **VIS-C8** 标题平衡换行策略：长标题/空态标题手动断行或 Compose 自适应，避免孤字（状态 ⬜；优先级 P2；ID §9 孤字抑制；IMP typeset line breaks）
+- **VIS-C8** 标题平衡换行策略：长标题/空态标题手动断行或 Compose 自适应，避免孤字（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；ID §9 孤字抑制；IMP typeset line breaks）
 - **VIS-C9** 正文行高校准：15sp/22sp（1.47）接近下限，中文建议 ≥1.5 并实测长句（状态 🔧；优先级 P2；TYPE bodyLarge；IMP typeset）
 - **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ✅；v0.5.96；copywriting-guide 行首禁则说明；优先级 P3；ID §9 标点悬挂）
 - **VIS-C11** 按钮/按钮内文字与关键标签强制单行省略的全量审计（状态 🔧；优先级 P1；DS §3；PRORULE 溢出）
@@ -685,7 +685,7 @@
 - **VIS-C14** 三级文字对比度复验：textTertiary 在 surfaceElevated 上（8 主题已测，保留）（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ✅；v0.5.96；copywriting-guide 对比度分级；优先级 P3；IMP colorize 对比表）
 - **VIS-C16** 长文件名/目录名省略策略：尾部省略 vs 中间省略，保留扩展名与集数（状态 ✅；v0.5.80；FileNameEllipsisPolicy + 媒体信息区；优先级 P2；QIAOMU 14 文本截断；NUDGE 16）
-- **VIS-C17** 等宽数字覆盖度测试：扫描所有含时间/数值的 Composable 是否调用 `.tabular()`（状态 ⬜；优先级 P2；DS §1.1 规则 5；ID §9）
+- **VIS-C17** 等宽数字覆盖度测试：扫描所有含时间/数值的 Composable 是否调用 `.tabular()`（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；DS §1.1 规则 5；ID §9）
 - **VIS-C18** 文案标点规范：中英文间空格、全角/半角冒号、括号、省略号统一（状态 ✅；v0.5.96；docs/copywriting-guide.md；优先级 P2；NUDGE 4 沟通；ASD-STE100）
 - **VIS-C19** 播放器 HUD/时间气泡/长按倍速胶囊的字体缩放适配（状态 🔧；优先级 P2；PlayerControls.kt；PlayerSheets.kt）
 - **VIS-C20** 空态/错误态文案层级：标题 titleMedium + 说明 bodyMedium + 操作按钮，措辞不责备（状态 🔧；优先级 P2；NUDGE 4 沟通；QIAOMU 58 空状态）
@@ -713,7 +713,7 @@
 - **VIS-D19** 最近播放 168dp 卡片与 16:9 缩略图在字体放大时的宽度自适应（状态 ✅；v0.5.97；recentCardWidthDp 168/188/208dp；优先级 P2；HomeScreen.kt L478）
 - **VIS-D20** 文件夹封面拼图（最多 4 格）间隙/圆角/单格内容视觉规则细化（状态 🔧；优先级 P2；HomeScreen.kt FolderCoverMosaic）
 - **VIS-D21** 缩略图 1dp borderSubtle 描边在小尺寸(112×63)上的存在感复核（状态 🔧；优先级 P2；MediaThumbnail.kt；DS §5）
-- **VIS-D22** 媒体封面裁切焦点策略（人像/居中/顶部）与非常规比例兜底（状态 ⬜；优先级 P3；QIAOMU 视觉；NUDGE 13）
+- **VIS-D22** 媒体封面裁切焦点策略（人像/居中/顶部）与非常规比例兜底（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；QIAOMU 视觉；NUDGE 13）
 - **VIS-D23** 目录媒体卡 16:10 与首页最近播放 16:9 的比例差异统一评估（状态 ✅；v0.5.90；design-system §5.1 保留差异说明；优先级 P2；FolderScreen.kt aspectRatio(16/10)）
 - **VIS-D24** 列表行 112×63 缩略图与文字块的垂直节奏、两行标题对齐（状态 🔧；优先级 P2；FolderScreen.kt L597；NUDGE 7）
 - **VIS-D25** 底部弹层布局规范：横屏限宽、标题/内容/底部按钮间距统一（状态 🔧；优先级 P1；PlayerSheets.kt；QIAOMU 46 底部面板）
@@ -757,7 +757,7 @@
 - **VIS-F10** Spacing 阶梯审计：`s44/s52/s60/s104/s112/s176` 等非连续值是否保留并文档化（状态 🔧；优先级 P1；SPACE L14–38；NUDGE 8 秩序）
 - **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ✅；v0.5.89；全文检索无残留；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
 - **VIS-F12** 硬编码颜色门禁：静态检查 `Color(0x` 仅允许出现在 `ui/theme`（状态 ✅；v0.5.43；DesignSystemGateTest；优先级 P1；DS §1.1 规则 6；当前 grep 为 0，需防回归）
-- **VIS-F13** 硬编码间距门禁：检查 UI 层 `.dp` 直接使用，推动引用 Spacing/AppSpacing（状态 ⬜；优先级 P2；SPACE 头部声明；DSYS validate）
+- **VIS-F13** 硬编码间距门禁：检查 UI 层 `.dp` 直接使用，推动引用 Spacing/AppSpacing（状态 🚫（评估不实施，见 decision-log.md）；优先级 P2；SPACE 头部声明；DSYS validate）
 - **VIS-F14** 图标白名单门禁：仅允许 Material Rounded 图标集 + 品牌资产（状态 ✅；v0.5.63；AccessibilityGateTest；优先级 P2；DS §1.3；PRORULE 图标一致）
 - **VIS-F15** 设计禁令机械检查：扫描 Gradient / blur / glass 使用（状态 ✅；v0.5.89；DesignSystemGateTest 禁止 blur/RenderEffect/glass；优先级 P3；DS §1.3；IMP craft-floor）
 - **VIS-F16** PR 模板加入设计评审检查清单（对比度、48dp、描边、等宽数字、字号缩放）（状态 ✅；v0.5.73；.github/pull_request_template.md；优先级 P2；DS §9.1 验收清单）
@@ -789,7 +789,7 @@
 - **VIS-G8** 触控目标 48dp 截图/代码审计（含相邻 ≥8dp）（状态 🔧；优先级 P2；DS §4.3；PRORULE）
 - **VIS-G9** 状态非纯色编码审计：选中、进度、错误、定时、当前主题（状态 🔧；优先级 P2；DS §1.3；ID §10）
 - **VIS-G10** 深色主题对比度独立评审（不沿用浅色结论）（状态 ✅；优先级 —；PaletteContrastTest；PRORULE）
-- **VIS-G11** 外接键盘/焦点遍历可见性与焦点归还测试（状态 ⬜；优先级 P3；ID §3 焦点管理 🧪）
+- **VIS-G11** 外接键盘/焦点遍历可见性与焦点归还测试（状态 🚫（评估不实施，见 decision-log.md）；优先级 P3；ID §3 焦点管理 🧪）
 - **VIS-G12** 横竖屏、分屏、小屏回归矩阵文档化（状态 ✅；v0.5.81；docs/regression-matrix.md；优先级 P2；DS §9.1；PRORULE pre-delivery）
 - **VIS-G13** APCA 对比度补充评估（可选，作为 WCAG 之外的参考）（状态 ✅；v0.6.1；design-system §9.6 评估；优先级 P3；QIAOMU / IMP colorize）
 - **R2PV-001** 定义 320dp 窄屏下视频五键控制组（48+52+72+52+48 + 4×8dp=304dp，加两侧 16dp 栅格=336dp）的溢出收缩规则：缩间距或步长键改 48dp（类别 播放器视觉；优先级 P1；PlayerControls.kt PlayerCenterControls；NUDGE 16；IMP craft-floor）
