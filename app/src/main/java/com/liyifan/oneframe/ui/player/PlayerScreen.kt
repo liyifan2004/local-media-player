@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.Intent、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Share、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PipAspectPolicy、PlaybackSharePolicy、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
+[INPUT]: 依赖 android.content.Context、android.content.Intent、android.content.pm.ActivityInfo、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Share、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PipAspectPolicy、PlaybackSharePolicy、PlaybackSpeedPolicy、PlayerLockPolicy、PlayerOrientationOption、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示）以及「分享播放时间点」回调（按 PlaybackSharePolicy 生成纯文本并经 ACTION_SEND 选择器分享，失败弹 HUD「无法打开分享」），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、播放页屏幕方向（按 settings.playerOrientation 经 findActivity 设置 requestedOrientation：AUTO→UNSPECIFIED、LANDSCAPE→SENSOR_LANDSCAPE、PORTRAIT→SENSOR_PORTRAIT，PiP 中跳过，离开组合恢复进入前方向）、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示）以及「分享播放时间点」回调（按 PlaybackSharePolicy 生成纯文本并经 ACTION_SEND 选择器分享，失败弹 HUD「无法打开分享」），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -44,6 +45,7 @@ import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlaybackSharePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
+import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
@@ -88,6 +90,25 @@ internal fun PlayerScreen(
     val trackUiState = rememberPlayerTrackUiState(player, item.id)
     val isVideo = item.mediaType == MediaType.VIDEO
     val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
+    DisposableEffect(activity) {
+        val targetActivity = activity
+        val initialOrientation = targetActivity?.requestedOrientation
+        onDispose {
+            if (targetActivity != null &&
+                initialOrientation != null &&
+                !targetActivity.isFinishing &&
+                !targetActivity.isDestroyed
+            ) {
+                targetActivity.requestedOrientation = initialOrientation
+            }
+        }
+    }
+    LaunchedEffect(activity, settings.playerOrientation, isInPip) {
+        val targetActivity = activity ?: return@LaunchedEffect
+        if (isInPip) return@LaunchedEffect
+        targetActivity.requestedOrientation =
+            settings.playerOrientation.toRequestedOrientation()
+    }
     DisposableEffect(player, item.id, isVideo) {
         if (isVideo) {
             val initialSize = player.videoSize
@@ -532,4 +553,10 @@ internal fun PlayerScreen(
         onCaptureFrame = if (isVideo) onCaptureFrame else null,
         onSharePlaybackPosition = onSharePlaybackPosition,
     )
+}
+
+private fun PlayerOrientationOption.toRequestedOrientation(): Int = when (this) {
+    PlayerOrientationOption.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    PlayerOrientationOption.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    PlayerOrientationOption.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
 }

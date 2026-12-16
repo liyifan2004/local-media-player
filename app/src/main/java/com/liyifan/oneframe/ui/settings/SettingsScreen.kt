@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计与缩略图缓存）/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计与缩略图缓存）/关于与数据七个分组；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.TagSummary
@@ -86,6 +87,7 @@ fun SettingsRoute(
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
         onResumeRewindSecondsSelect = repository::setResumeRewindSeconds,
         onLongPressSpeedChange = repository::setLongPressSpeed,
+        onPlayerOrientationSelect = repository::setPlayerOrientation,
         onPreferredAudioLanguageSelect = repository::setPreferredAudioLanguage,
         onPreferredSubtitleLanguageSelect = repository::setPreferredSubtitleLanguage,
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
@@ -127,6 +129,7 @@ private fun SettingsScreen(
     onDoubleTapStepSelect: (Long) -> Unit,
     onResumeRewindSecondsSelect: (Int) -> Unit,
     onLongPressSpeedChange: (Float) -> Unit,
+    onPlayerOrientationSelect: (PlayerOrientationOption) -> Unit,
     onPreferredAudioLanguageSelect: (String) -> Unit,
     onPreferredSubtitleLanguageSelect: (String) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
@@ -200,6 +203,14 @@ private fun SettingsScreen(
                     title = "播放与手势",
                     modifier = Modifier.padding(top = Spacing.s12),
                 )
+            }
+            item(key = "player-orientation") {
+                SettingsCard {
+                    PlayerOrientationSection(
+                        selectedOption = settings.playerOrientation,
+                        onOrientationSelect = onPlayerOrientationSelect,
+                    )
+                }
             }
             item(key = "playback-card") {
                 SettingsCard {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景/字体大小/均衡器开关预设增益字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
-[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认，字段类型不符报类型错误。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、PlayerOrientationOption
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/字幕大小与背景/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,7 @@ class AppSettingsBackupTest {
             equalizerEnabled = true,
             equalizerPreset = EqualizerPreset.CUSTOM,
             equalizerBandValues = listOf(0, 4, -1, 2, 3),
+            playerOrientation = PlayerOrientationOption.LANDSCAPE,
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
@@ -63,7 +64,56 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"equalizerEnabled\":true"))
         assertTrue(encoded.contains("\"equalizerPreset\":\"custom\""))
         assertTrue(encoded.contains("\"equalizerBands\":\"0,4,-1,2,3\""))
+        assertTrue(encoded.contains("\"playerOrientation\":\"landscape\""))
         assertEquals(original, decodeSuccess(encoded))
+    }
+
+    @Test
+    fun player_orientation_round_trips_parses_fallback_and_rejects_wrong_types() {
+        PlayerOrientationOption.entries.forEach { option ->
+            val original = AppSettings(playerOrientation = option)
+            val encoded = AppSettingsBackup.encode(original)
+            assertTrue(encoded.contains("\"playerOrientation\":\"${option.storageKey}\""))
+            assertEquals(original, decodeSuccess(encoded))
+        }
+
+        assertEquals(
+            PlayerOrientationOption.PORTRAIT,
+            decodeSuccess("""{"version":2,"playerOrientation":"portrait"}""").playerOrientation,
+        )
+        assertEquals(
+            PlayerOrientationOption.LANDSCAPE,
+            decodeSuccess("""{"version":2,"playerOrientation":"LANDSCAPE"}""").playerOrientation,
+        )
+        assertEquals(
+            PlayerOrientationOption.AUTO,
+            decodeSuccess("""{"version":2,"playerOrientation":"sideways"}""").playerOrientation,
+        )
+        assertEquals(
+            PlayerOrientationOption.AUTO,
+            decodeSuccess("""{"version":2}""").playerOrientation,
+        )
+        assertEquals(
+            PlayerOrientationOption.AUTO,
+            decodeSuccess("""{"version":1}""").playerOrientation,
+        )
+        assertEquals(
+            PlayerOrientationOption.AUTO,
+            decodeSuccess("""{"version":2,"offlineMode":true}""").playerOrientation,
+        )
+
+        assertTrue(
+            decodeFailure("""{"version":2,"playerOrientation":1}""")
+                .message.contains("playerOrientation"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"playerOrientation":true}""")
+                .message.contains("playerOrientation"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"playerOrientation":["auto"]}""")
+                .message.contains("playerOrientation"),
+        )
     }
 
     @Test
@@ -138,6 +188,7 @@ class AppSettingsBackupTest {
         assertFalse(settings.equalizerEnabled)
         assertEquals(EqualizerPreset.FLAT, settings.equalizerPreset)
         assertEquals(AudioEqualizerPolicy.resetCustom(), settings.equalizerBandValues)
+        assertEquals(PlayerOrientationOption.AUTO, settings.playerOrientation)
     }
 
     @Test

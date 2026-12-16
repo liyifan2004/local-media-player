@@ -34,6 +34,7 @@ members:
   IncognitoPolicyTest.kt: 无痕播放纯规则测试：进度落盘与最近播放更新禁止、非无痕正常记录、位置记录需非无痕且时长为正、无痕标识显示、开启无痕时全部规则一致性（5 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、标签过滤 mediaIdsForTag/matchesTag（null/存在/不存在/重复对去重）、进度归一化、五种排序字段与升降序及兜底顺序测试（22 个用例）
+  PlayerOrientationPolicyTest.kt: 播放器屏幕方向偏好纯规则测试：解析忽略大小写与非法回退 AUTO、存储键/标签/选项顺序（3 个用例）
   FontScalePolicyTest.kt: 字体大小四档存储键/标签/倍率、resolve/parse 合法值与非法值回退、storageKey/label 重载与主题倍率 0.8–1.4 夹取测试（5 个用例）
   MediaSelectionPolicyTest.kt: 目录页多选规则测试：选择模式派生、切换选中、非媒体目标忽略、仅媒体全选、全选/取消全选切换、可见保留、选中媒体 id 提取（过滤文件夹/未选/未知 id、去重、空输入）、部分/全选汇总与总时长夹取、批量收藏目标推导与空选择（23 个用例）
   MediaInfoPolicyTest.kt: 媒体信息纯规则测试：文件大小单位、时长 mm:ss/h:mm:ss 与中文详述、分辨率非法值、编码 MIME 映射与后缀回退、码率/采样率、声道标签与流摘要跳过未知字段（8 个用例）
