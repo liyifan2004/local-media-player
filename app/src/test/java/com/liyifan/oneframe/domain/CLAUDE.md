@@ -6,7 +6,7 @@ members:
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
   PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）与进度落盘规则测试（15 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
-  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签（16 个用例）
+  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 开关组合（19 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
   HistoryPolicyTest.kt: 播放历史 lastPlayedAt 有效性、空状态判断、去重保留最新与倒序兜底、进度分组与进度比例夹取、五种筛选维度匹配与过滤保序、未看完边界、累计观看时长夹取与统计摘要求值测试（12 个用例）

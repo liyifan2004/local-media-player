@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向与播放手势三个开关）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，播放手势开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势（含播放器屏幕方向、播放手势三个开关与播完自动下一集开关）/字幕/屏幕与后台/软件更新/媒体库（标签管理、只读媒体库统计、清理失效媒体与缩略图缓存）/关于与数据（含设置备份、媒体库备份与恢复默认设置）七个分组；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，播放手势开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -106,6 +106,7 @@ fun SettingsRoute(
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
         onIncognitoPlaybackChange = repository::setIncognitoPlayback,
         onAutoPipEnabledChange = repository::setAutoPipEnabled,
+        onAutoPlayNextChange = repository::setAutoPlayNext,
         onSubtitleSizeSelect = repository::setSubtitleSize,
         onSubtitleBackgroundSelect = repository::setSubtitleBackground,
         onOfflineModeChange = { enabled ->
@@ -153,6 +154,7 @@ private fun SettingsScreen(
     onBackgroundPlaybackChange: (Boolean) -> Unit,
     onIncognitoPlaybackChange: (Boolean) -> Unit,
     onAutoPipEnabledChange: (Boolean) -> Unit,
+    onAutoPlayNextChange: (Boolean) -> Unit,
     onSubtitleSizeSelect: (SubtitleSize) -> Unit,
     onSubtitleBackgroundSelect: (SubtitleBackground) -> Unit,
     onOfflineModeChange: (Boolean) -> Unit,
@@ -335,6 +337,16 @@ private fun SettingsScreen(
                         onHorizontalSeekChange = onGestureHorizontalSeekChange,
                         onDoubleTapSeekChange = onGestureDoubleTapSeekChange,
                         onLongPressSpeedChange = onGestureLongPressSpeedChange,
+                    )
+                }
+            }
+            item(key = "auto-play-next-card") {
+                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                    SwitchRow(
+                        title = "播完自动下一集",
+                        subtitle = "开启后自动播放队列下一项；关闭后播完当前条目将停在结束页",
+                        checked = settings.autoPlayNext,
+                        onCheckedChange = onAutoPlayNextChange,
                     )
                 }
             }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground、PlayerOrientationOption、EqualizerPreset、FontScalePolicy、VolumeGainPolicy、SettingsCodec、AudioEqualizerPolicy
 [OUTPUT]: 导出 AppSettingsDefaultsTest（AppSettings() 全部字段默认值断言、默认对象备份编码可解码 round-trip、默认值常量一致性与 resetToDefaults 目标状态校验）
-[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、屏幕方向 AUTO、均衡器关闭等。
+[POS]: domain 层设置默认值的纯 JVM 单元测试，锁定恢复默认设置后的目标状态：主题 ZINC_LIGHT、字体 1.0、播放手势三个开关开启、播完自动下一集开启、屏幕方向 AUTO、均衡器关闭等。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ class AppSettingsDefaultsTest {
         assertFalse(defaults.offlineMode)
         assertFalse(defaults.incognitoPlayback)
         assertFalse(defaults.autoPipEnabled)
+        assertTrue(defaults.autoPlayNext)
         assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
         assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
         assertEquals(1f, defaults.fontScale, 0f)
@@ -56,6 +57,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"fontScale\":1.0"))
         assertTrue(encoded.contains("\"playerOrientation\":\"auto\""))
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
+        assertTrue(encoded.contains("\"autoPlayNext\":true"))
     }
 
     @Test
@@ -71,6 +73,7 @@ class AppSettingsDefaultsTest {
         assertTrue(SettingsCodec.parseGestureHorizontalSeekEnabled(null))
         assertTrue(SettingsCodec.parseGestureDoubleTapSeekEnabled(null))
         assertTrue(SettingsCodec.parseGestureLongPressSpeedEnabled(null))
+        assertTrue(SettingsCodec.parseAutoPlayNext(null))
         assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
     }
 }
