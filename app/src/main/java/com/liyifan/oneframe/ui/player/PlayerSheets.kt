@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration、ui.formatPlaybackTime；依赖 domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
+[INPUT]: 依赖 Compose Material3 Slider、Switch、SwitchDefaults、HorizontalDivider、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration、ui.formatPlaybackTime；依赖 domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、AudioEqualizerPolicy、EqualizerPreset、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
 [OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent、QueueSheetContent 与装配六个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态，另有外挂字幕节显示当前外挂字幕标签、「已为当前媒体记住」提示、移除外挂字幕与选择字幕文件操作；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A 点/设为 B 点/清除循环按钮、说明文字与 B 点非法内联提示）与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState、A-B 状态与提交回调。
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；音量弹层底部扩展「音频均衡器」区块（开关、设备不支持提示、5 个预设 ChoiceChip 与 5 段频率增益等宽读数，参数带默认值保持旧调用兼容）；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态，另有外挂字幕节显示当前外挂字幕标签、「已为当前媒体记住」提示、移除外挂字幕与选择字幕文件操作；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A 点/设为 B 点/清除循环按钮、说明文字与 B 点非法内联提示）与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState、A-B 状态与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -65,6 +68,8 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatError
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.domain.AudioEqualizerPolicy
+import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
@@ -282,11 +287,17 @@ fun VolumeSheetContent(
     onLevelChange: (Float) -> Unit,
     onCommit: (Float) -> Unit,
     onDismiss: () -> Unit,
+    equalizerSupported: Boolean = false,
+    equalizerEnabled: Boolean = false,
+    onEqualizerEnabledChange: (Boolean) -> Unit = {},
+    selectedPreset: EqualizerPreset = EqualizerPreset.FLAT,
+    onPresetSelect: (EqualizerPreset) -> Unit = {},
 ) {
     val boosted = level > 1f
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(
                 start = AppSpacing.sheetHorizontal,
@@ -389,6 +400,16 @@ fun VolumeSheetContent(
             }
         }
         Spacer(Modifier.height(AppSpacing.blockGap))
+        HorizontalDivider(color = appColors.borderSubtle)
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        EqualizerSection(
+            supported = equalizerSupported,
+            enabled = equalizerEnabled,
+            onEnabledChange = onEqualizerEnabledChange,
+            selectedPreset = selectedPreset,
+            onPresetSelect = onPresetSelect,
+        )
+        Spacer(Modifier.height(AppSpacing.blockGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -407,6 +428,105 @@ fun VolumeSheetContent(
             )
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EqualizerSection(
+    supported: Boolean,
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    selectedPreset: EqualizerPreset,
+    onPresetSelect: (EqualizerPreset) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "音频均衡器",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = "仅影响本机播放，不修改系统音效",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+            }
+            Spacer(Modifier.width(Spacing.s8))
+            Switch(
+                checked = enabled && supported,
+                onCheckedChange = onEnabledChange,
+                enabled = supported,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = appColors.onAccent,
+                    checkedTrackColor = appColors.accent,
+                    checkedBorderColor = appColors.accent,
+                    uncheckedThumbColor = appColors.textTertiary,
+                    uncheckedTrackColor = appColors.surfaceHigh,
+                    uncheckedBorderColor = appColors.outline,
+                ),
+                modifier = Modifier.semantics { contentDescription = "音频均衡器开关" },
+            )
+        }
+        if (!supported) {
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = "当前设备不支持均衡器",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else if (enabled) {
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                AudioEqualizerPolicy.SELECTABLE_PRESETS.forEach { preset ->
+                    ChoiceChip(
+                        text = AudioEqualizerPolicy.presetLabelZh(preset),
+                        selected = preset == selectedPreset,
+                        onClick = { onPresetSelect(preset) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s12))
+            val gains = AudioEqualizerPolicy.valuesFor(selectedPreset)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                AudioEqualizerPolicy.BAND_CENTER_FREQUENCIES_HZ.forEachIndexed { index, frequencyHz ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = equalizerFrequencyLabel(frequencyHz),
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = appColors.textTertiary,
+                        )
+                        Spacer(Modifier.height(Spacing.s4))
+                        Text(
+                            text = AudioEqualizerPolicy.formatGain(
+                                gains.getOrElse(index) { 0 },
+                            ),
+                            style = MaterialTheme.typography.labelMedium.tabular(),
+                            color = appColors.textSecondary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun equalizerFrequencyLabel(frequencyHz: Int): String {
+    if (frequencyHz < 1000) return "$frequencyHz"
+    val kilohertz = frequencyHz / 1000
+    val tenths = (frequencyHz % 1000) / 100
+    return if (tenths == 0) "${kilohertz}k" else "$kilohertz.${tenths}k"
 }
 
 
@@ -1105,6 +1225,11 @@ fun PlayerSheetsHost(
     onSetAbA: () -> Unit = {},
     onSetAbB: () -> Unit = {},
     onClearAb: () -> Unit = {},
+    equalizerSupported: Boolean = false,
+    equalizerEnabled: Boolean = false,
+    onEqualizerEnabledChange: (Boolean) -> Unit = {},
+    equalizerPreset: EqualizerPreset = EqualizerPreset.FLAT,
+    onEqualizerPresetSelect: (EqualizerPreset) -> Unit = {},
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -1140,6 +1265,11 @@ fun PlayerSheetsHost(
                 onLevelChange = onVolumeLevelChange,
                 onCommit = onVolumeCommit,
                 onDismiss = onVolumeClose,
+                equalizerSupported = equalizerSupported,
+                equalizerEnabled = equalizerEnabled,
+                onEqualizerEnabledChange = onEqualizerEnabledChange,
+                selectedPreset = equalizerPreset,
+                onPresetSelect = onEqualizerPresetSelect,
             )
         }
     }

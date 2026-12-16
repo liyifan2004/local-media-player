@@ -2,7 +2,7 @@ project: oneframe-player（一格 OneFrame Player） - Android 本地音视频�
 stack: Kotlin 2.0.21 + Jetpack Compose (Material3, BOM 2024.12.01) + Media3 ExoPlayer 1.5.1 + Room 2.6.1 (KSP) + SharedPreferences 设置 + 前台播放服务 + WorkManager 2.9.1 自动更新（GitHub Releases） + 八套自建浅深主题（Zinc / 暖纸 / 墨色 / 莓果） + Gradle 8.11.1 + AGP 8.7.3 (compileSdk 35 / minSdk 26)
 directory:
   app/: Android 应用模块（build.gradle.kts、schemas/ Room 迁移基线、src/main、src/test、src/androidTest）
-  app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 5 个子包：data/、domain/、playback/、ui/、update/）
+  app/src/main/java/com/liyifan/oneframe/: 应用源码根（3 个根文件 + 6 个子包：data/、domain/、playback/、ui/、update/、widget/）
   docs/: 架构说明、设计系统、功能账簿与发布流程文档
   scripts/: 发布脚本 release.sh（递增版本、构建签名 APK、推送 tag 与 GitHub Release）
   gradle/: 版本目录 libs.versions.toml 与 Gradle Wrapper

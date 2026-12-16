@@ -1,0 +1,104 @@
+/*
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
+[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount）
+[POS]: domain 层的音频均衡器纯规则。PlaybackEngine 用预设增益表驱动 Android Equalizer 并映射到设备实际段数；PlayerSheets 用预设标签与增益格式化渲染均衡器区块。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import kotlin.math.roundToInt
+
+enum class EqualizerPreset(val labelZh: String) {
+    FLAT("平坦"),
+    ROCK("摇滚"),
+    POP("流行"),
+    CLASSICAL("古典"),
+    BASS_BOOST("低音增强"),
+    CUSTOM("自定义"),
+}
+
+object AudioEqualizerPolicy {
+    const val MIN_GAIN_DB: Short = -15
+    const val MAX_GAIN_DB: Short = 15
+    const val DEFAULT_ENABLED: Boolean = false
+    val DEFAULT_PRESET: EqualizerPreset = EqualizerPreset.FLAT
+
+    /** 预设增益表对应的 5 个频段中心频率（Hz）。 */
+    val BAND_CENTER_FREQUENCIES_HZ: List<Int> = listOf(60, 230, 910, 3600, 14000)
+    val BAND_COUNT: Int = BAND_CENTER_FREQUENCIES_HZ.size
+
+    /** UI 可选的预设顺序，不含 CUSTOM。 */
+    val SELECTABLE_PRESETS: List<EqualizerPreset> = listOf(
+        EqualizerPreset.FLAT,
+        EqualizerPreset.ROCK,
+        EqualizerPreset.POP,
+        EqualizerPreset.CLASSICAL,
+        EqualizerPreset.BASS_BOOST,
+    )
+
+    private val FLAT_GAINS_DB: List<Short> = shortArrayOf(0, 0, 0, 0, 0).toList()
+    private val ROCK_GAINS_DB: List<Short> = shortArrayOf(4, 2, -1, 2, 3).toList()
+    private val POP_GAINS_DB: List<Short> = shortArrayOf(-1, 2, 4, 2, -1).toList()
+    private val CLASSICAL_GAINS_DB: List<Short> = shortArrayOf(4, 2, -2, 2, 4).toList()
+    private val BASS_BOOST_GAINS_DB: List<Short> = shortArrayOf(6, 4, 1, 0, 0).toList()
+
+    fun valuesFor(preset: EqualizerPreset): List<Short> = when (preset) {
+        EqualizerPreset.FLAT -> FLAT_GAINS_DB
+        EqualizerPreset.ROCK -> ROCK_GAINS_DB
+        EqualizerPreset.POP -> POP_GAINS_DB
+        EqualizerPreset.CLASSICAL -> CLASSICAL_GAINS_DB
+        EqualizerPreset.BASS_BOOST -> BASS_BOOST_GAINS_DB
+        EqualizerPreset.CUSTOM -> FLAT_GAINS_DB
+    }
+
+    fun presetLabelZh(preset: EqualizerPreset): String = preset.labelZh
+
+    /** 解析存储或外部传入的预设名，忽略大小写；非法值回退默认预设 FLAT。 */
+    fun parsePreset(raw: String?): EqualizerPreset {
+        val normalized = raw?.trim().orEmpty()
+        if (normalized.isEmpty()) return DEFAULT_PRESET
+        return EqualizerPreset.entries.firstOrNull { it.name.equals(normalized, ignoreCase = true) }
+            ?: DEFAULT_PRESET
+    }
+
+    /** 将增益夹取到给定范围；范围颠倒时自动交换上下界。 */
+    fun clampBandLevel(
+        level: Short,
+        min: Short = MIN_GAIN_DB,
+        max: Short = MAX_GAIN_DB,
+    ): Short {
+        if (min > max) return max
+        return level.coerceIn(min, max)
+    }
+
+    /** 校验频段增益列表：必须为 5 段且全部落在 -15..+15 dB。 */
+    fun isValidBandValues(values: List<Short>?): Boolean =
+        values != null &&
+            values.size == BAND_COUNT &&
+            values.all { it >= MIN_GAIN_DB && it <= MAX_GAIN_DB }
+
+    /** 归一化频段增益：长度非法时回退给定预设的固定表，否则逐段夹取到默认范围。 */
+    fun normalizeValues(preset: EqualizerPreset, values: List<Short>?): List<Short> {
+        if (values == null || values.size != BAND_COUNT) return valuesFor(preset)
+        return values.map { clampBandLevel(it) }
+    }
+
+    /** 以 +4 dB / 0 dB / -2 dB 格式展示增益。 */
+    fun formatGain(level: Short): String =
+        if (level > 0) "+$level dB" else "$level dB"
+
+    /** 将 5 段预设按比例映射到设备实际段数；bandCount ≤ 0 返回空列表。 */
+    fun mapValuesToBandCount(values: List<Short>, bandCount: Int): List<Short> {
+        if (bandCount <= 0 || values.isEmpty()) return emptyList()
+        val lastIndex = values.lastIndex
+        if (bandCount == 1) return listOf(values.first())
+        if (bandCount == values.size) return values.toList()
+        return List(bandCount) { index ->
+            val sourceIndex = (index.toDouble() * lastIndex / (bandCount - 1))
+                .roundToInt()
+                .coerceIn(0, lastIndex)
+            values[sourceIndex]
+        }
+    }
+}

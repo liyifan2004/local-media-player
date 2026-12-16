@@ -19,6 +19,7 @@ members:
   PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
   PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化
   VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、关键档位磁吸 snapToKeyLevel、百分比与 PCM16/PCM Float 增益削波
+  AudioEqualizerPolicy.kt: 音频均衡器纯规则（EqualizerPreset 六种预设 FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签；5 段中心频率 60/230/910/3600/14000 Hz；-15..+15 dB 增益范围与夹取 clampBandLevel；预设固定段增益表 valuesFor（FLAT 全 0、ROCK 4/2/-1/2/3、POP -1/2/4/2/-1、CLASSICAL 4/2/-2/2/4、BASS_BOOST 6/4/1/0/0）；parsePreset 忽略大小写解析与非法回退 FLAT；normalizeValues 错长度回退预设表并逐段夹取；isValidBandValues 校验 5 段与范围；formatGain 输出 +4 dB/0 dB/-2 dB；mapValuesToBandCount 按比例映射到设备实际段数），供 PlaybackEngine 与 PlayerSheets 使用
   AbRepeatPolicy.kt: A-B 循环片段纯规则（AbRepeatState / AbRepeatError；start/clear 空状态、validateA/setA 设置 A 点并重置 B 点、validateB/setB 校验已设 A 点与 B 点不早于 A 且间隔至少 MIN_GAP_MS=1000ms 并受已知时长上限约束、未知/非正时长允许按当前位置设置、isActive 判定双点有效且 B>A、shouldLoop 在 positionMs>=bMs 触发、formatPoint 与 displayRange 格式化），供 PlayerScreen 与 QueueSheetContent 使用
   SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化、播完当前停止与到期前渐弱规则（FADE_DURATION_MS/FADE_STEPS/FADE_STEP_INTERVAL_MS、fadeVolumeFactor 线性 1→0 夹取、shouldPauseAfterFade）
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
@@ -30,5 +31,6 @@ members:
   SubtitleStylePolicy.kt: 字幕样式纯规则（不依赖 Android）；SubtitleSize 四档 SMALL/STANDARD/LARGE/XLARGE 对应 fractionalTextSize 0.75/1.0/1.25/1.5 与中文标签小/标准/大/超大；SubtitleBackground 四种 NONE/OUTLINE/SEMI/SOLID 对应透明/透明+黑描边/半透明黑 0x99000000/实底黑 0xFF000000 与 SubtitleEdgeType；SubtitleCaptionStyle 与 ResolvedSubtitleStyle；SubtitleStylePolicy 提供默认值 DEFAULT_SIZE=STANDARD/DEFAULT_BACKGROUND=SEMI、fractionalTextSize、captionStyle、resolve、parseSize/parseBackground 及 displayLabel，未知存储键回落默认
   IncognitoPolicy.kt: 无痕播放纯规则（shouldPersistProgress、shouldRecordPosition、shouldUpdateRecentPlayed、shouldShowIndicator），供 PlayerScreen 与 PlayerViewModel 在无痕播放开启时跳过进度写入与最近播放更新并显示标识
   PipAspectPolicy.kt: 画中画宽高比纯规则（PipAspectRatio；未知/非法尺寸回退 16:9，超宽 >2.39 夹取 239:100，超窄 <0.418410 夹取 100:239，其余约分保留，覆盖竖屏视频）
+  WidgetPolicy.kt: 桌面小组件展示纯规则；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已看 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案，不依赖 Android
   LibraryBackup.kt: 纯 Kotlin 媒体库备份 JSON 编解码与合并规则；LibraryBackupEntry 仅含 uri/positionMs/lastPlayedAt/isFavorite，encode 生成 version=1 的 {"version":1,"items":[...]}（不含文件名与路径），decode 用内置解析器忽略未知字段、校验版本与字段类型/整数范围、上限 512KB、负进度归零与非正 lastPlayedAt 归 null，mergeIntoExisting 按 URI 匹配现有条目、重复 URI 保留最近播放时间、跳过未知/空 URI 并返回 MergeStats（updated/skipped），不依赖 Android org.json
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

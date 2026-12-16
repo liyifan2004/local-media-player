@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、C、AudioAttributes、MediaItem；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
-[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项。
+[INPUT]: 依赖 android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、C、AudioAttributes、MediaItem；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕、按 ExoPlayer audioSessionId 绑定 Android Equalizer 并应用预设/开关，失败静默降级；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
+[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项；均衡器以 5 段预设 dB 表映射到设备实际段数与毫贝范围，stopAndClear 时关闭并释放避免残留影响其他应用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.playback
 
 import android.content.Context
+import android.media.audiofx.Equalizer
 import android.net.Uri
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.AudioAttributes
@@ -20,6 +21,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import com.liyifan.oneframe.domain.AudioEqualizerPolicy
+import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -58,10 +61,135 @@ class PlaybackEngine(context: Context) {
     /** 当前媒体项附加的外挂字幕配置；无外挂字幕时为 null。 */
     private var externalSubtitleConfig: MediaItem.SubtitleConfiguration? = null
 
+    /** 绑定到当前 ExoPlayer audioSessionId 的系统均衡器；设备不支持时为 null。 */
+    private var equalizer: Equalizer? = null
+    private var equalizerBoundSessionId: Int = 0
+    private var equalizerEnabled: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED
+    private var equalizerPreset: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
+    private var equalizerCustomBands: List<Short> =
+        AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT)
+
     /** 应用 0–200% 应用内音量：≤100% 调节播放器音量，>100% 额外启用软件增益。 */
     fun applyVolumeLevel(level: Float) {
         player.volume = VolumeGainPolicy.playerVolume(level)
         gainProcessor.setGain(VolumeGainPolicy.softwareGain(level))
+    }
+
+    fun isEqualizerEnabled(): Boolean = equalizerEnabled
+
+    fun currentEqualizerPreset(): EqualizerPreset = equalizerPreset
+
+    fun isEqualizerAvailable(): Boolean = equalizer != null
+
+    /** 均衡器实际可用段数；尚未绑定或不可用时返回 0。 */
+    fun equalizerBandCount(): Int =
+        runCatching { equalizer?.numberOfBands?.toInt() ?: 0 }.getOrDefault(0)
+
+    /** 均衡器实际增益范围（dB，向上向外取整）；不可用时返回 null。 */
+    fun equalizerBandRange(): IntRange? = runCatching {
+        val handle = equalizer ?: return@runCatching null
+        val range = runCatching { handle.bandLevelRange }.getOrNull() ?: return@runCatching null
+        if (range.size < 2) return@runCatching null
+        val lowMb = minOf(range[0].toInt(), range[1].toInt())
+        val highMb = maxOf(range[0].toInt(), range[1].toInt())
+        val minDb = kotlin.math.floor(lowMb / 100.0).toInt()
+        val maxDb = kotlin.math.ceil(highMb / 100.0).toInt()
+        minDb..maxDb
+    }.getOrNull()
+
+    /**
+     * 延迟创建或重建系统均衡器：读取 ExoPlayer 当前 audioSessionId，
+     * session 为 0 时返回 false 等待音频轨创建；设备不支持或创建失败时静默返回 false。
+     */
+    fun ensureEqualizer(): Boolean {
+        val sessionId = runCatching { player.audioSessionId }.getOrDefault(0)
+        if (sessionId == 0) return equalizer != null
+        val existing = equalizer
+        if (existing != null && equalizerBoundSessionId == sessionId) {
+            return applyEqualizerState(existing)
+        }
+        if (existing != null) releaseEqualizerHandle(existing)
+        equalizer = null
+        equalizerBoundSessionId = 0
+        val created = runCatching { Equalizer(0, sessionId) }.getOrNull() ?: return false
+        val usable = runCatching { created.numberOfBands > 0 }.getOrDefault(false)
+        if (!usable) {
+            releaseEqualizerHandle(created)
+            return false
+        }
+        equalizer = created
+        equalizerBoundSessionId = sessionId
+        if (!applyEqualizerState(created)) {
+            equalizer = null
+            equalizerBoundSessionId = 0
+            releaseEqualizerHandle(created)
+            return false
+        }
+        return true
+    }
+
+    /** 开启或关闭均衡器；开启时延迟绑定，失败返回 false 并保持关闭状态。 */
+    fun setEqualizerEnabled(enabled: Boolean): Boolean {
+        equalizerEnabled = enabled
+        if (!enabled) {
+            runCatching { equalizer?.setEnabled(false) }
+            return true
+        }
+        if (!ensureEqualizer()) {
+            equalizerEnabled = false
+            return false
+        }
+        return true
+    }
+
+    /** 应用预设并开启均衡器；CUSTOM 可使用传入的 5 段增益，非法列表回退预设表。 */
+    fun applyEqualizerPreset(
+        preset: EqualizerPreset,
+        customBands: List<Short>? = null,
+    ): Boolean {
+        equalizerPreset = preset
+        if (preset == EqualizerPreset.CUSTOM && customBands != null) {
+            equalizerCustomBands = AudioEqualizerPolicy.normalizeValues(preset, customBands)
+        }
+        equalizerEnabled = true
+        if (!ensureEqualizer()) {
+            equalizerEnabled = false
+            return false
+        }
+        return true
+    }
+
+    /** 关闭并释放系统均衡器句柄；不重置期望的开关与预设状态。 */
+    fun releaseEqualizer() {
+        equalizer?.let(::releaseEqualizerHandle)
+        equalizer = null
+        equalizerBoundSessionId = 0
+    }
+
+    private fun applyEqualizerState(handle: Equalizer): Boolean = runCatching {
+        val bandCount = handle.numberOfBands.toInt()
+        if (bandCount <= 0) return@runCatching false
+        val range = handle.bandLevelRange
+        if (range == null || range.size < 2) return@runCatching false
+        val minMb = minOf(range[0].toInt(), range[1].toInt())
+        val maxMb = maxOf(range[0].toInt(), range[1].toInt())
+        val sourceValues = if (equalizerPreset == EqualizerPreset.CUSTOM) {
+            AudioEqualizerPolicy.normalizeValues(EqualizerPreset.CUSTOM, equalizerCustomBands)
+        } else {
+            AudioEqualizerPolicy.valuesFor(equalizerPreset)
+        }
+        val mappedValues = AudioEqualizerPolicy.mapValuesToBandCount(sourceValues, bandCount)
+        mappedValues.forEachIndexed { index, levelDb ->
+            val levelMb = (levelDb.toInt() * 100).coerceIn(minMb, maxMb).toShort()
+            handle.setBandLevel(index.toShort(), levelMb)
+        }
+        handle.setEnabled(equalizerEnabled)
+        true
+    }.getOrDefault(false)
+
+    private fun releaseEqualizerHandle(handle: Equalizer) {
+        runCatching { handle.setEnabled(false) }
+        runCatching { handle.release() }
     }
 
     fun prepareAndPlay(
@@ -84,6 +212,7 @@ class PlaybackEngine(context: Context) {
         player.setMediaItem(mediaItemBuilder.build(), startPositionMs)
         player.setPlaybackSpeed(speed)
         player.prepare()
+        if (equalizerEnabled) runCatching { ensureEqualizer() }
         player.playWhenReady = true
     }
 
@@ -120,6 +249,10 @@ class PlaybackEngine(context: Context) {
 
     fun stopAndClear() {
         externalSubtitleConfig = null
+        releaseEqualizer()
+        equalizerEnabled = AudioEqualizerPolicy.DEFAULT_ENABLED
+        equalizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
+        equalizerCustomBands = AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT)
         player.stop()
         player.clearMediaItems()
     }
