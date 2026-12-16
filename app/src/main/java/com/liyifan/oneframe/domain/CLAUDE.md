@@ -20,6 +20,7 @@ members:
   PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；shareSubject 与常量）
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
   FolderRescanPolicy.kt: 单文件夹重新扫描纯规则（buildPlan 按已有 sourcePath 复用 MediaFolderTree.planImport 生成与首次导入一致的 PlannedImportFolder，无候选返回 null；resultMessage 与提示文案常量）
+  ImportSelectionPreviewPolicy.kt: 导入已选预览纯规则（totalSelectedSizeBytes 归一化选中路径后递归累加子树媒体大小负值按 0；formatSelectionSize B/KB/MB/GB 一位小数去尾零与进位升单位）
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索纯规则（FolderTreeSearchRow 节点/深度/是否命中；normalizeQuery/isSearchActive；目录名大小写不敏感匹配与含斜杠相对路径匹配 matchesNode；visibleRows 返回前序全量或命中节点加祖先链上下文且共享祖先去重）
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
   FolderSearchPolicy.kt: 目录内搜索纯规则（normalizeQuery 复用 MediaSearchPolicy 去首尾空白、isSearchActive 空白返回 false、matchesKeyword 空白不过滤且标题/文件名不区分大小写匹配、belongsToDirectory 直属匹配规范化 parentPath 相等且递归匹配当前目录与后代目录并用「当前目录/」前缀避免 dir 误匹配 directory2、matches 组合目录归属与关键词），供 FolderViewModel 使用

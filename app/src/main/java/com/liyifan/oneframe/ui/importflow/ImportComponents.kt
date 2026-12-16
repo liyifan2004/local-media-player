@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderMarkerPolicy、ImportedFolderStatus
-[OUTPUT]: 提供内部可组合函数 ImportBottomBar、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
+[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderMarkerPolicy、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数与预计占用大小）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
 [POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
+import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaCandidate
@@ -66,6 +67,7 @@ import com.liyifan.oneframe.ui.theme.tabular
 internal fun ImportBottomBar(
     folderCount: Int,
     mediaCount: Int,
+    totalSizeBytes: Long,
     isImporting: Boolean,
     errorMessage: String?,
     onImportClick: () -> Unit,
@@ -95,7 +97,13 @@ internal fun ImportBottomBar(
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
                         text = "共 $mediaCount 个媒体文件 · 保留原有层级",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = appColors.textSecondary,
+                    )
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = "预计占用 ${ImportSelectionPreviewPolicy.formatSelectionSize(totalSizeBytes)}",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textSecondary,
                     )
                 }

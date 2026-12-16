@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive 派生值与 importedSourcePaths 已导入路径集合）、ImportFolderTreeNode 视图派生值
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive 与 selectedTotalSizeBytes 派生值与 importedSourcePaths 已导入路径集合）、ImportFolderTreeNode 视图派生值
 [POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -17,6 +17,7 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
+import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +48,9 @@ data class ImportUiState(
 
     val selectedMediaCount: Int
         get() = root?.let { MediaFolderTree.countMediaInSubtree(it, selectedPaths) } ?: 0
+
+    val selectedTotalSizeBytes: Long
+        get() = root?.let { ImportSelectionPreviewPolicy.totalSelectedSizeBytes(it, selectedPaths) } ?: 0L
 }
 
 class ImportViewModel(
