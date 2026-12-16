@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -127,7 +128,7 @@ internal fun HiddenMediaScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
     ) { padding ->
         if (items.isEmpty()) {
             Box(

@@ -48,6 +48,7 @@ import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
@@ -210,7 +211,7 @@ private fun SettingsScreen(
         topBar = {
             AppTopBar(title = stringResource(R.string.settings_title), onBack = onBack)
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
     ) { padding ->
         BoxWithConstraints(
             modifier = Modifier

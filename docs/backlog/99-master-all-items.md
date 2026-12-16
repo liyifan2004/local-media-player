@@ -739,7 +739,7 @@
 - **VIS-E10** Checkbox 描边与勾选态在 8 套主题下的可见性（状态 ⬜；优先级 P2；ImportScreen.kt；DS §2.1 outline）
 - **VIS-E11** 时长角标黑底 64% 白字在亮/复杂缩略图上的可读性抽测（状态 🔧；优先级 P2；MediaBadges.kt；DS §5）
 - **VIS-E12** 缩略图底部 4dp 续播进度条在浅色图上的可见性（轨道色）（状态 🔧；优先级 P2；MediaBadges.kt PlaybackProgressBar）
-- **VIS-E13** Snackbar 容器色/圆角/文字对比度与主题一致化（状态 ⬜；优先级 P2；ImportScreen.kt；QIAOMU 45 轻提示）
+- **VIS-E13** Snackbar 容器色/圆角/文字对比度与主题一致化（状态 ✅；v0.5.84；AppSnackbarHost 八处统一；优先级 P2；ImportScreen.kt；QIAOMU 45 轻提示）
 - **VIS-E14** HUD 视觉规范统一：黑 76% 底、1.1s 淡出、0.92→1 缩放入场（状态 🔧；优先级 P2；PlayerScreen.kt；DS §7）
 - **VIS-E15** DropdownMenu 圆角、阴影/描边与菜单项按压态主题化（状态 ⬜；优先级 P2；HomeScreen.kt 更多菜单；QIAOMU 30）
 - **VIS-E16** ModalBottomSheet 拖拽条颜色 outline 与 24dp 顶部圆角一致性（状态 🔧；优先级 P2；PlayerSheets.kt；DS §6.7）

@@ -34,6 +34,7 @@ import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
@@ -150,7 +151,7 @@ private fun FavoritesScreen(
     Scaffold(
         modifier = Modifier.semantics { paneTitle = screenTitle },
         containerColor = appColors.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = screenTitle,

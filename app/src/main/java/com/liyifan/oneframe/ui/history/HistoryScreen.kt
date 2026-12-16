@@ -63,6 +63,7 @@ import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
@@ -199,7 +200,7 @@ private fun HistoryScreen(
     val hasEntries = ready != null && ready.allEntryCount > 0
     Scaffold(
         containerColor = appColors.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.history_title),
