@@ -23,8 +23,8 @@ android {
         applicationId = "com.liyifan.oneframe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 107
-        versionName = "0.5.51"
+        versionCode = 108
+        versionName = "0.5.52"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
