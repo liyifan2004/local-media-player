@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed 供页面资源化提示。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / HideFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
+[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed 供页面资源化提示；hideResult 写 isHidden 成功即从当前结果移除并提示标题，失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,10 @@ sealed interface SearchError {
 /** 搜索页一次性操作消息；由搜索页按当前语言映射为 Snackbar 文案。 */
 sealed interface SearchMessage {
     data object FavoriteUpdateFailed : SearchMessage
+
+    data class Hidden(val title: String) : SearchMessage
+
+    data object HideFailed : SearchMessage
 }
 
 sealed interface SearchPhase {
@@ -213,6 +217,27 @@ class SearchViewModel(
             } catch (_: Exception) {
                 applyFavorite(current.id, !target)
                 _uiState.update { it.copy(message = SearchMessage.FavoriteUpdateFailed) }
+            }
+        }
+    }
+
+    /** 隐藏指定搜索结果：写 isHidden 成功即从当前结果与计数移除并提示标题，失败保留结果并提示重试。 */
+    fun hideResult(item: MediaItemEntity) {
+        val current = rawResults.firstOrNull { it.id == item.id } ?: return
+        viewModelScope.launch {
+            try {
+                val hidden = repository.setHidden(current.id, hidden = true)
+                if (hidden) {
+                    rawResults = rawResults.filterNot { it.id == current.id }
+                    rebuildResultsIfNeeded()
+                    _uiState.update { it.copy(message = SearchMessage.Hidden(current.title)) }
+                } else {
+                    _uiState.update { it.copy(message = SearchMessage.HideFailed) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _uiState.update { it.copy(message = SearchMessage.HideFailed) }
             }
         }
     }

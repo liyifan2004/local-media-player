@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / RemoveFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与 FavoritesMessage 消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库成功/失败写入 FavoritesMessage，由页面按当前语言渲染）与 consumeMessage。
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / RemoveFailed / Hidden / HideFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup
+[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与 FavoritesMessage 消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库成功/失败写入 FavoritesMessage，由页面按当前语言渲染）与 hideFavorite（写 isHidden 隐藏收藏并提示标题/失败）与 consumeMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,10 @@ sealed interface FavoritesMessage {
     data object Removed : FavoritesMessage
 
     data object RemoveFailed : FavoritesMessage
+
+    data class Hidden(val title: String) : FavoritesMessage
+
+    data object HideFailed : FavoritesMessage
 }
 
 sealed interface FavoritesUiState {
@@ -218,6 +222,24 @@ class FavoritesViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 message.value = FavoritesMessage.RemoveFailed
+            }
+        }
+    }
+
+    /** 隐藏收藏条目：写 isHidden 成功即由收藏观察流自动移除并提示标题，失败提示重试。 */
+    fun hideFavorite(item: MediaItemEntity) {
+        viewModelScope.launch {
+            try {
+                val hidden = repository.setHidden(item.id, hidden = true)
+                message.value = if (hidden) {
+                    FavoritesMessage.Hidden(item.title)
+                } else {
+                    FavoritesMessage.HideFailed
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                message.value = FavoritesMessage.HideFailed
             }
         }
     }

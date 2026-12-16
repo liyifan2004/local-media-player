@@ -9,6 +9,9 @@
     <string name="search_error_format">搜索失败：%1$s</string>
     <string name="search_error_unknown">未知错误</string>
     <string name="search_favorite_update_failed">收藏更新失败，请重试</string>
+    <string name="search_hide_media">隐藏此媒体</string>
+    <string name="search_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="search_message_hide_failed">隐藏失败，请重试</string>
     <string name="search_retry">重试</string>
     <string name="search_clear_history_dialog_title">清空搜索历史？</string>
     <string name="search_clear_history_dialog_message">最近搜索列表将被清空，不影响媒体库。</string>

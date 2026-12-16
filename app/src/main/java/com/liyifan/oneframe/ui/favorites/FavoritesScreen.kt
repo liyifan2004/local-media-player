@@ -110,6 +110,7 @@ fun FavoritesRoute(
         onSortFieldChange = viewModel::setSortField,
         onSortDirectionChange = viewModel::setSortDirection,
         onRemoveFavorite = viewModel::removeFavorite,
+        onHideItem = viewModel::hideFavorite,
     )
 }
 
@@ -117,6 +118,9 @@ fun FavoritesRoute(
 internal fun favoritesMessageText(message: FavoritesMessage): String = when (message) {
     FavoritesMessage.Removed -> stringResource(R.string.favorites_message_removed)
     FavoritesMessage.RemoveFailed -> stringResource(R.string.favorites_message_remove_failed)
+    is FavoritesMessage.Hidden ->
+        stringResource(R.string.favorites_message_hidden_format, message.title)
+    FavoritesMessage.HideFailed -> stringResource(R.string.favorites_message_hide_failed)
 }
 
 @Composable
@@ -136,6 +140,7 @@ private fun FavoritesScreen(
     onSortFieldChange: (MediaSortField) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
     onRemoveFavorite: (MediaItemEntity) -> Unit,
+    onHideItem: (MediaItemEntity) -> Unit,
 ) {
     val visibleFavoriteCount = (uiState as? FavoritesUiState.Ready)
         ?.groups
@@ -285,6 +290,7 @@ private fun FavoritesScreen(
                                 groups = state.groups,
                                 onPlayItem = onPlayItem,
                                 onRemoveFavorite = onRemoveFavorite,
+                                onHideItem = onHideItem,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

@@ -102,6 +102,7 @@ fun SearchRoute(
         onRemoveHistoryItem = viewModel::removeHistoryItem,
         onClearHistory = viewModel::clearHistory,
         onToggleFavorite = viewModel::toggleFavorite,
+        onHideItem = viewModel::hideResult,
         onMessageShown = viewModel::consumeMessage,
     )
 }
@@ -125,6 +126,7 @@ private fun SearchScreen(
     onRemoveHistoryItem: (String) -> Unit,
     onClearHistory: () -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onHideItem: (MediaItemEntity) -> Unit,
     onMessageShown: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -140,6 +142,10 @@ private fun SearchScreen(
         null -> null
         SearchMessage.FavoriteUpdateFailed ->
             stringResource(R.string.search_favorite_update_failed)
+        is SearchMessage.Hidden ->
+            stringResource(R.string.search_message_hidden_format, message.title)
+        SearchMessage.HideFailed ->
+            stringResource(R.string.search_message_hide_failed)
     }
     LaunchedEffect(uiState.message) {
         val message = messageText ?: return@LaunchedEffect
@@ -265,6 +271,7 @@ private fun SearchScreen(
                             query = normalizedQuery,
                             onPlayItem = onPlayItem,
                             onToggleFavorite = onToggleFavorite,
+                            onHideItem = onHideItem,
                         )
                     }
                 }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,7 @@ internal fun SearchResultList(
     query: String,
     onPlayItem: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onHideItem: (MediaItemEntity) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -82,6 +84,7 @@ internal fun SearchResultList(
                 query = query,
                 onClick = { onPlayItem(result.item.id) },
                 onToggleFavorite = { onToggleFavorite(result.item) },
+                onHide = { onHideItem(result.item) },
             )
         }
     }
@@ -93,6 +96,7 @@ private fun SearchResultRow(
     query: String,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onHide: () -> Unit,
 ) {
     val item = result.item
     val durationMs = item.durationMs
@@ -124,6 +128,7 @@ private fun SearchResultRow(
     val favoriteContentDescription = stringResource(
         if (item.isFavorite) R.string.search_favorite_remove else R.string.search_favorite_add,
     )
+    val hideContentDescription = stringResource(R.string.search_hide_media)
     val locationText = if (result.locationLabel == ROOT_LOCATION_LABEL_RAW) {
         stringResource(R.string.search_location_root)
     } else {
@@ -194,6 +199,17 @@ private fun SearchResultRow(
                 color = if (hasProgress) appColors.textSecondary else appColors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(
+            onClick = onHide,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.VisibilityOff,
+                contentDescription = hideContentDescription,
+                tint = appColors.textTertiary,
+                modifier = Modifier.size(24.dp),
             )
         }
         IconButton(

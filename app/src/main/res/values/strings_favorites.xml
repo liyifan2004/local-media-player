@@ -49,5 +49,8 @@
     <string name="favorites_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
     <string name="favorites_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="favorites_message_removed">已取消收藏</string>
+    <string name="favorites_hide_media">隐藏此媒体</string>
+    <string name="favorites_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="favorites_message_hide_failed">隐藏失败，请重试</string>
     <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
 </resources>

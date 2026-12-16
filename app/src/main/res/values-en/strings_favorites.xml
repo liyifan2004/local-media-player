@@ -49,5 +49,8 @@
     <string name="favorites_export_playlist_success_format">Exported %1$d items to playlist</string>
     <string name="favorites_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="favorites_message_removed">Removed from favorites</string>
+    <string name="favorites_hide_media">Hide this media</string>
+    <string name="favorites_message_hidden_format">Hid “%1$s”</string>
+    <string name="favorites_message_hide_failed">Failed to hide. Try again.</string>
     <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
 </resources>
