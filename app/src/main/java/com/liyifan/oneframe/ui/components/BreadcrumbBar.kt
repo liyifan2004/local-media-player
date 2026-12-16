@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 horizontalScroll、clickable、rememberScrollState、layout、shape、ui.res.stringResource 与 R.string.components_breadcrumb_open_format；依赖 material3 图标 ChevronRight、Text、MaterialTheme；依赖 domain.Breadcrumb；依赖 ui.theme
-[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级高亮，父级可点击跳转并自动滚到末尾，每级 48dp 触控高度）
-[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，统一 48dp 触控热区与 8dp 水平内边距。
+[INPUT]: 依赖 Compose foundation 的 horizontalScroll、clickable、rememberScrollState、layout、shape、ui.res.stringResource 与 R.string.components_breadcrumb_open_format；依赖 material3 图标 ChevronRight、Text、MaterialTheme；依赖 LocalLayoutDirection 与 LayoutDirection 判断 RTL；依赖 domain.Breadcrumb；依赖 ui.theme
+[OUTPUT]: 导出 BreadcrumbBar 可组合函数（横向滚动路径，当前层级高亮，父级可点击跳转并自动滚到末尾，每级 48dp 触控高度，分隔箭头随布局方向镜像）
+[POS]: ui/components 的路径导航统一组件。目录浏览页与导入页共用，统一 48dp 触控热区与 8dp 水平内边距；ChevronRight 在 RTL 下用 scaleX 水平镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,8 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.Breadcrumb
@@ -44,6 +47,7 @@ fun BreadcrumbBar(
     modifier: Modifier = Modifier,
 ) {
     if (crumbs.isEmpty()) return
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scrollState = rememberScrollState()
     val lastPath = crumbs.last().path
     LaunchedEffect(lastPath) {
@@ -89,7 +93,9 @@ fun BreadcrumbBar(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
                     tint = appColors.textTertiary,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier
+                        .size(14.dp)
+                        .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
                 )
             }
             if (index < crumbs.lastIndex) {

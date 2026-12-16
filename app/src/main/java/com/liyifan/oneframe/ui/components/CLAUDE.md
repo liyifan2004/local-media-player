@@ -14,5 +14,5 @@ members:
   PlayerGestures.kt: PlayerGestureHandlers 与 PlayerGestureLayer（抬起即时单击、系统 doubleTapTimeout 双击、长按、横/纵轴锁定拖动、取消回滚回调；TouchBack 触摸探索时可禁用），识别左右半屏亮度/音量并回调位移比例；支持独立禁用横向滑动/双击/长按倍速（禁用横向时忽略拖动且纵向仍可用），开关作为 pointerInput key 运行中切换会取消并回滚进行中手势
   DelayedLoadingIndicator.kt: 延迟 180ms 后淡入显示的加载指示器（带「加载中」内容描述），避免本地数据快速返回时转圈闪现
   HighlightedText.kt: HighlightedText 关键词高亮文本组件（接 text/query/style/highlightColor/modifier/maxLines/overflow/color，经 MediaSearchPolicy.matchRanges 生成 AnnotatedString，命中片段用 highlightColor 与 SemiBold，无命中直接渲染普通 Text，语义文本保持原始文本）
-（通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等）
+（通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

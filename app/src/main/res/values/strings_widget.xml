@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_progress_format">已看 %1$d%% · 剩余 %2$s</string>
+    <string name="widget_unknown_duration">时长未知</string>
+    <string name="widget_unknown_title">未命名媒体</string>
+    <string name="widget_updated_just_now">刚刚播放</string>
+    <string name="widget_updated_minutes_ago">%1$d 分钟前播放</string>
+    <string name="widget_updated_hours_ago">%1$d 小时前播放</string>
+    <string name="widget_updated_days_ago">%1$d 天前播放</string>
+</resources>

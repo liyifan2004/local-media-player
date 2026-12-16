@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
+[INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数与预计占用大小）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响；用户可见文案取自字符串资源（values 默认中文、values-en 英文），folderSelectionStateDescription 默认参数保持中文兜底。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响；用户可见文案取自字符串资源（values 默认中文、values-en 英文），folderSelectionStateDescription 默认参数保持中文兜底；FolderNodeRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,13 +42,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
@@ -369,6 +372,7 @@ internal fun FolderNodeRow(
     onToggleSelection: () -> Unit,
     importedStatus: ImportedFolderStatus = ImportedFolderStatus.NONE,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val checked = selected || coveredByAncestor
     val checkboxEnabled = !coveredByAncestor
     val selectionStateDescription = folderSelectionStateDescriptionText(selected, coveredByAncestor)
@@ -474,7 +478,9 @@ internal fun FolderNodeRow(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
                 tint = if (checked) appColors.onAccentContainer else appColors.textTertiary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier
+                    .size(20.dp)
+                    .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
             )
             Spacer(Modifier.width(Spacing.s12))
         }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。
+[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述；轨道与触点分数按布局方向水平镜像）
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
@@ -120,6 +122,7 @@ fun PlayerSeekBar(
     }
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentOnScrubStart by rememberUpdatedState(onScrubStart)
     val currentOnScrub by rememberUpdatedState(onScrub)
     val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
@@ -166,15 +169,18 @@ fun PlayerSeekBar(
                     },
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(isRtl) {
                 var scrubbing = false
                 try {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val width = size.width.toFloat()
                         if (width <= 0f) return@awaitEachGesture
-                        fun toFraction(x: Float): Float =
-                            PlayerControlMath.snapSeekFraction(x / width)
+                        fun toFraction(x: Float): Float {
+                            val physicalFraction = x / width
+                            val logicalFraction = if (isRtl) 1f - physicalFraction else physicalFraction
+                            return PlayerControlMath.snapSeekFraction(logicalFraction)
+                        }
                         var lastSnappedEdge = false
                         fun update(x: Float) {
                             val fraction = toFraction(x)
@@ -223,7 +229,7 @@ fun PlayerSeekBar(
             if (bufferedWidth > 0f) {
                 drawRoundRect(
                     color = bufferedColor,
-                    topLeft = Offset(0f, trackTop),
+                    topLeft = Offset(if (isRtl) width - bufferedWidth else 0f, trackTop),
                     size = Size(bufferedWidth, trackHeight),
                     cornerRadius = trackCorner,
                 )
@@ -232,13 +238,17 @@ fun PlayerSeekBar(
             if (activeWidth > 0f) {
                 drawRoundRect(
                     color = accent,
-                    topLeft = Offset(0f, trackTop),
+                    topLeft = Offset(if (isRtl) width - activeWidth else 0f, trackTop),
                     size = Size(activeWidth, trackHeight),
                     cornerRadius = trackCorner,
                 )
             }
             val thumbRadius = with(density) { (if (isScrubbing) 8.dp else 6.dp).toPx() }
-            val thumbX = (width * fraction).coerceIn(thumbRadius, (width - thumbRadius).coerceAtLeast(thumbRadius))
+            val thumbProgressX = if (isRtl) width * (1f - fraction) else width * fraction
+            val thumbX = thumbProgressX.coerceIn(
+                thumbRadius,
+                (width - thumbRadius).coerceAtLeast(thumbRadius),
+            )
             if (isScrubbing) {
                 drawCircle(
                     color = accent.copy(alpha = 0.24f),
