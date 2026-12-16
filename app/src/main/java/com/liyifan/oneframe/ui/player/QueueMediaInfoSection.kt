@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.FileNameEllipsisPolicy
 import com.liyifan.oneframe.domain.MediaInfoPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackFormatSelection
@@ -121,7 +122,7 @@ internal fun MediaInfoSection(
         Spacer(Modifier.height(AppSpacing.tightGap))
         MediaInfoRow(
             label = stringResource(R.string.player_media_info_file_name),
-            value = item.fileName,
+            value = FileNameEllipsisPolicy.ellipsizeMiddle(item.fileName),
         )
         MediaInfoRow(
             label = stringResource(R.string.player_media_info_type),
@@ -147,7 +148,7 @@ internal fun MediaInfoSection(
         if (item.relativePath.isNotBlank()) {
             MediaInfoRow(
                 label = stringResource(R.string.player_media_info_relative_path),
-                value = item.relativePath,
+                value = FileNameEllipsisPolicy.ellipsizeMiddle(item.relativePath, maxCodePoints = 56),
             )
         }
         MediaInfoRow(

@@ -684,7 +684,7 @@
 - **VIS-C13** 小屏 320dp + 最大字体 + 横屏组合的排版压力测试（状态 ✅；v0.5.65；SettingsScreenTest 320×320dp + 2.0×；优先级 P1；IMP typeset stress；PRORULE）
 - **VIS-C14** 三级文字对比度复验：textTertiary 在 surfaceElevated 上（8 主题已测，保留）（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ⬜；优先级 P3；IMP colorize 对比表）
-- **VIS-C16** 长文件名/目录名省略策略：尾部省略 vs 中间省略，保留扩展名与集数（状态 ⬜；优先级 P2；QIAOMU 14 文本截断；NUDGE 16）
+- **VIS-C16** 长文件名/目录名省略策略：尾部省略 vs 中间省略，保留扩展名与集数（状态 ✅；v0.5.80；FileNameEllipsisPolicy + 媒体信息区；优先级 P2；QIAOMU 14 文本截断；NUDGE 16）
 - **VIS-C17** 等宽数字覆盖度测试：扫描所有含时间/数值的 Composable 是否调用 `.tabular()`（状态 ⬜；优先级 P2；DS §1.1 规则 5；ID §9）
 - **VIS-C18** 文案标点规范：中英文间空格、全角/半角冒号、括号、省略号统一（状态 ⬜；优先级 P2；NUDGE 4 沟通；ASD-STE100）
 - **VIS-C19** 播放器 HUD/时间气泡/长按倍速胶囊的字体缩放适配（状态 🔧；优先级 P2；PlayerControls.kt；PlayerSheets.kt）

@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.80 已发布：新增 domain.FileNameEllipsisPolicy（按码点中间省略、保留扩展名与 SxxExx/第N集/EP 集数标记、emoji 代理对安全），媒体信息区文件名与相对路径改用中间省略；新增 4 个单测，核销 VIS-C16；releases/latest 重定向指向 v0.5.80。
 - v0.5.79 已发布：八套主题 title/description 在中英资源与 AppThemeId.description 补充情绪/场景定位（日间/夜间/影院/护眼/柔光/氛围），AppThemePairingTest 新增描述非空唯一与场景断言；刷新设置页四张字号巡检基线与八张主题设置基线，theme-audit.sh --compare 38 张图 RMSE=0；核销 VIS-A15；releases/latest 重定向指向 v0.5.79。
 - v0.5.78 已发布：OneFrameTheme 读取系统 high_text_contrast_enabled 并通过 AppColors.withHighContrast 增强文字与边框对比度，PaletteContrastTest 新增高对比度增强断言；design-system.md 新增 §9.3 系统辅助功能适配（高对比度/减弱动态/大字号），核销 VIS-G4/G5；releases/latest 重定向指向 v0.5.78。
 - v0.5.77 已发布：PaletteContrastTest 新增 protan/deutan/tritan 色觉缺陷模拟测试（八套主题 accent/warning/error 模拟后两两距离 ≥0.04）；新增 docs/design-assets/color-vision-audit.md 审计记录，核销 VIS-G3；releases/latest 重定向指向 v0.5.77。
@@ -186,4 +187,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=135 / versionName=0.5.79`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=136 / versionName=0.5.80`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
