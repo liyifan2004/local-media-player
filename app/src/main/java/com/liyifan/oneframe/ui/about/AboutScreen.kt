@@ -13,12 +13,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +56,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.BuildConfig
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.SectionHeader
@@ -107,10 +111,23 @@ private fun AboutScreen(onBack: () -> Unit) {
             AppTopBar(title = stringResource(R.string.about_title), onBack = onBack)
         },
     ) { padding ->
-        LazyColumn(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .then(
+                        if (maxContentWidth != null) {
+                            Modifier.widthIn(max = maxContentWidth.dp)
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
+                    ),
             contentPadding = PaddingValues(
                 start = AppSpacing.screenHorizontal,
                 end = AppSpacing.screenHorizontal,
@@ -205,6 +222,7 @@ private fun AboutScreen(onBack: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }

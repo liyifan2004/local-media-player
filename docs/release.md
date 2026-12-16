@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.76 已发布：ScreenLayoutPolicy 新增 contentMaxWidthDp（expanded 限宽 840dp）与单测；SettingsScreen 与 AboutScreen 在 expanded 宽度使用 BoxWithConstraints + widthIn(max=840dp) 居中内容；核销 VIS-D7；releases/latest 重定向指向 v0.5.76。
 - v0.5.75 已发布：新增 docs/design-assets/brand-guidelines.md（中英字标字重/字距/最小尺寸与安全间距、墨白/朱砂/松烟/鎏金/莓果玫瑰品牌色与主题映射、图标禁止项/安全区/应用内品牌标记规范），核销 VIS-B15/B30/B32；releases/latest 重定向指向 v0.5.75。
 - v0.5.74 已发布：清理重复的 ci.yml 工作流，保留并增强既有 .github/workflows/android-ci.yml；恢复完整 CONTRIBUTING.md 并追加设计系统/视觉回归说明；releases/latest 重定向指向 v0.5.74。
 - v0.5.72 已发布：ThemeAuditScreenshotTest 补充首页与音频播放器 2.0× 字号巡检截图，字号基线增到 6 张（设置页 1.3/1.5/2.0 × 目录/首页/播放器 2.0）；theme-audit.sh --compare 38 张图 RMSE=0 通过，核销 VIS-C12/G7/F17；releases/latest 重定向指向 v0.5.72。
@@ -182,4 +183,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=131 / versionName=0.5.75`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=132 / versionName=0.5.76`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

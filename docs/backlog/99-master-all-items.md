@@ -698,7 +698,7 @@
 - **VIS-D4** 首页/目录/导入/设置/播放器五屏现有布局与双视图（状态 ✅；优先级 —；HomeScreen/FolderScreen 等）
 - **VIS-D5** 平板/折叠屏布局：展开宽度改用 NavigationRail 或双栏（内容+详情）（状态 ⬜；优先级 P2；IMP android.md；DS omitted；ID §14 第 5 条）
 - **VIS-D6** 统一断点规范：compact <600dp / medium 600–840dp / expanded ≥840dp（状态 ✅；v0.5.64；ScreenWidthClass；优先级 P1；IMP layout adaptation；PRORULE gutters）
-- **VIS-D7** 宽屏内容最大宽度约束：设置页、空态、列表在平板上居中限宽（状态 ⬜；优先级 P2；PRORULE 可读宽度；IMP layout）
+- **VIS-D7** 宽屏内容最大宽度约束：设置页、空态、列表在平板上居中限宽（状态 ✅；v0.5.76；contentMaxWidthDp 840dp 用于设置/关于页；优先级 P2；PRORULE 可读宽度；IMP layout）
 - **VIS-D8** 平板/横屏下设置页主题网格改为 4 列（现固定 chunked(2)）（状态 ✅；v0.5.64；themeGridColumns + BoxWithConstraints；优先级 P2；SettingsScreen.kt；NUDGE 2 网格）
 - **VIS-D9** 首页文件夹网格列数抽成策略函数并单测（现依赖 `ScreenLayoutPolicy`）（状态 🔧；优先级 P2；HomeScreen.kt `GridCells.Fixed(homeColumns)`）
 - **VIS-D10** 目录网格列数策略统一到同一断点规则，避免首页/目录列数不一致（状态 🔧；优先级 P2；FolderScreen.kt；ScreenLayoutPolicy）

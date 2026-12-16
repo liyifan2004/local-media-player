@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、横竖屏判断、自适应网格列数与音频封面尺寸测试）
+[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、宽屏内容限宽、横竖屏判断、自适应网格列数与音频封面尺寸测试）
 [POS]: domain 层屏幕布局规则的单元测试。锁定横竖屏阈值、最小两列与横屏紧凑封面尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,14 @@ class ScreenLayoutPolicyTest {
         assertEquals(2, ScreenLayoutPolicy.themeGridColumns(720f))
         assertEquals(4, ScreenLayoutPolicy.themeGridColumns(840f))
         assertEquals(4, ScreenLayoutPolicy.themeGridColumns(1280f))
+    }
+
+    @Test
+    fun content_max_width_applies_only_on_expanded_screens() {
+        assertEquals(null, ScreenLayoutPolicy.contentMaxWidthDp(411f))
+        assertEquals(null, ScreenLayoutPolicy.contentMaxWidthDp(720f))
+        assertEquals(840, ScreenLayoutPolicy.contentMaxWidthDp(840f))
+        assertEquals(840, ScreenLayoutPolicy.contentMaxWidthDp(1280f))
     }
 
 }
