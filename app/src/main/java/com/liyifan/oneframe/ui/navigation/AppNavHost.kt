@@ -224,13 +224,14 @@ fun AppNavHost(
             arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
         ) { backStackEntry ->
             val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
+            val settings by dependencies.settingsRepository.settings.collectAsStateWithLifecycle()
             PlayerRoute(
                 viewModel = viewModel(
                     key = "player-$mediaId",
                     factory = PlayerViewModel.factory(
                         repository = dependencies.repository,
                         mediaId = mediaId,
-                        resumeRewindMs = dependencies.settingsRepository.settings.value.resumeRewindSeconds * 1000L,
+                        resumeRewindMs = settings.resumeRewindSeconds * 1000L,
                     ),
                 ),
                 onBack = { navController.popBackStack() },
