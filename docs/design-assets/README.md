@@ -21,8 +21,9 @@
 - `theme-screens/settings/*.jpg`：八套主题设置页基线截图（由 `ThemeAuditScreenshotTest` 生成）。
 - `theme-screens/folder/*.jpg`：八套主题目录网格页基线截图（含示例文件夹媒体卡）。
 - `theme-screens/home/*.jpg`：八套主题首页基线截图（含示例文件夹卡与空白占位）。
+- `theme-screens/player/*.jpg`：八套主题音频播放器布局基线截图（AudioPlayerLayout + TopBarOverlay + 播放/进度控件）。
 - 重新生成：`./scripts/theme-audit.sh`（自动安装 debug/androidTest APK，运行截图测试并拉取到 `build/theme-audit/`）。
-- 播放器基线截图与自动像素对比工具待后续补充。
+- 四屏 × 八主题共 32 张基线截图齐全；自动像素对比工具待后续补充。
 
 ## 导出流程
 

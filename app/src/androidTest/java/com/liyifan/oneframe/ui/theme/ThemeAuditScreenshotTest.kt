@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页与首页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、AudioPlayerLayout、TopBarOverlay、PlayerCenterControls、PlayerBottomControls、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页、首页与音频播放器布局并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
 [POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,10 @@ import com.liyifan.oneframe.ui.folder.FolderGridContent
 import com.liyifan.oneframe.ui.folder.FolderUiState
 import com.liyifan.oneframe.ui.home.HomeRoute
 import com.liyifan.oneframe.ui.home.HomeViewModel
+import com.liyifan.oneframe.ui.player.AudioPlayerLayout
+import com.liyifan.oneframe.ui.player.PlayerBottomControls
+import com.liyifan.oneframe.ui.player.PlayerCenterControls
+import com.liyifan.oneframe.ui.player.TopBarOverlay
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import java.io.File
@@ -232,6 +237,92 @@ class ThemeAuditScreenshotTest {
             composeRule.waitForIdle()
             val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
             val file = File(outputDir, "home_${themeId.storageKey}.jpg")
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            }
+            assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+        }
+    }
+
+    @Test
+    fun capture_player_audio_layout_for_all_eight_themes() {
+        val thumbnailStore = ThumbnailStore(context)
+        val item = sampleItem(2L, "夜间配乐", MediaType.AUDIO, "夜间配乐.mp3").copy(
+            positionMs = 82_000L,
+            durationMs = 210_000L,
+        )
+        val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                OneFrameTheme(themeId = currentTheme.value) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(appColors.background),
+                    ) {
+                        AudioPlayerLayout(
+                            item = item,
+                            artworkSizeDp = 196,
+                            isLandscape = false,
+                            controlsShown = true,
+                            centerControls = {
+                                PlayerCenterControls(
+                                    isPlaying = true,
+                                    hasPrevious = true,
+                                    hasNext = true,
+                                    stepMs = 10_000L,
+                                    onPrevious = {},
+                                    onRewind = {},
+                                    onTogglePlayPause = {},
+                                    onForward = {},
+                                    onNext = {},
+                                    controlBackground = appColors.surfaceElevated,
+                                    foreground = appColors.textPrimary,
+                                )
+                            },
+                            bottomControls = {
+                                PlayerBottomControls(
+                                    displayedPositionMs = 82_000L,
+                                    bufferedPositionMs = 140_000L,
+                                    durationMs = 210_000L,
+                                    speed = 1.0f,
+                                    volumeLevel = 1.0f,
+                                    timerLabel = null,
+                                    isScrubbing = false,
+                                    onScrubStart = {},
+                                    onScrub = {},
+                                    onScrubEnd = {},
+                                    onSpeedClick = {},
+                                    onVolumeClick = {},
+                                    onTimerClick = {},
+                                    onBrightnessClick = {},
+                                    onLockClick = {},
+                                    darkOverlay = false,
+                                )
+                            },
+                        )
+                        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                            TopBarOverlay(
+                                item = item,
+                                hasActiveTimer = false,
+                                withScrim = false,
+                                showTitle = true,
+                                onBack = {},
+                                onTimerClick = {},
+                                onCycleResize = {},
+                                onOpenDirectory = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        AppThemeId.entries.forEach { themeId ->
+            composeRule.runOnUiThread { currentTheme.value = themeId }
+            composeRule.waitForIdle()
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(outputDir, "player_${themeId.storageKey}.jpg")
             FileOutputStream(file).use { stream ->
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
             }
