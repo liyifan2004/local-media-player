@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.66 已发布：新增 ThemeAuditScreenshotTest 遍历八套主题渲染设置页并输出 JPEG，新增 scripts/theme-audit.sh 自动安装测试 APK、运行截图测试并拉取到 build/theme-audit/；八套主题设置页基线截图归档到 docs/design-assets/theme-screens/settings/；releases/latest 重定向指向 v0.5.66。
 - v0.5.65 已发布：SettingsScreenTest 新增 320dp×320dp 紧凑横屏 + 2.0× 字号压力测试；design-system.md 更新图标现状与 §9.1 验收清单（动态字号、主题巡检、非文本/图标对比等）并核销 VIS-C13/F34；仪器测试 47/47 通过；releases/latest 重定向指向 v0.5.65。
 - v0.5.64 已发布：ScreenLayoutPolicy 新增 ScreenWidthClass（compact <600 / medium 600–840 / expanded ≥840dp）、widthClass 与 themeGridColumns；设置页 ThemeGrid 用 BoxWithConstraints 在 expanded 宽度渲染 4 列、其余 2 列；补充断点与主题网格列数单测，核销 VIS-D6/D8；releases/latest 重定向指向 v0.5.64。
 - v0.5.63 已发布：AccessibilityGateTest 新增 Material 图标导入白名单门禁（仅 Icons / rounded.* / automirrored.rounded.*），核销 VIS-F14；design-system.md 升级 meta stage=verified / version=2.1 并新增变更记录一节，核销 VIS-F24；releases/latest 重定向指向 v0.5.63。
@@ -172,4 +173,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=121 / versionName=0.5.65`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=122 / versionName=0.5.66`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

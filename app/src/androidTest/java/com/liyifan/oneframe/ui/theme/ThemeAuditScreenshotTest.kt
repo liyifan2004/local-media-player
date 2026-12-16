@@ -1,0 +1,72 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、OneFrameTheme 与 domain.AppThemeId
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.ThumbnailStore
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.ui.components.LocalThumbnailStore
+import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.SettingsRoute
+import java.io.File
+import java.io.FileOutputStream
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class ThemeAuditScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context
+        get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun capture_settings_screen_for_all_eight_themes() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                OneFrameTheme(themeId = currentTheme.value) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        SettingsRoute(onBack = {})
+                    }
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        AppThemeId.entries.forEach { themeId ->
+            composeRule.runOnUiThread { currentTheme.value = themeId }
+            composeRule.waitForIdle()
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(outputDir, "${themeId.storageKey}.jpg")
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            }
+            assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+        }
+        val captured = outputDir.listFiles { file -> file.extension == "jpg" }.orEmpty().size
+        assertTrue("应生成 8 张主题巡检截图，实际 $captured", captured >= AppThemeId.entries.size)
+    }
+}

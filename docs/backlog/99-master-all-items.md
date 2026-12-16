@@ -773,7 +773,7 @@
 - **VIS-F26** 品牌插画/占位图规范：空态、错误态、无封面三种占位素材（状态 ⬜；优先级 P2；QIAOMU 58；DS §8）
 - **VIS-F27** 图片素材规范：缩略图尺寸阶梯、格式、压缩、暗色适配（状态 ⬜；优先级 P2；DS §8；PRORULE vector-only 原则）
 - **VIS-F28** 商店/宣传素材目录与命名规范（图标、feature graphic、截图、展示图）（状态 ⬜；优先级 P2；B26–B28）
-- **VIS-F29** 每套主题建立标准巡检截图（首页/目录/设置/播放器 4 屏）（状态 ⬜；优先级 P1；feature-ledger 待办；IMP polish）
+- **VIS-F29** 每套主题建立标准巡检截图（首页/目录/设置/播放器 4 屏）（状态 🧪；v0.5.66 八套设置页截图与脚本就绪，首页/目录/播放器基线待补；优先级 P1；feature-ledger 待办；IMP polish）
 - **VIS-F30** 全局动画时长/缓动枚举检查：避免新增页面复制粘贴曲线（状态 ✅；v0.5.55；DesignSystemGateTest；优先级 P1；F5；AppNavHost 私有 EaseOut）
 - **VIS-F31** 颜色单一职责审计：结构色 vs 交互色不混用（状态 🔧；优先级 P2；NUDGE 3 色彩；DS accent 规则）
 - **VIS-F32** 设计系统文档补齐 8 套主题的完整色值表（background/surface/accent 等全 Token）（状态 🔧；优先级 P2；DS §2 仅列 6 列）

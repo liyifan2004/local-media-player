@@ -16,6 +16,12 @@
 - 启动画面图标：`values/themes.xml` 中八套 `Theme.OneFrame.Splash.*` 引用 `@drawable/ic_launcher_foreground`。
 - 关于页品牌标记：`AboutScreen.kt` 使用 `ic_launcher_monochrome` 主题着色显示。
 
+## 主题巡检截图
+
+- `theme-screens/settings/*.jpg`：八套主题设置页基线截图（由 `ThemeAuditScreenshotTest` 生成）。
+- 重新生成：`./scripts/theme-audit.sh`（自动安装 debug/androidTest APK，运行截图测试并拉取到 `build/theme-audit/`）。
+- 首页/目录/播放器基线截图与自动像素对比工具待后续补充。
+
 ## 导出流程
 
 1. 修改 `icons/*.svg` 母版。
