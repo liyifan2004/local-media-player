@@ -1,0 +1,182 @@
+/*
+[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity、semantics 进度语义、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、拖动时放大滑块并显示时间气泡、点击与拖动定位）
+[POS]: ui/components 的播放器进度条组件。PlayerScreen 的底部控制栏调用它；拖动时同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+import kotlin.math.roundToInt
+
+private val SeekBarHeight = 48.dp
+private val ScrubBubbleWidth = 76.dp
+
+@Composable
+fun PlayerSeekBar(
+    positionMs: Long,
+    bufferedPositionMs: Long,
+    durationMs: Long,
+    isScrubbing: Boolean,
+    onScrubStart: (fraction: Float) -> Unit,
+    onScrub: (fraction: Float) -> Unit,
+    onScrubEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = appColors.accent
+    val fraction = if (durationMs > 0L) {
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val bufferedFraction = if (durationMs > 0L) {
+        (bufferedPositionMs.toFloat() / durationMs.toFloat()).coerceIn(fraction, 1f)
+    } else {
+        0f
+    }
+    val density = LocalDensity.current
+    val currentOnScrubStart by rememberUpdatedState(onScrubStart)
+    val currentOnScrub by rememberUpdatedState(onScrub)
+    val currentOnScrubEnd by rememberUpdatedState(onScrubEnd)
+    var barWidthPx by remember { mutableIntStateOf(0) }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SeekBarHeight)
+            .onSizeChanged { barWidthPx = it.width }
+            .semantics {
+                contentDescription = "播放进度"
+                progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val width = size.width.toFloat()
+                    if (width <= 0f) return@awaitEachGesture
+                    fun toFraction(x: Float): Float = (x / width).coerceIn(0f, 1f)
+                    currentOnScrubStart(toFraction(down.position.x))
+                    currentOnScrub(toFraction(down.position.x))
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        currentOnScrub(toFraction(change.position.x))
+                        change.consume()
+                    }
+                    currentOnScrubEnd()
+                }
+            },
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val width = size.width
+            if (width <= 0f) return@Canvas
+            val centerY = with(density) { 28.dp.toPx() }
+            val trackHeight = with(density) { (if (isScrubbing) 6.dp else 4.dp).toPx() }
+            val trackCorner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            val trackTop = centerY - trackHeight / 2f
+
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.20f),
+                topLeft = Offset(0f, trackTop),
+                size = Size(width, trackHeight),
+                cornerRadius = trackCorner,
+            )
+            val bufferedWidth = width * bufferedFraction
+            if (bufferedWidth > 0f) {
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.36f),
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(bufferedWidth, trackHeight),
+                    cornerRadius = trackCorner,
+                )
+            }
+            val activeWidth = width * fraction
+            if (activeWidth > 0f) {
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(0f, trackTop),
+                    size = Size(activeWidth, trackHeight),
+                    cornerRadius = trackCorner,
+                )
+            }
+            val thumbRadius = with(density) { (if (isScrubbing) 8.dp else 6.dp).toPx() }
+            val thumbX = (width * fraction).coerceIn(thumbRadius, (width - thumbRadius).coerceAtLeast(thumbRadius))
+            if (isScrubbing) {
+                drawCircle(
+                    color = accent.copy(alpha = 0.24f),
+                    radius = thumbRadius * 1.9f,
+                    center = Offset(thumbX, centerY),
+                )
+            }
+            drawCircle(
+                color = Color.White,
+                radius = thumbRadius,
+                center = Offset(thumbX, centerY),
+            )
+        }
+
+        if (isScrubbing) {
+            val bubbleWidthPx = with(density) { ScrubBubbleWidth.toPx() }
+            val maxOffset = (barWidthPx - bubbleWidthPx).coerceAtLeast(0f)
+            val xOffset = (barWidthPx * fraction - bubbleWidthPx / 2f).coerceIn(0f, maxOffset)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset { IntOffset(xOffset.roundToInt(), 0) }
+                    .width(ScrubBubbleWidth)
+                    .background(
+                        color = appColors.surfaceElevated,
+                        shape = RoundedCornerShape(8.dp),
+                    )
+                    .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = formatPlaybackTime(positionMs),
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = appColors.textPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

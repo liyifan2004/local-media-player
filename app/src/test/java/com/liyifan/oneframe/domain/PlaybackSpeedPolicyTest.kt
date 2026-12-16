@@ -1,0 +1,54 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlaybackSpeedPolicy
+[OUTPUT]: 导出 PlaybackSpeedPolicyTest（倍速范围、细调步进、长按临时倍速与格式化测试）
+[POS]: domain 层播放速度规则的单元测试。锁定 0.25x–4x 范围、0.05x 微调、长按 2x 与恢复原速。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlaybackSpeedPolicyTest {
+    @Test
+    fun clamp_limits_speed_to_supported_range_and_rounds_to_two_decimals() {
+        assertEquals(0.25f, PlaybackSpeedPolicy.clamp(0.05f), 0.0001f)
+        assertEquals(4f, PlaybackSpeedPolicy.clamp(8f), 0.0001f)
+        assertEquals(1.23f, PlaybackSpeedPolicy.clamp(1.234f), 0.0001f)
+    }
+
+    @Test
+    fun fine_step_moves_by_five_hundredths_and_clamps() {
+        assertEquals(1.05f, PlaybackSpeedPolicy.stepUp(1f), 0.0001f)
+        assertEquals(0.95f, PlaybackSpeedPolicy.stepDown(1f), 0.0001f)
+        assertEquals(4f, PlaybackSpeedPolicy.stepUp(4f), 0.0001f)
+        assertEquals(0.25f, PlaybackSpeedPolicy.stepDown(0.25f), 0.0001f)
+    }
+
+    @Test
+    fun presets_are_sorted_within_range_and_include_key_speeds() {
+        val presets = PlaybackSpeedPolicy.PRESET_SPEEDS
+        assertEquals(presets.sorted(), presets)
+        assertTrue(1f in presets)
+        assertTrue(2f in presets)
+        assertTrue(4f in presets)
+        assertTrue(presets.all { it in PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED })
+    }
+
+    @Test
+    fun long_press_temporarily_uses_hold_speed_and_restores_base_speed() {
+        assertEquals(2f, PlaybackSpeedPolicy.effectiveSpeed(1.5f, isLongPressHolding = true), 0.0001f)
+        assertEquals(1.5f, PlaybackSpeedPolicy.effectiveSpeed(1.5f, isLongPressHolding = false), 0.0001f)
+        assertEquals(2f, PlaybackSpeedPolicy.effectiveSpeed(2f, isLongPressHolding = true), 0.0001f)
+    }
+
+    @Test
+    fun format_trims_trailing_zeros() {
+        assertEquals("1x", PlaybackSpeedPolicy.format(1f))
+        assertEquals("0.75x", PlaybackSpeedPolicy.format(0.75f))
+        assertEquals("2.5x", PlaybackSpeedPolicy.format(2.5f))
+        assertEquals("1.05x", PlaybackSpeedPolicy.format(1.05f))
+    }
+}

@@ -1,0 +1,191 @@
+/*
+[INPUT]: 依赖 Compose foundation 点击/背景/布局、Material3 Surface/Text、图标 Replay/SkipNext/Info；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity 与 ui.theme
+[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 可组合函数
+[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+fun EndedOverlay(
+    item: MediaItemEntity,
+    hasNext: Boolean,
+    onReplay: () -> Unit,
+    onNext: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            )
+            .padding(horizontal = Spacing.s32),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = appColors.surfaceElevated,
+            modifier = Modifier.widthIn(max = 360.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.s24),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "播放完毕",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(AppSpacing.inlineGap))
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textSecondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(AppSpacing.sectionGap))
+                if (hasNext) {
+                    AppPrimaryButton(
+                        text = "播放下一个",
+                        onClick = onNext,
+                        leadingIcon = Icons.Rounded.SkipNext,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(AppSpacing.controlGap))
+                } else {
+                    AppPrimaryButton(
+                        text = "返回媒体库",
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(AppSpacing.controlGap))
+                }
+                AppSecondaryButton(
+                    text = "重新播放",
+                    onClick = onReplay,
+                    leadingIcon = Icons.Rounded.Replay,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ErrorOverlay(
+    message: String,
+    onBack: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.84f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            )
+            .padding(horizontal = Spacing.s32),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = appColors.surfaceElevated,
+            modifier = Modifier.widthIn(max = 360.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.s24),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "播放遇到问题",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(AppSpacing.inlineGap))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(AppSpacing.sectionGap))
+                AppPrimaryButton(
+                    text = "返回媒体库",
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerErrorContent(
+    message: String,
+    onBack: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(appColors.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        EmptyState(
+            icon = Icons.Rounded.Info,
+            title = "无法加载媒体",
+            description = message,
+            iconTint = appColors.error,
+            iconContainer = appColors.error.copy(alpha = 0.12f),
+            modifier = Modifier.widthIn(max = 420.dp),
+            action = {
+                AppPrimaryButton(text = "返回媒体库", onClick = onBack)
+            },
+        )
+    }
+}

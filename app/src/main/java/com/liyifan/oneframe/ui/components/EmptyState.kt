@@ -1,0 +1,82 @@
+/*
+[INPUT]: 依赖 Compose foundation.layout、shape、material3.Icon/Text/MaterialTheme、graphics.vector.ImageVector；依赖 ui.theme.appColors 与 AppSpacing
+[OUTPUT]: 导出 EmptyState 空状态/错误状态统一组件（图标容器 + 标题 + 说明 + 可选操作区）
+[POS]: ui/components 的空状态统一组件。首页空库、目录空状态/不存在、导入权限与空扫描、播放器加载失败共用，保证间距与层级一致。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+fun EmptyState(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    iconTint: Color = appColors.accent,
+    iconContainer: Color = appColors.surfaceElevated,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s24),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .background(iconContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = appColors.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(AppSpacing.inlineGap))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = appColors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        if (action != null) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            action()
+        }
+    }
+}

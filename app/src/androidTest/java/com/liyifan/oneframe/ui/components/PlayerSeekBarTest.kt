@@ -1,0 +1,118 @@
+/*
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithContentDescription、performTouchInput、onNodeWithText）、OneFrameTheme 与同包 PlayerSeekBar；依赖 JUnit4 断言
+[OUTPUT]: 导出 PlayerSeekBarTest（拖动时间气泡与松手消失、点击跳转分数 2 个仪器测试）
+[POS]: androidTest 的进度条交互测试。直接挂载 PlayerSeekBar，通过回调同步位置与拖动状态，验证 48dp 热区拖动、时间气泡与提交回调。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
+import com.liyifan.oneframe.ui.theme.appColors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class PlayerSeekBarTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun launchSeekBar(
+        events: MutableList<String>,
+        positions: MutableList<Long>,
+    ) {
+        composeRule.setContent {
+            OneFrameTheme {
+                var isScrubbing by remember { mutableStateOf(false) }
+                var positionMs by remember { mutableLongStateOf(0L) }
+                Box(
+                    modifier = Modifier
+                        .requiredSize(320.dp, 80.dp)
+                        .background(appColors.surface),
+                ) {
+                    PlayerSeekBar(
+                        positionMs = positionMs,
+                        bufferedPositionMs = 20_000L,
+                        durationMs = 60_000L,
+                        isScrubbing = isScrubbing,
+                        onScrubStart = { fraction ->
+                            isScrubbing = true
+                            positionMs = (fraction * 60_000L).toLong()
+                            positions += positionMs
+                            events += "start"
+                        },
+                        onScrub = { fraction ->
+                            positionMs = (fraction * 60_000L).toLong()
+                            positions += positionMs
+                            events += "scrub"
+                        },
+                        onScrubEnd = {
+                            isScrubbing = false
+                            events += "end"
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun dragging_shows_time_bubble_and_hides_it_after_release() {
+        val events = mutableListOf<String>()
+        val positions = mutableListOf<Long>()
+        launchSeekBar(events, positions)
+        val seekBar = composeRule.onNodeWithContentDescription("播放进度")
+        seekBar.assertIsDisplayed()
+
+        seekBar.performTouchInput { down(Offset(width * 0.1f, center.y)) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("00:06").assertIsDisplayed()
+
+        seekBar.performTouchInput { moveTo(Offset(width * 0.5f, center.y)) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("00:30").assertIsDisplayed()
+
+        seekBar.performTouchInput { up() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("00:30").assertDoesNotExist()
+        assertEquals("start", events.first())
+        assertEquals("end", events.last())
+        assertTrue(events.contains("scrub"))
+        assertEquals(30_000L, positions.last())
+    }
+
+    @Test
+    fun single_tap_commits_tapped_fraction() {
+        val events = mutableListOf<String>()
+        val positions = mutableListOf<Long>()
+        launchSeekBar(events, positions)
+        val seekBar = composeRule.onNodeWithContentDescription("播放进度")
+
+        seekBar.performTouchInput { click(Offset(width * 0.25f, center.y)) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("start", "scrub", "end"), events)
+        assertEquals(15_000L, positions.last())
+        composeRule.onNodeWithText("00:15").assertDoesNotExist()
+    }
+}

@@ -28,7 +28,7 @@
   ```
   storeFile=keystore/release.jks
   storePassword=...
-  keyAlias=local-media-player
+  keyAlias=oneframe
   keyPassword=...
   ```
 - 请将这两个文件与密码另行安全备份；丢失后无法再向已安装用户推送可覆盖更新。

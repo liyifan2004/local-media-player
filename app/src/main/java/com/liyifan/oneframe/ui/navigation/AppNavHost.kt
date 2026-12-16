@@ -1,0 +1,180 @@
+/*
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
+[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 路由）
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场，创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.navigation
+
+import android.app.Application
+import android.net.Uri
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.liyifan.oneframe.AppDependencies
+import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.ui.folder.FolderRoute
+import com.liyifan.oneframe.ui.folder.FolderViewModel
+import com.liyifan.oneframe.ui.home.HomeRoute
+import com.liyifan.oneframe.ui.home.HomeViewModel
+import com.liyifan.oneframe.ui.importflow.ImportRoute
+import com.liyifan.oneframe.ui.importflow.ImportViewModel
+import com.liyifan.oneframe.ui.player.PlayerRoute
+import com.liyifan.oneframe.ui.player.PlayerViewModel
+import com.liyifan.oneframe.ui.settings.SettingsRoute
+
+object Routes {
+    const val HOME = "home"
+    const val IMPORT = "import"
+    const val SETTINGS = "settings"
+    const val FOLDER = "folder/{folderId}?path={path}"
+    const val PLAYER = "player/{mediaId}"
+    const val KEY_IMPORT_RESULT = "import_result"
+    const val ARG_FOLDER_ID = "folderId"
+    const val ARG_PATH = "path"
+    const val ARG_MEDIA_ID = "mediaId"
+
+    fun folder(folderId: Long, path: String): String =
+        "folder/$folderId?path=${Uri.encode(path)}"
+
+    fun player(mediaId: Long): String = "player/$mediaId"
+}
+
+@Composable
+fun AppNavHost(dependencies: AppDependencies) {
+    val navController = rememberNavController()
+    val application = LocalContext.current.applicationContext as Application
+
+    NavHost(
+        navController = navController,
+        startDestination = Routes.HOME,
+        enterTransition = { fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 18 } },
+        exitTransition = { fadeOut(tween(180)) },
+        popEnterTransition = { fadeIn(tween(220)) },
+        popExitTransition = { fadeOut(tween(180)) + slideOutVertically(tween(240)) { it / 18 } },
+    ) {
+        composable(Routes.HOME) { backStackEntry ->
+            val importResultMessage by backStackEntry.savedStateHandle
+                .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
+                .collectAsStateWithLifecycle()
+            HomeRoute(
+                viewModel = viewModel(
+                    factory = HomeViewModel.factory(dependencies.repository),
+                ),
+                importResultMessage = importResultMessage,
+                onImportResultMessageShown = {
+                    backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
+                },
+                onImportClick = { navController.navigate(Routes.IMPORT) },
+                onSettingsClick = { navController.navigate(Routes.SETTINGS) },
+                onFolderClick = { folderId ->
+                    navController.navigate(Routes.folder(folderId, ""))
+                },
+                onPlayItem = { mediaId ->
+                    navController.navigate(Routes.player(mediaId))
+                },
+            )
+        }
+
+        composable(Routes.SETTINGS) {
+            SettingsRoute(onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.IMPORT) {
+            ImportRoute(
+                viewModel = viewModel(
+                    factory = ImportViewModel.factory(
+                        application = application,
+                        repository = dependencies.repository,
+                    ),
+                ),
+                onBack = { navController.popBackStack() },
+                onImported = { summary ->
+                    navController.previousBackStackEntry?.savedStateHandle?.set(
+                        Routes.KEY_IMPORT_RESULT,
+                        formatImportResult(summary),
+                    )
+                    navController.popBackStack()
+                },
+            )
+        }
+
+        composable(
+            route = Routes.FOLDER,
+            arguments = listOf(
+                navArgument(Routes.ARG_FOLDER_ID) { type = NavType.LongType },
+                navArgument(Routes.ARG_PATH) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { backStackEntry ->
+            val folderId = backStackEntry.arguments?.getLong(Routes.ARG_FOLDER_ID) ?: 0L
+            val initialPath = backStackEntry.arguments?.getString(Routes.ARG_PATH).orEmpty()
+            FolderRoute(
+                viewModel = viewModel(
+                    factory = FolderViewModel.factory(
+                        repository = dependencies.repository,
+                        folderId = folderId,
+                        initialPath = initialPath,
+                    ),
+                ),
+                onBack = { navController.popBackStack() },
+                onItemClick = { mediaId ->
+                    navController.navigate(Routes.player(mediaId))
+                },
+            )
+        }
+
+        composable(
+            route = Routes.PLAYER,
+            arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
+        ) { backStackEntry ->
+            val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
+            PlayerRoute(
+                viewModel = viewModel(
+                    key = "player-$mediaId",
+                    factory = PlayerViewModel.factory(
+                        repository = dependencies.repository,
+                        mediaId = mediaId,
+                    ),
+                ),
+                onBack = { navController.popBackStack() },
+                onOpenDirectory = { folderId, path ->
+                    navController.navigate(Routes.folder(folderId, path))
+                },
+            )
+        }
+    }
+}
+
+private fun formatImportResult(summary: ImportSummary): String {
+    val folderPart = when {
+        summary.foldersImported > 0 && summary.foldersReused > 0 ->
+            "已导入 ${summary.foldersImported} 个新文件夹，补充 ${summary.foldersReused} 个已有文件夹"
+        summary.foldersImported > 0 -> "已导入 ${summary.foldersImported} 个文件夹"
+        summary.foldersReused > 0 -> "所选文件夹已在媒体库中"
+        else -> return "没有可导入的媒体文件"
+    }
+    val filePart = when {
+        summary.filesImported > 0 && summary.filesSkipped > 0 ->
+            "，新增 ${summary.filesImported} 个媒体文件，跳过 ${summary.filesSkipped} 个已存在的"
+        summary.filesImported > 0 -> "，新增 ${summary.filesImported} 个媒体文件"
+        summary.filesSkipped > 0 -> "，${summary.filesSkipped} 个媒体文件都已在媒体库中"
+        else -> ""
+    }
+    return folderPart + filePart
+}

@@ -1,0 +1,158 @@
+/*
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary
+[OUTPUT]: 导出 ImportViewModel、ImportUiState、ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径与已选文件夹集合（互不嵌套），把所选文件夹转为导入计划并落库。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.importflow
+
+import android.app.Application
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaStoreScanner
+import com.liyifan.oneframe.domain.ImportFolderTreeNode
+import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.MediaFolderTree
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class ImportUiState(
+    val isLoading: Boolean = false,
+    val root: ImportFolderTreeNode? = null,
+    val currentPath: String = "",
+    val selectedPaths: Set<String> = emptySet(),
+    val isImporting: Boolean = false,
+    val errorMessage: String? = null,
+) {
+    val currentNode: ImportFolderTreeNode?
+        get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
+
+    val selectedFolderCount: Int
+        get() = MediaFolderTree.normalizeSelection(selectedPaths).size
+
+    val selectedMediaCount: Int
+        get() = root?.let { MediaFolderTree.countMediaInSubtree(it, selectedPaths) } ?: 0
+}
+
+class ImportViewModel(
+    private val application: Application,
+    private val repository: MediaRepository,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ImportUiState())
+    val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+
+    fun loadCandidates() {
+        if (_uiState.value.isImporting) return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            runCatching {
+                MediaStoreScanner.scan(application.contentResolver)
+            }.onSuccess { candidates ->
+                val root = MediaFolderTree.build(candidates)
+                _uiState.update { state ->
+                    val targetPath = if (MediaFolderTree.findNode(root, state.currentPath) != null) {
+                        state.currentPath
+                    } else {
+                        ""
+                    }
+                    val selectedPaths = MediaFolderTree.normalizeSelection(
+                        state.selectedPaths
+                            .filter { MediaFolderTree.findNode(root, it) != null }
+                            .toSet(),
+                    )
+                    state.copy(
+                        isLoading = false,
+                        root = root,
+                        currentPath = targetPath,
+                        selectedPaths = selectedPaths,
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        isLoading = false,
+                        errorMessage = "扫描媒体文件失败：${error.message ?: "未知错误"}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun enterDirectory(path: String) {
+        val root = _uiState.value.root ?: return
+        val node = MediaFolderTree.findNode(root, path) ?: return
+        _uiState.update { it.copy(currentPath = node.path) }
+    }
+
+    /** 返回上一级系统目录；已在存储根目录时返回 false。 */
+    fun navigateUp(): Boolean {
+        val current = _uiState.value.currentPath
+        if (current.isEmpty()) return false
+        _uiState.update { it.copy(currentPath = MediaFolderTree.parentDirectory(current)) }
+        return true
+    }
+
+    fun toggleSelection(path: String) {
+        val root = _uiState.value.root ?: return
+        val normalized = MediaFolderTree.normalizePath(path)
+        if (MediaFolderTree.findNode(root, normalized) == null) return
+        _uiState.update { state ->
+            val selected = MediaFolderTree.normalizeSelection(state.selectedPaths)
+            when {
+                normalized in selected -> state.copy(selectedPaths = selected - normalized)
+                MediaFolderTree.isCoveredBySelectedAncestor(normalized, selected) -> state
+                else -> {
+                    val remaining = selected.filterNot { MediaFolderTree.isSameOrDescendant(it, normalized) }
+                    state.copy(selectedPaths = (remaining + normalized).toSet())
+                }
+            }
+        }
+    }
+
+    fun importSelected(onDone: (ImportSummary) -> Unit) {
+        val state = _uiState.value
+        val root = state.root ?: return
+        if (state.isImporting) return
+        val plans = MediaFolderTree.planImport(root, state.selectedPaths)
+        if (plans.isEmpty()) return
+
+        _uiState.update { it.copy(isImporting = true, errorMessage = null) }
+        viewModelScope.launch {
+            runCatching { repository.importFolders(plans) }
+                .onSuccess { summary ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            selectedPaths = emptySet(),
+                        )
+                    }
+                    onDone(summary)
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            isImporting = false,
+                            errorMessage = "导入失败：${error.message ?: "未知错误"}",
+                        )
+                    }
+                }
+        }
+    }
+
+    companion object {
+        fun factory(
+            application: Application,
+            repository: MediaRepository,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { ImportViewModel(application, repository) }
+        }
+    }
+}

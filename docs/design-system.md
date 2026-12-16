@@ -254,7 +254,7 @@
 
 | 设置 | 选项 | 默认 | 生效位置 |
 |---|---|---|---|
-| 主题配色 | 极光夜色 / 曜石纯黑 / 暖琥珀 / 青瓷薄雾 | 极光夜色 | `LocalMediaPlayerTheme` 全局即时切换 |
+| 主题配色 | 极光夜色 / 曜石纯黑 / 暖琥珀 / 青瓷薄雾 | 极光夜色 | `OneFrameTheme` 全局即时切换 |
 | 倍速生效范围 | 仅当前音视频 / 全局记住倍速 | 全局记住倍速 | `SpeedScopePolicy` + 播放器初始化 |
 | 双击步长 | 5 / 10 / 15 / 30 秒 | 10 秒 | 双击手势与中心快进/快退按钮 |
 | 长按倍速 | 固定 2x | 2x | `PlaybackSpeedPolicy.LONG_PRESS_SPEED` |
@@ -267,7 +267,7 @@
 |---|---|
 | 主题 Token、字体、圆角 | `ui/theme/Color.kt`、`Type.kt`、`Spacing.kt`、`Theme.kt` |
 | 通用组件 | `ui/components/AppTopBar.kt`、`AppButtons.kt`、`SectionHeader.kt`、`BreadcrumbBar.kt`、`EmptyState.kt`、`ChoiceChip.kt`、`MediaThumbnail.kt`、`MediaBadges.kt`、`PlayerSeekBar.kt`、`PlayerGestures.kt` |
-| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt`、`.../flow/AppPlayerFlowTest.kt` |
+| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/oneframe/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt`、`.../flow/AppPlayerFlowTest.kt` |
 | 首页 / 目录 / 导入 / 设置 | `ui/home/HomeScreen.kt`、`ui/folder/FolderScreen.kt`、`ui/importflow/ImportScreen.kt`、`ui/settings/SettingsScreen.kt` |
 | 播放器编排与控件 | `ui/player/PlayerRoute.kt`、`PlayerScreen.kt`、`PlayerScreenEffects.kt`、`PlayerAudioLayout.kt`、`PlayerControls.kt`、`PlayerSheets.kt`、`PlayerStateViews.kt` |
 | 播放规则与增益 | `domain/PlaybackSpeedPolicy.kt`、`VolumeGainPolicy.kt`、`SleepTimerPolicy.kt`、`SpeedScopePolicy.kt`、`PlayerControlMath.kt`、`playback/GainAudioProcessor.kt` |

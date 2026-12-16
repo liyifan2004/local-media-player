@@ -153,7 +153,7 @@ Compose UI 仪器测试（模拟器已连接时）：
 # 备选：直接通过 adb 运行已编译的测试 APK（无需 Gradle UTP）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w com.liyifan.localmediaplayer.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w com.liyifan.oneframe.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 若 Gradle 报 `Remote host terminated the handshake` 无法下载依赖，为本机 Gradle JVM 配置与系统代理一致的 `systemProp.http(s).proxyHost/proxyPort`（写入 `~/.gradle/gradle.properties`）后重试。

@@ -26,7 +26,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
 - **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、Wi‑Fi 静默下载与 APK 校验、`UpdateManager` 单例状态流、FileProvider 系统安装器引导与 WorkManager 周期/约束任务。
 - **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
-- **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
+- **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `OneFrameTheme(themeId)`。
 - **端到端测试缝**：`androidTest/.../flow/AppPlayerFlowTest` 用内存 Room 库与真实 `PlaybackEngine` 构造 `AppDependencies`，直接挂载生产 `AppNavHost` 验证首页→目录→播放器→返回全链路，不读写本机媒体库与设置。
 
 ## 数据与持久化
@@ -63,7 +63,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 1. `SettingsScreen` 读取 `LocalAppSettingsRepository.settings` 并调用 setter。
 2. `AppSettingsRepository` 写入 SharedPreferences 并更新 `StateFlow`。
-3. `MainActivity` 订阅设置流 → `LocalMediaPlayerTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
+3. `MainActivity` 订阅设置流 → `OneFrameTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
 
 ### 播放内核、音量增益与后台播放
 
@@ -85,7 +85,7 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ### 应用内自动更新
 
-1. `UpdateScheduler` 在 `LocalMediaPlayerApplication.onCreate` 注册每约 15 分钟一次的 `UpdateCheckWorker`（联网约束）；`MainActivity` 的 `UpdateLifecycleEffect` 在每次前台恢复时触发 `UpdateManager.onHostResumed()`（60 秒节流检查，并处理安装权限返回后的自动续装）。
+1. `UpdateScheduler` 在 `OneFrameApplication.onCreate` 注册每约 15 分钟一次的 `UpdateCheckWorker`（联网约束）；`MainActivity` 的 `UpdateLifecycleEffect` 在每次前台恢复时触发 `UpdateManager.onHostResumed()`（60 秒节流检查，并处理安装权限返回后的自动续装）。
 2. `UpdateManager` 在 IO 协程调用 `GitHubReleaseSource.fetchLatest()` 请求公开仓库网页端 `releases/latest`，由 302 Location 解析最新 tag 并按固定资产名 `app-release.apk` 构造下载地址，用 `AppVersion.isNewer` 比较标签版本与 `BuildConfig.VERSION_NAME`。
 3. 发现新版本：不计费网络（Wi‑Fi）下立即用 `UpdateDownloader` 下载到 `filesDir/updates/`；移动网络下通过 `UpdateScheduler.enqueueDownload` 提交 `UNMETERED` 约束的 `UpdateDownloadWorker` 等待 Wi‑Fi。下载后校验 APK 包名、`versionCode` 高于当前版本、`versionName` 与发布标签一致。
 4. 就绪后写入 SharedPreferences `app_update` 并更新 `StateFlow`；`UpdatePromptHost` 弹出「新版本已就绪」对话框，设置页 `UpdateSettingsCard` 同步显示状态与「立即更新」。

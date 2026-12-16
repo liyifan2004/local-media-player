@@ -16,11 +16,11 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.liyifan.localmediaplayer"
+    namespace = "com.liyifan.oneframe"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.liyifan.localmediaplayer"
+        applicationId = "com.liyifan.oneframe"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
