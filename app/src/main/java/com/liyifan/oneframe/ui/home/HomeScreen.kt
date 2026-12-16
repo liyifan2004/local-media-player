@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
 [OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗及导入/扫描/重命名结果 Snackbar；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗及导入/扫描/重命名结果 Snackbar；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译），把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,8 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
@@ -154,7 +156,7 @@ private fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
-                title = "媒体库",
+                title = stringResource(R.string.home_title),
                 actions = {
                     IconButton(
                         onClick = onSearchClick,
@@ -162,21 +164,21 @@ private fun HomeScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Search,
-                            contentDescription = "搜索媒体",
+                            contentDescription = stringResource(R.string.home_search_media),
                             tint = appColors.textSecondary,
                         )
                     }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "设置",
+                            contentDescription = stringResource(R.string.home_settings),
                             tint = appColors.textSecondary,
                         )
                     }
                     IconButton(onClick = onImportClick) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = "导入文件夹",
+                            contentDescription = stringResource(R.string.home_import_folder),
                             tint = appColors.accent,
                         )
                     }
@@ -288,8 +290,12 @@ private fun HomeScreen(
                                         span = { GridItemSpan(maxLineSpan) },
                                     ) {
                                         SectionHeader(
-                                            title = "已导入文件夹",
-                                            meta = "${state.folders.size} 个文件夹 · ${state.totalMediaCount} 个媒体文件",
+                                            title = stringResource(R.string.home_folders_section_title),
+                                            meta = stringResource(
+                                                R.string.home_folders_meta_format,
+                                                state.folders.size,
+                                                state.totalMediaCount,
+                                            ),
                                             modifier = Modifier.padding(top = Spacing.s8),
                                         )
                                     }

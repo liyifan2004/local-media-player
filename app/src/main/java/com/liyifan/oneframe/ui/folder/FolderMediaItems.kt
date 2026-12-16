@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy）
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText
 [POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 FolderListMetaPolicy.listMetaText 追加排序依据小字（非空且不与副标题重复时展示）；网格卡不展示排序依据。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -40,10 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderListMetaPolicy
@@ -96,12 +98,13 @@ internal fun SubfolderGridTile(
             )
             Spacer(Modifier.height(Spacing.s4))
             Text(
-                text = buildString {
-                    append("${subfolder.mediaCount} 个媒体")
-                    if (subfolder.subfolderCount > 0) {
-                        append(" · ${subfolder.subfolderCount} 个子文件夹")
-                    }
-                },
+                text = subfolderMetaText(
+                    mediaCountText = stringResource(
+                        R.string.folder_subfolder_grid_media_count_format,
+                        subfolder.mediaCount,
+                    ),
+                    subfolderCount = subfolder.subfolderCount,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
                 maxLines = 1,
@@ -128,6 +131,14 @@ internal fun MediaGridTile(
         0f
     }
     val shape = MaterialTheme.shapes.small
+    val clickLabel = stringResource(
+        if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
+    )
+    val longClickLabel = if (!isSelectionMode) {
+        stringResource(R.string.folder_action_enter_selection)
+    } else {
+        null
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -140,8 +151,8 @@ internal fun MediaGridTile(
                 },
             )
             .combinedClickable(
-                onClickLabel = if (isSelectionMode) "选择" else "播放",
-                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onClickLabel = clickLabel,
+                onLongClickLabel = longClickLabel,
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
@@ -247,12 +258,13 @@ internal fun SubfolderListRow(
             )
             Spacer(Modifier.height(Spacing.s4))
             Text(
-                text = buildString {
-                    append("${subfolder.mediaCount} 个媒体文件")
-                    if (subfolder.subfolderCount > 0) {
-                        append(" · ${subfolder.subfolderCount} 个子文件夹")
-                    }
-                },
+                text = subfolderMetaText(
+                    mediaCountText = stringResource(
+                        R.string.folder_subfolder_list_media_count_format,
+                        subfolder.mediaCount,
+                    ),
+                    subfolderCount = subfolder.subfolderCount,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
                 maxLines = 1,
@@ -296,6 +308,14 @@ internal fun MediaListRow(
         fileName = item.fileName,
     )
     val shape = MaterialTheme.shapes.small
+    val clickLabel = stringResource(
+        if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
+    )
+    val longClickLabel = if (!isSelectionMode) {
+        stringResource(R.string.folder_action_enter_selection)
+    } else {
+        null
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -309,8 +329,8 @@ internal fun MediaListRow(
                 },
             )
             .combinedClickable(
-                onClickLabel = if (isSelectionMode) "选择" else "播放",
-                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onClickLabel = clickLabel,
+                onLongClickLabel = longClickLabel,
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
@@ -420,24 +440,53 @@ private fun FavoriteToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val favoriteDescription = stringResource(
+        if (isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
+    )
     IconButton(
         onClick = onClick,
         modifier = modifier.semantics { selected = isFavorite },
     ) {
         Icon(
             imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-            contentDescription = if (isFavorite) "取消收藏" else "收藏",
+            contentDescription = favoriteDescription,
             tint = if (isFavorite) appColors.accent else appColors.textTertiary,
         )
     }
 }
 
+@Composable
+private fun subfolderMetaText(
+    mediaCountText: String,
+    subfolderCount: Int,
+): String = if (subfolderCount > 0) {
+    mediaCountText + stringResource(R.string.folder_subfolder_children_suffix, subfolderCount)
+} else {
+    mediaCountText
+}
+
+@Composable
 private fun mediaMetaText(item: MediaItemEntity): String {
     val hasProgress = item.positionMs > 0L && item.durationMs > 0L
     return if (hasProgress) {
-        "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
+        stringResource(
+            R.string.folder_media_meta_progress,
+            formatDuration(item.positionMs),
+            formatDuration(item.durationMs),
+        )
     } else {
-        "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
+        val mediaTypeText = stringResource(
+            if (item.mediaType == MediaType.VIDEO) {
+                R.string.folder_media_type_video
+            } else {
+                R.string.folder_media_type_audio
+            },
+        )
+        stringResource(
+            R.string.folder_media_meta_duration,
+            mediaTypeText,
+            formatDuration(item.durationMs),
+        )
     }
 }
 

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome
-[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
+[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -54,8 +54,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -89,7 +91,30 @@ internal fun ContinueHeroCard(
         configuration.screenWidthDp.toFloat(),
         configuration.screenHeightDp.toFloat(),
     )
-    val primaryLabel = if (card.isResume) "继续播放" else "播放下一个"
+    val primaryLabel = stringResource(
+        if (card.isResume) R.string.home_continue_play else R.string.home_play_next,
+    )
+    val heroLabel = stringResource(
+        if (card.isResume) R.string.home_continue_watching else R.string.home_up_next,
+    )
+    val watchedPercent = stringResource(
+        R.string.home_watched_percent_format,
+        (progress * 100f).roundToInt(),
+    )
+    val watchedProgress = stringResource(
+        R.string.home_watched_progress_format,
+        formatDuration(lastPlayed.positionMs),
+        formatDuration(lastPlayed.durationMs),
+    )
+    val remainingLabel = stringResource(
+        R.string.home_remaining_format,
+        formatDuration(remainingMs),
+    )
+    val nextUpDescription = stringResource(
+        R.string.home_next_up_description_format,
+        lastPlayed.title,
+    )
+    val nextLabel = stringResource(R.string.home_action_next)
 
     Box(
         modifier = Modifier
@@ -134,14 +159,14 @@ internal fun ContinueHeroCard(
                 )
                 Spacer(Modifier.width(AppSpacing.inlineGap))
                 Text(
-                    text = if (card.isResume) "继续观看" else "接下来观看",
+                    text = heroLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = Color.White,
                 )
                 Spacer(Modifier.weight(1f))
                 if (card.isResume) {
                     Text(
-                        text = "已看 ${(progress * 100f).roundToInt()}%",
+                        text = watchedPercent,
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = Color.White.copy(alpha = 0.88f),
                     )
@@ -159,13 +184,13 @@ internal fun ContinueHeroCard(
                 if (card.isResume) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "已看 ${formatDuration(lastPlayed.positionMs)} / ${formatDuration(lastPlayed.durationMs)}",
+                            text = watchedProgress,
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = Color.White.copy(alpha = 0.86f),
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "还剩 ${formatDuration(remainingMs)}",
+                            text = remainingLabel,
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = Color.White.copy(alpha = 0.86f),
                         )
@@ -174,7 +199,7 @@ internal fun ContinueHeroCard(
                     PlaybackProgressBar(progress = progress.coerceAtLeast(0.02f))
                 } else {
                     Text(
-                        text = "上次「${lastPlayed.title}」已看完，接着看同目录的下一个",
+                        text = nextUpDescription,
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.86f),
                         maxLines = 1,
@@ -210,7 +235,7 @@ internal fun ContinueHeroCard(
                                 )
                                 Spacer(Modifier.width(Spacing.s4))
                                 Text(
-                                    text = "下一个",
+                                    text = nextLabel,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
@@ -237,11 +262,30 @@ internal fun FolderTile(
         summary.folder.name,
         summary.folder.sourcePath,
     )
+    val videoLabel = stringResource(
+        R.string.home_footer_video_count_format,
+        summary.videoCount,
+    )
+    val audioLabel = stringResource(
+        R.string.home_footer_audio_count_format,
+        summary.audioCount,
+    )
+    val folderLabel = stringResource(
+        R.string.home_footer_folder_count_format,
+        summary.subfolderCount,
+    )
     val footerText = buildList {
-        if (summary.videoCount > 0) add("视频 ${summary.videoCount}")
-        if (summary.audioCount > 0) add("音频 ${summary.audioCount}")
-        if (summary.subfolderCount > 0) add("文件夹 ${summary.subfolderCount}")
+        if (summary.videoCount > 0) add(videoLabel)
+        if (summary.audioCount > 0) add(audioLabel)
+        if (summary.subfolderCount > 0) add(folderLabel)
     }.joinToString(" · ")
+    val folderActionsLabel = stringResource(R.string.home_folder_actions)
+    val scanningLabel = stringResource(R.string.home_scanning)
+    val rescanLabel = stringResource(R.string.home_rescan_update)
+    val renameLabel = stringResource(R.string.home_rename)
+    val removeLabel = stringResource(R.string.home_remove_from_library)
+    val internalStorageRootLabel = stringResource(R.string.home_internal_storage_root)
+    val internalStorageLabel = stringResource(R.string.home_internal_storage)
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
@@ -292,7 +336,7 @@ internal fun FolderTile(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "文件夹操作",
+                                contentDescription = folderActionsLabel,
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -307,7 +351,7 @@ internal fun FolderTile(
                             enabled = !isScanning && rescanEnabled,
                             text = {
                                 Text(
-                                    text = if (isScanning) "正在扫描…" else "重新扫描更新",
+                                    text = if (isScanning) scanningLabel else rescanLabel,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (isScanning || !rescanEnabled) {
                                         appColors.textTertiary
@@ -344,7 +388,7 @@ internal fun FolderTile(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "重命名",
+                                    text = renameLabel,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = appColors.textPrimary,
                                 )
@@ -366,7 +410,7 @@ internal fun FolderTile(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "从媒体库移除",
+                                    text = removeLabel,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = appColors.error,
                                 )
@@ -405,8 +449,8 @@ internal fun FolderTile(
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
                     text = when {
-                        summary.folder.sourcePath.isEmpty() -> "内部存储根目录"
-                        summary.folder.sourcePath == summary.folder.name -> "内部存储"
+                        summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
+                        summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
                         else -> summary.folder.sourcePath
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -424,7 +468,7 @@ internal fun FolderTile(
                         )
                         Spacer(Modifier.width(AppSpacing.inlineGap))
                         Text(
-                            text = "正在扫描…",
+                            text = scanningLabel,
                             style = MaterialTheme.typography.bodySmall,
                             color = appColors.accent,
                             maxLines = 1,
@@ -483,11 +527,11 @@ internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
 internal fun EmptyHome(onImportClick: () -> Unit) {
     EmptyState(
         icon = Icons.Rounded.FolderOpen,
-        title = "还没有导入媒体",
-        description = "选择本机的视频或音频文件夹，保留原有层级，按你的方式浏览和播放。",
+        title = stringResource(R.string.home_empty_title),
+        description = stringResource(R.string.home_empty_description),
         action = {
             AppPrimaryButton(
-                text = "导入文件夹",
+                text = stringResource(R.string.home_import_folder),
                 onClick = onImportClick,
                 leadingIcon = Icons.Rounded.Add,
             )

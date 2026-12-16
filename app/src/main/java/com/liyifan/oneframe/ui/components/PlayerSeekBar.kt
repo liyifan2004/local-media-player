@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback、semantics（progressBarRangeInfo/customActions/stateDescription）、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
+[INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
 [OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述）
 [POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.customActions
@@ -46,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -124,6 +126,11 @@ fun PlayerSeekBar(
     val currentOnScrubCancel by rememberUpdatedState(onScrubCancel)
     val currentOnAccessibilitySeek by rememberUpdatedState(onAccessibilitySeek)
     var barWidthPx by remember { mutableIntStateOf(0) }
+    val seekBarDescription = stringResource(R.string.components_seek_bar_description)
+    val seekBackLabel = stringResource(R.string.components_seek_back_10s)
+    val seekForwardLabel = stringResource(R.string.components_seek_forward_10s)
+    val seekToStartLabel = stringResource(R.string.components_seek_to_start)
+    val seekToEndLabel = stringResource(R.string.components_seek_to_end)
 
     Box(
         modifier = modifier
@@ -131,7 +138,7 @@ fun PlayerSeekBar(
             .height(SeekBarHeight)
             .onSizeChanged { barWidthPx = it.width }
             .semantics {
-                contentDescription = "播放进度"
+                contentDescription = seekBarDescription
                 stateDescription = "${formatPlaybackTime(semanticPositionMs)} / ${formatPlaybackTime(durationMs)}"
                 progressBarRangeInfo = ProgressBarRangeInfo(semanticFraction, 0f..1f)
                 fun seekRelative(deltaMs: Long): Boolean {
@@ -149,12 +156,12 @@ fun PlayerSeekBar(
                     return true
                 }
                 customActions = listOf(
-                    CustomAccessibilityAction("后退 10 秒") { seekRelative(-10_000L) },
-                    CustomAccessibilityAction("前进 10 秒") { seekRelative(10_000L) },
-                    CustomAccessibilityAction("跳到开头") {
+                    CustomAccessibilityAction(seekBackLabel) { seekRelative(-10_000L) },
+                    CustomAccessibilityAction(seekForwardLabel) { seekRelative(10_000L) },
+                    CustomAccessibilityAction(seekToStartLabel) {
                         if (durationMs <= 0L) false else seekRelative(-durationMs)
                     },
-                    CustomAccessibilityAction("跳到结尾") {
+                    CustomAccessibilityAction(seekToEndLabel) {
                         if (durationMs <= 0L) false else seekRelative(durationMs)
                     },
                 )

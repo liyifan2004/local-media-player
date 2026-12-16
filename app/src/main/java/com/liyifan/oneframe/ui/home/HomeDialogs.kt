@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、domain.FolderAliasPolicy、ui.theme（appColors、Spacing）；依赖同包 FolderSummary（来自 HomeViewModel）
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.theme（appColors、Spacing）；依赖同包 FolderSummary（来自 HomeViewModel）
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog 与 RenameFolderDialog
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；重命名弹窗预填当前文件夹名，实时校验并展示内联错误，确认时经回调提交并由页面关闭。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并展示内联错误（校验与结果文案来自 domain.FolderAliasPolicy 与 HomeViewModel），确认时经回调提交并由页面关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,11 +31,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -53,24 +55,31 @@ internal fun ClearRecentDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "清空最近播放记录？",
+                text = stringResource(R.string.home_clear_recent_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Text(
-                text = "进度仍会保留，只清除最近播放列表。",
+                text = stringResource(R.string.home_clear_recent_dialog_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("清空", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.home_clear_confirm),
+                    color = appColors.error,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.home_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )
@@ -95,24 +104,35 @@ internal fun DeleteFolderDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "移除导入的文件夹",
+                text = stringResource(R.string.home_delete_folder_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Text(
-                text = "将从媒体库移除「$displayName」及其中的 $mediaCount 个媒体条目与播放进度。原文件不会被删除。",
+                text = stringResource(
+                    R.string.home_delete_folder_dialog_message,
+                    displayName,
+                    mediaCount,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("移除", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(R.string.home_remove_confirm),
+                    color = appColors.error,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.home_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )
@@ -157,7 +177,7 @@ internal fun RenameFolderDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "重命名文件夹",
+                text = stringResource(R.string.home_rename_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
@@ -177,7 +197,7 @@ internal fun RenameFolderDialog(
                     isError = errorMessage != null,
                     placeholder = {
                         Text(
-                            text = "显示名称",
+                            text = stringResource(R.string.home_rename_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textTertiary,
                         )
@@ -220,7 +240,7 @@ internal fun RenameFolderDialog(
                 }
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
-                    text = "只修改媒体库中的显示名称，不会更改原文件夹位置或内容。",
+                    text = stringResource(R.string.home_rename_helper),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
@@ -233,7 +253,9 @@ internal fun RenameFolderDialog(
                 modifier = Modifier.heightIn(min = Spacing.s48),
             ) {
                 Text(
-                    text = if (busy) "保存中…" else "保存",
+                    text = stringResource(
+                        if (busy) R.string.home_rename_saving else R.string.home_rename_save,
+                    ),
                     color = if (canSubmit) appColors.accent else appColors.textTertiary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -245,7 +267,10 @@ internal fun RenameFolderDialog(
                 enabled = !busy,
                 modifier = Modifier.heightIn(min = Spacing.s48),
             ) {
-                Text("取消", color = appColors.textSecondary)
+                Text(
+                    stringResource(R.string.home_cancel),
+                    color = appColors.textSecondary,
+                )
             }
         },
     )

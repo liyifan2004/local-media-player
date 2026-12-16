@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose 动画 AnimatedVisibility/fadeIn/fadeOut/tween、Material3 CircularProgressIndicator、runtime 状态、semantics 语义与 kotlinx.coroutines.delay；依赖 ui.theme.appColors
+[INPUT]: 依赖 Compose 动画 AnimatedVisibility/fadeIn/fadeOut/tween、Material3 CircularProgressIndicator、runtime 状态、semantics 语义、ui.res.stringResource 与 R.string.components_loading、kotlinx.coroutines.delay；依赖 ui.theme.appColors
 [OUTPUT]: 导出 DelayedLoadingIndicator 可组合函数（延迟 180ms 后才淡入显示带「加载中」语义的加载指示器）
 [POS]: ui/components 的加载态统一组件。首页、目录、导入与播放器路由的加载分支调用它；本地数据在 180ms 内返回时不显示转圈，避免转圈闪现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 
@@ -34,6 +36,7 @@ fun DelayedLoadingIndicator(
     size: Dp = 40.dp,
 ) {
     var visible by remember { mutableStateOf(false) }
+    val loadingDescription = stringResource(R.string.components_loading)
     LaunchedEffect(Unit) {
         delay(delayMillis)
         visible = true
@@ -49,7 +52,7 @@ fun DelayedLoadingIndicator(
             strokeWidth = 3.dp,
             modifier = Modifier
                 .size(size)
-                .semantics { contentDescription = "加载中" },
+                .semantics { contentDescription = loadingDescription },
         )
     }
 }

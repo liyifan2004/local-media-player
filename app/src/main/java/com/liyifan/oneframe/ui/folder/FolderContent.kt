@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
+[INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
 [POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题，列表分支额外向 MediaListRow 传入 uiState.sortField 供展示排序依据元信息；滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态（标签筛选命中时提示当前标签名称并支持清除筛选）。不持有业务状态，不直接访问 ViewModel。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -30,6 +30,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -47,17 +49,17 @@ private fun FilterEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val description = if (selectedTagName != null) {
-        "当前标签「$selectedTagName」筛选下没有匹配项，清除筛选可查看全部媒体。"
+        stringResource(R.string.folder_filter_empty_tag_description, selectedTagName)
     } else {
-        "当前观看状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。"
+        stringResource(R.string.folder_filter_empty_description)
     }
     EmptyState(
         icon = Icons.Rounded.FilterList,
-        title = "没有符合条件的媒体",
+        title = stringResource(R.string.folder_filter_empty_title),
         description = description,
         modifier = modifier,
         action = {
-            AppSecondaryButton(text = "清除筛选", onClick = onClearFilters)
+            AppSecondaryButton(text = stringResource(R.string.folder_clear_filters), onClick = onClearFilters)
         },
     )
 }
@@ -73,21 +75,24 @@ private fun SearchEmptyState(
 ) {
     val normalizedQuery = FolderSearchPolicy.normalizeQuery(query)
     val description = if (recursive) {
-        "已搜索当前文件夹及所有子文件夹，没有匹配「$normalizedQuery」的媒体。可关闭「包含子文件夹」缩小范围、检查标签、观看、类型或收藏筛选，或清除搜索返回目录。"
+        stringResource(R.string.folder_search_empty_recursive_description, normalizedQuery)
     } else {
-        "当前文件夹中没有匹配「$normalizedQuery」的媒体。可开启「包含子文件夹」扩大范围、检查标签或其他筛选条件，或清除搜索返回目录。"
+        stringResource(R.string.folder_search_empty_description, normalizedQuery)
     }
     EmptyState(
         icon = Icons.Rounded.SearchOff,
-        title = "未找到匹配的媒体",
+        title = stringResource(R.string.folder_search_empty_title),
         description = description,
         modifier = modifier,
         action = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AppPrimaryButton(text = "清除搜索", onClick = onClearSearch)
+                AppPrimaryButton(text = stringResource(R.string.folder_clear_search), onClick = onClearSearch)
                 if (hasActiveFilters) {
                     Spacer(Modifier.height(AppSpacing.controlGap))
-                    AppSecondaryButton(text = "清除筛选", onClick = onClearFilters)
+                    AppSecondaryButton(
+                        text = stringResource(R.string.folder_clear_filters),
+                        onClick = onClearFilters,
+                    )
                 }
             }
         },
@@ -145,7 +150,10 @@ internal fun FolderGridContent(
                 key = "subfolders-header",
                 span = { GridItemSpan(maxLineSpan) },
             ) {
-                SectionHeader(title = "文件夹", meta = "${uiState.subfolders.size} 个")
+                SectionHeader(
+                    title = stringResource(R.string.folder_section_folders),
+                    meta = stringResource(R.string.folder_count_format, uiState.subfolders.size),
+                )
             }
             items(
                 items = uiState.subfolders,
@@ -164,11 +172,11 @@ internal fun FolderGridContent(
             ) {
                 SectionHeader(
                     title = when {
-                        uiState.isSearchActive -> "搜索结果"
-                        uiState.subfolders.isNotEmpty() -> "此处的媒体"
-                        else -> "媒体"
+                        uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
+                        uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
+                        else -> stringResource(R.string.folder_section_media)
                     },
-                    meta = "${uiState.items.size} 个",
+                    meta = stringResource(R.string.folder_count_format, uiState.items.size),
                     modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
@@ -262,7 +270,10 @@ internal fun FolderListContent(
     ) {
         if (uiState.subfolders.isNotEmpty()) {
             item(key = "subfolders-header") {
-                SectionHeader(title = "文件夹", meta = "${uiState.subfolders.size} 个")
+                SectionHeader(
+                    title = stringResource(R.string.folder_section_folders),
+                    meta = stringResource(R.string.folder_count_format, uiState.subfolders.size),
+                )
             }
             items(
                 count = uiState.subfolders.size,
@@ -278,11 +289,11 @@ internal fun FolderListContent(
             item(key = "items-header") {
                 SectionHeader(
                     title = when {
-                        uiState.isSearchActive -> "搜索结果"
-                        uiState.subfolders.isNotEmpty() -> "此处的媒体"
-                        else -> "媒体"
+                        uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
+                        uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
+                        else -> stringResource(R.string.folder_section_media)
                     },
-                    meta = "${uiState.items.size} 个",
+                    meta = stringResource(R.string.folder_count_format, uiState.items.size),
                     modifier = Modifier.padding(top = Spacing.s8),
                 )
             }

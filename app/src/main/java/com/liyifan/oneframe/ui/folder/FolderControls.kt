@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel（非 Composable 中文映射，保留给纯逻辑）、可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
 [POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」「导出 M3U 播放列表」与「导入 M3U 播放列表」，导出项在导出进行中禁用、导入项在导入进行中禁用并附语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTypeFilter
@@ -80,18 +82,43 @@ internal fun sortDirectionLabel(direction: SortDirection): String = when (direct
     SortDirection.DESC -> "降序"
 }
 
-private fun playbackFilterLabel(filter: PlaybackFilter): String = when (filter) {
-    PlaybackFilter.ALL -> "全部"
-    PlaybackFilter.UNWATCHED -> "未观看"
-    PlaybackFilter.IN_PROGRESS -> "观看中"
-    PlaybackFilter.WATCHED -> "已看完"
-}
+@Composable
+internal fun sortFieldLabelText(field: MediaSortField): String = stringResource(
+    when (field) {
+        MediaSortField.NAME -> R.string.folder_sort_field_name
+        MediaSortField.ADDED_AT -> R.string.folder_sort_field_added_at
+        MediaSortField.DURATION -> R.string.folder_sort_field_duration
+        MediaSortField.SIZE -> R.string.folder_sort_field_size
+        MediaSortField.PROGRESS -> R.string.folder_sort_field_progress
+    },
+)
 
-private fun mediaTypeFilterLabel(filter: MediaTypeFilter): String = when (filter) {
-    MediaTypeFilter.ALL -> "全部"
-    MediaTypeFilter.VIDEO -> "视频"
-    MediaTypeFilter.AUDIO -> "音频"
-}
+@Composable
+internal fun sortDirectionLabelText(direction: SortDirection): String = stringResource(
+    when (direction) {
+        SortDirection.ASC -> R.string.folder_sort_direction_asc
+        SortDirection.DESC -> R.string.folder_sort_direction_desc
+    },
+)
+
+@Composable
+private fun playbackFilterLabel(filter: PlaybackFilter): String = stringResource(
+    when (filter) {
+        PlaybackFilter.ALL -> R.string.folder_filter_all
+        PlaybackFilter.UNWATCHED -> R.string.folder_filter_unwatched
+        PlaybackFilter.IN_PROGRESS -> R.string.folder_filter_in_progress
+        PlaybackFilter.WATCHED -> R.string.folder_filter_watched
+    },
+)
+
+@Composable
+private fun mediaTypeFilterLabel(filter: MediaTypeFilter): String = stringResource(
+    when (filter) {
+        MediaTypeFilter.ALL -> R.string.folder_filter_all
+        MediaTypeFilter.VIDEO -> R.string.folder_filter_video
+        MediaTypeFilter.AUDIO -> R.string.folder_filter_audio
+    },
+)
 
 @Composable
 internal fun SortMenuOption(
@@ -115,7 +142,7 @@ internal fun SortMenuOption(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "已选中",
+                        contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(18.dp),
                     )
@@ -166,7 +193,7 @@ private fun TagFilterMenuOption(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "已选中",
+                        contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(18.dp),
                     )
@@ -186,19 +213,25 @@ private fun TagFilterChip(
     if (tags.isEmpty() && selectedTagId == null) return
     val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
     var menuExpanded by remember { mutableStateOf(false) }
+    val chipText = if (selectedTag != null) {
+        stringResource(R.string.folder_tag_chip_with_name, selectedTag.name)
+    } else {
+        stringResource(R.string.folder_tag_chip_empty)
+    }
+    val chipStateDescription = if (selectedTag != null) {
+        stringResource(R.string.folder_tag_state_selected, selectedTag.name)
+    } else {
+        stringResource(R.string.folder_tag_state_unselected)
+    }
     Box {
         ChoiceChip(
-            text = selectedTag?.let { tag -> "标签：${tag.name}" } ?: "标签",
+            text = chipText,
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .semantics {
-                    stateDescription = if (selectedTag != null) {
-                        "当前标签筛选：${selectedTag.name}，点按切换或清除"
-                    } else {
-                        "未选择标签筛选，点按选择标签"
-                    }
+                    stateDescription = chipStateDescription
                 },
         )
         DropdownMenu(
@@ -207,7 +240,7 @@ private fun TagFilterChip(
             containerColor = appColors.surfaceElevated,
         ) {
             TagFilterMenuOption(
-                text = "全部标签",
+                text = stringResource(R.string.folder_all_tags),
                 trailingText = null,
                 selected = selectedTagId == null,
                 onClick = {
@@ -218,7 +251,7 @@ private fun TagFilterChip(
             tags.forEach { tag ->
                 TagFilterMenuOption(
                     text = tag.name,
-                    trailingText = "${tag.mediaCount} 个",
+                    trailingText = stringResource(R.string.folder_count_format, tag.mediaCount),
                     selected = tag.id == selectedTagId,
                     onClick = {
                         menuExpanded = false
@@ -255,7 +288,7 @@ internal fun FilterChipsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "观看",
+            text = stringResource(R.string.folder_filter_group_playback),
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
         )
@@ -274,7 +307,7 @@ internal fun FilterChipsRow(
                 .background(appColors.borderSubtle),
         )
         Text(
-            text = "类型",
+            text = stringResource(R.string.folder_filter_group_type),
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
         )
@@ -293,7 +326,7 @@ internal fun FilterChipsRow(
                 .background(appColors.borderSubtle),
         )
         ChoiceChip(
-            text = "收藏",
+            text = stringResource(R.string.folder_filter_favorites),
             selected = onlyFavorites,
             onClick = { onOnlyFavoritesChange(!onlyFavorites) },
         )
@@ -326,18 +359,41 @@ internal fun PlayQueueMenu(
 ) {
     if (mediaCount <= 0) return
     var menuExpanded by remember { mutableStateOf(false) }
+    val queueStateDescription = stringResource(
+        R.string.folder_play_queue_state_description,
+        mediaCount,
+    )
+    val queueContentDescription = stringResource(R.string.folder_play_queue_content_description)
+    val playAllStateDescription = stringResource(
+        R.string.folder_play_all_state_description,
+        mediaCount,
+    )
+    val shuffleAllStateDescription = stringResource(
+        R.string.folder_shuffle_all_state_description,
+        mediaCount,
+    )
+    val exportStateDescription = if (exportInProgress) {
+        stringResource(R.string.folder_export_playlist_state_exporting)
+    } else {
+        stringResource(R.string.folder_export_playlist_state_description, mediaCount)
+    }
+    val importStateDescription = if (importInProgress) {
+        stringResource(R.string.folder_import_playlist_state_importing)
+    } else {
+        stringResource(R.string.folder_import_playlist_state_description)
+    }
     Box {
         IconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .size(48.dp)
                 .semantics {
-                    stateDescription = "当前可见 $mediaCount 个媒体，可全部播放、随机播放、导出或导入播放列表"
+                    stateDescription = queueStateDescription
                 },
         ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = "播放与播放列表操作",
+                contentDescription = queueContentDescription,
                 tint = appColors.accent,
             )
         }
@@ -349,10 +405,10 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics { stateDescription = "按当前排序顺序播放全部 $mediaCount 个媒体" },
+                    .semantics { stateDescription = playAllStateDescription },
                 text = {
                     Text(
-                        text = "播放全部",
+                        text = stringResource(R.string.folder_play_all),
                         style = MaterialTheme.typography.bodyMedium,
                         color = appColors.textPrimary,
                     )
@@ -373,10 +429,10 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics { stateDescription = "打乱后播放全部 $mediaCount 个媒体" },
+                    .semantics { stateDescription = shuffleAllStateDescription },
                 text = {
                     Text(
-                        text = "随机播放",
+                        text = stringResource(R.string.folder_shuffle_all),
                         style = MaterialTheme.typography.bodyMedium,
                         color = appColors.textPrimary,
                     )
@@ -398,16 +454,10 @@ internal fun PlayQueueMenu(
                 enabled = !exportInProgress,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics {
-                        stateDescription = if (exportInProgress) {
-                            "正在导出播放列表"
-                        } else {
-                            "将当前可见 $mediaCount 个媒体导出为 M3U 播放列表文件"
-                        }
-                    },
+                    .semantics { stateDescription = exportStateDescription },
                 text = {
                     Text(
-                        text = "导出 M3U 播放列表",
+                        text = stringResource(R.string.folder_export_playlist),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (exportInProgress) appColors.textTertiary else appColors.textPrimary,
                     )
@@ -429,16 +479,10 @@ internal fun PlayQueueMenu(
                 enabled = !importInProgress,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics {
-                        stateDescription = if (importInProgress) {
-                            "正在导入播放列表"
-                        } else {
-                            "从 M3U 或 M3U8 播放列表文件匹配当前文件夹媒体并播放"
-                        }
-                    },
+                    .semantics { stateDescription = importStateDescription },
                 text = {
                     Text(
-                        text = "导入 M3U 播放列表",
+                        text = stringResource(R.string.folder_import_playlist),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (importInProgress) appColors.textTertiary else appColors.textPrimary,
                     )
@@ -470,6 +514,19 @@ internal fun SelectionActionBar(
     onRequestTags: () -> Unit,
     onRequestRemove: () -> Unit,
 ) {
+    val paneTitleText = stringResource(R.string.folder_batch_actions_pane_title)
+    val renameStateDescription = stringResource(R.string.folder_rename_selected_state_description)
+    val renameContentDescription = stringResource(R.string.folder_rename_title_content_description)
+    val tagsStateDescription = stringResource(
+        R.string.folder_tags_selected_state_description,
+        summary.selectedCount,
+    )
+    val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
+    val removeStateDescription = stringResource(
+        R.string.folder_remove_selected_state_description,
+        summary.selectedCount,
+    )
+    val removeContentDescription = stringResource(R.string.folder_remove_content_description)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -478,7 +535,7 @@ internal fun SelectionActionBar(
                 end = AppSpacing.screenHorizontal,
                 bottom = Spacing.s8,
             )
-            .semantics { paneTitle = "批量操作" },
+            .semantics { paneTitle = paneTitleText },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(
@@ -486,7 +543,11 @@ internal fun SelectionActionBar(
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
             Text(
-                text = if (summary.allSelected) "取消全选" else "全选",
+                text = if (summary.allSelected) {
+                    stringResource(R.string.folder_deselect_all)
+                } else {
+                    stringResource(R.string.folder_select_all)
+                },
                 style = MaterialTheme.typography.labelLarge,
                 color = appColors.accent,
             )
@@ -501,7 +562,11 @@ internal fun SelectionActionBar(
         ) {
             if (desiredFavorite != null) {
                 AppPrimaryButton(
-                    text = if (desiredFavorite) "收藏所选" else "取消收藏所选",
+                    text = if (desiredFavorite) {
+                        stringResource(R.string.folder_favorite_selected)
+                    } else {
+                        stringResource(R.string.folder_unfavorite_selected)
+                    },
                     leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     onClick = { onSetFavorite(desiredFavorite) },
                 )
@@ -512,12 +577,12 @@ internal fun SelectionActionBar(
                     modifier = Modifier
                         .size(48.dp)
                         .semantics {
-                            stateDescription = "编辑所选媒体的显示标题"
+                            stateDescription = renameStateDescription
                         },
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
-                        contentDescription = "编辑标题",
+                        contentDescription = renameContentDescription,
                         tint = appColors.textPrimary,
                     )
                 }
@@ -526,12 +591,12 @@ internal fun SelectionActionBar(
                 onClick = onRequestTags,
                 enabled = summary.selectedCount > 0,
                 modifier = Modifier.semantics {
-                    stateDescription = "为所选 ${summary.selectedCount} 项管理标签"
+                    stateDescription = tagsStateDescription
                 },
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Sell,
-                    contentDescription = "标签",
+                    contentDescription = tagsContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
                 )
             }
@@ -539,12 +604,12 @@ internal fun SelectionActionBar(
                 onClick = onRequestRemove,
                 enabled = summary.selectedCount > 0,
                 modifier = Modifier.semantics {
-                    stateDescription = "从媒体库移除所选 ${summary.selectedCount} 项"
+                    stateDescription = removeStateDescription
                 },
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "移除",
+                    contentDescription = removeContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
                 )
             }
@@ -558,6 +623,14 @@ internal fun RemoveSelectedMediaDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val dialogTitle = stringResource(R.string.folder_remove_dialog_title)
+    val dialogMessage = stringResource(R.string.folder_remove_dialog_message, selectedCount)
+    val confirmStateDescription = stringResource(
+        R.string.folder_remove_dialog_confirm_state_description,
+        selectedCount,
+    )
+    val confirmText = stringResource(R.string.folder_remove_confirm)
+    val cancelText = stringResource(R.string.folder_cancel)
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
@@ -566,14 +639,14 @@ internal fun RemoveSelectedMediaDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "移除所选媒体？",
+                text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
             Text(
-                text = "仅从应用媒体库移除所选 $selectedCount 项，不会删除设备上的原始文件。",
+                text = dialogMessage,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
@@ -582,15 +655,15 @@ internal fun RemoveSelectedMediaDialog(
             TextButton(
                 onClick = onConfirm,
                 modifier = Modifier.semantics {
-                    stateDescription = "从媒体库移除所选 $selectedCount 项，保留设备原始文件"
+                    stateDescription = confirmStateDescription
                 },
             ) {
-                Text("移除", color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(confirmText, color = appColors.error, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", color = appColors.textSecondary)
+                Text(cancelText, color = appColors.textSecondary)
             }
         },
     )

@@ -39,7 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.domain.M3uEntry
@@ -73,10 +75,16 @@ fun FolderRoute(
     val titleEditState by viewModel.titleEditState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    val undoActionLabel = stringResource(R.string.folder_undo)
 
-    LaunchedEffect(viewModel) {
+    LaunchedEffect(viewModel, undoActionLabel) {
         viewModel.messages.collect { message ->
-            showFolderMessage(snackbarHostState, message, viewModel::undoLastRemoval)
+            showFolderMessage(
+                snackbarHostState = snackbarHostState,
+                message = message,
+                onUndo = viewModel::undoLastRemoval,
+                actionLabel = undoActionLabel,
+            )
         }
     }
     LaunchedEffect(uiState.currentPath) {
@@ -278,19 +286,27 @@ private fun FolderScreen(
         topBar = {
             Column {
                 if (uiState.selectionMode) {
+                    val selectedTitle = stringResource(
+                        R.string.folder_selected_count_title,
+                        uiState.selectedIds.size,
+                    )
+                    val selectedSubtitle = if (selectionSummary.totalDurationMs > 0L) {
+                        stringResource(
+                            R.string.folder_selected_total_duration,
+                            formatDuration(selectionSummary.totalDurationMs),
+                        )
+                    } else {
+                        null
+                    }
                     AppTopBar(
-                        title = "已选 ${uiState.selectedIds.size} 项",
-                        subtitle = if (selectionSummary.totalDurationMs > 0L) {
-                            "总时长 ${formatDuration(selectionSummary.totalDurationMs)}"
-                        } else {
-                            null
-                        },
+                        title = selectedTitle,
+                        subtitle = selectedSubtitle,
                         onBack = null,
                         actions = {
                             IconButton(onClick = onClearSelection) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "退出多选",
+                                    contentDescription = stringResource(R.string.folder_exit_selection),
                                     tint = appColors.textPrimary,
                                 )
                             }
@@ -310,11 +326,22 @@ private fun FolderScreen(
                         },
                     )
                 } else {
+                    val topBarTitle = folder?.name ?: stringResource(R.string.folder_title_fallback)
+                    val topBarSubtitle = if (folder != null) {
+                        stringResource(R.string.folder_media_total_format, uiState.totalMediaCount)
+                    } else {
+                        null
+                    }
+                    val backDescription = if (uiState.currentPath.isEmpty()) {
+                        stringResource(R.string.folder_back_to_library)
+                    } else {
+                        stringResource(R.string.folder_back_to_parent)
+                    }
                     AppTopBar(
-                        title = folder?.name ?: "目录",
-                        subtitle = folder?.let { "共 ${uiState.totalMediaCount} 个媒体文件" },
+                        title = topBarTitle,
+                        subtitle = topBarSubtitle,
                         onBack = onNavigateUp,
-                        backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
+                        backContentDescription = backDescription,
                         actions = {
                             PlayQueueMenu(
                                 mediaCount = uiState.items.size,
@@ -338,9 +365,9 @@ private fun FolderScreen(
                                             Icons.Rounded.Search
                                         },
                                         contentDescription = if (searchExpanded) {
-                                            "关闭搜索"
+                                            stringResource(R.string.folder_close_search)
                                         } else {
-                                            "搜索当前文件夹"
+                                            stringResource(R.string.folder_search_content_description)
                                         },
                                         tint = if (searchExpanded) {
                                             appColors.accent
@@ -354,7 +381,7 @@ private fun FolderScreen(
                                 IconButton(onClick = { sortMenuExpanded = true }) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.Sort,
-                                        contentDescription = "排序方式",
+                                        contentDescription = stringResource(R.string.folder_sort_content_description),
                                         tint = appColors.textSecondary,
                                     )
                                 }
@@ -365,7 +392,7 @@ private fun FolderScreen(
                                 ) {
                                     MediaSortField.entries.forEach { field ->
                                         SortMenuOption(
-                                            text = sortFieldLabel(field),
+                                            text = sortFieldLabelText(field),
                                             selected = uiState.sortField == field,
                                             onClick = {
                                                 sortMenuExpanded = false
@@ -379,7 +406,7 @@ private fun FolderScreen(
                                     )
                                     SortDirection.entries.forEach { direction ->
                                         SortMenuOption(
-                                            text = sortDirectionLabel(direction),
+                                            text = sortDirectionLabelText(direction),
                                             selected = uiState.sortDirection == direction,
                                             onClick = {
                                                 sortMenuExpanded = false
@@ -388,7 +415,7 @@ private fun FolderScreen(
                                         )
                                     }
                                     Text(
-                                        text = "文件夹按名称排序",
+                                        text = stringResource(R.string.folder_sort_folder_note),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = appColors.textTertiary,
                                         modifier = Modifier.padding(
@@ -401,7 +428,11 @@ private fun FolderScreen(
                             IconButton(onClick = onToggleViewMode) {
                                 Icon(
                                     imageVector = if (uiState.gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
-                                    contentDescription = if (uiState.gridMode) "切换为列表视图" else "切换为网格视图",
+                                    contentDescription = if (uiState.gridMode) {
+                                        stringResource(R.string.folder_switch_to_list)
+                                    } else {
+                                        stringResource(R.string.folder_switch_to_grid)
+                                    },
                                     tint = appColors.textSecondary,
                                 )
                             }
@@ -471,10 +502,13 @@ private fun FolderScreen(
                 ) {
                     EmptyState(
                         icon = Icons.Rounded.FolderOpen,
-                        title = "文件夹已不在媒体库中",
-                        description = "它可能已被移除，返回媒体库重新导入或选择其他文件夹。",
+                        title = stringResource(R.string.folder_not_found_title),
+                        description = stringResource(R.string.folder_not_found_description),
                         action = {
-                            AppPrimaryButton(text = "返回媒体库", onClick = onBack)
+                            AppPrimaryButton(
+                                text = stringResource(R.string.folder_back_to_library),
+                                onClick = onBack,
+                            )
                         },
                     )
                 }
@@ -490,17 +524,21 @@ private fun FolderScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val emptyDescription = if (uiState.currentPath.isEmpty()) {
+                        stringResource(R.string.folder_empty_description_root)
+                    } else {
+                        stringResource(R.string.folder_empty_description_nested)
+                    }
                     EmptyState(
                         icon = Icons.Rounded.FolderOpen,
-                        title = "这里没有媒体文件",
-                        description = if (uiState.currentPath.isEmpty()) {
-                            "这个文件夹中没有可播放的视频或音频。"
-                        } else {
-                            "这个文件夹及其子文件夹中没有可播放的媒体文件。"
-                        },
+                        title = stringResource(R.string.folder_empty_title),
+                        description = emptyDescription,
                         action = if (uiState.currentPath.isNotEmpty()) {
                             {
-                                AppSecondaryButton(text = "返回上一级", onClick = onNavigateUp)
+                                AppSecondaryButton(
+                                    text = stringResource(R.string.folder_back_to_parent),
+                                    onClick = onNavigateUp,
+                                )
                             }
                         } else {
                             null

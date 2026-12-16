@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（AlertDialog、MaterialTheme、Text、TextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport、playlistImportSummaryMessage、PLAYLIST_IMPORT_CONFIRM_NOTE
+[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（AlertDialog、MaterialTheme、Text、TextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport
 [OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认弹窗）
 [POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，展示匹配/未匹配/重复跳过数量摘要与顺序播放说明；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -17,12 +17,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -32,10 +34,44 @@ internal fun PlaylistImportConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val title = if (pending.unmatchedCount > 0) "播放列表部分匹配" else "导入播放列表"
+    val title = if (pending.unmatchedCount > 0) {
+        stringResource(R.string.folder_playlist_import_partial_title)
+    } else {
+        stringResource(R.string.folder_playlist_import_title)
+    }
+    val paneTitleText = stringResource(R.string.folder_playlist_import_confirm_pane_title)
+    val matchedLine = stringResource(
+        R.string.folder_playlist_import_matched_count,
+        pending.matchedCount,
+    )
+    val unmatchedLine = if (pending.unmatchedCount > 0) {
+        stringResource(
+            R.string.folder_playlist_import_unmatched_suffix,
+            pending.unmatchedCount,
+        )
+    } else {
+        null
+    }
+    val duplicateLine = if (pending.duplicateCount > 0) {
+        stringResource(
+            R.string.folder_playlist_import_duplicate_skipped,
+            pending.duplicateCount,
+        )
+    } else {
+        null
+    }
+    val summaryText = listOfNotNull(matchedLine, unmatchedLine, duplicateLine).joinToString("\n")
+    val confirmNote = stringResource(R.string.folder_playlist_import_confirm_note)
+    val confirmStateDescription = stringResource(
+        R.string.folder_playlist_import_start_state_description,
+        pending.matchedCount,
+    )
+    val confirmText = stringResource(R.string.folder_playlist_import_start)
+    val dismissStateDescription = stringResource(R.string.folder_playlist_import_dismiss_state_description)
+    val cancelText = stringResource(R.string.folder_cancel)
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.semantics { paneTitle = "播放列表导入确认" },
+        modifier = Modifier.semantics { paneTitle = paneTitleText },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -50,17 +86,13 @@ internal fun PlaylistImportConfirmDialog(
         text = {
             Column {
                 Text(
-                    text = playlistImportSummaryMessage(
-                        matchedCount = pending.matchedCount,
-                        unmatchedCount = pending.unmatchedCount,
-                        duplicateCount = pending.duplicateCount,
-                    ),
+                    text = summaryText,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
-                    text = PLAYLIST_IMPORT_CONFIRM_NOTE,
+                    text = confirmNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
@@ -72,10 +104,10 @@ internal fun PlaylistImportConfirmDialog(
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)
                     .semantics {
-                        stateDescription = "按播放列表顺序播放已匹配的 ${pending.matchedCount} 个条目"
+                        stateDescription = confirmStateDescription
                     },
             ) {
-                Text("开始播放", color = appColors.accent, fontWeight = FontWeight.SemiBold)
+                Text(confirmText, color = appColors.accent, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -83,9 +115,9 @@ internal fun PlaylistImportConfirmDialog(
                 onClick = onDismiss,
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)
-                    .semantics { stateDescription = "关闭弹窗，不播放播放列表" },
+                    .semantics { stateDescription = dismissStateDescription },
             ) {
-                Text("取消", color = appColors.textSecondary)
+                Text(cancelText, color = appColors.textSecondary)
             }
         },
     )

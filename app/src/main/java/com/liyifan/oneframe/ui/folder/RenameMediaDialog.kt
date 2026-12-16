@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗）
 [POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并展示内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗显示服务端错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -31,12 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -65,6 +67,16 @@ internal fun RenameMediaDialog(
     LaunchedEffect(mediaId) {
         focusRequester.requestFocus()
     }
+    val dialogTitle = stringResource(R.string.folder_rename_dialog_title)
+    val placeholderText = stringResource(R.string.folder_rename_placeholder)
+    val hintText = stringResource(R.string.folder_rename_hint)
+    val saveStateDescription = stringResource(R.string.folder_rename_save_state_description)
+    val saveText = if (state.busy) {
+        stringResource(R.string.folder_saving)
+    } else {
+        stringResource(R.string.folder_save)
+    }
+    val cancelText = stringResource(R.string.folder_cancel)
 
     AlertDialog(
         onDismissRequest = { if (!state.busy) onDismiss() },
@@ -74,7 +86,7 @@ internal fun RenameMediaDialog(
         textContentColor = appColors.textSecondary,
         title = {
             Text(
-                text = "编辑显示标题",
+                text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
             )
         },
@@ -94,7 +106,7 @@ internal fun RenameMediaDialog(
                     isError = errorMessage != null,
                     placeholder = {
                         Text(
-                            text = "媒体标题",
+                            text = placeholderText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textTertiary,
                         )
@@ -130,7 +142,7 @@ internal fun RenameMediaDialog(
                 }
                 Spacer(Modifier.height(Spacing.s8))
                 Text(
-                    text = "只修改媒体库中的显示标题，不会更改原文件名、路径或文件内容。",
+                    text = hintText,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
@@ -142,10 +154,10 @@ internal fun RenameMediaDialog(
                 enabled = canSubmit,
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)
-                    .semantics { stateDescription = "保存媒体库显示标题" },
+                    .semantics { stateDescription = saveStateDescription },
             ) {
                 Text(
-                    text = if (state.busy) "保存中…" else "保存",
+                    text = saveText,
                     color = if (canSubmit) appColors.accent else appColors.textTertiary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -157,7 +169,7 @@ internal fun RenameMediaDialog(
                 enabled = !state.busy,
                 modifier = Modifier.heightIn(min = Spacing.s48),
             ) {
-                Text("取消", color = appColors.textSecondary)
+                Text(cancelText, color = appColors.textSecondary)
             }
         },
     )

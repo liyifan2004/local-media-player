@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="components_back">Back</string>
+    <string name="components_processing">Processing</string>
+    <string name="components_breadcrumb_open_format">Open %1$s</string>
+    <string name="components_loading">Loading</string>
+    <string name="components_seek_bar_description">Playback Progress</string>
+    <string name="components_seek_back_10s">Back 10 seconds</string>
+    <string name="components_seek_forward_10s">Forward 10 seconds</string>
+    <string name="components_seek_to_start">Jump to Start</string>
+    <string name="components_seek_to_end">Jump to End</string>
+</resources>

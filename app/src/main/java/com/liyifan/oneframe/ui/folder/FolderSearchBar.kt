@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing/Spacing/appColors/tabular）
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing/Spacing/appColors/tabular）
 [OUTPUT]: 导出内部 FolderSearchInput（自动聚焦搜索框、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
 [POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅传递查询值、递归开关与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,10 +35,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -73,7 +75,7 @@ internal fun FolderSearchInput(
             .focusRequester(focusRequester),
         placeholder = {
             Text(
-                text = "搜索当前文件夹",
+                text = stringResource(R.string.folder_search_placeholder),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textTertiary,
             )
@@ -97,7 +99,7 @@ internal fun FolderSearchInput(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "清除搜索",
+                        contentDescription = stringResource(R.string.folder_search_clear),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -150,20 +152,22 @@ internal fun FolderSearchOptionsRow(
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val recursiveStateDescription = if (recursive) {
+            stringResource(R.string.folder_search_recursive_on)
+        } else {
+            stringResource(R.string.folder_search_recursive_off)
+        }
+        val resultCountText = stringResource(R.string.folder_search_result_count, resultCount)
         ChoiceChip(
-            text = "包含子文件夹",
+            text = stringResource(R.string.folder_search_recursive),
             selected = recursive,
             onClick = onToggleRecursive,
             modifier = Modifier.semantics {
-                stateDescription = if (recursive) {
-                    "已开启，搜索当前文件夹及所有子文件夹"
-                } else {
-                    "已关闭，仅搜索当前文件夹"
-                }
+                stateDescription = recursiveStateDescription
             },
         )
         Text(
-            text = "找到 $resultCount 个结果",
+            text = resultCountText,
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
             textAlign = TextAlign.End,

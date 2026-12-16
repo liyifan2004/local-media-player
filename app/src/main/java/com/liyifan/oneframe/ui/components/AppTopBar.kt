@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、IconButton、Icon、MaterialTheme、Icons.AutoMirrored.Rounded.ArrowBack；依赖 ui.theme.appColors
-[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线）
+[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、IconButton、Icon、MaterialTheme、Icons.AutoMirrored.Rounded.ArrowBack、ui.res.stringResource 与 R.string.components_back；依赖 ui.theme.appColors
+[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；返回按钮默认内容描述取字符串资源）
 [POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，保证标题字号、返回热区、操作区排布与底部分隔线一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,9 +33,10 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    backContentDescription: String = "返回",
+    backContentDescription: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val backDescription = backContentDescription ?: stringResource(R.string.components_back)
     Column(modifier = modifier) {
         TopAppBar(
             title = {
@@ -61,7 +64,7 @@ fun AppTopBar(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = backContentDescription,
+                            contentDescription = backDescription,
                             tint = appColors.textPrimary,
                         )
                     }

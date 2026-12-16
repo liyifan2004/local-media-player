@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState；依赖同包 FolderTagUiState；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选媒体批量打标签底部弹层：快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
 [POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
@@ -89,13 +91,16 @@ internal fun FolderTagDialog(
                 .padding(bottom = AppSpacing.sheetBottom),
         ) {
             Text(
-                text = "选择标签",
+                text = stringResource(R.string.folder_tag_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
             )
             Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             Text(
-                text = "已选 ${state.selectedMediaIds.size} 个媒体，点按标签切换关联",
+                text = stringResource(
+                    R.string.folder_tag_dialog_subtitle,
+                    state.selectedMediaIds.size,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textSecondary,
             )
@@ -116,7 +121,7 @@ internal fun FolderTagDialog(
                     enabled = interactionEnabled,
                     placeholder = {
                         Text(
-                            text = "新建标签名称",
+                            text = stringResource(R.string.folder_tag_new_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textTertiary,
                         )
@@ -141,7 +146,7 @@ internal fun FolderTagDialog(
                     ),
                 )
                 AppPrimaryButton(
-                    text = "添加",
+                    text = stringResource(R.string.folder_tag_add),
                     onClick = {
                         onCreateTag(newTagName) { error ->
                             if (error == null) {
@@ -194,7 +199,7 @@ internal fun FolderTagDialog(
 
                 state.tags.isEmpty() -> {
                     Text(
-                        text = "还没有标签，可在上方新建或到设置 > 标签管理",
+                        text = stringResource(R.string.folder_tag_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = appColors.textSecondary,
                         modifier = Modifier.padding(vertical = Spacing.s24),
@@ -232,7 +237,7 @@ internal fun FolderTagDialog(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = "关闭",
+                        text = stringResource(R.string.folder_tag_close),
                         style = MaterialTheme.typography.labelLarge,
                         color = appColors.accent,
                     )
@@ -294,7 +299,7 @@ private fun FolderTagRow(
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = "${tag.mediaCount} 个媒体",
+                text = stringResource(R.string.folder_tag_row_media_count, tag.mediaCount),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )

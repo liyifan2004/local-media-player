@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.HomeLibraryPolicy
+[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.HomeLibraryPolicy
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）
-[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.ui.components.DurationBadge
@@ -55,7 +57,7 @@ internal fun RecentRail(
 ) {
     Column {
         SectionHeader(
-            title = "最近播放",
+            title = stringResource(R.string.home_recently_played),
             trailing = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -66,7 +68,7 @@ internal fun RecentRail(
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
-                            text = "查看全部",
+                            text = stringResource(R.string.home_view_all),
                             style = MaterialTheme.typography.labelLarge,
                             color = appColors.textSecondary,
                         )
@@ -77,7 +79,7 @@ internal fun RecentRail(
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(
-                                text = "清空",
+                                text = stringResource(R.string.home_clear),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = appColors.textSecondary,
                             )
@@ -111,15 +113,15 @@ internal fun FavoritesRail(
 ) {
     Column {
         SectionHeader(
-            title = "我的收藏",
-            meta = "${items.size} 个",
+            title = stringResource(R.string.home_favorites),
+            meta = stringResource(R.string.home_favorites_count_format, items.size),
             trailing = {
                 TextButton(
                     onClick = onFavoritesClick,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = "查看全部",
+                        text = stringResource(R.string.home_view_all),
                         style = MaterialTheme.typography.labelLarge,
                         color = appColors.textSecondary,
                     )
@@ -166,7 +168,10 @@ internal fun FavoriteCard(
         modifier = Modifier
             .width(168.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "播放", onClick = onClick),
+            .clickable(
+                onClickLabel = stringResource(R.string.home_play_action),
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -226,6 +231,14 @@ internal fun RecentCard(
     } else {
         0f
     }
+    val progressLabel = if (item.positionMs > 0L) {
+        stringResource(
+            R.string.home_recent_watched_format,
+            formatDuration(item.positionMs),
+        )
+    } else {
+        stringResource(R.string.home_recent_finished)
+    }
     Column(
         modifier = Modifier
             .width(168.dp)
@@ -271,11 +284,7 @@ internal fun RecentCard(
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = if (item.positionMs > 0L) {
-                "已看到 ${formatDuration(item.positionMs)}"
-            } else {
-                "已看完"
-            },
+            text = progressLabel,
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
             maxLines = 1,
