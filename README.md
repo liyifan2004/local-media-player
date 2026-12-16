@@ -2,7 +2,7 @@
 
 Android 本地音视频播放器。中文名「一格」，英文名 OneFrame，仓库名 oneframe-player。
 
-> 状态：v0.2.0 自动更新版 · 2026-12-16
+> 状态：v0.2.1 新包名版（`com.liyifan.oneframe`）· 2026-12-16
 
 ## 定位
 
@@ -111,10 +111,9 @@ Android 本地音视频播放器。中文名「一格」，英文名 OneFrame，
   - `GitHubReleaseSourceTest` 3：GitHub Releases/latest 302 跳转解析（绝对/相对 Location、无 tag 返回 null）
 - `./gradlew lintDebug` 通过（0 error）
 - 应用内自动更新实测（Release 签名 APK，模拟器 Android 16）：
-  - 当前 v0.2.0 检查公开 releases/latest 重定向 → 显示「已是最新版本」；断网时显示「网络不可用，无法检查更新」
-  - 临时发布 v0.2.1 后点击「检查更新」→ 显示「正在下载新版本 v0.2.1…」→ Wi-Fi 自动下载完成，应用内弹出「新版本 0.2.1 已就绪」，设置卡显示「立即更新到 v0.2.1」
-  - 点击「立即更新」首次跳转系统「安装未知应用」授权页；授权后拉起系统安装器并识别为「一格」更新确认（Update）
-  - 验证后已删除临时 v0.2.1，远端仅保留 v0.2.0；WorkManager 周期任务经 `dumpsys jobscheduler` 确认注册
+  - v0.2.1（新包名）从 GitHub Releases 公开链接下载安装，设置页「当前版本 v0.2.1 / 已是最新版本」，手动「检查更新」通过；WorkManager 周期任务经 `dumpsys jobscheduler` 确认注册
+  - v0.2.0 已实测完整链路：执行检查 → Wi-Fi 自动下载并弹出「新版本已就绪」→ 设置卡显示「立即更新到 vX」→ 首次引导「安装未知应用」→ 系统安装器确认「一格」更新
+  - 断网时显示「网络不可用，无法检查更新」
   - `assembleRelease` 产物经 `apksigner verify` 通过（独立 release 证书）
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
