@@ -751,7 +751,7 @@
 - **VIS-F4** 新增组件级 Token（按钮高、卡片内边距、角标圆角、图标尺寸等）替代散落常量（状态 ✅；v0.5.90；ComponentTokens.kt；优先级 P2；DSYS component-tokens.md；SPACE 现有语义间距可扩展）
 - **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ✅；v0.5.55；MotionDuration/MotionEasing/MotionSpring；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
 - **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ✅；v0.5.43；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
-- **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ⬜；优先级 P2；ID §14 第 7 条）
+- **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ✅；v0.5.91；AppHaptics + PlayerHaptics 委托；优先级 P2；ID §14 第 7 条）
 - **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ✅；v0.5.81；design-system §9.4；优先级 P2；DS §1 视觉语言；IMP craft-floor）
 - **VIS-F9** 若引入阴影：规定「偏移+柔化模糊、单一光源」，禁零偏移彩色光晕（状态 ⬜；优先级 P3；NUDGE 13 光源；IMP craft-floor）
 - **VIS-F10** Spacing 阶梯审计：`s44/s52/s60/s104/s112/s176` 等非连续值是否保留并文档化（状态 🔧；优先级 P1；SPACE L14–38；NUDGE 8 秩序）

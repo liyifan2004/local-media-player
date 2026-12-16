@@ -18,6 +18,7 @@ members:
 PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   M3uPlaylistExportController.kt: 公共 M3U 导出协调器（rememberM3uPlaylistExport：CreateDocument audio/x-mpegurl、待导出快照、导出中状态、IO UTF-8 写 buildM3u、Success/Failure 回调；launch/launchWithSuggestedName，过滤空白/控制字符 URI）
   AppFocusRing.kt: Modifier.appFocusRing(interactionSource, cornerRadius, drawPressOverlay) 统一焦点环/按压覆盖 modifier，供自定义交互控件复用
+  AppHaptics.kt: 触觉反馈语义封装 AppHaptics（light=TextHandleMove、confirm/warning=LongPress，统一 enabled 开关），PlayerHaptics 委托 perform
   AppDropdownMenu.kt: 主题化下拉菜单容器（surfaceElevated 容器、medium 圆角、低阴影、无色调抬升），各页面 DropdownMenu 统一复用
   AppSnackbarHost.kt: 主题化 SnackbarHost（surfaceElevated 容器、textPrimary 文本、accent 操作色、small 圆角），各页面统一复用
   AppStatusMessage.kt: 内联状态提示原子（AppMessageSeverity ERROR/WARNING；错误带 ErrorOutline 图标、警告带 WarningAmber 图标，颜色+形状双重编码与 polite liveRegion），供表单校验与提示区复用
