@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、收藏标记更新、清空最近播放记录、删除文件夹、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
+[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、删除文件夹、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -123,6 +123,12 @@ class MediaRepository(
 
     suspend fun setFavorite(id: Long, favorite: Boolean) {
         mediaItemDao.setFavorite(id = id, favorite = favorite)
+    }
+
+    /** 批量更新收藏标记；空集合直接返回，不访问数据库。 */
+    suspend fun setFavoriteBatch(ids: Collection<Long>, favorite: Boolean) {
+        if (ids.isEmpty()) return
+        mediaItemDao.setFavoriteBatch(ids = ids.distinct(), favorite = favorite)
     }
 
     /** 清空最近播放记录：只把 lastPlayedAt 置空，观看进度 positionMs 保持不变。 */

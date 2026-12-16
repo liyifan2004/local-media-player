@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy 与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel 与 FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数及 toggleFavorite）
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项，并通过 MediaRepository 切换条目的收藏标记。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、选择集合 selectedIds 与派生 selectionMode、toggleFavorite）及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项；维护媒体多选集合与多选模式（仅可见媒体可选，切换目录或筛选时清空，排序保留），通过 MediaRepository 切换单条收藏并批量更新所选条目的收藏标记，向页面发送批量结果消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,8 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
+import com.liyifan.oneframe.domain.MediaSelectionPolicy
+import com.liyifan.oneframe.domain.MediaSelectionTarget
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTypeFilter
@@ -24,13 +26,25 @@ import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSelectionTarget(
+    id = id,
+    isMediaItem = true,
+    isFavorite = isFavorite,
+    durationMs = durationMs,
+)
 
 data class FolderUiState(
     val isLoading: Boolean = true,
@@ -47,7 +61,13 @@ data class FolderUiState(
     val onlyFavorites: Boolean = false,
     /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */
     val mediaInDirectoryCount: Int = 0,
-)
+    /** 当前可见媒体中被选中的条目 id 集合；只包含当前可见项。 */
+    val selectedIds: Set<Long> = emptySet(),
+) {
+    /** 有选中项即处于多选模式。 */
+    val selectionMode: Boolean
+        get() = selectedIds.isNotEmpty()
+}
 
 private data class BrowseOptions(
     val sortField: MediaSortField = MediaSortField.NAME,
@@ -64,13 +84,20 @@ class FolderViewModel(
 ) : ViewModel() {
     private val currentPath = MutableStateFlow(RelativeFolderTree.normalizePath(initialPath))
     private val browseOptions = MutableStateFlow(BrowseOptions())
+    private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private var batchJob: Job? = null
+
+    /** 批量收藏结果的单次提示消息，由目录页以 Snackbar 展示。 */
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     val uiState: StateFlow<FolderUiState> = combine(
         repository.observeFolderById(folderId),
         repository.observeItemsByFolder(folderId),
         currentPath,
         browseOptions,
-    ) { folder, allItems, path, options ->
+        selectedIds,
+    ) { folder, allItems, path, options, rawSelectedIds ->
         if (folder == null) {
             FolderUiState(
                 isLoading = false,
@@ -115,6 +142,11 @@ class FolderViewModel(
                         direction = options.sortDirection,
                     )
                 }
+            val selectionTargets = filteredItems.map { it.toSelectionTarget() }
+            val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(
+                selectedIds = rawSelectedIds,
+                targets = selectionTargets,
+            )
             FolderUiState(
                 isLoading = false,
                 folder = folder,
@@ -128,6 +160,7 @@ class FolderViewModel(
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
                 mediaInDirectoryCount = directoryItems.size,
+                selectedIds = visibleSelectedIds,
             )
         }
     }.stateIn(
@@ -137,7 +170,10 @@ class FolderViewModel(
     )
 
     fun openDirectory(path: String) {
-        currentPath.value = RelativeFolderTree.normalizePath(path)
+        val normalized = RelativeFolderTree.normalizePath(path)
+        if (normalized == currentPath.value) return
+        currentPath.value = normalized
+        clearSelection()
     }
 
     /** 返回上一级相对目录；已在根目录时返回 false。 */
@@ -145,6 +181,7 @@ class FolderViewModel(
         val current = currentPath.value
         if (current.isEmpty()) return false
         currentPath.value = RelativeFolderTree.parentDirectory(current)
+        clearSelection()
         return true
     }
 
@@ -157,15 +194,21 @@ class FolderViewModel(
     }
 
     fun setPlaybackFilter(filter: PlaybackFilter) {
+        if (browseOptions.value.playbackFilter == filter) return
         browseOptions.update { it.copy(playbackFilter = filter) }
+        clearSelection()
     }
 
     fun setMediaTypeFilter(filter: MediaTypeFilter) {
+        if (browseOptions.value.mediaTypeFilter == filter) return
         browseOptions.update { it.copy(mediaTypeFilter = filter) }
+        clearSelection()
     }
 
     fun setOnlyFavorites(enabled: Boolean) {
+        if (browseOptions.value.onlyFavorites == enabled) return
         browseOptions.update { it.copy(onlyFavorites = enabled) }
+        clearSelection()
     }
 
     /** 切换条目收藏标记并写库；界面由条目 Flow 即时刷新。 */
@@ -183,6 +226,56 @@ class FolderViewModel(
                 mediaTypeFilter = MediaTypeFilter.ALL,
                 onlyFavorites = false,
             )
+        }
+        clearSelection()
+    }
+
+    /** 切换当前可见媒体的选中状态；非可见或非媒体 id 被忽略。 */
+    fun toggleSelection(id: Long) {
+        val target = uiState.value.items
+            .firstOrNull { it.id == id }
+            ?.toSelectionTarget()
+            ?: return
+        selectedIds.update { current ->
+            MediaSelectionPolicy.toggle(current, target)
+        }
+    }
+
+    /** 全选当前可见的全部媒体条目。 */
+    fun selectAll() {
+        val targets = uiState.value.items.map { it.toSelectionTarget() }
+        selectedIds.value = MediaSelectionPolicy.selectAll(targets)
+    }
+
+    /** 清空多选集合并退出多选模式。 */
+    fun clearSelection() {
+        selectedIds.value = emptySet()
+    }
+
+    /** 退出多选模式的语义别名，供系统返回键与关闭按钮调用。 */
+    fun exitSelection() = clearSelection()
+
+    /**
+     * 把当前可见选中项批量设为 [favorite]。
+     * 成功后清空选择并发出结果消息；写库失败保留选择并提示重试。
+     */
+    fun setSelectedFavorite(favorite: Boolean) {
+        val state = uiState.value
+        val targets = state.items.map { it.toSelectionTarget() }
+        val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(state.selectedIds, targets)
+        if (visibleSelectedIds.isEmpty()) return
+        if (batchJob?.isActive == true) return
+        val count = visibleSelectedIds.size
+        batchJob = viewModelScope.launch {
+            try {
+                repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
+                clearSelection()
+                _messages.tryEmit(if (favorite) "已收藏 $count 项" else "已取消收藏 $count 项")
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit("收藏操作失败，请重试")
+            }
         }
     }
 

@@ -7,6 +7,7 @@ members:
   MediaCandidate.kt: MediaStore 扫描结果纯值对象 MediaCandidate 与导入汇总 ImportSummary
   NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用
   MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态按片尾 3 秒阈值判定、媒体类型过滤、仅收藏过滤 matchesFavorite、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
+  MediaSelectionPolicy.kt: 目录页多选批量操作纯规则（MediaSelectionTarget、MediaSelectionSummary；isSelectionMode、toggle 忽略非媒体目标、selectAll 仅选媒体、toggleSelectAll 全选/取消全选切换、retainSelectable 仅保留可见可选、summary 选中数/全选/部分选择/总时长、desiredFavorite 全部已收藏则取消否则收藏），供 FolderViewModel 与 FolderScreen 使用
   MediaSearchPolicy.kt: 搜索纯规则（MediaSearchFilter 全部/视频/音频/未看完；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签；搜索历史规则 normalizeHistoryQuery 空白返回 null、updateHistory 置顶/大小写不敏感去重/截断默认 10 条、removeHistory 忽略大小写删除、encodeHistory/decodeHistory 转义文本单行编解码），供 SearchViewModel 与 MediaRepository 使用
   PlaybackResumePolicy.kt: 续播起点（startPositionMs 可传 rewindMs 向前回退且不低于 0，仅对已保存进度且未到片尾生效）与片尾 3 秒归零规则，以及播放中进度落盘 5 秒节流判定 shouldPersist
   PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null）
@@ -18,6 +19,7 @@ members:
   PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
   PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化
   VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、关键档位磁吸 snapToKeyLevel、百分比与 PCM16/PCM Float 增益削波
+  AbRepeatPolicy.kt: A-B 循环片段纯规则（AbRepeatState / AbRepeatError；start/clear 空状态、validateA/setA 设置 A 点并重置 B 点、validateB/setB 校验已设 A 点与 B 点不早于 A 且间隔至少 MIN_GAP_MS=1000ms 并受已知时长上限约束、未知/非正时长允许按当前位置设置、isActive 判定双点有效且 B>A、shouldLoop 在 positionMs>=bMs 触发、formatPoint 与 displayRange 格式化），供 PlayerScreen 与 QueueSheetContent 使用
   SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化、播完当前停止与到期前渐弱规则（FADE_DURATION_MS/FADE_STEPS/FADE_STEP_INTERVAL_MS、fadeVolumeFactor 线性 1→0 夹取、shouldPauseAfterFade）
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸

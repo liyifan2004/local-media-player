@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
+[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration、ui.formatPlaybackTime；依赖 domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
 [OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent、QueueSheetContent 与装配六个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态，另有外挂字幕节显示当前外挂字幕标签、「已为当前媒体记住」提示、移除外挂字幕与选择字幕文件操作；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip 与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState 与提交回调。
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态，另有外挂字幕节显示当前外挂字幕标签、「已为当前媒体记住」提示、移除外挂字幕与选择字幕文件操作；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A 点/设为 B 点/清除循环按钮、说明文字与 B 点非法内联提示）与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState、A-B 状态与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -62,6 +62,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AbRepeatError
+import com.liyifan.oneframe.domain.AbRepeatPolicy
+import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SleepTimerOption
@@ -69,6 +72,7 @@ import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -832,6 +836,12 @@ fun QueueSheetContent(
     repeatMode: RepeatMode,
     onRepeatModeChange: (RepeatMode) -> Unit,
     onSelectIndex: (Int) -> Unit,
+    abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
+    currentPositionMs: Long = 0L,
+    durationMs: Long = 0L,
+    onSetA: () -> Unit = {},
+    onSetB: () -> Unit = {},
+    onClearAb: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -868,6 +878,15 @@ fun QueueSheetContent(
             }
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
+        AbRepeatSection(
+            state = abRepeatState,
+            currentPositionMs = currentPositionMs,
+            durationMs = durationMs,
+            onSetA = onSetA,
+            onSetB = onSetB,
+            onClearAb = onClearAb,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
         if (items.isEmpty()) {
             Text(
                 text = "当前队列为空",
@@ -878,7 +897,7 @@ fun QueueSheetContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 360.dp),
+                    .heightIn(max = 240.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
                 itemsIndexed(items) { index, queueItem ->
@@ -892,6 +911,100 @@ fun QueueSheetContent(
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AbRepeatSection(
+    state: AbRepeatState,
+    currentPositionMs: Long,
+    durationMs: Long,
+    onSetA: () -> Unit,
+    onSetB: () -> Unit,
+    onClearAb: () -> Unit,
+) {
+    val formatter: (Long) -> String = ::formatPlaybackTime
+    val knownDuration = durationMs.takeIf { it > 0L }
+    var attemptedB by remember(state.aMs) { mutableStateOf(false) }
+    val pendingError = if (attemptedB && state.aMs != null && state.bMs == null) {
+        AbRepeatPolicy.validateB(state, currentPositionMs, knownDuration)
+    } else {
+        null
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "A-B 循环",
+            style = MaterialTheme.typography.titleMedium,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "选择片段后将循环播放 A 到 B 之间内容",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "A 点 ${AbRepeatPolicy.formatPoint(state.aMs, formatter)}",
+                style = MaterialTheme.typography.labelLarge.tabular(),
+                color = if (state.aMs != null) appColors.accent else appColors.textSecondary,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "B 点 ${AbRepeatPolicy.formatPoint(state.bMs, formatter)}",
+                style = MaterialTheme.typography.labelLarge.tabular(),
+                color = if (state.bMs != null) appColors.accent else appColors.textSecondary,
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "当前位置 ${formatPlaybackTime(currentPositionMs)}",
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        ) {
+            SheetTextAction(
+                text = "设为 A 点",
+                enabled = true,
+                onClick = onSetA,
+            )
+            SheetTextAction(
+                text = "设为 B 点",
+                enabled = state.aMs != null,
+                onClick = {
+                    attemptedB = true
+                    onSetB()
+                },
+            )
+            SheetTextAction(
+                text = "清除循环",
+                enabled = state.aMs != null || state.bMs != null,
+                onClick = onClearAb,
+            )
+        }
+        if (pendingError != null) {
+            Text(
+                text = abRepeatErrorLabel(pendingError),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.error,
+            )
+        }
+    }
+}
+
+private fun abRepeatErrorLabel(error: AbRepeatError): String = when (error) {
+    AbRepeatError.NO_A_POINT -> "请先设置 A 点"
+    AbRepeatError.INVALID_POSITION -> "当前位置无效"
+    AbRepeatError.EXCEEDS_DURATION -> "B 点超出媒体时长"
+    AbRepeatError.TOO_CLOSE_TO_A -> "B 点需距 A 点至少 1 秒"
 }
 
 @Composable
@@ -986,6 +1099,12 @@ fun PlayerSheetsHost(
     onSelectQueueIndex: (Int) -> Unit = {},
     repeatMode: RepeatMode = RepeatMode.OFF,
     onRepeatModeChange: (RepeatMode) -> Unit = {},
+    abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
+    queuePositionMs: Long = 0L,
+    queueDurationMs: Long = 0L,
+    onSetAbA: () -> Unit = {},
+    onSetAbB: () -> Unit = {},
+    onClearAb: () -> Unit = {},
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -1097,6 +1216,12 @@ fun PlayerSheetsHost(
                     onQueueDismiss()
                     onSelectQueueIndex(index)
                 },
+                abRepeatState = abRepeatState,
+                currentPositionMs = queuePositionMs,
+                durationMs = queueDurationMs,
+                onSetA = onSetAbA,
+                onSetB = onSetAbB,
+                onClearAb = onClearAb,
             )
         }
     }

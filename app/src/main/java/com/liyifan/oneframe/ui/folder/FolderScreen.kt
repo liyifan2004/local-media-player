@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（DropdownMenu/HorizontalDivider）、图标（含 Star/StarBorder）、foundation（horizontalScroll）、semantics（selected）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、ChoiceChip、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3（DropdownMenu/HorizontalDivider/SnackbarHost/TextButton）、图标（含 Star/StarBorder/Close/Check）、foundation（horizontalScroll/combinedClickable/border）、semantics（selected）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、ChoiceChip、MediaThumbnail、DurationBadge、PlaybackProgressBar、DelayedLoadingIndicator）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、FolderDirectoryNode、MediaType、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、MediaSelectionSummary、ScreenLayoutPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；顶栏排序菜单选择排序字段与升降序（文件夹按名称同步方向），当前目录有媒体时显示横向滚动筛选芯片行（观看状态、媒体类型与仅收藏）；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度与收藏切换星标（48dp 热区，网格缩略图右上、列表行尾部）；筛选后无结果显示「没有符合条件的媒体」空态与清除筛选；每个目录、视图与浏览选项组合的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
+[POS]: ui/folder 的目录浏览页。顶层标题显示导入文件夹名与媒体总数，进入子目录后在顶栏下方显示紧凑面包屑；顶栏排序菜单选择排序字段与升降序（文件夹按名称同步方向），当前目录有媒体时显示横向滚动筛选芯片行（观看状态、媒体类型与仅收藏）；子文件夹与媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度与收藏切换星标（48dp 热区，网格缩略图右上、列表行尾部）；长按媒体卡或列表行进入多选模式（子文件夹不参与），顶栏切换为「已选 N 项」与总时长并显示退出、全选/取消全选与智能收藏批量操作栏，选中条目显示 accent 描边与 Check 圆形标记，系统返回键优先退出多选，批量结果经 Snackbar 提示；筛选后无结果显示「没有符合条件的媒体」空态与清除筛选；每个目录、视图与浏览选项组合的滚动位置独立记忆，进入子目录从顶部开始、返回上级恢复原位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,10 @@ package com.liyifan.oneframe.ui.folder
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
@@ -51,10 +55,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
@@ -70,12 +78,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.MediaSelectionPolicy
+import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaTypeFilter
@@ -98,6 +109,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun FolderRoute(
@@ -106,15 +118,28 @@ fun FolderRoute(
     onItemClick: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     var gridMode by rememberSaveable { mutableStateOf(true) }
 
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { message ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     BackHandler {
-        if (!viewModel.navigateUp()) onBack()
+        if (uiState.selectionMode) {
+            viewModel.exitSelection()
+        } else if (!viewModel.navigateUp()) {
+            onBack()
+        }
     }
 
     FolderScreen(
         uiState = uiState,
         gridMode = gridMode,
+        snackbarHostState = snackbarHostState,
         onToggleViewMode = { gridMode = !gridMode },
         onSortFieldChange = viewModel::setSortField,
         onSortDirectionChange = viewModel::setSortDirection,
@@ -126,6 +151,10 @@ fun FolderRoute(
         onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
         onOpenDirectory = viewModel::openDirectory,
         onItemClick = onItemClick,
+        onToggleSelection = viewModel::toggleSelection,
+        onSelectAll = viewModel::selectAll,
+        onClearSelection = viewModel::exitSelection,
+        onSetSelectedFavorite = viewModel::setSelectedFavorite,
         onBack = onBack,
     )
 }
@@ -134,6 +163,7 @@ fun FolderRoute(
 private fun FolderScreen(
     uiState: FolderUiState,
     gridMode: Boolean,
+    snackbarHostState: SnackbarHostState,
     onToggleViewMode: () -> Unit,
     onSortFieldChange: (MediaSortField) -> Unit,
     onSortDirectionChange: (SortDirection) -> Unit,
@@ -145,11 +175,24 @@ private fun FolderScreen(
     onNavigateUp: () -> Unit,
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
+    onToggleSelection: (Long) -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onSetSelectedFavorite: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val folder = uiState.folder
     val crumbs = remember(folder?.name, uiState.currentPath) {
         buildBreadcrumbs(folder?.name.orEmpty(), uiState.currentPath)
+    }
+    val selectionTargets = remember(uiState.items) {
+        uiState.items.map { it.toSelectionTarget() }
+    }
+    val selectionSummary = remember(selectionTargets, uiState.selectedIds) {
+        MediaSelectionPolicy.summary(uiState.selectedIds, selectionTargets)
+    }
+    val desiredFavorite = remember(selectionTargets, uiState.selectedIds) {
+        MediaSelectionPolicy.desiredFavorite(uiState.selectedIds, selectionTargets)
     }
     val scrollMemory = rememberSaveable(
         saver = FolderScrollMemory.Saver,
@@ -168,92 +211,122 @@ private fun FolderScreen(
         containerColor = appColors.background,
         topBar = {
             Column {
-                AppTopBar(
-                    title = folder?.name ?: "目录",
-                    subtitle = folder?.let { "共 ${uiState.totalMediaCount} 个媒体文件" },
-                    onBack = onNavigateUp,
-                    backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
-                    actions = {
-                        Box {
-                            IconButton(onClick = { sortMenuExpanded = true }) {
+                if (uiState.selectionMode) {
+                    AppTopBar(
+                        title = "已选 ${uiState.selectedIds.size} 项",
+                        subtitle = if (selectionSummary.totalDurationMs > 0L) {
+                            "总时长 ${formatDuration(selectionSummary.totalDurationMs)}"
+                        } else {
+                            null
+                        },
+                        onBack = null,
+                        actions = {
+                            IconButton(onClick = onClearSelection) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Sort,
-                                    contentDescription = "排序方式",
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "退出多选",
+                                    tint = appColors.textPrimary,
+                                )
+                            }
+                        },
+                    )
+                    SelectionActionBar(
+                        summary = selectionSummary,
+                        desiredFavorite = desiredFavorite,
+                        onToggleSelectAll = {
+                            if (selectionSummary.allSelected) onClearSelection() else onSelectAll()
+                        },
+                        onSetFavorite = onSetSelectedFavorite,
+                    )
+                } else {
+                    AppTopBar(
+                        title = folder?.name ?: "目录",
+                        subtitle = folder?.let { "共 ${uiState.totalMediaCount} 个媒体文件" },
+                        onBack = onNavigateUp,
+                        backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
+                        actions = {
+                            Box {
+                                IconButton(onClick = { sortMenuExpanded = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sort,
+                                        contentDescription = "排序方式",
+                                        tint = appColors.textSecondary,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false },
+                                    containerColor = appColors.surfaceElevated,
+                                ) {
+                                    MediaSortField.entries.forEach { field ->
+                                        SortMenuOption(
+                                            text = sortFieldLabel(field),
+                                            selected = uiState.sortField == field,
+                                            onClick = {
+                                                sortMenuExpanded = false
+                                                onSortFieldChange(field)
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = Spacing.s4),
+                                        color = appColors.borderSubtle,
+                                    )
+                                    SortDirection.entries.forEach { direction ->
+                                        SortMenuOption(
+                                            text = sortDirectionLabel(direction),
+                                            selected = uiState.sortDirection == direction,
+                                            onClick = {
+                                                sortMenuExpanded = false
+                                                onSortDirectionChange(direction)
+                                            },
+                                        )
+                                    }
+                                    Text(
+                                        text = "文件夹按名称排序",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = appColors.textTertiary,
+                                        modifier = Modifier.padding(
+                                            horizontal = Spacing.s16,
+                                            vertical = Spacing.s8,
+                                        ),
+                                    )
+                                }
+                            }
+                            IconButton(onClick = onToggleViewMode) {
+                                Icon(
+                                    imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                                    contentDescription = if (gridMode) "切换为列表视图" else "切换为网格视图",
                                     tint = appColors.textSecondary,
                                 )
                             }
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false },
-                                containerColor = appColors.surfaceElevated,
-                            ) {
-                                MediaSortField.entries.forEach { field ->
-                                    SortMenuOption(
-                                        text = sortFieldLabel(field),
-                                        selected = uiState.sortField == field,
-                                        onClick = {
-                                            sortMenuExpanded = false
-                                            onSortFieldChange(field)
-                                        },
-                                    )
-                                }
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(vertical = Spacing.s4),
-                                    color = appColors.borderSubtle,
-                                )
-                                SortDirection.entries.forEach { direction ->
-                                    SortMenuOption(
-                                        text = sortDirectionLabel(direction),
-                                        selected = uiState.sortDirection == direction,
-                                        onClick = {
-                                            sortMenuExpanded = false
-                                            onSortDirectionChange(direction)
-                                        },
-                                    )
-                                }
-                                Text(
-                                    text = "文件夹按名称排序",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = appColors.textTertiary,
-                                    modifier = Modifier.padding(
-                                        horizontal = Spacing.s16,
-                                        vertical = Spacing.s8,
-                                    ),
-                                )
-                            }
-                        }
-                        IconButton(onClick = onToggleViewMode) {
-                            Icon(
-                                imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
-                                contentDescription = if (gridMode) "切换为列表视图" else "切换为网格视图",
-                                tint = appColors.textSecondary,
-                            )
-                        }
-                    },
-                )
-                if (folder != null && uiState.currentPath.isNotEmpty()) {
-                    BreadcrumbBar(
-                        crumbs = crumbs,
-                        onNavigate = onOpenDirectory,
-                        modifier = Modifier.padding(
-                            start = AppSpacing.screenHorizontal - Spacing.s8,
-                            end = AppSpacing.screenHorizontal,
-                            bottom = Spacing.s4,
-                        ),
+                        },
                     )
-                }
-                if (folder != null && uiState.mediaInDirectoryCount > 0) {
-                    FilterChipsRow(
-                        playbackFilter = uiState.playbackFilter,
-                        mediaTypeFilter = uiState.mediaTypeFilter,
-                        onlyFavorites = uiState.onlyFavorites,
-                        onPlaybackFilterChange = onPlaybackFilterChange,
-                        onMediaTypeFilterChange = onMediaTypeFilterChange,
-                        onOnlyFavoritesChange = onOnlyFavoritesChange,
-                    )
+                    if (folder != null && uiState.currentPath.isNotEmpty()) {
+                        BreadcrumbBar(
+                            crumbs = crumbs,
+                            onNavigate = onOpenDirectory,
+                            modifier = Modifier.padding(
+                                start = AppSpacing.screenHorizontal - Spacing.s8,
+                                end = AppSpacing.screenHorizontal,
+                                bottom = Spacing.s4,
+                            ),
+                        )
+                    }
+                    if (folder != null && uiState.mediaInDirectoryCount > 0) {
+                        FilterChipsRow(
+                            playbackFilter = uiState.playbackFilter,
+                            mediaTypeFilter = uiState.mediaTypeFilter,
+                            onlyFavorites = uiState.onlyFavorites,
+                            onPlaybackFilterChange = onPlaybackFilterChange,
+                            onMediaTypeFilterChange = onMediaTypeFilterChange,
+                            onOnlyFavoritesChange = onOnlyFavoritesChange,
+                        )
+                    }
                 }
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         when {
             uiState.isLoading -> {
@@ -323,6 +396,7 @@ private fun FolderScreen(
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
                             onToggleFavorite = onToggleFavorite,
+                            onToggleSelection = onToggleSelection,
                             onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
@@ -336,6 +410,7 @@ private fun FolderScreen(
                             onOpenDirectory = onOpenDirectory,
                             onItemClick = onItemClick,
                             onToggleFavorite = onToggleFavorite,
+                            onToggleSelection = onToggleSelection,
                             onClearFilters = onClearFilters,
                             initialScroll = initialScroll,
                             onSaveScroll = saveScroll,
@@ -477,6 +552,43 @@ private fun FilterChipsRow(
 }
 
 @Composable
+private fun SelectionActionBar(
+    summary: MediaSelectionSummary,
+    desiredFavorite: Boolean?,
+    onToggleSelectAll: () -> Unit,
+    onSetFavorite: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = AppSpacing.screenHorizontal,
+                end = AppSpacing.screenHorizontal,
+                bottom = Spacing.s8,
+            )
+            .semantics { paneTitle = "批量操作" },
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onToggleSelectAll) {
+            Text(
+                text = if (summary.allSelected) "取消全选" else "全选",
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.accent,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (desiredFavorite != null) {
+            AppPrimaryButton(
+                text = if (desiredFavorite) "收藏所选" else "取消收藏所选",
+                leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                onClick = { onSetFavorite(desiredFavorite) },
+            )
+        }
+    }
+}
+
+@Composable
 private fun FilterEmptyState(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
@@ -508,6 +620,7 @@ private fun FolderGridContent(
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
@@ -579,7 +692,14 @@ private fun FolderGridContent(
             ) { item ->
                 MediaGridTile(
                     item = item,
-                    onClick = { onItemClick(item.id) },
+                    isSelectionMode = uiState.selectionMode,
+                    isSelected = item.id in uiState.selectedIds,
+                    onClick = {
+                        if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
+                    },
+                    onLongClick = {
+                        if (!uiState.selectionMode) onToggleSelection(item.id)
+                    },
                     onToggleFavorite = { onToggleFavorite(item) },
                 )
             }
@@ -604,6 +724,7 @@ private fun FolderListContent(
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
@@ -663,7 +784,14 @@ private fun FolderListContent(
                 val item = uiState.items[index]
                 MediaListRow(
                     item = item,
-                    onClick = { onItemClick(item.id) },
+                    isSelectionMode = uiState.selectionMode,
+                    isSelected = item.id in uiState.selectedIds,
+                    onClick = {
+                        if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
+                    },
+                    onLongClick = {
+                        if (!uiState.selectionMode) onToggleSelection(item.id)
+                    },
                     onToggleFavorite = { onToggleFavorite(item) },
                 )
             }
@@ -731,10 +859,14 @@ private fun SubfolderGridTile(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaGridTile(
     item: MediaItemEntity,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     val progress = if (item.durationMs > 0L) {
@@ -742,24 +874,46 @@ private fun MediaGridTile(
     } else {
         0f
     }
+    val shape = MaterialTheme.shapes.small
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
+            .clip(shape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(2.dp, appColors.accent, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClickLabel = if (isSelectionMode) "选择" else "播放",
+                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { if (isSelectionMode) selected = isSelected },
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 10f)
-                .clip(MaterialTheme.shapes.small),
+                .clip(shape),
         ) {
             MediaThumbnail(
                 uri = item.uri,
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
+                shape = shape,
             )
+            if (isSelectionMode) {
+                SelectionMarker(
+                    isSelected = isSelected,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(Spacing.s4),
+                )
+            }
             if (item.durationMs > 0L) {
                 DurationBadge(
                     durationMs = item.durationMs,
@@ -859,10 +1013,14 @@ private fun SubfolderListRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaListRow(
     item: MediaItemEntity,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     val progress = if (item.durationMs > 0L) {
@@ -870,14 +1028,35 @@ private fun MediaListRow(
     } else {
         0f
     }
+    val shape = MaterialTheme.shapes.small
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.5.dp, appColors.accent, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClickLabel = if (isSelectionMode) "选择" else "播放",
+                onLongClickLabel = if (!isSelectionMode) "进入多选" else null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { if (isSelectionMode) selected = isSelected }
             .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (isSelectionMode) {
+            SelectionMarker(
+                isSelected = isSelected,
+                modifier = Modifier.padding(end = Spacing.s8),
+            )
+        }
         Box(
             modifier = Modifier
                 .width(112.dp)
@@ -923,6 +1102,36 @@ private fun MediaListRow(
             isFavorite = item.isFavorite,
             onClick = onToggleFavorite,
         )
+    }
+}
+
+@Composable
+private fun SelectionMarker(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(
+                if (isSelected) appColors.accent else appColors.surface.copy(alpha = 0.9f),
+            )
+            .border(
+                width = 1.5.dp,
+                color = if (isSelected) appColors.accent else appColors.textSecondary,
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = appColors.onAccent,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
