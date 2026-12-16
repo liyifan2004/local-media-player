@@ -70,7 +70,8 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
-- v0.5.73 已发布：新增 .github/workflows/ci.yml（JDK17 + Android SDK35，运行 testDebugUnitTest/lintDebug/assembleDebug/compileDebugAndroidTestKotlin 并上传报告）、.github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）与 CONTRIBUTING.md；releases/latest 重定向指向 v0.5.73。
+- v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.74 已发布：清理重复的 ci.yml 工作流，保留并增强既有 .github/workflows/android-ci.yml；恢复完整 CONTRIBUTING.md 并追加设计系统/视觉回归说明；releases/latest 重定向指向 v0.5.74。
 - v0.5.72 已发布：ThemeAuditScreenshotTest 补充首页与音频播放器 2.0× 字号巡检截图，字号基线增到 6 张（设置页 1.3/1.5/2.0 × 目录/首页/播放器 2.0）；theme-audit.sh --compare 38 张图 RMSE=0 通过，核销 VIS-C12/G7/F17；releases/latest 重定向指向 v0.5.72。
 - v0.5.71 已发布：ThemeAuditScreenshotTest 新增字号巡检截图：设置页 1.3×/1.5×/2.0× 与目录网格 2.0×（Zinc 浅色），归档至 docs/design-assets/theme-screens/font/；theme-audit.sh --compare 支持 font_* 映射并 36 张图 RMSE=0 通过；releases/latest 重定向指向 v0.5.71。
 - v0.5.70 已发布：scripts/theme-audit.sh 新增 --compare 模式，使用 ImageMagick RMSE 将四屏×八主题 32 张巡检截图与 docs/design-assets 基线比较（默认阈值 0.03，可用 THEME_AUDIT_RMSE_THRESHOLD 覆盖，超阈值返回非零）；实测 32 张基线 RMSE=0 通过；releases/latest 重定向指向 v0.5.70。
@@ -180,4 +181,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=129 / versionName=0.5.73`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=130 / versionName=0.5.74`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

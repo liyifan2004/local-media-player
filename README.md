@@ -2,7 +2,7 @@
 
 Android / Android TV 本地音视频播放器。中文名「一格」，英文名 OneFrame，仓库名 oneframe-player。
 
-> 状态：v0.5.73（GitHub Actions CI + PR 设计评审模板 + 贡献指南）· 2026-12-17
+> 状态：v0.5.74（完善既有 Android CI 工作流 + PR 设计评审模板 + 贡献指南）· 2026-12-17
 
 ## 定位
 

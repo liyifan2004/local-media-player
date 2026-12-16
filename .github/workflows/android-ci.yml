@@ -48,6 +48,9 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --console=plain
 
+      - name: Compile instrumentation tests
+        run: ./gradlew compileDebugAndroidTestKotlin --console=plain
+
       - name: Assemble release APK (debug signing fallback without keystore.properties)
         run: ./gradlew assembleRelease --console=plain
 
