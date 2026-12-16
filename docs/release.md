@@ -45,6 +45,13 @@
 3. 建议同时在模拟器/真机回归 `./gradlew connectedDebugAndroidTest`。
 4. 用户首次手动安装一次新签名规则的 Release APK（从 GitHub Releases 页面下载安装）；之后应用内即可自动检查、Wi‑Fi 下载并一键更新。
 
+## 已验证流程（模拟器 Android 16）
+
+- v0.2.0 检查 releases/latest 重定向：与远端同版本 → 「已是最新版本」；断网 → 「网络不可用，无法检查更新」。
+- 临时发布 v0.2.1（versionCode 3）→ 应用内检查 → Wi‑Fi 自动下载 → 弹出「新版本 0.2.1 已就绪」→ 设置卡显示「立即更新到 v0.2.1」。
+- 首次点击「立即更新」跳到系统「安装未知应用」设置；授权后返回自动拉起系统安装器，确认框显示「本地播放器 / Do you want to update this app?」。
+- 验证完成后已删除临时 v0.2.1，远端仅保留 v0.2.0。
+
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/local-media-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
