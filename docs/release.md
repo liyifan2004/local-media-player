@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.85 已发布：新增 AppDropdownMenu（surfaceElevated 容器、medium 圆角、3dp 阴影、0 色调抬升），首页/收藏/目录/搜索/历史共 12 处 DropdownMenu 统一替换；核销 VIS-E15；releases/latest 重定向指向 v0.5.85。
 - v0.5.84 已发布：新增 AppSnackbarHost（surfaceElevated 容器、textPrimary 文本、accent 操作色、small 圆角），设置/首页/隐藏/收藏/目录/标签/搜索/历史八处 SnackbarHost 统一替换；核销 VIS-E13；releases/latest 重定向指向 v0.5.84。
 - v0.5.83 已发布：新增 HomeNavigationRail（NavigationRailItem 提供搜索/播放历史/收藏/设置/导入入口，主题色与中英资源），HomeScreen 在 expanded 宽度（≥840dp）于网格左侧显示；核销 VIS-D5；releases/latest 重定向指向 v0.5.83。
 - v0.5.82 已发布：Type.kt 将 displaySmall/headlineMedium/headlineSmall/titleLarge 字距统一归零避免中文紧排；design-system.md 补充中英文混排规则并更新字体表，核销 VIS-C7/C4；刷新 38 张主题/字号巡检基线且 RMSE 对比通过；releases/latest 重定向指向 v0.5.82。
@@ -191,4 +192,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=140 / versionName=0.5.84`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=141 / versionName=0.5.85`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

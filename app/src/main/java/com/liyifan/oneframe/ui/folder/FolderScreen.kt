@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.Breadcrumb
@@ -392,10 +393,9 @@ private fun FolderScreen(
                                         tint = appColors.textSecondary,
                                     )
                                 }
-                                DropdownMenu(
+                                AppDropdownMenu(
                                     expanded = sortMenuExpanded,
                                     onDismissRequest = { sortMenuExpanded = false },
-                                    containerColor = appColors.surfaceElevated,
                                 ) {
                                     MediaSortField.entries.forEach { field ->
                                         SortMenuOption(

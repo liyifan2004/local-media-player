@@ -741,7 +741,7 @@
 - **VIS-E12** 缩略图底部 4dp 续播进度条在浅色图上的可见性（轨道色）（状态 🔧；优先级 P2；MediaBadges.kt PlaybackProgressBar）
 - **VIS-E13** Snackbar 容器色/圆角/文字对比度与主题一致化（状态 ✅；v0.5.84；AppSnackbarHost 八处统一；优先级 P2；ImportScreen.kt；QIAOMU 45 轻提示）
 - **VIS-E14** HUD 视觉规范统一：黑 76% 底、1.1s 淡出、0.92→1 缩放入场（状态 🔧；优先级 P2；PlayerScreen.kt；DS §7）
-- **VIS-E15** DropdownMenu 圆角、阴影/描边与菜单项按压态主题化（状态 ⬜；优先级 P2；HomeScreen.kt 更多菜单；QIAOMU 30）
+- **VIS-E15** DropdownMenu 圆角、阴影/描边与菜单项按压态主题化（状态 ✅；v0.5.85；AppDropdownMenu 12 处统一；优先级 P2；HomeScreen.kt 更多菜单；QIAOMU 30）
 - **VIS-E16** ModalBottomSheet 拖拽条颜色 outline 与 24dp 顶部圆角一致性（状态 🔧；优先级 P2；PlayerSheets.kt；DS §6.7）
 - **VIS-E17** 更新弹窗按钮层级：AlertDialog TextButton（accent/textSecondary）与主按钮视觉冲突复核（状态 🔧；优先级 P2；UpdatePrompt.kt L73–86；NUDGE 9）
 - **VIS-E18** 延迟加载指示器（180ms）与骨架屏策略的共存/替换决策（状态 🔀；优先级 P2；DelayedLoadingIndicator.kt；ID §2）

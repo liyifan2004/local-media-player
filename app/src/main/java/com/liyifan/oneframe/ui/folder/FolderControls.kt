@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
@@ -236,10 +237,9 @@ private fun TagFilterChip(
                     stateDescription = chipStateDescription
                 },
         )
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             TagFilterMenuOption(
                 text = stringResource(R.string.folder_all_tags),
@@ -399,10 +399,9 @@ internal fun PlayQueueMenu(
                 tint = appColors.accent,
             )
         }
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             DropdownMenuItem(
                 modifier = Modifier
@@ -655,7 +654,6 @@ internal fun RemoveSelectedMediaDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
-        containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
         textContentColor = appColors.textSecondary,
         title = {

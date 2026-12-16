@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.HistoryFilter
@@ -122,10 +123,9 @@ private fun HistoryTagFilterChip(
                 },
             shape = MaterialTheme.shapes.small,
         )
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             HistoryTagMenuOption(
                 text = stringResource(R.string.history_tag_all),

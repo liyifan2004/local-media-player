@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSortField
@@ -116,10 +117,9 @@ internal fun FavoritesTagFilterChip(
                 },
             shape = MaterialTheme.shapes.small,
         )
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             FavoritesTagMenuOption(
                 text = stringResource(R.string.favorites_all_tags),
@@ -225,10 +225,9 @@ internal fun FavoritesSortMenu(
                 tint = appColors.textSecondary,
             )
         }
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             MediaSortField.entries.forEach { field ->
                 FavoritesSortMenuOption(
@@ -343,10 +342,9 @@ internal fun FavoritesPlayQueueMenu(
                 tint = appColors.accent,
             )
         }
-        DropdownMenu(
+        AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            containerColor = appColors.surfaceElevated,
         ) {
             DropdownMenuItem(
                 modifier = Modifier
