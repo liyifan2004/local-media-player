@@ -689,7 +689,7 @@
 - **VIS-C18** 文案标点规范：中英文间空格、全角/半角冒号、括号、省略号统一（状态 ⬜；优先级 P2；NUDGE 4 沟通；ASD-STE100）
 - **VIS-C19** 播放器 HUD/时间气泡/长按倍速胶囊的字体缩放适配（状态 🔧；优先级 P2；PlayerControls.kt；PlayerSheets.kt）
 - **VIS-C20** 空态/错误态文案层级：标题 titleMedium + 说明 bodyMedium + 操作按钮，措辞不责备（状态 🔧；优先级 P2；NUDGE 4 沟通；QIAOMU 58 空状态）
-- **VIS-C21** 检查中文 SemiBold 在 14sp 以下笔画粘连，必要时改 Medium（状态 ⬜；优先级 P3；TYPE titleSmall/labelLarge）
+- **VIS-C21** 检查中文 SemiBold 在 14sp 以下笔画粘连，必要时改 Medium（状态 ✅；v0.5.94；≤12sp 使用 Medium，SemiBold 仅 ≥14sp；优先级 P3；TYPE titleSmall/labelLarge）
 - **VIS-C22** 主题卡说明文字 `minLines = 2` 与不同字体缩放下的卡片等高对齐（状态 🔧；优先级 P2；SettingsScreen.kt ThemeCard）
 - **VIS-C23** 设置/关于等说明类长文本最大行宽（平板/横屏不超过 65–75ch）（状态 ⬜；优先级 P2；IMP craft-floor；PRORULE 可读 measure）
 - **VIS-D1** 4dp 间距网格 + `AppSpacing` 语义间距（screen/card/section/sheet）（状态 ✅；优先级 —；SPACE；DS §4.1）
@@ -707,7 +707,7 @@
 - **VIS-D13** 网格项间距 12dp、区块 24dp、组内 4/8dp 的节奏复核（避免所有间距等重）（状态 🔧；优先级 P2；NUDGE 5；IMP layout rhythm）
 - **VIS-D14** 骨架屏组件：首页 Hero、最近轨道、网格/列表加载占位替代纯转圈（状态 ✅；v0.5.93；HomeSkeletonPlaceholder 静态骨架；优先级 P2；QIAOMU 49 骨架屏；ID 渐进式渲染 🧪）
 - **VIS-D15** 骨架屏 shimmer 动效遵循系统减弱动态效果，退化为静态占位（状态 ✅；v0.5.93；采用无 shimmer 静态占位；优先级 P2；ID §10 减弱动态；IMP motion）
-- **VIS-D16** 空态插画体系：线稿/几何/品牌图形三选一，统一 56dp 容器与留白（状态 ⬜；优先级 P2；QIAOMU 58 空状态；IMP craft）
+- **VIS-D16** 空态插画体系：线稿/几何/品牌图形三选一，统一 56dp 容器与留白（状态 ✅；v0.5.94；EmptyState 56dp 容器 + Rounded 图标统一体系；优先级 P2；QIAOMU 58 空状态；IMP craft）
 - **VIS-D17** 首页 Hero 四段中性黑遮罩参数固化为常量与暗/亮图可读性实测（状态 🔧；优先级 P1；HomeScreen.kt；DS §6.1）
 - **VIS-D18** Hero 标题过长两行截断与底部按钮安全区复核（状态 🔧；优先级 P1；NUDGE 16 真实内容；PRORULE）
 - **VIS-D19** 最近播放 168dp 卡片与 16:9 缩略图在字体放大时的宽度自适应（状态 ⬜；优先级 P2；HomeScreen.kt L478）
@@ -725,7 +725,7 @@
 - **VIS-D31** 音频页竖屏封面 196dp 在矮屏/横屏按可用高度收缩规则验证（状态 🔧；优先级 P2；PlayerAudioLayout.kt；DS §6.6）
 - **VIS-D32** 刘海/挖孔/导航栏 inset 全量审计（顶栏、底部栏、播放器、弹层）（状态 🔧；优先级 P1；MainActivity edge-to-edge；IMP android.md）
 - **VIS-D33** overscroll 边缘效果与滚动条视觉是否需主题色适配（状态 ⬜；优先级 P3；IMP polish）
-- **VIS-D34** 分屏/多窗口最小宽度 320dp 的布局降级规则（状态 ⬜；优先级 P2；PRORULE 适配；IMP layout）
+- **VIS-D34** 分屏/多窗口最小宽度 320dp 的布局降级规则（状态 ✅；v0.5.94；widthClass COMPACT + 网格最小两列；优先级 P2；PRORULE 适配；IMP layout）
 - **VIS-D35** 导入页文件夹分组容器与直属媒体分组的层级视觉（避免卡片套卡片）（状态 🔧；优先级 P1；ImportScreen.kt；IMP craft-floor）
 - **VIS-E1** 通用组件库 12 个（顶栏/按钮/区块标题/面包屑/空态/芯片/缩略图/徽标/进度条/手势/延迟加载等）（状态 ✅；优先级 —；ui/components；DS §5）
 - **VIS-E2** 主/次按钮 48dp 高、10dp 圆角、实色/描边两级（状态 ✅；优先级 —；AppButtons.kt；DS §5）

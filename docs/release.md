@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.5.94 已发布：design-system.md 新增 §9.5 空态素材体系（Rounded 图标 + 56dp 容器）、中文小字号字重规则与 320dp 多窗口降级说明，核销 VIS-D16/C21/D34；releases/latest 重定向指向 v0.5.94。
 - v0.5.93 已发布：新增 SkeletonPlaceholder/HomeSkeletonPlaceholder 静态骨架屏（Hero + 双卡片占位，无无限 shimmer，自然遵循减弱动态效果），首页 Loading 态改用骨架屏；核销 VIS-D14/D15；releases/latest 重定向指向 v0.5.93。
 - v0.5.92 已发布：design-system.md 新增 §1.4 Token 三层架构（Primitive/Semantic/Component）与阴影例外单一光源规则，核销 VIS-F3/F9；releases/latest 重定向指向 v0.5.92。
 - v0.5.91 已发布：新增 ui/components/AppHaptics（light=TextHandleMove、confirm/warning=LongPress，统一 enabled 过滤），PlayerHaptics.performPlayerHaptic 委托 AppHaptics.perform；新增 AppHapticsTest 2 用例，核销 VIS-F7；releases/latest 重定向指向 v0.5.91。
@@ -200,4 +201,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=149 / versionName=0.5.93`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=150 / versionName=0.5.94`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

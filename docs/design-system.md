@@ -315,9 +315,16 @@ omitted: []
 - **阴影例外规则**：当前默认无投影；若平台弹层引入阴影，必须采用单一光源（统一向下偏移 + 柔化模糊），禁止零偏移彩色光晕。
 - **禁用渐变/玻璃后的替代手法库**：1dp `borderSubtle` / `controlBorder` 发丝描边、`background → surface → surfaceElevated → surfaceHigh` 四层色阶、留白与负空间、单一 `accent` 强调色、等宽数字与图标形状编码。
 
+
+### 9.5 空态与中文小字号
+
+- **空态素材体系**：统一采用 Material Rounded 图标 + 56dp 圆角容器（`EmptyState`），错误态使用 error 色容器/图标、警告态使用 warning 色、空态使用 accent 色；不使用额外插画色板，保持八套主题一致。
+- **中文小字号字重**：SemiBold 仅用于 14sp 及以上的 `titleSmall` / `labelLarge` 等；12sp 及以下标签使用 Medium（`labelMedium` / `labelSmall`），避免低字号中文笔画粘连。
+- **多窗口最小宽度**：320dp 宽度归类 COMPACT，网格保持最小两列、主题网格两列、内容不强制限宽，由 `ScreenLayoutPolicy.widthClass` 统一判定。
+
 ## 10. 变更记录
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明 |
