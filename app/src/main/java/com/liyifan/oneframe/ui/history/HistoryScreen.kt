@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
-[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与清空确认 AlertDialog；筛选芯片与标签下拉控件在 HistoryFilterControls.kt）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
+[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与清空确认 AlertDialog；筛选芯片与标签下拉控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息（不打断撤销与失败提示）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions：48dp 清空文本按钮与 48dp 导出图标按钮，导出中或可见条目为空时禁用导出）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,6 +94,10 @@ fun HistoryRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val undoActionLabel = stringResource(R.string.history_undo)
+    val playlistExport = rememberHistoryPlaylistExportAction(
+        snackbarHostState = snackbarHostState,
+        visibleEntries = (uiState as? HistoryUiState.Ready)?.entries.orEmpty(),
+    )
 
     LaunchedEffect(viewModel, context, undoActionLabel) {
         viewModel.messages.collect { message ->
@@ -122,6 +125,8 @@ fun HistoryRoute(
         onResetProgress = viewModel::resetProgress,
         onRemoveEntry = viewModel::removeEntry,
         onClearRequest = { showClearDialog = true },
+        onExportPlaylist = playlistExport.onExportRequested,
+        isExportingPlaylist = playlistExport.isExporting,
     )
 
     if (showClearDialog) {
@@ -184,6 +189,8 @@ private fun HistoryScreen(
     onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
     onClearRequest: () -> Unit,
+    onExportPlaylist: () -> Unit,
+    isExportingPlaylist: Boolean,
 ) {
     val ready = uiState as? HistoryUiState.Ready
     val hasEntries = ready != null && ready.allEntryCount > 0
@@ -195,18 +202,13 @@ private fun HistoryScreen(
                 title = stringResource(R.string.history_title),
                 onBack = onBack,
                 actions = {
-                    if (hasEntries) {
-                        TextButton(
-                            onClick = onClearRequest,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_clear_action),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = appColors.textSecondary,
-                            )
-                        }
-                    }
+                    HistoryTopBarActions(
+                        hasEntries = hasEntries,
+                        visibleEntryCount = ready?.entries?.size ?: 0,
+                        isExportingPlaylist = isExportingPlaylist,
+                        onClearRequest = onClearRequest,
+                        onExportPlaylist = onExportPlaylist,
+                    )
                 },
             )
         },

@@ -6,4 +6,5 @@ members:
   HistoryEntryActionsTest.kt: 历史进度快捷操作纯规则测试：片尾阈值与归零已看完、菜单启用禁用、进度分组与状态描述、统计摘要、操作结果文案（7 个用例）
   HistoryDateLabelTest.kt: 历史日期结构化标签与中英文格式测试（今天/昨天/月日/跨年/闰年/未知/午夜边界/时区差异与资源一致性，7 个用例）
   HistoryTagFilterTest.kt: 历史标签筛选纯规则测试：null 不筛选/空集全不匹配、保序、叠加筛选、无关联对与标签删除回落（7 个用例）
+  HistoryPlaylistExportTest.kt: 历史 M3U 导出纯函数测试（展示顺序映射、标题回退、URI 过滤、空列表、MIME/M3U 输出与资源一致性，7 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -2,6 +2,12 @@
 <resources>
     <string name="history_title">播放历史</string>
     <string name="history_clear_action">清空</string>
+    <string name="history_export_playlist">导出播放列表</string>
+    <string name="history_export_playlist_state_description">将当前可见 %1$d 个记录导出为 M3U 播放列表</string>
+    <string name="history_export_playlist_state_exporting">正在导出播放列表</string>
+    <string name="history_export_source_name">播放历史</string>
+    <string name="history_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
+    <string name="history_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="history_clear_dialog_title">清空播放历史？</string>
     <string name="history_clear_dialog_message">播放记录将被清空，观看进度仍会保留。</string>
     <string name="history_cancel">取消</string>
