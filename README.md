@@ -99,3 +99,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 模拟器：已创建 AVD `medium_phone`（Android 16 / google_apis_playstore / arm64）。
 用 `android emulator --sdk=$ANDROID_HOME start medium_phone` 启动；无窗口模式加 `--headless`。
+
+> 本机排障：若 `adb` 报 `could not install *smartsocket* listener: Address already in use`（5037 端口异常），
+> 在命令前加 `ANDROID_ADB_SERVER_PORT=5038` 即可（本次模拟器验证即使用 5038 端口）。
