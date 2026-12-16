@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 MediaItemEntity 与 domain.MediaType
-[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、播放历史观察、收藏条目观察、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、进度条件更新、单条与批量收藏标记更新、清空最近播放时间戳、按 uri 写回备份条目）
-[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入；收藏更新按 id 写入 isFavorite，批量收藏按 id 列表一次 UPDATE；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；getAll 提供导出与导入匹配的全库快照；getByIds 与 deleteByIds 供批量移除按 id 查询 uri 并删除媒体库记录；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt 与 isFavorite。
+[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、播放历史观察、收藏条目观察、全库快照查询、按 id 列表查询与删除、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、按快照替换恢复、进度条件更新、单条与批量收藏标记更新、清空最近播放时间戳、按 uri 写回备份条目）
+[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入；收藏更新按 id 写入 isFavorite，批量收藏按 id 列表一次 UPDATE；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；getAll 提供导出与导入匹配的全库快照；getByIds 与 deleteByIds 供批量移除按 id 查询 uri 并删除媒体库记录；restoreAll 按快照原 id 以 REPLACE 批量恢复记录；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt 与 isFavorite。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -58,6 +58,10 @@ interface MediaItemDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(items: List<MediaItemEntity>): List<Long>
+
+    /** 按快照原 id 恢复媒体条目；id 或 uri 冲突时替换旧记录，返回写入行 id。 */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreAll(items: List<MediaItemEntity>): List<Long>
 
     @Query(
         "UPDATE media_items SET positionMs = :positionMs, lastPlayedAt = :playedAt " +

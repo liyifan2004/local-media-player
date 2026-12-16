@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia）及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，向页面发送批量结果消息。
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、searchQuery/searchRecursive 与派生 isSearchActive/hasActiveFilters、选择集合 selectedIds 与派生 selectionMode，以及 setSearchQuery/toggleSearchRecursive/clearSearch/toggleFavorite/removeSelectedMedia/undoLastRemoval）、MediaUndo、FolderMessage（Info/Undoable）、pendingUndo 状态流及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录）；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同排序与筛选；维护当前相对路径、向上跳转、目录切换时清空搜索词与选择，维护媒体多选集合与多选模式（仅当前可见媒体可选，切换目录、筛选、搜索词或递归开关时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -46,6 +47,40 @@ internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSe
     isFavorite = isFavorite,
     durationMs = durationMs,
 )
+
+/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用。 */
+data class MediaUndo(
+    val items: List<MediaItemEntity>,
+    val message: String,
+)
+
+/** 目录页一次性提示消息；Undoable 由页面展示带「撤销」操作的 Snackbar。 */
+sealed interface FolderMessage {
+    val text: String
+
+    data class Info(override val text: String) : FolderMessage
+
+    data class Undoable(override val text: String) : FolderMessage
+}
+
+internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"
+internal const val RESTORE_FAILED_MESSAGE = "恢复失败，请重试"
+
+internal fun mediaUndoFor(result: MediaRemovalResult, message: String): MediaUndo? =
+    if (result.removedItems.isEmpty()) {
+        null
+    } else {
+        MediaUndo(items = result.removedItems, message = message)
+    }
+
+internal fun removalMessage(result: MediaRemovalResult): String = when {
+    result.removedCount == 0 -> "所选媒体已不在媒体库中"
+    result.missingCount > 0 ->
+        "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
+    else -> "已从媒体库移除 ${result.removedCount} 项"
+}
+
+internal fun restoredMessage(count: Int): String = "已恢复 $count 项"
 
 data class FolderUiState(
     val isLoading: Boolean = true,
@@ -100,11 +135,15 @@ class FolderViewModel(
     private val currentPath = MutableStateFlow(RelativeFolderTree.normalizePath(initialPath))
     private val browseOptions = MutableStateFlow(BrowseOptions())
     private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val _messages = MutableSharedFlow<FolderMessage>(extraBufferCapacity = 8)
+    private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
     private var batchJob: Job? = null
 
-    /** 批量收藏结果的单次提示消息，由目录页以 Snackbar 展示。 */
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    /** 批量操作结果的单次提示消息，由目录页以 Snackbar 展示。 */
+    val messages: SharedFlow<FolderMessage> = _messages.asSharedFlow()
+
+    /** 最近一次成功批量移除的撤销快照；仅保留最近一批，撤销成功或无移除结果时为空。 */
+    val pendingUndo: StateFlow<MediaUndo?> = _pendingUndo.asStateFlow()
 
     val uiState: StateFlow<FolderUiState> = combine(
         repository.observeFolderById(folderId),
@@ -320,18 +359,19 @@ class FolderViewModel(
             try {
                 repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
                 clearSelection()
-                _messages.tryEmit(if (favorite) "已收藏 $count 项" else "已取消收藏 $count 项")
+                val text = if (favorite) "已收藏 $count 项" else "已取消收藏 $count 项"
+                _messages.tryEmit(FolderMessage.Info(text))
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit("收藏操作失败，请重试")
+                _messages.tryEmit(FolderMessage.Info("收藏操作失败，请重试"))
             }
         }
     }
 
     /**
      * 从媒体库批量移除当前可见选中的媒体条目。
-     * 成功后清空选择并发出包含实际移除数与缺失数的结果消息；移除失败保留选择并提示重试。
+     * 成功后清空选择，保存实体快照并发出带「撤销」可点击或普通的结果消息；移除失败保留选择并提示重试。
      */
     fun removeSelectedMedia() {
         val state = uiState.value
@@ -343,20 +383,38 @@ class FolderViewModel(
             try {
                 val result = repository.removeMediaByIds(mediaIds)
                 clearSelection()
-                _messages.tryEmit(removalMessage(result))
+                val text = removalMessage(result)
+                val undo = mediaUndoFor(result, text)
+                _pendingUndo.value = undo
+                _messages.tryEmit(
+                    if (undo == null) FolderMessage.Info(text) else FolderMessage.Undoable(text),
+                )
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                _messages.tryEmit("移除失败，请重试")
+                _messages.tryEmit(FolderMessage.Info(REMOVAL_FAILED_MESSAGE))
             }
         }
     }
 
-    private fun removalMessage(result: MediaRemovalResult): String = when {
-        result.removedCount == 0 -> "所选媒体已不在媒体库中"
-        result.missingCount > 0 ->
-            "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
-        else -> "已从媒体库移除 ${result.removedCount} 项"
+    /**
+     * 撤销最近一次成功的批量移除：恢复快照条目并清空快照。
+     * 无可撤销快照或批量操作进行中直接返回；恢复失败保留快照并提示重试。
+     */
+    fun undoLastRemoval() {
+        val undo = _pendingUndo.value ?: return
+        if (batchJob?.isActive == true) return
+        batchJob = viewModelScope.launch {
+            try {
+                repository.restoreMediaItems(undo.items)
+                _pendingUndo.value = null
+                _messages.tryEmit(FolderMessage.Info(restoredMessage(undo.items.size)))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit(FolderMessage.Info(RESTORE_FAILED_MESSAGE))
+            }
+        }
     }
 
     private fun MediaItemEntity.matchesBrowseOptions(options: BrowseOptions): Boolean =

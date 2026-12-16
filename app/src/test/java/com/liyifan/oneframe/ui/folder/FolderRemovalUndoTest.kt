@@ -1,0 +1,93 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 data（MediaRemovalResult、MediaItemEntity）、domain.MediaType 与 ui.folder（mediaUndoFor、removalMessage、restoredMessage、FolderMessage）
+[OUTPUT]: 导出 FolderRemovalUndoTest（批量移除撤销快照与提示文案纯逻辑测试）
+[POS]: ui/folder 的单元测试。锁定移除结果快照转换、可撤销判定、移除/缺失/恢复提示文案与消息文本。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRemovalResult
+import com.liyifan.oneframe.domain.MediaType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderRemovalUndoTest {
+    private fun item(id: Long) = MediaItemEntity(
+        id = id,
+        folderId = 7L,
+        uri = "content://media/$id",
+        title = "标题 $id",
+        fileName = "$id.mp4",
+        mediaType = MediaType.VIDEO,
+        durationMs = 1_000L,
+        sizeBytes = 2_000L,
+        relativePath = "$id.mp4",
+        parentPath = "",
+        addedAt = 100L,
+        positionMs = 500L,
+        lastPlayedAt = 900L,
+        isFavorite = true,
+    )
+
+    @Test
+    fun removal_message_reports_removed_and_missing_counts() {
+        assertEquals(
+            "所选媒体已不在媒体库中",
+            removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 0)),
+        )
+        assertEquals(
+            "已移除 1 项，另有 1 项未找到",
+            removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 1)),
+        )
+        assertEquals(
+            "已从媒体库移除 2 项",
+            removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 2)),
+        )
+    }
+
+    @Test
+    fun removal_result_defaults_to_empty_snapshot() {
+        val result = MediaRemovalResult(requestedCount = 1, removedCount = 1)
+        assertTrue(result.removedItems.isEmpty())
+    }
+
+    @Test
+    fun media_undo_keeps_snapshot_only_when_items_were_removed() {
+        val removed = listOf(item(1L), item(2L))
+        val undo = mediaUndoFor(
+            result = MediaRemovalResult(
+                requestedCount = 2,
+                removedCount = 2,
+                removedItems = removed,
+            ),
+            message = "已从媒体库移除 2 项",
+        )
+        assertEquals(removed, undo?.items)
+        assertEquals("已从媒体库移除 2 项", undo?.message)
+    }
+
+    @Test
+    fun media_undo_is_null_when_no_entity_snapshot_exists() {
+        assertNull(
+            mediaUndoFor(
+                result = MediaRemovalResult(requestedCount = 2, removedCount = 0),
+                message = "所选媒体已不在媒体库中",
+            ),
+        )
+    }
+
+    @Test
+    fun restored_message_reports_restored_count() {
+        assertEquals("已恢复 3 项", restoredMessage(3))
+    }
+
+    @Test
+    fun undoable_message_carries_text() {
+        val message: FolderMessage = FolderMessage.Undoable("已从媒体库移除 1 项")
+        assertEquals("已从媒体库移除 1 项", message.text)
+    }
+}

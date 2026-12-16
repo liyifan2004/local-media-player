@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、remember）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、Media3（Player、VideoSize、UnstableApi）与图标（Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、MediaType、PipAspectPolicy、PlaybackSpeedPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、MediaType、PipAspectPolicy、PlaybackSpeedPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器与动作集合，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）以及「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -18,7 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -27,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
@@ -104,6 +109,11 @@ internal fun PlayerScreen(
     }
 
     val ui = rememberPlayerScreenState(item, settings, engine)
+    val captureScope = rememberCoroutineScope()
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    DisposableEffect(Unit) {
+        onDispose { playerView = null }
+    }
     val itemUi = rememberPlayerItemState(
         itemId = item.id,
         initialSpeed = SpeedScopePolicy.speedForNewMedia(settings.speedScope, settings.rememberedSpeed),
@@ -145,6 +155,31 @@ internal fun PlayerScreen(
         onBack = onBack,
         onOpenDirectory = onOpenDirectory,
     )
+
+    val onCaptureFrame: () -> Unit = {
+        if (!ui.isCapturing) {
+            val targetView = playerView
+            if (targetView == null) {
+                showHud(PlayerHud(Icons.Rounded.PhotoCamera, PlayerCapture.UNAVAILABLE_MESSAGE))
+            } else {
+                ui.isCapturing = true
+                PlayerCapture.captureFrame(
+                    context = context,
+                    playerView = targetView,
+                    title = item.title,
+                    scope = captureScope,
+                    onResult = { result ->
+                        ui.isCapturing = false
+                        val message = when (result) {
+                            is CaptureResult.Success -> result.message
+                            is CaptureResult.Failure -> result.message
+                        }
+                        showHud(PlayerHud(Icons.Rounded.PhotoCamera, message))
+                    },
+                )
+            }
+        }
+    }
 
     DisposableEffect(context) {
         val accessibilityManager =
@@ -403,6 +438,7 @@ internal fun PlayerScreen(
         haptic = haptic,
         seekStepMs = seekStepMs,
         settingsRepository = settingsRepository,
+        onPlayerViewAvailable = { view -> playerView = view },
     )
 
     PlayerSheetsBinding(
@@ -416,5 +452,7 @@ internal fun PlayerScreen(
         subtitleState = subtitleState,
         settings = settings,
         actions = actions,
+        isCapturing = ui.isCapturing,
+        onCaptureFrame = if (isVideo) onCaptureFrame else null,
     )
 }

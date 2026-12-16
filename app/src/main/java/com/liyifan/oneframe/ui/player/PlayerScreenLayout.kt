@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime.Composable、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerStateViews、PlayerResizeModes
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerStateViews、PlayerResizeModes
 [OUTPUT]: 导出 PlayerScreenLayout 可组合函数
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态与动作；根 Box 在视频时挂载 PlayerView 并按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD、播完弹层与错误遮罩，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态与动作；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD、播完弹层与错误遮罩，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -64,7 +66,9 @@ internal fun PlayerScreenLayout(
     haptic: HapticFeedback,
     seekStepMs: Long,
     settingsRepository: AppSettingsRepository,
+    onPlayerViewAvailable: (PlayerView?) -> Unit = {},
 ) {
+    val currentOnPlayerViewAvailable by rememberUpdatedState(onPlayerViewAvailable)
     val configuration = LocalConfiguration.current
     val isLandscape = ScreenLayoutPolicy.isLandscape(
         configuration.screenWidthDp.toFloat(),
@@ -156,6 +160,8 @@ internal fun PlayerScreenLayout(
                         useController = false
                         this.keepScreenOn = shouldKeepScreenOn
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }.also { createdView ->
+                        currentOnPlayerViewAvailable(createdView)
                     }
                 },
                 update = { playerView ->
@@ -183,6 +189,9 @@ internal fun PlayerScreenLayout(
                             false,
                         )
                     }
+                },
+                onRelease = {
+                    currentOnPlayerViewAvailable(null)
                 },
                 modifier = Modifier.fillMaxSize(),
             )

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次，条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止以 rememberSaveable 持久化，六个弹层 SheetState 集中持有。
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止以 rememberSaveable 持久化，六个弹层 SheetState 集中持有。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,6 +75,7 @@ internal class PlayerScreenState(
     var verticalStartVolumeLevel by mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL)
     var pipWasActive by mutableStateOf(false)
     var touchExplorationEnabled by mutableStateOf(false)
+    var isCapturing by mutableStateOf(false)
 }
 
 @Stable

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、foundation FlowRow/LazyColumn/itemsIndexed/clickable、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、QueueItemRow
-[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
+[INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable、图标 PhotoCamera、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、QueueItemRow
+[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（标题行在视频时提供 48dp「保存当前画面」按钮，含保存中禁用态与 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,9 +20,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,8 +39,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -68,6 +74,8 @@ fun QueueSheetContent(
     onSetA: () -> Unit = {},
     onSetB: () -> Unit = {},
     onClearAb: () -> Unit = {},
+    isCapturing: Boolean = false,
+    onCaptureFrame: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -119,6 +127,8 @@ fun QueueSheetContent(
                 item = currentItem,
                 positionMs = currentPositionMs,
                 durationMs = durationMs,
+                isCapturing = isCapturing,
+                onCaptureFrame = onCaptureFrame,
             )
             Spacer(Modifier.height(AppSpacing.sectionGap))
         }
@@ -240,17 +250,31 @@ private fun MediaInfoSection(
     item: MediaItemEntity,
     positionMs: Long,
     durationMs: Long,
+    isCapturing: Boolean = false,
+    onCaptureFrame: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics { paneTitle = "当前媒体信息" },
     ) {
-        Text(
-            text = "媒体信息",
-            style = MaterialTheme.typography.titleMedium,
-            color = appColors.textPrimary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "媒体信息",
+                style = MaterialTheme.typography.titleMedium,
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.weight(1f))
+            if (item.mediaType == MediaType.VIDEO && onCaptureFrame != null) {
+                CaptureFrameAction(
+                    isCapturing = isCapturing,
+                    onClick = onCaptureFrame,
+                )
+            }
+        }
         Spacer(Modifier.height(AppSpacing.tightGap))
         MediaInfoRow(label = "文件名", value = item.fileName)
         MediaInfoRow(
@@ -274,6 +298,44 @@ private fun MediaInfoSection(
             } else {
                 "未开始"
             },
+        )
+    }
+}
+
+@Composable
+private fun CaptureFrameAction(
+    isCapturing: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = if (isCapturing) "保存中…" else "保存当前画面"
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .clickable(
+                enabled = !isCapturing,
+                role = Role.Button,
+                onClickLabel = "保存当前画面",
+                onClick = onClick,
+            )
+            .heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = if (isCapturing) "正在保存截图" else "可保存截图"
+            }
+            .padding(horizontal = Spacing.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PhotoCamera,
+            contentDescription = null,
+            tint = if (isCapturing) appColors.textTertiary else appColors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isCapturing) appColors.textTertiary else appColors.accent,
         )
     }
 }
