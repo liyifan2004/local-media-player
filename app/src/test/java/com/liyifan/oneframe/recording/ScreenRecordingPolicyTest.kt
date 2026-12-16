@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingDimensions、ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingPolicy、toOutcome）
-[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定与错误到结果映射的单元测试）
+[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定与错误到结果映射的单元测试）
 [POS]: recording 包纯规则的单元测试。锁定屏幕录制输出文件名、分辨率约束与结果映射契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -181,6 +181,87 @@ class ScreenRecordingPolicyTest {
         assertNull(ScreenRecordingPolicy.scaleEven(1920, 1080, maxEdge = -10))
         assertFalse(RecordingDimensions(0, 1080).isValid)
         assertTrue(RecordingDimensions(2, 2).isValid)
+    }
+
+    @Test
+    fun unique_segment_file_name_inserts_suffix_only_from_second_segment() {
+        val base = "OneFrame_20231114_221320.mp4"
+        assertEquals(base, ScreenRecordingPolicy.uniqueSegmentFileName(base, 1))
+        assertEquals(base, ScreenRecordingPolicy.uniqueSegmentFileName(base, 0))
+        assertEquals(base, ScreenRecordingPolicy.uniqueSegmentFileName(base, -3))
+        assertEquals(
+            "OneFrame_20231114_221320_2.mp4",
+            ScreenRecordingPolicy.uniqueSegmentFileName(base, 2),
+        )
+        assertEquals(
+            "OneFrame_20231114_221320_12.mp4",
+            ScreenRecordingPolicy.uniqueSegmentFileName(base, 12),
+        )
+    }
+
+    @Test
+    fun unique_segment_file_name_handles_missing_extension_blank_and_multiple_dots() {
+        assertEquals("clip_2", ScreenRecordingPolicy.uniqueSegmentFileName("clip", 2))
+        assertEquals("a.b_2.mp4", ScreenRecordingPolicy.uniqueSegmentFileName("a.b.mp4", 2))
+        assertEquals("   ", ScreenRecordingPolicy.uniqueSegmentFileName("   ", 2))
+        val first = ScreenRecordingPolicy.buildFileName(fixedTimestampMs, utc, Locale.US)
+        val second = ScreenRecordingPolicy.uniqueSegmentFileName(first, 2)
+        val third = ScreenRecordingPolicy.uniqueSegmentFileName(first, 3)
+        assertTrue(first != second && second != third)
+    }
+
+    @Test
+    fun oriented_size_swaps_axes_for_quarter_turns_and_preserves_half_turns() {
+        // Portrait-natural display 1080x2400, max edge 1920.
+        assertEquals(
+            RecordingDimensions(864, 1920),
+            ScreenRecordingPolicy.orientedSize(1080, 2400, 0),
+        )
+        assertEquals(
+            RecordingDimensions(1920, 864),
+            ScreenRecordingPolicy.orientedSize(1080, 2400, 1),
+        )
+        assertEquals(
+            RecordingDimensions(864, 1920),
+            ScreenRecordingPolicy.orientedSize(1080, 2400, 2),
+        )
+        assertEquals(
+            RecordingDimensions(1920, 864),
+            ScreenRecordingPolicy.orientedSize(1080, 2400, 3),
+        )
+    }
+
+    @Test
+    fun oriented_size_keeps_even_edges_and_respects_landscape_natural_displays() {
+        assertEquals(
+            RecordingDimensions(1920, 1080),
+            ScreenRecordingPolicy.orientedSize(1920, 1080, 0),
+        )
+        assertEquals(
+            RecordingDimensions(1080, 1920),
+            ScreenRecordingPolicy.orientedSize(1920, 1080, 1),
+        )
+        assertEquals(
+            RecordingDimensions(1920, 864),
+            ScreenRecordingPolicy.orientedSize(1081, 2401, 1),
+        )
+        assertEquals(
+            RecordingDimensions(1080, 1920),
+            ScreenRecordingPolicy.orientedSize(1921, 1081, 1),
+        )
+        assertEquals(
+            RecordingDimensions(1080, 1920),
+            ScreenRecordingPolicy.orientedSize(1920, 1080, 3),
+        )
+    }
+
+    @Test
+    fun oriented_size_rejects_invalid_rotation_or_dimensions() {
+        assertNull(ScreenRecordingPolicy.orientedSize(1080, 2400, -1))
+        assertNull(ScreenRecordingPolicy.orientedSize(1080, 2400, 4))
+        assertNull(ScreenRecordingPolicy.orientedSize(0, 2400, 1))
+        assertNull(ScreenRecordingPolicy.orientedSize(1080, -1, 2))
+        assertNull(ScreenRecordingPolicy.orientedSize(1080, 2400, 1, maxEdge = 1))
     }
 
     @Test

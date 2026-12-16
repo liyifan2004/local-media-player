@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
-[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与前缀净化、偶数尺寸缩放、MediaStore 判定、MIME/目录/编码/通知常量、错误到结果映射）
-[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名、计算安全偶数分辨率与映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、MIME/目录/编码/通知常量、错误到结果映射）
+[POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名、分段文件名、计算安全偶数分辨率与按旋转后方向尺寸与映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -89,6 +89,24 @@ object ScreenRecordingPolicy {
         }
         val timestamp = formatter.format(Date(timestampMs))
         return "${sanitizePrefix(prefix)}_$timestamp.$FILE_EXTENSION"
+    }
+
+    fun uniqueSegmentFileName(baseFileName: String, segmentIndex: Int): String {
+        if (segmentIndex <= 1 || baseFileName.isBlank()) return baseFileName
+        val dotIndex = baseFileName.lastIndexOf('.')
+        if (dotIndex <= 0) return "${baseFileName}_$segmentIndex"
+        return "${baseFileName.substring(0, dotIndex)}_$segmentIndex${baseFileName.substring(dotIndex)}"
+    }
+
+    fun orientedSize(
+        width: Int,
+        height: Int,
+        rotation: Int,
+        maxEdge: Int = MAX_EDGE_PX,
+    ): RecordingDimensions? {
+        if (rotation !in 0..3) return null
+        val swapsAxes = rotation == 1 || rotation == 3
+        return if (swapsAxes) scaleEven(height, width, maxEdge) else scaleEven(width, height, maxEdge)
     }
 
     fun scaleEven(

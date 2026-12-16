@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app（Service、Notification、NotificationChannel、NotificationManager、PendingIntent）、android.content（Context、Intent、ContentValues）、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.net.Uri、android.os（Build、Environment、Handler、Looper、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、android.view.WindowManager、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.annotation.RequiresApi；依赖 MainActivity、R.drawable.ic_notification_oneframe、R.string.player_recording_* 资源；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions
+[INPUT]: 依赖 android.app（Service、Notification、NotificationChannel、NotificationManager、PendingIntent）、android.content（Context、Intent）、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、android.view.Display、androidx.core.app（NotificationCompat、ServiceCompat）；依赖 MainActivity、R.drawable.ic_notification_oneframe、R.string.player_recording_* 资源；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget
 [OUTPUT]: 导出 ScreenRecordingService（ACTION_START 授权结果启动前台录屏、ACTION_STOP 停止并保存；companion startIntent/stopIntent）
-[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动；onStartCommand 先以 mediaProjection 前台服务类型 startForeground（通知低优先级、不可取消、含「停止录制」Action），再获取 MediaProjection、注册 Callback、配置 MediaRecorder H264 MP4 并绑定 VirtualDisplay；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；停止或系统结束投影时安全收尾、置录屏状态与结果，启动或配置失败一律清理资源不崩溃；不录制音频。
+[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动；onStartCommand 先以 mediaProjection 前台服务类型 startForeground（通知低优先级、不可取消、含「停止录制」Action），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 MediaRecorder H264 MP4 并绑定 VirtualDisplay；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号），停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数），失败一律清理资源不崩溃；不录制音频。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -22,35 +21,48 @@ import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
-import android.util.DisplayMetrics
-import android.view.WindowManager
-import androidx.annotation.RequiresApi
+import android.view.Display
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.R
-import java.io.File
 
 class ScreenRecordingService : Service() {
+    private val device: ScreenRecordingDevice by lazy { ScreenRecordingDevice(this) }
     private var mediaProjection: MediaProjection? = null
     private var projectionCallbackRegistered: Boolean = false
     private var virtualDisplay: VirtualDisplay? = null
     private var mediaRecorder: MediaRecorder? = null
     private var recorderStarted: Boolean = false
-    private var outputDescriptor: ParcelFileDescriptor? = null
-    private var outputUri: Uri? = null
-    private var outputFile: File? = null
-    private var outputUsesMediaStore: Boolean = false
+    private var outputTarget: ScreenRecordingOutputTarget? = null
     private var recordingActive: Boolean = false
+    private var activeDimensions: RecordingDimensions? = null
+    private var activeDensityDpi: Int = 0
+    private var activeRotation: Int = 0
+    private var pendingCapturedDimensions: RecordingDimensions? = null
+    private var segmentNumber: Int = 0
+    private var savedSegmentCount: Int = 0
+    private var lastSavedToMediaStore: Boolean = false
+    private var displayListenerRegistered: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val resizeCheckRunnable = Runnable { runResizeCheck() }
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+
+        override fun onDisplayRemoved(displayId: Int) = Unit
+
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId != Display.DEFAULT_DISPLAY || !recordingActive) return
+            val info = device.resolveDisplayInfo() ?: return
+            if (info.rotation != activeRotation) {
+                scheduleResizeCheck()
+            }
+        }
+    }
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
             mainHandler.post {
@@ -58,6 +70,16 @@ class ScreenRecordingService : Service() {
                     finishRecording(success = true)
                     stopSelfAndNotification()
                 }
+            }
+        }
+
+        override fun onCapturedContentResize(width: Int, height: Int) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+            mainHandler.post {
+                if (!recordingActive) return@post
+                val dimensions = ScreenRecordingPolicy.scaleEven(width, height) ?: return@post
+                pendingCapturedDimensions = dimensions
+                scheduleResizeCheck()
             }
         }
     }
@@ -83,6 +105,13 @@ class ScreenRecordingService : Service() {
     override fun onDestroy() {
         if (recordingActive) {
             finishRecording(success = true)
+        } else {
+            if (outputTarget != null || mediaRecorder != null) {
+                finalizeCurrentSegment(stopRecorder = false)
+            }
+            stopResizeObservation()
+            releaseVirtualDisplay()
+            releaseProjection()
         }
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
@@ -103,33 +132,34 @@ class ScreenRecordingService : Service() {
             failStart(ScreenRecordingError.PERMISSION_DENIED)
             return
         }
-        val displaySize = resolveDisplaySize()
-        val dimensions = displaySize?.let {
+        val displayInfo = device.resolveDisplayInfo()
+        val dimensions = displayInfo?.let {
             ScreenRecordingPolicy.scaleEven(it.widthPixels, it.heightPixels)
         }
-        if (displaySize == null || dimensions == null) {
+        if (displayInfo == null || dimensions == null) {
             failStart(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
             return
         }
+        savedSegmentCount = 0
+        lastSavedToMediaStore = false
+        segmentNumber = 1
+        pendingCapturedDimensions = null
         val fileName = ScreenRecordingPolicy.buildFileName(System.currentTimeMillis())
-        val target = prepareOutput(fileName)
+        val target = device.prepareOutput(fileName)
         if (target == null) {
             failStart(ScreenRecordingError.STORAGE_UNAVAILABLE)
             return
         }
-        outputDescriptor = target.descriptor
-        outputUri = target.mediaStoreUri
-        outputFile = target.file
-        outputUsesMediaStore = target.savedToMediaStore
+        outputTarget = target
 
-        val recorder = runCatching { createRecorder() }.getOrNull()
+        val recorder = runCatching { device.createRecorder() }.getOrNull()
         if (recorder == null) {
             failStart(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
             return
         }
         mediaRecorder = recorder
         val configured = runCatching {
-            configureRecorder(recorder, target.descriptor, dimensions)
+            device.configureRecorder(recorder, target.descriptor, dimensions)
         }.isSuccess
         if (!configured) {
             failStart(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
@@ -154,7 +184,7 @@ class ScreenRecordingService : Service() {
                 VIRTUAL_DISPLAY_NAME,
                 dimensions.width,
                 dimensions.height,
-                displaySize.densityDpi,
+                displayInfo.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 recorder.surface,
                 null,
@@ -174,42 +204,155 @@ class ScreenRecordingService : Service() {
         }
         recorderStarted = true
         recordingActive = true
+        activeDimensions = dimensions
+        activeDensityDpi = displayInfo.densityDpi
+        activeRotation = displayInfo.rotation
+        startResizeObservation()
         ScreenRecordingState.setRecording(true)
         ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.STARTED)
     }
 
-    private fun finishRecording(success: Boolean) {
+    private fun scheduleResizeCheck() {
+        if (!recordingActive) return
+        mainHandler.removeCallbacks(resizeCheckRunnable)
+        mainHandler.postDelayed(resizeCheckRunnable, RESIZE_SETTLE_DELAY_MS)
+    }
+
+    private fun runResizeCheck() {
+        if (!recordingActive) return
+        val info = device.resolveDisplayInfo() ?: return
+        val displayDimensions = ScreenRecordingPolicy.scaleEven(info.widthPixels, info.heightPixels)
+            ?: return
+        val rotationChanged = info.rotation != activeRotation
+        val captured = pendingCapturedDimensions
+        pendingCapturedDimensions = null
+        val targetDimensions = if (rotationChanged) displayDimensions else captured ?: displayDimensions
+        if (targetDimensions == activeDimensions) {
+            activeRotation = info.rotation
+            activeDensityDpi = info.densityDpi
+            return
+        }
+        restartSegment(targetDimensions, info.densityDpi, info.rotation)
+    }
+
+    private fun restartSegment(
+        targetDimensions: RecordingDimensions,
+        densityDpi: Int,
+        rotation: Int,
+    ) {
+        if (!recordingActive) return
+        finalizeCurrentSegment(stopRecorder = true)
+        segmentNumber += 1
+        val baseFileName = ScreenRecordingPolicy.buildFileName(System.currentTimeMillis())
+        val fileName = ScreenRecordingPolicy.uniqueSegmentFileName(baseFileName, segmentNumber)
+        val target = device.prepareOutput(fileName)
+        if (target == null) {
+            abortAfterSegmentFailure(ScreenRecordingError.STORAGE_UNAVAILABLE)
+            return
+        }
+        outputTarget = target
+        val recorder = runCatching { device.createRecorder() }.getOrNull()
+        if (recorder == null) {
+            abortAfterSegmentFailure(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
+            return
+        }
+        mediaRecorder = recorder
+        val configured = runCatching {
+            device.configureRecorder(recorder, target.descriptor, targetDimensions)
+        }.isSuccess
+        if (!configured) {
+            abortAfterSegmentFailure(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
+            return
+        }
+        val display = virtualDisplay
+        if (display == null) {
+            abortAfterSegmentFailure(ScreenRecordingError.PROJECTION_UNAVAILABLE)
+            return
+        }
+        val rebound = runCatching {
+            display.resize(targetDimensions.width, targetDimensions.height, densityDpi)
+            display.setSurface(recorder.surface)
+        }.isSuccess
+        if (!rebound) {
+            abortAfterSegmentFailure(ScreenRecordingError.PROJECTION_UNAVAILABLE)
+            return
+        }
+        val started = runCatching { recorder.start() }.isSuccess
+        if (!started) {
+            abortAfterSegmentFailure(ScreenRecordingError.RECORDING_FAILED)
+            return
+        }
+        recorderStarted = true
+        activeDimensions = targetDimensions
+        activeDensityDpi = densityDpi
+        activeRotation = rotation
+        pendingCapturedDimensions = null
+    }
+
+    private fun finishRecording(
+        success: Boolean,
+        fallbackOutcome: ScreenRecordingOutcome = ScreenRecordingOutcome.FAILED,
+    ) {
         if (!recordingActive) return
         recordingActive = false
-        val savedToMediaStore = outputUsesMediaStore
-        val recorderStopped = cleanupResources(stopRecorder = success)
-        val saved = success && recorderStopped && commitOutput(savedToMediaStore)
-        if (!saved) {
-            discardOutput(savedToMediaStore)
-        }
-        clearOutputState()
+        stopResizeObservation()
+        finalizeCurrentSegment(success)
+        releaseVirtualDisplay()
+        releaseProjection()
+        activeDimensions = null
+        pendingCapturedDimensions = null
         ScreenRecordingState.setRecording(false)
-        ScreenRecordingState.publishOutcome(
-            when {
-                !saved -> ScreenRecordingOutcome.FAILED
-                savedToMediaStore -> ScreenRecordingOutcome.SAVED
-                else -> ScreenRecordingOutcome.SAVED_APP_STORAGE
-            },
-        )
+        publishFinalOutcome(fallbackOutcome)
+    }
+
+    private fun abortAfterSegmentFailure(error: ScreenRecordingError) {
+        finishRecording(success = false, fallbackOutcome = error.toOutcome())
+        stopSelfAndNotification()
     }
 
     private fun failStart(error: ScreenRecordingError) {
-        val savedToMediaStore = outputUsesMediaStore
-        cleanupResources(stopRecorder = false)
-        discardOutput(savedToMediaStore)
-        clearOutputState()
         recordingActive = false
+        stopResizeObservation()
+        finalizeCurrentSegment(stopRecorder = false)
+        releaseVirtualDisplay()
+        releaseProjection()
+        activeDimensions = null
+        pendingCapturedDimensions = null
         ScreenRecordingState.setRecording(false)
         ScreenRecordingState.publishOutcome(error.toOutcome())
         stopSelfAndNotification()
     }
 
-    private fun cleanupResources(stopRecorder: Boolean): Boolean {
+    private fun finalizeCurrentSegment(stopRecorder: Boolean): Boolean {
+        val recorderStopped = stopAndReleaseRecorder(stopRecorder)
+        val target = outputTarget
+        outputTarget = null
+        runCatching { target?.descriptor?.close() }
+        if (target == null) return false
+        val saved = stopRecorder && recorderStopped && device.commitOutput(target)
+        if (saved) {
+            savedSegmentCount += 1
+            lastSavedToMediaStore = target.savedToMediaStore
+        } else {
+            device.discardOutput(target)
+        }
+        return saved
+    }
+
+    private fun publishFinalOutcome(fallbackOutcome: ScreenRecordingOutcome) {
+        val totalSaved = savedSegmentCount
+        val outcome = if (totalSaved > 0) {
+            if (lastSavedToMediaStore) ScreenRecordingOutcome.SAVED else ScreenRecordingOutcome.SAVED_APP_STORAGE
+        } else {
+            fallbackOutcome
+        }
+        ScreenRecordingState.publishOutcome(
+            outcome = outcome,
+            segmentCount = totalSaved.coerceAtLeast(1),
+        )
+    }
+
+    private fun stopAndReleaseRecorder(stopRecorder: Boolean): Boolean {
         var recorderStopped = false
         val recorder = mediaRecorder
         mediaRecorder = null
@@ -221,8 +364,15 @@ class ScreenRecordingService : Service() {
             runCatching { recorder.release() }
         }
         recorderStarted = false
+        return recorderStopped
+    }
+
+    private fun releaseVirtualDisplay() {
         runCatching { virtualDisplay?.release() }
         virtualDisplay = null
+    }
+
+    private fun releaseProjection() {
         val projection = mediaProjection
         mediaProjection = null
         if (projection != null) {
@@ -232,41 +382,24 @@ class ScreenRecordingService : Service() {
             }
             runCatching { projection.stop() }
         }
-        runCatching { outputDescriptor?.close() }
-        outputDescriptor = null
-        return recorderStopped
     }
 
-    private fun commitOutput(savedToMediaStore: Boolean): Boolean {
-        if (savedToMediaStore && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val uri = outputUri ?: return false
-            val completed = ContentValues().apply {
-                put(MediaStore.Video.Media.IS_PENDING, 0)
-            }
-            val updated = runCatching {
-                contentResolver.update(uri, completed, null, null)
-            }.getOrDefault(0)
-            return updated > 0
-        }
-        val file = outputFile ?: return false
-        return file.exists() && file.length() > 0L
+    private fun startResizeObservation() {
+        stopResizeObservation()
+        val displayManager = getSystemService(DisplayManager::class.java) ?: return
+        displayListenerRegistered = runCatching {
+            displayManager.registerDisplayListener(displayListener, mainHandler)
+        }.isSuccess
     }
 
-    private fun discardOutput(savedToMediaStore: Boolean) {
-        val uri = outputUri
-        if (savedToMediaStore && uri != null) {
-            runCatching { contentResolver.delete(uri, null, null) }
+    private fun stopResizeObservation() {
+        mainHandler.removeCallbacks(resizeCheckRunnable)
+        if (displayListenerRegistered) {
+            val displayManager = getSystemService(DisplayManager::class.java)
+            runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+            displayListenerRegistered = false
         }
-        val file = outputFile
-        if (!savedToMediaStore && file != null) {
-            runCatching { if (file.exists()) file.delete() }
-        }
-    }
-
-    private fun clearOutputState() {
-        outputUri = null
-        outputFile = null
-        outputUsesMediaStore = false
+        pendingCapturedDimensions = null
     }
 
     private fun stopSelfAndNotification() {
@@ -342,131 +475,6 @@ class ScreenRecordingService : Service() {
             intent.getParcelableExtra(EXTRA_RESULT_DATA)
         }
 
-    @Suppress("DEPRECATION")
-    private fun resolveDisplaySize(): DisplaySize? {
-        val resourceMetrics = resources.displayMetrics
-        val fallbackDensityDpi = resourceMetrics.densityDpi
-            .takeIf { it > 0 }
-            ?: DisplayMetrics.DENSITY_DEFAULT
-        val windowManager = getSystemService(WindowManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = runCatching { windowManager?.maximumWindowMetrics?.bounds }.getOrNull()
-            if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
-                return DisplaySize(bounds.width(), bounds.height(), fallbackDensityDpi)
-            }
-        }
-        val legacyMetrics = DisplayMetrics()
-        runCatching { windowManager?.defaultDisplay?.getRealMetrics(legacyMetrics) }
-        if (legacyMetrics.widthPixels > 0 && legacyMetrics.heightPixels > 0) {
-            return DisplaySize(
-                legacyMetrics.widthPixels,
-                legacyMetrics.heightPixels,
-                legacyMetrics.densityDpi.takeIf { it > 0 } ?: fallbackDensityDpi,
-            )
-        }
-        if (resourceMetrics.widthPixels > 0 && resourceMetrics.heightPixels > 0) {
-            return DisplaySize(
-                resourceMetrics.widthPixels,
-                resourceMetrics.heightPixels,
-                fallbackDensityDpi,
-            )
-        }
-        return null
-    }
-
-    private fun prepareOutput(fileName: String): OutputTarget? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            createMediaStoreOutput(fileName)
-        } else {
-            createAppStorageOutput(fileName)
-        }
-
-    @Suppress("DEPRECATION")
-    private fun createRecorder(): MediaRecorder =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(this)
-        } else {
-            MediaRecorder()
-        }
-
-    private fun configureRecorder(
-        recorder: MediaRecorder,
-        descriptor: ParcelFileDescriptor,
-        dimensions: RecordingDimensions,
-    ) {
-        recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
-        recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        recorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-        recorder.setVideoSize(dimensions.width, dimensions.height)
-        recorder.setVideoFrameRate(ScreenRecordingPolicy.VIDEO_FRAME_RATE)
-        recorder.setVideoEncodingBitRate(ScreenRecordingPolicy.VIDEO_BITRATE_BPS)
-        recorder.setOutputFile(descriptor.fileDescriptor)
-        recorder.prepare()
-    }
-
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun createMediaStoreOutput(fileName: String): OutputTarget? {
-        val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
-            put(MediaStore.Video.Media.MIME_TYPE, ScreenRecordingPolicy.MIME_TYPE)
-            put(MediaStore.Video.Media.RELATIVE_PATH, ScreenRecordingPolicy.RELATIVE_PATH)
-            put(MediaStore.Video.Media.IS_PENDING, 1)
-        }
-        val uri = runCatching {
-            contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-        }.getOrNull() ?: return null
-        val descriptor = runCatching { contentResolver.openFileDescriptor(uri, "w") }.getOrNull()
-        if (descriptor == null) {
-            runCatching { contentResolver.delete(uri, null, null) }
-            return null
-        }
-        return OutputTarget(
-            descriptor = descriptor,
-            mediaStoreUri = uri,
-            file = null,
-            savedToMediaStore = true,
-        )
-    }
-
-    private fun createAppStorageOutput(fileName: String): OutputTarget? {
-        val moviesDirectory = runCatching { getExternalFilesDir(Environment.DIRECTORY_MOVIES) }
-            .getOrNull() ?: return null
-        val targetDirectory = File(moviesDirectory, ScreenRecordingPolicy.DIRECTORY_NAME)
-        if (!targetDirectory.exists() && !targetDirectory.mkdirs()) return null
-        val targetFile = File(targetDirectory, fileName)
-        val descriptor = runCatching {
-            ParcelFileDescriptor.open(
-                targetFile,
-                ParcelFileDescriptor.MODE_WRITE_ONLY or
-                    ParcelFileDescriptor.MODE_CREATE or
-                    ParcelFileDescriptor.MODE_TRUNCATE,
-            )
-        }.getOrNull()
-        if (descriptor == null) {
-            runCatching { if (targetFile.exists()) targetFile.delete() }
-            return null
-        }
-        return OutputTarget(
-            descriptor = descriptor,
-            mediaStoreUri = null,
-            file = targetFile,
-            savedToMediaStore = false,
-        )
-    }
-
-    private data class DisplaySize(
-        val widthPixels: Int,
-        val heightPixels: Int,
-        val densityDpi: Int,
-    )
-
-    private data class OutputTarget(
-        val descriptor: ParcelFileDescriptor,
-        val mediaStoreUri: Uri?,
-        val file: File?,
-        val savedToMediaStore: Boolean,
-    )
-
     companion object {
         const val ACTION_START: String = "com.liyifan.oneframe.action.SCREEN_RECORDING_START"
         const val ACTION_STOP: String = "com.liyifan.oneframe.action.SCREEN_RECORDING_STOP"
@@ -475,6 +483,7 @@ class ScreenRecordingService : Service() {
         private const val REQUEST_OPEN: Int = 3
         private const val REQUEST_STOP: Int = 4
         private const val VIRTUAL_DISPLAY_NAME: String = "OneFrameScreenRecording"
+        private const val RESIZE_SETTLE_DELAY_MS: Long = 250L
 
         fun startIntent(context: Context, resultCode: Int, resultData: Intent): Intent =
             Intent(context, ScreenRecordingService::class.java)

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context/Intent、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、getValue、mutableStateOf、remember、LaunchedEffect、ui.res.stringResource）与图标（Icons.Rounded.Videocam/VideocamOff）；依赖 R.string.player_record_screen_* 资源；依赖 recording 包（ScreenRecordingOutcome、ScreenRecordingService、ScreenRecordingState）与同包 PlayerHud
 [OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
-[POS]: ui/player 的屏幕录制入口。调用系统 MediaProjection 授权（createScreenCaptureIntent），授权成功且回调时 Activity 可见，再经 ContextCompat.startForegroundService 启动 ScreenRecordingService；录制中点击则向服务发送 ACTION_STOP；暴露收集自 ScreenRecordingState 的 isRecording 与防重复的 onToggleRecording；结果副作用把服务发布的 STARTED/SAVED/SAVED_APP_STORAGE/FAILED/PERMISSION_DENIED 转为 HUD 文案且不重放进入页面前的历史结果。
+[POS]: ui/player 的屏幕录制入口。调用系统 MediaProjection 授权（createScreenCaptureIntent），授权成功且回调时 Activity 可见，再经 ContextCompat.startForegroundService 启动 ScreenRecordingService；录制中点击则向服务发送 ACTION_STOP；暴露收集自 ScreenRecordingState 的 isRecording 与防重复的 onToggleRecording；结果副作用把服务发布的 STARTED/SAVED/SAVED_APP_STORAGE/FAILED/PERMISSION_DENIED 转为 HUD 文案（多段分段保存按 segmentCount 提示段数）且不重放进入页面前的历史结果。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.recording.ScreenRecordingOutcome
 import com.liyifan.oneframe.recording.ScreenRecordingService
 import com.liyifan.oneframe.recording.ScreenRecordingState
+import java.util.Locale
 
 @Stable
 internal class ScreenRecordingController(
@@ -101,6 +102,10 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
     val startedText = stringResource(R.string.player_record_screen_started)
     val savedText = stringResource(R.string.player_record_screen_saved)
     val savedAppStorageText = stringResource(R.string.player_record_screen_saved_app_storage)
+    val savedSegmentsTemplate = stringResource(R.string.player_record_screen_saved_segments)
+    val savedSegmentsAppStorageTemplate = stringResource(
+        R.string.player_record_screen_saved_segments_app_storage,
+    )
     val failedText = stringResource(R.string.player_record_screen_failed)
     val permissionDeniedText = stringResource(R.string.player_record_screen_permission_denied)
     var lastShownResultId by remember {
@@ -110,10 +115,20 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
         val current = result ?: return@LaunchedEffect
         if (current.id == lastShownResultId) return@LaunchedEffect
         lastShownResultId = current.id
+        val segmented = current.isSegmented || current.segmentCount > 1
+        val segmentCount = current.segmentCount.coerceAtLeast(1)
         val (icon, text) = when (current.outcome) {
             ScreenRecordingOutcome.STARTED -> successIcon to startedText
-            ScreenRecordingOutcome.SAVED -> successIcon to savedText
-            ScreenRecordingOutcome.SAVED_APP_STORAGE -> successIcon to savedAppStorageText
+            ScreenRecordingOutcome.SAVED -> successIcon to if (segmented) {
+                String.format(Locale.getDefault(), savedSegmentsTemplate, segmentCount)
+            } else {
+                savedText
+            }
+            ScreenRecordingOutcome.SAVED_APP_STORAGE -> successIcon to if (segmented) {
+                String.format(Locale.getDefault(), savedSegmentsAppStorageTemplate, segmentCount)
+            } else {
+                savedAppStorageText
+            }
             ScreenRecordingOutcome.FAILED -> failureIcon to failedText
             ScreenRecordingOutcome.PERMISSION_DENIED -> failureIcon to permissionDeniedText
         }

@@ -228,6 +228,8 @@
     <string name="player_record_screen_started">已开始录制屏幕</string>
     <string name="player_record_screen_saved">录屏已保存</string>
     <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属目录</string>
+    <string name="player_record_screen_saved_segments">已保存 %1$d 段录屏</string>
+    <string name="player_record_screen_saved_segments_app_storage">已保存 %1$d 段录屏至应用专属目录</string>
     <string name="player_record_screen_failed">录屏失败</string>
     <string name="player_record_screen_permission_denied">需要屏幕录制权限</string>
     <string name="player_recording_channel_name">屏幕录制</string>

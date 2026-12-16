@@ -228,6 +228,8 @@
     <string name="player_record_screen_started">Screen recording started</string>
     <string name="player_record_screen_saved">Screen recording saved</string>
     <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage</string>
+    <string name="player_record_screen_saved_segments">Saved %1$d screen recording segments</string>
+    <string name="player_record_screen_saved_segments_app_storage">Saved %1$d screen recording segments to app storage</string>
     <string name="player_record_screen_failed">Screen recording failed</string>
     <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
     <string name="player_recording_channel_name">Screen Recording</string>
