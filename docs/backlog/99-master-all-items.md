@@ -678,15 +678,15 @@
 - **VIS-C7** 按语言区分字距：负字距仅用于拉丁/数字，中文标题字距归零（状态 ✅；v0.5.82；Type.kt 标题字距统一 0；优先级 P2；TYPE displaySmall -0.4sp 等）
 - **VIS-C8** 标题平衡换行策略：长标题/空态标题手动断行或 Compose 自适应，避免孤字（状态 ⬜；优先级 P2；ID §9 孤字抑制；IMP typeset line breaks）
 - **VIS-C9** 正文行高校准：15sp/22sp（1.47）接近下限，中文建议 ≥1.5 并实测长句（状态 🔧；优先级 P2；TYPE bodyLarge；IMP typeset）
-- **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ⬜；优先级 P3；ID §9 标点悬挂）
+- **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ✅；v0.5.96；copywriting-guide 行首禁则说明；优先级 P3；ID §9 标点悬挂）
 - **VIS-C11** 按钮/按钮内文字与关键标签强制单行省略的全量审计（状态 🔧；优先级 P1；DS §3；PRORULE 溢出）
 - **VIS-C12** 系统字体缩放 1.3× / 1.5× / 2.0× 全屏截图回归，修复固定高度卡片截断（状态 ✅；v0.5.72；设置页 1.3/1.5/2.0× 与目录/首页/播放器 2.0× 截图基线与 RMSE 对比；优先级 P0；ID §10 动态字号；IMP android.md）
 - **VIS-C13** 小屏 320dp + 最大字体 + 横屏组合的排版压力测试（状态 ✅；v0.5.65；SettingsScreenTest 320×320dp + 2.0×；优先级 P1；IMP typeset stress；PRORULE）
 - **VIS-C14** 三级文字对比度复验：textTertiary 在 surfaceElevated 上（8 主题已测，保留）（状态 ✅；优先级 —；PaletteContrastTest）
-- **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ⬜；优先级 P3；IMP colorize 对比表）
+- **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ✅；v0.5.96；copywriting-guide 对比度分级；优先级 P3；IMP colorize 对比表）
 - **VIS-C16** 长文件名/目录名省略策略：尾部省略 vs 中间省略，保留扩展名与集数（状态 ✅；v0.5.80；FileNameEllipsisPolicy + 媒体信息区；优先级 P2；QIAOMU 14 文本截断；NUDGE 16）
 - **VIS-C17** 等宽数字覆盖度测试：扫描所有含时间/数值的 Composable 是否调用 `.tabular()`（状态 ⬜；优先级 P2；DS §1.1 规则 5；ID §9）
-- **VIS-C18** 文案标点规范：中英文间空格、全角/半角冒号、括号、省略号统一（状态 ⬜；优先级 P2；NUDGE 4 沟通；ASD-STE100）
+- **VIS-C18** 文案标点规范：中英文间空格、全角/半角冒号、括号、省略号统一（状态 ✅；v0.5.96；docs/copywriting-guide.md；优先级 P2；NUDGE 4 沟通；ASD-STE100）
 - **VIS-C19** 播放器 HUD/时间气泡/长按倍速胶囊的字体缩放适配（状态 🔧；优先级 P2；PlayerControls.kt；PlayerSheets.kt）
 - **VIS-C20** 空态/错误态文案层级：标题 titleMedium + 说明 bodyMedium + 操作按钮，措辞不责备（状态 🔧；优先级 P2；NUDGE 4 沟通；QIAOMU 58 空状态）
 - **VIS-C21** 检查中文 SemiBold 在 14sp 以下笔画粘连，必要时改 Medium（状态 ✅；v0.5.94；≤12sp 使用 Medium，SemiBold 仅 ≥14sp；优先级 P3；TYPE titleSmall/labelLarge）
