@@ -7,6 +7,8 @@
 
 package com.liyifan.localmediaplayer.ui.importflow
 
+import com.liyifan.localmediaplayer.ui.theme.appColors
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -72,7 +74,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,18 +89,6 @@ import com.liyifan.localmediaplayer.domain.MediaFolderTree
 import com.liyifan.localmediaplayer.domain.MediaType
 import com.liyifan.localmediaplayer.ui.findActivity
 import com.liyifan.localmediaplayer.ui.formatDuration
-import com.liyifan.localmediaplayer.ui.theme.AppAccent
-import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
-import com.liyifan.localmediaplayer.ui.theme.AppAccentWarm
-import com.liyifan.localmediaplayer.ui.theme.AppBackground
-import com.liyifan.localmediaplayer.ui.theme.AppGlassBorder
-import com.liyifan.localmediaplayer.ui.theme.AppHeroGradient
-import com.liyifan.localmediaplayer.ui.theme.AppSurface
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceElevated
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
-import com.liyifan.localmediaplayer.ui.theme.AppTextPrimary
-import com.liyifan.localmediaplayer.ui.theme.AppTextSecondary
-import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 import kotlinx.coroutines.delay
 
 @Composable
@@ -180,18 +169,14 @@ private fun Context.openAppSettings() {
 }
 
 @Composable
-private fun GradientButton(
+private fun PrimaryActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
-    val background: Brush = if (enabled) {
-        Brush.horizontalGradient(AppAccentGradient)
-    } else {
-        SolidColor(AppSurfaceHigh)
-    }
+    val background: Color = if (enabled) appColors.accent else appColors.surfaceHigh
     Box(
         modifier = modifier
             .height(50.dp)
@@ -205,7 +190,7 @@ private fun GradientButton(
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(18.dp),
-                    color = AppBackground,
+                    color = appColors.onAccent,
                     strokeWidth = 2.dp,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -213,7 +198,7 @@ private fun GradientButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) AppBackground else AppTextTertiary,
+                color = if (enabled) appColors.onAccent else appColors.textTertiary,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -229,7 +214,7 @@ private fun PermissionContent(
     onOpenSettings: () -> Unit,
 ) {
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = appColors.background,
         topBar = {
             TopAppBar(
                 title = { Text("导入文件夹", fontWeight = FontWeight.Bold) },
@@ -242,8 +227,8 @@ private fun PermissionContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppBackground,
-                    titleContentColor = AppTextPrimary,
+                    containerColor = appColors.background,
+                    titleContentColor = appColors.textPrimary,
                 ),
             )
         },
@@ -260,13 +245,13 @@ private fun PermissionContent(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(RoundedCornerShape(30.dp))
-                        .background(Brush.linearGradient(AppHeroGradient)),
+                        .background(appColors.accentContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = appColors.accent,
                         modifier = Modifier.size(42.dp),
                     )
                 }
@@ -274,17 +259,17 @@ private fun PermissionContent(
                 Text(
                     text = "需要读取本机媒体",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = "用于列出本机的视频和音频文件夹，由你选择要导入的文件夹。应用不会上传任何文件。",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AppTextSecondary,
+                    color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(26.dp))
-                GradientButton(
+                PrimaryActionButton(
                     text = "允许访问媒体",
                     onClick = onRequestPermission,
                     modifier = Modifier.fillMaxWidth(),
@@ -301,9 +286,9 @@ private fun PermissionContent(
                     OutlinedButton(
                         onClick = onOpenSettings,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, AppGlassBorder),
+                        border = BorderStroke(1.dp, appColors.glassBorder),
                     ) {
-                        Text("打开系统设置", color = AppTextPrimary)
+                        Text("打开系统设置", color = appColors.textPrimary)
                     }
                 }
             }
@@ -331,7 +316,7 @@ private fun ImportContent(
     }
 
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = appColors.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -344,7 +329,7 @@ private fun ImportContent(
                         Text(
                             text = "选择要收进媒体库的文件夹，层级原样保留",
                             style = MaterialTheme.typography.bodySmall,
-                            color = AppTextTertiary,
+                            color = appColors.textTertiary,
                         )
                     }
                 },
@@ -360,28 +345,28 @@ private fun ImportContent(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, AppGlassBorder),
+                        border = BorderStroke(1.dp, appColors.glassBorder),
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
                         IconButton(onClick = onRefresh, enabled = !uiState.isImporting, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "重新扫描",
-                                tint = AppAccent,
+                                tint = appColors.accent,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppBackground,
-                    titleContentColor = AppTextPrimary,
+                    containerColor = appColors.background,
+                    titleContentColor = appColors.textPrimary,
                 ),
             )
         },
         bottomBar = {
             if (hasMedia) {
-                Surface(color = AppSurface) {
+                Surface(color = appColors.surface) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -406,7 +391,7 @@ private fun ImportContent(
                                         "请勾选要导入的文件夹"
                                     },
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = AppTextPrimary,
+                                    color = appColors.textPrimary,
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
@@ -416,18 +401,18 @@ private fun ImportContent(
                                         "可勾选子文件夹，也可勾选当前文件夹整夹导入"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = AppTextSecondary,
+                                    color = appColors.textSecondary,
                                 )
                             }
                             if (folderCount > 0) {
                                 Surface(
-                                    color = AppAccent.copy(alpha = 0.14f),
+                                    color = appColors.accent.copy(alpha = 0.14f),
                                     shape = CircleShape,
                                 ) {
                                     Text(
                                         text = "$folderCount",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = AppAccent,
+                                        color = appColors.accent,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     )
@@ -435,7 +420,7 @@ private fun ImportContent(
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
-                        GradientButton(
+                        PrimaryActionButton(
                             text = when {
                                 uiState.isImporting -> "正在导入…"
                                 folderCount > 0 -> "导入到媒体库"
@@ -460,12 +445,12 @@ private fun ImportContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = AppAccent)
+                        CircularProgressIndicator(color = appColors.accent)
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = "正在扫描本机媒体…",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = AppTextSecondary,
+                            color = appColors.textSecondary,
                         )
                     }
                 }
@@ -507,13 +492,13 @@ private fun ImportContent(
                             modifier = Modifier
                                 .size(96.dp)
                                 .clip(RoundedCornerShape(30.dp))
-                                .background(Brush.linearGradient(AppHeroGradient)),
+                                .background(appColors.accentContainer),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FolderOpen,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = appColors.accent,
                                 modifier = Modifier.size(44.dp),
                             )
                         }
@@ -521,23 +506,23 @@ private fun ImportContent(
                         Text(
                             text = "没有找到音视频文件",
                             style = MaterialTheme.typography.titleMedium,
-                            color = AppTextPrimary,
+                            color = appColors.textPrimary,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "把视频或音频放到手机的 Movies、Music、Download 等文件夹后，点右上角重新扫描。",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = AppTextSecondary,
+                            color = appColors.textSecondary,
                             textAlign = TextAlign.Center,
                         )
                         Spacer(modifier = Modifier.height(20.dp))
                         OutlinedButton(
                             onClick = onRefresh,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, AppGlassBorder),
+                            border = BorderStroke(1.dp, appColors.glassBorder),
                         ) {
-                            Text("重新扫描", color = AppTextPrimary)
+                            Text("重新扫描", color = appColors.textPrimary)
                         }
                     }
                 }
@@ -622,9 +607,9 @@ private fun ImportContent(
 @Composable
 private fun LimitedAccessBanner(onOpenSettings: () -> Unit) {
     Surface(
-        color = AppSurfaceElevated,
+        color = appColors.surfaceElevated,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, AppGlassBorder),
+        border = BorderStroke(1.dp, appColors.glassBorder),
     ) {
         Row(
             modifier = Modifier
@@ -635,18 +620,18 @@ private fun LimitedAccessBanner(onOpenSettings: () -> Unit) {
             Icon(
                 imageVector = Icons.Rounded.Info,
                 contentDescription = null,
-                tint = AppAccentWarm,
+                tint = appColors.accentWarm,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "当前仅能读取你允许的部分视频。如需导入更多视频，请开启全部访问权限。",
                 style = MaterialTheme.typography.bodySmall,
-                color = AppTextSecondary,
+                color = appColors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onOpenSettings) {
-                Text("去设置", color = AppAccent)
+                Text("去设置", color = appColors.accent)
             }
         }
     }
@@ -666,9 +651,9 @@ private fun ImportBreadcrumbBar(
         scrollState.animateScrollTo(scrollState.maxValue)
     }
     Surface(
-        color = AppSurface,
+        color = appColors.surface,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, AppGlassBorder),
+        border = BorderStroke(1.dp, appColors.glassBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -680,7 +665,7 @@ private fun ImportBreadcrumbBar(
             Icon(
                 imageVector = Icons.Rounded.FolderOpen,
                 contentDescription = null,
-                tint = AppAccent,
+                tint = appColors.accent,
                 modifier = Modifier
                     .padding(end = 6.dp)
                     .size(16.dp),
@@ -691,10 +676,10 @@ private fun ImportBreadcrumbBar(
                     text = crumb.label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isCurrent) AppAccent else AppTextSecondary,
+                    color = if (isCurrent) appColors.accent else appColors.textSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isCurrent) AppAccent.copy(alpha = 0.12f) else Color.Transparent)
+                        .background(if (isCurrent) appColors.accent.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(enabled = !isCurrent) { onOpenDirectory(crumb.path) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
@@ -702,7 +687,7 @@ private fun ImportBreadcrumbBar(
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = AppTextTertiary,
+                        tint = appColors.textTertiary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -724,11 +709,11 @@ private fun CurrentFolderCard(
     val checked = directlySelected || coveredByAncestor
     val enabled = !coveredByAncestor
     val backgroundColor by animateColorAsState(
-        targetValue = if (checked) AppAccent.copy(alpha = 0.12f) else AppSurface,
+        targetValue = if (checked) appColors.accent.copy(alpha = 0.12f) else appColors.surface,
         label = "current-folder-bg",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) AppAccent.copy(alpha = 0.55f) else AppGlassBorder,
+        targetValue = if (checked) appColors.accent.copy(alpha = 0.55f) else appColors.glassBorder,
         label = "current-folder-border",
     )
 
@@ -750,15 +735,15 @@ private fun CurrentFolderCard(
                 onCheckedChange = { if (enabled) onToggleSelection() },
                 enabled = enabled,
                 colors = CheckboxDefaults.colors(
-                    checkedColor = AppAccent,
-                    uncheckedColor = AppTextSecondary,
+                    checkedColor = appColors.accent,
+                    uncheckedColor = appColors.textSecondary,
                 ),
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "当前文件夹 · ${node.name}",
                     style = MaterialTheme.typography.titleSmall,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -771,7 +756,7 @@ private fun CurrentFolderCard(
                         else -> "勾选后导入此文件夹及全部子文件夹"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (directlySelected) AppAccent else AppTextSecondary,
+                    color = if (directlySelected) appColors.accent else appColors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -781,13 +766,13 @@ private fun CurrentFolderCard(
                 Text(
                     text = "${node.recursiveMediaCount}",
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (checked) AppAccent else AppTextPrimary,
+                    color = if (checked) appColors.accent else appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "个媒体",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppTextTertiary,
+                    color = appColors.textTertiary,
                 )
             }
         }
@@ -805,11 +790,11 @@ private fun FolderNodeRow(
     val checked = selected || coveredByAncestor
     val checkboxEnabled = !coveredByAncestor
     val backgroundColor by animateColorAsState(
-        targetValue = if (checked) AppAccent.copy(alpha = 0.10f) else AppSurface,
+        targetValue = if (checked) appColors.accent.copy(alpha = 0.10f) else appColors.surface,
         label = "folder-row-bg",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) AppAccent.copy(alpha = 0.45f) else AppGlassBorder,
+        targetValue = if (checked) appColors.accent.copy(alpha = 0.45f) else appColors.glassBorder,
         label = "folder-row-border",
     )
     Surface(
@@ -827,8 +812,8 @@ private fun FolderNodeRow(
                 onCheckedChange = { if (checkboxEnabled) onToggleSelection() },
                 enabled = checkboxEnabled,
                 colors = CheckboxDefaults.colors(
-                    checkedColor = AppAccent,
-                    uncheckedColor = AppTextSecondary,
+                    checkedColor = appColors.accent,
+                    uncheckedColor = appColors.textSecondary,
                 ),
             )
             Row(
@@ -848,7 +833,7 @@ private fun FolderNodeRow(
                     Icon(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = null,
-                        tint = AppAccentWarm,
+                        tint = appColors.accentWarm,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -857,7 +842,7 @@ private fun FolderNodeRow(
                     Text(
                         text = node.name,
                         style = MaterialTheme.typography.titleSmall,
-                        color = AppTextPrimary,
+                        color = appColors.textPrimary,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -872,7 +857,7 @@ private fun FolderNodeRow(
                             if (coveredByAncestor) append(" · 已包含在上级中")
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = AppTextSecondary,
+                        color = appColors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -880,7 +865,7 @@ private fun FolderNodeRow(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = "进入文件夹",
-                    tint = AppTextTertiary,
+                    tint = appColors.textTertiary,
                 )
             }
         }
@@ -899,7 +884,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
             modifier = Modifier
                 .size(32.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(AppSurfaceElevated),
+                .background(appColors.surfaceElevated),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -909,7 +894,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
                     Icons.Rounded.MusicNote
                 },
                 contentDescription = if (candidate.mediaType == MediaType.VIDEO) "视频" else "音频",
-                tint = AppTextSecondary,
+                tint = appColors.textSecondary,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -917,7 +902,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
         Text(
             text = candidate.title,
             style = MaterialTheme.typography.bodyMedium,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -926,7 +911,7 @@ private fun DirectMediaRow(candidate: MediaCandidate) {
         Text(
             text = formatDuration(candidate.durationMs),
             style = MaterialTheme.typography.labelSmall,
-            color = AppTextTertiary,
+            color = appColors.textTertiary,
         )
     }
 }
@@ -948,20 +933,20 @@ private fun ImportSectionHeader(
                 .width(4.dp)
                 .height(16.dp)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(AppAccentGradient)),
+                .background(appColors.accent),
         )
         Spacer(modifier = Modifier.width(9.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = AppTextTertiary,
+            color = appColors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

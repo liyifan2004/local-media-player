@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、同包的 AppContainer、ui.navigation.AppNavHost、ui.components.LocalThumbnailStore、ui.theme.LocalMediaPlayerTheme
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、lifecycle-runtime-compose、同包的 AppContainer、ui.navigation.AppNavHost、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings.LocalAppSettingsRepository、ui.theme.LocalMediaPlayerTheme
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、导入、目录浏览、播放器。不持有业务状态，只装配导航、缩略图仓库注入与主题。
+[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、设置、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库 CompositionLocal，按设置主题实时换肤。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.localmediaplayer.playback.LocalPlaybackEngine
+import com.liyifan.localmediaplayer.ui.settings.LocalAppSettingsRepository
 import com.liyifan.localmediaplayer.ui.components.LocalThumbnailStore
 import com.liyifan.localmediaplayer.ui.navigation.AppNavHost
 import com.liyifan.localmediaplayer.ui.theme.LocalMediaPlayerTheme
@@ -27,8 +31,13 @@ class MainActivity : ComponentActivity() {
         )
         val container = (application as LocalMediaPlayerApplication).container
         setContent {
-            CompositionLocalProvider(LocalThumbnailStore provides container.thumbnailStore) {
-                LocalMediaPlayerTheme {
+            val settings by container.settingsRepository.settings.collectAsStateWithLifecycle()
+            CompositionLocalProvider(
+                LocalThumbnailStore provides container.thumbnailStore,
+                LocalPlaybackEngine provides container.playbackEngine,
+                LocalAppSettingsRepository provides container.settingsRepository,
+            ) {
+                LocalMediaPlayerTheme(themeId = settings.themeId) {
                     AppNavHost(container = container)
                 }
             }

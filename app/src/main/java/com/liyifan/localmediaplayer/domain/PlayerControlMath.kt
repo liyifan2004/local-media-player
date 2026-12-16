@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.lang.Math
-[OUTPUT]: 导出 PlayerControlMath（手势进度拖动、亮度调节、音量调节的纯计算规则）
+[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、亮度与音量调节纯计算规则）
 [POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层把位移换算后调用它；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,23 @@ package com.liyifan.localmediaplayer.domain
 
 import kotlin.math.roundToInt
 
+enum class DoubleTapAction {
+    REWIND,
+    FORWARD,
+    TOGGLE_PLAY,
+}
+
 object PlayerControlMath {
+    /** 双击位置判定：左侧 38% 快退、右侧 38% 快进、中间切换播放暂停。 */
+    fun resolveDoubleTapAction(positionX: Float, width: Float): DoubleTapAction {
+        if (width <= 0f) return DoubleTapAction.TOGGLE_PLAY
+        return when {
+            positionX < width * 0.38f -> DoubleTapAction.REWIND
+            positionX > width * 0.62f -> DoubleTapAction.FORWARD
+            else -> DoubleTapAction.TOGGLE_PLAY
+        }
+    }
+
     /** 横向滑动手势：整屏宽度对应整个时长，从起始位置按比例偏移并夹在 [0, durationMs]。 */
     fun seekTargetMs(startPositionMs: Long, durationMs: Long, dxFraction: Float): Long {
         if (durationMs <= 0L) return 0L

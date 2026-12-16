@@ -7,6 +7,8 @@
 
 package com.liyifan.localmediaplayer.ui.components
 
+import com.liyifan.localmediaplayer.ui.theme.appColors
+
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -29,7 +31,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -37,9 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liyifan.localmediaplayer.data.ThumbnailStore
 import com.liyifan.localmediaplayer.domain.MediaType
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceElevated
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
-import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 
 val LocalThumbnailStore = staticCompositionLocalOf<ThumbnailStore> {
     error("LocalThumbnailStore 未提供：请在 MainActivity 注入 AppContainer.thumbnailStore")
@@ -67,9 +65,7 @@ fun MediaThumbnail(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(
-                Brush.linearGradient(listOf(AppSurfaceHigh, AppSurfaceElevated)),
-            ),
+            .background(appColors.surfaceElevated),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -79,7 +75,7 @@ fun MediaThumbnail(
                 Icons.Rounded.MusicNote
             },
             contentDescription = null,
-            tint = AppTextTertiary.copy(alpha = 0.55f),
+            tint = appColors.textTertiary.copy(alpha = 0.55f),
             modifier = Modifier.size(iconSize),
         )
         val imageBitmap = bitmap?.asImageBitmap()

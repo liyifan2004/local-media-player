@@ -1,11 +1,13 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 FolderViewModel、FolderUiState；依赖 ui.components.MediaThumbnail、ui.formatDuration、ui.theme 颜色、data.MediaItemEntity、domain.FolderDirectoryNode、MediaType
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen 可组合函数
-[POS]: ui/folder 的目录浏览页。面包屑显示相对导入文件夹的路径并可点击任意层级跳转；子文件夹卡片与带缩略图的媒体卡片支持网格/列表双视图切换，媒体卡片显示续播进度。
+[POS]: ui/folder 的目录浏览页。面包屑显示相对导入文件夹的路径并可点击任意层级跳转；子文件夹卡片与带缩略图的媒体卡片支持网格（列数按屏宽自适应）/列表双视图切换，媒体卡片显示续播进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.folder
+
+import com.liyifan.localmediaplayer.ui.theme.appColors
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -66,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,19 +77,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.localmediaplayer.data.MediaItemEntity
 import com.liyifan.localmediaplayer.domain.FolderDirectoryNode
 import com.liyifan.localmediaplayer.domain.MediaType
+import com.liyifan.localmediaplayer.domain.ScreenLayoutPolicy
 import com.liyifan.localmediaplayer.ui.components.MediaThumbnail
 import com.liyifan.localmediaplayer.ui.formatDuration
-import com.liyifan.localmediaplayer.ui.theme.AppAccent
-import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
-import com.liyifan.localmediaplayer.ui.theme.AppAccentWarm
-import com.liyifan.localmediaplayer.ui.theme.AppBackground
-import com.liyifan.localmediaplayer.ui.theme.AppGlassBorder
-import com.liyifan.localmediaplayer.ui.theme.AppHeroGradient
-import com.liyifan.localmediaplayer.ui.theme.AppSurface
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
-import com.liyifan.localmediaplayer.ui.theme.AppTextPrimary
-import com.liyifan.localmediaplayer.ui.theme.AppTextSecondary
-import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 import kotlinx.coroutines.delay
 
 @Composable
@@ -126,7 +119,7 @@ private fun FolderScreen(
 ) {
     val folder = uiState.folder
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = appColors.background,
         topBar = {
             Column {
                 TopAppBar(
@@ -143,7 +136,7 @@ private fun FolderScreen(
                                 Text(
                                     text = "共 ${uiState.totalMediaCount} 个媒体文件",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = AppTextTertiary,
+                                    color = appColors.textTertiary,
                                 )
                             }
                         }
@@ -160,22 +153,22 @@ private fun FolderScreen(
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, AppGlassBorder),
+                            border = BorderStroke(1.dp, appColors.glassBorder),
                             modifier = Modifier.padding(end = 8.dp),
                         ) {
                             IconButton(onClick = onToggleViewMode, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     imageVector = if (gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
                                     contentDescription = if (gridMode) "切换为列表视图" else "切换为网格视图",
-                                    tint = AppAccent,
+                                    tint = appColors.accent,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = AppBackground,
-                        titleContentColor = AppTextPrimary,
+                        containerColor = appColors.background,
+                        titleContentColor = appColors.textPrimary,
                     ),
                 )
                 if (folder != null) {
@@ -196,7 +189,7 @@ private fun FolderScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = AppAccent)
+                    CircularProgressIndicator(color = appColors.accent)
                 }
             }
 
@@ -212,7 +205,7 @@ private fun FolderScreen(
                         Text(
                             text = "这个文件夹已不在媒体库中",
                             style = MaterialTheme.typography.titleMedium,
-                            color = AppTextPrimary,
+                            color = appColors.textPrimary,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -273,13 +266,13 @@ private fun EmptyDirectory(
                 modifier = Modifier
                     .size(96.dp)
                     .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.linearGradient(AppHeroGradient)),
+                    .background(appColors.accentContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = appColors.accent,
                     modifier = Modifier.size(44.dp),
                 )
             }
@@ -287,14 +280,14 @@ private fun EmptyDirectory(
             Text(
                 text = "这个文件夹里没有媒体文件",
                 style = MaterialTheme.typography.titleMedium,
-                color = AppTextPrimary,
+                color = appColors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "点击上方路径可以回到父级或导入文件夹根目录。",
                 style = MaterialTheme.typography.bodyMedium,
-                color = AppTextSecondary,
+                color = appColors.textSecondary,
                 textAlign = TextAlign.Center,
             )
             if (currentPath.isNotEmpty()) {
@@ -330,9 +323,9 @@ private fun BreadcrumbBar(
     }
 
     Surface(
-        color = AppSurface,
+        color = appColors.surface,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, AppGlassBorder),
+        border = BorderStroke(1.dp, appColors.glassBorder),
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
@@ -346,7 +339,7 @@ private fun BreadcrumbBar(
             Icon(
                 imageVector = Icons.Rounded.FolderOpen,
                 contentDescription = null,
-                tint = AppAccent,
+                tint = appColors.accent,
                 modifier = Modifier
                     .padding(end = 6.dp)
                     .size(16.dp),
@@ -357,10 +350,10 @@ private fun BreadcrumbBar(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isCurrent) AppAccent else AppTextSecondary,
+                    color = if (isCurrent) appColors.accent else appColors.textSecondary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(if (isCurrent) AppAccent.copy(alpha = 0.12f) else Color.Transparent)
+                        .background(if (isCurrent) appColors.accent.copy(alpha = 0.12f) else Color.Transparent)
                         .clickable(enabled = !isCurrent) { onOpenDirectory(path) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
@@ -368,7 +361,7 @@ private fun BreadcrumbBar(
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = null,
-                        tint = AppTextTertiary,
+                        tint = appColors.textTertiary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -394,20 +387,20 @@ private fun GridSectionHeader(
                 .width(4.dp)
                 .height(16.dp)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(AppAccentGradient)),
+                .background(appColors.accent),
         )
         Spacer(modifier = Modifier.width(9.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = AppTextTertiary,
+            color = appColors.textTertiary,
         )
     }
 }
@@ -419,8 +412,13 @@ private fun FolderGridContent(
     onItemClick: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val configuration = LocalConfiguration.current
+    val folderColumns = ScreenLayoutPolicy.gridColumns(
+        configuration.screenWidthDp.toFloat(),
+        180f,
+    )
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(folderColumns),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -518,7 +516,7 @@ private fun SubfolderGridTile(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = appColors.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -532,7 +530,7 @@ private fun SubfolderGridTile(
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
-                    tint = AppAccentWarm,
+                    tint = appColors.accentWarm,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -540,7 +538,7 @@ private fun SubfolderGridTile(
             Text(
                 text = subfolder.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = AppTextPrimary,
+                color = appColors.textPrimary,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -549,14 +547,14 @@ private fun SubfolderGridTile(
             Text(
                 text = "${subfolder.mediaCount} 个媒体",
                 style = MaterialTheme.typography.bodySmall,
-                color = AppTextSecondary,
+                color = appColors.textSecondary,
                 maxLines = 1,
             )
             if (subfolder.subfolderCount > 0) {
                 Text(
                     text = "${subfolder.subfolderCount} 个子文件夹",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppTextTertiary,
+                    color = appColors.textTertiary,
                     maxLines = 1,
                 )
             }
@@ -625,7 +623,7 @@ private fun MediaGridTile(
                         modifier = Modifier
                             .fillMaxWidth(progress)
                             .height(3.dp)
-                            .background(AppAccent),
+                            .background(appColors.accent),
                     )
                 }
             }
@@ -634,7 +632,7 @@ private fun MediaGridTile(
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -647,7 +645,7 @@ private fun MediaGridTile(
                 "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (item.positionMs > 0L) AppAccent else AppTextTertiary,
+            color = if (item.positionMs > 0L) appColors.accent else appColors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -663,7 +661,7 @@ private fun SubfolderListRow(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = appColors.surface),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
@@ -679,7 +677,7 @@ private fun SubfolderListRow(
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
-                    tint = AppAccentWarm,
+                    tint = appColors.accentWarm,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -688,7 +686,7 @@ private fun SubfolderListRow(
                 Text(
                     text = subfolder.name,
                     style = MaterialTheme.typography.titleSmall,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -702,7 +700,7 @@ private fun SubfolderListRow(
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppTextSecondary,
+                    color = appColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -710,7 +708,7 @@ private fun SubfolderListRow(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "进入文件夹",
-                tint = AppTextTertiary,
+                tint = appColors.textTertiary,
             )
         }
     }
@@ -725,7 +723,7 @@ private fun MediaListRow(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = appColors.surface),
     ) {
         Row(
             modifier = Modifier.padding(10.dp),
@@ -773,7 +771,7 @@ private fun MediaListRow(
                             modifier = Modifier
                                 .fillMaxWidth(progress)
                                 .height(3.dp)
-                                .background(AppAccent),
+                                .background(appColors.accent),
                         )
                     }
                 }
@@ -783,7 +781,7 @@ private fun MediaListRow(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -796,7 +794,7 @@ private fun MediaListRow(
                         "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (item.positionMs > 0L) AppAccent else AppTextTertiary,
+                    color = if (item.positionMs > 0L) appColors.accent else appColors.textTertiary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -806,13 +804,13 @@ private fun MediaListRow(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(AppSurfaceHigh),
+                    .background(appColors.surfaceHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
                     contentDescription = "播放",
-                    tint = AppAccent,
+                    tint = appColors.accent,
                     modifier = Modifier.size(20.dp),
                 )
             }

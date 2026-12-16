@@ -1,11 +1,13 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势、Canvas 绘制、androidx.compose.ui.geometry 与 ui.theme 颜色
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（渐变进度条 + 缓冲轨道 + 发光滑块 + 拖动/点击定位）
-[POS]: ui/components 的播放器进度条组件。PlayerScreen 传入位置、缓冲、时长与拖动回调，触摸并左右拖动时实时回报比例。
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（实色强调色进度条 + 缓冲轨道 + 发光滑块 + 拖动/点击定位）
+[POS]: ui/components 的播放器进度条组件。PlayerScreen 传入位置、缓冲、时长与拖动回调；使用主题实色强调色，不用渐变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.components
+
+import com.liyifan.localmediaplayer.ui.theme.appColors
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -18,12 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import com.liyifan.localmediaplayer.ui.theme.AppAccent
-import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
 
 @Composable
 fun PlayerSeekBar(
@@ -36,6 +35,7 @@ fun PlayerSeekBar(
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val accent = appColors.accent
     val fraction = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -93,13 +93,8 @@ fun PlayerSeekBar(
             }
             val activeWidth = width * fraction
             if (activeWidth > 0f) {
-                val activeBrush = Brush.horizontalGradient(
-                    colors = AppAccentGradient,
-                    startX = 0f,
-                    endX = width,
-                )
                 drawRoundRect(
-                    brush = activeBrush,
+                    color = accent,
                     topLeft = Offset(0f, centerY - trackHeight / 2f),
                     size = Size(activeWidth, trackHeight),
                     cornerRadius = trackCorner,
@@ -107,7 +102,7 @@ fun PlayerSeekBar(
             }
             val thumbX = (width * fraction).coerceIn(thumbRadius, (width - thumbRadius).coerceAtLeast(thumbRadius))
             drawCircle(
-                color = AppAccent.copy(alpha = if (isScrubbing) 0.35f else 0.22f),
+                color = accent.copy(alpha = if (isScrubbing) 0.35f else 0.22f),
                 radius = thumbRadius * 2.4f,
                 center = Offset(thumbX, centerY),
             )
@@ -118,7 +113,7 @@ fun PlayerSeekBar(
             )
             if (isScrubbing) {
                 drawCircle(
-                    color = AppAccent,
+                    color = accent,
                     radius = thumbRadius * 0.42f,
                     center = Offset(thumbX, centerY),
                 )

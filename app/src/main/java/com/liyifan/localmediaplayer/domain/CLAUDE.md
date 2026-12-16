@@ -9,5 +9,11 @@ members:
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
   ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）
-  PlayerControlMath.kt: 播放器手势数学规则（横向滑动 seek 目标、纵向滑动亮度与音量档位换算与边界夹取）
+  PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、亮度与旧版音量档位换算与边界夹取
+  PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、长按 2x 临时倍速与格式化
+  VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、百分比与 PCM16 增益削波
+  SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化与播完当前停止
+  SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
+  ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
+  AppSettings.kt: AppThemeId 四套主题描述、AppSettings 默认模型与 SettingsCodec 存储解析回退
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

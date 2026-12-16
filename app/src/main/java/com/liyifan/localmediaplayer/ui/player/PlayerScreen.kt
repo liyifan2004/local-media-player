@@ -1,13 +1,40 @@
 /*
-[INPUT]: 依赖 Media3 ExoPlayer、PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat；依赖同包 PlayerViewModel、PlayerUiState；依赖 domain.MediaType、PlayerControlMath、ui.findActivity、ui.MediaFormat、ui.components（MediaThumbnail、PlayerSeekBar、PlayerGestureLayer）、ui.theme 颜色
+[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.findActivity、ui.MediaFormat、ui.components、ui.theme.appColors
 [OUTPUT]: 导出 PlayerRoute 与 PlayerScreen 可组合函数
-[POS]: ui/player 的播放页面。ExoPlayer 驱动视频/音频，沉浸式全屏 + 玻璃质感自绘控制层：播放暂停、快退/快进 10 秒、自定义渐变进度条、倍速底部弹层、上一个/下一个、重播、画面比例切换与进入所在目录；手势支持单击、双击快进快退、横向拖动预览进度、左右半屏纵向调节亮度/音量；音频显示封面与标题；每秒与离开页面时落盘进度。
+[POS]: ui/player 的播放页面。复用全局 PlaybackEngine 的 ExoPlayer 并同步前台播放服务；沉浸式系统栏与中性黑色遮罩控制层；自定义进度条、自由倍速底部弹层（预设/滑杆/±0.05x/恢复 1x/作用域标签）、长按 2x 倍速、双击快进快退（步长可配）、亮度/应用内音量 0–200%/横向进度手势与 HUD、音量弹层与软件增益提示、定时停止弹层与倒计时、画面比例切换、横竖屏自适应（横屏音频左侧封面）、音频封面页、播完与错误弹层；每秒/ON_STOP/切换/离开时落盘进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.player
 
-import android.media.AudioManager
+import com.liyifan.localmediaplayer.ui.settings.LocalAppSettingsRepository
+import com.liyifan.localmediaplayer.playback.PlaybackService
+import com.liyifan.localmediaplayer.playback.LocalPlaybackEngine
+import com.liyifan.localmediaplayer.domain.VolumeGainPolicy
+import com.liyifan.localmediaplayer.domain.SpeedScopePolicy
+import com.liyifan.localmediaplayer.domain.SleepTimerState
+import com.liyifan.localmediaplayer.domain.SleepTimerPolicy
+import com.liyifan.localmediaplayer.domain.SleepTimerOption
+import com.liyifan.localmediaplayer.domain.ScreenLayoutPolicy
+import com.liyifan.localmediaplayer.domain.PlaybackSpeedPolicy
+import com.liyifan.localmediaplayer.domain.DoubleTapAction
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Add
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
+import com.liyifan.localmediaplayer.ui.theme.appColors
+
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -37,6 +64,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,11 +73,9 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
@@ -95,11 +121,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.liyifan.localmediaplayer.data.MediaItemEntity
@@ -110,25 +134,11 @@ import com.liyifan.localmediaplayer.ui.components.PlayerGestureHandlers
 import com.liyifan.localmediaplayer.ui.components.PlayerGestureLayer
 import com.liyifan.localmediaplayer.ui.components.PlayerSeekBar
 import com.liyifan.localmediaplayer.ui.findActivity
-import com.liyifan.localmediaplayer.ui.formatPlaybackSpeed
 import com.liyifan.localmediaplayer.ui.formatPlaybackTime
-import com.liyifan.localmediaplayer.ui.theme.AppAccent
-import com.liyifan.localmediaplayer.ui.theme.AppAccentBlue
-import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
-import com.liyifan.localmediaplayer.ui.theme.AppBackground
-import com.liyifan.localmediaplayer.ui.theme.AppGlassBorder
-import com.liyifan.localmediaplayer.ui.theme.AppGlassStrong
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceElevated
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
-import com.liyifan.localmediaplayer.ui.theme.AppTextPrimary
-import com.liyifan.localmediaplayer.ui.theme.AppTextSecondary
-import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 
-private val SPEED_OPTIONS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f)
-private const val SEEK_STEP_MS = 10_000L
 
 private data class PlayerHud(
     val icon: ImageVector,
@@ -149,10 +159,10 @@ fun PlayerRoute(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(AppBackground),
+                    .background(appColors.background),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = AppAccent)
+                CircularProgressIndicator(color = appColors.accent)
             }
         }
 
@@ -187,10 +197,19 @@ private fun PlayerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val view = LocalView.current
     val activity = remember(context) { context.findActivity() }
-    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val settingsRepository = LocalAppSettingsRepository.current
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val currentSettings by rememberUpdatedState(settings)
+    val engine = LocalPlaybackEngine.current
+    val player = engine.player
     val item = state.item ?: return
-
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val configuration = LocalConfiguration.current
+    val isLandscape = ScreenLayoutPolicy.isLandscape(
+        configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(),
+    )
+    val seekStepMs = settings.doubleTapSeekStepMs
+    val seekStepSeconds = seekStepMs / 1000L
 
     var isPlaying by remember { mutableStateOf(false) }
     var playWhenReady by remember { mutableStateOf(false) }
@@ -199,11 +218,23 @@ private fun PlayerScreen(
     var bufferedPositionMs by remember { mutableStateOf(0L) }
     var durationMs by remember { mutableStateOf(item.durationMs) }
     var isEnded by remember { mutableStateOf(false) }
+    var endedBySleepTimer by remember { mutableStateOf(false) }
     var playbackErrorMessage by remember { mutableStateOf<String?>(null) }
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
-    var speed by remember { mutableFloatStateOf(1f) }
+    var speed by remember(item.id) {
+        mutableFloatStateOf(
+            SpeedScopePolicy.speedForNewMedia(
+                settings.speedScope,
+                settings.rememberedSpeed,
+            ),
+        )
+    }
+    var longPressHolding by remember { mutableStateOf(false) }
     var speedSheetVisible by remember { mutableStateOf(false) }
+    var volumeSheetVisible by remember { mutableStateOf(false) }
+    var timerSheetVisible by remember { mutableStateOf(false) }
+    var volumeLevel by remember { mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekPositionMs by remember { mutableStateOf(0L) }
     var resizeIndex by remember { mutableIntStateOf(0) }
@@ -213,9 +244,34 @@ private fun PlayerScreen(
     var horizontalDragStartPositionMs by remember { mutableStateOf(0L) }
     var verticalMode by remember { mutableStateOf(VerticalMode.NONE) }
     var verticalStartBrightness by remember { mutableFloatStateOf(0.5f) }
-    var verticalStartVolumeIndex by remember { mutableIntStateOf(0) }
-    var verticalMaxVolume by remember { mutableIntStateOf(0) }
+    var verticalStartVolumeLevel by remember { mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL) }
+    var sleepTimerOptionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var sleepDeadlineMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var sleepRemainingText by remember { mutableStateOf<String?>(null) }
+    val sleepTimerState = SleepTimerState(
+        option = sleepTimerOptionKey?.let { key ->
+            SleepTimerOption.entries.firstOrNull { it.name == key }
+        },
+        deadlineElapsedRealtimeMs = sleepDeadlineMs,
+    )
+    val currentSleepTimerState by rememberUpdatedState(sleepTimerState)
+
     val speedSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val volumeSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val timerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val resizeModes = remember {
         listOf(
@@ -239,8 +295,54 @@ private fun PlayerScreen(
         hudVisible = true
     }
 
-    DisposableEffect(view, activity) {
-        view.keepScreenOn = true
+    val applyVolumeLevel: (Float) -> Unit = { level ->
+        val clamped = VolumeGainPolicy.clampLevel(level)
+        volumeLevel = clamped
+        engine.applyVolumeLevel(clamped)
+    }
+
+    val applySpeed: (Float, Boolean) -> Unit = { newSpeed, persist ->
+        val clamped = PlaybackSpeedPolicy.clamp(newSpeed)
+        speed = clamped
+        if (!longPressHolding) {
+            player.setPlaybackSpeed(clamped)
+        }
+        if (persist && SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) {
+            settingsRepository.setRememberedSpeed(clamped)
+        }
+    }
+
+    val clearSleepTimer = {
+        sleepTimerOptionKey = null
+        sleepDeadlineMs = null
+        sleepRemainingText = null
+    }
+
+    val selectSleepTimer: (SleepTimerOption?) -> Unit = { option ->
+        if (option == null) {
+            clearSleepTimer()
+            showHud(PlayerHud(Icons.Rounded.Timer, "已关闭定时停止"))
+        } else {
+            val now = SystemClock.elapsedRealtime()
+            val newState = SleepTimerPolicy.start(option, now)
+            sleepTimerOptionKey = option.name
+            sleepDeadlineMs = newState.deadlineElapsedRealtimeMs
+            sleepRemainingText = newState.deadlineElapsedRealtimeMs?.let { deadline ->
+                SleepTimerPolicy.formatRemaining(deadline - now)
+            }
+            val label = when (option) {
+                SleepTimerOption.END_OF_CURRENT -> "播完当前媒体后停止"
+                else -> "定时停止 · ${option.durationMinutes} 分钟"
+            }
+            showHud(PlayerHud(Icons.Rounded.Timer, label))
+        }
+        timerSheetVisible = false
+        interactionTick++
+    }
+
+    val shouldKeepScreenOn = item.mediaType == MediaType.VIDEO && settings.keepScreenOnVideo
+    DisposableEffect(view, activity, shouldKeepScreenOn) {
+        view.keepScreenOn = shouldKeepScreenOn
         val window = activity?.window
         val originalBrightness = window?.attributes?.screenBrightness ?: -1f
         if (window != null) {
@@ -263,25 +365,61 @@ private fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(engine) {
+        engine.applyVolumeLevel(volumeLevel)
+    }
+
+    LaunchedEffect(item.id) {
+        PlaybackService.sync(context, item.title)
+    }
+
     LaunchedEffect(item.id, state.playRequestId) {
         isEnded = false
+        endedBySleepTimer = false
+        longPressHolding = false
         playbackErrorMessage = null
         isDraggingSeek = false
         currentPositionMs = state.startPositionMs
         bufferedPositionMs = state.startPositionMs
         durationMs = item.durationMs
-        player.setMediaItem(MediaItem.fromUri(item.uri), state.startPositionMs)
-        player.setPlaybackSpeed(speed)
-        player.prepare()
-        player.playWhenReady = true
+        engine.applyVolumeLevel(volumeLevel)
+        engine.prepareAndPlay(
+            uri = item.uri,
+            startPositionMs = state.startPositionMs,
+            speed = PlaybackSpeedPolicy.effectiveSpeed(speed, false),
+        )
         controlsVisible = true
         interactionTick++
+    }
+
+    LaunchedEffect(sleepDeadlineMs) {
+        val deadline = sleepDeadlineMs
+        if (deadline == null) {
+            sleepRemainingText = null
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            if (remaining <= 0L) {
+                player.pause()
+                clearSleepTimer()
+                showHud(PlayerHud(Icons.Rounded.Timer, "定时结束，已暂停播放"))
+                break
+            }
+            sleepRemainingText = SleepTimerPolicy.formatRemaining(remaining)
+            delay(500L)
+        }
     }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
+                    if (SleepTimerPolicy.isEndOfCurrent(currentSleepTimerState)) {
+                        clearSleepTimer()
+                        endedBySleepTimer = true
+                        showHud(PlayerHud(Icons.Rounded.Timer, "当前媒体已播完，定时停止"))
+                    }
                     isEnded = true
                     controlsVisible = true
                     hudVisible = false
@@ -299,7 +437,9 @@ private fun PlayerScreen(
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 viewModel.recordPosition(player.currentPosition, player.duration)
-                player.pause()
+                if (!currentSettings.backgroundPlayback) {
+                    player.pause()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
@@ -307,7 +447,8 @@ private fun PlayerScreen(
             viewModel.recordPosition(player.currentPosition, player.duration)
             lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             player.removeListener(listener)
-            player.release()
+            engine.stopAndClear()
+            PlaybackService.stop(context)
         }
     }
 
@@ -332,11 +473,24 @@ private fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(controlsVisible, isPlaying, interactionTick, speedSheetVisible, isEnded, playbackErrorMessage) {
+    LaunchedEffect(
+        controlsVisible,
+        isPlaying,
+        interactionTick,
+        speedSheetVisible,
+        volumeSheetVisible,
+        timerSheetVisible,
+        longPressHolding,
+        isEnded,
+        playbackErrorMessage,
+    ) {
         if (controlsVisible &&
             isPlaying &&
             !isEnded &&
             !speedSheetVisible &&
+            !volumeSheetVisible &&
+            !timerSheetVisible &&
+            !longPressHolding &&
             playbackErrorMessage == null &&
             item.mediaType == MediaType.VIDEO
         ) {
@@ -352,7 +506,18 @@ private fun PlayerScreen(
         }
     }
 
-    DisposableEffect(controlsVisible, isEnded, playbackErrorMessage, speedSheetVisible, item.mediaType, activity, view) {
+    DisposableEffect(
+        controlsVisible,
+        isEnded,
+        playbackErrorMessage,
+        speedSheetVisible,
+        volumeSheetVisible,
+        timerSheetVisible,
+        longPressHolding,
+        item.mediaType,
+        activity,
+        view,
+    ) {
         val window = activity?.window
         if (window != null) {
             val controller = WindowCompat.getInsetsController(window, view)
@@ -361,7 +526,10 @@ private fun PlayerScreen(
                 !controlsVisible &&
                 !isEnded &&
                 playbackErrorMessage == null &&
-                !speedSheetVisible
+                !speedSheetVisible &&
+                !volumeSheetVisible &&
+                !timerSheetVisible &&
+                !longPressHolding
             if (shouldHideSystemBars) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -397,11 +565,7 @@ private fun PlayerScreen(
             }
             showHud(
                 PlayerHud(
-                    icon = when {
-                        deltaForHud < 0L -> Icons.Rounded.Replay10
-                        deltaForHud > 0L -> Icons.Rounded.Forward10
-                        else -> Icons.Rounded.FastForward
-                    },
+                    icon = if (deltaForHud < 0L) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
                     text = label,
                 ),
             )
@@ -430,17 +594,15 @@ private fun PlayerScreen(
 
     val displayedPositionMs = if (isDraggingSeek) dragSeekPositionMs else currentPositionMs
     val controlsShown = controlsVisible && !isEnded && playbackErrorMessage == null
+    val artworkSizeDp = ScreenLayoutPolicy.audioArtworkSizeDp(
+        configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(),
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (item.mediaType == MediaType.AUDIO) {
-                    Brush.verticalGradient(listOf(Color(0xFF13233B), Color(0xFF0A101B), Color(0xFF05080D)))
-                } else {
-                    Brush.verticalGradient(listOf(Color.Black, Color.Black))
-                },
-            ),
+            .background(if (item.mediaType == MediaType.AUDIO) appColors.background else Color.Black),
     ) {
         if (item.mediaType == MediaType.VIDEO) {
             AndroidView(
@@ -448,12 +610,13 @@ private fun PlayerScreen(
                     PlayerView(viewContext).apply {
                         this.player = player
                         useController = false
-                        keepScreenOn = true
+                        this.keepScreenOn = shouldKeepScreenOn
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     }
                 },
                 update = { playerView ->
                     playerView.player = player
+                    playerView.keepScreenOn = shouldKeepScreenOn
                     playerView.resizeMode = resizeModes[resizeIndex].first
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -461,9 +624,17 @@ private fun PlayerScreen(
         } else {
             AudioArtwork(
                 item = item,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 104.dp),
+                artworkSizeDp = artworkSizeDp,
+                isLandscape = isLandscape,
+                modifier = if (isLandscape) {
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 36.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 104.dp)
+                },
             )
         }
 
@@ -474,11 +645,22 @@ private fun PlayerScreen(
                     interactionTick++
                 },
                 onDoubleTap = { position, width ->
-                    when {
-                        position.x < width * 0.38f -> seekTo(player.currentPosition - SEEK_STEP_MS, -SEEK_STEP_MS)
-                        position.x > width * 0.62f -> seekTo(player.currentPosition + SEEK_STEP_MS, SEEK_STEP_MS)
-                        else -> togglePlayPause()
+                    when (PlayerControlMath.resolveDoubleTapAction(position.x, width)) {
+                        DoubleTapAction.REWIND -> seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+                        DoubleTapAction.FORWARD -> seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                        DoubleTapAction.TOGGLE_PLAY -> togglePlayPause()
                     }
+                },
+                onLongPressStart = {
+                    longPressHolding = true
+                    player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(speed, true))
+                    interactionTick++
+                },
+                onLongPressEnd = {
+                    longPressHolding = false
+                    player.setPlaybackSpeed(speed)
+                    showHud(PlayerHud(Icons.Rounded.Speed, "恢复 ${PlaybackSpeedPolicy.format(speed)} 倍速"))
+                    interactionTick++
                 },
                 onHorizontalDragStart = {
                     horizontalDragStartPositionMs = player.currentPosition.coerceAtLeast(0L)
@@ -522,16 +704,12 @@ private fun PlayerScreen(
                         )
                     } else {
                         verticalMode = VerticalMode.VOLUME
-                        val maxVolume = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 0
-                        val currentVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
-                        verticalMaxVolume = maxVolume
-                        verticalStartVolumeIndex = currentVolume
-                        val fraction = if (maxVolume > 0) currentVolume.toFloat() / maxVolume.toFloat() else 0f
+                        verticalStartVolumeLevel = volumeLevel
                         showHud(
                             PlayerHud(
                                 icon = Icons.Rounded.VolumeUp,
-                                text = "${(fraction * 100f).roundToInt()}%",
-                                levelFraction = fraction,
+                                text = "音量 ${VolumeGainPolicy.percentLabel(volumeLevel)}",
+                                levelFraction = volumeLevel / VolumeGainPolicy.MAX_LEVEL,
                             ),
                         )
                     }
@@ -553,24 +731,13 @@ private fun PlayerScreen(
                         }
 
                         VerticalMode.VOLUME -> {
-                            val newIndex = PlayerControlMath.adjustVolumeIndex(
-                                startIndex = verticalStartVolumeIndex,
-                                dyFraction = dyFraction,
-                                maxIndex = verticalMaxVolume,
-                            )
-                            runCatching {
-                                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, newIndex, 0)
-                            }
-                            val fraction = if (verticalMaxVolume > 0) {
-                                newIndex.toFloat() / verticalMaxVolume.toFloat()
-                            } else {
-                                0f
-                            }
+                            val newLevel = VolumeGainPolicy.adjustByDrag(verticalStartVolumeLevel, dyFraction)
+                            applyVolumeLevel(newLevel)
                             showHud(
                                 PlayerHud(
                                     icon = Icons.Rounded.VolumeUp,
-                                    text = "${(fraction * 100f).roundToInt()}%",
-                                    levelFraction = fraction,
+                                    text = "音量 ${VolumeGainPolicy.percentLabel(newLevel)}",
+                                    levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
                                 ),
                             )
                         }
@@ -595,6 +762,41 @@ private fun PlayerScreen(
             )
         }
 
+        AnimatedVisibility(
+            visible = longPressHolding,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 62.dp),
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(160)),
+        ) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.68f),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, appColors.glassBorder),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FastForward,
+                        contentDescription = null,
+                        tint = appColors.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text(
+                        text = "${PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.LONG_PRESS_SPEED)} 倍速播放中 · 松手恢复",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
         val topBarVisible = (controlsVisible || item.mediaType == MediaType.AUDIO) && playbackErrorMessage == null
         AnimatedVisibility(
             visible = topBarVisible,
@@ -604,7 +806,13 @@ private fun PlayerScreen(
         ) {
             TopBarOverlay(
                 item = item,
+                isLandscape = isLandscape,
+                hasActiveTimer = sleepTimerState.isActive,
                 onBack = onBack,
+                onTimerClick = {
+                    timerSheetVisible = true
+                    touchControls()
+                },
                 onCycleResize = {
                     resizeIndex = (resizeIndex + 1) % resizeModes.size
                     showHud(PlayerHud(icon = Icons.Rounded.AspectRatio, text = "画面 · ${resizeModes[resizeIndex].second}"))
@@ -624,10 +832,11 @@ private fun PlayerScreen(
                 isPlaying = playWhenReady,
                 hasPrevious = state.hasPrevious,
                 hasNext = state.hasNext,
+                stepMs = seekStepMs,
                 onPrevious = goPrevious,
-                onRewind = { seekTo(player.currentPosition - SEEK_STEP_MS, -SEEK_STEP_MS) },
+                onRewind = { seekTo(player.currentPosition - seekStepMs, -seekStepMs) },
                 onTogglePlayPause = togglePlayPause,
-                onForward = { seekTo(player.currentPosition + SEEK_STEP_MS, SEEK_STEP_MS) },
+                onForward = { seekTo(player.currentPosition + seekStepMs, seekStepMs) },
                 onNext = goNext,
             )
         }
@@ -643,6 +852,8 @@ private fun PlayerScreen(
                 bufferedPositionMs = bufferedPositionMs,
                 durationMs = durationMs,
                 speed = speed,
+                volumeLevel = volumeLevel,
+                timerLabel = sleepRemainingText ?: if (sleepTimerState.isActive) "播完停止" else null,
                 isDraggingSeek = isDraggingSeek,
                 onScrubStart = { fraction ->
                     isDraggingSeek = true
@@ -663,6 +874,14 @@ private fun PlayerScreen(
                 },
                 onSpeedClick = {
                     speedSheetVisible = true
+                    touchControls()
+                },
+                onVolumeClick = {
+                    volumeSheetVisible = true
+                    touchControls()
+                },
+                onTimerClick = {
+                    timerSheetVisible = true
                     touchControls()
                 },
             )
@@ -688,7 +907,7 @@ private fun PlayerScreen(
         ) {
             EndedOverlay(
                 item = item,
-                hasNext = state.hasNext,
+                hasNext = state.hasNext && !endedBySleepTimer,
                 onReplay = { viewModel.replayCurrent() },
                 onNext = goNext,
                 onBack = onBack,
@@ -709,18 +928,73 @@ private fun PlayerScreen(
                     touchControls()
                 },
                 sheetState = speedSheetState,
-                containerColor = AppSurfaceElevated,
-                dragHandle = { BottomSheetDefaults.DragHandle(color = AppGlassStrong) },
+                containerColor = appColors.surfaceElevated,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.glassStrong) },
             ) {
                 SpeedSheetContent(
                     currentSpeed = speed,
-                    onSelect = { option ->
-                        speed = option
-                        player.setPlaybackSpeed(option)
-                        speedSheetVisible = false
-                        showHud(PlayerHud(icon = Icons.Rounded.Speed, text = "倍速 ${formatPlaybackSpeed(option)}"))
+                    speedScopeLabel = if (SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) {
+                        "全局记住倍速"
+                    } else {
+                        "仅当前音视频"
+                    },
+                    onPreview = { option -> applySpeed(option, false) },
+                    onCommit = { option ->
+                        applySpeed(option, true)
+                        showHud(PlayerHud(icon = Icons.Rounded.Speed, text = "倍速 ${PlaybackSpeedPolicy.format(option)}"))
                         touchControls()
                     },
+                    onClose = {
+                        speedSheetVisible = false
+                        touchControls()
+                    },
+                )
+            }
+        }
+
+        if (volumeSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    volumeSheetVisible = false
+                    touchControls()
+                },
+                sheetState = volumeSheetState,
+                containerColor = appColors.surfaceElevated,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.glassStrong) },
+            ) {
+                VolumeSheetContent(
+                    level = volumeLevel,
+                    onLevelChange = { level ->
+                        applyVolumeLevel(level)
+                        showHud(
+                            PlayerHud(
+                                icon = Icons.Rounded.VolumeUp,
+                                text = "音量 ${VolumeGainPolicy.percentLabel(level)}",
+                                levelFraction = level / VolumeGainPolicy.MAX_LEVEL,
+                            ),
+                        )
+                    },
+                    onDismiss = {
+                        volumeSheetVisible = false
+                        touchControls()
+                    },
+                )
+            }
+        }
+
+        if (timerSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    timerSheetVisible = false
+                    touchControls()
+                },
+                sheetState = timerSheetState,
+                containerColor = appColors.surfaceElevated,
+                dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.glassStrong) },
+            ) {
+                SleepTimerSheetContent(
+                    activeOption = sleepTimerState.option,
+                    onSelect = selectSleepTimer,
                 )
             }
         }
@@ -732,47 +1006,48 @@ private enum class VerticalMode { NONE, BRIGHTNESS, VOLUME }
 @Composable
 private fun AudioArtwork(
     item: MediaItemEntity,
+    artworkSizeDp: Int,
+    isLandscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
+    val columnModifier = if (isLandscape) {
+        modifier.width(240.dp)
+    } else {
+        modifier
             .fillMaxWidth()
-            .padding(horizontal = 40.dp),
+            .padding(horizontal = 40.dp)
+    }
+    Column(
+        modifier = columnModifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.size(256.dp),
+            modifier = Modifier.size((artworkSizeDp + 52).dp),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.radialGradient(
-                            listOf(AppAccentBlue.copy(alpha = 0.32f), Color.Transparent),
-                        ),
-                        CircleShape,
-                    ),
-            )
             MediaThumbnail(
                 uri = item.uri,
                 mediaType = item.mediaType,
-                modifier = Modifier.size(196.dp),
-                shape = RoundedCornerShape(36.dp),
-                iconSize = 70.dp,
+                modifier = Modifier.size(artworkSizeDp.dp),
+                shape = RoundedCornerShape(if (isLandscape) 28.dp else 36.dp),
+                iconSize = if (isLandscape) 52.dp else 70.dp,
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(if (isLandscape) 2.dp else 8.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.headlineSmall,
+            style = if (isLandscape) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.headlineSmall
+            },
             fontWeight = FontWeight.Bold,
             color = Color.White,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = item.relativePath,
             style = MaterialTheme.typography.bodySmall,
@@ -786,7 +1061,10 @@ private fun AudioArtwork(
 @Composable
 private fun TopBarOverlay(
     item: MediaItemEntity,
+    isLandscape: Boolean,
+    hasActiveTimer: Boolean,
     onBack: () -> Unit,
+    onTimerClick: () -> Unit,
     onCycleResize: () -> Unit,
     onOpenDirectory: () -> Unit,
 ) {
@@ -803,7 +1081,7 @@ private fun TopBarOverlay(
                 ),
             )
             .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = if (isLandscape) 16.dp else 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassCircleButton(
@@ -833,7 +1111,16 @@ private fun TopBarOverlay(
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
+        GlassCircleButton(
+            icon = Icons.Rounded.Timer,
+            contentDescription = if (hasActiveTimer) "定时停止（进行中）" else "定时停止",
+            onClick = onTimerClick,
+            size = 38.dp,
+            iconSize = 20.dp,
+            tint = if (hasActiveTimer) appColors.accent else Color.White,
+        )
         if (item.mediaType == MediaType.VIDEO) {
+            Spacer(modifier = Modifier.width(8.dp))
             GlassCircleButton(
                 icon = Icons.Rounded.AspectRatio,
                 contentDescription = "切换画面比例",
@@ -841,12 +1128,12 @@ private fun TopBarOverlay(
                 size = 38.dp,
                 iconSize = 20.dp,
             )
-            Spacer(modifier = Modifier.width(8.dp))
         }
+        Spacer(modifier = Modifier.width(8.dp))
         Surface(
             shape = CircleShape,
             color = Color(0xCC0B1118),
-            border = BorderStroke(1.dp, AppGlassBorder),
+            border = BorderStroke(1.dp, appColors.glassBorder),
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable(onClick = onOpenDirectory),
@@ -892,7 +1179,7 @@ private fun GlassCircleButton(
             .size(size)
             .clip(CircleShape)
             .background(if (enabled) background else background.copy(alpha = 0.16f))
-            .border(1.dp, if (enabled) AppGlassBorder else Color.Transparent, CircleShape)
+            .border(1.dp, if (enabled) appColors.glassBorder else Color.Transparent, CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -910,12 +1197,14 @@ private fun CenterControls(
     isPlaying: Boolean,
     hasPrevious: Boolean,
     hasNext: Boolean,
+    stepMs: Long,
     onPrevious: () -> Unit,
     onRewind: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onForward: () -> Unit,
     onNext: () -> Unit,
 ) {
+    val stepSeconds = stepMs / 1000L
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -929,11 +1218,11 @@ private fun CenterControls(
             iconSize = 24.dp,
         )
         GlassCircleButton(
-            icon = Icons.Rounded.Replay10,
-            contentDescription = "快退 10 秒",
+            icon = Icons.Rounded.FastRewind,
+            contentDescription = "快退 $stepSeconds 秒",
             onClick = onRewind,
             size = 52.dp,
-            iconSize = 28.dp,
+            iconSize = 26.dp,
         )
         Box(
             modifier = Modifier
@@ -952,11 +1241,11 @@ private fun CenterControls(
             )
         }
         GlassCircleButton(
-            icon = Icons.Rounded.Forward10,
-            contentDescription = "快进 10 秒",
+            icon = Icons.Rounded.FastForward,
+            contentDescription = "快进 $stepSeconds 秒",
             onClick = onForward,
             size = 52.dp,
-            iconSize = 28.dp,
+            iconSize = 26.dp,
         )
         GlassCircleButton(
             icon = Icons.Rounded.SkipNext,
@@ -975,11 +1264,15 @@ private fun BottomControls(
     bufferedPositionMs: Long,
     durationMs: Long,
     speed: Float,
+    volumeLevel: Float,
+    timerLabel: String?,
     isDraggingSeek: Boolean,
     onScrubStart: (Float) -> Unit,
     onScrub: (Float) -> Unit,
     onScrubEnd: () -> Unit,
     onSpeedClick: () -> Unit,
+    onVolumeClick: () -> Unit,
+    onTimerClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1020,28 +1313,86 @@ private fun BottomControls(
                 color = Color.White.copy(alpha = 0.55f),
             )
             Spacer(modifier = Modifier.weight(1f))
+            timerLabel?.let { label ->
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xCC0B1118),
+                    border = BorderStroke(1.dp, appColors.glassBorder),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onTimerClick),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = "定时停止",
+                            tint = appColors.accent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
             Surface(
                 shape = CircleShape,
                 color = Color(0xCC0B1118),
-                border = BorderStroke(1.dp, AppGlassBorder),
+                border = BorderStroke(1.dp, appColors.glassBorder),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onVolumeClick),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VolumeUp,
+                        contentDescription = "播放音量",
+                        tint = if (volumeLevel > 1f) appColors.accentWarm else appColors.accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = VolumeGainPolicy.percentLabel(volumeLevel),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Surface(
+                shape = CircleShape,
+                color = Color(0xCC0B1118),
+                border = BorderStroke(1.dp, appColors.glassBorder),
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(onClick = onSpeedClick),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Speed,
-                        contentDescription = null,
-                        tint = AppAccent,
+                        contentDescription = "播放速度",
+                        tint = appColors.accent,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = formatPlaybackSpeed(speed),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = PlaybackSpeedPolicy.format(speed),
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                     )
@@ -1056,7 +1407,7 @@ private fun HudPill(hud: PlayerHud) {
     Surface(
         color = Color.Black.copy(alpha = 0.7f),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, AppGlassBorder),
+        border = BorderStroke(1.dp, appColors.glassBorder),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
@@ -1065,7 +1416,7 @@ private fun HudPill(hud: PlayerHud) {
             Icon(
                 imageVector = hud.icon,
                 contentDescription = null,
-                tint = AppAccent,
+                tint = appColors.accent,
                 modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -1082,7 +1433,7 @@ private fun HudPill(hud: PlayerHud) {
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .height(6.dp)
                             .clip(CircleShape)
-                            .background(Brush.horizontalGradient(AppAccentGradient)),
+                            .background(appColors.accent),
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
@@ -1101,7 +1452,316 @@ private fun HudPill(hud: PlayerHud) {
 @Composable
 private fun SpeedSheetContent(
     currentSpeed: Float,
-    onSelect: (Float) -> Unit,
+    speedScopeLabel: String,
+    onPreview: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
+    onClose: () -> Unit,
+) {
+    var draftSpeed by remember(currentSpeed) { mutableFloatStateOf(currentSpeed) }
+    fun preview(value: Float) {
+        val clamped = PlaybackSpeedPolicy.clamp(value)
+        draftSpeed = clamped
+        onPreview(clamped)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "播放速度",
+                style = MaterialTheme.typography.titleLarge,
+                color = appColors.textPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Surface(
+                shape = CircleShape,
+                color = appColors.accentContainer,
+            ) {
+                Text(
+                    text = speedScopeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = appColors.onAccentContainer,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "0.25x – 4x 自由微调，步进 0.05x；长按画面临时 2x 倍速，松手恢复",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            RoundStepButton(
+                icon = Icons.Rounded.Remove,
+                contentDescription = "降低 0.05x 倍速",
+                onClick = {
+                    val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
+                    preview(next)
+                    onCommit(next)
+                },
+            )
+            Text(
+                text = PlaybackSpeedPolicy.format(draftSpeed),
+                style = MaterialTheme.typography.displaySmall,
+                color = appColors.textPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+            RoundStepButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = "提高 0.05x 倍速",
+                onClick = {
+                    val next = PlaybackSpeedPolicy.stepUp(draftSpeed)
+                    preview(next)
+                    onCommit(next)
+                },
+            )
+        }
+        Slider(
+            value = draftSpeed,
+            onValueChange = { preview(it) },
+            onValueChangeFinished = { onCommit(draftSpeed) },
+            valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = appColors.accent,
+                inactiveTrackColor = appColors.surfaceHigh,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PlaybackSpeedPolicy.PRESET_SPEEDS.forEach { option ->
+                val selected = kotlin.math.abs(option - draftSpeed) < 0.005f
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) appColors.accent else appColors.surfaceHigh,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) appColors.accent else appColors.glassBorder,
+                    ),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            preview(option)
+                            onCommit(option)
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = appColors.onAccent,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                        }
+                        Text(
+                            text = PlaybackSpeedPolicy.format(option),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) appColors.onAccent else appColors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = CircleShape,
+                color = appColors.surfaceHigh,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        preview(1f)
+                        onCommit(1f)
+                    },
+            ) {
+                Text(
+                    text = "恢复 1x",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = appColors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "完成",
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.accent,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onClose)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoundStepButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(appColors.surfaceHigh)
+            .border(1.dp, appColors.glassBorder, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = appColors.textPrimary,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VolumeSheetContent(
+    level: Float,
+    onLevelChange: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "播放音量",
+                style = MaterialTheme.typography.titleLarge,
+                color = appColors.textPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            if (level > 1f) {
+                Surface(shape = CircleShape, color = appColors.accentContainer) {
+                    Text(
+                        text = "软件增益生效中",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = appColors.onAccentContainer,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "应用内独立音量 0–200%：可低于系统最小音量，也可超过系统最大音量进行增益",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = VolumeGainPolicy.percentLabel(level),
+                style = MaterialTheme.typography.displaySmall,
+                color = if (level > 1f) appColors.accentWarm else appColors.textPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = if (level > 1f) {
+                    "增益 ×${String.format(java.util.Locale.US, "%.2f", level)}"
+                } else {
+                    "标准范围"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (level > 1f) appColors.accentWarm else appColors.textSecondary,
+            )
+        }
+        Slider(
+            value = level,
+            onValueChange = onLevelChange,
+            valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = if (level > 1f) appColors.accentWarm else appColors.accent,
+                inactiveTrackColor = appColors.surfaceHigh,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(0f, 0.5f, 1f, 1.5f, 2f).forEach { option ->
+                val selected = kotlin.math.abs(option - level) < 0.005f
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) appColors.accent else appColors.surfaceHigh,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selected) appColors.accent else appColors.glassBorder,
+                    ),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onLevelChange(option) },
+                ) {
+                    Text(
+                        text = VolumeGainPolicy.percentLabel(option),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (selected) appColors.onAccent else appColors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "系统音量仍由手机音量键控制，应用内音量在其基础上叠加",
+                style = MaterialTheme.typography.labelSmall,
+                color = appColors.textTertiary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "完成",
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.accent,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SleepTimerSheetContent(
+    activeOption: SleepTimerOption?,
+    onSelect: (SleepTimerOption?) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1110,56 +1770,93 @@ private fun SpeedSheetContent(
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
         Text(
-            text = "播放速度",
+            text = "定时停止播放",
             style = MaterialTheme.typography.titleLarge,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "选择后立即生效，当前倍速 ${formatPlaybackSpeed(currentSpeed)}",
+            text = "到点自动暂停，适合睡前或长时间收听；息屏后依然生效",
             style = MaterialTheme.typography.bodySmall,
-            color = AppTextTertiary,
+            color = appColors.textTertiary,
         )
-        Spacer(modifier = Modifier.height(18.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Spacer(modifier = Modifier.height(14.dp))
+        val choices = listOf(
+            Triple(SleepTimerOption.FIFTEEN, "15 分钟后停止", "短暂休息"),
+            Triple(SleepTimerOption.THIRTY, "30 分钟后停止", "小憩片刻"),
+            Triple(SleepTimerOption.FORTY_FIVE, "45 分钟后停止", "一集剧的长度"),
+            Triple(SleepTimerOption.SIXTY, "60 分钟后停止", "一小时安心听"),
+            Triple(SleepTimerOption.END_OF_CURRENT, "播完当前媒体后停止", "不打断正在观看的内容"),
+        )
+        choices.forEach { (option, title, subtitle) ->
+            TimerOptionRow(
+                title = title,
+                subtitle = subtitle,
+                selected = activeOption == option,
+                onClick = { onSelect(option) },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (activeOption != null) {
+            Spacer(modifier = Modifier.height(2.dp))
+            TimerOptionRow(
+                title = "关闭定时",
+                subtitle = "取消当前的定时停止设置",
+                selected = false,
+                isDismiss = true,
+                onClick = { onSelect(null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimerOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    isDismiss: Boolean = false,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        shape = shape,
+        color = if (selected) appColors.accentContainer else appColors.surfaceHigh,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) appColors.accent else appColors.glassBorder,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SPEED_OPTIONS.forEach { option ->
-                val selected = option == currentSpeed
-                Surface(
-                    shape = CircleShape,
-                    color = if (selected) AppAccent else AppSurfaceHigh,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (selected) AppAccent else AppGlassBorder,
-                    ),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onSelect(option) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = AppBackground,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                        }
-                        Text(
-                            text = formatPlaybackSpeed(option),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) AppBackground else AppTextPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isDismiss) appColors.error else appColors.textPrimary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "已选中",
+                    tint = appColors.accent,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -1187,8 +1884,9 @@ private fun EndedOverlay(
     ) {
         Surface(
             shape = RoundedCornerShape(26.dp),
-            color = AppSurfaceElevated,
-            border = BorderStroke(1.dp, AppGlassBorder),
+            color = appColors.surfaceElevated,
+            border = BorderStroke(1.dp, appColors.glassBorder),
+            modifier = Modifier.widthIn(max = 460.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -1199,14 +1897,14 @@ private fun EndedOverlay(
                 Text(
                     text = "播放完毕",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AppTextSecondary,
+                    color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1216,7 +1914,7 @@ private fun EndedOverlay(
                     OutlinedButton(
                         onClick = onReplay,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, AppGlassStrong),
+                        border = BorderStroke(1.dp, appColors.glassStrong),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
@@ -1224,7 +1922,7 @@ private fun EndedOverlay(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("重新播放", color = AppTextPrimary)
+                        Text("重新播放", color = appColors.textPrimary)
                     }
                     if (hasNext) {
                         Button(onClick = onNext, shape = RoundedCornerShape(14.dp)) {
@@ -1266,8 +1964,9 @@ private fun ErrorOverlay(
     ) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = AppSurfaceElevated,
-            border = BorderStroke(1.dp, AppGlassBorder),
+            color = appColors.surfaceElevated,
+            border = BorderStroke(1.dp, appColors.glassBorder),
+            modifier = Modifier.widthIn(max = 460.dp),
         ) {
             Column(
                 modifier = Modifier.padding(24.dp),
@@ -1276,14 +1975,14 @@ private fun ErrorOverlay(
                 Text(
                     text = "播放遇到问题",
                     style = MaterialTheme.typography.titleLarge,
-                    color = AppTextPrimary,
+                    color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AppTextSecondary,
+                    color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(22.dp))
@@ -1303,7 +2002,7 @@ private fun PlayerErrorContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppBackground)
+            .background(appColors.background)
             .padding(horizontal = 32.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1311,7 +2010,7 @@ private fun PlayerErrorContent(
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
-                color = AppTextPrimary,
+                color = appColors.textPrimary,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(24.dp))

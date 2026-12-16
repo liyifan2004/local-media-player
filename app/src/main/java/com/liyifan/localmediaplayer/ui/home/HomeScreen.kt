@@ -1,11 +1,14 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components.MediaThumbnail、ui.formatDuration、data.MediaItemEntity、domain.MediaType
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState；依赖 ui.components.MediaThumbnail、ui.formatDuration、data.MediaItemEntity、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HomeRoute 与 HomeScreen 可组合函数
-[POS]: ui/home 的首页。媒体库头部 + 主视觉继续观看卡片（缩略图背景、进度、继续/下一个）+ 最近播放横向轨道 + 双列文件夹封面拼图网格；空态引导导入，移除前确认。
+[POS]: ui/home 的首页。媒体库头部与设置/导入入口 + 主视觉继续观看卡片（横屏降低高度、缩略图背景 + 中性黑色遮罩、进度、继续/下一个）+ 最近播放横向轨道 + 按宽度自适应列数的文件夹封面拼图网格；空态引导导入，移除前确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.localmediaplayer.ui.home
+
+import com.liyifan.localmediaplayer.domain.ScreenLayoutPolicy
+import com.liyifan.localmediaplayer.ui.theme.appColors
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -38,6 +41,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -67,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,22 +81,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.localmediaplayer.data.MediaItemEntity
 import com.liyifan.localmediaplayer.ui.components.MediaThumbnail
 import com.liyifan.localmediaplayer.ui.formatDuration
-import com.liyifan.localmediaplayer.ui.theme.AppAccent
-import com.liyifan.localmediaplayer.ui.theme.AppAccentBlue
-import com.liyifan.localmediaplayer.ui.theme.AppAccentGradient
-import com.liyifan.localmediaplayer.ui.theme.AppAccentMint
-import com.liyifan.localmediaplayer.ui.theme.AppAccentViolet
-import com.liyifan.localmediaplayer.ui.theme.AppBackground
-import com.liyifan.localmediaplayer.ui.theme.AppError
-import com.liyifan.localmediaplayer.ui.theme.AppGlass
-import com.liyifan.localmediaplayer.ui.theme.AppGlassBorder
-import com.liyifan.localmediaplayer.ui.theme.AppGlassStrong
-import com.liyifan.localmediaplayer.ui.theme.AppHeroGradient
-import com.liyifan.localmediaplayer.ui.theme.AppSurface
-import com.liyifan.localmediaplayer.ui.theme.AppSurfaceHigh
-import com.liyifan.localmediaplayer.ui.theme.AppTextPrimary
-import com.liyifan.localmediaplayer.ui.theme.AppTextSecondary
-import com.liyifan.localmediaplayer.ui.theme.AppTextTertiary
 import kotlin.math.roundToInt
 
 @Composable
@@ -100,6 +89,7 @@ fun HomeRoute(
     importResultMessage: String?,
     onImportResultMessageShown: () -> Unit,
     onImportClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
 ) {
@@ -118,6 +108,7 @@ fun HomeRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onImportClick = onImportClick,
+        onSettingsClick = onSettingsClick,
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onDeleteFolderRequest = { pendingDelete = it },
@@ -129,8 +120,8 @@ fun HomeRoute(
             onDismissRequest = { pendingDelete = null },
             shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            titleContentColor = AppTextPrimary,
-            textContentColor = AppTextSecondary,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
             title = {
                 Text(
                     text = "移除导入的文件夹",
@@ -151,12 +142,12 @@ fun HomeRoute(
                         pendingDelete = null
                     },
                 ) {
-                    Text("移除", color = AppError, fontWeight = FontWeight.SemiBold)
+                    Text("移除", color = appColors.error, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
-                    Text("取消", color = AppTextSecondary)
+                    Text("取消", color = appColors.textSecondary)
                 }
             },
         )
@@ -169,12 +160,13 @@ private fun HomeScreen(
     uiState: HomeUiState,
     snackbarHostState: SnackbarHostState,
     onImportClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
 ) {
     Scaffold(
-        containerColor = AppBackground,
+        containerColor = appColors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -184,13 +176,13 @@ private fun HomeScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(13.dp))
-                                .background(Brush.linearGradient(AppHeroGradient)),
+                                .background(appColors.surfaceHigh),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = appColors.accent,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -199,14 +191,14 @@ private fun HomeScreen(
                             Text(
                                 text = "LOCAL LIBRARY",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AppAccent,
+                                color = appColors.accent,
                                 letterSpacing = 1.6.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
                                 text = "媒体库",
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = AppTextPrimary,
+                                color = appColors.textPrimary,
                             )
                         }
                     }
@@ -215,21 +207,35 @@ private fun HomeScreen(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, AppGlassBorder),
+                        border = BorderStroke(1.dp, appColors.glassBorder),
+                    ) {
+                        IconButton(onClick = onSettingsClick, modifier = Modifier.size(44.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "设置",
+                                tint = appColors.textSecondary,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, appColors.glassBorder),
                         modifier = Modifier.padding(end = 8.dp),
                     ) {
                         IconButton(onClick = onImportClick, modifier = Modifier.size(44.dp)) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = "导入文件夹",
-                                tint = AppAccent,
+                                tint = appColors.accent,
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AppBackground,
-                    titleContentColor = AppTextPrimary,
+                    containerColor = appColors.background,
+                    titleContentColor = appColors.textPrimary,
                 ),
             )
         },
@@ -242,13 +248,18 @@ private fun HomeScreen(
                         .padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = AppAccent)
+                    CircularProgressIndicator(color = appColors.accent)
                 }
             }
 
             is HomeUiState.Ready -> {
+                val configuration = LocalConfiguration.current
+                val homeColumns = ScreenLayoutPolicy.gridColumns(
+                    configuration.screenWidthDp.toFloat(),
+                    180f,
+                )
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(homeColumns),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
@@ -336,13 +347,13 @@ private fun SectionTitle(
                 .width(4.dp)
                 .height(18.dp)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(AppAccentGradient)),
+                .background(appColors.accent),
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             fontWeight = FontWeight.Bold,
         )
         if (subtitle != null) {
@@ -350,7 +361,7 @@ private fun SectionTitle(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = AppTextTertiary,
+                color = appColors.textTertiary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -373,11 +384,16 @@ private fun ContinueHeroCard(
     }
     val remainingMs = (lastPlayed.durationMs - lastPlayed.positionMs).coerceAtLeast(0L)
     val shape = RoundedCornerShape(26.dp)
+    val configuration = LocalConfiguration.current
+    val isLandscape = ScreenLayoutPolicy.isLandscape(
+        configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(),
+    )
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(224.dp)
+            .height(if (isLandscape) 184.dp else 224.dp)
             .clip(shape)
             .clickable { onPlayItem(primary.id) },
     ) {
@@ -401,20 +417,7 @@ private fun ContinueHeroCard(
                     ),
                 ),
         )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            AppAccentBlue.copy(alpha = 0.28f),
-                            Color.Transparent,
-                            AppAccentViolet.copy(alpha = 0.28f),
-                        ),
-                    ),
-                ),
-        )
-        Box(modifier = Modifier.matchParentSize().border(1.dp, AppGlassBorder, shape))
+        Box(modifier = Modifier.matchParentSize().border(1.dp, appColors.glassBorder, shape))
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -425,7 +428,7 @@ private fun ContinueHeroCard(
                 Surface(
                     color = Color.Black.copy(alpha = 0.38f),
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, AppGlassBorder),
+                    border = BorderStroke(1.dp, appColors.glassBorder),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
@@ -435,7 +438,7 @@ private fun ContinueHeroCard(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(if (card.isResume) AppAccent else AppAccentMint),
+                                .background(if (card.isResume) appColors.accent else appColors.accentMint),
                         )
                         Spacer(modifier = Modifier.width(7.dp))
                         Text(
@@ -497,9 +500,7 @@ private fun ContinueHeroCard(
                                 .fillMaxWidth(progress.coerceAtLeast(0.02f))
                                 .height(5.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(listOf(AppAccent, AppAccentViolet)),
-                                ),
+                                .background(appColors.accent),
                         )
                     }
                 } else {
@@ -529,14 +530,14 @@ private fun ContinueHeroCard(
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = null,
-                                tint = AppBackground,
+                                tint = appColors.background,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = if (card.isResume) "继续播放" else "播放下一个",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = AppBackground,
+                                color = appColors.background,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -544,8 +545,8 @@ private fun ContinueHeroCard(
                     card.nextItem?.let { next ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = AppGlass,
-                            border = BorderStroke(1.dp, AppGlassStrong),
+                            color = appColors.glass,
+                            border = BorderStroke(1.dp, appColors.glassStrong),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable { onPlayItem(next.id) },
@@ -658,7 +659,7 @@ private fun RecentCard(
                         modifier = Modifier
                             .fillMaxWidth(progress)
                             .height(3.dp)
-                            .background(AppAccent),
+                            .background(appColors.accent),
                     )
                 }
             }
@@ -667,7 +668,7 @@ private fun RecentCard(
         Text(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,
-            color = AppTextPrimary,
+            color = appColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -678,7 +679,7 @@ private fun RecentCard(
                 else -> "已看完 · ${item.fileName}"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = AppTextTertiary,
+            color = appColors.textTertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -702,7 +703,7 @@ private fun FolderTile(
     Card(
         onClick = onClick,
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = AppSurface),
+        colors = CardDefaults.cardColors(containerColor = appColors.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
@@ -715,13 +716,13 @@ private fun FolderTile(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(Brush.linearGradient(AppHeroGradient)),
+                            .background(appColors.surfaceHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FolderOpen,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.85f),
+                            tint = appColors.accent,
                             modifier = Modifier.size(40.dp),
                         )
                     }
@@ -745,7 +746,7 @@ private fun FolderTile(
                 Surface(
                     color = Color.Black.copy(alpha = 0.46f),
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, AppGlassBorder),
+                    border = BorderStroke(1.dp, appColors.glassBorder),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp),
@@ -810,7 +811,7 @@ private fun FolderTile(
                 Text(
                     text = footerText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppTextSecondary,
+                    color = appColors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -820,13 +821,13 @@ private fun FolderTile(
                     modifier = Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(AppSurfaceHigh),
+                        .background(appColors.surfaceHigh),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = "进入文件夹",
-                        tint = AppAccent,
+                        tint = appColors.accent,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -879,25 +880,15 @@ private fun EmptyHome(onImportClick: () -> Unit) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(128.dp)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(AppAccent.copy(alpha = 0.3f), Color.Transparent),
-                            ),
-                            CircleShape,
-                        ),
-                )
-                Box(
-                    modifier = Modifier
                         .size(88.dp)
                         .clip(RoundedCornerShape(28.dp))
-                        .background(Brush.linearGradient(AppHeroGradient)),
+                        .background(appColors.accentContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = appColors.accent,
                         modifier = Modifier.size(42.dp),
                     )
                 }
@@ -906,20 +897,20 @@ private fun EmptyHome(onImportClick: () -> Unit) {
             Text(
                 text = "从你的文件夹开始",
                 style = MaterialTheme.typography.headlineSmall,
-                color = AppTextPrimary,
+                color = appColors.textPrimary,
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "挑选本机的视频或音频文件夹，原样保留子文件夹层级，像专属流媒体库一样浏览和播放。",
                 style = MaterialTheme.typography.bodyMedium,
-                color = AppTextSecondary,
+                color = appColors.textSecondary,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(26.dp))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.horizontalGradient(AppAccentGradient))
+                    .background(appColors.accent)
                     .clickable(onClick = onImportClick)
                     .padding(horizontal = 24.dp, vertical = 13.dp),
             ) {
@@ -927,14 +918,14 @@ private fun EmptyHome(onImportClick: () -> Unit) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = null,
-                        tint = AppBackground,
+                        tint = appColors.onAccent,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "导入文件夹",
                         style = MaterialTheme.typography.labelLarge,
-                        color = AppBackground,
+                        color = appColors.onAccent,
                         fontWeight = FontWeight.Bold,
                     )
                 }

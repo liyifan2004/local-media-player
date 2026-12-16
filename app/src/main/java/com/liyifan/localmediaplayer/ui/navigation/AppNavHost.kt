@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 AppContainer；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、导入文件夹、目录浏览、播放器四屏，创建各自 ViewModel，并传递导入结果提示与播放器到所在目录的跳转。
+[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 路由）
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场，创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,10 +34,12 @@ import com.liyifan.localmediaplayer.ui.importflow.ImportRoute
 import com.liyifan.localmediaplayer.ui.importflow.ImportViewModel
 import com.liyifan.localmediaplayer.ui.player.PlayerRoute
 import com.liyifan.localmediaplayer.ui.player.PlayerViewModel
+import com.liyifan.localmediaplayer.ui.settings.SettingsRoute
 
 object Routes {
     const val HOME = "home"
     const val IMPORT = "import"
+    const val SETTINGS = "settings"
     const val FOLDER = "folder/{folderId}?path={path}"
     const val PLAYER = "player/{mediaId}"
     const val KEY_IMPORT_RESULT = "import_result"
@@ -77,6 +79,7 @@ fun AppNavHost(container: AppContainer) {
                     backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
                 },
                 onImportClick = { navController.navigate(Routes.IMPORT) },
+                onSettingsClick = { navController.navigate(Routes.SETTINGS) },
                 onFolderClick = { folderId ->
                     navController.navigate(Routes.folder(folderId, ""))
                 },
@@ -84,6 +87,10 @@ fun AppNavHost(container: AppContainer) {
                     navController.navigate(Routes.player(mediaId))
                 },
             )
+        }
+
+        composable(Routes.SETTINGS) {
+            SettingsRoute(onBack = { navController.popBackStack() })
         }
 
         composable(Routes.IMPORT) {

@@ -3,101 +3,98 @@
 ## 分层与依赖方向
 
 ```
-ui (home / importflow / folder / player / navigation / theme / components)
-        │  仅依赖 MediaRepository 公开方法 与 domain 纯规则/模型
+ui (home / settings / importflow / folder / player / navigation / theme / components)
+        │  依赖 MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine 与 domain 纯规则
         ▼
-data (MediaRepository ──► ImportedFolderDao / MediaItemDao ──► Room)
-     (MediaStoreScanner ──► ContentResolver)
-     (ThumbnailStore ──► MediaMetadataRetriever + LruCache + cacheDir)
+data (MediaRepository → ImportedFolderDao / MediaItemDao → Room)
+     (MediaStoreScanner → ContentResolver)
+     (ThumbnailStore → MediaMetadataRetriever + LruCache + cacheDir)
+     (AppSettingsRepository → SharedPreferences)
+        │
+playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
         │
         ▼
-domain (MediaType、MediaCandidate、NaturalOrder、PlaybackResumePolicy、
-        MediaFolderTree、RelativeFolderTree、ContinueWatchingPolicy、PlayerControlMath)
+domain（纯 Kotlin，无 Android 依赖）
+  MediaType、MediaCandidate、NaturalOrder、PlaybackResumePolicy、MediaFolderTree、RelativeFolderTree、
+  ContinueWatchingPolicy、PlayerControlMath（含 DoubleTapAction）、PlaybackSpeedPolicy、VolumeGainPolicy、
+  SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、AppSettings 与 SettingsCodec
 ```
 
-- **domain**：纯 Kotlin 模型与规则，不依赖 Android 与 data 层，全部可单元测试。
-- **data**：唯一接触数据库、系统 MediaStore 与缩略图提取的层；`MediaRepository` 与 `ThumbnailStore` 是 UI 看到的唯一数据入口。
-- **ui**：每个页面一个 ViewModel + 一个 Screen；页面共享 `ui/components` 下的缩略图、自制进度条与手势识别组件；状态用 `StateFlow` 暴露，界面用 `collectAsStateWithLifecycle()` 收集。
-- **依赖注入**：`AppContainer` 在 `LocalMediaPlayerApplication` 中创建一次，经 `MainActivity` 传入 `AppNavHost` 与 `CompositionLocalProvider(LocalThumbnailStore)`；ViewModel 通过 `viewModelFactory` 拿到依赖。
+- **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
+- **data**：数据库、MediaStore、缩略图与设置持久化。
+- **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
+- **ui**：ViewModel + Screen + 可复用组件；颜色全部通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色。
+- **依赖注入**：`AppContainer` 创建 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
 
-## 数据模型（Room version 1）
+## 数据与持久化
 
-- `imported_folders`（`ImportedFolderEntity`）：`id`、`name`、`sourcePath`（相对存储根的唯一目录路径，存储根为空字符串）、`importedAt`。
-- `media_items`（`MediaItemEntity`）：`folderId`（外键级联）、`uri`（唯一）、`title`、`fileName`、`mediaType`、`durationMs`、`sizeBytes`、`relativePath`（相对导入文件夹的完整路径）、`parentPath`（相对导入文件夹的父目录，根为 `""`）、`addedAt`、`positionMs`、`lastPlayedAt`。
-- 路径统一为 POSIX 相对路径：无首尾斜杠；导入文件夹内的层级由 `parentPath`/`relativePath` 表达，不单独建目录表。
+### Room（version 1）
+
+- `imported_folders`：`id`、`name`、`sourcePath`（相对存储根唯一）、`importedAt`。
+- `media_items`：`folderId`（外键级联）、`uri`（唯一）、`title`、`fileName`、`mediaType`、`durationMs`、`sizeBytes`、`relativePath`、`parentPath`、`addedAt`、`positionMs`、`lastPlayedAt`。
+
+### SharedPreferences（`app_settings`）
+
+`AppSettingsRepository` 读写并经 `SettingsCodec` 解析回退：
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| themeId | AURORA | 四套深色主题 |
+| speedScope | REMEMBER_GLOBALLY | 倍速仅当前媒体或全局记住 |
+| rememberedSpeed | 1.0x | 全局记忆的上次倍速 |
+| doubleTapSeekStepMs | 10000 | 5/10/15/30 秒 |
+| keepScreenOnVideo | true | 视频播放保持亮屏 |
+| backgroundPlayback | true | 息屏/切后台继续播放 |
+| longPressSpeed | 2.0x | 长按临时倍速 |
 
 ## 数据流
 
-### 导入文件夹
+### 导入、首页、目录（保持上一版设计）
 
-1. 进入导入页；未授权时先展示权限说明。Android 14+ 同时声明 `READ_MEDIA_VISUAL_USER_SELECTED`，允许部分视频授权并在页面顶部提示。
-2. `ImportViewModel.loadCandidates()` 调用 `MediaStoreScanner.scan()`：读取系统 `Video.Media` 与 `Audio.Media`，目录路径优先取 `RELATIVE_PATH`（API 29+），旧版本从 `DATA` 推导，产出 `MediaCandidate`。
-3. `MediaFolderTree.build()` 把所有目录及祖先节点构造成 `ImportFolderTreeNode` 树，计算每个节点的直属媒体、子节点与递归媒体数；列表按 `NaturalOrder` 排序。
-4. 用户在树中浏览与勾选：勾选父级会移除已选后代，子级在选择祖先时禁用；选中集合经 `MediaFolderTree.normalizeSelection()` 保持互不嵌套。
-5. 点击导入：`MediaFolderTree.planImport()` 把所选节点转为 `PlannedImportFolder`，每个文件计算相对导入根的 `relativePath` 与 `parentPath`，并按自然顺序排序。
-6. `MediaRepository.importFolders()` 逐个落库：按 `sourcePath` 复用或新建文件夹记录；条目使用 `uri` 唯一索引 + `OnConflictStrategy.IGNORE` 去重，返回 `ImportSummary(foldersImported, foldersReused, filesImported, filesSkipped)`。
-7. 返回首页时通过上一级 `savedStateHandle` 传递提示文案。
+- 导入：`MediaStoreScanner.scan` → `MediaFolderTree.build` 构树 → 用户勾选（互不嵌套）→ `MediaFolderTree.planImport` → `MediaRepository.importFolders` 事务落库与去重。
+- 首页：`HomeViewModel` 合并文件夹与全部条目，计算 `FolderSummary`（含封面条目）、最近播放与 `ContinueWatchingPolicy` 建议；卡片用 `MediaThumbnail` 展示真实缩略图。
+- 目录：`FolderViewModel` 合并文件夹/条目/当前路径；`RelativeFolderTree.childDirectories` 计算子文件夹；网格列数由 `ScreenLayoutPolicy.gridColumns(宽度, 180dp)` 决定。
 
-### 首页
+### 主题与设置
 
-- `HomeViewModel` 合并 `observeFolders()` 与 `observeAllItems()`，计算每个文件夹的汇总（视频数、音频数、子文件夹数、总大小、最多 4 个封面条目 `coverItems`）、最近播放列表（按 `lastPlayedAt` 倒序最多 10 条）与继续观看卡片。
-- 继续观看由 `ContinueWatchingPolicy.suggest()` 计算：
-  1. 取最近播放条目（`lastPlayedAt` 最大）。
-  2. 未看完（`positionMs > 0`）：主按钮继续它；同时给出同文件夹、同 `parentPath`、同类型按自然排序的下一个条目。
-  3. 已看完（`positionMs == 0`）：主按钮指向同目录下一个条目。
-  4. 已看完且没有下一个：回退到最近一个未看完条目；仍没有则隐藏卡片。
-- 移除文件夹走确认弹窗，`ImportedFolderDao.deleteFolderWithItems()` 在事务中删除条目与文件夹记录，不触碰原文件。
+1. `SettingsScreen` 读取 `LocalAppSettingsRepository.settings` 并调用 setter。
+2. `AppSettingsRepository` 写入 SharedPreferences 并更新 `StateFlow`。
+3. `MainActivity` 订阅设置流 → `LocalMediaPlayerTheme(themeId)` → 注入 `LocalAppColors` 与对应 Material3 ColorScheme；全部界面立即重组换肤，重启后由 SharedPreferences 恢复。
 
-### 缩略图
+### 播放内核、音量增益与后台播放
 
-- `MediaThumbnail` 通过 `LocalThumbnailStore` 取得全局 `ThumbnailStore`；先用 `peek` 同步显示内存缓存，再用 `LaunchedEffect` 异步 `load(uri, mediaType)`，完成时以 320ms 透明度动画淡入，未加载/失败时显示渐变底与类型图标。
-- `ThumbnailStore.load`：内存 `LruCache`（16MB）→ 磁盘 `cacheDir/thumbnails/<sha1>.jpg` → `MediaMetadataRetriever` 提取（视频取 1 秒处关键帧并缩放到 480 宽；音频取 `embeddedPicture`）。同一 URI 使用 `Mutex` 合并并发请求，提取并发上限 2，结果以 JPEG(82) 写入磁盘。
-- 该层职责单一，不改动原媒体文件；缓存可被系统随时清理。
+1. `PlaybackEngine` 在应用启动时创建唯一 `ExoPlayer`，通过自定义 `DefaultRenderersFactory.buildAudioSink` 注入 `GainAudioProcessor`（Media3 `BaseAudioProcessor`）。
+2. 应用内音量 0–200% 由 `VolumeGainPolicy` 拆分：`playerVolume = min(level,1)`；`softwareGain = max(level,1)`（最高 2）。`GainAudioProcessor` 只处理 PCM16，逐采样应用 `VolumeGainPolicy.applyGainPcm16` 削波保护，其他编码自动旁路。由此低于系统最小音量或高于系统最大音量都可在应用内解决，系统音量键仍独立控制总输出。
+3. `PlayerScreen` 通过 `LocalPlaybackEngine` 复用播放器实例；进入播放页 `PlaybackService.sync(title)` 启动前台服务（媒体样式通知：标题、播放/暂停、停止），仅在 `playWhenReady` 时持有 `PARTIAL_WAKE_LOCK`，暂停即释放；离开播放页停止服务并 `stopAndClear`。
+4. 生命周期 `ON_STOP` 始终保存进度；`settings.backgroundPlayback` 为真时不暂停（配合前台服务与唤醒锁实现息屏继续播放），为假时暂停。
 
-### 目录浏览与层级跳转
+### 播放器交互（TDD 规则 → UI）
 
-- 路由 `folder/{folderId}?path={encoded}` 传入文件夹 id 与初始相对路径；播放器「目录」按钮按条目的 `folderId` 与 `parentPath` 构造该路由。
-- `FolderViewModel` 合并 `observeFolderById()`、`observeItemsByFolder()` 与当前路径 `StateFlow`：
-  - 子文件夹：`RelativeFolderTree.childDirectories(parentPaths, currentPath)` 从所有 `parentPath` 推导全部祖先目录，列出当前目录的直接子目录及递归媒体数、子文件夹数（包含没有直属文件的中间目录）。
-  - 当前目录媒体：`parentPath == currentPath`，按 `fileName` 自然排序。
-- 界面顶部面包屑以导入文件夹名称为根，逐段显示当前相对路径，点击任意段跳转；顶部返回键与系统返回键逐级上移，到达根目录后再返回首页。
-- 目录页支持网格 / 列表双视图切换（`rememberSaveable` 保留当前页面状态）。
-
-### 播放、控制与续播
-
-1. `PlayerViewModel` 按 `mediaId` 读取条目，再取同 `folderId`、`parentPath`、`mediaType` 的兄弟条目，用 `NaturalOrder` 排序为播放队列（上一个/下一个）。
-2. `PlayerScreen` 持有单个 `ExoPlayer`；路由或 `playRequestId` 变化时设置 `MediaItem.fromUri(uri)` 与续播起点、恢复倍速、`prepare()` 并播放。`PlayerView` 仅作为画面渲染视图（`useController = false`，`resizeMode` 由画面比例按钮在 FIT / ZOOM / FILL 间切换）。
-3. 自绘 Compose 控制层位于 `ui/player/PlayerScreen.kt` 与 `ui/components`：
-   - `PlayerSeekBar`：Canvas 绘制背景轨道、缓冲轨道、渐变已播轨道、发光滑块；用 `awaitEachGesture` 支持点击定位与拖动，回调比例给播放器。
-   - `PlayerGestures`（`PlayerGestureLayer`）：统一识别单击（延迟 300ms 区分双击）、双击、横向拖动、纵向拖动（按左右半屏区分）；位移比例由 `PlayerControlMath` 换算为进度/亮度/音量。
-   - `PlayerScreen`：顶部玻璃栏（返回、标题/相对路径、画面比例、目录）、中心控制组（上一个、快退 10 秒、播放暂停、快进 10 秒、下一个）、底部进度条与倍速胶囊、倍速 `ModalBottomSheet`、HUD 提示、播完弹层、错误弹层。
-4. 手势：单击切换控制层；双击左右两侧快退/快进 10 秒，中间播放暂停；左侧上下滑动调亮度（写当前 Window 属性，离开页面恢复）、右侧上下滑动调音量（`AudioManager.STREAM_MUSIC`）；横向滑动预览目标时间，松手 `seekTo`。
-5. 沉浸式：视频且控制层隐藏（且无弹层、未播完、未出错）时用 `WindowInsetsControllerCompat` 隐藏系统栏，显示控制层或离开页面时恢复。
-6. 进度落盘：
-   - 轮询循环每 200ms 同步界面状态（播放状态、位置、缓冲、时长），播放中每 1 秒上报一次进度；
-   - 生命周期 `ON_STOP` 上报并暂停；
-   - 切换上一个/下一个前上报当前进度；
-   - 离开页面释放播放器前上报。
-   写入经 `MediaRepository.saveProgressInBackground()` 进入应用级协程作用域，界面销毁不会取消写入。
-7. `PlayerViewModel` 在会话内维护 `latestPositions`，切换剧集时优先用内存中的最新位置计算续播起点，避免读到尚未落库的旧值。
-8. `PlaybackResumePolicy`：进度 ≤ 0 或距片尾不足 3 秒视为已看完（保存 0，下次从头播）；其余情况精确续播。
+1. **队列与进度**：`PlayerViewModel` 加载同目录同类型兄弟队列（自然排序），切换前记录进度；`PlaybackResumePolicy` 负责续播起点与片尾 3 秒归零。
+2. **倍速**：`PlaybackSpeedPolicy` 提供 0.25x–4x 夹取、0.05x 步进、10 个预设、长按 2x 生效/恢复与格式化；`SpeedScopePolicy` 决定新媒体的初始倍速与是否持久化。`PlayerScreen` 以 `remember(item.id)` 初始化倍速；弹层内可滑杆预览（`onPreview`）并在松手/选档时提交（`onCommit`，按作用域写回 `rememberedSpeed`）。长按由 `PlayerGestureLayer` 计时触发 `onLongPressStart/End`，临时 `setPlaybackSpeed(2f)` 且不写入记忆。
+3. **双击与按钮**：`PlayerControlMath.resolveDoubleTapAction` 判定左/中/右区域；步长来自设置，中心快进/快退按钮共用该步长并显示通用快退/快进图标与动态描述。
+4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–200% 变化；HUD 进度条按 0–200% 归一；音量胶囊打开滑杆与 0/50/100/150/200% 预设。
+5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新倒计时，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
+6. **手势识别**：`PlayerGestureLayer` 使用 `awaitEachGesture` + `coroutineScope` 中的长按计时协程：按下启动计时，移动超过 `touchSlop` 取消长按并锁定横/纵方向；抬起时根据状态分派拖动结束、长按结束或单击/双击。
+7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；`MainActivity` 的 `configChanges` 保证旋转不重建 Activity，状态保留。
+8. **系统栏与亮度**：视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
 
 ## 关键决策
 
 | 决策 | 原因 | 代价 / 后续 |
 |---|---|---|
-| 用 MediaStore 构建系统文件夹树 | 直接获得 `RELATIVE_PATH`，天然保留层级与目录统计，无需 SAF 反复授权 | 未入系统媒体库的文件不可见；Android 14 部分授权已兼容并提示 |
-| 导入文件夹根记录 + 条目相对路径 | 还原原层级、支持面包屑与父子跳转；不存空目录 | 空文件夹不入库；后续可加「空目录占位」表 |
-| 引用 Content URI，不复制文件 | 导入即时完成，不占双倍存储，大视频友好 | 原文件被移动/删除后条目播放失败（已有错误提示）；后续可加修复路径或可选复制导入 |
-| 自建 ThumbnailStore 而非引入图片库 | 视频帧需要 `MediaMetadataRetriever`，自建可控缓存与并发，不增加包体 | 需自行处理缓存失效（当前按 URI 缓存）；后续可带文件时间戳校验 |
-| 发布前数据库 schema 直接迭代（version 1） | 尚未对外发布，避免无意义的迁移样板 | 首个正式版本后每次改表必须递增版本并提供 Migration；schema 导出到 `app/schemas/` |
-| 进度同时存于条目表 | 单文件续播读取零联表 | 后续有多播放列表时再拆 `playback_progress` 表 |
-| 自绘控制层与组件化 | 统一视觉、支持倍速弹层/上下集/手势/画面比例，并为字幕与更多手势预留叠加位置 | 需要自行维护状态同步（已用 200ms 轮询 + Listener） |
-| 单 Activity + Compose + Navigation 转场 | 减少 Fragment 样板；四屏导航与参数传递清晰；统一淡入上滑转场 | 无 |
+| 应用级共享 `PlaybackEngine` + 自建前台服务 | 无需引入 MediaSession 依赖即可实现息屏继续播放与通知控制 | 通知栏无进度拖拽/系统媒体中心；后续升级 MediaSession |
+| 0–200% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
+| SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
+| 四套深色主题 + CompositionLocal Token | 满足长时使用（OLED/低蓝/低饱和）且不改动组件 API；全部界面统一换肤 | 未提供浅色主题；后续可加跟随系统 |
+| 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
+| 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
+| 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 
 ## 后续演进方向
 
-- **字幕**：读取同目录 `relativePath` 同名 `.srt/.ass/.vtt`，Media3 `SubtitleConfiguration` 注入并解析轨道选择；内嵌字幕轨道切换。
-- **播放列表与连播**：新增 `playlists` 与 `playlist_items` 表；顺序/循环/随机策略做在 domain 层；自动连播开关与倒计时。
-- **媒体体验**：首页排序、搜索与筛选；最近播放持久化上限与「清除历史」；缩略图失效校验。
-- **导入增强**：SAF 补充导入系统媒体库之外的文件；导入进度弹层；可选「复制到应用目录」。
+- **字幕**：读取同目录同名 `.srt/.ass/.vtt`，Media3 `SubtitleConfiguration` 注入并解析轨道选择；内嵌字幕轨道切换。
+- **播放列表与自动连播**：`playlists` / `playlist_items` 表；顺序/循环/随机策略在 domain 层；播完倒计时下一集。
+- **MediaSession 升级**：用 `MediaSessionService` 替换自定义前台服务，获得通知栏进度条、锁屏与系统媒体中心控制。
+- **自动化测试**：为手势层、底部弹层、主题切换、横竖屏补充 Compose UI / 仪器化测试。
+- **媒体库**：搜索、排序、筛选、缩略图时间戳失效校验、SAF 导入。

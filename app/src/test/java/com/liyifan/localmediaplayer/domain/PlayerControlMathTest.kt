@@ -28,6 +28,13 @@ class PlayerControlMathTest {
     }
 
     @Test
+    fun resolveDoubleTapAction_splits_screen_into_rewind_center_forward_zones() {
+        assertEquals(DoubleTapAction.REWIND, PlayerControlMath.resolveDoubleTapAction(100f, 1000f))
+        assertEquals(DoubleTapAction.TOGGLE_PLAY, PlayerControlMath.resolveDoubleTapAction(500f, 1000f))
+        assertEquals(DoubleTapAction.FORWARD, PlayerControlMath.resolveDoubleTapAction(800f, 1000f))
+    }
+
+    @Test
     fun adjustVolume_rounds_to_step_and_clamps() {
         assertEquals(7, PlayerControlMath.adjustVolumeIndex(5, -0.2f, 10))
         assertEquals(3, PlayerControlMath.adjustVolumeIndex(5, 0.2f, 10))

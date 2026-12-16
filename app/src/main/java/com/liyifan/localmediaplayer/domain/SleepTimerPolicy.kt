@@ -1,0 +1,59 @@
+/*
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.ceil
+[OUTPUT]: 导出 SleepTimerOption、SleepTimerState、SleepTimerPolicy（定时截止时间、剩余时间、到期判断与倒计时格式化）
+[POS]: domain 层的定时停止规则。PlayerScreen 用 elapsedRealtime 截止时间驱动倒计时与到期自动暂停，END_OF_CURRENT 在播完时触发。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.localmediaplayer.domain
+
+import kotlin.math.ceil
+
+enum class SleepTimerOption(val durationMinutes: Int?) {
+    FIFTEEN(15),
+    THIRTY(30),
+    FORTY_FIVE(45),
+    SIXTY(60),
+    END_OF_CURRENT(null),
+}
+
+data class SleepTimerState(
+    val option: SleepTimerOption? = null,
+    val deadlineElapsedRealtimeMs: Long? = null,
+) {
+    val isActive: Boolean get() = option != null
+}
+
+object SleepTimerPolicy {
+    fun start(option: SleepTimerOption, nowElapsedRealtimeMs: Long): SleepTimerState {
+        val durationMinutes = option.durationMinutes
+        return SleepTimerState(
+            option = option,
+            deadlineElapsedRealtimeMs = durationMinutes?.let { nowElapsedRealtimeMs + it * 60_000L },
+        )
+    }
+
+    fun remainingMs(state: SleepTimerState, nowElapsedRealtimeMs: Long): Long? {
+        val deadline = state.deadlineElapsedRealtimeMs ?: return null
+        return (deadline - nowElapsedRealtimeMs).coerceAtLeast(0L)
+    }
+
+    fun isExpired(state: SleepTimerState, nowElapsedRealtimeMs: Long): Boolean {
+        val deadline = state.deadlineElapsedRealtimeMs ?: return false
+        return nowElapsedRealtimeMs >= deadline
+    }
+
+    fun isEndOfCurrent(state: SleepTimerState): Boolean = state.option == SleepTimerOption.END_OF_CURRENT
+
+    fun formatRemaining(remainingMs: Long): String {
+        val totalSeconds = ceil(remainingMs.coerceAtLeast(0L) / 1_000.0).toLong()
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            "%d:%02d:%02d".format(hours, minutes, seconds)
+        } else {
+            "%02d:%02d".format(minutes, seconds)
+        }
+    }
+}
