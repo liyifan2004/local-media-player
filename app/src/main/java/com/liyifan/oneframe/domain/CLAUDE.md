@@ -16,6 +16,7 @@ members:
   MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
   ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
   PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；shareSubject 与常量）
+  LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
   FolderRescanPolicy.kt: 单文件夹重新扫描纯规则（buildPlan 按已有 sourcePath 复用 MediaFolderTree.planImport 生成与首次导入一致的 PlannedImportFolder，无候选返回 null；resultMessage 与提示文案常量）
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索纯规则（FolderTreeSearchRow 节点/深度/是否命中；normalizeQuery/isSearchActive；目录名大小写不敏感匹配与含斜杠相对路径匹配 matchesNode；visibleRows 返回前序全量或命中节点加祖先链上下文且共享祖先去重）
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
@@ -23,7 +24,7 @@ members:
   ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）
   HomeLibraryPolicy.kt: 首页与收藏页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection / FavoritesFilter / FavoritesKey / FavoritesStats / FavoriteLocationGroup；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder；收藏页筛选 favoriteMatchesFilter / filterFavorites（支持标签过滤与排序参数）、favoritesForTag、类型计数 favoritesStats、组内按 MediaBrowsePolicy.compareMedia 排序且分组顺序固定的 sortFavorites 与按位置分组 groupFavoritesByLocation）
   HistoryPolicy.kt: 播放历史纯规则（HistoryKey / HistoryProgressKind / HistoryFilter / HistoryRecord / HistoryStats；isHistoryEntry 过滤 lastPlayedAt 必须为正、isEmpty 空状态判断、orderIds 按 id 去重保留最大时间戳并按 lastPlayedAt 与 id 倒序、progressKind 分组进行中/已看完/已播放、progressFraction 进度比例夹取、matchesFilter 与 filter 按全部/视频/音频/收藏/未看完筛选（未看完复用 MediaSearchPolicy.isUnfinished）、watchedDurationMs 累计观看时长（已看完计全长、观看中计进度并夹取到全长）、stats 汇总总条数/已看完/观看中/收藏/累计观看时长）
-  PlayerControlMath.kt: 双击区域判定 DoubleTapAction、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
+  PlayerControlMath.kt: 双击区域判定 DoubleTapAction、长按步进按钮重复延迟与间隔常量（PRESS_REPEAT_DELAY_MS=350/PRESS_REPEAT_INTERVAL_MS=150）与 shouldStartRepeating/stepsAfterHold、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
   PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化
   VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、关键档位磁吸 snapToKeyLevel、百分比与 PCM16/PCM Float 增益削波
   AudioEqualizerPolicy.kt: 音频均衡器纯规则（EqualizerPreset 六种预设 FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签；5 段中心频率 60/230/910/3600/14000 Hz；-15..+15 dB 增益范围与夹取 clampBandLevel；预设固定段增益表 valuesFor（FLAT 全 0、ROCK 4/2/-1/2/3、POP -1/2/4/2/-1、CLASSICAL 4/2/-2/2/4、BASS_BOOST 6/4/1/0/0、CUSTOM 回落 FLAT）；parsePreset 忽略大小写解析与非法回退 FLAT；normalizeValues/normalizeBandValues 错长度回退预设表并逐段夹取；isValidBandValues 校验 5 段与范围；formatGain 输出 +4 dB/0 dB/-2 dB；mapValuesToBandCount 按比例映射到设备实际段数；resetCustom、updateBand 单段夹取编辑、assignedPresetAfterManualEdit 手动编辑后归属预设、customLabel/frequencyLabel 频段标签），供 PlaybackEngine、PlayerScreenActions 与 VolumeSheets 使用

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.lang.Math
-[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、进度边缘磁吸、亮度与音量调节纯计算规则）
-[POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层与 PlayerSeekBar 把位移换算后调用它；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 DoubleTapAction 与 PlayerControlMath（双击区域判定、手势进度拖动、进度边缘磁吸、亮度与音量调节、步长键长按连续跳转时序纯计算规则与常量）
+[POS]: domain 层的播放器手势计算规则。PlayerScreen 的手势层、PlayerSeekBar 与 PlayerPressRepeat 把位移或按住时长换算后调用它；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,21 @@ enum class DoubleTapAction {
 }
 
 object PlayerControlMath {
+    /** 步长键长按：按下瞬间先跳转一次，按住达到该毫秒数后进入连续跳转。 */
+    const val PRESS_REPEAT_DELAY_MS: Long = 350L
+
+    /** 步长键长按：连续跳转阶段相邻两次跳转的间隔毫秒数。 */
+    const val PRESS_REPEAT_INTERVAL_MS: Long = 150L
+
+    /** 步长键长按：按住 heldMs 后是否已进入连续跳转阶段。 */
+    fun shouldStartRepeating(heldMs: Long): Boolean = heldMs >= PRESS_REPEAT_DELAY_MS
+
+    /** 步长键长按：按住 heldMs 时，除按下瞬间首次跳转外的重复跳转次数。 */
+    fun stepsAfterHold(heldMs: Long): Long {
+        if (heldMs < PRESS_REPEAT_DELAY_MS) return 0L
+        return 1L + (heldMs - PRESS_REPEAT_DELAY_MS) / PRESS_REPEAT_INTERVAL_MS
+    }
+
     /** 双击位置判定：左侧 38% 快退、右侧 38% 快进、中间切换播放暂停。 */
     fun resolveDoubleTapAction(positionX: Float, width: Float): DoubleTapAction {
         if (width <= 0f) return DoubleTapAction.TOGGLE_PLAY
