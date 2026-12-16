@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、当前筛选与消息，用 HomeLibraryPolicy.filterFavorites 生成筛选并稳定排序的收藏项、用 favoritesStats 汇总总数与类型计数、用 groupFavoritesByLocation 生成位置分组；提供 setFilter、removeFavorite（写库失败提示消息）与 consumeMessage。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoriteEntry 与 FavoriteGroup
+[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（写库失败提示消息）与 consumeMessage。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,12 +19,17 @@ import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesKey
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaTagPair
+import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class FavoriteEntry(
@@ -44,24 +49,92 @@ sealed interface FavoritesUiState {
         val groups: List<FavoriteGroup>,
         val stats: FavoritesStats = FavoritesStats(0, 0, 0),
         val filter: FavoritesFilter = FavoritesFilter.ALL,
+        /** 当前生效的标签筛选 id；null 表示不按标签筛选。 */
+        val selectedTagId: Long? = null,
+        /** 可供筛选的标签摘要列表，来自 observeTagSummaries，按名称自然序。 */
+        val tags: List<TagSummary> = emptyList(),
+        val sortField: MediaSortField = MediaSortField.NAME,
+        val sortDirection: SortDirection = SortDirection.ASC,
         val message: String? = null,
-    ) : FavoritesUiState
+    ) : FavoritesUiState {
+        /** 当前是否启用了标签筛选。 */
+        val tagFilterActive: Boolean
+            get() = selectedTagId != null
+    }
 }
+
+private data class FavoritesBrowseOptions(
+    val filter: FavoritesFilter = FavoritesFilter.ALL,
+    val selectedTagId: Long? = null,
+    val sortField: MediaSortField = MediaSortField.NAME,
+    val sortDirection: SortDirection = SortDirection.ASC,
+)
+
+private data class FavoritesSource(
+    val favorites: List<MediaItemEntity>,
+    val folders: List<ImportedFolderEntity>,
+)
+
+private data class FavoritesTagContext(
+    val pairs: List<MediaTagPair>,
+    val tags: List<TagSummary>,
+)
 
 class FavoritesViewModel(
     private val repository: MediaRepository,
 ) : ViewModel() {
-    private val filter = MutableStateFlow(FavoritesFilter.ALL)
+    private val browseOptions = MutableStateFlow(FavoritesBrowseOptions())
     private val message = MutableStateFlow<String?>(null)
+    private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
+    private val source = combine(
+        repository.observeFavorites(),
+        repository.observeFolders(),
+    ) { favorites, folders ->
+        FavoritesSource(favorites = favorites, folders = folders)
+    }
+    private val tagContext = combine(
+        repository.observeMediaTagPairs(),
+        tagSummaries,
+    ) { pairs, tags ->
+        FavoritesTagContext(pairs = pairs, tags = tags)
+    }
+
+    init {
+        viewModelScope.launch {
+            repository.observeTagSummaries().collect { summaries ->
+                tagSummaries.value = summaries
+                val selectedTagId = browseOptions.value.selectedTagId
+                if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
+                    browseOptions.update { options ->
+                        if (options.selectedTagId == selectedTagId) {
+                            options.copy(selectedTagId = null)
+                        } else {
+                            options
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     val uiState: StateFlow<FavoritesUiState> =
         combine(
-            repository.observeFavorites(),
-            repository.observeFolders(),
-            filter,
+            source,
+            browseOptions,
+            tagContext,
             message,
-        ) { favorites, folders, currentFilter, currentMessage ->
-            buildReadyState(favorites, folders, currentFilter, currentMessage)
+        ) { sourceValue, options, tagContextValue, currentMessage ->
+            val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
+                tagContextValue.tags.any { tag -> tag.id == tagId }
+            }
+            buildReadyState(
+                favorites = sourceValue.favorites,
+                folders = sourceValue.folders,
+                options = options,
+                effectiveTagId = effectiveTagId,
+                tagContext = tagContextValue,
+                currentMessage = currentMessage,
+            )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
@@ -69,7 +142,63 @@ class FavoritesViewModel(
         )
 
     fun setFilter(next: FavoritesFilter) {
-        filter.value = next
+        browseOptions.update { options ->
+            if (options.filter == next) options else options.copy(filter = next)
+        }
+    }
+
+    /** 选择标签筛选；传入 null 或标签列表中已不存在的 id 时取消标签筛选。 */
+    fun setTagFilter(tagId: Long?) {
+        val validTagId = tagId?.takeIf { id -> tagSummaries.value.any { tag -> tag.id == id } }
+        browseOptions.update { options ->
+            if (options.selectedTagId == validTagId) {
+                options
+            } else {
+                options.copy(selectedTagId = validTagId)
+            }
+        }
+    }
+
+    /** 切换排序字段并即时重排当前收藏；仅在内存重算，不查库。 */
+    fun setSortField(field: MediaSortField) {
+        browseOptions.update { options ->
+            if (options.sortField == field) options else options.copy(sortField = field)
+        }
+    }
+
+    /** 切换排序方向并即时重排当前收藏；仅在内存重算，不查库。 */
+    fun setSortDirection(direction: SortDirection) {
+        browseOptions.update { options ->
+            if (options.sortDirection == direction) {
+                options
+            } else {
+                options.copy(sortDirection = direction)
+            }
+        }
+    }
+
+    /** 在升序与降序之间切换并即时重排当前收藏；仅在内存重算，不查库。 */
+    fun toggleSortDirection() {
+        browseOptions.update { options ->
+            options.copy(
+                sortDirection = if (options.sortDirection == SortDirection.ASC) {
+                    SortDirection.DESC
+                } else {
+                    SortDirection.ASC
+                },
+            )
+        }
+    }
+
+    /** 清除类型与标签筛选，保留当前排序。 */
+    fun clearFilters() {
+        browseOptions.update { options ->
+            if (options.filter == FavoritesFilter.ALL && options.selectedTagId == null) {
+                options
+            } else {
+                options.copy(filter = FavoritesFilter.ALL, selectedTagId = null)
+            }
+        }
     }
 
     /** 取消收藏；写库失败时提示用户重试，界面由 Room Flow 保持原值。 */
@@ -93,7 +222,9 @@ class FavoritesViewModel(
     private fun buildReadyState(
         favorites: List<MediaItemEntity>,
         folders: List<ImportedFolderEntity>,
-        currentFilter: FavoritesFilter,
+        options: FavoritesBrowseOptions,
+        effectiveTagId: Long?,
+        tagContext: FavoritesTagContext,
         currentMessage: String?,
     ): FavoritesUiState.Ready {
         val folderNames = folders.associate { it.id to it.name }
@@ -106,11 +237,22 @@ class FavoritesViewModel(
                 relativePath = item.relativePath,
                 title = item.title,
                 mediaType = item.mediaType,
+                addedAt = item.addedAt,
+                durationMs = item.durationMs,
+                sizeBytes = item.sizeBytes,
+                positionMs = item.positionMs,
             )
         }
         val entriesById = favorites.associateBy { it.id }
         val groups = HomeLibraryPolicy.groupFavoritesByLocation(
-            HomeLibraryPolicy.filterFavorites(keys, currentFilter),
+            HomeLibraryPolicy.filterFavorites(
+                favorites = keys,
+                filter = options.filter,
+                tagId = effectiveTagId,
+                tagPairs = tagContext.pairs,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+            ),
         ).mapNotNull { group ->
             val entries = group.itemIds.mapNotNull { id ->
                 entriesById[id]?.let { item ->
@@ -130,7 +272,11 @@ class FavoritesViewModel(
         return FavoritesUiState.Ready(
             groups = groups,
             stats = HomeLibraryPolicy.favoritesStats(keys),
-            filter = currentFilter,
+            filter = options.filter,
+            selectedTagId = effectiveTagId,
+            tags = tagContext.tags,
+            sortField = options.sortField,
+            sortDirection = options.sortDirection,
             message = currentMessage,
         )
     }

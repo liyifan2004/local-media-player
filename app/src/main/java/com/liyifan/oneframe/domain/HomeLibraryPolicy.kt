@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 MediaType 与 NaturalOrder，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 HomePlayedKey、HomeFavoriteKey、FavoriteFolderGroup、HomeSection、FavoritesFilter、FavoritesKey、FavoritesStats、FavoriteLocationGroup 与 HomeLibraryPolicy（首页区块顺序与可见性、空态判断、最近播放排序截断、收藏展示标签与按文件夹分组、收藏页筛选/统计/稳定排序与按位置分组）
-[POS]: domain 层的首页与收藏页纯规则。HomeViewModel 用 recentlyPlayedIds 生成最近播放列表，HomeScreen 用 visibleSections 决定区块与空态，收藏卡片用 favoriteMetaLabel 展示目录与类型；FavoritesViewModel 用 filterFavorites、favoritesStats 与 groupFavoritesByLocation 生成收藏页列表、计数与位置分组；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖同包的 MediaType、NaturalOrder、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey 与 MediaTagPair，仅使用 Kotlin 标准库
+[OUTPUT]: 导出 HomePlayedKey、HomeFavoriteKey、FavoriteFolderGroup、HomeSection、FavoritesFilter、FavoritesKey、FavoritesStats、FavoriteLocationGroup 与 HomeLibraryPolicy（首页区块顺序与可见性、空态判断、最近播放排序截断、收藏展示标签与按文件夹分组、收藏页类型筛选/标签过滤/统计/字段排序与按位置分组）
+[POS]: domain 层的首页与收藏页纯规则。HomeViewModel 用 recentlyPlayedIds 生成最近播放列表，HomeScreen 用 visibleSections 决定区块与空态，收藏卡片用 favoriteMetaLabel 展示目录与类型；FavoritesViewModel 用 favoritesForTag、filterFavorites、favoritesStats 与 groupFavoritesByLocation 生成收藏页标签与类型叠加筛选、五种字段排序、计数与位置分组；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,10 @@ data class FavoritesKey(
     val relativePath: String,
     val title: String,
     val mediaType: MediaType,
+    val addedAt: Long = 0L,
+    val durationMs: Long = 0L,
+    val sizeBytes: Long = 0L,
+    val positionMs: Long = 0L,
 )
 
 /** 收藏页统计：总数、视频数与音频数。 */
@@ -199,27 +203,63 @@ object HomeLibraryPolicy {
         audioCount = favorites.count { it.mediaType == MediaType.AUDIO },
     )
 
-    /**
-     * 收藏稳定排序：先按文件夹名自然序，再按 parentPath 自然序，
-     * 再按标题自然序，最后按 id 升序兜底。
-     */
-    fun sortFavorites(favorites: List<FavoritesKey>): List<FavoritesKey> =
-        favorites.sortedWith { first, second ->
-            var result = NaturalOrder.compare(first.folderName, second.folderName)
-            if (result != 0) return@sortedWith result
-            result = NaturalOrder.compare(first.parentPath, second.parentPath)
-            if (result != 0) return@sortedWith result
-            result = NaturalOrder.compare(first.title, second.title)
-            if (result != 0) return@sortedWith result
-            first.id.compareTo(second.id)
-        }
+    /** 标签筛选允许的媒体 id 集合；tagId 为 null 返回 null 表示不按标签筛选。 */
+    fun favoritesForTag(pairs: List<MediaTagPair>, tagId: Long?): Set<Long>? =
+        MediaBrowsePolicy.mediaIdsForTag(tagId, pairs)
 
-    /** 先按筛选维度过滤，再按 [sortFavorites] 稳定排序。 */
+    /**
+     * 收藏稳定排序：先按文件夹名自然序、再按 parentPath 自然序固定位置分组顺序；
+     * 组内复用 [MediaBrowsePolicy.compareMedia] 按 [sortField] 与 [sortDirection] 比较，
+     * 名称字段以标题比较，主键相等时按标题自然序与 id 升序兜底。
+     * 默认名称升序与旧版按文件夹、目录、标题、id 的顺序一致。
+     */
+    fun sortFavorites(
+        favorites: List<FavoritesKey>,
+        sortField: MediaSortField = MediaSortField.NAME,
+        sortDirection: SortDirection = SortDirection.ASC,
+    ): List<FavoritesKey> = favorites.sortedWith { first, second ->
+        var result = NaturalOrder.compare(first.folderName, second.folderName)
+        if (result != 0) return@sortedWith result
+        result = NaturalOrder.compare(first.parentPath, second.parentPath)
+        if (result != 0) return@sortedWith result
+        MediaBrowsePolicy.compareMedia(
+            first = first.toSortKey(),
+            second = second.toSortKey(),
+            field = sortField,
+            direction = sortDirection,
+        )
+    }
+
+    /**
+     * 先按类型筛选并与标签过滤叠加（tagId 为 null 时忽略 tagPairs），
+     * 再按 [sortFavorites] 与排序字段、方向稳定排序。
+     */
     fun filterFavorites(
         favorites: List<FavoritesKey>,
         filter: FavoritesFilter,
-    ): List<FavoritesKey> = sortFavorites(
-        favorites.filter { favoriteMatchesFilter(it.mediaType, filter) },
+        tagId: Long? = null,
+        tagPairs: List<MediaTagPair> = emptyList(),
+        sortField: MediaSortField = MediaSortField.NAME,
+        sortDirection: SortDirection = SortDirection.ASC,
+    ): List<FavoritesKey> {
+        val allowedMediaIds = favoritesForTag(tagPairs, tagId)
+        return sortFavorites(
+            favorites = favorites.filter { favorite ->
+                favoriteMatchesFilter(favorite.mediaType, filter) &&
+                    MediaBrowsePolicy.matchesTag(favorite.id, allowedMediaIds)
+            },
+            sortField = sortField,
+            sortDirection = sortDirection,
+        )
+    }
+
+    private fun FavoritesKey.toSortKey(): MediaSortKey = MediaSortKey(
+        id = id,
+        fileName = title,
+        addedAt = addedAt,
+        durationMs = durationMs,
+        sizeBytes = sizeBytes,
+        positionMs = positionMs,
     )
 
     /** 按 folderId 与 parentPath 归并位置分组，组与组内保持输入顺序。 */

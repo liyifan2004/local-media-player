@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy）
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、TagSummary）；依赖同包 FavoritesTagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList 与筛选中文标签扩展 FavoritesFilter.label
-[POS]: ui/favorites 的筛选芯片行与分组列表层。FavoritesScreen 装配它们展示全部/视频/音频计数筛选与按位置分组的收藏条目行。
+[POS]: ui/favorites 的筛选芯片行与分组列表层。FavoritesScreen 装配它们展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HistoryPolicy
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -59,6 +60,9 @@ internal fun FavoritesFilterRow(
     selected: FavoritesFilter,
     stats: FavoritesStats,
     onSelect: (FavoritesFilter) -> Unit,
+    tags: List<TagSummary> = emptyList(),
+    selectedTagId: Long? = null,
+    onTagFilterChange: (Long?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -75,6 +79,13 @@ internal fun FavoritesFilterRow(
                 stats = stats,
                 selected = filter == selected,
                 onClick = { onSelect(filter) },
+            )
+        }
+        if (tags.isNotEmpty() || selectedTagId != null) {
+            FavoritesTagFilterChip(
+                tags = tags,
+                selectedTagId = selectedTagId,
+                onTagFilterChange = onTagFilterChange,
             )
         }
     }

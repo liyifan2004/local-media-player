@@ -7,10 +7,11 @@ members:
   PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）与进度落盘规则测试（15 个用例）
   PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签（16 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
-  HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、自然序稳定排序与按位置分组测试（17 个用例）
+  HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
   HistoryPolicyTest.kt: 播放历史 lastPlayedAt 有效性、空状态判断、去重保留最新与倒序兜底、进度分组与进度比例夹取、五种筛选维度匹配与过滤保序、未看完边界、累计观看时长夹取与统计摘要求值测试（12 个用例）
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
+  FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致及结果文案（10 个用例）
   FolderSearchPolicyTest.kt: 目录内搜索纯规则测试：查询规范化与空白非激活、空白关键词不过滤、标题/文件名大小写不敏感匹配、直属与递归目录归属、目录前缀相似边界（dir/directory2/Season1/Season10）、根目录直属与递归、路径首尾斜杠规范化、组合匹配与空白查询仅按范围过滤（11 个用例）
   NaturalOrderTest.kt: 自然排序规则测试（3 个用例）
   TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）

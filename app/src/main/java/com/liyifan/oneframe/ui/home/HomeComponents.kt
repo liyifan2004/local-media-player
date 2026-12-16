@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile、FolderCoverMosaic 与 EmptyHome
-[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；不含轨道列表与弹窗。
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome
+[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；FolderTile 更多菜单提供「重新扫描更新」与「从媒体库移除」，扫描中禁用菜单项并在卡片底部显示进度指示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,7 +30,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -221,7 +223,10 @@ internal fun ContinueHeroCard(
 internal fun FolderTile(
     summary: FolderSummary,
     wide: Boolean,
+    isScanning: Boolean,
+    rescanEnabled: Boolean,
     onClick: () -> Unit,
+    onRescanRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
 ) {
     val footerText = buildList {
@@ -291,6 +296,44 @@ internal fun FolderTile(
                         containerColor = appColors.surfaceElevated,
                     ) {
                         DropdownMenuItem(
+                            enabled = !isScanning && rescanEnabled,
+                            text = {
+                                Text(
+                                    text = if (isScanning) "正在扫描…" else "重新扫描更新",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isScanning || !rescanEnabled) {
+                                        appColors.textTertiary
+                                    } else {
+                                        appColors.textPrimary
+                                    },
+                                )
+                            },
+                            leadingIcon = {
+                                if (isScanning) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = appColors.accent,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = if (rescanEnabled) {
+                                            appColors.textSecondary
+                                        } else {
+                                            appColors.textTertiary
+                                        },
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onRescanRequest()
+                            },
+                        )
+                        DropdownMenuItem(
                             text = {
                                 Text(
                                     text = "从媒体库移除",
@@ -342,13 +385,31 @@ internal fun FolderTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(AppSpacing.inlineGap))
-                Text(
-                    text = footerText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (isScanning) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = appColors.accent,
+                        )
+                        Spacer(Modifier.width(AppSpacing.inlineGap))
+                        Text(
+                            text = "正在扫描…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = footerText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

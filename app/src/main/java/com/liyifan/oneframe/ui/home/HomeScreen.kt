@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose；依赖同包 HomeViewModel、HomeUiState、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog）；依赖 ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection）
 [OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除确认弹窗；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，并把收藏轨道「查看全部」回调传入 FavoritesRail。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗及导入/扫描结果 Snackbar；HomeScreen 组装统一顶栏、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId 与重新扫描回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,7 @@ fun HomeRoute(
     onPlayItem: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val rescanState by viewModel.rescanState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<FolderSummary?>(null) }
     var showClearRecentDialog by remember { mutableStateOf(false) }
@@ -72,8 +73,15 @@ fun HomeRoute(
         }
     }
 
+    LaunchedEffect(rescanState.message) {
+        val message = rescanState.message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.consumeRescanMessage()
+    }
+
     HomeScreen(
         uiState = uiState,
+        scanningFolderId = rescanState.scanningFolderId,
         snackbarHostState = snackbarHostState,
         onImportClick = onImportClick,
         onSettingsClick = onSettingsClick,
@@ -82,6 +90,7 @@ fun HomeRoute(
         onFavoritesClick = onFavoritesClick,
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
+        onRescanFolderRequest = { viewModel.rescanFolder(it) },
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
     )
@@ -111,6 +120,7 @@ fun HomeRoute(
 @Composable
 private fun HomeScreen(
     uiState: HomeUiState,
+    scanningFolderId: Long?,
     snackbarHostState: SnackbarHostState,
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -119,6 +129,7 @@ private fun HomeScreen(
     onFavoritesClick: () -> Unit,
     onFolderClick: (Long) -> Unit,
     onPlayItem: (Long) -> Unit,
+    onRescanFolderRequest: (Long) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
     onClearRecentRequest: () -> Unit,
 ) {
@@ -273,7 +284,12 @@ private fun HomeScreen(
                                         FolderTile(
                                             summary = summary,
                                             wide = singleFolder,
+                                            isScanning = scanningFolderId == summary.folder.id,
+                                            rescanEnabled = scanningFolderId == null,
                                             onClick = { onFolderClick(summary.folder.id) },
+                                            onRescanRequest = {
+                                                onRescanFolderRequest(summary.folder.id)
+                                            },
                                             onDeleteRequest = { onDeleteFolderRequest(summary) },
                                         )
                                     }

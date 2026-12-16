@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、domain.FavoritesFilter
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、图标 Icons.Rounded.StarBorder、lifecycle-runtime-compose；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesFilter.label；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState）、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数（内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；FavoritesScreen 组装统一顶栏、筛选芯片行、加载态、无收藏空态、筛选无结果空态与按位置分组的收藏列表。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把操作消息交给 Snackbar；FavoritesScreen 组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.favorites
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
@@ -59,6 +62,10 @@ fun FavoritesRoute(
         onPlayItem = onPlayItem,
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
+        onTagFilterChange = viewModel::setTagFilter,
+        onClearFilters = viewModel::clearFilters,
+        onSortFieldChange = viewModel::setSortField,
+        onSortDirectionChange = viewModel::setSortDirection,
         onRemoveFavorite = viewModel::removeFavorite,
     )
 }
@@ -71,6 +78,10 @@ private fun FavoritesScreen(
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (FavoritesFilter) -> Unit,
+    onTagFilterChange: (Long?) -> Unit,
+    onClearFilters: () -> Unit,
+    onSortFieldChange: (MediaSortField) -> Unit,
+    onSortDirectionChange: (SortDirection) -> Unit,
     onRemoveFavorite: (MediaItemEntity) -> Unit,
 ) {
     Scaffold(
@@ -119,23 +130,50 @@ private fun FavoritesScreen(
                         .fillMaxSize()
                         .padding(padding),
                 ) {
-                    FavoritesFilterRow(
-                        selected = state.filter,
-                        stats = state.stats,
-                        onSelect = onFilterSelect,
-                        modifier = Modifier.padding(
-                            start = AppSpacing.screenHorizontal,
-                            end = AppSpacing.screenHorizontal,
-                            top = AppSpacing.screenTop,
-                            bottom = Spacing.s8,
-                        ),
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = AppSpacing.screenHorizontal,
+                                end = AppSpacing.screenHorizontal,
+                                top = AppSpacing.screenTop,
+                                bottom = Spacing.s8,
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FavoritesFilterRow(
+                            selected = state.filter,
+                            stats = state.stats,
+                            onSelect = onFilterSelect,
+                            tags = state.tags,
+                            selectedTagId = state.selectedTagId,
+                            onTagFilterChange = onTagFilterChange,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FavoritesSortMenu(
+                            sortField = state.sortField,
+                            sortDirection = state.sortDirection,
+                            onSortFieldChange = onSortFieldChange,
+                            onSortDirectionChange = onSortDirectionChange,
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                     ) {
                         if (state.groups.isEmpty()) {
+                            val selectedTag = state.tags.firstOrNull { tag ->
+                                tag.id == state.selectedTagId
+                            }
+                            val description = when {
+                                selectedTag == null ->
+                                    "没有符合「${state.filter.label}」的收藏。"
+                                state.filter == FavoritesFilter.ALL ->
+                                    "没有带有「${selectedTag.name}」标签的收藏。"
+                                else ->
+                                    "没有同时符合「${state.filter.label}」和标签「${selectedTag.name}」的收藏。"
+                            }
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
@@ -143,11 +181,17 @@ private fun FavoritesScreen(
                                 EmptyState(
                                     icon = Icons.Rounded.StarBorder,
                                     title = "当前筛选下没有收藏",
-                                    description = "没有符合「${state.filter.label}」的收藏。",
+                                    description = description,
                                     action = {
                                         AppPrimaryButton(
-                                            text = "查看全部",
-                                            onClick = { onFilterSelect(FavoritesFilter.ALL) },
+                                            text = if (selectedTag != null) "清除筛选" else "查看全部",
+                                            onClick = {
+                                                if (selectedTag != null) {
+                                                    onClearFilters()
+                                                } else {
+                                                    onFilterSelect(FavoritesFilter.ALL)
+                                                }
+                                            },
                                         )
                                     },
                                 )

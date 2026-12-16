@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，并处理移除文件夹与清空最近播放记录。
+[INPUT]: 依赖 android.content.ContentResolver、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy
+[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、RescanUiState（scanningFolderId 与结果 message）以及 consumeRescanMessage
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与结果文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import android.content.ContentResolver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -15,17 +16,23 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
+import com.liyifan.oneframe.domain.FolderRescanPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomePlayedKey
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.RelativeFolderTree
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class FolderSummary(
@@ -55,8 +62,15 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
+/** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；message 为待展示一次的结果文案。 */
+data class RescanUiState(
+    val scanningFolderId: Long? = null,
+    val message: String? = null,
+)
+
 class HomeViewModel(
     private val repository: MediaRepository,
+    private val contentResolver: ContentResolver? = null,
 ) : ViewModel() {
     val uiState: StateFlow<HomeUiState> =
         combine(
@@ -71,6 +85,9 @@ class HomeViewModel(
             initialValue = HomeUiState.Loading,
         )
 
+    private val _rescanState = MutableStateFlow(RescanUiState())
+    val rescanState: StateFlow<RescanUiState> = _rescanState.asStateFlow()
+
     fun deleteFolder(folderId: Long) {
         viewModelScope.launch {
             repository.deleteFolder(folderId)
@@ -81,6 +98,51 @@ class HomeViewModel(
         viewModelScope.launch {
             repository.clearRecentlyPlayed()
         }
+    }
+
+    /** 重新扫描已导入文件夹对应系统目录，增量补充新媒体文件；同一时间只允许一个扫描任务。 */
+    fun rescanFolder(folderId: Long) {
+        if (_rescanState.value.scanningFolderId != null) return
+        val resolver = contentResolver
+        if (resolver == null) {
+            _rescanState.update { it.copy(message = FolderRescanPolicy.MESSAGE_FAILED) }
+            return
+        }
+        _rescanState.update { it.copy(scanningFolderId = folderId, message = null) }
+        viewModelScope.launch {
+            var message = FolderRescanPolicy.MESSAGE_FAILED
+            try {
+                message = performRescan(folderId, resolver)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                message = FolderRescanPolicy.MESSAGE_FAILED
+            } finally {
+                _rescanState.update { it.copy(scanningFolderId = null) }
+            }
+            _rescanState.update { it.copy(message = message) }
+        }
+    }
+
+    /** 消费已展示的重新扫描结果文案。 */
+    fun consumeRescanMessage() {
+        _rescanState.update { it.copy(message = null) }
+    }
+
+    private suspend fun performRescan(folderId: Long, resolver: ContentResolver): String {
+        val folder = repository.getFolderById(folderId)
+            ?: return FolderRescanPolicy.MESSAGE_FOLDER_MISSING
+        val candidates = MediaStoreScanner.scan(resolver)
+        if (repository.getFolderById(folderId) == null) {
+            return FolderRescanPolicy.MESSAGE_FOLDER_MISSING
+        }
+        val plan = FolderRescanPolicy.buildPlan(
+            importedSourcePath = folder.sourcePath,
+            importedName = folder.name,
+            candidates = candidates,
+        ) ?: return FolderRescanPolicy.MESSAGE_NO_MEDIA
+        val summary = repository.importFolders(listOf(plan))
+        return FolderRescanPolicy.resultMessage(summary)
     }
 
     private fun buildReadyState(
@@ -130,7 +192,13 @@ class HomeViewModel(
 
     companion object {
         fun factory(repository: MediaRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HomeViewModel(repository) }
+            initializer {
+                val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
+                HomeViewModel(
+                    repository = repository,
+                    contentResolver = application?.contentResolver,
+                )
+            }
         }
     }
 }
