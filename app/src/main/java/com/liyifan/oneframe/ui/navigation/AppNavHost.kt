@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player 五个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 与 search 路由）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、搜索、设置、导入文件夹、目录浏览、播放器六屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置与搜索入口、搜索结果到播放器的跳转。
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player、ui.about 六个界面；依赖 domain.ImportSummary
+[OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings、search 与 about 路由）
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、搜索、设置、关于、导入文件夹、目录浏览、播放器七屏与转场（220ms 强 ease-out 进入、140ms 退出），创建各自 ViewModel，并传递导入结果提示、设置与搜索入口、设置到关于页、搜索结果到播放器的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.liyifan.oneframe.AppDependencies
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.folder.FolderRoute
 import com.liyifan.oneframe.ui.folder.FolderViewModel
 import com.liyifan.oneframe.ui.home.HomeRoute
@@ -47,6 +48,7 @@ object Routes {
     const val SEARCH = "search"
     const val IMPORT = "import"
     const val SETTINGS = "settings"
+    const val ABOUT = "about"
     const val FOLDER = "folder/{folderId}?path={path}"
     const val PLAYER = "player/{mediaId}"
     const val KEY_IMPORT_RESULT = "import_result"
@@ -116,7 +118,14 @@ fun AppNavHost(dependencies: AppDependencies) {
         }
 
         composable(Routes.SETTINGS) {
-            SettingsRoute(onBack = { navController.popBackStack() })
+            SettingsRoute(
+                onBack = { navController.popBackStack() },
+                onAboutClick = { navController.navigate(Routes.ABOUT) },
+            )
+        }
+
+        composable(Routes.ABOUT) {
+            AboutRoute(onBack = { navController.popBackStack() })
         }
 
         composable(Routes.IMPORT) {

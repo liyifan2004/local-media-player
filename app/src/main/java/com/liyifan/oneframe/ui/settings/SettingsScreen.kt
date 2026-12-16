@@ -1,16 +1,21 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
-[OUTPUT]: 导出 SettingsRoute 与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
+[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
+[OUTPUT]: 导出 SettingsRoute（含 onAboutClick 回调）与 SettingsScreen 可组合函数
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 JSON）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup），通过 Snackbar 与状态文案反馈结果。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,27 +35,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.SectionHeader
@@ -61,11 +79,83 @@ import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.toPalette
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val BACKUP_FILE_NAME = "oneframe-settings.json"
 
 @Composable
-fun SettingsRoute(onBack: () -> Unit) {
+fun SettingsRoute(
+    onBack: () -> Unit,
+    onAboutClick: () -> Unit = {},
+) {
     val repository = LocalAppSettingsRepository.current
     val settings by repository.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+
+    val reportBackupResult: (String) -> Unit = { message ->
+        backupMessage = message
+        snackbarHostState.currentSnackbarData?.dismiss()
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val payload = AppSettingsBackup.encode(repository.snapshot())
+                        writeBackupText(context, uri, payload)
+                    }
+                }
+                reportBackupResult(
+                    result.fold(
+                        onSuccess = { "设置已导出" },
+                        onFailure = { error -> "导出失败：${error.message ?: "无法写入所选文件"}" },
+                    ),
+                )
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = readBackupText(context, uri, AppSettingsBackup.MAX_BYTES)
+                        AppSettingsBackup.decode(raw)
+                    }
+                }
+                result.fold(
+                    onSuccess = { decoded ->
+                        when (decoded) {
+                            is AppSettingsBackup.DecodeResult.Success -> {
+                                repository.applyBackup(decoded.settings)
+                                reportBackupResult("设置已导入并生效")
+                            }
+                            is AppSettingsBackup.DecodeResult.Failure -> {
+                                reportBackupResult(decoded.message)
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        reportBackupResult("导入失败：${error.message ?: "无法读取所选文件"}")
+                    },
+                )
+            }
+        }
+    }
+
     SettingsScreen(
         settings = settings,
         onBack = onBack,
@@ -77,6 +167,13 @@ fun SettingsRoute(onBack: () -> Unit) {
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
         updateManager = LocalUpdateManager.current,
+        onAboutClick = onAboutClick,
+        backupMessage = backupMessage,
+        onExportSettings = { exportLauncher.launch(BACKUP_FILE_NAME) },
+        onImportSettings = {
+            importLauncher.launch(arrayOf("application/json", "text/plain"))
+        },
+        snackbarHostState = snackbarHostState,
     )
 }
 
@@ -92,12 +189,18 @@ private fun SettingsScreen(
     onKeepScreenOnChange: (Boolean) -> Unit,
     onBackgroundPlaybackChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
+    onAboutClick: () -> Unit,
+    backupMessage: String?,
+    onExportSettings: () -> Unit,
+    onImportSettings: () -> Unit,
+    snackbarHostState: SnackbarHostState,
 ) {
     Scaffold(
         containerColor = appColors.background,
         topBar = {
             AppTopBar(title = "设置", onBack = onBack)
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -221,8 +324,120 @@ private fun SettingsScreen(
                     UpdateSettingsCard(updateManager)
                 }
             }
+            item(key = "about-header") {
+                SectionHeader(
+                    title = "关于与数据",
+                    modifier = Modifier.padding(top = Spacing.s12),
+                )
+            }
+            item(key = "about-card") {
+                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s8)) {
+                    AboutEntryRow(onClick = onAboutClick)
+                    HorizontalDivider(color = appColors.borderSubtle)
+                    BackupSection(
+                        backupMessage = backupMessage,
+                        onExportSettings = onExportSettings,
+                        onImportSettings = onImportSettings,
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun AboutEntryRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "关于一格",
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = "版本信息、隐私说明与开源许可",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = appColors.textTertiary,
+        )
+    }
+}
+
+@Composable
+private fun BackupSection(
+    backupMessage: String?,
+    onExportSettings: () -> Unit,
+    onImportSettings: () -> Unit,
+) {
+    Column(modifier = Modifier.padding(top = Spacing.s12, bottom = Spacing.s8)) {
+        SettingLabel(
+            title = "设置备份",
+            subtitle = "导出当前设置到 JSON 文件，或从备份文件恢复；仅读写本机所选文件，不包含媒体库与播放进度",
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+            AppSecondaryButton(
+                text = "导出设置",
+                onClick = onExportSettings,
+                modifier = Modifier.weight(1f),
+            )
+            AppSecondaryButton(
+                text = "导入设置",
+                onClick = onImportSettings,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (backupMessage != null) {
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = backupMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textSecondary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+private fun writeBackupText(context: Context, uri: Uri, text: String) {
+    val stream = context.contentResolver.openOutputStream(uri)
+        ?: throw IllegalStateException("无法打开所选文件")
+    stream.use { output ->
+        output.write(text.toByteArray(Charsets.UTF_8))
+    }
+}
+
+private fun readBackupText(context: Context, uri: Uri, maxBytes: Int): String {
+    val stream = context.contentResolver.openInputStream(uri)
+        ?: throw IllegalStateException("无法打开所选文件")
+    val bytes = stream.use { input ->
+        val buffer = ByteArray(8 * 1024)
+        val output = ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > maxBytes) throw IllegalArgumentException("备份文件超过 64KB 上限")
+            output.write(buffer, 0, read)
+        }
+        output.toByteArray()
+    }
+    return bytes.toString(Charsets.UTF_8)
 }
 
 @Composable

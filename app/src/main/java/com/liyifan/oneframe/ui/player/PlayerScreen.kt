@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout；依赖 domain（MediaType、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，并装配控件/弹层/终态视图；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖；播放暂停采用乐观更新并给轻触觉反馈；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -110,6 +110,7 @@ internal fun PlayerScreen(
     val engine = LocalPlaybackEngine.current
     val player = engine.player
     val item = state.item ?: return
+    val trackUiState = rememberPlayerTrackUiState(player, item.id)
     val configuration = LocalConfiguration.current
     val isLandscape = ScreenLayoutPolicy.isLandscape(
         configuration.screenWidthDp.toFloat(),
@@ -158,6 +159,7 @@ internal fun PlayerScreen(
     var speedSheetVisible by remember { mutableStateOf(false) }
     var volumeSheetVisible by remember { mutableStateOf(false) }
     var timerSheetVisible by remember { mutableStateOf(false) }
+    var tracksSheetVisible by remember { mutableStateOf(false) }
     var volumeLevel by remember { mutableFloatStateOf(settings.appVolumeLevel) }
     var isDraggingSeek by remember { mutableStateOf(false) }
     var dragSeekPositionMs by remember { mutableStateOf(0L) }
@@ -183,6 +185,7 @@ internal fun PlayerScreen(
     val speedSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val volumeSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val timerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val tracksSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     NotificationPermissionEffect(context)
 
@@ -271,6 +274,8 @@ internal fun PlayerScreen(
         currentPositionMs = state.startPositionMs
         bufferedPositionMs = state.startPositionMs
         durationMs = item.durationMs
+        tracksSheetVisible = false
+        resetTrackSelection(player)
         engine.applyVolumeLevel(volumeLevel)
         engine.prepareAndPlay(
             uri = item.uri,
@@ -351,6 +356,7 @@ internal fun PlayerScreen(
         isVerticalAdjusting = verticalMode != VerticalMode.NONE,
         isVideo = isVideo,
         onAutoHide = { controlsVisible = false },
+        tracksSheetVisible = tracksSheetVisible,
     )
 
     HudAutoHideEffect(hudVisible = hudVisible, revision = hudRevision) {
@@ -368,6 +374,7 @@ internal fun PlayerScreen(
         volumeSheetVisible = volumeSheetVisible,
         timerSheetVisible = timerSheetVisible,
         longPressHolding = longPressHolding,
+        tracksSheetVisible = tracksSheetVisible,
     )
 
     RestoreSystemBarsEffect(activity = activity, view = view)
@@ -435,6 +442,10 @@ internal fun PlayerScreen(
     val closeVolumeSheet = {
         settingsRepository.setAppVolumeLevel(volumeLevel)
         volumeSheetVisible = false
+        touchControls()
+    }
+    val closeTracksSheet = {
+        tracksSheetVisible = false
         touchControls()
     }
 
@@ -764,6 +775,12 @@ internal fun PlayerScreen(
                     touchControls()
                 },
                 onOpenDirectory = { onOpenDirectory(item.folderId, item.parentPath) },
+                hasAudioOptions = trackUiState.hasAudioOptions,
+                hasSubtitleOptions = trackUiState.hasSubtitleOptions,
+                onTracksClick = {
+                    tracksSheetVisible = true
+                    touchControls()
+                },
             )
         }
 
@@ -875,6 +892,13 @@ internal fun PlayerScreen(
             },
             activeTimerOption = sleepTimerState.option,
             onTimerSelect = selectSleepTimer,
+            tracksSheetVisible = tracksSheetVisible,
+            tracksSheetState = tracksSheetState,
+            audioChoices = trackUiState.audioChoices,
+            subtitleChoices = trackUiState.subtitleChoices,
+            onAudioSelect = { id -> selectAudioChoice(player, id) },
+            onSubtitleSelect = { id -> selectSubtitleChoice(player, id) },
+            onTracksDismiss = closeTracksSheet,
         )
     }
 }

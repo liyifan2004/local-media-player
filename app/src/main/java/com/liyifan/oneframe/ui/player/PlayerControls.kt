@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；HUD 与长按倍速条启用 polite liveRegion。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏在有音轨/字幕选项时显示「音轨与字幕」入口；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
@@ -93,6 +94,9 @@ fun TopBarOverlay(
     onTimerClick: () -> Unit,
     onCycleResize: () -> Unit,
     onOpenDirectory: () -> Unit,
+    hasAudioOptions: Boolean = false,
+    hasSubtitleOptions: Boolean = false,
+    onTracksClick: () -> Unit = {},
 ) {
     val directory = item.displayDirectory()
     val foreground = if (withScrim) Color.White else appColors.textPrimary
@@ -160,6 +164,19 @@ fun TopBarOverlay(
                 contentDescription = if (hasActiveTimer) "定时停止（进行中）" else "定时停止",
                 tint = if (hasActiveTimer) overlayAccent else actionTint,
             )
+        }
+        if (hasAudioOptions || hasSubtitleOptions) {
+            IconButton(onClick = onTracksClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Subtitles,
+                    contentDescription = when {
+                        hasAudioOptions && hasSubtitleOptions -> "音轨与字幕"
+                        hasAudioOptions -> "音轨"
+                        else -> "字幕"
+                    },
+                    tint = actionTint,
+                )
+            }
         }
         if (item.mediaType == MediaType.VIDEO) {
             IconButton(onClick = onCycleResize) {

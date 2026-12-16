@@ -5,12 +5,13 @@ members:
   ContextExt.kt: Context.findActivity 扩展，供导入页权限判断与播放器沉浸式系统栏控制使用
   MediaFormat.kt: 展示格式化工具 formatDuration、formatPlaybackTime、formatFileSize、formatPlaybackSpeed
   components/CLAUDE.md: 通用组件子包（统一顶栏、按钮、区块标题、面包屑、空态、选项芯片、缩略图、时长/进度徽标、进度条、手势层、延迟加载指示器）
-  navigation/CLAUDE.md: 导航子包（六屏路由、转场与装配）
+  about/CLAUDE.md: 关于子包（版本与定位品牌区、隐私说明、开源许可与 GitHub 链接）
+  navigation/CLAUDE.md: 导航子包（七屏路由、转场与装配）
   update/CLAUDE.md: 更新提示弹窗（UpdatePromptHost）、生命周期触发与设置页软件更新卡
   theme/CLAUDE.md: 主题子包（八套自建浅深主题、对比度门禁、字体层级、圆角形状与主题切换入口）
   home/CLAUDE.md: 首页子包（继续观看 Hero、最近播放轨道、文件夹封面卡与更多菜单、搜索/设置/导入入口）
   search/CLAUDE.md: 搜索子包（防抖关键词搜索、类型/未看完筛选、结果播放跳转与零结果救援）
-  settings/CLAUDE.md: 设置子包（主题、倍速作用域、双击步长与省电开关）
+  settings/CLAUDE.md: 设置子包（主题、倍速作用域、双击步长、省电开关、关于入口与设置备份导出/导入）
   importflow/CLAUDE.md: 导入子包（权限、系统文件夹树浏览与勾选、导入计划提交）
   folder/CLAUDE.md: 目录浏览子包（子目录面包屑、子文件夹与媒体缩略图网格/列表双视图）
   player/CLAUDE.md: 播放器子包（编排与手势、控制层、倍速/音量/定时弹层、终态视图、后台播放）

@@ -13,8 +13,10 @@ members:
   VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16/PCM Float 增益削波及非有限值保护测试（7 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式与播完停止测试（4 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
+  PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与 id 解析测试（9 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
+  AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：全字段与非默认设置 round-trip、八套主题与默认值 round-trip、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（11 个用例）
   AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、进度归一化、五种排序字段与升降序及兜底顺序测试（15 个用例）
   MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、目录标签组装测试（12 个用例）

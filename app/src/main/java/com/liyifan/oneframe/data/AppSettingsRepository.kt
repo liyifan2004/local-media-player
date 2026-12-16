@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放与应用内音量）
-[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal。
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放与应用内音量；snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,24 @@ class AppSettingsRepository(context: Context) {
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    /** 返回当前生效的设置快照，供设置备份导出使用。 */
+    fun snapshot(): AppSettings = _settings.value
+
+    /** 整体应用备份设置：逐字段经 SettingsCodec 清洗后持久化并更新 StateFlow。 */
+    fun applyBackup(settings: AppSettings) = update { current ->
+        current.copy(
+            themeId = settings.themeId,
+            followSystemTheme = settings.followSystemTheme,
+            speedScope = settings.speedScope,
+            rememberedSpeed = SettingsCodec.sanitizeSpeed(settings.rememberedSpeed),
+            doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(settings.doubleTapSeekStepMs),
+            keepScreenOnVideo = settings.keepScreenOnVideo,
+            backgroundPlayback = settings.backgroundPlayback,
+            longPressSpeed = SettingsCodec.parseLongPressSpeed(settings.longPressSpeed),
+            appVolumeLevel = SettingsCodec.parseAppVolumeLevel(settings.appVolumeLevel),
+        )
+    }
 
     fun setTheme(themeId: AppThemeId) = update { it.copy(themeId = themeId) }
 

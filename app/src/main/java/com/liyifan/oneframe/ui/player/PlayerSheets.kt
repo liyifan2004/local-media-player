@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable；依赖 ui.components.ChoiceChip；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption）与 ui.theme
-[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent 与装配三个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；PlayerScreen 传入可见性、SheetState 与提交回调。
+[INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll；依赖 ui.components.ChoiceChip；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice）与 ui.theme
+[OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent 与装配四个 ModalBottomSheet 的 PlayerSheetsHost
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/定时/音轨与字幕内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；PlayerScreen 传入可见性、SheetState 与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -39,9 +41,11 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -487,6 +492,150 @@ private fun TimerOptionRow(
     }
 }
 
+@Composable
+fun TrackSelectionSheetContent(
+    audioChoices: List<TrackChoice>,
+    subtitleChoices: List<TrackChoice>,
+    onAudioSelect: (String) -> Unit,
+    onSubtitleSelect: (String?) -> Unit,
+    onClose: () -> Unit,
+) {
+    var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
+    var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
+    var optimisticSubtitleId by remember(subtitleChoices) { mutableStateOf<String?>(null) }
+    val hasSubtitleTracks = subtitleChoices.any { it.id != null }
+    val selectedAudioId = optimisticAudioId ?: audioChoices.firstOrNull { it.isSelected }?.id
+    val selectedSubtitleId = if (optimisticSubtitleApplied) {
+        optimisticSubtitleId
+    } else {
+        subtitleChoices.firstOrNull { it.isSelected }?.id
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "音轨与字幕",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "来自当前媒体文件的内嵌轨道",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "音轨",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (audioChoices.isEmpty()) {
+            Text(
+                text = "当前媒体没有可切换的音轨",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                audioChoices.forEach { choice ->
+                    TrackOptionRow(
+                        label = choice.label,
+                        selected = choice.id == selectedAudioId,
+                        onClick = {
+                            choice.id?.let { id ->
+                                optimisticAudioId = id
+                                onAudioSelect(id)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "字幕",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (!hasSubtitleTracks) {
+            Text(
+                text = "当前媒体没有内嵌字幕",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                subtitleChoices.forEach { choice ->
+                    TrackOptionRow(
+                        label = choice.label,
+                        selected = choice.id == selectedSubtitleId,
+                        onClick = {
+                            optimisticSubtitleApplied = true
+                            optimisticSubtitleId = choice.id
+                            onSubtitleSelect(choice.id)
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) appColors.accent else appColors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = appColors.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerSheetsHost(
@@ -508,6 +657,13 @@ fun PlayerSheetsHost(
     onTimerDismiss: () -> Unit,
     activeTimerOption: SleepTimerOption?,
     onTimerSelect: (SleepTimerOption?) -> Unit,
+    tracksSheetVisible: Boolean = false,
+    tracksSheetState: SheetState? = null,
+    audioChoices: List<TrackChoice> = emptyList(),
+    subtitleChoices: List<TrackChoice> = emptyList(),
+    onAudioSelect: (String) -> Unit = {},
+    onSubtitleSelect: (String?) -> Unit = {},
+    onTracksDismiss: () -> Unit = {},
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -557,6 +713,25 @@ fun PlayerSheetsHost(
             SleepTimerSheetContent(
                 activeOption = activeTimerOption,
                 onSelect = onTimerSelect,
+            )
+        }
+    }
+    if (tracksSheetVisible) {
+        val resolvedTracksSheetState = tracksSheetState
+            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onTracksDismiss,
+            sheetState = resolvedTracksSheetState,
+            containerColor = appColors.surface,
+            shape = sheetShape,
+            dragHandle = dragHandle,
+        ) {
+            TrackSelectionSheetContent(
+                audioChoices = audioChoices,
+                subtitleChoices = subtitleChoices,
+                onAudioSelect = onAudioSelect,
+                onSubtitleSelect = onSubtitleSelect,
+                onClose = onTracksDismiss,
             )
         }
     }

@@ -1,0 +1,338 @@
+/*
+[INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy；仅使用 Kotlin 标准库（不依赖 Android org.json）
+[OUTPUT]: 导出 AppSettingsBackup（VERSION=1、MAX_BYTES=64KB、encode 生成紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验 version=1 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+object AppSettingsBackup {
+    const val VERSION: Int = 1
+    const val MAX_BYTES: Int = 64 * 1024
+
+    sealed interface DecodeResult {
+        data class Success(val settings: AppSettings) : DecodeResult
+        data class Failure(val message: String) : DecodeResult
+    }
+
+    fun encode(settings: AppSettings): String = buildString {
+        append('{')
+        append("\"version\":").append(VERSION)
+        append(",\"themeId\":").append(quote(settings.themeId.storageKey))
+        append(",\"followSystemTheme\":").append(settings.followSystemTheme)
+        append(",\"speedScope\":").append(quote(speedScopeKey(settings.speedScope)))
+        append(",\"rememberedSpeed\":").append(formatFloat(settings.rememberedSpeed, 1f))
+        append(",\"doubleTapSeekStepMs\":").append(settings.doubleTapSeekStepMs)
+        append(",\"keepScreenOnVideo\":").append(settings.keepScreenOnVideo)
+        append(",\"backgroundPlayback\":").append(settings.backgroundPlayback)
+        append(",\"longPressSpeed\":").append(formatFloat(settings.longPressSpeed, PlaybackSpeedPolicy.LONG_PRESS_SPEED))
+        append(",\"appVolumeLevel\":").append(formatFloat(settings.appVolumeLevel, VolumeGainPolicy.DEFAULT_LEVEL))
+        append('}')
+    }
+
+    fun decode(raw: String): DecodeResult {
+        if (raw.isBlank()) return DecodeResult.Failure("备份文件为空")
+        if (raw.length > MAX_BYTES) return DecodeResult.Failure("备份文件超过 64KB 上限")
+        val root = try {
+            FlatJsonParser(raw).parseObject()
+        } catch (error: JsonFormatException) {
+            return DecodeResult.Failure("备份文件不是有效的 JSON")
+        }
+        return try {
+            decodeFields(root)
+        } catch (error: FieldTypeException) {
+            DecodeResult.Failure("备份字段类型错误：${error.field}")
+        }
+    }
+
+    private fun decodeFields(root: Map<String, JsonValue>): DecodeResult {
+        val version = (root["version"] as? JsonNumber)?.value
+        if (version == null || version != VERSION.toDouble()) {
+            return DecodeResult.Failure("不支持的备份版本，请使用 v$VERSION 导出的设置文件")
+        }
+        val defaults = AppSettings()
+        val themeId = SettingsCodec.parseThemeId(root.optionalString("themeId"))
+        val followSystemTheme = SettingsCodec.parseFollowSystemTheme(
+            root.optionalBoolean("followSystemTheme"),
+        )
+        val speedScope = SettingsCodec.parseSpeedScope(root.optionalString("speedScope"))
+        val rememberedSpeed = root.optionalNumber("rememberedSpeed")?.let { value ->
+            SettingsCodec.sanitizeSpeed(value.toFloat())
+        } ?: defaults.rememberedSpeed
+        val doubleTapSeekStepMs = root.optionalNumber("doubleTapSeekStepMs").let { value ->
+            val wholeMs = if (value != null && value.isFinite() && value == kotlin.math.floor(value)) {
+                value.toLong()
+            } else {
+                null
+            }
+            SettingsCodec.parseDoubleTapStep(wholeMs)
+        }
+        val keepScreenOnVideo = SettingsCodec.parseBoolean(
+            root.optionalBoolean("keepScreenOnVideo"),
+            default = defaults.keepScreenOnVideo,
+        )
+        val backgroundPlayback = SettingsCodec.parseBoolean(
+            root.optionalBoolean("backgroundPlayback"),
+            default = defaults.backgroundPlayback,
+        )
+        val longPressSpeed = SettingsCodec.parseLongPressSpeed(
+            root.optionalNumber("longPressSpeed")?.toFloat(),
+        )
+        val appVolumeLevel = SettingsCodec.parseAppVolumeLevel(
+            root.optionalNumber("appVolumeLevel")?.toFloat(),
+        )
+        return DecodeResult.Success(
+            AppSettings(
+                themeId = themeId,
+                followSystemTheme = followSystemTheme,
+                speedScope = speedScope,
+                rememberedSpeed = rememberedSpeed,
+                doubleTapSeekStepMs = doubleTapSeekStepMs,
+                keepScreenOnVideo = keepScreenOnVideo,
+                backgroundPlayback = backgroundPlayback,
+                longPressSpeed = longPressSpeed,
+                appVolumeLevel = appVolumeLevel,
+            ),
+        )
+    }
+
+    private fun speedScopeKey(speedScope: SpeedApplyScope): String = when (speedScope) {
+        SpeedApplyScope.CURRENT_MEDIA -> "current_media"
+        SpeedApplyScope.REMEMBER_GLOBALLY -> "remember_globally"
+    }
+
+    private fun formatFloat(value: Float, fallback: Float): String {
+        if (!value.isFinite()) return fallback.toString()
+        return value.toString()
+    }
+
+    private fun quote(value: String): String = buildString {
+        append('"')
+        value.forEach { char ->
+            when (char) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (char < ' ') {
+                    append("\\u").append(char.code.toString(16).padStart(4, '0'))
+                } else {
+                    append(char)
+                }
+            }
+        }
+        append('"')
+    }
+
+    private fun Map<String, JsonValue>.optionalString(key: String): String? =
+        when (val value = this[key]) {
+            null -> null
+            is JsonString -> value.value
+            else -> throw FieldTypeException(key)
+        }
+
+    private fun Map<String, JsonValue>.optionalBoolean(key: String): Boolean? =
+        when (val value = this[key]) {
+            null -> null
+            is JsonBoolean -> value.value
+            else -> throw FieldTypeException(key)
+        }
+
+    private fun Map<String, JsonValue>.optionalNumber(key: String): Double? =
+        when (val value = this[key]) {
+            null -> null
+            is JsonNumber -> value.value
+            else -> throw FieldTypeException(key)
+        }
+}
+
+private sealed interface JsonValue
+
+private data class JsonString(val value: String) : JsonValue
+
+private data class JsonNumber(val value: Double) : JsonValue
+
+private data class JsonBoolean(val value: Boolean) : JsonValue
+
+private data object JsonNull : JsonValue
+
+private data class JsonObjectValue(val entries: Map<String, JsonValue>) : JsonValue
+
+private data class JsonArrayValue(val items: List<JsonValue>) : JsonValue
+
+private class JsonFormatException : Exception()
+
+private class FieldTypeException(val field: String) : Exception()
+
+private class FlatJsonParser(private val text: String) {
+    private var index = 0
+
+    fun parseObject(): Map<String, JsonValue> {
+        skipWhitespace()
+        val entries = readObject(depth = 0)
+        skipWhitespace()
+        if (index != text.length) throw JsonFormatException()
+        return entries
+    }
+
+    private fun readObject(depth: Int): Map<String, JsonValue> {
+        if (depth > MAX_DEPTH) throw JsonFormatException()
+        expect('{')
+        val entries = LinkedHashMap<String, JsonValue>()
+        skipWhitespace()
+        if (peek() == '}') {
+            index++
+            return entries
+        }
+        while (true) {
+            skipWhitespace()
+            val key = readString()
+            skipWhitespace()
+            expect(':')
+            skipWhitespace()
+            entries[key] = readValue(depth + 1)
+            skipWhitespace()
+            when (val next = next()) {
+                ',' -> continue
+                '}' -> return entries
+                else -> throw JsonFormatException()
+            }
+        }
+    }
+
+    private fun readArray(depth: Int): JsonValue {
+        if (depth > MAX_DEPTH) throw JsonFormatException()
+        val items = ArrayList<JsonValue>()
+        expect('[')
+        skipWhitespace()
+        if (peek() == ']') {
+            index++
+            return JsonArrayValue(items)
+        }
+        while (true) {
+            skipWhitespace()
+            items += readValue(depth + 1)
+            skipWhitespace()
+            when (next()) {
+                ',' -> continue
+                ']' -> return JsonArrayValue(items)
+                else -> throw JsonFormatException()
+            }
+        }
+    }
+
+    private fun readValue(depth: Int): JsonValue {
+        if (index >= text.length) throw JsonFormatException()
+        return when (text[index]) {
+            '{' -> JsonObjectValue(readObject(depth))
+            '[' -> readArray(depth)
+            '"' -> JsonString(readString())
+            't' -> {
+                expectLiteral("true")
+                JsonBoolean(true)
+            }
+            'f' -> {
+                expectLiteral("false")
+                JsonBoolean(false)
+            }
+            'n' -> {
+                expectLiteral("null")
+                JsonNull
+            }
+            else -> readNumber()
+        }
+    }
+
+    private fun readString(): String {
+        expect('"')
+        val builder = StringBuilder()
+        while (index < text.length) {
+            val char = text[index++]
+            when {
+                char == '"' -> return builder.toString()
+                char == '\\' -> {
+                    if (index >= text.length) throw JsonFormatException()
+                    when (val escaped = text[index++]) {
+                        '"' -> builder.append('"')
+                        '\\' -> builder.append('\\')
+                        '/' -> builder.append('/')
+                        'b' -> builder.append('\b')
+                        'f' -> builder.append('\u000C')
+                        'n' -> builder.append('\n')
+                        'r' -> builder.append('\r')
+                        't' -> builder.append('\t')
+                        'u' -> {
+                            if (index + 4 > text.length) throw JsonFormatException()
+                            val hex = text.substring(index, index + 4)
+                            val code = hex.toIntOrNull(16) ?: throw JsonFormatException()
+                            builder.append(code.toChar())
+                            index += 4
+                        }
+                        else -> throw JsonFormatException()
+                    }
+                }
+                char < ' ' -> throw JsonFormatException()
+                else -> builder.append(char)
+            }
+        }
+        throw JsonFormatException()
+    }
+
+    private fun readNumber(): JsonNumber {
+        val start = index
+        if (peek() == '-') index++
+        if (index >= text.length) throw JsonFormatException()
+        if (text[index] == '0') {
+            index++
+        } else if (text[index] in '1'..'9') {
+            while (index < text.length && text[index] in '0'..'9') index++
+        } else {
+            throw JsonFormatException()
+        }
+        if (index < text.length && text[index] == '.') {
+            index++
+            val fractionStart = index
+            while (index < text.length && text[index] in '0'..'9') index++
+            if (index == fractionStart) throw JsonFormatException()
+        }
+        if (index < text.length && (text[index] == 'e' || text[index] == 'E')) {
+            index++
+            if (index < text.length && (text[index] == '+' || text[index] == '-')) index++
+            val exponentStart = index
+            while (index < text.length && text[index] in '0'..'9') index++
+            if (index == exponentStart) throw JsonFormatException()
+        }
+        val raw = text.substring(start, index)
+        val parsed = raw.toDoubleOrNull() ?: throw JsonFormatException()
+        return JsonNumber(parsed)
+    }
+
+    private fun expectLiteral(literal: String) {
+        if (!text.startsWith(literal, index)) throw JsonFormatException()
+        index += literal.length
+    }
+
+    private fun expect(expected: Char) {
+        if (index >= text.length || text[index] != expected) throw JsonFormatException()
+        index++
+    }
+
+    private fun peek(): Char? = if (index < text.length) text[index] else null
+
+    private fun next(): Char {
+        if (index >= text.length) throw JsonFormatException()
+        return text[index++]
+    }
+
+    private fun skipWhitespace() {
+        while (index < text.length && text[index].let { it == ' ' || it == '\n' || it == '\r' || it == '\t' }) {
+            index++
+        }
+    }
+
+    private companion object {
+        const val MAX_DEPTH = 16
+    }
+}

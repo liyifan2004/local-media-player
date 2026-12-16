@@ -18,5 +18,7 @@ members:
   SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化与播完当前停止
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
+  PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）
   AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x）
+  AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码；encode 生成 version=1 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel），decode 用内置解析器忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认，上限 64KB，不依赖 Android org.json
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

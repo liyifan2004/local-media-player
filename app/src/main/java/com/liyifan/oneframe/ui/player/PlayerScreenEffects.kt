@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/rememberLauncherForActivityResult/rememberUpdatedState、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException、domain（SleepTimerPolicy/SleepTimerState）与 kotlinx.coroutines delay/isActive
-[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时，以及播放器监听与 ON_STOP/离开清理。
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Settings/SystemClock、android.view.View、android.content.Context、ContextCompat、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberLauncherForActivityResult/rememberUpdatedState/mutableStateOf、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）与 kotlinx.coroutines delay/isActive
+[OUTPUT]: 导出 NotificationPermissionEffect、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，以及 PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、resetTrackSelection
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、视频亮屏与亮度恢复、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题）、控制层自动隐藏、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时、内嵌音轨/字幕轨道监听与选择覆盖，以及播放器监听与 ON_STOP/离开清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -29,13 +32,20 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.domain.TrackChoice
+import com.liyifan.oneframe.domain.TrackDescriptor
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -102,6 +112,7 @@ fun PlayerSystemBarsEffect(
     volumeSheetVisible: Boolean,
     timerSheetVisible: Boolean,
     longPressHolding: Boolean,
+    tracksSheetVisible: Boolean = false,
 ) {
     val paletteIsLight = appColors.isLight
     DisposableEffect(
@@ -112,6 +123,7 @@ fun PlayerSystemBarsEffect(
         volumeSheetVisible,
         timerSheetVisible,
         longPressHolding,
+        tracksSheetVisible,
         isVideo,
         activity,
         view,
@@ -130,7 +142,8 @@ fun PlayerSystemBarsEffect(
                 !speedSheetVisible &&
                 !volumeSheetVisible &&
                 !timerSheetVisible &&
-                !longPressHolding
+                !longPressHolding &&
+                !tracksSheetVisible
             if (shouldHideSystemBars) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -175,6 +188,7 @@ fun AutoHideControlsEffect(
     isVerticalAdjusting: Boolean,
     isVideo: Boolean,
     onAutoHide: () -> Unit,
+    tracksSheetVisible: Boolean = false,
 ) {
     val currentOnAutoHide by rememberUpdatedState(onAutoHide)
     LaunchedEffect(
@@ -185,6 +199,7 @@ fun AutoHideControlsEffect(
         volumeSheetVisible,
         timerSheetVisible,
         longPressHolding,
+        tracksSheetVisible,
         isEnded,
         playbackErrorMessage,
         isDraggingSeek,
@@ -197,6 +212,7 @@ fun AutoHideControlsEffect(
             !volumeSheetVisible &&
             !timerSheetVisible &&
             !longPressHolding &&
+            !tracksSheetVisible &&
             !isDraggingSeek &&
             !isVerticalAdjusting &&
             playbackErrorMessage == null &&
@@ -344,6 +360,127 @@ fun PlayerPlaybackLifecycleEffect(
             player.removeListener(listener)
         }
     }
+}
+
+data class PlayerTrackUiState(
+    val audioChoices: List<TrackChoice> = emptyList(),
+    val subtitleChoices: List<TrackChoice> = emptyList(),
+) {
+    val hasAudioOptions: Boolean get() = PlaybackTrackPolicy.hasAlternativeAudio(audioChoices)
+    val hasSubtitleOptions: Boolean get() = PlaybackTrackPolicy.hasSubtitles(subtitleChoices)
+    val hasTrackOptions: Boolean get() = hasAudioOptions || hasSubtitleOptions
+}
+
+private data class PlayerTrackSnapshot(
+    val tracks: Tracks = Tracks.EMPTY,
+    val subtitlesDisabled: Boolean = false,
+)
+
+/** 监听当前媒体的 Track 列表与字幕禁用状态，转换为可读的音轨/字幕选项。 */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState {
+    var snapshot by remember(itemId) { mutableStateOf(PlayerTrackSnapshot()) }
+    DisposableEffect(player, itemId) {
+        fun emit(tracks: Tracks? = null, disabled: Boolean? = null) {
+            val resolvedTracks = tracks ?: player.currentTracks
+            val resolvedDisabled = disabled
+                ?: player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
+            snapshot = PlayerTrackSnapshot(resolvedTracks, resolvedDisabled)
+        }
+        val listener = object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                emit(tracks = tracks)
+            }
+
+            override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) {
+                emit(disabled = parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))
+            }
+        }
+        player.addListener(listener)
+        emit()
+        onDispose { player.removeListener(listener) }
+    }
+    val currentSnapshot = snapshot
+    return remember(currentSnapshot) {
+        PlayerTrackUiState(
+            audioChoices = PlaybackTrackPolicy.buildAudioChoices(
+                currentSnapshot.tracks.audioTrackDescriptors(),
+            ),
+            subtitleChoices = PlaybackTrackPolicy.buildSubtitleChoices(
+                currentSnapshot.tracks.textTrackDescriptors(),
+                subtitlesDisabled = currentSnapshot.subtitlesDisabled,
+            ),
+        )
+    }
+}
+
+/** 将 id = null 解析为「关闭字幕」覆盖；否则按 id 选中文本轨道。 */
+@androidx.annotation.OptIn(UnstableApi::class)
+fun selectSubtitleChoice(player: Player, id: String?) {
+    if (id == null) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+        return
+    }
+    applyTrackOverride(player, id, C.TRACK_TYPE_TEXT)
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+fun selectAudioChoice(player: Player, id: String) {
+    applyTrackOverride(player, id, C.TRACK_TYPE_AUDIO)
+}
+
+/** 切集时清除当前会话的音轨/字幕覆盖并恢复字幕默认启用。 */
+@androidx.annotation.OptIn(UnstableApi::class)
+fun resetTrackSelection(player: Player) {
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .clearOverrides()
+        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+        .build()
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun applyTrackOverride(player: Player, id: String, trackType: Int) {
+    val index = PlaybackTrackPolicy.parseTrackId(id) ?: return
+    val group = player.currentTracks.groups.getOrNull(index.groupIndex) ?: return
+    if (group.type != trackType || index.trackIndex !in 0 until group.length) return
+    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, index.trackIndex))
+        .setTrackTypeDisabled(trackType, false)
+        .build()
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Tracks.audioTrackDescriptors(): List<TrackDescriptor> =
+    trackDescriptorsOfType(C.TRACK_TYPE_AUDIO)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Tracks.textTrackDescriptors(): List<TrackDescriptor> =
+    trackDescriptorsOfType(C.TRACK_TYPE_TEXT)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun Tracks.trackDescriptorsOfType(trackType: Int): List<TrackDescriptor> {
+    val descriptors = mutableListOf<TrackDescriptor>()
+    groups.forEachIndexed { groupIndex, group ->
+        if (group.type != trackType) return@forEachIndexed
+        for (trackIndex in 0 until group.length) {
+            val format = group.getTrackFormat(trackIndex)
+            descriptors += TrackDescriptor(
+                groupIndex = groupIndex,
+                trackIndex = trackIndex,
+                language = format.language,
+                displayName = format.label,
+                channelCount = format.channelCount,
+                isDefault = format.selectionFlags and C.SELECTION_FLAG_DEFAULT != 0,
+                isForced = format.selectionFlags and C.SELECTION_FLAG_FORCED != 0,
+                isSelected = group.isTrackSelected(trackIndex),
+            )
+        }
+    }
+    return descriptors
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
