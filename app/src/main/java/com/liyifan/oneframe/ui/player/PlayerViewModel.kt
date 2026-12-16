@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder；依赖同包 PlaybackQueueHandoff
-[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
-[POS]: ui/player 的状态持有者。初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
+[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度；retryCurrent 原位重新准备当前媒体且不写进度）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
+[POS]: ui/player 的状态持有者。初始化时同步消费一次 PlaybackQueueHandoff 队列：若队列经 QueuePlaybackPolicy 解析出当前起始媒体，则按队列顺序逐个取库构建混合类型播放队列（缺失条目跳过），起始索引指向当前媒体；交接为空、不含当前媒体或目标加载失败时回退按 id 加载条目及同目录同类型兄弟队列（自然排序）。经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换、错误原位重试（沿用当前条目的会话内最近位置或 state.startPositionMs 并经 PlaybackResumePolicy 计算续播起点）与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -206,6 +206,34 @@ class PlayerViewModel(
             it.copy(
                 startPositionMs = 0L,
                 playRequestId = it.playRequestId + 1,
+            )
+        }
+    }
+
+    /**
+     * 播放错误后原位重试当前媒体：不切集、不清空也不写入进度。
+     * 起点优先取本次会话内该条目最近记录的位置（经续播回退规则），否则沿用 state.startPositionMs；
+     * playRequestId 递增驱动 PlayerScreen 重新 prepareAndPlay，errorMessage 归零。
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun retryCurrent(persistProgress: Boolean = false) {
+        val state = _uiState.value
+        val current = state.item ?: return
+        val latestPositionMs = latestPositions[current.id]
+        val startPositionMs = if (latestPositionMs != null) {
+            PlaybackResumePolicy.startPositionMs(
+                latestPositionMs,
+                current.durationMs,
+                resumeRewindMs,
+            )
+        } else {
+            state.startPositionMs.coerceAtLeast(0L)
+        }
+        _uiState.update {
+            it.copy(
+                startPositionMs = startPositionMs,
+                playRequestId = it.playRequestId + 1,
+                errorMessage = null,
             )
         }
     }
