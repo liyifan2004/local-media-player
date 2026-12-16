@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、字幕大小与字幕背景；setOfflineMode、setIncognitoPlayback、setSubtitleSize、setSubtitleBackground，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、字幕大小与字幕背景；setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setSubtitleSize、setSubtitleBackground，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,6 +52,7 @@ class AppSettingsRepository(context: Context) {
             ),
             offlineMode = settings.offlineMode,
             incognitoPlayback = settings.incognitoPlayback,
+            autoPipEnabled = settings.autoPipEnabled,
             subtitleSize = settings.subtitleSize,
             subtitleBackground = settings.subtitleBackground,
         )
@@ -102,6 +103,8 @@ class AppSettingsRepository(context: Context) {
     fun setOfflineMode(enabled: Boolean) = update { it.copy(offlineMode = enabled) }
 
     fun setIncognitoPlayback(enabled: Boolean) = update { it.copy(incognitoPlayback = enabled) }
+
+    fun setAutoPipEnabled(enabled: Boolean) = update { it.copy(autoPipEnabled = enabled) }
 
     fun setSubtitleSize(size: SubtitleSize) = update { it.copy(subtitleSize = size) }
 
@@ -181,6 +184,13 @@ class AppSettingsRepository(context: Context) {
                     null
                 },
             ),
+            autoPipEnabled = SettingsCodec.parseAutoPipEnabled(
+                if (preferences.contains(SettingsCodec.KEY_AUTO_PIP_ENABLED)) {
+                    preferences.getBoolean(SettingsCodec.KEY_AUTO_PIP_ENABLED, false)
+                } else {
+                    null
+                },
+            ),
             subtitleSize = SettingsCodec.parseSubtitleSize(
                 preferences.getString(SettingsCodec.KEY_SUBTITLE_SIZE, null),
             ),
@@ -213,6 +223,7 @@ class AppSettingsRepository(context: Context) {
             .putInt(KEY_RESUME_REWIND_SECONDS, next.resumeRewindSeconds)
             .putBoolean(SettingsCodec.KEY_OFFLINE_MODE, next.offlineMode)
             .putBoolean(SettingsCodec.KEY_INCOGNITO_PLAYBACK, next.incognitoPlayback)
+            .putBoolean(SettingsCodec.KEY_AUTO_PIP_ENABLED, next.autoPipEnabled)
             .putString(SettingsCodec.KEY_SUBTITLE_SIZE, next.subtitleSize.storageKey)
             .putString(
                 SettingsCodec.KEY_SUBTITLE_BACKGROUND,

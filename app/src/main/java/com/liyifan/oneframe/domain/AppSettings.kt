@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy、PlaybackTrackPolicy、SubtitleSize、SubtitleBackground、SubtitleStylePolicy
-[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、subtitleSize、subtitleBackground）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景解析回退、app_settings 存储键常量与解析回退）
-[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode 与 incognitoPlayback 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑），UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键。
+[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode、incognitoPlayback、autoPipEnabled、subtitleSize、subtitleBackground）与 SettingsCodec（设置模型、默认值、续播回退选项 RESUME_REWIND_OPTIONS、语言偏好规范化、字幕大小/背景解析回退、app_settings 存储键常量与解析回退）
+[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题；首选音轨/字幕语言只接受 zh/en/ja 规范码，其余回退空串（跟随默认）；offlineMode、incognitoPlayback 与 autoPipEnabled 默认关闭，subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI（半透明黑），UpdateManager 直接读取 SettingsCodec 的 app_settings 离线键，MainActivity 用 autoPipEnabled 判断离开视频时是否自动进入画中画。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,6 +59,7 @@ data class AppSettings(
     val resumeRewindSeconds: Int = SettingsCodec.DEFAULT_RESUME_REWIND_SECONDS,
     val offlineMode: Boolean = false,
     val incognitoPlayback: Boolean = false,
+    val autoPipEnabled: Boolean = false,
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
     val subtitleBackground: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND,
 )
@@ -74,9 +75,11 @@ object SettingsCodec {
     const val DEFAULT_RESUME_REWIND_SECONDS: Int = 0
     const val DEFAULT_OFFLINE_MODE: Boolean = false
     const val DEFAULT_INCOGNITO_PLAYBACK: Boolean = false
+    const val DEFAULT_AUTO_PIP_ENABLED: Boolean = false
     const val PREFERENCES_NAME: String = "app_settings"
     const val KEY_OFFLINE_MODE: String = "offline_mode"
     const val KEY_INCOGNITO_PLAYBACK: String = "incognito_playback"
+    const val KEY_AUTO_PIP_ENABLED: String = "auto_pip_enabled"
     const val KEY_SUBTITLE_SIZE: String = "subtitle_size"
     const val KEY_SUBTITLE_BACKGROUND: String = "subtitle_background"
     val DEFAULT_SUBTITLE_SIZE: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE
@@ -107,6 +110,9 @@ object SettingsCodec {
 
     fun parseIncognitoPlayback(raw: Boolean?): Boolean =
         parseBoolean(raw, default = DEFAULT_INCOGNITO_PLAYBACK)
+
+    fun parseAutoPipEnabled(raw: Boolean?): Boolean =
+        parseBoolean(raw, default = DEFAULT_AUTO_PIP_ENABLED)
 
     fun parseSubtitleSize(raw: String?): SubtitleSize = SubtitleStylePolicy.parseSize(raw)
 

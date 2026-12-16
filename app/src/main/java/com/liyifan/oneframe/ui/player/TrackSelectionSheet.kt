@@ -1,0 +1,238 @@
+/*
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 Icons.Rounded.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.TrackChoice
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+fun TrackSelectionSheetContent(
+    audioChoices: List<TrackChoice>,
+    subtitleChoices: List<TrackChoice>,
+    onAudioSelect: (String) -> Unit,
+    onSubtitleSelect: (String?) -> Unit,
+    onClose: () -> Unit,
+    externalSubtitleLabel: String? = null,
+    onPickSubtitleFile: () -> Unit = {},
+    onRemoveExternalSubtitle: () -> Unit = {},
+) {
+    var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
+    var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
+    var optimisticSubtitleId by remember(subtitleChoices) { mutableStateOf<String?>(null) }
+    val hasSubtitleTracks = subtitleChoices.any { it.id != null }
+    val selectedAudioId = optimisticAudioId ?: audioChoices.firstOrNull { it.isSelected }?.id
+    val selectedSubtitleId = if (optimisticSubtitleApplied) {
+        optimisticSubtitleId
+    } else {
+        subtitleChoices.firstOrNull { it.isSelected }?.id
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "音轨与字幕",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "来自当前媒体文件的内嵌轨道",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "音轨",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (audioChoices.isEmpty()) {
+            Text(
+                text = "当前媒体没有可切换的音轨",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                audioChoices.forEach { choice ->
+                    TrackOptionRow(
+                        label = choice.label,
+                        selected = choice.id == selectedAudioId,
+                        onClick = {
+                            choice.id?.let { id ->
+                                optimisticAudioId = id
+                                onAudioSelect(id)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "字幕",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (!hasSubtitleTracks) {
+            Text(
+                text = "当前媒体没有内嵌字幕",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                subtitleChoices.forEach { choice ->
+                    TrackOptionRow(
+                        label = choice.label,
+                        selected = choice.id == selectedSubtitleId,
+                        onClick = {
+                            optimisticSubtitleApplied = true
+                            optimisticSubtitleId = choice.id
+                            onSubtitleSelect(choice.id)
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "外挂字幕",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (externalSubtitleLabel != null) {
+            Text(
+                text = "已为当前媒体记住，下次打开自动恢复",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = externalSubtitleLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.accent,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+                SheetTextAction(
+                    text = "移除外挂字幕",
+                    enabled = true,
+                    onClick = onRemoveExternalSubtitle,
+                )
+            }
+        } else {
+            Text(
+                text = "未添加外挂字幕，可从系统文件选择器选择本地字幕文件",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        SheetTextAction(
+            text = "选择字幕文件",
+            enabled = true,
+            onClick = onPickSubtitleFile,
+        )
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) appColors.accent else appColors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = appColors.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}

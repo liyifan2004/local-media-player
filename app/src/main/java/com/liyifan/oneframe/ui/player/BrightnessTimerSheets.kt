@@ -1,0 +1,270 @@
+/*
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable、图标 Icons.Rounded.Check、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain.SleepTimerOption、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、亮度常量与 stepBrightness
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、强调色选中态与关闭定时操作。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BrightnessSheetContent(
+    brightness: Float,
+    onBrightnessChange: (Float) -> Unit,
+    onFollowSystem: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val clampedBrightness = brightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+    val percentLabel = formatBrightnessPercent(clampedBrightness)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "画面亮度",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "仅调整播放页窗口亮度，离开播放页后恢复原亮度",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(
+                text = percentLabel,
+                style = MaterialTheme.typography.displaySmall.tabular(),
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "1%–100%",
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = appColors.textSecondary,
+                modifier = Modifier.padding(bottom = Spacing.s4),
+            )
+        }
+        Slider(
+            value = clampedBrightness,
+            onValueChange = { raw ->
+                onBrightnessChange(stepBrightness(raw))
+            },
+            valueRange = BRIGHTNESS_MIN..BRIGHTNESS_MAX,
+            colors = SliderDefaults.colors(
+                thumbColor = appColors.textPrimary,
+                activeTrackColor = appColors.accent,
+                inactiveTrackColor = appColors.surfaceHigh,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "画面亮度调节"
+                    stateDescription = percentLabel
+                },
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = formatBrightnessPercent(BRIGHTNESS_MIN),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+            Text(
+                text = formatBrightnessPercent(BRIGHTNESS_MAX),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            BRIGHTNESS_PRESETS.forEach { option ->
+                ChoiceChip(
+                    text = formatBrightnessPercent(option),
+                    selected = abs(option - clampedBrightness) < 0.005f,
+                    onClick = { onBrightnessChange(option) },
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SheetTextAction(
+                text = "跟随系统",
+                enabled = true,
+                onClick = onFollowSystem,
+            )
+            Spacer(Modifier.weight(1f))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+private const val BRIGHTNESS_MIN = 0.01f
+private const val BRIGHTNESS_MAX = 1f
+private val BRIGHTNESS_PRESETS: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1f)
+
+private fun stepBrightness(raw: Float): Float {
+    val clamped = raw.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+    return ((clamped * 100f).roundToInt() / 100f).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+}
+
+@Composable
+fun SleepTimerSheetContent(
+    activeOption: SleepTimerOption?,
+    onSelect: (SleepTimerOption?) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = "定时停止播放",
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "到点自动暂停，息屏后依然生效",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        val choices = listOf(
+            SleepTimerOption.FIFTEEN to "15 分钟后停止",
+            SleepTimerOption.THIRTY to "30 分钟后停止",
+            SleepTimerOption.FORTY_FIVE to "45 分钟后停止",
+            SleepTimerOption.SIXTY to "60 分钟后停止",
+            SleepTimerOption.END_OF_CURRENT to "播完当前媒体后停止",
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            choices.forEach { (option, title) ->
+                TimerOptionRow(
+                    title = title,
+                    selected = activeOption == option,
+                    onClick = { onSelect(option) },
+                )
+            }
+            if (activeOption != null) {
+                Spacer(Modifier.height(Spacing.s8))
+                TimerOptionRow(
+                    title = "关闭定时",
+                    selected = false,
+                    isDismiss = true,
+                    onClick = { onSelect(null) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerOptionRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    isDismiss: Boolean = false,
+) {
+    val interactionModifier = if (isDismiss) {
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraSmall)
+            .then(interactionModifier)
+            .heightIn(min = 52.dp)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = when {
+                isDismiss -> appColors.error
+                selected -> appColors.accent
+                else -> appColors.textPrimary
+            },
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "已选中",
+                tint = appColors.accent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}

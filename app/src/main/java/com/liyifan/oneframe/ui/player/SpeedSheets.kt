@@ -1,0 +1,224 @@
+/*
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors、tabular）、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+import kotlin.math.abs
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SpeedSheetContent(
+    currentSpeed: Float,
+    speedScopeLabel: String,
+    onPreview: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
+    onClose: () -> Unit,
+) {
+    var draftSpeed by remember(currentSpeed) { mutableFloatStateOf(currentSpeed) }
+    fun preview(value: Float) {
+        val clamped = PlaybackSpeedPolicy.clamp(value)
+        draftSpeed = clamped
+        onPreview(clamped)
+    }
+    val canReset = abs(draftSpeed - 1f) > 0.005f
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "播放速度",
+                style = MaterialTheme.typography.titleLarge,
+                color = appColors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = CircleShape,
+                color = appColors.accentContainer,
+            ) {
+                Text(
+                    text = speedScopeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = appColors.onAccentContainer,
+                    modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = "0.25x–4x，步进 0.05x；长按画面临时 2x 加速",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            RoundStepButton(
+                icon = Icons.Rounded.Remove,
+                contentDescription = "降低 0.05x 倍速",
+                onClick = {
+                    val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
+                    preview(next)
+                    onCommit(next)
+                },
+            )
+            Text(
+                text = PlaybackSpeedPolicy.format(draftSpeed),
+                style = MaterialTheme.typography.displaySmall.tabular(),
+                color = appColors.textPrimary,
+            )
+            RoundStepButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = "提高 0.05x 倍速",
+                onClick = {
+                    val next = PlaybackSpeedPolicy.stepUp(draftSpeed)
+                    preview(next)
+                    onCommit(next)
+                },
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Slider(
+            value = draftSpeed,
+            onValueChange = { preview(PlaybackSpeedPolicy.snapToPreset(it)) },
+            onValueChangeFinished = { onCommit(draftSpeed) },
+            valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
+            colors = SliderDefaults.colors(
+                thumbColor = appColors.textPrimary,
+                activeTrackColor = appColors.accent,
+                inactiveTrackColor = appColors.surfaceHigh,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.MIN_SPEED),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+            Text(
+                text = PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.MAX_SPEED),
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            PlaybackSpeedPolicy.PRESET_SPEEDS.forEach { option ->
+                ChoiceChip(
+                    text = PlaybackSpeedPolicy.format(option),
+                    selected = abs(option - draftSpeed) < 0.005f,
+                    onClick = {
+                        preview(option)
+                        onCommit(option)
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.blockGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SheetTextAction(
+                text = "恢复 1x",
+                enabled = canReset,
+                onClick = {
+                    preview(1f)
+                    onCommit(1f)
+                },
+            )
+            Spacer(Modifier.weight(1f))
+            SheetTextAction(
+                text = "完成",
+                enabled = true,
+                onClick = onClose,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoundStepButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(appColors.surfaceElevated)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = appColors.textPrimary,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
