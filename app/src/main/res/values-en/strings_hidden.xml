@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hidden_title">Hidden media</string>
+    <string name="hidden_empty_title">No hidden media</string>
+    <string name="hidden_empty_description">Items you hide from folder multi-select appear here and can be restored anytime.</string>
+    <string name="hidden_unhide">Unhide</string>
+    <string name="hidden_unhide_content_description">Unhide %1$s</string>
+    <string name="hidden_unhide_success">Restored %1$s</string>
+    <string name="hidden_unhide_failed">Failed to unhide. Try again.</string>
+</resources>

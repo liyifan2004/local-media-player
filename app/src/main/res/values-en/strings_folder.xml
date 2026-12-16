@@ -57,6 +57,10 @@
     <string name="folder_rename_title_content_description">Edit Title</string>
     <string name="folder_tags_selected_state_description">Manage tags for %1$d selected items</string>
     <string name="folder_tags_content_description">Tags</string>
+    <string name="folder_hide_selected_state_description">Hide %1$d selected items</string>
+    <string name="folder_hide_content_description">Hide</string>
+    <string name="folder_hide_success_format">Hid %1$d items</string>
+    <string name="folder_hide_failed">Failed to hide items. Try again.</string>
     <string name="folder_remove_selected_state_description">Remove %1$d selected items from the library</string>
     <string name="folder_remove_content_description">Remove</string>
     <string name="folder_remove_dialog_title">Remove Selected Media?</string>

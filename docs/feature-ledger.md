@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1051** 个单元测试 + **40** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 40/40 通过），全部通过。
+> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1051** 个单元测试 + **42** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 42/42 通过），全部通过。
 
 ## 1. 工程与环境
 

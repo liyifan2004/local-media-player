@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、liveRegion）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
+[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
 [POS]: ui/settings 的设置页控件层。SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；TagsEntryRow 与 AboutEntryRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -113,6 +114,59 @@ internal fun TagsEntryRow(
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
             Text(
                 text = stringResource(R.string.settings_tags_count_format, tagCount),
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.width(Spacing.s4))
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = appColors.textTertiary,
+            modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
+        )
+    }
+}
+
+@Composable
+internal fun HiddenMediaEntryRow(
+    hiddenCount: Int?,
+    onClick: () -> Unit,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.VisibilityOff,
+            contentDescription = null,
+            tint = appColors.accent,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(AppSpacing.inlineGap))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.settings_hidden_entry_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+            )
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = stringResource(R.string.settings_hidden_entry_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+        if (hiddenCount != null) {
+            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+            Text(
+                text = stringResource(R.string.settings_hidden_count_format, hiddenCount),
                 style = MaterialTheme.typography.labelMedium,
                 color = appColors.textTertiary,
             )

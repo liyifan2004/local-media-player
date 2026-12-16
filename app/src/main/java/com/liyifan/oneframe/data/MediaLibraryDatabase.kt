@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、三个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 3，包含 imported_folders、media_items、tags 与 media_tags 四张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引。由 AppContainer 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 4，包含 imported_folders、media_items、tags 与 media_tags 四张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,7 +24,7 @@ import com.liyifan.oneframe.domain.MediaType
         TagEntity::class,
         MediaTagCrossRef::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -74,12 +74,20 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE media_items ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MediaLibraryDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
     }
 }
 

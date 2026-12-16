@@ -57,6 +57,10 @@
     <string name="folder_rename_title_content_description">编辑标题</string>
     <string name="folder_tags_selected_state_description">为所选 %1$d 项管理标签</string>
     <string name="folder_tags_content_description">标签</string>
+    <string name="folder_hide_selected_state_description">隐藏所选 %1$d 项</string>
+    <string name="folder_hide_content_description">隐藏</string>
+    <string name="folder_hide_success_format">已隐藏 %1$d 项</string>
+    <string name="folder_hide_failed">隐藏操作失败，请重试</string>
     <string name="folder_remove_selected_state_description">从媒体库移除所选 %1$d 项</string>
     <string name="folder_remove_content_description">移除</string>
     <string name="folder_remove_dialog_title">移除所选媒体？</string>

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -512,6 +513,7 @@ internal fun SelectionActionBar(
     onSetFavorite: (Boolean) -> Unit,
     onRequestRename: () -> Unit,
     onRequestTags: () -> Unit,
+    onRequestHide: () -> Unit,
     onRequestRemove: () -> Unit,
 ) {
     val paneTitleText = stringResource(R.string.folder_batch_actions_pane_title)
@@ -522,6 +524,11 @@ internal fun SelectionActionBar(
         summary.selectedCount,
     )
     val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
+    val hideStateDescription = stringResource(
+        R.string.folder_hide_selected_state_description,
+        summary.selectedCount,
+    )
+    val hideContentDescription = stringResource(R.string.folder_hide_content_description)
     val removeStateDescription = stringResource(
         R.string.folder_remove_selected_state_description,
         summary.selectedCount,
@@ -597,6 +604,19 @@ internal fun SelectionActionBar(
                 Icon(
                     imageVector = Icons.Rounded.Sell,
                     contentDescription = tagsContentDescription,
+                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
+                )
+            }
+            IconButton(
+                onClick = onRequestHide,
+                enabled = summary.selectedCount > 0,
+                modifier = Modifier.semantics {
+                    stateDescription = hideStateDescription
+                },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.VisibilityOff,
+                    contentDescription = hideContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
                 )
             }

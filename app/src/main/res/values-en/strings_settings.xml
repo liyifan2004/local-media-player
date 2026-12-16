@@ -125,6 +125,9 @@
     <string name="settings_offline_mode_title">Offline Mode Only</string>
     <string name="settings_offline_mode_subtitle">Stops update checks and downloads and makes no network requests</string>
 
+    <string name="settings_hidden_entry_title">Hidden media</string>
+    <string name="settings_hidden_entry_subtitle">Manage hidden items and restore them anytime</string>
+    <string name="settings_hidden_count_format">%1$d hidden</string>
     <string name="settings_tags_entry_title">Tag Management</string>
     <string name="settings_tags_entry_subtitle">Create, rename, or delete media tags</string>
     <string name="settings_tags_count_format">%1$d tags</string>

@@ -186,6 +186,7 @@ fun FolderRoute(
         onSetSelectedFavorite = viewModel::setSelectedFavorite,
         onRequestRenameTitle = viewModel::openTitleEditor,
         onRequestTags = viewModel::openTagDialog,
+        onHideSelected = viewModel::hideSelectedMedia,
         onRemoveSelected = viewModel::removeSelectedMedia,
         onBack = onBack,
     )
@@ -248,6 +249,7 @@ private fun FolderScreen(
     onSetSelectedFavorite: (Boolean) -> Unit,
     onRequestRenameTitle: () -> Unit,
     onRequestTags: () -> Unit,
+    onHideSelected: () -> Unit,
     onRemoveSelected: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -324,6 +326,7 @@ private fun FolderScreen(
                         onSetFavorite = onSetSelectedFavorite,
                         onRequestRename = onRequestRenameTitle,
                         onRequestTags = onRequestTags,
+                        onRequestHide = onHideSelected,
                         onRequestRemove = {
                             if (selectedMediaIds.isNotEmpty()) showRemoveDialog = true
                         },

@@ -125,6 +125,9 @@
     <string name="settings_offline_mode_title">仅离线模式</string>
     <string name="settings_offline_mode_subtitle">开启后停止检查更新与下载，不发起任何网络请求</string>
 
+    <string name="settings_hidden_entry_title">隐藏的媒体</string>
+    <string name="settings_hidden_entry_subtitle">管理已从列表隐藏的媒体，可随时恢复显示</string>
+    <string name="settings_hidden_count_format">已隐藏 %1$d 项</string>
     <string name="settings_tags_entry_title">标签管理</string>
     <string name="settings_tags_entry_subtitle">新建、重命名或删除媒体标签</string>
     <string name="settings_tags_count_format">%1$d 个标签</string>

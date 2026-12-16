@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解；依赖 domain.MediaType 与同包的 ImportedFolderEntity
 [OUTPUT]: 导出 MediaItemEntity（媒体库条目 Room 实体）
-[POS]: data 层的持久化模型，对应 media_items 表。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false。
+[POS]: data 层的持久化模型，对应 media_items 表。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false；isHidden 记录隐藏标记，默认 false，隐藏条目从常规列表与搜索排除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,4 +46,6 @@ data class MediaItemEntity(
     val lastPlayedAt: Long? = null,
     @ColumnInfo(defaultValue = "0")
     val isFavorite: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isHidden: Boolean = false,
 )

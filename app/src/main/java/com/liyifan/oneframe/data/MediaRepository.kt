@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -85,7 +86,7 @@ class MediaRepository(
             ?: return@withContext MissingMediaScanResult(
                 abortReason = MissingMediaAbortReason.UNSUPPORTED,
             )
-        val items = mediaItemDao.getAll()
+        val items = mediaItemDao.getAll().filterNot { it.isHidden }
         if (items.isEmpty()) {
             return@withContext MissingMediaScanResult()
         }
@@ -100,16 +101,22 @@ class MediaRepository(
 
     fun observeFolders(): Flow<List<ImportedFolderEntity>> = folderDao.observeAll()
 
-    fun observeAllItems(): Flow<List<MediaItemEntity>> = mediaItemDao.observeAll()
+    fun observeAllItems(): Flow<List<MediaItemEntity>> =
+        mediaItemDao.observeAll().map { items -> items.filterNot { it.isHidden } }
 
-    fun observeHistory(): Flow<List<MediaItemEntity>> = mediaItemDao.observeHistory()
+    fun observeHistory(): Flow<List<MediaItemEntity>> =
+        mediaItemDao.observeHistory().map { items -> items.filterNot { it.isHidden } }
 
     fun observeFolderById(folderId: Long): Flow<ImportedFolderEntity?> = folderDao.observeById(folderId)
 
     fun observeItemsByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeByFolder(folderId)
+        mediaItemDao.observeByFolder(folderId).map { items -> items.filterNot { it.isHidden } }
 
-    fun observeFavorites(): Flow<List<MediaItemEntity>> = mediaItemDao.observeFavorites()
+    fun observeFavorites(): Flow<List<MediaItemEntity>> =
+        mediaItemDao.observeFavorites().map { items -> items.filterNot { it.isHidden } }
+
+    /** 观察全部已隐藏条目，供隐藏管理页恢复显示。 */
+    fun observeHiddenItems(): Flow<List<MediaItemEntity>> = mediaItemDao.observeHidden()
 
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 
@@ -254,6 +261,22 @@ class MediaRepository(
     suspend fun setFavoriteBatch(ids: Collection<Long>, favorite: Boolean) {
         if (ids.isEmpty()) return
         mediaItemDao.setFavoriteBatch(ids = ids.distinct(), favorite = favorite)
+    }
+
+    /** 批量设置隐藏标记，去重后单次 UPDATE，返回受影响行数。 */
+    suspend fun setHiddenBatch(ids: Collection<Long>, hidden: Boolean): Int {
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return 0
+        return runCatching {
+            mediaItemDao.setHiddenBatch(ids = distinct, hidden = hidden)
+        }.getOrDefault(0)
+    }
+
+    /** 单条设置隐藏标记，返回是否成功写入。 */
+    suspend fun setHidden(mediaId: Long, hidden: Boolean): Boolean {
+        if (mediaId <= 0L) return false
+        return runCatching { mediaItemDao.setHidden(id = mediaId, hidden = hidden) > 0 }
+            .getOrDefault(false)
     }
 
     /** 清空最近播放记录：只把 lastPlayedAt 置空，观看进度 positionMs 保持不变。 */

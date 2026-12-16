@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hidden_title">隐藏的媒体</string>
+    <string name="hidden_empty_title">没有隐藏的媒体</string>
+    <string name="hidden_empty_description">在目录页多选媒体并点击隐藏后，会出现在这里，可随时恢复显示。</string>
+    <string name="hidden_unhide">取消隐藏</string>
+    <string name="hidden_unhide_content_description">取消隐藏「%1$s」</string>
+    <string name="hidden_unhide_success">已恢复显示「%1$s」</string>
+    <string name="hidden_unhide_failed">取消隐藏失败，请重试</string>
+</resources>
