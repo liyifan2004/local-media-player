@@ -29,6 +29,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -268,18 +269,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun AppThemeId.startupThemeStyle(): Int = when (this) {
-        AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_ZincLight
-        AppThemeId.ZINC_DARK -> R.style.Theme_OneFrame_ZincDark
-        AppThemeId.PAPER_CINNABAR -> R.style.Theme_OneFrame_PaperCinnabar
-        AppThemeId.INK_GILT -> R.style.Theme_OneFrame_InkGilt
-        AppThemeId.PINE_PERSIMMON -> R.style.Theme_OneFrame_PinePersimmon
-        AppThemeId.MOON_BAMBOO -> R.style.Theme_OneFrame_MoonBamboo
-        AppThemeId.ROSE_PLUM -> R.style.Theme_OneFrame_RosePlum
-        AppThemeId.NIGHT_BERRY -> R.style.Theme_OneFrame_NightBerry
+        AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_Splash_ZincLight
+        AppThemeId.ZINC_DARK -> R.style.Theme_OneFrame_Splash_ZincDark
+        AppThemeId.PAPER_CINNABAR -> R.style.Theme_OneFrame_Splash_PaperCinnabar
+        AppThemeId.INK_GILT -> R.style.Theme_OneFrame_Splash_InkGilt
+        AppThemeId.PINE_PERSIMMON -> R.style.Theme_OneFrame_Splash_PinePersimmon
+        AppThemeId.MOON_BAMBOO -> R.style.Theme_OneFrame_Splash_MoonBamboo
+        AppThemeId.ROSE_PLUM -> R.style.Theme_OneFrame_Splash_RosePlum
+        AppThemeId.NIGHT_BERRY -> R.style.Theme_OneFrame_Splash_NightBerry
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyStartupTheme()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingShortcut.value = AppShortcut.fromAction(intent?.action)

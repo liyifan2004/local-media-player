@@ -646,7 +646,7 @@
 - **VIS-B7** 替换旧占位 `res/drawable/ic_launcher.xml`（现含蓝色 `#FF4CC9F0`，违反无蓝规则）（状态 ✅；优先级 P0；drawable/ic_launcher.xml；DS §1.1）
 - **VIS-B8** 新建通知小图标 `ic_stat_oneframe`（24dp 单色 alpha 剪影）（状态 ✅；优先级 P0；PRORULE vector/contrast；Android 通知规范）
 - **VIS-B9** PlaybackService 的 `setSmallIcon` 改用专用通知图标（当前用 `ic_launcher`）（状态 ✅；优先级 P0；PlaybackService.kt L188）
-- **VIS-B10** 接入 AndroidX SplashScreen（`androidx.core:core-splashscreen`）配置启动页图标与底色（状态 ⬜；优先级 P1；DS omitted；IMP android.md）
+- **VIS-B10** 接入 AndroidX SplashScreen（`androidx.core:core-splashscreen`）配置启动页图标与底色（状态 ✅；v0.5.58；八套 Splash 样式 + installSplashScreen；优先级 P1；DS omitted；IMP android.md）
 - **VIS-B11** 兼容 Android 12+ 系统 Splash 与 API 26–31 的 `themes.xml` 启动主题一致（状态 ✅；v0.5.48；values-v31 windowSplashScreenBackground；优先级 P1；A29；minSdk 26）
 - **VIS-B12** 应用内品牌标记：关于页/设置页顶部加入选定图标或字标（状态 ✅；优先级 P1；PROP“品牌”段；EMPTY 空态）
 - **VIS-B13** 空态组件 `EmptyState` 接入品牌图形或品牌色容器（现为 surfaceElevated + accent 图标）（状态 🔧；优先级 P2；EmptyState.kt；PROP“品牌”段）
