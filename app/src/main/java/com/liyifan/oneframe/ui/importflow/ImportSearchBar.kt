@@ -36,6 +36,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
 internal fun ImportSearchInput(
@@ -112,7 +113,7 @@ internal fun ImportSearchInput(
             focusedContainerColor = appColors.surfaceElevated,
             unfocusedContainerColor = appColors.surfaceElevated,
             focusedBorderColor = appColors.accent,
-            unfocusedBorderColor = appColors.borderSubtle,
+            unfocusedBorderColor = appColors.controlBorder,
             cursorColor = appColors.accent,
             focusedPlaceholderColor = appColors.textTertiary,
             unfocusedPlaceholderColor = appColors.textTertiary,

@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.51 已发布：AppColors 新增 controlBorder（textTertiary 语义别名），AppSecondaryButton、8 处 OutlinedTextField 未聚焦边框与 ChoiceChip 未选态统一使用，交互控件边界对全部表面层 ≥3:1；PaletteContrastTest 新增 controlBorder 对比度断言；releases/latest 重定向指向 v0.5.51。
 - v0.5.50 已发布：PaletteContrastTest 新增功能图标色对全部表面层 ≥3:1 对比度测试与八套主题禁止蓝紫色相测试；新增 MigrationInstrumentedTest 手工构造 v1 数据库验证 1→2→3→4 全链迁移保留数据且 isFavorite/isHidden 默认 false；releases/latest 重定向指向 v0.5.50。
 - v0.5.49 已发布：媒体条目新增 isHidden（Room DB v4 + MIGRATION_3_4），仓库常规观察流/搜索/兄弟查询排除隐藏条目并提供 observeHiddenItems 与 setHidden/setHiddenBatch；目录多选操作栏新增隐藏所选按钮与 ViewModel.hideSelectedMedia；设置页新增隐藏的媒体入口与 ui/hidden/HiddenMediaScreen 管理页（列表 + 取消隐藏 + 空态）；新增 HiddenMediaInstrumentedTest 2 个内存 Room 仪器测试；releases/latest 重定向指向 v0.5.49。
 - v0.5.48 已发布：AppColors 新增 overlayAccent/overlayWarning 收敛播放器顶栏、定时激活与进度条暗底强调色，并新增八套主题对黑底 ≥4.5:1 对比度测试；新增 values-v31/themes.xml 为八套启动样式设置 windowSplashScreenBackground，Android 12+ 系统启动画面底色与上次主题一致；releases/latest 重定向指向 v0.5.48。
@@ -157,4 +158,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=106 / versionName=0.5.50`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=107 / versionName=0.5.51`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

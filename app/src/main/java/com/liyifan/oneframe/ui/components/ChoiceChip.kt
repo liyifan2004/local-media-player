@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role；依赖 material3.Text、MaterialTheme；依赖 ui.theme
-[OUTPUT]: 导出 ChoiceChip 单选选项组件（实色强调已选态、无描边、默认 AppShapes.small 圆角、统一 44dp 最小高度与选中语义）
+[OUTPUT]: 导出 ChoiceChip 单选选项组件（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、统一 44dp 最小高度与选中语义）
 [POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
 fun ChoiceChip(
@@ -42,6 +44,7 @@ fun ChoiceChip(
         modifier = modifier
             .clip(shape)
             .background(if (selected) appColors.accent else appColors.surfaceElevated)
+            .then(if (selected) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,

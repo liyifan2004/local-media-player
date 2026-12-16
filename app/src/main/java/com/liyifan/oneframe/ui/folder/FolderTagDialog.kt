@@ -64,6 +64,7 @@ import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,7 +148,7 @@ internal fun FolderTagDialog(
                         unfocusedContainerColor = appColors.surfaceElevated,
                         errorContainerColor = appColors.surfaceElevated,
                         focusedBorderColor = appColors.accent,
-                        unfocusedBorderColor = appColors.borderSubtle,
+                        unfocusedBorderColor = appColors.controlBorder,
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,

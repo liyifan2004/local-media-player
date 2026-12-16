@@ -622,7 +622,7 @@
 - **VIS-A15** 为每套主题补充一句情绪/场景定位（影院/日间/夜间/护眼）写入选择器说明（状态 ⬜；优先级 P2；DS §2 表格“定位”列）
 - **VIS-A16** 深色主题 `borderSubtle` 可见性校准：锌夜石墨的 borderSubtle 与 surfaceHigh/outline 同为 `#27272A`（状态 ⬜；优先级 P1；COLOR L62–66；PRORULE 对比度；NUDGE 3）
 - **VIS-A17** 新增「表面层级区分度」测试：背景/表面/抬升/高级四层色阶最小 ΔL 断言（状态 ⬜；优先级 P2；NUDGE 3 色彩深度；ID §7 图底关系）
-- **VIS-A18** 新增非文本对比度测试：控件边框、图标、开关轨道 ≥ 3:1（状态 ⬜；优先级 P1；NUDGE 15；IMP colorize；PRORULE）
+- **VIS-A18** 新增非文本对比度测试：控件边框、图标、开关轨道 ≥ 3:1（状态 ✅；v0.5.51；controlBorder + PaletteContrastTest；优先级 P1；NUDGE 15；IMP colorize；PRORULE）
 - **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ⬜；优先级 P2；主题体系待办候选；IMP colorize）
 - **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ⬜；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
 - **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ⬜；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
@@ -780,7 +780,7 @@
 - **VIS-F33** 沉淀「禁用渐变/玻璃后的替代手法库」：发丝描边、色阶、负空间、单一强调色（状态 ⬜；优先级 P2；DS §1.3；QIAOMU 极简/瑞士国际主义风格）
 - **VIS-F34** 设计系统验收清单补项：动态字号、主题巡检、非文本对比、图标对比（状态 ⬜；优先级 P1；DS §9.1；ID §10）
 - **VIS-G1** 8 主题文本与语义色 4.5:1 自动断言（状态 ✅；优先级 —；PaletteContrastTest）
-- **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ⬜；优先级 P1；NUDGE 15；PRORULE）
+- **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ✅；v0.5.51；PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
 - **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ⬜；优先级 P2；IMP colorize；QIAOMU a11y）
 - **VIS-G4** 系统高对比度文字/色彩校正模式适配确认（状态 ⬜；优先级 P2；ID §14 第 6 条）
 - **VIS-G5** 减弱动态效果下所有状态变化仍清晰可辨（状态 ⬜；优先级 P2；ID §10；IMP motion）

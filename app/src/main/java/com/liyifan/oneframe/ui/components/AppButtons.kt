@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 private val AppButtonCornerRadius = 10.dp
@@ -128,7 +129,7 @@ fun AppSecondaryButton(
         shape = MaterialTheme.shapes.small,
         color = appColors.surfaceElevated,
         contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary,
-        border = BorderStroke(1.dp, appColors.outline),
+        border = BorderStroke(1.dp, appColors.controlBorder),
         interactionSource = interactionSource,
         modifier = modifier
             .indication(interactionSource, focusIndication)

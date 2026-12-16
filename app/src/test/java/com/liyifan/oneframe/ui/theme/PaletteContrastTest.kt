@@ -171,6 +171,26 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun control_borders_meet_three_to_one_on_all_surfaces() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val surfaces = listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+                "surfaceHigh" to palette.surfaceHigh,
+            )
+            surfaces.forEach { (surfaceName, surface) ->
+                val ratio = contrast(palette.controlBorder, surface)
+                assertTrue(
+                    "${themeId.name} controlBorder/$surfaceName contrast $ratio < 3",
+                    ratio >= 3.0,
+                )
+            }
+        }
+    }
+
+    @Test
     fun palettes_avoid_blue_accent_hues() {
         fun maxChannel(color: Color): Float = maxOf(color.red, color.green, color.blue)
         fun minChannel(color: Color): Float = minOf(color.red, color.green, color.blue)

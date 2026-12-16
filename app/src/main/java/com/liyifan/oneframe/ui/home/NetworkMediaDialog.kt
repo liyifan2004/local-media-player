@@ -64,6 +64,7 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
 internal fun networkUrlErrorMessage(error: NetworkUrlError): String =
@@ -182,7 +183,7 @@ internal fun NetworkMediaDialog(
                         unfocusedContainerColor = appColors.surfaceElevated,
                         errorContainerColor = appColors.surfaceElevated,
                         focusedBorderColor = appColors.accent,
-                        unfocusedBorderColor = appColors.borderSubtle,
+                        unfocusedBorderColor = appColors.controlBorder,
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,

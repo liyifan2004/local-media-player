@@ -45,6 +45,7 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 /** 按当前语言资源解析首页消息文案。 */
 @Composable
@@ -235,7 +236,7 @@ internal fun RenameFolderDialog(
                         unfocusedContainerColor = appColors.surfaceElevated,
                         errorContainerColor = appColors.surfaceElevated,
                         focusedBorderColor = appColors.accent,
-                        unfocusedBorderColor = appColors.borderSubtle,
+                        unfocusedBorderColor = appColors.controlBorder,
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,
