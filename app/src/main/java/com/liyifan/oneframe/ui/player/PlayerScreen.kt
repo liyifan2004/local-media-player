@@ -407,7 +407,8 @@ internal fun PlayerScreen(
         touchControls()
     }
 
-    val centerControlsContent: @Composable (Color) -> Unit = { controlBackground ->
+    val videoControlBackground = Color.Black.copy(alpha = 0.56f)
+    val centerControlsContent: @Composable (Color, Color) -> Unit = { controlBackground, foreground ->
         PlayerCenterControls(
             isPlaying = playWhenReady,
             hasPrevious = state.hasPrevious,
@@ -419,9 +420,10 @@ internal fun PlayerScreen(
             onForward = { seekTo(player.currentPosition + seekStepMs, seekStepMs) },
             onNext = goNext,
             controlBackground = controlBackground,
+            foreground = foreground,
         )
     }
-    val bottomControlsContent: @Composable (Modifier) -> Unit = { controlModifier ->
+    val bottomControlsContent: @Composable (Modifier, Boolean) -> Unit = { controlModifier, darkOverlay ->
         PlayerBottomControls(
             displayedPositionMs = displayedPositionMs,
             bufferedPositionMs = bufferedPositionMs,
@@ -460,6 +462,7 @@ internal fun PlayerScreen(
                 touchControls()
             },
             modifier = controlModifier,
+            darkOverlay = darkOverlay,
         )
     }
 
@@ -635,14 +638,14 @@ internal fun PlayerScreen(
                 artworkSizeDp = artworkSizeDp,
                 isLandscape = isLandscape,
                 controlsShown = controlsShown,
-                centerControls = { centerControlsContent(appColors.surfaceElevated) },
-                bottomControls = { bottomControlsContent(Modifier) },
+                centerControls = { centerControlsContent(appColors.surfaceElevated, appColors.textPrimary) },
+                bottomControls = { bottomControlsContent(Modifier, false) },
             )
         }
 
         if (isBuffering && !isEnded && !controlsVisible && playbackErrorMessage == null) {
             CircularProgressIndicator(
-                color = Color.White,
+                color = if (isVideo) Color.White else appColors.textPrimary,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(44.dp),
@@ -694,7 +697,7 @@ internal fun PlayerScreen(
                 enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.92f),
                 exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
             ) {
-                centerControlsContent(appColors.surfaceElevated)
+                centerControlsContent(videoControlBackground, Color.White)
             }
 
             AnimatedVisibility(
@@ -717,7 +720,7 @@ internal fun PlayerScreen(
                         )
                         .navigationBarsPadding(),
                 ) {
-                    bottomControlsContent(Modifier)
+                    bottomControlsContent(Modifier, true)
                 }
             }
         }

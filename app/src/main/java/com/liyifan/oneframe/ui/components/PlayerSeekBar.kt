@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势/Canvas/布局、androidx.compose.ui.geometry、platform.LocalDensity、semantics 进度语义、ui.formatPlaybackTime 与 ui.theme 颜色/tabular()
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、两端 1.2% 磁吸、起步轻触觉反馈、拖动时放大滑块并显示时间气泡、点击与拖动定位）
-[POS]: ui/components 的播放器进度条组件。PlayerScreen 的底部控制栏调用它；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、拖动时放大滑块并显示时间气泡、点击与拖动定位）
+[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，同步显示目标时间气泡，松手由父级提交 seek，并暴露「播放进度」无障碍语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,8 +63,12 @@ fun PlayerSeekBar(
     onScrub: (fraction: Float) -> Unit,
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    darkBackground: Boolean = true,
 ) {
-    val accent = appColors.accent
+    val accent = if (darkBackground && appColors.isLight) Color.White else appColors.accent
+    val trackColor = if (darkBackground) Color.White.copy(alpha = 0.20f) else appColors.surfaceHigh
+    val bufferedColor = if (darkBackground) Color.White.copy(alpha = 0.36f) else appColors.outline
+    val thumbColor = if (darkBackground) Color.White else appColors.accent
     val fraction = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -131,7 +135,7 @@ fun PlayerSeekBar(
             val trackTop = centerY - trackHeight / 2f
 
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.20f),
+                color = trackColor,
                 topLeft = Offset(0f, trackTop),
                 size = Size(width, trackHeight),
                 cornerRadius = trackCorner,
@@ -139,7 +143,7 @@ fun PlayerSeekBar(
             val bufferedWidth = width * bufferedFraction
             if (bufferedWidth > 0f) {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.36f),
+                    color = bufferedColor,
                     topLeft = Offset(0f, trackTop),
                     size = Size(bufferedWidth, trackHeight),
                     cornerRadius = trackCorner,
@@ -164,7 +168,7 @@ fun PlayerSeekBar(
                 )
             }
             drawCircle(
-                color = Color.White,
+                color = thumbColor,
                 radius = thumbRadius,
                 center = Offset(thumbX, centerY),
             )

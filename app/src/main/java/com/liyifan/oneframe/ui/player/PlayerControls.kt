@@ -66,6 +66,9 @@ import kotlin.math.abs
 
 private val ControlBackground = Color.Black.copy(alpha = 0.56f)
 
+/** 白色主播放圆上的固定深色图标，不随浅色主题变成近白。 */
+private val PlayerPlayIconInk = Color(0xFF14120F)
+
 data class PlayerHud(
     val icon: ImageVector,
     val text: String,
@@ -88,6 +91,10 @@ fun TopBarOverlay(
     onOpenDirectory: () -> Unit,
 ) {
     val directory = item.displayDirectory()
+    val foreground = if (withScrim) Color.White else appColors.textPrimary
+    val secondaryForeground = if (withScrim) Color.White.copy(alpha = 0.78f) else appColors.textTertiary
+    val actionTint = if (withScrim) Color.White else appColors.textSecondary
+    val overlayAccent = if (withScrim && appColors.isLight) Color.White else appColors.accent
     val scrimModifier = if (withScrim) {
         Modifier.background(
             Brush.verticalGradient(
@@ -113,7 +120,7 @@ fun TopBarOverlay(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "返回",
-                tint = Color.White,
+                tint = foreground,
             )
         }
         if (showTitle) {
@@ -125,7 +132,7 @@ fun TopBarOverlay(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
+                    color = foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -134,7 +141,7 @@ fun TopBarOverlay(
                     Text(
                         text = directory,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = secondaryForeground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -147,7 +154,7 @@ fun TopBarOverlay(
             Icon(
                 imageVector = Icons.Rounded.Timer,
                 contentDescription = if (hasActiveTimer) "定时停止（进行中）" else "定时停止",
-                tint = if (hasActiveTimer) appColors.accent else Color.White,
+                tint = if (hasActiveTimer) overlayAccent else actionTint,
             )
         }
         if (item.mediaType == MediaType.VIDEO) {
@@ -155,7 +162,7 @@ fun TopBarOverlay(
                 Icon(
                     imageVector = Icons.Rounded.AspectRatio,
                     contentDescription = "切换画面比例",
-                    tint = Color.White,
+                    tint = actionTint,
                 )
             }
         }
@@ -163,7 +170,7 @@ fun TopBarOverlay(
             Icon(
                 imageVector = Icons.Rounded.FolderOpen,
                 contentDescription = "打开所在目录",
-                tint = Color.White,
+                tint = actionTint,
             )
         }
     }
@@ -208,6 +215,7 @@ private fun SeekStepButton(
     seconds: Long,
     contentDescription: String,
     background: Color,
+    foreground: Color,
     onClick: () -> Unit,
 ) {
     Box(
@@ -222,13 +230,13 @@ private fun SeekStepButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = Color.White,
+                tint = foreground,
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = "${seconds}秒",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = Color.White.copy(alpha = 0.86f),
+                color = foreground.copy(alpha = 0.86f),
                 maxLines = 1,
             )
         }
@@ -247,6 +255,7 @@ fun PlayerCenterControls(
     onForward: () -> Unit,
     onNext: () -> Unit,
     controlBackground: Color,
+    foreground: Color = Color.White,
 ) {
     val stepSeconds = stepMs / 1000L
     Row(
@@ -259,12 +268,14 @@ fun PlayerCenterControls(
             onClick = onPrevious,
             enabled = hasPrevious,
             background = controlBackground,
+            tint = foreground,
         )
         SeekStepButton(
             icon = Icons.Rounded.FastRewind,
             seconds = stepSeconds,
             contentDescription = "快退 $stepSeconds 秒",
             background = controlBackground,
+            foreground = foreground,
             onClick = onRewind,
         )
         IconButton(
@@ -277,7 +288,7 @@ fun PlayerCenterControls(
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 contentDescription = if (isPlaying) "暂停" else "播放",
-                tint = appColors.background,
+                tint = PlayerPlayIconInk,
                 modifier = Modifier.size(36.dp),
             )
         }
@@ -286,6 +297,7 @@ fun PlayerCenterControls(
             seconds = stepSeconds,
             contentDescription = "快进 $stepSeconds 秒",
             background = controlBackground,
+            foreground = foreground,
             onClick = onForward,
         )
         PlayerIconButton(
@@ -294,6 +306,7 @@ fun PlayerCenterControls(
             onClick = onNext,
             enabled = hasNext,
             background = controlBackground,
+            tint = foreground,
         )
     }
 }
@@ -314,7 +327,11 @@ fun PlayerBottomControls(
     onVolumeClick: () -> Unit,
     onTimerClick: () -> Unit,
     modifier: Modifier = Modifier,
+    darkOverlay: Boolean = true,
 ) {
+    val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
+    val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
+    val overlayAccent = if (darkOverlay && appColors.isLight) Color.White else appColors.accent
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -336,14 +353,14 @@ fun PlayerBottomControls(
                 Icon(
                     imageVector = Icons.Rounded.Timer,
                     contentDescription = null,
-                    tint = appColors.accent,
+                    tint = overlayAccent,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(Spacing.s8))
                 Text(
                     text = "定时停止 · $timerLabel",
                     style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = Color.White,
+                    color = primaryText,
                 )
             }
         }
@@ -355,6 +372,7 @@ fun PlayerBottomControls(
             onScrubStart = onScrubStart,
             onScrub = onScrub,
             onScrubEnd = onScrubEnd,
+            darkBackground = darkOverlay,
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -363,12 +381,12 @@ fun PlayerBottomControls(
             Text(
                 text = formatPlaybackTime(displayedPositionMs),
                 style = MaterialTheme.typography.labelLarge.tabular(),
-                color = Color.White,
+                color = primaryText,
             )
             Text(
                 text = " / ${formatPlaybackTime(durationMs)}",
                 style = MaterialTheme.typography.labelMedium.tabular(),
-                color = Color.White.copy(alpha = 0.64f),
+                color = secondaryText,
             )
             Spacer(Modifier.weight(1f))
             PlayerUtilityButton(
@@ -376,7 +394,9 @@ fun PlayerBottomControls(
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
                 contentDescription = "播放音量",
                 active = volumeLevel > 1f,
-                activeTint = appColors.warning,
+                activeTint = if (darkOverlay && appColors.isLight) Color.White else appColors.warning,
+                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                normalText = primaryText,
                 onClick = onVolumeClick,
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -385,7 +405,9 @@ fun PlayerBottomControls(
                 label = formatPlaybackSpeed(speed),
                 contentDescription = "播放速度",
                 active = abs(speed - 1f) > 0.005f,
-                activeTint = appColors.accent,
+                activeTint = overlayAccent,
+                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                normalText = primaryText,
                 onClick = onSpeedClick,
             )
         }
@@ -399,9 +421,11 @@ private fun PlayerUtilityButton(
     contentDescription: String,
     active: Boolean,
     activeTint: Color,
+    normalTint: Color,
+    normalText: Color,
     onClick: () -> Unit,
 ) {
-    val tint = if (active) activeTint else Color.White.copy(alpha = 0.88f)
+    val tint = if (active) activeTint else normalTint
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
@@ -424,7 +448,7 @@ private fun PlayerUtilityButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.tabular(),
-            color = if (active) activeTint else Color.White,
+            color = if (active) activeTint else normalText,
         )
     }
 }
@@ -442,7 +466,7 @@ fun PlayerHudPill(hud: PlayerHud) {
             Icon(
                 imageVector = hud.icon,
                 contentDescription = null,
-                tint = appColors.accent,
+                tint = if (appColors.isLight) Color.White else appColors.accent,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(Spacing.s12))
@@ -487,7 +511,7 @@ fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
             Icon(
                 imageVector = Icons.Rounded.FastForward,
                 contentDescription = null,
-                tint = appColors.accent,
+                tint = if (appColors.isLight) Color.White else appColors.accent,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(Spacing.s8))

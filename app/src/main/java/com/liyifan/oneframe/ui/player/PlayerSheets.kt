@@ -149,7 +149,7 @@ fun SpeedSheetContent(
             onValueChangeFinished = { onCommit(draftSpeed) },
             valueRange = PlaybackSpeedPolicy.MIN_SPEED..PlaybackSpeedPolicy.MAX_SPEED,
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
+                thumbColor = appColors.textPrimary,
                 activeTrackColor = appColors.accent,
                 inactiveTrackColor = appColors.surfaceHigh,
             ),
@@ -330,7 +330,7 @@ fun VolumeSheetContent(
             onValueChangeFinished = { onCommit(level) },
             valueRange = VolumeGainPolicy.MIN_LEVEL..VolumeGainPolicy.MAX_LEVEL,
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
+                thumbColor = appColors.textPrimary,
                 activeTrackColor = if (boosted) appColors.warning else appColors.accent,
                 inactiveTrackColor = appColors.surfaceHigh,
             ),
