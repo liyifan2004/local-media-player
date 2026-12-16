@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势、runtime 状态、geometry.Offset、kotlinx.coroutines（coroutineScope/launch/delay/CancellationException）与 kotlin.math
-[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（单击按下即响应、双击无延迟窗口、长按、横纵拖动、取消回滚、可禁用）
-[POS]: ui/components 的播放器手势识别层。统一识别单击（抬起立即触发，不等待双击超时）、双击（系统 doubleTapTimeout 窗口内第二次点击）、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；指针流取消时调用对应 cancel 回调供上层回滚。
+[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（单击抬起立即响应、双击系统 doubleTapTimeout 窗口、长按、横纵拖动、取消回滚、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
+[POS]: ui/components 的播放器手势识别层。统一识别单击（抬起立即触发，不等待双击超时）、双击（系统 doubleTapTimeout 窗口内第二次点击）、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,11 +49,15 @@ fun PlayerGestureLayer(
     handlers: PlayerGestureHandlers,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    horizontalSeekEnabled: Boolean = true,
+    doubleTapEnabled: Boolean = true,
+    longPressEnabled: Boolean = true,
 ) {
     val currentHandlers by rememberUpdatedState(handlers)
     val tapState = remember { TapState() }
     val gestureModifier = if (enabled) {
-        Modifier.pointerInput(Unit) {
+        Modifier.pointerInput(horizontalSeekEnabled, doubleTapEnabled, longPressEnabled) {
+            tapState.lastTapUpTimeMs = 0L
             val touchSlop = viewConfiguration.touchSlop
             val longPressTimeout = viewConfiguration.longPressTimeoutMillis
             val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
@@ -75,6 +79,7 @@ fun PlayerGestureLayer(
                         var mode = MODE_UNDECIDED
                         var pointerActive = true
                         val longPressJob = launch {
+                            if (!longPressEnabled) return@launch
                             delay(longPressTimeout)
                             if (pointerActive && mode == MODE_UNDECIDED) {
                                 mode = MODE_LONG_PRESS
@@ -99,14 +104,25 @@ fun PlayerGestureLayer(
                                 hypot(totalDx.toDouble(), totalDy.toDouble()) > touchSlop
                             ) {
                                 longPressJob.cancel()
-                                mode = if (abs(totalDx) > abs(totalDy)) MODE_HORIZONTAL else MODE_VERTICAL
+                                val isHorizontal = abs(totalDx) > abs(totalDy)
+                                mode = when {
+                                    isHorizontal && !horizontalSeekEnabled -> MODE_IGNORED
+                                    isHorizontal -> MODE_HORIZONTAL
+                                    else -> MODE_VERTICAL
+                                }
                                 activeMode = mode
-                                if (mode == MODE_HORIZONTAL) {
-                                    currentHandlers.onHorizontalDragStart()
-                                    currentHandlers.onHorizontalDrag(totalDx / width)
-                                } else {
-                                    currentHandlers.onVerticalDragStart(downPosition.x < width / 2f)
-                                    currentHandlers.onVerticalDrag(totalDy / height)
+                                when (mode) {
+                                    MODE_HORIZONTAL -> {
+                                        currentHandlers.onHorizontalDragStart()
+                                        currentHandlers.onHorizontalDrag(totalDx / width)
+                                    }
+
+                                    MODE_VERTICAL -> {
+                                        currentHandlers.onVerticalDragStart(downPosition.x < width / 2f)
+                                        currentHandlers.onVerticalDrag(totalDy / height)
+                                    }
+
+                                    else -> Unit
                                 }
                                 change.consume()
                             } else if (mode == MODE_HORIZONTAL) {
@@ -115,7 +131,7 @@ fun PlayerGestureLayer(
                             } else if (mode == MODE_VERTICAL) {
                                 currentHandlers.onVerticalDrag(totalDy / height)
                                 change.consume()
-                            } else if (mode == MODE_LONG_PRESS) {
+                            } else if (mode == MODE_LONG_PRESS || mode == MODE_IGNORED) {
                                 change.consume()
                             }
                         }
@@ -137,14 +153,18 @@ fun PlayerGestureLayer(
                                 currentHandlers.onLongPressEnd()
                             }
 
+                            MODE_IGNORED -> Unit
+
                             else -> {
-                                val isDoubleTap = tapState.lastTapUpTimeMs != 0L &&
+                                val isDoubleTap = doubleTapEnabled &&
+                                    tapState.lastTapUpTimeMs != 0L &&
                                     down.uptimeMillis - tapState.lastTapUpTimeMs in 0..doubleTapTimeout
                                 if (isDoubleTap) {
                                     tapState.lastTapUpTimeMs = 0L
                                     currentHandlers.onDoubleTap(downPosition, width)
                                 } else {
-                                    tapState.lastTapUpTimeMs = lastEventTimeMs
+                                    tapState.lastTapUpTimeMs =
+                                        if (doubleTapEnabled) lastEventTimeMs else 0L
                                     currentHandlers.onTap()
                                 }
                             }
@@ -174,3 +194,4 @@ private const val MODE_UNDECIDED = 0
 private const val MODE_HORIZONTAL = 1
 private const val MODE_VERTICAL = 2
 private const val MODE_LONG_PRESS = 3
+private const val MODE_IGNORED = 4

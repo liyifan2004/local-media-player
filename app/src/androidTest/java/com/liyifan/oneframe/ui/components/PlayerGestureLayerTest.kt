@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil）与同包 PlayerGestureLayer/PlayerGestureHandlers；依赖 JUnit4 断言
-[OUTPUT]: 导出 PlayerGestureLayerTest（单击立即响应、双击、无死区长按释放、长按起止、横向拖动、左半屏与右半屏纵向拖动 7 个仪器测试）
-[POS]: androidTest 的手势识别层仪器测试。在真实 Compose 手势管线上验证 PlayerGestureLayer 的即时单击、双击窗口、无死区长按释放与位移阈值行为。
+[OUTPUT]: 导出 PlayerGestureLayerTest（单击立即响应、双击、无死区长按释放、长按起止、横向拖动、左半屏与右半屏纵向拖动、关闭横向滑动忽略横向拖动、关闭双击只触发单击 9 个仪器测试）
+[POS]: androidTest 的手势识别层仪器测试。在真实 Compose 手势管线上验证 PlayerGestureLayer 的即时单击、双击窗口、无死区长按释放、位移阈值与横向滑动/双击开关禁用行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,11 +40,18 @@ class PlayerGestureLayerTest {
         var verticalStartLeftHalf: Boolean? = null
     }
 
-    private fun launchLayer(): Recorder {
+    private fun launchLayer(
+        horizontalSeekEnabled: Boolean = true,
+        doubleTapEnabled: Boolean = true,
+        longPressEnabled: Boolean = true,
+    ): Recorder {
         val recorder = Recorder()
         composeRule.setContent {
             Box(modifier = Modifier.fillMaxSize()) {
                 PlayerGestureLayer(
+                    horizontalSeekEnabled = horizontalSeekEnabled,
+                    doubleTapEnabled = doubleTapEnabled,
+                    longPressEnabled = longPressEnabled,
                     handlers = PlayerGestureHandlers(
                         onTap = { recorder.taps++ },
                         onDoubleTap = { _, _ -> recorder.doubleTaps++ },
@@ -147,6 +154,34 @@ class PlayerGestureLayerTest {
         assertEquals(true, recorder.verticalStartLeftHalf)
         assertTrue(recorder.verticalDrags >= 1)
         assertEquals(1, recorder.verticalEnds)
+    }
+
+    @Test
+    fun disabled_horizontal_seek_ignores_horizontal_drag_without_tap() {
+        val recorder = launchLayer(horizontalSeekEnabled = false)
+        composeRule.onRoot().performTouchInput {
+            val y = center.y
+            swipe(
+                start = Offset(width * 0.15f, y),
+                end = Offset(width * 0.85f, y),
+                durationMillis = 250L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, recorder.horizontalStarts)
+        assertEquals(0, recorder.horizontalDrags)
+        assertEquals(0, recorder.horizontalEnds)
+        assertEquals(0, recorder.taps)
+        assertEquals(0, recorder.verticalStarts)
+    }
+
+    @Test
+    fun disabled_double_tap_fires_single_taps_only() {
+        val recorder = launchLayer(doubleTapEnabled = false)
+        composeRule.onRoot().performTouchInput { doubleClick(center) }
+        composeRule.waitForIdle()
+        assertEquals(0, recorder.doubleTaps)
+        assertEquals(2, recorder.taps)
     }
 
     @Test

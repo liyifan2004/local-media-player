@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy、SubtitleSize、SubtitleBackground、FontScalePolicy、AudioEqualizerPolicy、EqualizerPreset、PlayerOrientationOption、PlayerOrientationPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、字幕大小、字幕背景、字体大小、均衡器启用/预设/5 段增益与播放器屏幕方向；setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setSubtitleSize、setSubtitleBackground、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
-[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、横向滑动调进度/双击快进快退/长按临时倍速三个播放手势开关、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放、自动画中画、字幕大小、字幕背景、字体大小、均衡器启用/预设/5 段增益与播放器屏幕方向；setGestureHorizontalSeekEnabled、setGestureDoubleTapSeekEnabled、setGestureLongPressSpeedEnabled、setOfflineMode、setIncognitoPlayback、setAutoPipEnabled、setSubtitleSize、setSubtitleBackground、setFontScale、setEqualizerEnabled、setEqualizerPreset、setEqualizerBandValues、saveEqualizerState、setPlayerOrientation，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；播放手势三个开关以 gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled 键存布尔，缺失默认 true；字体大小以 font_scale 键存 Float，仅接受四档合法倍率其余回退 1.0f；均衡器以 equalizer_enabled/equalizer_preset/equalizer_bands（逗号分隔 5 段增益）键持久化，增益写入前经 normalizeBandValues 夹取；播放器屏幕方向以 player_orientation 键存 auto/landscape/portrait；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,9 @@ class AppSettingsRepository(context: Context) {
             speedScope = settings.speedScope,
             rememberedSpeed = SettingsCodec.sanitizeSpeed(settings.rememberedSpeed),
             doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(settings.doubleTapSeekStepMs),
+            gestureHorizontalSeekEnabled = settings.gestureHorizontalSeekEnabled,
+            gestureDoubleTapSeekEnabled = settings.gestureDoubleTapSeekEnabled,
+            gestureLongPressSpeedEnabled = settings.gestureLongPressSpeedEnabled,
             keepScreenOnVideo = settings.keepScreenOnVideo,
             backgroundPlayback = settings.backgroundPlayback,
             longPressSpeed = SettingsCodec.parseLongPressSpeed(settings.longPressSpeed),
@@ -87,6 +90,15 @@ class AppSettingsRepository(context: Context) {
 
     fun setDoubleTapStepMs(stepMs: Long) =
         update { it.copy(doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(stepMs)) }
+
+    fun setGestureHorizontalSeekEnabled(enabled: Boolean) =
+        update { it.copy(gestureHorizontalSeekEnabled = enabled) }
+
+    fun setGestureDoubleTapSeekEnabled(enabled: Boolean) =
+        update { it.copy(gestureDoubleTapSeekEnabled = enabled) }
+
+    fun setGestureLongPressSpeedEnabled(enabled: Boolean) =
+        update { it.copy(gestureLongPressSpeedEnabled = enabled) }
 
     fun setKeepScreenOnVideo(enabled: Boolean) =
         update { it.copy(keepScreenOnVideo = enabled) }
@@ -179,6 +191,24 @@ class AppSettingsRepository(context: Context) {
                 preferences.getFloat(KEY_REMEMBERED_SPEED, 1f),
             ),
             doubleTapSeekStepMs = SettingsCodec.parseDoubleTapStep(rawDoubleTapStep),
+            gestureHorizontalSeekEnabled = SettingsCodec.parseGestureHorizontalSeekEnabled(
+                preferences.getBoolean(
+                    SettingsCodec.KEY_GESTURE_HORIZONTAL_SEEK_ENABLED,
+                    SettingsCodec.DEFAULT_GESTURE_HORIZONTAL_SEEK_ENABLED,
+                ),
+            ),
+            gestureDoubleTapSeekEnabled = SettingsCodec.parseGestureDoubleTapSeekEnabled(
+                preferences.getBoolean(
+                    SettingsCodec.KEY_GESTURE_DOUBLE_TAP_SEEK_ENABLED,
+                    SettingsCodec.DEFAULT_GESTURE_DOUBLE_TAP_SEEK_ENABLED,
+                ),
+            ),
+            gestureLongPressSpeedEnabled = SettingsCodec.parseGestureLongPressSpeedEnabled(
+                preferences.getBoolean(
+                    SettingsCodec.KEY_GESTURE_LONG_PRESS_SPEED_ENABLED,
+                    SettingsCodec.DEFAULT_GESTURE_LONG_PRESS_SPEED_ENABLED,
+                ),
+            ),
             keepScreenOnVideo = SettingsCodec.parseBoolean(
                 if (preferences.contains(KEY_KEEP_SCREEN_ON)) {
                     preferences.getBoolean(KEY_KEEP_SCREEN_ON, true)
@@ -285,6 +315,18 @@ class AppSettingsRepository(context: Context) {
             )
             .putFloat(KEY_REMEMBERED_SPEED, next.rememberedSpeed)
             .putLong(KEY_DOUBLE_TAP_STEP, next.doubleTapSeekStepMs)
+            .putBoolean(
+                SettingsCodec.KEY_GESTURE_HORIZONTAL_SEEK_ENABLED,
+                next.gestureHorizontalSeekEnabled,
+            )
+            .putBoolean(
+                SettingsCodec.KEY_GESTURE_DOUBLE_TAP_SEEK_ENABLED,
+                next.gestureDoubleTapSeekEnabled,
+            )
+            .putBoolean(
+                SettingsCodec.KEY_GESTURE_LONG_PRESS_SPEED_ENABLED,
+                next.gestureLongPressSpeedEnabled,
+            )
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOnVideo)
             .putBoolean(KEY_BACKGROUND_PLAYBACK, next.backgroundPlayback)
             .putFloat(KEY_LONG_PRESS_SPEED, next.longPressSpeed)

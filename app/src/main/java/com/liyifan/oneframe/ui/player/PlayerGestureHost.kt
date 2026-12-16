@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
-[OUTPUT]: 导出 PlayerGestureHost 可组合函数
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
+[INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
+[OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关，默认 true）
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；关闭对应开关时经 PlayerGesturePolicy 禁止双击动作、横向 seek 与长按倍速（不触发触觉与 HUD，开关关闭时恢复正在进行的临时倍速）；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -22,6 +23,7 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerControlMath
+import com.liyifan.oneframe.domain.PlayerGesturePolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
@@ -40,10 +42,23 @@ internal fun PlayerGestureHost(
     seekStepMs: Long,
     isVideo: Boolean,
     enabled: Boolean,
+    gestureHorizontalSeekEnabled: Boolean = true,
+    gestureDoubleTapSeekEnabled: Boolean = true,
+    gestureLongPressSpeedEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(gestureLongPressSpeedEnabled) {
+        if (!gestureLongPressSpeedEnabled && ui.longPressHolding) {
+            ui.longPressHolding = false
+            player.setPlaybackSpeed(itemUi.speed)
+            actions.touchControls()
+        }
+    }
     PlayerGestureLayer(
         enabled = enabled && PlayerLockPolicy.canHandleGesture(ui.isControlsLocked),
+        horizontalSeekEnabled = gestureHorizontalSeekEnabled,
+        doubleTapEnabled = gestureDoubleTapSeekEnabled,
+        longPressEnabled = gestureLongPressSpeedEnabled,
         handlers = PlayerGestureHandlers(
             onTap = {
                 if (isVideo) {
@@ -52,7 +67,11 @@ internal fun PlayerGestureHost(
                 }
             },
             onDoubleTap = { position, width ->
-                when (PlayerControlMath.resolveDoubleTapAction(position.x, width)) {
+                val action = PlayerGesturePolicy.effectiveDoubleTapAction(
+                    enabled = gestureDoubleTapSeekEnabled,
+                    action = PlayerControlMath.resolveDoubleTapAction(position.x, width),
+                )
+                when (action) {
                     DoubleTapAction.REWIND -> {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
@@ -64,53 +83,75 @@ internal fun PlayerGestureHost(
                     }
 
                     DoubleTapAction.TOGGLE_PLAY -> actions.togglePlayPause()
+
+                    null -> Unit
                 }
             },
             onLongPressStart = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                ui.longPressHolding = true
-                player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true))
-                ui.interactionTick++
+                if (PlayerGesturePolicy.shouldEnterLongPressSpeed(gestureLongPressSpeedEnabled)) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    ui.longPressHolding = true
+                    player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true))
+                    ui.interactionTick++
+                }
             },
             onLongPressEnd = {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                ui.longPressHolding = false
-                player.setPlaybackSpeed(itemUi.speed)
-                actions.showHud(PlayerHud(Icons.Rounded.Speed, "恢复 ${PlaybackSpeedPolicy.format(itemUi.speed)} 倍速"))
-                ui.interactionTick++
+                if (ui.longPressHolding) {
+                    if (gestureLongPressSpeedEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        actions.showHud(
+                            PlayerHud(
+                                Icons.Rounded.Speed,
+                                "恢复 ${PlaybackSpeedPolicy.format(itemUi.speed)} 倍速",
+                            ),
+                        )
+                    }
+                    ui.longPressHolding = false
+                    player.setPlaybackSpeed(itemUi.speed)
+                    ui.interactionTick++
+                }
             },
             onHorizontalDragStart = {
-                ui.horizontalDragStartPositionMs = player.currentPosition.coerceAtLeast(0L)
-                ui.isDraggingSeek = true
-                ui.dragSeekPositionMs = ui.horizontalDragStartPositionMs
-                actions.touchControls()
+                if (gestureHorizontalSeekEnabled) {
+                    ui.horizontalDragStartPositionMs = player.currentPosition.coerceAtLeast(0L)
+                    ui.isDraggingSeek = true
+                    ui.dragSeekPositionMs = ui.horizontalDragStartPositionMs
+                    actions.touchControls()
+                }
             },
             onHorizontalDrag = { dxFraction ->
-                val target = PlayerControlMath.seekTargetMs(
-                    startPositionMs = ui.horizontalDragStartPositionMs,
-                    durationMs = ui.durationMs,
-                    dxFraction = dxFraction,
-                )
-                ui.dragSeekPositionMs = target
-                actions.showHud(
-                    PlayerHud(
-                        icon = if (target >= ui.horizontalDragStartPositionMs) {
-                            Icons.Rounded.FastForward
-                        } else {
-                            Icons.Rounded.FastRewind
-                        },
-                        text = "${formatPlaybackTime(target)} / ${formatPlaybackTime(ui.durationMs)}",
-                    ),
-                )
+                if (PlayerGesturePolicy.shouldSeekHorizontally(gestureHorizontalSeekEnabled, dxFraction)) {
+                    val target = PlayerControlMath.seekTargetMs(
+                        startPositionMs = ui.horizontalDragStartPositionMs,
+                        durationMs = ui.durationMs,
+                        dxFraction = dxFraction,
+                    )
+                    ui.dragSeekPositionMs = target
+                    actions.showHud(
+                        PlayerHud(
+                            icon = if (target >= ui.horizontalDragStartPositionMs) {
+                                Icons.Rounded.FastForward
+                            } else {
+                                Icons.Rounded.FastRewind
+                            },
+                            text = "${formatPlaybackTime(target)} / ${formatPlaybackTime(ui.durationMs)}",
+                        ),
+                    )
+                }
             },
             onHorizontalDragEnd = {
-                if (ui.durationMs > 0L) {
-                    val target = ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs)
-                    player.seekTo(target)
-                    ui.currentPositionMs = target
+                if (gestureHorizontalSeekEnabled) {
+                    if (ui.durationMs > 0L) {
+                        val target = ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs)
+                        player.seekTo(target)
+                        ui.currentPositionMs = target
+                    }
+                    ui.isDraggingSeek = false
+                    actions.touchControls()
+                } else {
+                    ui.isDraggingSeek = false
+                    ui.dragSeekPositionMs = ui.currentPositionMs
                 }
-                ui.isDraggingSeek = false
-                actions.touchControls()
             },
             onHorizontalDragCancel = {
                 ui.isDraggingSeek = false

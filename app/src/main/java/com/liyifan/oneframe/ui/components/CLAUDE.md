@@ -11,7 +11,7 @@ members:
   MediaThumbnail.kt: LocalThumbnailStore 注入与 MediaThumbnail 缩略图组件（内存首帧 + 异步加载淡入、surfaceElevated 占位与类型图标、默认 12dp 圆角、1dp borderSubtle 描边）
   MediaBadges.kt: DurationBadge 时长角标（黑底 64% 白字等宽）与 PlaybackProgressBar 续播进度条（4dp，可配轨道色）
   PlayerSeekBar.kt: PlayerSeekBar 进度条（48dp 热区、已播/缓冲/底轨、两端 1.2% 磁吸、起步与端点吸附轻触觉反馈、指针取消回滚、TalkBack 前进/后退 10 秒及首尾自定义动作与 stateDescription、76dp 时间气泡、「播放进度」语义；非拖动时无障碍进度语义按 1 秒差异节流，拖动时实时更新）
-  PlayerGestures.kt: PlayerGestureHandlers 与 PlayerGestureLayer（抬起即时单击、系统 doubleTapTimeout 双击、长按、横/纵轴锁定拖动、取消回滚回调；TouchBack 触摸探索时可禁用），识别左右半屏亮度/音量并回调位移比例
+  PlayerGestures.kt: PlayerGestureHandlers 与 PlayerGestureLayer（抬起即时单击、系统 doubleTapTimeout 双击、长按、横/纵轴锁定拖动、取消回滚回调；TouchBack 触摸探索时可禁用），识别左右半屏亮度/音量并回调位移比例；支持独立禁用横向滑动/双击/长按倍速（禁用横向时忽略拖动且纵向仍可用），开关作为 pointerInput key 运行中切换会取消并回滚进行中手势
   DelayedLoadingIndicator.kt: 延迟 180ms 后淡入显示的加载指示器（带「加载中」内容描述），避免本地数据快速返回时转圈闪现
   HighlightedText.kt: HighlightedText 关键词高亮文本组件（接 text/query/style/highlightColor/modifier/maxLines/overflow/color，经 MediaSearchPolicy.matchRanges 生成 AnnotatedString，命中片段用 highlightColor 与 SemiBold，无命中直接渲染普通 Text，语义文本保持原始文本）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
