@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale
-[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
-[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化、词元拆分 tokenizeQuery 与 MAX_QUERY_TOKENS=8、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/去重/限制条数/删除与转义编解码、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
+[POS]: domain 层的搜索规则纯函数。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，MediaRepository 用 tokenizeQuery 拆分多词 AND 查询并对每词生成 LIKE 模式，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,10 @@ data class MatchRange(
 
 object MediaSearchPolicy {
     const val DEFAULT_HISTORY_LIMIT: Int = 10
+
+    /** 多词查询的词元上限：限制为每个词元发起的本地 LIKE 查询次数（N ≤ 8）。 */
+    const val MAX_QUERY_TOKENS: Int = 8
+
     val DEFAULT_SORT_FIELD: MediaSortField = MediaSortField.NAME
     val DEFAULT_SORT_DIRECTION: SortDirection = SortDirection.ASC
 
@@ -48,6 +52,23 @@ object MediaSearchPolicy {
 
     fun normalizeQuery(query: String): String = query.trim()
 
+    /**
+     * 将查询按任意空白（空格、制表符、换行等）拆分为词元列表。
+     * 丢弃空词元，按大小写不敏感（Locale.ROOT）去重并保留首次出现的顺序与原始大小写，
+     * 最多保留前 [MAX_QUERY_TOKENS] 个词元；空或纯空白查询返回空列表。
+     */
+    fun tokenizeQuery(query: String): List<String> {
+        val normalized = normalizeQuery(query)
+        if (normalized.isEmpty()) return emptyList()
+        val tokens = ArrayList<String>(MAX_QUERY_TOKENS)
+        val seen = HashSet<String>(MAX_QUERY_TOKENS)
+        for (token in splitTokens(normalized)) {
+            if (tokens.size >= MAX_QUERY_TOKENS) break
+            if (seen.add(token.uppercase(Locale.ROOT))) tokens.add(token)
+        }
+        return tokens
+    }
+
     /** 转义 SQLite LIKE 通配符，使关键词按字面量匹配。 */
     fun escapeLikePattern(query: String): String = buildString(query.length) {
         for (char in query) {
@@ -63,12 +84,17 @@ object MediaSearchPolicy {
         return "%${escapeLikePattern(normalized)}%"
     }
 
-    /** 标题或文件名任一包含关键词即命中，不区分大小写；空白查询不命中。 */
+    /**
+     * 多词 AND 语义：所有词元均需在标题或文件名任一字段命中（每个词元独立命中任一字段），
+     * 顺序与位置不限，不区分大小写；空白查询不命中。单词查询退化为单次子串匹配。
+     */
     fun matchesQuery(title: String, fileName: String, query: String): Boolean {
-        val normalized = normalizeQuery(query)
-        if (normalized.isEmpty()) return false
-        return title.contains(normalized, ignoreCase = true) ||
-            fileName.contains(normalized, ignoreCase = true)
+        val tokens = tokenizeQuery(query)
+        if (tokens.isEmpty()) return false
+        return tokens.all { token ->
+            title.contains(token, ignoreCase = true) ||
+                fileName.contains(token, ignoreCase = true)
+        }
     }
 
     /**

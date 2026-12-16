@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions、ImportComponents；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖同包 ImportViewModel、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数
-[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏、状态分支（加载/扫描失败/无媒体/正常）与 LazyColumn 索引，行组件由 ImportComponents.kt 提供。
+[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；返回键优先清空搜索词或收起搜索面板，再逐级上移。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -75,6 +78,7 @@ fun ImportRoute(
     var hasPermission by remember { mutableStateOf(MediaPermissions.hasPermission(context)) }
     var limitedAccess by remember { mutableStateOf(MediaPermissions.hasLimitedVisualAccess(context)) }
     var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -105,8 +109,22 @@ fun ImportRoute(
         }
     }
 
-    BackHandler(enabled = hasPermission && uiState.currentPath.isNotEmpty()) {
-        viewModel.navigateUp()
+    LaunchedEffect(uiState.currentPath) {
+        searchExpanded = false
+    }
+
+    BackHandler(
+        enabled = hasPermission && (
+            searchExpanded ||
+                uiState.searchQuery.isNotEmpty() ||
+                uiState.currentPath.isNotEmpty()
+            ),
+    ) {
+        when {
+            uiState.searchQuery.isNotEmpty() -> viewModel.clearSearch()
+            searchExpanded -> searchExpanded = false
+            else -> viewModel.navigateUp()
+        }
     }
 
     if (!hasPermission) {
@@ -122,10 +140,18 @@ fun ImportRoute(
         ImportContent(
             uiState = uiState,
             limitedAccess = limitedAccess,
+            searchExpanded = searchExpanded,
             onBack = onBack,
             onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
             onRefresh = { viewModel.loadCandidates() },
             onOpenSettings = { context.openAppSettings() },
+            onOpenSearch = { searchExpanded = true },
+            onCloseSearch = {
+                viewModel.clearSearch()
+                searchExpanded = false
+            },
+            onSearchQueryChange = viewModel::setSearchQuery,
+            onClearSearch = viewModel::clearSearch,
             onEnterDirectory = viewModel::enterDirectory,
             onToggleSelection = viewModel::toggleSelection,
             onImportClick = { viewModel.importSelected(onImported) },
@@ -199,16 +225,22 @@ private fun PermissionContent(
 private fun ImportContent(
     uiState: ImportUiState,
     limitedAccess: Boolean,
+    searchExpanded: Boolean,
     onBack: () -> Unit,
     onNavigateUp: () -> Unit,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onClearSearch: () -> Unit,
     onEnterDirectory: (String) -> Unit,
     onToggleSelection: (String) -> Unit,
     onImportClick: () -> Unit,
 ) {
     val root = uiState.root
     val hasMedia = root != null && root.recursiveMediaCount > 0
+    val searchActive = uiState.isSearchActive
     val selectedPaths = remember(uiState.selectedPaths) {
         MediaFolderTree.normalizeSelection(uiState.selectedPaths)
     }
@@ -219,9 +251,30 @@ private fun ImportContent(
         topBar = {
             AppTopBar(
                 title = "导入文件夹",
-                onBack = { if (uiState.currentPath.isEmpty()) onBack() else onNavigateUp() },
-                backContentDescription = if (uiState.currentPath.isEmpty()) "返回媒体库" else "返回上一级",
+                onBack = {
+                    when {
+                        uiState.searchQuery.isNotEmpty() -> onClearSearch()
+                        searchExpanded -> onCloseSearch()
+                        uiState.currentPath.isEmpty() -> onBack()
+                        else -> onNavigateUp()
+                    }
+                },
+                backContentDescription = when {
+                    uiState.searchQuery.isNotEmpty() -> "清除搜索"
+                    searchExpanded -> "关闭搜索"
+                    uiState.currentPath.isEmpty() -> "返回媒体库"
+                    else -> "返回上一级"
+                },
                 actions = {
+                    if (hasMedia) {
+                        IconButton(onClick = { if (searchExpanded) onCloseSearch() else onOpenSearch() }) {
+                            Icon(
+                                imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = if (searchExpanded) "关闭搜索" else "搜索文件夹",
+                                tint = appColors.textSecondary,
+                            )
+                        }
+                    }
                     IconButton(onClick = onRefresh, enabled = !uiState.isImporting) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -304,101 +357,132 @@ private fun ImportContent(
 
             else -> {
                 val currentNode = uiState.currentNode ?: root
-                LazyColumn(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentPadding = PaddingValues(
-                        start = AppSpacing.screenHorizontal - Spacing.s8,
-                        end = AppSpacing.screenHorizontal - Spacing.s8,
-                        top = AppSpacing.screenTop,
-                        bottom = AppSpacing.cardPadding,
-                    ),
                 ) {
-                    var hasPrecedingSection = false
-                    fun sectionTopSpacing(): Modifier =
-                        if (hasPrecedingSection) Modifier.padding(top = AppSpacing.cardGap) else Modifier
-
-                    if (limitedAccess) {
-                        item(key = "limited-banner") {
-                            LimitedAccessBanner(
-                                onOpenSettings = onOpenSettings,
-                                modifier = Modifier.padding(horizontal = Spacing.s8),
-                            )
-                        }
-                        hasPrecedingSection = true
-                    }
-                    if (uiState.currentPath.isNotEmpty()) {
-                        val topSpacing = sectionTopSpacing()
-                        item(key = "breadcrumb") {
-                            BreadcrumbBar(
-                                crumbs = MediaFolderTree.breadcrumbs(uiState.currentPath),
-                                onNavigate = onEnterDirectory,
-                                modifier = topSpacing,
-                            )
-                        }
-                        hasPrecedingSection = true
-                    }
-                    val currentFolderSpacing = sectionTopSpacing()
-                    item(key = "current-folder") {
-                        CurrentFolderCard(
-                            node = currentNode,
-                            currentPath = uiState.currentPath,
-                            selectedPaths = selectedPaths,
-                            onToggleSelection = { onToggleSelection(uiState.currentPath) },
-                            modifier = currentFolderSpacing.padding(horizontal = Spacing.s8),
+                    if (searchExpanded || searchActive) {
+                        ImportSearchInput(
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClearQuery = onClearSearch,
                         )
                     }
-                    hasPrecedingSection = true
-                    if (currentNode.children.isNotEmpty()) {
-                        val headerSpacing = sectionTopSpacing()
-                        item(key = "children-header") {
-                            SectionHeader(
-                                title = "子文件夹",
-                                meta = "${currentNode.children.size} 个 · 勾选整夹导入",
-                                modifier = headerSpacing.padding(horizontal = Spacing.s8),
-                            )
+                    if (searchActive) {
+                        val searchRows = remember(root, uiState.searchQuery) {
+                            FolderTreeSearchPolicy.visibleRows(root, uiState.searchQuery)
                         }
-                        itemsIndexed(
-                            items = currentNode.children,
-                            key = { _, child -> "dir:" + child.path },
-                        ) { index, child ->
-                            GroupedRowContainer(
-                                isFirst = index == 0,
-                                isLast = index == currentNode.children.lastIndex,
-                            ) {
-                                FolderNodeRow(
-                                    node = child,
-                                    selected = child.path in selectedPaths,
-                                    coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
-                                        child.path,
-                                        selectedPaths,
-                                    ),
-                                    onEnter = { onEnterDirectory(child.path) },
-                                    onToggleSelection = { onToggleSelection(child.path) },
+                        FolderSearchResults(
+                            rows = searchRows,
+                            selectedPaths = selectedPaths,
+                            limitedAccess = limitedAccess,
+                            onOpenSettings = onOpenSettings,
+                            onEnterDirectory = onEnterDirectory,
+                            onToggleSelection = onToggleSelection,
+                            onClearSearch = onClearSearch,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentPadding = PaddingValues(
+                                start = AppSpacing.screenHorizontal - Spacing.s8,
+                                end = AppSpacing.screenHorizontal - Spacing.s8,
+                                top = AppSpacing.screenTop,
+                                bottom = AppSpacing.cardPadding,
+                            ),
+                        ) {
+                            var hasPrecedingSection = false
+                            fun sectionTopSpacing(): Modifier =
+                                if (hasPrecedingSection) Modifier.padding(top = AppSpacing.cardGap) else Modifier
+
+                            if (limitedAccess) {
+                                item(key = "limited-banner") {
+                                    LimitedAccessBanner(
+                                        onOpenSettings = onOpenSettings,
+                                        modifier = Modifier.padding(horizontal = Spacing.s8),
+                                    )
+                                }
+                                hasPrecedingSection = true
+                            }
+                            if (uiState.currentPath.isNotEmpty()) {
+                                val topSpacing = sectionTopSpacing()
+                                item(key = "breadcrumb") {
+                                    BreadcrumbBar(
+                                        crumbs = MediaFolderTree.breadcrumbs(uiState.currentPath),
+                                        onNavigate = onEnterDirectory,
+                                        modifier = topSpacing,
+                                    )
+                                }
+                                hasPrecedingSection = true
+                            }
+                            val currentFolderSpacing = sectionTopSpacing()
+                            item(key = "current-folder") {
+                                CurrentFolderCard(
+                                    node = currentNode,
+                                    currentPath = uiState.currentPath,
+                                    selectedPaths = selectedPaths,
+                                    onToggleSelection = { onToggleSelection(uiState.currentPath) },
+                                    modifier = currentFolderSpacing.padding(horizontal = Spacing.s8),
                                 )
                             }
-                        }
-                        hasPrecedingSection = true
-                    }
-                    if (currentNode.directMedia.isNotEmpty()) {
-                        val headerSpacing = sectionTopSpacing()
-                        item(key = "media-header") {
-                            SectionHeader(
-                                title = "当前文件夹的媒体",
-                                meta = "${currentNode.directMedia.size} 个",
-                                modifier = headerSpacing.padding(horizontal = Spacing.s8),
-                            )
-                        }
-                        itemsIndexed(
-                            items = currentNode.directMedia,
-                            key = { _, media -> "media:" + media.uri },
-                        ) { index, media ->
-                            GroupedRowContainer(
-                                isFirst = index == 0,
-                                isLast = index == currentNode.directMedia.lastIndex,
-                            ) {
-                                DirectMediaRow(candidate = media)
+                            hasPrecedingSection = true
+                            if (currentNode.children.isNotEmpty()) {
+                                val headerSpacing = sectionTopSpacing()
+                                item(key = "children-header") {
+                                    SectionHeader(
+                                        title = "子文件夹",
+                                        meta = "${currentNode.children.size} 个 · 勾选整夹导入",
+                                        modifier = headerSpacing.padding(horizontal = Spacing.s8),
+                                    )
+                                }
+                                itemsIndexed(
+                                    items = currentNode.children,
+                                    key = { _, child -> "dir:" + child.path },
+                                ) { index, child ->
+                                    GroupedRowContainer(
+                                        isFirst = index == 0,
+                                        isLast = index == currentNode.children.lastIndex,
+                                    ) {
+                                        FolderNodeRow(
+                                            node = child,
+                                            selected = child.path in selectedPaths,
+                                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                                child.path,
+                                                selectedPaths,
+                                            ),
+                                            onEnter = { onEnterDirectory(child.path) },
+                                            onToggleSelection = { onToggleSelection(child.path) },
+                                        )
+                                    }
+                                }
+                                hasPrecedingSection = true
+                            }
+                            if (currentNode.directMedia.isNotEmpty()) {
+                                val headerSpacing = sectionTopSpacing()
+                                item(key = "media-header") {
+                                    SectionHeader(
+                                        title = "当前文件夹的媒体",
+                                        meta = "${currentNode.directMedia.size} 个",
+                                        modifier = headerSpacing.padding(horizontal = Spacing.s8),
+                                    )
+                                }
+                                itemsIndexed(
+                                    items = currentNode.directMedia,
+                                    key = { _, media -> "media:" + media.uri },
+                                ) { index, media ->
+                                    GroupedRowContainer(
+                                        isFirst = index == 0,
+                                        isLast = index == currentNode.directMedia.lastIndex,
+                                    ) {
+                                        DirectMediaRow(candidate = media)
+                                    }
+                                }
                             }
                         }
                     }

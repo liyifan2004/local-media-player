@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportFolderTreeNode、ImportSummary
-[OUTPUT]: 导出 ImportViewModel、ImportUiState、ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径与已选文件夹集合（互不嵌套），把所选文件夹转为导入计划并落库。
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery 与 isSearchActive 派生值）、ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词与已选文件夹集合（互不嵌套），切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanner
+import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
@@ -28,12 +29,16 @@ data class ImportUiState(
     val isLoading: Boolean = false,
     val root: ImportFolderTreeNode? = null,
     val currentPath: String = "",
+    val searchQuery: String = "",
     val selectedPaths: Set<String> = emptySet(),
     val isImporting: Boolean = false,
     val errorMessage: String? = null,
 ) {
     val currentNode: ImportFolderTreeNode?
         get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
+
+    val isSearchActive: Boolean
+        get() = FolderTreeSearchPolicy.isSearchActive(searchQuery)
 
     val selectedFolderCount: Int
         get() = MediaFolderTree.normalizeSelection(selectedPaths).size
@@ -89,15 +94,28 @@ class ImportViewModel(
     fun enterDirectory(path: String) {
         val root = _uiState.value.root ?: return
         val node = MediaFolderTree.findNode(root, path) ?: return
-        _uiState.update { it.copy(currentPath = node.path) }
+        _uiState.update { it.copy(currentPath = node.path, searchQuery = "") }
     }
 
     /** 返回上一级系统目录；已在存储根目录时返回 false。 */
     fun navigateUp(): Boolean {
         val current = _uiState.value.currentPath
         if (current.isEmpty()) return false
-        _uiState.update { it.copy(currentPath = MediaFolderTree.parentDirectory(current)) }
+        _uiState.update {
+            it.copy(
+                currentPath = MediaFolderTree.parentDirectory(current),
+                searchQuery = "",
+            )
+        }
         return true
+    }
+
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun clearSearch() {
+        _uiState.update { it.copy(searchQuery = "") }
     }
 
     fun toggleSelection(path: String) {

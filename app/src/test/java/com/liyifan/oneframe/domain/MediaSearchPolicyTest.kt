@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSearchPolicy、MediaSearchFilter、MediaType
-[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、LIKE 转义、匹配过滤（含仅收藏与标签组合筛选）、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
-[POS]: domain 层搜索规则的单元测试。锁定空白查询、大小写不敏感、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
+[OUTPUT]: 导出 MediaSearchPolicyTest（搜索词规范化、词元拆分 tokenizeQuery 与上限、LIKE 转义、多词 AND 匹配、匹配过滤（含仅收藏与标签组合筛选）、位置标签、匹配区间与搜索历史规范化/去重/限制/删除/编解码测试）
+[POS]: domain 层搜索规则的单元测试。锁定空白查询、多词拆分与大小写不敏感去重、词元上限、多词 AND 跨字段匹配、通配符转义、筛选条件、目录标签、关键词高亮区间边界与最近搜索历史边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,73 @@ class MediaSearchPolicyTest {
     fun matchesQuery_trims_query_and_rejects_blank() {
         assertTrue(MediaSearchPolicy.matchesQuery("Episode 2", "ep2.mp4", "  episode  "))
         assertFalse(MediaSearchPolicy.matchesQuery("Episode 2", "ep2.mp4", "   "))
+    }
+
+    @Test
+    fun tokenizeQuery_splits_on_any_whitespace_and_drops_outer_blanks() {
+        assertEquals(
+            listOf("foo", "bar", "baz"),
+            MediaSearchPolicy.tokenizeQuery("  foo\t bar\n\nbaz  "),
+        )
+        assertEquals(listOf("第一集", "EP01"), MediaSearchPolicy.tokenizeQuery(" 第一集   EP01 "))
+    }
+
+    @Test
+    fun tokenizeQuery_returns_empty_for_blank_input() {
+        assertEquals(emptyList<String>(), MediaSearchPolicy.tokenizeQuery(""))
+        assertEquals(emptyList<String>(), MediaSearchPolicy.tokenizeQuery("   \t\n  "))
+    }
+
+    @Test
+    fun tokenizeQuery_deduplicates_case_insensitively_keeping_first_occurrence() {
+        assertEquals(
+            listOf("Foo", "BAR"),
+            MediaSearchPolicy.tokenizeQuery("Foo foo BAR bar FOO"),
+        )
+        assertEquals(
+            listOf("Épisode", "EP02"),
+            MediaSearchPolicy.tokenizeQuery("Épisode épisode EP02"),
+        )
+    }
+
+    @Test
+    fun tokenizeQuery_caps_token_count_at_max_query_tokens() {
+        assertEquals(8, MediaSearchPolicy.MAX_QUERY_TOKENS)
+        val query = (1..12).joinToString(" ") { "t$it" }
+        assertEquals(
+            (1..8).map { "t$it" },
+            MediaSearchPolicy.tokenizeQuery(query),
+        )
+    }
+
+    @Test
+    fun tokenizeQuery_duplicates_do_not_consume_token_limit() {
+        val query = "a A a b c d e f g h i"
+        assertEquals(
+            listOf("a", "b", "c", "d", "e", "f", "g", "h"),
+            MediaSearchPolicy.tokenizeQuery(query),
+        )
+    }
+
+    @Test
+    fun matchesQuery_matches_multi_word_queries_in_any_order() {
+        assertTrue(MediaSearchPolicy.matchesQuery("The Bar of Foo", "clip.mp4", "foo bar"))
+        assertTrue(MediaSearchPolicy.matchesQuery("The Bar of Foo", "clip.mp4", "BAR foo"))
+        assertFalse(MediaSearchPolicy.matchesQuery("The Bar of Foo", "clip.mp4", "foo baz"))
+    }
+
+    @Test
+    fun matchesQuery_allows_tokens_to_match_across_title_and_file_name() {
+        assertTrue(MediaSearchPolicy.matchesQuery("Episode Alpha", "beta_1080p.mp4", "alpha beta"))
+        assertTrue(MediaSearchPolicy.matchesQuery("Episode Alpha", "beta_1080p.mp4", "beta ALPHA"))
+        assertFalse(MediaSearchPolicy.matchesQuery("Episode Alpha", "beta_1080p.mp4", "alpha gamma"))
+    }
+
+    @Test
+    fun matchesQuery_multi_word_is_case_insensitive_and_tolerates_whitespace_and_duplicates() {
+        assertTrue(MediaSearchPolicy.matchesQuery("My Foo Movie", "foo_bar.MP4", "  FOO\tBar  foo "))
+        assertFalse(MediaSearchPolicy.matchesQuery("My Foo Movie", "foo_bar.MP4", "foo qux"))
+        assertFalse(MediaSearchPolicy.matchesQuery("My Foo Movie", "foo_bar.MP4", "   "))
     }
 
     @Test

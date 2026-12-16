@@ -1,0 +1,151 @@
+/*
+[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
+[OUTPUT]: 导出内部可组合函数 FolderSearchResults（搜索结果列表与无结果空态）与 FolderSearchContextRow（祖先上下文行）
+[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选与进入行为，祖先行只作层级上下文；自身不持有状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.importflow
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.domain.FolderTreeSearchRow
+import com.liyifan.oneframe.domain.ImportFolderTreeNode
+import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+private const val MAX_SEARCH_INDENT_DEPTH = 6
+
+@Composable
+internal fun FolderSearchResults(
+    rows: List<FolderTreeSearchRow>,
+    selectedPaths: Set<String>,
+    limitedAccess: Boolean,
+    onOpenSettings: () -> Unit,
+    onEnterDirectory: (String) -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onClearSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (rows.isEmpty()) {
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            EmptyState(
+                icon = Icons.Rounded.Search,
+                title = "未找到匹配的文件夹",
+                description = "换个关键词试试，或清除搜索查看全部文件夹。",
+                action = {
+                    AppSecondaryButton(text = "清除搜索", onClick = onClearSearch)
+                },
+            )
+        }
+        return
+    }
+    val matchedCount = remember(rows) { rows.count { it.matched } }
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(
+            start = AppSpacing.screenHorizontal - Spacing.s8,
+            end = AppSpacing.screenHorizontal - Spacing.s8,
+            top = AppSpacing.screenTop,
+            bottom = AppSpacing.cardPadding,
+        ),
+    ) {
+        if (limitedAccess) {
+            item(key = "search-limited-banner") {
+                LimitedAccessBanner(
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.padding(horizontal = Spacing.s8),
+                )
+            }
+        }
+        item(key = "search-header") {
+            SectionHeader(
+                title = "搜索结果",
+                meta = "找到 $matchedCount 个文件夹",
+                modifier = Modifier.padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop),
+            )
+        }
+        itemsIndexed(
+            items = rows,
+            key = { _, row -> "search:" + row.node.path },
+        ) { index, row ->
+            val indent = Spacing.s12 * minOf(row.depth, MAX_SEARCH_INDENT_DEPTH)
+            Box(modifier = Modifier.padding(start = indent)) {
+                GroupedRowContainer(
+                    isFirst = index == 0,
+                    isLast = index == rows.lastIndex,
+                ) {
+                    if (row.matched) {
+                        FolderNodeRow(
+                            node = row.node,
+                            selected = row.node.path in selectedPaths,
+                            coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(
+                                row.node.path,
+                                selectedPaths,
+                            ),
+                            onEnter = { onEnterDirectory(row.node.path) },
+                            onToggleSelection = { onToggleSelection(row.node.path) },
+                        )
+                    } else {
+                        FolderSearchContextRow(node = row.node)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FolderSearchContextRow(node: ImportFolderTreeNode) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.FolderOpen,
+            contentDescription = null,
+            tint = appColors.textTertiary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(Spacing.s8))
+        Text(
+            text = node.name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = appColors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
