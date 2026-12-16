@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（buildAnnotatedString、LinkAnnotation、TextLinkStyles）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader 与 ui.theme
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中可点击的 GitHub 仓库链接）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号与常量文案，不发起任何网络请求。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号与常量文案，不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,6 +64,7 @@ private val privacyStatements = listOf(
     "网络仅用于检查更新、从 GitHub 下载安装包，以及未来用户主动发起的在线能力。",
     "已关闭系统云备份（allowBackup=false），数据不会随系统备份离开本机。",
     "导出设置只在用户主动选择文件后写入本地，不会自动上传任何内容。",
+    "媒体库备份包含媒体 URI、播放进度与收藏，仅由用户主动导出到本地文件，不包含文件名与路径。",
 )
 
 private val openSourceComponents = listOf(

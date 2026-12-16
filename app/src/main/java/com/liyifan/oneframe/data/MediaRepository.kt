@@ -1,15 +1,18 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy
-[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、收藏标记更新、清空最近播放记录、删除文件夹）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度。
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats
+[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、收藏标记更新、清空最近播放记录、删除文件夹、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.LibraryBackup
+import com.liyifan.oneframe.domain.LibraryBackupEntry
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.MergeStats
 import com.liyifan.oneframe.domain.PlannedImportFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -129,5 +132,36 @@ class MediaRepository(
 
     suspend fun deleteFolder(folderId: Long) {
         folderDao.deleteFolderWithItems(folderId)
+    }
+
+    /** 导出有播放进度或收藏标记的条目，按 uri 排序；不包含文件名与路径。 */
+    suspend fun exportLibraryBackupEntries(): List<LibraryBackupEntry> =
+        mediaItemDao.getAll()
+            .asSequence()
+            .filter { entity -> entity.positionMs > 0L || entity.isFavorite }
+            .map { entity ->
+                LibraryBackupEntry(
+                    uri = entity.uri,
+                    positionMs = entity.positionMs,
+                    lastPlayedAt = entity.lastPlayedAt,
+                    isFavorite = entity.isFavorite,
+                )
+            }
+            .sortedBy { entry -> entry.uri }
+            .toList()
+
+    /** 按 uri 匹配现有媒体库条目并写回进度、最近播放时间与收藏；未知 uri 跳过并计入 skipped。 */
+    suspend fun importLibraryBackup(entries: List<LibraryBackupEntry>): MergeStats {
+        val existingUris = mediaItemDao.getAll().mapTo(HashSet()) { entity -> entity.uri }
+        val plan = LibraryBackup.mergeIntoExisting(entries, existingUris)
+        for (entry in plan.entries) {
+            mediaItemDao.applyBackupEntry(
+                uri = entry.uri,
+                positionMs = entry.positionMs,
+                playedAt = entry.lastPlayedAt,
+                isFavorite = entry.isFavorite,
+            )
+        }
+        return plan.stats
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.core.view.WindowCompat、android.content.Intent、kotlinx.coroutines.flow.MutableStateFlow、同包的 AppContainer、ui.navigation（AppNavHost、AppShortcut）、ui.player.PipModeState、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings.LocalAppSettingsRepository、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.core.view.WindowCompat、android.content.Intent、kotlinx.coroutines.flow.MutableStateFlow、同包的 AppContainer、ui.navigation（AppNavHost、AppShortcut）、ui.player.PipModeState、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色；启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层。
+[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色；启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import androidx.compose.ui.Modifier
 import com.liyifan.oneframe.ui.navigation.AppNavHost
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
                 LocalThumbnailStore provides container.thumbnailStore,
                 LocalPlaybackEngine provides container.playbackEngine,
                 LocalAppSettingsRepository provides container.settingsRepository,
+                LocalMediaRepository provides container.repository,
                 LocalUpdateManager provides container.updateManager,
             ) {
                 OneFrameTheme(

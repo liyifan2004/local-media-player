@@ -22,7 +22,9 @@ members:
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
   PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）
+  SubtitleFilePolicy.kt: 外挂字幕文件规则（扩展名到 MIME 映射 srt/vtt/webvtt/ssa/ass/ttml/xml、文件名语言标签推断与规范化为 zh-Hans/zh-Hant/zh/en/ja/ko 或小写 2–3 字母代码、跳过 forced/sdh 等后缀词、displayLabel 生成「中文 · 文件名」标签）
   AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x）
   AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码；encode 生成 version=1 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel），decode 用内置解析器忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认，上限 64KB，不依赖 Android org.json
   PipAspectPolicy.kt: 画中画宽高比纯规则（PipAspectRatio；未知/非法尺寸回退 16:9，超宽 >2.39 夹取 239:100，超窄 <0.418410 夹取 100:239，其余约分保留，覆盖竖屏视频）
+  LibraryBackup.kt: 纯 Kotlin 媒体库备份 JSON 编解码与合并规则；LibraryBackupEntry 仅含 uri/positionMs/lastPlayedAt/isFavorite，encode 生成 version=1 的 {"version":1,"items":[...]}（不含文件名与路径），decode 用内置解析器忽略未知字段、校验版本与字段类型/整数范围、上限 512KB、负进度归零与非正 lastPlayedAt 归 null，mergeIntoExisting 按 URI 匹配现有条目、重复 URI 保留最近播放时间、跳过未知/空 URI 并返回 MergeStats（updated/skipped），不依赖 Android org.json
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
+[INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、LibraryBackup、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 回调）与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 JSON）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup），通过 Snackbar 与状态文案反馈结果。
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 oneframe-settings.json）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup）、媒体库备份导出（CreateDocument 写 oneframe-library-backup.json，仅含 URI/进度/最近播放/收藏）与导入（OpenDocument 限 512KB 读取、按 URI 匹配恢复），通过 Snackbar 与状态文案反馈结果；LocalMediaRepository 未注入时媒体库备份按钮禁用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SpeedApplyScope
@@ -85,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val BACKUP_FILE_NAME = "oneframe-settings.json"
+private const val LIBRARY_BACKUP_FILE_NAME = "oneframe-library-backup.json"
 
 @Composable
 fun SettingsRoute(
@@ -92,16 +94,24 @@ fun SettingsRoute(
     onAboutClick: () -> Unit = {},
 ) {
     val repository = LocalAppSettingsRepository.current
+    val mediaRepository = LocalMediaRepository.current
     val settings by repository.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var libraryBackupMessage by remember { mutableStateOf<String?>(null) }
 
-    val reportBackupResult: (String) -> Unit = { message ->
-        backupMessage = message
+    val reportMessage: (String, (String) -> Unit) -> Unit = { message, applyMessage ->
+        applyMessage(message)
         snackbarHostState.currentSnackbarData?.dismiss()
         scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+    val reportBackupResult: (String) -> Unit = { message ->
+        reportMessage(message) { backupMessage = it }
+    }
+    val reportLibraryBackupResult: (String) -> Unit = { message ->
+        reportMessage(message) { libraryBackupMessage = it }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -132,7 +142,7 @@ fun SettingsRoute(
             scope.launch {
                 val result = withContext(Dispatchers.IO) {
                     runCatching {
-                        val raw = readBackupText(context, uri, AppSettingsBackup.MAX_BYTES)
+                        val raw = readBackupText(context, uri, AppSettingsBackup.MAX_BYTES, "64KB")
                         AppSettingsBackup.decode(raw)
                     }
                 }
@@ -156,6 +166,74 @@ fun SettingsRoute(
         }
     }
 
+    val libraryExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        val target = mediaRepository
+        if (uri != null && target != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val entries = target.exportLibraryBackupEntries()
+                        writeBackupText(context, uri, LibraryBackup.encode(entries))
+                        entries.size
+                    }
+                }
+                reportLibraryBackupResult(
+                    result.fold(
+                        onSuccess = { count -> "已导出 $count 条播放进度与收藏" },
+                        onFailure = { error -> "导出失败：${error.message ?: "无法写入所选文件"}" },
+                    ),
+                )
+            }
+        }
+    }
+
+    val libraryImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        val target = mediaRepository
+        if (uri != null && target != null) {
+            scope.launch {
+                val decoded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val raw = readBackupText(context, uri, LibraryBackup.MAX_BYTES, "512KB")
+                        LibraryBackup.decode(raw)
+                    }
+                }
+                decoded.fold(
+                    onSuccess = { result ->
+                        when (result) {
+                            is LibraryBackup.DecodeResult.Success -> {
+                                val imported = withContext(Dispatchers.IO) {
+                                    runCatching { target.importLibraryBackup(result.entries) }
+                                }
+                                imported.fold(
+                                    onSuccess = { stats ->
+                                        reportLibraryBackupResult(
+                                            "已恢复 ${stats.updated} 条，跳过 ${stats.skipped} 条",
+                                        )
+                                    },
+                                    onFailure = { error ->
+                                        reportLibraryBackupResult(
+                                            "导入失败：${error.message ?: "无法写入媒体库"}",
+                                        )
+                                    },
+                                )
+                            }
+                            is LibraryBackup.DecodeResult.Failure -> {
+                                reportLibraryBackupResult(result.message)
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        reportLibraryBackupResult("导入失败：${error.message ?: "无法读取所选文件"}")
+                    },
+                )
+            }
+        }
+    }
+
     SettingsScreen(
         settings = settings,
         onBack = onBack,
@@ -172,6 +250,12 @@ fun SettingsRoute(
         onExportSettings = { exportLauncher.launch(BACKUP_FILE_NAME) },
         onImportSettings = {
             importLauncher.launch(arrayOf("application/json", "text/plain"))
+        },
+        libraryBackupMessage = libraryBackupMessage,
+        libraryBackupEnabled = mediaRepository != null,
+        onExportLibrary = { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) },
+        onImportLibrary = {
+            libraryImportLauncher.launch(arrayOf("*/*"))
         },
         snackbarHostState = snackbarHostState,
     )
@@ -193,6 +277,10 @@ private fun SettingsScreen(
     backupMessage: String?,
     onExportSettings: () -> Unit,
     onImportSettings: () -> Unit,
+    libraryBackupMessage: String?,
+    libraryBackupEnabled: Boolean,
+    onExportLibrary: () -> Unit,
+    onImportLibrary: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
     Scaffold(
@@ -335,9 +423,27 @@ private fun SettingsScreen(
                     AboutEntryRow(onClick = onAboutClick)
                     HorizontalDivider(color = appColors.borderSubtle)
                     BackupSection(
-                        backupMessage = backupMessage,
-                        onExportSettings = onExportSettings,
-                        onImportSettings = onImportSettings,
+                        title = "设置备份",
+                        subtitle = "导出当前设置到 JSON 文件，或从备份文件恢复；仅读写本机所选文件，不包含媒体库、播放进度与收藏",
+                        exportLabel = "导出设置",
+                        importLabel = "导入设置",
+                        message = backupMessage,
+                        enabled = true,
+                        stackButtons = false,
+                        onExport = onExportSettings,
+                        onImport = onImportSettings,
+                    )
+                    HorizontalDivider(color = appColors.borderSubtle)
+                    BackupSection(
+                        title = "播放进度与收藏备份",
+                        subtitle = "导出各媒体的播放进度、最近播放时间与收藏到 JSON 文件，或从备份恢复；按媒体 URI 匹配当前媒体库，不包含文件名与路径",
+                        exportLabel = "导出播放进度与收藏",
+                        importLabel = "导入播放进度与收藏",
+                        message = libraryBackupMessage,
+                        enabled = libraryBackupEnabled,
+                        stackButtons = true,
+                        onExport = onExportLibrary,
+                        onImport = onImportLibrary,
                     )
                 }
             }
@@ -379,32 +485,54 @@ private fun AboutEntryRow(onClick: () -> Unit) {
 
 @Composable
 private fun BackupSection(
-    backupMessage: String?,
-    onExportSettings: () -> Unit,
-    onImportSettings: () -> Unit,
+    title: String,
+    subtitle: String,
+    exportLabel: String,
+    importLabel: String,
+    message: String?,
+    enabled: Boolean,
+    stackButtons: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
 ) {
     Column(modifier = Modifier.padding(top = Spacing.s12, bottom = Spacing.s8)) {
-        SettingLabel(
-            title = "设置备份",
-            subtitle = "导出当前设置到 JSON 文件，或从备份文件恢复；仅读写本机所选文件，不包含媒体库与播放进度",
-        )
+        SettingLabel(title = title, subtitle = subtitle)
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
-            AppSecondaryButton(
-                text = "导出设置",
-                onClick = onExportSettings,
-                modifier = Modifier.weight(1f),
-            )
-            AppSecondaryButton(
-                text = "导入设置",
-                onClick = onImportSettings,
-                modifier = Modifier.weight(1f),
-            )
+        if (stackButtons) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                AppSecondaryButton(
+                    text = exportLabel,
+                    onClick = onExport,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                AppSecondaryButton(
+                    text = importLabel,
+                    onClick = onImport,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                AppSecondaryButton(
+                    text = exportLabel,
+                    onClick = onExport,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                )
+                AppSecondaryButton(
+                    text = importLabel,
+                    onClick = onImport,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-        if (backupMessage != null) {
+        if (message != null) {
             Spacer(Modifier.height(Spacing.s8))
             Text(
-                text = backupMessage,
+                text = message,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textSecondary,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -421,7 +549,7 @@ private fun writeBackupText(context: Context, uri: Uri, text: String) {
     }
 }
 
-private fun readBackupText(context: Context, uri: Uri, maxBytes: Int): String {
+private fun readBackupText(context: Context, uri: Uri, maxBytes: Int, limitLabel: String): String {
     val stream = context.contentResolver.openInputStream(uri)
         ?: throw IllegalStateException("无法打开所选文件")
     val bytes = stream.use { input ->
@@ -432,7 +560,7 @@ private fun readBackupText(context: Context, uri: Uri, maxBytes: Int): String {
             val read = input.read(buffer)
             if (read < 0) break
             total += read
-            if (total > maxBytes) throw IllegalArgumentException("备份文件超过 64KB 上限")
+            if (total > maxBytes) throw IllegalArgumentException("备份文件超过 $limitLabel 上限")
             output.write(buffer, 0, read)
         }
         output.toByteArray()

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 MediaItemEntity 与 domain.MediaType
-[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、播放历史观察、收藏条目观察、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、进度条件更新、收藏标记更新、清空最近播放时间戳）
-[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入；收藏更新按 id 写入 isFavorite；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度。
+[OUTPUT]: 导出 MediaItemDao 接口（媒体条目观察、播放历史观察、收藏条目观察、全库快照查询、按文件夹/兄弟查询、按标题或文件名 LIKE 搜索、去重插入、进度条件更新、收藏标记更新、清空最近播放时间戳、按 uri 写回备份条目）
+[POS]: data 层的媒体条目访问边界。仅被 MediaRepository 使用；播放历史按 lastPlayedAt 大于 0 过滤并按 lastPlayedAt、id 倒序返回；兄弟查询返回同目录同类型的原始条目，排序由上层用 NaturalOrder 完成；搜索接收已转义并带通配符的 LIKE 模式并按 addedAt 倒序返回；进度更新仅在 positionMs 变化时写库以减少无效写入；收藏更新按 id 写入 isFavorite；清空最近播放只把 lastPlayedAt 置空，保留 positionMs 进度；getAll 提供导出与导入匹配的全库快照；applyBackupEntry 按唯一 uri 整体写回 positionMs、lastPlayedAt 与 isFavorite。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,9 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE id = :id")
     suspend fun getById(id: Long): MediaItemEntity?
 
+    @Query("SELECT * FROM media_items")
+    suspend fun getAll(): List<MediaItemEntity>
+
     @Query(
         "SELECT * FROM media_items " +
             "WHERE title LIKE :pattern ESCAPE '\\' OR fileName LIKE :pattern ESCAPE '\\' " +
@@ -59,4 +62,10 @@ interface MediaItemDao {
 
     @Query("UPDATE media_items SET lastPlayedAt = NULL WHERE lastPlayedAt IS NOT NULL")
     suspend fun clearRecentPlayed()
+
+    @Query(
+        "UPDATE media_items SET positionMs = :positionMs, lastPlayedAt = :playedAt, isFavorite = :isFavorite " +
+            "WHERE uri = :uri",
+    )
+    suspend fun applyBackupEntry(uri: String, positionMs: Long, playedAt: Long?, isFavorite: Boolean)
 }

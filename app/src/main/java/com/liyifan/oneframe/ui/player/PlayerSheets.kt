@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider、TextButton、MaterialTheme、图标；依赖 foundation FlowRow/布局/selectable/verticalScroll、LazyColumn/itemsIndexed；依赖 ui.components.ChoiceChip、ui.formatDuration；依赖 domain（PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerOption、TrackChoice、RepeatMode）与 ui.theme
 [OUTPUT]: 导出 SpeedSheetContent、VolumeSheetContent、BrightnessSheetContent、SleepTimerSheetContent、TrackSelectionSheetContent、QueueSheetContent 与装配六个 ModalBottomSheet 的 PlayerSheetsHost
-[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip 与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState 与提交回调。
+[POS]: ui/player 的底部弹层集合。PlayerSheetsHost 统一弹层外观（surface 底、24dp 圆角、outline 拖拽条）并装配倍速/音量/亮度/定时/音轨与字幕/播放队列内容；倍速滑杆经 PlaybackSpeedPolicy.snapToPreset、音量滑杆经 VolumeGainPolicy.snapToKeyLevel 做关键档位磁吸；亮度弹层提供 0.01–1 步进 0.01 滑杆、25/50/75/100% 预设、跟随系统恢复与百分比无障碍 stateDescription；音轨与字幕弹层按选项列表渲染单选行并本地乐观更新选中态，另有外挂字幕节显示当前外挂字幕标签、移除外挂字幕与选择字幕文件操作；播放队列弹层显示同目录同类型条目、循环模式 ChoiceChip 与当前项高亮并调用队列选择回调；PlayerScreen 传入可见性、SheetState 与提交回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -636,6 +636,9 @@ fun TrackSelectionSheetContent(
     onAudioSelect: (String) -> Unit,
     onSubtitleSelect: (String?) -> Unit,
     onClose: () -> Unit,
+    externalSubtitleLabel: String? = null,
+    onPickSubtitleFile: () -> Unit = {},
+    onRemoveExternalSubtitle: () -> Unit = {},
 ) {
     var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
     var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
@@ -726,6 +729,48 @@ fun TrackSelectionSheetContent(
                 }
             }
         }
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = "外挂字幕",
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        if (externalSubtitleLabel != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = externalSubtitleLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.accent,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+                SheetTextAction(
+                    text = "移除外挂字幕",
+                    enabled = true,
+                    onClick = onRemoveExternalSubtitle,
+                )
+            }
+        } else {
+            Text(
+                text = "未添加外挂字幕，可从系统文件选择器选择本地字幕文件",
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        SheetTextAction(
+            text = "选择字幕文件",
+            enabled = true,
+            onClick = onPickSubtitleFile,
+        )
         Spacer(Modifier.height(AppSpacing.blockGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -918,6 +963,9 @@ fun PlayerSheetsHost(
     onAudioSelect: (String) -> Unit = {},
     onSubtitleSelect: (String?) -> Unit = {},
     onTracksDismiss: () -> Unit = {},
+    externalSubtitleLabel: String? = null,
+    onPickSubtitleFile: () -> Unit = {},
+    onRemoveExternalSubtitle: () -> Unit = {},
     brightnessSheetVisible: Boolean = false,
     brightnessSheetState: SheetState? = null,
     brightnessValue: Float = 0.5f,
@@ -1018,6 +1066,9 @@ fun PlayerSheetsHost(
                 onAudioSelect = onAudioSelect,
                 onSubtitleSelect = onSubtitleSelect,
                 onClose = onTracksDismiss,
+                externalSubtitleLabel = externalSubtitleLabel,
+                onPickSubtitleFile = onPickSubtitleFile,
+                onRemoveExternalSubtitle = onRemoveExternalSubtitle,
             )
         }
     }

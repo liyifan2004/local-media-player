@@ -17,6 +17,7 @@ members:
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（9 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与 id 解析测试（9 个用例）
+  SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME 扩展名大小写映射与非法扩展名、2 字母/中文变体/别名语言推断、质量后缀与连字符词跳过、未知通用代码、无语言回退与显示标签拼接（12 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
   SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
   AppSettingsBackupTest.kt: 设置备份 JSON 编解码测试：全字段与非默认设置 round-trip、八套主题与默认值 round-trip、未知字段与嵌套值忽略、非法/缺失版本失败、坏 JSON 失败、字段类型错误、旧主题键回退锌白石墨、缺失字段默认值、越界值夹取与不支持选项回退、Unicode 转义解析、超 64KB 拒绝（11 个用例）
@@ -24,4 +25,5 @@ members:
   MediaBrowsePolicyTest.kt: 观看状态边界、媒体类型过滤、仅收藏过滤、进度归一化、五种排序字段与升降序及兜底顺序测试（17 个用例）
   MediaSearchPolicyTest.kt: 查询规范化、LIKE 通配符转义、标题/文件名不区分大小写匹配、未看完与类型筛选、目录标签组装测试（12 个用例）
   PipAspectPolicyTest.kt: 画中画宽高比规则测试：标准横屏约分、竖屏保留、超宽/超窄夹取至 0.418410–2.39、未知/非法尺寸回退 16:9 与全样本范围内正数分子分母（6 个用例）
+  LibraryBackupTest.kt: 媒体库备份 JSON 编解码与合并规则测试：全字段与空库 round-trip、字符串转义与 Unicode 解码、未知字段与嵌套值忽略、版本校验、坏 JSON、字段类型/整数范围错误、缺失或空 URI 与条目结构错误、缺少条目列表、超 512KB 拒绝、缺失字段默认与负进度/非正时间归一化、合并匹配与跳过统计、重复 URI 保留最近播放时间、空 URI 跳过、同时间戳保留后者与 sanitizeEntry（16 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
