@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、八套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、MediaOverlayTokens（媒体遮罩固定色）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、八套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -200,6 +200,14 @@ object MediaOverlayTokens {
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
 }
+
+/** 媒体遮罩上的强调色：浅色主题在暗底上改用白色确保 ≥4.5:1，深色主题保留 accent。 */
+fun AppColors.overlayAccent(darkBackground: Boolean): Color =
+    if (darkBackground && isLight) Color.White else accent
+
+/** 媒体遮罩上的警告/定时激活色：浅色主题在暗底上改用白色，深色主题保留 warning。 */
+fun AppColors.overlayWarning(darkBackground: Boolean): Color =
+    if (darkBackground && isLight) Color.White else warning
 
 fun AppThemeId.toPalette(): AppColors = when (this) {
     AppThemeId.ZINC_LIGHT -> ZincLightPalette

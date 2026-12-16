@@ -636,7 +636,7 @@
 - **VIS-A29** 启动窗口底色跟随上次主题（当前 themes.xml 固定 `#FAFAFA`）（状态 ✅；v0.5.44；StartupThemePolicy + 八套启动样式；优先级 P1；res/values/colors.xml、themes.xml；DS §2.2）
 - **VIS-A30** `themes.xml` 补齐 `windowLightNavigationBar` 与主题明暗同步（状态 ✅；v0.5.47；values-v27 八套启动样式；优先级 P1；代码只有 windowLightStatusBar，DS §2.2 已声明导航栏；文档漂移）
 - **VIS-A31** 播放器内强制白色系统栏图标、退出恢复主题明暗的回归测试（状态 🔧；优先级 P2；PlayerScreenEffects.kt；DS §6.5）
-- **VIS-A32** 媒体遮罩上的 accent 元素（进度、定时激活）对比度检查与必要提亮（状态 ⬜；优先级 P1；PlayerControls.kt；DS §2.2）
+- **VIS-A32** 媒体遮罩上的 accent 元素（进度、定时激活）对比度检查与必要提亮（状态 ✅；v0.5.48；overlayAccent/overlayWarning + 黑底 4.5:1 测试；优先级 P1；PlayerControls.kt；DS §2.2）
 - **VIS-B1** 七个启动图标方向 SVG（01 单格–07 一·口）+ 四配色 + 16/24/32/48 尺寸对照页（状态 ✅；优先级 —；ICON；icons-showcase.html）
 - **VIS-B2** 品牌命名统一：中文「一格」、英文「OneFrame」、包名 `com.liyifan.oneframe`（状态 ✅；优先级 —；CLAUDE.md；memory 品牌定名）
 - **VIS-B3** 从 01–07 选定唯一启动图标方案（小尺寸优先 01/06/02，05/07 需配字标）（状态 🔀；优先级 P0；ICON 结语；DS omitted）
@@ -647,7 +647,7 @@
 - **VIS-B8** 新建通知小图标 `ic_stat_oneframe`（24dp 单色 alpha 剪影）（状态 ✅；优先级 P0；PRORULE vector/contrast；Android 通知规范）
 - **VIS-B9** PlaybackService 的 `setSmallIcon` 改用专用通知图标（当前用 `ic_launcher`）（状态 ✅；优先级 P0；PlaybackService.kt L188）
 - **VIS-B10** 接入 AndroidX SplashScreen（`androidx.core:core-splashscreen`）配置启动页图标与底色（状态 ⬜；优先级 P1；DS omitted；IMP android.md）
-- **VIS-B11** 兼容 Android 12+ 系统 Splash 与 API 26–31 的 `themes.xml` 启动主题一致（状态 ⬜；优先级 P1；A29；minSdk 26）
+- **VIS-B11** 兼容 Android 12+ 系统 Splash 与 API 26–31 的 `themes.xml` 启动主题一致（状态 ✅；v0.5.48；values-v31 windowSplashScreenBackground；优先级 P1；A29；minSdk 26）
 - **VIS-B12** 应用内品牌标记：关于页/设置页顶部加入选定图标或字标（状态 ✅；优先级 P1；PROP“品牌”段；EMPTY 空态）
 - **VIS-B13** 空态组件 `EmptyState` 接入品牌图形或品牌色容器（现为 surfaceElevated + accent 图标）（状态 🔧；优先级 P2；EmptyState.kt；PROP“品牌”段）
 - **VIS-B14** 首页/顶栏是否需要紧凑品牌字标（不挤占页面标题）（状态 🔀；优先级 P2；AppTopBar.kt；NUDGE 12 克制）

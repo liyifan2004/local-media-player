@@ -123,6 +123,24 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun media_overlay_accents_meet_four_point_five_to_one_on_black() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val pairs = listOf(
+                "overlayAccent / black" to palette.overlayAccent(darkBackground = true),
+                "overlayWarning / black" to palette.overlayWarning(darkBackground = true),
+            )
+            pairs.forEach { (label, foreground) ->
+                val ratio = contrast(foreground, Color.Black)
+                assertTrue(
+                    "${themeId.name} $label contrast $ratio < 4.5",
+                    ratio >= 4.5,
+                )
+            }
+        }
+    }
+
+    @Test
     fun light_and_dark_flags_match_theme_design() {
         val lightThemes = setOf(
             AppThemeId.ZINC_LIGHT,

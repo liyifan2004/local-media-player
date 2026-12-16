@@ -79,6 +79,8 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.overlayAccent
+import com.liyifan.oneframe.ui.theme.overlayWarning
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -116,7 +118,7 @@ fun TopBarOverlay(
     val foreground = if (withScrim) Color.White else appColors.textPrimary
     val secondaryForeground = if (withScrim) Color.White.copy(alpha = 0.78f) else appColors.textTertiary
     val actionTint = if (withScrim) Color.White else appColors.textSecondary
-    val overlayAccent = if (withScrim && appColors.isLight) Color.White else appColors.accent
+    val overlayAccent = appColors.overlayAccent(withScrim)
     val scrimModifier = if (withScrim) {
         Modifier.background(
             Brush.verticalGradient(
@@ -427,7 +429,7 @@ fun PlayerBottomControls(
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
-    val overlayAccent = if (darkOverlay && appColors.isLight) Color.White else appColors.accent
+    val overlayAccent = appColors.overlayAccent(darkOverlay)
     val platformHaptic = LocalHapticFeedback.current
     val currentHapticsEnabled = rememberUpdatedState(hapticsEnabled)
     val seekBarHaptic = remember(platformHaptic) {
@@ -519,7 +521,7 @@ fun PlayerBottomControls(
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
                 contentDescription = stringResource(R.string.player_playback_volume),
                 active = volumeLevel > 1f,
-                activeTint = if (darkOverlay && appColors.isLight) Color.White else appColors.warning,
+                activeTint = appColors.overlayWarning(darkOverlay),
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
                 onClick = onVolumeClick,
