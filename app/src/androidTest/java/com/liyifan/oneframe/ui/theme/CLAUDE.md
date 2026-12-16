@@ -2,5 +2,5 @@ module: androidTest/ui/theme/
 level: L2
 parent: ../CLAUDE.md
 members:
-  ThemeAuditScreenshotTest.kt: 八套主题设置页与目录网格巡检截图生成器（遍历 AppThemeId 渲染 SettingsRoute 与 FolderGridContent，输出 JPEG 到外部文件目录 theme-audit/；配合 scripts/theme-audit.sh 拉取）
+  ThemeAuditScreenshotTest.kt: 八套主题设置页/目录网格/首页巡检截图生成器（遍历 AppThemeId 渲染 SettingsRoute、FolderGridContent 与 HomeRoute，输出 JPEG 到外部文件目录 theme-audit/；配合 scripts/theme-audit.sh 拉取）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

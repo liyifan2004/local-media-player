@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity）、domain（AppThemeId、MediaType）
-[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页与目录网格页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、onRoot、captureToImage）、Android Bitmap 与文件输出、AppSettingsRepository、ThumbnailStore、SettingsRoute、FolderGridContent、FolderUiState、HomeRoute、HomeViewModel、OneFrameTheme、data（ImportedFolderEntity、MediaItemEntity、MediaLibraryDatabase、MediaRepository、ThumbnailStore）、domain（AppThemeId、MediaType、MediaCandidate、PlannedImportFolder、PlannedImportItem）、Room.inMemoryDatabaseBuilder 与 kotlinx.coroutines.runBlocking
+[OUTPUT]: 导出 ThemeAuditScreenshotTest（遍历八套主题渲染设置页、目录网格页与首页并输出 JPEG 巡检截图到应用外部文件目录 theme-audit/）
 [POS]: androidTest 的主题巡检截图生成器。配合 scripts/theme-audit.sh 拉取八套主题设置页截图用于视觉评审与回归对照。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,20 +19,32 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaLibraryDatabase
+import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.domain.PlannedImportItem
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.folder.FolderGridContent
 import com.liyifan.oneframe.ui.folder.FolderUiState
+import com.liyifan.oneframe.ui.home.HomeRoute
+import com.liyifan.oneframe.ui.home.HomeViewModel
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -151,5 +163,80 @@ class ThemeAuditScreenshotTest {
             positionMs = if (id == 1L) 60_000L else 0L,
             isFavorite = id == 2L || id == 4L,
         )
+
+    @Test
+    fun capture_home_for_all_eight_themes() {
+        val thumbnailStore = ThumbnailStore(context)
+        val database = Room.inMemoryDatabaseBuilder(context, MediaLibraryDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val repository = MediaRepository(
+            folderDao = database.importedFolderDao(),
+            mediaItemDao = database.mediaItemDao(),
+            externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        )
+        runBlocking {
+            repository.importFolders(
+                listOf(
+                    PlannedImportFolder(
+                        sourcePath = "Movies/Sample",
+                        name = "示例文件夹",
+                        items = listOf(
+                            sampleItem(1L, "晨间片段", MediaType.VIDEO, "晨间片段.mp4"),
+                            sampleItem(2L, "夜间配乐", MediaType.AUDIO, "夜间配乐.mp3"),
+                        ).mapIndexed { index, entity ->
+                            PlannedImportItem(
+                                candidate = MediaCandidate(
+                                    uri = entity.uri,
+                                    fileName = entity.fileName,
+                                    title = entity.title,
+                                    directoryPath = "",
+                                    mediaType = entity.mediaType,
+                                    durationMs = entity.durationMs,
+                                    sizeBytes = entity.sizeBytes,
+                                    dateModifiedMs = 0L,
+                                ),
+                                relativePath = entity.relativePath,
+                                parentPath = entity.parentPath,
+                                fileName = entity.fileName,
+                            )
+                        },
+                    ),
+                ),
+            )
+        }
+        val viewModel = HomeViewModel(repository = repository)
+        val currentTheme = mutableStateOf(AppThemeId.ZINC_LIGHT)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalThumbnailStore provides thumbnailStore) {
+                OneFrameTheme(themeId = currentTheme.value) {
+                    HomeRoute(
+                        viewModel = viewModel,
+                        importResultMessage = null,
+                        onImportResultMessageShown = {},
+                        onImportClick = {},
+                        onSettingsClick = {},
+                        onSearchClick = {},
+                        onHistoryClick = {},
+                        onFavoritesClick = {},
+                        onFolderClick = {},
+                        onPlayItem = {},
+                        onOpenNetworkMedia = {},
+                    )
+                }
+            }
+        }
+        val outputDir = File(context.getExternalFilesDir(null), "theme-audit").apply { mkdirs() }
+        AppThemeId.entries.forEach { themeId ->
+            composeRule.runOnUiThread { currentTheme.value = themeId }
+            composeRule.waitForIdle()
+            val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+            val file = File(outputDir, "home_${themeId.storageKey}.jpg")
+            FileOutputStream(file).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+            }
+            assertTrue("截图写入失败：${file.absolutePath}", file.length() > 0L)
+        }
+    }
 
 }

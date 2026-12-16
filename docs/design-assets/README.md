@@ -20,8 +20,9 @@
 
 - `theme-screens/settings/*.jpg`：八套主题设置页基线截图（由 `ThemeAuditScreenshotTest` 生成）。
 - `theme-screens/folder/*.jpg`：八套主题目录网格页基线截图（含示例文件夹媒体卡）。
+- `theme-screens/home/*.jpg`：八套主题首页基线截图（含示例文件夹卡与空白占位）。
 - 重新生成：`./scripts/theme-audit.sh`（自动安装 debug/androidTest APK，运行截图测试并拉取到 `build/theme-audit/`）。
-- 首页/播放器基线截图与自动像素对比工具待后续补充。
+- 播放器基线截图与自动像素对比工具待后续补充。
 
 ## 导出流程
 
