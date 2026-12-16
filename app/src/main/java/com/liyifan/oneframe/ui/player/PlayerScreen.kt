@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、MediaType、PipAspectPolicy、PlaybackSpeedPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、VideoSize、UnstableApi、PlayerView）与图标（PhotoCamera、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PipAspectPolicy、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture/CaptureResult、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）以及「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口。PlayerScreen 持有播放会话状态容器、动作集合与仅存在于组合内的 PlayerView 引用，驱动通知权限、亮屏与系统栏、PiP 视频状态上报、进入播放页一次性从持久化设置恢复均衡器开关/预设/5 段增益到播放引擎（不随设置后续变化重置，静默降级不弹 HUD）、手势与进度副作用、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕一次性恢复）、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁以及「保存当前画面」截图回调（经 PlayerCapture 抓帧、防重复点击并复用 HUD 提示），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染；视觉、手势、动作、外挂字幕、状态容器与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import android.content.Context
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
@@ -35,9 +36,11 @@ import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
+import com.liyifan.oneframe.domain.LockBackAction
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
@@ -122,7 +125,8 @@ internal fun PlayerScreen(
     val sleepTimer = rememberPlayerSleepTimerState()
     val sleepTimerState = sleepTimer.state
     val seekStepMs = settings.doubleTapSeekStepMs
-    val showHud: (PlayerHud) -> Unit = { newHud ->
+    val showHud: (PlayerHud) -> Unit = showHud@{ newHud ->
+        if (ui.isControlsLocked) return@showHud
         ui.hud = newHud
         ui.hudVisible = true
         ui.hudRevision++
@@ -134,6 +138,7 @@ internal fun PlayerScreen(
         mediaUri = item.uri,
         showHud = showHud,
     )
+    var lastPlayedItemId by remember { mutableStateOf(item.id) }
     val actions = PlayerScreenActions(
         context = context,
         activity = activity,
@@ -155,6 +160,13 @@ internal fun PlayerScreen(
         onBack = onBack,
         onOpenDirectory = onOpenDirectory,
     )
+
+    BackHandler(enabled = ui.isControlsLocked) {
+        val action = PlayerLockPolicy.consumeBackWhenLocked(ui.isControlsLocked)
+        if (action == LockBackAction.UNLOCK) {
+            actions.unlockControls()
+        }
+    }
 
     val onCaptureFrame: () -> Unit = {
         if (!ui.isCapturing) {
@@ -201,6 +213,10 @@ internal fun PlayerScreen(
     LaunchedEffect(isInPip) {
         if (isInPip) {
             ui.pipWasActive = true
+            if (PlayerLockPolicy.shouldUnlockOnPipEnter(isInPip)) {
+                ui.isControlsLocked = false
+                ui.lockOverlayVisible = false
+            }
             if (ui.longPressHolding) {
                 ui.longPressHolding = false
                 player.setPlaybackSpeed(itemUi.speed)
@@ -274,6 +290,15 @@ internal fun PlayerScreen(
     }
 
     LaunchedEffect(item.id, state.playRequestId) {
+        val mediaChanged = lastPlayedItemId != item.id
+        lastPlayedItemId = item.id
+        if (mediaChanged) {
+            ui.isControlsLocked = PlayerLockPolicy.resolveLockStateAfterMediaChange(
+                locked = ui.isControlsLocked,
+                mediaChanged = true,
+            )
+            ui.lockOverlayVisible = false
+        }
         ui.isEnded = false
         ui.endedBySleepTimer = false
         ui.longPressHolding = false
@@ -413,6 +438,7 @@ internal fun PlayerScreen(
         tracksSheetVisible = ui.tracksSheetVisible,
         brightnessSheetVisible = ui.brightnessSheetVisible,
         queueSheetVisible = ui.queueSheetVisible,
+        isLocked = ui.isControlsLocked,
     )
 
     HudAutoHideEffect(hudVisible = ui.hudVisible, revision = ui.hudRevision) {
@@ -423,7 +449,7 @@ internal fun PlayerScreen(
         activity = activity,
         view = view,
         isVideo = isVideo,
-        controlsVisible = ui.controlsVisible,
+        controlsVisible = ui.controlsVisible || ui.isControlsLocked,
         isEnded = ui.isEnded,
         playbackErrorMessage = ui.playbackErrorMessage,
         speedSheetVisible = ui.speedSheetVisible,

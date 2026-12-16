@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、kotlinx.coroutines 与 domain.MediaType
-[OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存）
-[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存。
+[INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、kotlinx.coroutines（含 CancellationException）与 domain.MediaType
+[OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
+[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
 import com.liyifan.oneframe.domain.MediaType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -23,12 +24,29 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
+data class ThumbnailCacheUsage(
+    val bytes: Long,
+    val fileCount: Int,
+)
+
+data class ThumbnailCacheClearResult(
+    val clearedBytes: Long,
+    val clearedFiles: Int,
+    val errorMessage: String? = null,
+) {
+    val isSuccess: Boolean get() = errorMessage == null
+}
+
 class ThumbnailStore(context: Context) {
     private val appContext: Context = context.applicationContext
     private val thumbnailDirectory: File = File(appContext.cacheDir, "thumbnails").apply { mkdirs() }
     private val extractSemaphore = Semaphore(permits = 2)
     private val inFlight = mutableMapOf<String, Mutex>()
     private val inFlightLock = Mutex()
+    private val cacheMutationLock = Mutex()
+
+    @Volatile
+    private var cacheGeneration = 0L
 
     private val memoryCache = object : LruCache<String, Bitmap>(MEMORY_CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
@@ -44,21 +62,30 @@ class ThumbnailStore(context: Context) {
             val keyMutex = inFlightLock.withLock { inFlight.getOrPut(uri) { Mutex() } }
             keyMutex.withLock {
                 memoryCache.get(uri)?.let { return@withLock it }
+                val generation = cacheMutationLock.withLock { cacheGeneration }
                 val cacheFile = File(thumbnailDirectory, cacheFileName(uri))
                 val fromDisk = if (cacheFile.exists()) decodeFile(cacheFile.absolutePath) else null
                 if (fromDisk != null) {
-                    memoryCache.put(uri, fromDisk)
+                    cacheMutationLock.withLock {
+                        if (cacheGeneration == generation) {
+                            memoryCache.put(uri, fromDisk)
+                        }
+                    }
                     return@withLock fromDisk
                 }
                 extractSemaphore.withPermit {
                     val extracted = runCatching { extractBitmap(uri, mediaType) }.getOrNull()
                         ?: return@withPermit null
-                    runCatching {
-                        cacheFile.outputStream().use { stream ->
-                            extracted.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+                    cacheMutationLock.withLock {
+                        if (cacheGeneration == generation) {
+                            runCatching {
+                                cacheFile.outputStream().use { stream ->
+                                    extracted.compress(Bitmap.CompressFormat.JPEG, 82, stream)
+                                }
+                            }
+                            memoryCache.put(uri, extracted)
                         }
                     }
-                    memoryCache.put(uri, extracted)
                     extracted
                 }
             }
@@ -74,6 +101,71 @@ class ThumbnailStore(context: Context) {
                 memoryCache.remove(uri)
                 runCatching { File(thumbnailDirectory, cacheFileName(uri)).delete() }
             }
+        }
+    }
+
+    /** 统计磁盘缩略图缓存大小与文件数；目录不存在或统计异常时返回 0。 */
+    suspend fun cacheUsage(): ThumbnailCacheUsage = withContext(Dispatchers.IO) {
+        try {
+            val files = thumbnailDirectory.listFiles()
+            if (files == null) {
+                ThumbnailCacheUsage(bytes = 0L, fileCount = 0)
+            } else {
+                var bytes = 0L
+                var fileCount = 0
+                for (file in files) {
+                    if (!file.isFile || !file.name.endsWith(CACHE_FILE_SUFFIX)) continue
+                    bytes += file.length()
+                    fileCount++
+                }
+                ThumbnailCacheUsage(bytes = bytes, fileCount = fileCount)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            ThumbnailCacheUsage(bytes = 0L, fileCount = 0)
+        }
+    }
+
+    /** 清空内存 LRU 与磁盘 JPEG 缓存文件，保留 thumbnails 目录本身，不触碰原始媒体文件与播放进度。 */
+    suspend fun clearCache(): ThumbnailCacheClearResult = withContext(Dispatchers.IO) {
+        try {
+            cacheMutationLock.withLock {
+                cacheGeneration++
+                memoryCache.evictAll()
+                val files = thumbnailDirectory.listFiles()
+                if (files == null) {
+                    if (thumbnailDirectory.exists()) {
+                        ThumbnailCacheClearResult(0L, 0, "无法读取缓存目录")
+                    } else {
+                        ThumbnailCacheClearResult(0L, 0)
+                    }
+                } else {
+                    var clearedBytes = 0L
+                    var clearedFiles = 0
+                    var failedFiles = 0
+                    for (file in files) {
+                        if (!file.isFile || !file.name.endsWith(CACHE_FILE_SUFFIX)) continue
+                        val length = file.length()
+                        when {
+                            file.delete() -> {
+                                clearedBytes += length
+                                clearedFiles++
+                            }
+                            file.exists() -> failedFiles++
+                        }
+                    }
+                    if (failedFiles > 0) {
+                        ThumbnailCacheClearResult(clearedBytes, clearedFiles, "有 $failedFiles 个缓存文件无法删除")
+                    } else {
+                        ThumbnailCacheClearResult(clearedBytes, clearedFiles)
+                    }
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            ThumbnailCacheClearResult(0L, 0, error.message ?: "无法清理缓存")
         }
     }
 
@@ -115,12 +207,13 @@ class ThumbnailStore(context: Context) {
 
     private fun cacheFileName(uri: String): String {
         val digest = MessageDigest.getInstance("SHA-1").digest(uri.toByteArray())
-        return digest.joinToString("") { byte -> "%02x".format(byte) } + ".jpg"
+        return digest.joinToString("") { byte -> "%02x".format(byte) } + CACHE_FILE_SUFFIX
     }
 
     private companion object {
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
         const val TARGET_WIDTH = 480
         const val FRAME_TIME_US = 1_000_000L
+        const val CACHE_FILE_SUFFIX = ".jpg"
     }
 }

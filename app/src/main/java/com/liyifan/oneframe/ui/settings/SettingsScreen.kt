@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、rememberSettingsBackupControls、rememberThumbnailCacheControls、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、BackupSection；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 与 onTagsClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、更新管理器、标签数量观察与备份回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势/字幕/屏幕与后台/软件更新/媒体库/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签数量观察与备份/缓存回调，按顺序渲染外观（含主题网格、跟随系统深浅与字体大小四档）/播放与手势/字幕/屏幕与后台/软件更新/媒体库（标签管理与缩略图缓存）/关于与数据七个分组；控件实现位于 SettingsComponents.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -53,6 +54,7 @@ fun SettingsRoute(
     val repository = LocalAppSettingsRepository.current
     val mediaRepository = LocalMediaRepository.current
     val updateManager = LocalUpdateManager.current
+    val thumbnailStore = LocalThumbnailStore.current
     val settings by repository.settings.collectAsStateWithLifecycle()
     val tagSummariesFlow = remember(mediaRepository) {
         mediaRepository?.observeTagSummaries() ?: flowOf<List<TagSummary>>(emptyList())
@@ -66,6 +68,10 @@ fun SettingsRoute(
     val backupControls = rememberSettingsBackupControls(
         repository = repository,
         mediaRepository = mediaRepository,
+        snackbarHostState = snackbarHostState,
+    )
+    val thumbnailCacheControls = rememberThumbnailCacheControls(
+        thumbnailStore = thumbnailStore,
         snackbarHostState = snackbarHostState,
     )
 
@@ -102,6 +108,8 @@ fun SettingsRoute(
         libraryBackupEnabled = backupControls.libraryBackupEnabled,
         onExportLibrary = backupControls.onExportLibrary,
         onImportLibrary = backupControls.onImportLibrary,
+        thumbnailCacheState = thumbnailCacheControls.state,
+        onClearThumbnailCache = thumbnailCacheControls.onClear,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -137,6 +145,8 @@ private fun SettingsScreen(
     libraryBackupEnabled: Boolean,
     onExportLibrary: () -> Unit,
     onImportLibrary: () -> Unit,
+    thumbnailCacheState: ThumbnailCacheUiState,
+    onClearThumbnailCache: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
     Scaffold(
@@ -384,6 +394,14 @@ private fun SettingsScreen(
             item(key = "tags-card") {
                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
                     TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
+                }
+            }
+            item(key = "cache-card") {
+                SettingsCard {
+                    ThumbnailCacheSection(
+                        state = thumbnailCacheState,
+                        onClear = onClearThumbnailCache,
+                    )
                 }
             }
             item(key = "about-header") {

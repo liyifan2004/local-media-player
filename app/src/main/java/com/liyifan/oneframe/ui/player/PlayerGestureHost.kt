@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
+[INPUT]: 依赖 Compose runtime.Composable 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流。
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流；防误触锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.DoubleTapAction
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.PlayerControlMath
+import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
 import com.liyifan.oneframe.ui.components.PlayerGestureLayer
@@ -42,7 +43,7 @@ internal fun PlayerGestureHost(
     modifier: Modifier = Modifier,
 ) {
     PlayerGestureLayer(
-        enabled = enabled,
+        enabled = enabled && PlayerLockPolicy.canHandleGesture(ui.isControlsLocked),
         handlers = PlayerGestureHandlers(
             onTap = {
                 if (isVideo) {

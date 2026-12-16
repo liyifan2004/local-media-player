@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerStateViews、PlayerResizeModes
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime（Composable、rememberUpdatedState）、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes
 [OUTPUT]: 导出 PlayerScreenLayout 可组合函数
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态与动作；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD、播完弹层与错误遮罩，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态与动作；根 Box 在视频时挂载 PlayerView 并经 onPlayerViewAvailable 暴露与释放引用、按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口）、HUD、播完弹层与错误遮罩，防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,7 +79,10 @@ internal fun PlayerScreenLayout(
         configuration.screenWidthDp.toFloat(),
         configuration.screenHeightDp.toFloat(),
     )
-    val controlsShown = !ui.isEnded && ui.playbackErrorMessage == null && !isInPip
+    val controlsShown = !ui.isControlsLocked &&
+        !ui.isEnded &&
+        ui.playbackErrorMessage == null &&
+        !isInPip
     val videoControlsVisible = controlsShown && ui.controlsVisible
     val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
     val videoControlBackground = Color.Black.copy(alpha = 0.56f)
@@ -135,6 +138,7 @@ internal fun PlayerScreenLayout(
             onTimerClick = actions.openTimerSheet,
             brightnessValue = ui.brightnessValue,
             onBrightnessClick = actions.openBrightnessSheet,
+            onLockClick = actions.toggleControlsLock,
             modifier = controlModifier,
             darkOverlay = darkOverlay,
             onAccessibilitySeek = { fraction ->
@@ -244,7 +248,7 @@ internal fun PlayerScreenLayout(
         }
 
         AnimatedVisibility(
-            visible = !isInPip && ui.longPressHolding,
+            visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
@@ -264,6 +268,7 @@ internal fun PlayerScreenLayout(
             incognitoActive = incognitoActive,
             isInPip = isInPip,
             actions = actions,
+            isLocked = ui.isControlsLocked,
         )
 
         if (isVideo) {
@@ -303,11 +308,11 @@ internal fun PlayerScreenLayout(
 
         PlayerHudOverlay(
             hud = ui.hud,
-            visible = !isInPip && ui.hudVisible && ui.hud != null,
+            visible = !isInPip && !ui.isControlsLocked && ui.hudVisible && ui.hud != null,
         )
 
         AnimatedVisibility(
-            visible = ui.isEnded && ui.playbackErrorMessage == null,
+            visible = !ui.isControlsLocked && ui.isEnded && ui.playbackErrorMessage == null,
             enter = fadeIn(tween(220)),
             exit = fadeOut(tween(160)),
         ) {
@@ -320,11 +325,23 @@ internal fun PlayerScreenLayout(
             )
         }
 
-        ui.playbackErrorMessage?.let { message ->
-            ErrorOverlay(
-                message = message,
-                onBack = actions.onBack,
-            )
+        if (!ui.isControlsLocked) {
+            ui.playbackErrorMessage?.let { message ->
+                ErrorOverlay(
+                    message = message,
+                    onBack = actions.onBack,
+                )
+            }
         }
+
+        PlayerLockOverlay(
+            locked = ui.isControlsLocked,
+            unlockOverlayVisible = ui.lockOverlayVisible,
+            touchExplorationEnabled = ui.touchExplorationEnabled,
+            lockOverlayRevision = ui.lockOverlayRevision,
+            onTapLockedScreen = actions.showLockUnlockOverlay,
+            onHideUnlockOverlay = actions.hideLockUnlockOverlay,
+            onUnlock = { actions.unlockControls() },
+        )
     }
 }

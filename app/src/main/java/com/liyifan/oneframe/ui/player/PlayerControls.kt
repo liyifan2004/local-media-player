@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景、Material3 图标与文本、androidx.compose.ui.graphics.Brush/Color；依赖 ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity 与 ui.theme
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速三个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
+[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标，无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -389,6 +389,7 @@ fun PlayerBottomControls(
     onTimerClick: () -> Unit,
     brightnessValue: Float = 0.5f,
     onBrightnessClick: () -> Unit = {},
+    onLockClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     darkOverlay: Boolean = true,
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
@@ -495,6 +496,11 @@ fun PlayerBottomControls(
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
                 onClick = onSpeedClick,
+            )
+            Spacer(Modifier.width(Spacing.s4))
+            PlayerLockEntryButton(
+                tint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                onClick = onLockClick,
             )
         }
     }

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette 与 domain.AppThemeId
+[INPUT]: 依赖 Compose UI Test（createComposeRule、isSelectable、hasText、断言）、SharedPreferences、AppSettingsRepository、LocalAppSettingsRepository、ThumbnailStore、LocalThumbnailStore、SettingsRoute、OneFrameTheme、appColors、InkGiltPalette 与 domain.AppThemeId
 [OUTPUT]: 导出 SettingsScreenTest（点击墨夜鎏金主题卡后选中态、全局强调色与持久化同步更新 1 个仪器测试，并备份/恢复本机设置）
 [POS]: androidTest 的设置页主题切换测试。挂载真实 SettingsRoute 与 OneFrameTheme，验证默认锌白石墨、卡片单选语义、主题令牌生效与 SharedPreferences 持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -27,7 +27,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.theme.InkGiltPalette
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
@@ -72,9 +74,13 @@ class SettingsScreenTest {
     @Test
     fun selecting_ink_gilt_theme_updates_selection_palette_and_persistence() {
         val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
         composeRule.setContent {
             val settings by repository.settings.collectAsState()
-            CompositionLocalProvider(LocalAppSettingsRepository provides repository) {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
                 OneFrameTheme(themeId = settings.themeId) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         SettingsRoute(onBack = {})

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、AudioEqualizerPolicy、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing 与均衡器当前 5 段自定义增益 equalizerValues），初始均衡器启用状态、预设与 5 段增益优先取自持久化 AppSettings（非 CUSTOM 预设取预设表值，CUSTOM 取归一化后的保存值），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing、均衡器当前 5 段自定义增益 equalizerValues 与防误触锁定态 isControlsLocked/lockOverlayVisible/lockOverlayRevision），初始均衡器启用状态、预设与 5 段增益优先取自持久化 AppSettings（非 CUSTOM 预设取预设表值，CUSTOM 取归一化后的保存值），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,6 +79,9 @@ internal class PlayerScreenState(
     var pipWasActive by mutableStateOf(false)
     var touchExplorationEnabled by mutableStateOf(false)
     var isCapturing by mutableStateOf(false)
+    var isControlsLocked by mutableStateOf(false)
+    var lockOverlayVisible by mutableStateOf(false)
+    var lockOverlayRevision by mutableIntStateOf(0)
 }
 
 @Stable
