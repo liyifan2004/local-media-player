@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题；滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态（标签筛选命中时提示当前标签名称并支持清除筛选）。不持有业务状态，不直接访问 ViewModel。
+[POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题，列表分支额外向 MediaListRow 传入 uiState.sortField 供展示排序依据元信息；滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态（标签筛选命中时提示当前标签名称并支持清除筛选）。不持有业务状态，不直接访问 ViewModel。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -303,6 +303,7 @@ internal fun FolderListContent(
                     },
                     onToggleFavorite = { onToggleFavorite(item) },
                     highlightQuery = highlightQuery,
+                    sortField = uiState.sortField,
                 )
             }
         }

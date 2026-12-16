@@ -17,6 +17,7 @@ members:
   MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 去空白与空值回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（9 个用例）
   AppSettingsDefaultsTest.kt: 设置默认值一致性、默认对象备份往返与清键解析回退测试（3 个用例）
   PlaybackSharePolicyTest.kt: 播放时间点分享纯规则测试：正常文本、标题回退文件名与未命名、未知/零/负时长、小时级、相对路径空/有、空白换行折叠、超长按码点截断、emoji 代理对安全与分享主题（10 个用例）
+  FolderListMetaPolicyTest.kt: 目录列表元信息纯规则测试：五种排序字段输出、日期时区与非法值、大小格式化、目录/文件名回退、百分比夹取与时长未知（13 个用例）
   FolderAliasPolicyTest.kt: 文件夹显示名纯规则测试：空白折叠、中文与 Emoji、40 码点边界、控制字符/斜杠拒绝、错误与成功文案、displayName 回退（10 个用例）
   LibraryStatsPolicyTest.kt: 媒体库统计纯规则测试：空库、音视频汇总、负大小夹取、零条目文件夹、未知 folderId、五层排序、topFolders 上下界、重复文件夹去重与总量一致（9 个用例）
   FolderRescanPolicyTest.kt: 单文件夹重新扫描规则测试：精确目录匹配、子目录递归、相似前缀排除、存储根、空候选、斜杠与大小写规范化、名称回退、与首次导入计划一致及结果文案（10 个用例）

@@ -1,0 +1,94 @@
+/*
+[INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
+[OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、listMetaText），按目录排序字段生成列表行的元信息文本
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+object FolderListMetaPolicy {
+    const val UNKNOWN_DATE_LABEL: String = "未知"
+    const val UNKNOWN_ADDED_LABEL: String = "添加时间未知"
+    const val UNWATCHED_LABEL: String = "未观看"
+
+    /** 把 epoch 毫秒按指定时区格式化为 yyyy-MM-dd；非正时间戳返回「未知」。 */
+    fun formatAddedDate(
+        addedAtMs: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        if (addedAtMs <= 0L) return UNKNOWN_DATE_LABEL
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        formatter.timeZone = timeZone
+        return formatter.format(Date(addedAtMs))
+    }
+
+    /**
+     * 播放进度百分比：时长非正返回 null；位置经 [MediaBrowsePolicy.playbackProgress] 夹取到 0..1，
+     * 乘 100 四舍五入后再夹取到 0..100。
+     */
+    fun progressPercent(positionMs: Long, durationMs: Long): Int? {
+        if (durationMs <= 0L) return null
+        val fraction = MediaBrowsePolicy.playbackProgress(positionMs, durationMs)
+        return (fraction * 100.0).roundToInt().coerceIn(0, 100)
+    }
+
+    /**
+     * 按排序字段生成列表行元信息文本：
+     * - NAME：relativePath 的目录部分（规范化斜杠并去首尾空白）；无目录时回退文件名或路径本身；都空返回空串。
+     * - ADDED_AT：合法时间戳返回「添加于 yyyy-MM-dd」，否则「添加时间未知」。
+     * - DURATION：返回空串，避免与时长徽标和副标题重复。
+     * - SIZE：返回「大小 <B/KB/MB/GB>」，非正值按 0 B。
+     * - PROGRESS：时长未知返回空串；未开始返回「未观看」；否则返回「已看 N%」（0..100 夹取）。
+     */
+    fun listMetaText(
+        sortField: MediaSortField,
+        sizeBytes: Long,
+        addedAtMs: Long,
+        positionMs: Long,
+        durationMs: Long,
+        relativePath: String,
+        fileName: String,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): String = when (sortField) {
+        MediaSortField.NAME -> nameMeta(relativePath = relativePath, fileName = fileName)
+
+        MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
+            UNKNOWN_ADDED_LABEL
+        } else {
+            "添加于 ${formatAddedDate(addedAtMs, timeZone)}"
+        }
+
+        MediaSortField.DURATION -> ""
+
+        MediaSortField.SIZE ->
+            "大小 ${ImportSelectionPreviewPolicy.formatSelectionSize(sizeBytes)}"
+
+        MediaSortField.PROGRESS -> progressMeta(positionMs = positionMs, durationMs = durationMs)
+    }
+
+    private fun nameMeta(relativePath: String, fileName: String): String {
+        val normalizedPath = relativePath.trim().replace('\\', '/').trim('/')
+        if (normalizedPath.isNotEmpty()) {
+            if (normalizedPath.contains('/')) {
+                val directory = normalizedPath.substringBeforeLast('/').trim('/')
+                if (directory.isNotEmpty()) return directory
+            }
+            return normalizedPath
+        }
+        return fileName.trim()
+    }
+
+    private fun progressMeta(positionMs: Long, durationMs: Long): String {
+        if (durationMs <= 0L) return ""
+        if (positionMs <= 0L) return UNWATCHED_LABEL
+        val percent = progressPercent(positionMs, durationMs) ?: return ""
+        return "已看 $percent%"
+    }
+}

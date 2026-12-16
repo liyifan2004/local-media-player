@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType）
-[OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。仅负责展示与手势回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、semantics（selected）；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy）
+[OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 FolderListMetaPolicy.listMetaText 追加排序依据小字（非空且不与副标题重复时展示）；网格卡不展示排序依据。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderDirectoryNode
+import com.liyifan.oneframe.domain.FolderListMetaPolicy
+import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.HighlightedText
@@ -276,12 +278,23 @@ internal fun MediaListRow(
     onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     highlightQuery: String = "",
+    sortField: MediaSortField = MediaSortField.NAME,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
+    val baseMetaText = mediaMetaText(item)
+    val sortMetaText = FolderListMetaPolicy.listMetaText(
+        sortField = sortField,
+        sizeBytes = item.sizeBytes,
+        addedAtMs = item.addedAt,
+        positionMs = item.positionMs,
+        durationMs = item.durationMs,
+        relativePath = item.relativePath,
+        fileName = item.fileName,
+    )
     val shape = MaterialTheme.shapes.small
     Row(
         modifier = Modifier
@@ -353,6 +366,16 @@ internal fun MediaListRow(
             )
             Spacer(Modifier.height(Spacing.s4))
             MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+            if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = sortMetaText,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = appColors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         FavoriteToggleButton(
             isFavorite = item.isFavorite,
@@ -409,6 +432,15 @@ private fun FavoriteToggleButton(
     }
 }
 
+private fun mediaMetaText(item: MediaItemEntity): String {
+    val hasProgress = item.positionMs > 0L && item.durationMs > 0L
+    return if (hasProgress) {
+        "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
+    } else {
+        "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
+    }
+}
+
 @Composable
 private fun MediaMetaText(
     item: MediaItemEntity,
@@ -416,11 +448,7 @@ private fun MediaMetaText(
 ) {
     val hasProgress = item.positionMs > 0L && item.durationMs > 0L
     Text(
-        text = if (hasProgress) {
-            "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(item.durationMs)}"
-        } else {
-            "${if (item.mediaType == MediaType.VIDEO) "视频" else "音频"} · ${formatDuration(item.durationMs)}"
-        },
+        text = mediaMetaText(item),
         style = MaterialTheme.typography.bodySmall.tabular(),
         color = if (hasProgress) progressTextColor else appColors.textTertiary,
         maxLines = 1,
