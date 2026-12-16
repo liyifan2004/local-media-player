@@ -764,15 +764,15 @@
 - **VIS-F17** 截图回归测试（Roborazzi/Paparazzi）覆盖 8 主题关键屏与 1.3× 字体（状态 ✅；v0.5.72；theme-audit.sh --compare 覆盖 8 主题四屏 + 字号 6 张 RMSE 对比；优先级 P2；IMP craft-floor server surfaces；ID 待办）
 - **VIS-F18** 视觉设计资产归档：`.tmp/design-20261216` 提案/图标/导出迁入版本化目录（状态 ✅；v0.5.59；docs/design-assets/；优先级 P1；DS §8；当前位于被 gitignore 语义的 `.tmp/`）
 - **VIS-F19** DESIGN.md 治理定位：确认 `docs/design-system.md` 继续作为唯一源或收敛到根 `DESIGN.md`（状态 🔀；优先级 P3；PROP 04 段；IMP document.md）
-- **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ⬜；优先级 P2；x-article 1+7；PROP 04 段）
+- **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ✅；v0.5.98；design-system-modules.md；优先级 P2；x-article 1+7；PROP 04 段）
 - **VIS-F21** 定期清零 `design-system.md` YAML `omitted` 待补清单（现 5 项）（状态 ✅；v0.5.89；omitted: []；优先级 P1；DS L25–30）
 - **VIS-F22** 编写 OKLCH→Hex 色阶生成与对比度报告脚本（只读校验，不手改）（状态 ⬜；优先级 P3；IMP colorize；A26）
 - **VIS-F23** 生成 8 主题 × 18 配对对比度矩阵可视化文档（状态 ⬜；优先级 P3；PaletteContrastTest；NUDGE 15）
 - **VIS-F24** `design-system.md` 版本号与变更日志规范（seed→draft→verified）（状态 ✅；v0.5.63；meta verified v2.1 + 变更记录；优先级 P2；DS meta stage: draft；x-article）
 - **VIS-F25** 设计系统与 GEB L2/L3 同步审计：theme/CLAUDE.md、组件 L3 与代码一致（状态 🔧；优先级 P1；ui/theme/CLAUDE.md；GEB 同构）
-- **VIS-F26** 品牌插画/占位图规范：空态、错误态、无封面三种占位素材（状态 ⬜；优先级 P2；QIAOMU 58；DS §8）
-- **VIS-F27** 图片素材规范：缩略图尺寸阶梯、格式、压缩、暗色适配（状态 ⬜；优先级 P2；DS §8；PRORULE vector-only 原则）
-- **VIS-F28** 商店/宣传素材目录与命名规范（图标、feature graphic、截图、展示图）（状态 ⬜；优先级 P2；B26–B28）
+- **VIS-F26** 品牌插画/占位图规范：空态、错误态、无封面三种占位素材（状态 ✅；v0.5.98；asset-naming.md；优先级 P2；QIAOMU 58；DS §8）
+- **VIS-F27** 图片素材规范：缩略图尺寸阶梯、格式、压缩、暗色适配（状态 ✅；v0.5.98；asset-naming.md；优先级 P2；DS §8；PRORULE vector-only 原则）
+- **VIS-F28** 商店/宣传素材目录与命名规范（图标、feature graphic、截图、展示图）（状态 ✅；v0.5.98；asset-naming.md；优先级 P2；B26–B28）
 - **VIS-F29** 每套主题建立标准巡检截图（首页/目录/设置/播放器 4 屏）（状态 ✅；v0.5.69；ThemeAuditScreenshotTest + theme-audit.sh；32 张基线；优先级 P1；feature-ledger 待办；IMP polish）
 - **VIS-F30** 全局动画时长/缓动枚举检查：避免新增页面复制粘贴曲线（状态 ✅；v0.5.55；DesignSystemGateTest；优先级 P1；F5；AppNavHost 私有 EaseOut）
 - **VIS-F31** 颜色单一职责审计：结构色 vs 交互色不混用（状态 🔧；优先级 P2；NUDGE 3 色彩；DS accent 规则）
