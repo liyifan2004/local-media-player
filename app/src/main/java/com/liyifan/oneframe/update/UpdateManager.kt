@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion/SettingsCodec、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException）
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务。
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 同时写入结构化 errorKind/errorDetail/errorDetailKind 与兼容 errorMessage，清除错误时经 withoutUpdateError 同步清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -131,6 +131,15 @@ class UpdateManager private constructor(context: Context) {
 
     private fun isOfflineActive(): Boolean = _state.value.offlineMode || isOfflineModeEnabled()
 
+    private fun setError(
+        kind: UpdateErrorKind,
+        message: String,
+        detail: String? = null,
+        detailKind: UpdateErrorKind? = null,
+    ) {
+        _state.update { it.withUpdateError(kind, message, detail, detailKind) }
+    }
+
     private fun applyOfflineState() {
         _state.update {
             it.copy(
@@ -140,8 +149,7 @@ class UpdateManager private constructor(context: Context) {
                 downloading = false,
                 downloadProgress = null,
                 waitingForWifi = false,
-                errorMessage = null,
-            )
+            ).withoutUpdateError()
         }
     }
 
@@ -192,7 +200,7 @@ class UpdateManager private constructor(context: Context) {
             _state.update { it.copy(offlineMode = false) }
         }
         if (manual) {
-            _state.update { it.copy(checking = true, errorMessage = null) }
+            _state.update { it.copy(checking = true).withoutUpdateError() }
         }
         try {
             val latest = releaseSource.fetchLatest()
@@ -213,9 +221,8 @@ class UpdateManager private constructor(context: Context) {
                         downloadProgress = null,
                         waitingForWifi = false,
                         skippedVersion = null,
-                        errorMessage = null,
                         lastCheckedAtMs = checkedAt,
-                    )
+                    ).withoutUpdateError()
                 }
                 return true
             }
@@ -242,9 +249,8 @@ class UpdateManager private constructor(context: Context) {
                         readyVersionName = latest.versionName,
                         readyApkPath = readyPath,
                         skippedVersion = skippedForLatest,
-                        errorMessage = null,
                         lastCheckedAtMs = checkedAt,
-                    )
+                    ).withoutUpdateError()
                 }
                 return true
             }
@@ -253,9 +259,8 @@ class UpdateManager private constructor(context: Context) {
                     checking = false,
                     availableVersionName = latest.versionName,
                     skippedVersion = skippedForLatest,
-                    errorMessage = null,
                     lastCheckedAtMs = checkedAt,
-                )
+                ).withoutUpdateError()
             }
             if (forceDownload || isOnUnmeteredNetwork()) {
                 _state.update {
@@ -293,8 +298,7 @@ class UpdateManager private constructor(context: Context) {
                             promptDismissed = false,
                             skippedVersion = skippedOnComplete,
                             needsInstallPermission = !canRequestInstall(),
-                            errorMessage = null,
-                        )
+                        ).withoutUpdateError()
                     }
                     return true
                 } catch (error: CancellationException) {
@@ -304,12 +308,23 @@ class UpdateManager private constructor(context: Context) {
                     }
                     throw error
                 } catch (error: Exception) {
+                    val downloadError = error as? UpdateDownloadException
+                    val detailKind = downloadError?.kind
+                        ?: if (error.message.isNullOrBlank()) {
+                            UpdateErrorKind.RETRY_LATER
+                        } else {
+                            null
+                        }
                     _state.update {
                         it.copy(
                             downloading = false,
                             downloadProgress = null,
                             waitingForWifi = false,
-                            errorMessage = "下载更新失败：${error.message ?: "请稍后重试"}",
+                        ).withUpdateError(
+                            kind = UpdateErrorKind.DOWNLOAD_FAILED,
+                            message = "下载更新失败：${error.message ?: "请稍后重试"}",
+                            detail = if (downloadError != null) downloadError.detail else error.message,
+                            detailKind = detailKind,
                         )
                     }
                     return false
@@ -329,19 +344,45 @@ class UpdateManager private constructor(context: Context) {
             }
             throw error
         } catch (error: Exception) {
+            val kind: UpdateErrorKind
+            val detail: String?
+            val detailKind: UpdateErrorKind?
             val message = when (error) {
-                is UnknownHostException -> "网络不可用，无法检查更新"
-                is SocketTimeoutException -> "检查更新超时，请稍后重试"
-                is ConnectException -> "无法连接更新服务器"
-                else -> "检查更新失败：${error.message ?: "请稍后重试"}"
+                is UnknownHostException -> {
+                    kind = UpdateErrorKind.NETWORK_UNAVAILABLE
+                    detail = null
+                    detailKind = null
+                    "网络不可用，无法检查更新"
+                }
+                is SocketTimeoutException -> {
+                    kind = UpdateErrorKind.CHECK_TIMEOUT
+                    detail = null
+                    detailKind = null
+                    "检查更新超时，请稍后重试"
+                }
+                is ConnectException -> {
+                    kind = UpdateErrorKind.CONNECT_SERVER_FAILED
+                    detail = null
+                    detailKind = null
+                    "无法连接更新服务器"
+                }
+                else -> {
+                    kind = UpdateErrorKind.CHECK_FAILED
+                    detail = error.message
+                    detailKind = if (error.message.isNullOrBlank()) {
+                        UpdateErrorKind.RETRY_LATER
+                    } else {
+                        null
+                    }
+                    "检查更新失败：${error.message ?: "请稍后重试"}"
+                }
             }
             _state.update {
                 it.copy(
                     checking = false,
                     downloading = false,
                     downloadProgress = null,
-                    errorMessage = message,
-                )
+                ).withUpdateError(kind, message, detail, detailKind)
             }
             return false
         }
@@ -407,11 +448,17 @@ class UpdateManager private constructor(context: Context) {
         val apkPath = _state.value.readyApkPath ?: return
         val apkFile = File(apkPath)
         if (!apkFile.exists()) {
-            clearReadyState("更新包已不存在，请重新检查更新")
+            clearReadyState(
+                kind = UpdateErrorKind.PACKAGE_MISSING,
+                message = "更新包已不存在，请重新检查更新",
+            )
             return
         }
         if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
-            clearReadyState("更新包路径不合法，请重新检查更新")
+            clearReadyState(
+                kind = UpdateErrorKind.INVALID_PACKAGE_PATH,
+                message = "更新包路径不合法，请重新检查更新",
+            )
             return
         }
         if (!canRequestInstall()) {
@@ -423,9 +470,17 @@ class UpdateManager private constructor(context: Context) {
                 Uri.parse("package:${appContext.packageName}"),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { appContext.startActivity(intent) }.onFailure { error ->
-                _state.update {
-                    it.copy(errorMessage = "无法打开安装权限设置：${error.message ?: "请手动前往系统设置授权"}")
-                }
+                val detail = error.message
+                setError(
+                    kind = UpdateErrorKind.OPEN_PERMISSION_SETTINGS_FAILED,
+                    message = "无法打开安装权限设置：${detail ?: "请手动前往系统设置授权"}",
+                    detail = detail,
+                    detailKind = if (detail.isNullOrBlank()) {
+                        UpdateErrorKind.GRANT_PERMISSION_MANUALLY
+                    } else {
+                        null
+                    },
+                )
             }
             return
         }
@@ -443,7 +498,10 @@ class UpdateManager private constructor(context: Context) {
             val apkFile = _state.value.readyApkPath?.let(::File)
             if (apkFile != null && apkFile.exists()) {
                 if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
-                    clearReadyState("更新包路径不合法，请重新检查更新")
+                    clearReadyState(
+                        kind = UpdateErrorKind.INVALID_PACKAGE_PATH,
+                        message = "更新包路径不合法，请重新检查更新",
+                    )
                     return
                 }
                 launchInstaller(apkFile)
@@ -453,7 +511,12 @@ class UpdateManager private constructor(context: Context) {
         checkOnForeground()
     }
 
-    private fun clearReadyState(message: String) {
+    private fun clearReadyState(
+        kind: UpdateErrorKind,
+        message: String,
+        detail: String? = null,
+        detailKind: UpdateErrorKind? = null,
+    ) {
         val apkPath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
         if (apkPath != null) {
             val apkFile = File(apkPath)
@@ -478,14 +541,16 @@ class UpdateManager private constructor(context: Context) {
                 waitingForWifi = false,
                 promptDismissed = false,
                 skippedVersion = null,
-                errorMessage = message,
-            )
+            ).withUpdateError(kind, message, detail, detailKind)
         }
     }
 
     private fun launchInstaller(apkFile: File) {
         if (!UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
-            clearReadyState("更新包路径不合法，请重新检查更新")
+            clearReadyState(
+                kind = UpdateErrorKind.INVALID_PACKAGE_PATH,
+                message = "更新包路径不合法，请重新检查更新",
+            )
             return
         }
         val uri = runCatching {
@@ -495,7 +560,17 @@ class UpdateManager private constructor(context: Context) {
                 apkFile,
             )
         }.getOrElse { error ->
-            clearReadyState("无法准备安装文件：${error.message ?: "请稍后重试"}")
+            val detail = error.message
+            clearReadyState(
+                kind = UpdateErrorKind.PREPARE_INSTALL_FILE_FAILED,
+                message = "无法准备安装文件：${detail ?: "请稍后重试"}",
+                detail = detail,
+                detailKind = if (detail.isNullOrBlank()) {
+                    UpdateErrorKind.RETRY_LATER
+                } else {
+                    null
+                },
+            )
             return
         }
         val intent = Intent(Intent.ACTION_VIEW)
@@ -503,9 +578,17 @@ class UpdateManager private constructor(context: Context) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             .apply { clipData = ClipData.newRawUri("update", uri) }
         runCatching { appContext.startActivity(intent) }.onFailure { error ->
-            _state.update {
-                it.copy(errorMessage = "无法启动安装器：${error.message ?: "请稍后重试"}")
-            }
+            val detail = error.message
+            setError(
+                kind = UpdateErrorKind.LAUNCH_INSTALLER_FAILED,
+                message = "无法启动安装器：${detail ?: "请稍后重试"}",
+                detail = detail,
+                detailKind = if (detail.isNullOrBlank()) {
+                    UpdateErrorKind.RETRY_LATER
+                } else {
+                    null
+                },
+            )
         }
     }
 

@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.17 已发布：更新错误改为 UpdateErrorKind 结构化（26 类 + errorDetailKind/detail），UpdateManager/Downloader 统一写入，UI 直接按类型映射资源；新增 PlayerSeekBarRtlTest 3 例与 BreadcrumbBarRtlTest 2 例，仪器测试增至 34 个全部通过；releases/latest 重定向指向 v0.5.17。
 - v0.5.16 已发布：继续观看桌面小组件文案与更新错误提示按当前语言资源化（strings_widget 7 key、strings_update 新增 26 错误 key）；RTL 审计修复 ChevronRight 镜像、PlayerSeekBar RTL 反向拖动/绘制与滑块定位；releases/latest 重定向指向 v0.5.16。
 - v0.5.15 已发布：首页/历史/收藏/搜索/导入 ViewModel 结果与错误消息资源化（HomeMessage/History Localized 消息/FavoritesMessage/SearchError/ImportError 与导入结果 Snackbar 资源模板，共 16+18 新 key，旧纯函数常量保留兼容）；releases/latest 重定向指向 v0.5.15。
 - v0.5.14 已发布：音轨/字幕轨道标签与外挂字幕标签按当前语言资源本地化（30 个 player_* 新 key，持久化兼容旧中文前缀）；标签管理页/目录标题与标签弹窗校验错误及文件夹重命名错误改用错误枚举映射资源（strings_tags 42 key、strings_folder 25 key 新增）；releases/latest 重定向指向 v0.5.14。
@@ -123,4 +124,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=72 / versionName=0.5.16`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=73 / versionName=0.5.17`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

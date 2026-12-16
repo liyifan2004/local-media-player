@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File/IOException、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext、同包 UpdateVerification
-[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（分块下载 APK 到 filesDir/updates、按字节节流回调已下载/总字节、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包）与内部纯函数 shouldReportProgress
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据。
+[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
+[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（分块下载 APK 到 filesDir/updates、按字节节流回调已下载/总字节、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包；失败时抛出携带 UpdateErrorKind 与原中文文案的 UpdateDownloadException）与内部纯函数 shouldReportProgress
+[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据；校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.liyifan.oneframe.BuildConfig
 import java.io.File
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +55,10 @@ class UpdateDownloader(private val context: Context) {
         var redirects = 0
         while (true) {
             if (!UpdateVerification.isAllowedDownloadUrl(currentUrl)) {
-                throw IOException("更新下载地址不安全：仅支持 GitHub HTTPS 链接")
+                throw UpdateDownloadException(
+                    kind = UpdateErrorKind.DOWNLOAD_URL_INSECURE,
+                    message = "更新下载地址不安全：仅支持 GitHub HTTPS 链接",
+                )
             }
             val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -70,19 +72,41 @@ class UpdateDownloader(private val context: Context) {
                 connection.connect()
                 val finalUrl = connection.url?.toString().orEmpty()
                 if (!UpdateVerification.isAllowedDownloadUrl(finalUrl)) {
-                    throw IOException("更新下载被重定向到不安全地址")
+                    throw UpdateDownloadException(
+                        kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INSECURE,
+                        message = "更新下载被重定向到不安全地址",
+                    )
                 }
                 val code = connection.responseCode
                 if (code in 300..399) {
                     val location = connection.getHeaderField("Location")
-                        ?: throw IOException("下载服务器未返回跳转地址")
+                        ?: throw UpdateDownloadException(
+                            kind = UpdateErrorKind.DOWNLOAD_REDIRECT_MISSING,
+                            message = "下载服务器未返回跳转地址",
+                        )
                     redirects++
-                    if (redirects > MAX_REDIRECTS) throw IOException("更新下载重定向次数过多")
+                    if (redirects > MAX_REDIRECTS) {
+                        throw UpdateDownloadException(
+                            kind = UpdateErrorKind.DOWNLOAD_TOO_MANY_REDIRECTS,
+                            message = "更新下载重定向次数过多",
+                        )
+                    }
                     currentUrl = runCatching { URL(URL(currentUrl), location).toString() }
-                        .getOrElse { throw IOException("更新下载跳转地址无效") }
+                        .getOrElse {
+                            throw UpdateDownloadException(
+                                kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
+                                message = "更新下载跳转地址无效",
+                            )
+                        }
                     continue
                 }
-                if (code !in 200..299) throw IOException("下载服务器返回 HTTP $code")
+                if (code !in 200..299) {
+                    throw UpdateDownloadException(
+                        kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+                        message = "下载服务器返回 HTTP $code",
+                        detail = code.toString(),
+                    )
+                }
                 val totalBytes = connection.contentLengthLong
                 val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                 var downloadedBytes = 0L
@@ -118,10 +142,21 @@ class UpdateDownloader(private val context: Context) {
     }
 
     private fun validateDownloadedApk(file: File, expectedVersionName: String) {
-        if (file.length() <= 0L) throw IOException("下载的更新包为空")
-        val archiveInfo = loadArchiveInfo(file) ?: throw IOException("下载的更新包无法解析")
+        if (file.length() <= 0L) {
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_APK_EMPTY,
+                message = "下载的更新包为空",
+            )
+        }
+        val archiveInfo = loadArchiveInfo(file) ?: throw UpdateDownloadException(
+            kind = UpdateErrorKind.DOWNLOAD_APK_UNPARSEABLE,
+            message = "下载的更新包无法解析",
+        )
         if (archiveInfo.packageName != appContext.packageName) {
-            throw IOException("更新包与应用包名不匹配")
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.PACKAGE_NAME_MISMATCH,
+                message = "更新包与应用包名不匹配",
+            )
         }
         val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             archiveInfo.longVersionCode
@@ -130,17 +165,36 @@ class UpdateDownloader(private val context: Context) {
             archiveInfo.versionCode.toLong()
         }
         if (archiveVersionCode <= BuildConfig.VERSION_CODE.toLong()) {
-            throw IOException("更新包 versionCode 不高于当前版本")
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.VERSION_CODE_NOT_NEWER,
+                message = "更新包 versionCode 不高于当前版本",
+            )
         }
         if (archiveInfo.versionName != null && archiveInfo.versionName != expectedVersionName) {
-            throw IOException("更新包版本名与发布标签不一致")
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.VERSION_NAME_MISMATCH,
+                message = "更新包版本名与发布标签不一致",
+            )
         }
         val archiveSignatures = signingDigests(archiveInfo)
-        if (archiveSignatures.isEmpty()) throw IOException("无法读取更新包签名")
+        if (archiveSignatures.isEmpty()) {
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.READ_PACKAGE_SIGNATURE_FAILED,
+                message = "无法读取更新包签名",
+            )
+        }
         val installedSignatures = installedSigningDigests()
-        if (installedSignatures.isEmpty()) throw IOException("无法读取当前应用签名")
+        if (installedSignatures.isEmpty()) {
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.READ_INSTALLED_SIGNATURE_FAILED,
+                message = "无法读取当前应用签名",
+            )
+        }
         if (archiveSignatures != installedSignatures) {
-            throw IOException("更新包签名与应用不一致")
+            throw UpdateDownloadException(
+                kind = UpdateErrorKind.SIGNATURE_MISMATCH,
+                message = "更新包签名与应用不一致",
+            )
         }
     }
 

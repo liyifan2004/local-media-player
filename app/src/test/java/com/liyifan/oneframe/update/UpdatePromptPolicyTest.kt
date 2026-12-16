@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdatePromptPolicy（shouldShowPrompt、shouldNotifyAvailable）与 update.UpdateDownloader.shouldReportProgress
-[OUTPUT]: 导出 UpdatePromptPolicyTest（更新弹窗可见性、版本忽略与发现新版本提示规则，7 个用例）与 UpdateDownloaderProgressTest（下载进度回调节流规则，2 个用例）
-[POS]: update 层更新体验策略纯函数测试。锁定忽略版本永久不自动弹窗、新版本出现后忽略失效以及进度回调节流阈值。
+[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdatePromptPolicy（shouldShowPrompt、shouldNotifyAvailable）、update.UpdateDownloader.shouldReportProgress、update.UpdateErrorKind/UpdateUiState/withUpdateError/withoutUpdateError 与 ui.update.updateErrorResourceId
+[OUTPUT]: 导出 UpdatePromptPolicyTest（更新弹窗可见性、版本忽略与发现新版本提示规则，7 个用例）、UpdateDownloaderProgressTest（下载进度回调节流规则，2 个用例）与 UpdateErrorKindTest（错误类型资源映射与状态字段写入清除规则，2 个用例）
+[POS]: update 层更新体验策略与错误模型纯函数测试。锁定忽略版本永久不自动弹窗、新版本出现后忽略失效、进度回调节流阈值、26 种错误类型一一映射独立资源以及结构化错误字段与兼容文案同步写入清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.update
 
+import com.liyifan.oneframe.ui.update.updateErrorResourceId
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -137,5 +140,39 @@ class UpdateDownloaderProgressTest {
                 elapsedSinceLastReportMs = 10L,
             ),
         )
+    }
+}
+
+class UpdateErrorKindTest {
+    @Test
+    fun every_error_kind_maps_to_a_distinct_string_resource() {
+        val kinds = UpdateErrorKind.entries
+        assertEquals(26, kinds.size)
+        val resourceIds = kinds.map { updateErrorResourceId(it) }
+        assertTrue(resourceIds.all { it != 0 })
+        assertEquals(kinds.size, resourceIds.toSet().size)
+    }
+
+    @Test
+    fun with_update_error_sets_all_fields_and_clear_resets_them() {
+        val initial = UpdateUiState(currentVersionName = "1.0.0")
+        assertFalse(initial.hasError)
+        val failed = initial.withUpdateError(
+            kind = UpdateErrorKind.DOWNLOAD_FAILED,
+            message = "下载更新失败：下载服务器返回 HTTP 404",
+            detail = "404",
+            detailKind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
+        )
+        assertEquals("下载更新失败：下载服务器返回 HTTP 404", failed.errorMessage)
+        assertEquals(UpdateErrorKind.DOWNLOAD_FAILED, failed.errorKind)
+        assertEquals("404", failed.errorDetail)
+        assertEquals(UpdateErrorKind.DOWNLOAD_HTTP_STATUS, failed.errorDetailKind)
+        assertTrue(failed.hasError)
+        val cleared = failed.withoutUpdateError()
+        assertNull(cleared.errorMessage)
+        assertNull(cleared.errorKind)
+        assertNull(cleared.errorDetail)
+        assertNull(cleared.errorDetailKind)
+        assertFalse(cleared.hasError)
     }
 }
