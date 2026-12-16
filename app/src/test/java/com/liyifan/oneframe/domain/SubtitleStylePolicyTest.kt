@@ -1,0 +1,99 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitleBackground、SubtitleEdgeType、SubtitleStylePolicy
+[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、背景与边线参数、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
+[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、四种背景 ARGB 颜色与描边参数、未知存储键回落 STANDARD/SEMI 及显示标签。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SubtitleStylePolicyTest {
+    @Test
+    fun size_fractional_text_size_matches_four_levels() {
+        assertEquals(0.75f, SubtitleStylePolicy.fractionalTextSize(SubtitleSize.SMALL), 0.0001f)
+        assertEquals(1.0f, SubtitleStylePolicy.fractionalTextSize(SubtitleSize.STANDARD), 0.0001f)
+        assertEquals(1.25f, SubtitleStylePolicy.fractionalTextSize(SubtitleSize.LARGE), 0.0001f)
+        assertEquals(1.5f, SubtitleStylePolicy.fractionalTextSize(SubtitleSize.XLARGE), 0.0001f)
+        assertEquals(
+            listOf(SubtitleSize.SMALL, SubtitleSize.STANDARD, SubtitleSize.LARGE, SubtitleSize.XLARGE),
+            SubtitleStylePolicy.CAPTION_SIZES,
+        )
+    }
+
+    @Test
+    fun background_none_has_transparent_background_and_no_edge() {
+        val style = SubtitleStylePolicy.captionStyle(SubtitleBackground.NONE)
+        assertEquals(0x00000000, style.backgroundColor)
+        assertEquals(0xFFFFFFFF.toInt(), style.foregroundColor)
+        assertEquals(SubtitleEdgeType.NONE, style.edgeType)
+        assertEquals(0x00000000, style.windowColor)
+    }
+
+    @Test
+    fun background_outline_keeps_transparent_background_and_black_outline() {
+        val style = SubtitleStylePolicy.captionStyle(SubtitleBackground.OUTLINE)
+        assertEquals(0x00000000, style.backgroundColor)
+        assertEquals(SubtitleEdgeType.OUTLINE, style.edgeType)
+        assertEquals(0xFF000000.toInt(), style.edgeColor)
+        assertEquals(0xFFFFFFFF.toInt(), style.foregroundColor)
+    }
+
+    @Test
+    fun background_semi_and_solid_set_black_background_without_edge() {
+        val semi = SubtitleStylePolicy.captionStyle(SubtitleBackground.SEMI)
+        assertEquals(0x99000000.toInt(), semi.backgroundColor)
+        assertEquals(SubtitleEdgeType.NONE, semi.edgeType)
+
+        val solid = SubtitleStylePolicy.captionStyle(SubtitleBackground.SOLID)
+        assertEquals(0xFF000000.toInt(), solid.backgroundColor)
+        assertEquals(SubtitleEdgeType.NONE, solid.edgeType)
+        assertEquals(0xFFFFFFFF.toInt(), solid.foregroundColor)
+    }
+
+    @Test
+    fun resolve_combines_size_and_background() {
+        val resolved = SubtitleStylePolicy.resolve(SubtitleSize.XLARGE, SubtitleBackground.OUTLINE)
+        assertEquals(1.5f, resolved.fractionalTextSize, 0.0001f)
+        assertEquals(SubtitleEdgeType.OUTLINE, resolved.captionStyle.edgeType)
+        assertEquals(0x00000000, resolved.captionStyle.backgroundColor)
+    }
+
+    @Test
+    fun parse_size_parses_storage_keys_and_falls_back_to_standard() {
+        SubtitleSize.entries.forEach { size ->
+            assertEquals(size, SubtitleStylePolicy.parseSize(size.storageKey))
+        }
+        listOf("huge", "SMALL", "", null).forEach { raw ->
+            assertEquals(SubtitleSize.STANDARD, SubtitleStylePolicy.parseSize(raw))
+        }
+    }
+
+    @Test
+    fun parse_background_parses_storage_keys_and_falls_back_to_semi() {
+        SubtitleBackground.entries.forEach { background ->
+            assertEquals(background, SubtitleStylePolicy.parseBackground(background.storageKey))
+        }
+        listOf("blur", "SOLID", "", null).forEach { raw ->
+            assertEquals(SubtitleBackground.SEMI, SubtitleStylePolicy.parseBackground(raw))
+        }
+    }
+
+    @Test
+    fun defaults_and_display_labels_are_stable() {
+        assertEquals(SubtitleSize.STANDARD, SubtitleStylePolicy.DEFAULT_SIZE)
+        assertEquals(SubtitleBackground.SEMI, SubtitleStylePolicy.DEFAULT_BACKGROUND)
+        assertEquals("小", SubtitleStylePolicy.displayLabel(SubtitleSize.SMALL))
+        assertEquals("标准", SubtitleStylePolicy.displayLabel(SubtitleSize.STANDARD))
+        assertEquals("大", SubtitleStylePolicy.displayLabel(SubtitleSize.LARGE))
+        assertEquals("超大", SubtitleStylePolicy.displayLabel(SubtitleSize.XLARGE))
+        assertEquals("无", SubtitleStylePolicy.displayLabel(SubtitleBackground.NONE))
+        assertEquals("描边", SubtitleStylePolicy.displayLabel(SubtitleBackground.OUTLINE))
+        assertEquals("半透明", SubtitleStylePolicy.displayLabel(SubtitleBackground.SEMI))
+        assertEquals("实底", SubtitleStylePolicy.displayLabel(SubtitleBackground.SOLID))
+        assertTrue(SubtitleStylePolicy.CAPTION_BACKGROUNDS.containsAll(SubtitleBackground.entries))
+    }
+}

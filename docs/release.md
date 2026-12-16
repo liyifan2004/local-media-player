@@ -65,9 +65,10 @@
 - v0.4.9 已发布：首选音轨/字幕语言偏好、搜索历史（最近 10 条/单条删除/清空）与搜索结果收藏切换。
 - v0.4.10 已发布：外挂字幕关联按媒体持久化并自动恢复；续播回退 0/3/5/10 秒设置；设置备份 v2 纳入语言偏好与续播回退并兼容 v1。
 - v0.4.11 已发布：目录多选与批量收藏、A-B 循环片段（队列弹层内设置 A/B 点）。
-- v0.4.12 已发布：无痕播放、仅离线模式、首页超长文件拆分；releases/latest 重定向指向 v0.4.12。
+- v0.4.12 已发布：无痕播放、仅离线模式、首页超长文件拆分。
+- v0.4.13 已发布：字幕大小与背景样式设置并实时应用到播放器；releases/latest 重定向指向 v0.4.13。
 
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=19 / versionName=0.4.12`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=20 / versionName=0.4.13`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

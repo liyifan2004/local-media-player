@@ -6,7 +6,7 @@ members:
   OneFrameApplication.kt: Application 子类，进程启动时创建唯一 AppContainer 并向 WorkManager 注册周期更新检查
   MainActivity.kt: 唯一 Activity，启用 edge-to-edge，装配主题、AppNavHost、更新 CompositionLocal、前台更新检查/续装生命周期与更新提示弹窗；按主题 isLight 同步系统栏图标明暗与窗口底色；重写 onPictureInPictureModeChanged 把 PiP 进出状态写入 PipModeState
   data/CLAUDE.md: 数据层子包（Room 实体/DAO/数据库、MediaStore 扫描、缩略图缓存、设置持久化、仓库）
-  domain/CLAUDE.md: 纯业务规则子包（模型、导入目录树、相对目录索引、续播/继续观看、手势/倍速/音量/定时/布局/设置规则）
+  domain/CLAUDE.md: 纯业务规则子包（模型、导入目录树、相对目录索引、续播/继续观看、手势/倍速/音量/定时/布局/字幕样式/设置规则）
   playback/CLAUDE.md: 播放子包（应用级 ExoPlayer 引擎、音频增益处理器、前台播放服务）
   ui/CLAUDE.md: 界面层子包（导航、首页、搜索、设置、导入、目录浏览、播放器、主题、组件、更新提示）
   update/CLAUDE.md: 自动更新子包（GitHub Release 检查、APK 下载校验、更新状态与安装引导、WorkManager 调度）

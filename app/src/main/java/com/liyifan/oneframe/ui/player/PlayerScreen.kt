@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Media3 ExoPlayer/PlayerView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result（OpenDocument）、android.content.Intent/Uri/OpenableColumns、kotlinx.coroutines（Dispatchers、launch、withContext、isActive）；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout、PipModeState；依赖 domain（MediaType、IncognitoPolicy、AbRepeatPolicy、AbRepeatError、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、PipAspectPolicy、PlaybackQueuePolicy、SubtitleFilePolicy、SubtitleAssociation）、data（SubtitleAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
+[INPUT]: 依赖 Media3 ExoPlayer/PlayerView、CaptionStyleCompat、SubtitleView；依赖 Compose Material3、图标、动画、手势、lifecycle-runtime-compose、WindowInsetsControllerCompat、activity-result（OpenDocument）、android.content.Intent/Uri/OpenableColumns、kotlinx.coroutines（Dispatchers、launch、withContext、isActive）；依赖同包 PlayerViewModel、PlayerUiState、PlayerControls、PlayerSheets、PlayerStateViews、PlayerScreenEffects、PlayerAudioLayout、PipModeState；依赖 domain（MediaType、IncognitoPolicy、AbRepeatPolicy、AbRepeatError、DoubleTapAction、PlayerControlMath、PlaybackSpeedPolicy、VolumeGainPolicy、SleepTimerPolicy、SpeedScopePolicy、ScreenLayoutPolicy、PipAspectPolicy、PlaybackQueuePolicy、SubtitleFilePolicy、SubtitleAssociation、SubtitleStylePolicy、SubtitleEdgeType、ResolvedSubtitleStyle）、data（SubtitleAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager、ui.findActivity、ui.MediaFormat、ui.components、ui.theme
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖、清除外挂字幕并关闭队列弹层；无痕播放开启时经 IncognitoPolicy 跳过全部进度落盘与重播归零写入，在顶栏下方显示「无痕播放中」标识并在进入时弹 HUD；准备播放与偏好变化时按设置中的应用首选音轨/字幕语言写入轨道选择参数，轨道弹层手动选择后本条目会话内不再被偏好覆盖（切集重置）；经 OpenDocument 系统文件选择器附加外挂字幕（按 SubtitleFilePolicy 推断 MIME 与语言、takePersistableUriPermission、读取校验与错误 HUD）并经 SubtitleAssociationStore 按媒体 URI 持久化关联，切换条目或进入播放页时清除旧外挂字幕再读取关联、IO 校验可读后自动恢复（失败或不可读静默删除关联且不影响播放），移除外挂字幕时同步删除关联，在轨道弹层展示外挂字幕标签并可移除；播放暂停采用乐观更新并给轻触觉反馈；播放结束经 handlePlaybackEnded 调用 PlaybackQueuePolicy 按循环模式自动切下一集或重播当前项，定时停止播完或队列无下一项时显示 EndedOverlay；顶栏播放队列入口始终显示，QueueSheetContent 支持查看同目录队列、切换条目、切换循环模式与 A-B 循环片段控制（按当前播放位置设置 A/B 点、最小间隔 1 秒校验、清除循环，失败弹 HUD 并在弹层内提示 B 点非法，切换媒体经 remember(item.id) 重置）；进度快照越过 B 点且未拖动、未播完、playWhenReady 时按 500ms 节流跳回 A 点并更新当前位置，首次循环弹「A-B 循环」HUD；顶栏画中画入口按 ExoPlayer 视频尺寸经 PipAspectPolicy 计算宽高比，订阅 PipModeState 在 PiP 中隐藏全部控制层与手势层、退出后恢复；底部亮度入口打开亮度弹层实时调整窗口亮度并可恢复跟随系统；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
+[POS]: ui/player 的播放页面编排。复用全局 PlaybackEngine 的 ExoPlayer 与前台服务；持有播放与界面状态、构建手势回调（含指针取消回滚、TalkBack 触摸探索时禁用手势层、HUD 计时重置与方向图标）、控制视频 30% 遮罩与音频布局插槽，监听当前媒体内嵌音轨/字幕并开放弹层选择，切集时重置轨道覆盖、清除外挂字幕并关闭队列弹层；按设置 subtitleSize/subtitleBackground 经 SubtitleStylePolicy.resolve 计算字号倍率与前景/背景/边线参数，并在 AndroidView update 中写入 PlayerView.subtitleView 的 setStyle(CaptionStyleCompat) 与 setFractionalTextSize(scale, false)；无痕播放开启时经 IncognitoPolicy 跳过全部进度落盘与重播归零写入，在顶栏下方显示「无痕播放中」标识并在进入时弹 HUD；准备播放与偏好变化时按设置中的应用首选音轨/字幕语言写入轨道选择参数，轨道弹层手动选择后本条目会话内不再被偏好覆盖（切集重置）；经 OpenDocument 系统文件选择器附加外挂字幕（按 SubtitleFilePolicy 推断 MIME 与语言、takePersistableUriPermission、读取校验与错误 HUD）并经 SubtitleAssociationStore 按媒体 URI 持久化关联，切换条目或进入播放页时清除旧外挂字幕再读取关联、IO 校验可读后自动恢复（失败或不可读静默删除关联且不影响播放），移除外挂字幕时同步删除关联，在轨道弹层展示外挂字幕标签并可移除；播放暂停采用乐观更新并给轻触觉反馈；播放结束经 handlePlaybackEnded 调用 PlaybackQueuePolicy 按循环模式自动切下一集或重播当前项，定时停止播完或队列无下一项时显示 EndedOverlay；顶栏播放队列入口始终显示，QueueSheetContent 支持查看同目录队列、切换条目、切换循环模式与 A-B 循环片段控制（按当前播放位置设置 A/B 点、最小间隔 1 秒校验、清除循环，失败弹 HUD 并在弹层内提示 B 点非法，切换媒体经 remember(item.id) 重置）；进度快照越过 B 点且未拖动、未播完、playWhenReady 时按 500ms 节流跳回 A 点并更新当前位置，首次循环弹「A-B 循环」HUD；顶栏画中画入口按 ExoPlayer 视频尺寸经 PipAspectPolicy 计算宽高比，订阅 PipModeState 在 PiP 中隐藏全部控制层与手势层、退出后恢复；底部亮度入口打开亮度弹层实时调整窗口亮度并可恢复跟随系统；副作用、音频布局、控件、弹层与终态视图拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.domain.AbRepeatError
 import com.liyifan.oneframe.domain.AbRepeatPolicy
@@ -94,7 +95,9 @@ import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleAssociation
+import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.domain.SubtitleFilePolicy
+import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
@@ -129,6 +132,9 @@ internal fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val settingsRepository = LocalAppSettingsRepository.current
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    val subtitleStyle = remember(settings.subtitleSize, settings.subtitleBackground) {
+        SubtitleStylePolicy.resolve(settings.subtitleSize, settings.subtitleBackground)
+    }
     val subtitleStore = remember(context) { SubtitleAssociationStore(context) }
     val updateManager = LocalUpdateManager.current
     DisposableEffect(updateManager) {
@@ -854,6 +860,27 @@ internal fun PlayerScreen(
                     playerView.player = player
                     playerView.keepScreenOn = shouldKeepScreenOn
                     playerView.resizeMode = PlayerResizeModes[resizeIndex].first
+                    playerView.subtitleView?.let { subtitleView ->
+                        val captionStyle = subtitleStyle.captionStyle
+                        val edgeType = when (captionStyle.edgeType) {
+                            SubtitleEdgeType.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
+                            SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                        }
+                        subtitleView.setStyle(
+                            CaptionStyleCompat(
+                                captionStyle.foregroundColor,
+                                captionStyle.backgroundColor,
+                                captionStyle.windowColor,
+                                edgeType,
+                                captionStyle.edgeColor,
+                                null,
+                            ),
+                        )
+                        subtitleView.setFractionalTextSize(
+                            subtitleStyle.fractionalTextSize,
+                            false,
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxSize(),
             )

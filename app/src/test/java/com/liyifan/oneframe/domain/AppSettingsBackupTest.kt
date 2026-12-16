@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitleBackground
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/字幕大小与背景字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,8 @@ class AppSettingsBackupTest {
             resumeRewindSeconds = 5,
             offlineMode = true,
             incognitoPlayback = true,
+            subtitleSize = SubtitleSize.XLARGE,
+            subtitleBackground = SubtitleBackground.SOLID,
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
@@ -49,6 +51,8 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"resumeRewindSeconds\":5"))
         assertTrue(encoded.contains("\"offlineMode\":true"))
         assertTrue(encoded.contains("\"incognitoPlayback\":true"))
+        assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
+        assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
         assertEquals(original, decodeSuccess(encoded))
     }
 
@@ -83,6 +87,32 @@ class AppSettingsBackupTest {
         assertEquals(0, settings.resumeRewindSeconds)
         assertFalse(settings.offlineMode)
         assertFalse(settings.incognitoPlayback)
+        assertEquals(SubtitleSize.STANDARD, settings.subtitleSize)
+        assertEquals(SubtitleBackground.SEMI, settings.subtitleBackground)
+    }
+
+    @Test
+    fun subtitle_style_fields_parse_keys_fall_back_to_defaults_and_reject_wrong_types() {
+        val custom = decodeSuccess(
+            """{"version":2,"subtitleSize":"small","subtitleBackground":"outline"}""",
+        )
+        assertEquals(SubtitleSize.SMALL, custom.subtitleSize)
+        assertEquals(SubtitleBackground.OUTLINE, custom.subtitleBackground)
+
+        val fallback = decodeSuccess(
+            """{"version":2,"subtitleSize":"huge","subtitleBackground":"blur"}""",
+        )
+        assertEquals(SubtitleSize.STANDARD, fallback.subtitleSize)
+        assertEquals(SubtitleBackground.SEMI, fallback.subtitleBackground)
+
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitleSize":1}""")
+                .message.contains("subtitleSize"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"subtitleBackground":true}""")
+                .message.contains("subtitleBackground"),
+        )
     }
 
     @Test
