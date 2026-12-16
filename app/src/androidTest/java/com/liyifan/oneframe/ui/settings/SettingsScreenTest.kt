@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
@@ -137,6 +140,28 @@ class SettingsScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
         composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+    }
+
+    @Test
+    fun compact_landscape_and_max_font_keep_settings_header_and_theme_group_visible() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                Box(modifier = Modifier.width(320.dp).height(320.dp)) {
+                    OneFrameTheme(themeId = AppThemeId.PINE_PERSIMMON, fontScale = 2.0f) {
+                        SettingsRoute(onBack = {})
+                    }
+                }
+            }
+        }
+        val appearanceTitle = context.getString(R.string.settings_section_appearance)
+        val lightGroup = context.getString(R.string.settings_theme_group_light)
+        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
     }
 
 }

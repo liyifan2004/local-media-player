@@ -681,7 +681,7 @@
 - **VIS-C10** 标点禁则与悬挂：验证 Compose 中文行首避头尾（，。、）表现（状态 ⬜；优先级 P3；ID §9 标点悬挂）
 - **VIS-C11** 按钮/按钮内文字与关键标签强制单行省略的全量审计（状态 🔧；优先级 P1；DS §3；PRORULE 溢出）
 - **VIS-C12** 系统字体缩放 1.3× / 1.5× / 2.0× 全屏截图回归，修复固定高度卡片截断（状态 🧪；v0.5.60 大字号设置/隐藏/首页/目录/播放器冒烟通过，截图对比待补；优先级 P0；ID §10 动态字号；IMP android.md）
-- **VIS-C13** 小屏 320dp + 最大字体 + 横屏组合的排版压力测试（状态 ⬜；优先级 P1；IMP typeset stress；PRORULE）
+- **VIS-C13** 小屏 320dp + 最大字体 + 横屏组合的排版压力测试（状态 ✅；v0.5.65；SettingsScreenTest 320×320dp + 2.0×；优先级 P1；IMP typeset stress；PRORULE）
 - **VIS-C14** 三级文字对比度复验：textTertiary 在 surfaceElevated 上（8 主题已测，保留）（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-C15** 大号文字按 3:1 分级：区分正文 4.5:1 与大标题 3:1 的样式白名单（状态 ⬜；优先级 P3；IMP colorize 对比表）
 - **VIS-C16** 长文件名/目录名省略策略：尾部省略 vs 中间省略，保留扩展名与集数（状态 ⬜；优先级 P2；QIAOMU 14 文本截断；NUDGE 16）
@@ -778,7 +778,7 @@
 - **VIS-F31** 颜色单一职责审计：结构色 vs 交互色不混用（状态 🔧；优先级 P2；NUDGE 3 色彩；DS accent 规则）
 - **VIS-F32** 设计系统文档补齐 8 套主题的完整色值表（background/surface/accent 等全 Token）（状态 🔧；优先级 P2；DS §2 仅列 6 列）
 - **VIS-F33** 沉淀「禁用渐变/玻璃后的替代手法库」：发丝描边、色阶、负空间、单一强调色（状态 ⬜；优先级 P2；DS §1.3；QIAOMU 极简/瑞士国际主义风格）
-- **VIS-F34** 设计系统验收清单补项：动态字号、主题巡检、非文本对比、图标对比（状态 ⬜；优先级 P1；DS §9.1；ID §10）
+- **VIS-F34** 设计系统验收清单补项：动态字号、主题巡检、非文本对比、图标对比（状态 ✅；v0.5.65；design-system.md §9.1；优先级 P1；DS §9.1；ID §10）
 - **VIS-G1** 8 主题文本与语义色 4.5:1 自动断言（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ✅；v0.5.51；PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
 - **VIS-G3** 色觉缺陷模拟截图评审（红绿/蓝黄）并记录结果（状态 ⬜；优先级 P2；IMP colorize；QIAOMU a11y）

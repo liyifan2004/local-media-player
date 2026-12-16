@@ -268,18 +268,20 @@ omitted:
 ## 8. 素材与交付
 
 - 字体：系统无衬线字体，无额外字体文件。
-- 启动图标：当前 `res/drawable/ic_launcher.xml` 为旧占位；七个 SVG 方向与四配色预览在 `.tmp/design-20261216/icons/`（01 单格 / 02 叠格 / 03 选格 / 04 胶片一格 / 05 取景框 / 06 折格 / 07 一·口），最终方案在 `omitted` 中待选定后生成自适应图标（前景 / 背景 / 单色主题层）。
+- 启动图标：自适应图标由 `ic_launcher_foreground.xml` + `color/ic_launcher_background` 组成（API 26+），Android 13+ 单色层为 `ic_launcher_monochrome.xml`（`mipmap-anydpi-v33`）；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
 - 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`。
 
 ## 9. 验收、设计禁忌与速查卡
 
 ### 9.1 验收清单
 
-- [ ] `./gradlew testDebugUnitTest` 通过（含 `PaletteContrastTest` 对 8 套主题 18 组配对 ≥ 4.5:1 的断言）。
-- [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 通过。
+- [ ] `./gradlew testDebugUnitTest` 通过：`PaletteContrastTest`（8 套主题文字/语义色 ≥4.5:1、图形与控件边框 ≥3:1、开关边界 ≥3:1、媒体遮罩对黑底 ≥4.5:1、无蓝紫相位）、`DesignSystemGateTest`（仅主题内硬编码颜色、Motion token、AppIconSize 尺寸 token）、`AccessibilityGateTest`（Icon contentDescription 与图标按钮可访问名称、Rounded 图标白名单）。
+- [ ] `./gradlew assembleDebug`、`./gradlew lintDebug` 通过；`compileDebugAndroidTestKotlin` 与 `connectedDebugAndroidTest` 通过。
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
 - [ ] 触控目标 ≥48dp（芯片 ≥44dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
-- [ ] 系统字体放大、横竖屏、小屏宽度下无截断、无横向溢出。
+- [ ] 动态字号：设置页、隐藏管理页在 1.5×/2.0× 字号可见，首页/目录/播放器 2.0× 端到端冒烟通过；提交前补充 320dp 小屏 + 横屏 + 最大字号排版压力检查与固定高度卡片截断检查。
+- [ ] 主题巡检：八套主题覆盖首页/目录/设置/播放器四屏；截图对比基线工具（`VIS-F29`）按版本归档。
+- [ ] 非文本对比与图标对比：开关、控件边框、功能图标、焦点环在各主题下 ≥3:1；媒体遮罩强调色对黑底 ≥4.5:1。
 - [ ] 交互规则（磁吸、触觉、乐观更新、延迟加载、滚动恢复）由单元测试或模拟器实测验证。
 
 ### 9.2 Agent 速查卡
@@ -291,4 +293,4 @@ omitted:
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比 |
