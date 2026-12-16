@@ -11,6 +11,8 @@
     <string name="shortcut_continue_long">继续观看</string>
     <string name="shortcut_continue_disabled">当前设备无法打开继续观看快捷方式</string>
     <string name="shortcut_continue_empty">没有可继续播放的记录</string>
+    <string name="external_media_unsupported">无法打开：仅支持本地视频或音频文件</string>
+    <string name="external_media_multiple_only_first">一次只能播放一个文件，已打开第一个（共 %1$d 个）</string>
     <string name="widget_continue_watching_label">继续观看</string>
     <string name="widget_continue_watching_description">显示最近未看完的媒体与观看进度，点按打开一格</string>
     <string name="widget_continue_watching_empty_title">还没有观看记录</string>

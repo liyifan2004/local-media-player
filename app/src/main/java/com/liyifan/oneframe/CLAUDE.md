@@ -4,7 +4,7 @@ parent: ../../../../../../../CLAUDE.md
 members:
   AppContainer.kt: AppDependencies 接口（repository、thumbnailStore、settingsRepository、playbackEngine）与手动依赖注入容器 AppContainer，装配 Room 数据库、DAO、ThumbnailStore、SubtitleAssociationStore、MediaRepository（注入缩略图与外挂字幕存储用于移除清理，并注入 TagDao 提供标签持久化、注入 ContentResolverMediaAccessChecker 用于失效媒体扫描）、AppSettingsRepository、PlaybackEngine、UpdateManager 单例与进度写入用的应用级协程作用域
   OneFrameApplication.kt: Application 子类，进程启动时创建唯一 AppContainer 并向 WorkManager 注册周期更新检查
-  MainActivity.kt: 唯一 Activity，启用 edge-to-edge，装配主题（传入设置中的 fontScale 字体倍率即时生效）、AppNavHost、更新 CompositionLocal、前台更新检查/续装生命周期与更新提示弹窗；按主题 isLight 同步系统栏图标明暗与窗口底色；重写 onPictureInPictureModeChanged 把 PiP 进出状态写入 PipModeState；重写 onUserLeaveHint 经 AutoPipPolicy 在开启自动画中画且视频播放中按 PipModeState 宽高比进入 PiP（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面小组件
+  MainActivity.kt: 唯一 Activity，启用 edge-to-edge，装配主题（传入设置中的 fontScale 字体倍率即时生效）、AppNavHost、更新 CompositionLocal、前台更新检查/续装生命周期与更新提示弹窗；按主题 isLight 同步系统栏图标明暗与窗口底色；重写 onPictureInPictureModeChanged 把 PiP 进出状态写入 PipModeState；重写 onUserLeaveHint 经 AutoPipPolicy 在开启自动画中画且视频播放中按 PipModeState 宽高比进入 PiP（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面小组件；解析 ACTION_VIEW/SEND/SEND_MULTIPLE 传入 pendingExternalMedia 并重置 Intent 防止重播
   data/CLAUDE.md: 数据层子包（Room 实体/DAO/数据库、MediaStore 扫描、缩略图缓存、设置持久化、仓库）
   domain/CLAUDE.md: 纯业务规则子包（模型、导入目录树、相对目录索引、续播/继续观看、手势/倍速/音量/定时/布局/字幕样式/设置规则）
   playback/CLAUDE.md: 播放子包（应用级 ExoPlayer 引擎、音频增益处理器、前台播放服务）
