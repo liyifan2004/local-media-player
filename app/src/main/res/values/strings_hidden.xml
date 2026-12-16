@@ -7,4 +7,7 @@
     <string name="hidden_unhide_content_description">取消隐藏「%1$s」</string>
     <string name="hidden_unhide_success">已恢复显示「%1$s」</string>
     <string name="hidden_unhide_failed">取消隐藏失败，请重试</string>
+    <string name="hidden_unhide_all">全部恢复</string>
+    <string name="hidden_unhide_all_success">已恢复显示全部 %1$d 项</string>
+    <string name="hidden_unhide_all_failed">恢复全部失败，请重试</string>
 </resources>

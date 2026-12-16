@@ -83,6 +83,20 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 snackbarHostState.showSnackbar(message)
             }
         },
+        onUnhideAll = {
+            val ids = items.map { it.id }
+            if (ids.isNotEmpty()) {
+                scope.launch {
+                    val affected = repository?.setHiddenBatch(ids, hidden = false) ?: 0
+                    val message = if (affected > 0) {
+                        context.getString(R.string.hidden_unhide_all_success, affected)
+                    } else {
+                        context.getString(R.string.hidden_unhide_all_failed)
+                    }
+                    snackbarHostState.showSnackbar(message)
+                }
+            }
+        },
     )
 }
 
@@ -92,11 +106,26 @@ internal fun HiddenMediaScreen(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onUnhide: (MediaItemEntity) -> Unit,
+    onUnhideAll: () -> Unit = {},
 ) {
     Scaffold(
         containerColor = appColors.background,
         topBar = {
-            AppTopBar(title = stringResource(R.string.hidden_title), onBack = onBack)
+            AppTopBar(
+                title = stringResource(R.string.hidden_title),
+                onBack = onBack,
+                actions = {
+                    if (items.isNotEmpty()) {
+                        TextButton(onClick = onUnhideAll) {
+                            Text(
+                                text = stringResource(R.string.hidden_unhide_all),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.accent,
+                            )
+                        }
+                    }
+                },
+            )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->

@@ -7,4 +7,7 @@
     <string name="hidden_unhide_content_description">Unhide %1$s</string>
     <string name="hidden_unhide_success">Restored %1$s</string>
     <string name="hidden_unhide_failed">Failed to unhide. Try again.</string>
+    <string name="hidden_unhide_all">Unhide all</string>
+    <string name="hidden_unhide_all_success">Restored all %1$d items</string>
+    <string name="hidden_unhide_all_failed">Failed to restore all. Try again.</string>
 </resources>
