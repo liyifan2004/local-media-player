@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、RepeatMode、NaturalOrder
-[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
-[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度。不持有 ExoPlayer 实例。
+[OUTPUT]: 导出 PlayerViewModel（构造参数含可选 resumeRewindMs 续播回退毫秒数；replayCurrent 可传 persistProgress 控制是否写入进度）与 PlayerUiState（含 repeatMode、hasPrevious/hasNext）
+[POS]: ui/player 的状态持有者。按 id 加载条目及同目录同类型的兄弟队列（自然排序），经 PlaybackQueuePolicy 解析用户手动上一个/下一个与循环模式下的边界，管理重播切换与各自的续播起点（经 PlaybackResumePolicy.startPositionMs 应用续播回退），接收播放器上报并落盘进度；无痕播放时由调用方传入 persistProgress=false 跳过重播进度归零写入。不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -137,10 +137,12 @@ class PlayerViewModel(
         switchToIndex(index)
     }
 
-    fun replayCurrent() {
+    fun replayCurrent(persistProgress: Boolean = true) {
         val current = _uiState.value.item ?: return
-        latestPositions[current.id] = 0L
-        repository.saveProgressInBackground(current.id, 0L)
+        if (persistProgress) {
+            latestPositions[current.id] = 0L
+            repository.saveProgressInBackground(current.id, 0L)
+        }
         _uiState.update {
             it.copy(
                 startPositionMs = 0L,

@@ -1,0 +1,297 @@
+/*
+[INPUT]: 依赖 Compose Material3、foundation、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain.HomeLibraryPolicy
+[OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail
+[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.HomeLibraryPolicy
+import com.liyifan.oneframe.ui.components.DurationBadge
+import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
+
+@Composable
+internal fun RecentRail(
+    items: List<MediaItemEntity>,
+    onPlayItem: (Long) -> Unit,
+    onHistoryClick: () -> Unit,
+    onClearRequest: () -> Unit,
+) {
+    Column {
+        SectionHeader(
+            title = "最近播放",
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    TextButton(
+                        onClick = onHistoryClick,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "查看全部",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = appColors.textSecondary,
+                        )
+                    }
+                    if (items.isNotEmpty()) {
+                        TextButton(
+                            onClick = onClearRequest,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                text = "清空",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalBleed(AppSpacing.screenHorizontal),
+            contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+        ) {
+            items(count = items.size, key = { index -> items[index].id }) { index ->
+                val item = items[index]
+                RecentCard(item = item, onClick = { onPlayItem(item.id) })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FavoritesRail(
+    items: List<MediaItemEntity>,
+    folderNames: Map<Long, String>,
+    onPlayItem: (Long) -> Unit,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeader(
+                title = "我的收藏",
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${items.size} 个",
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+            )
+        }
+        Spacer(Modifier.height(Spacing.s4))
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalBleed(AppSpacing.screenHorizontal),
+            contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+        ) {
+            items(count = items.size, key = { index -> items[index].id }) { index ->
+                val item = items[index]
+                FavoriteCard(
+                    item = item,
+                    folderName = folderNames[item.folderId].orEmpty(),
+                    onClick = { onPlayItem(item.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FavoriteCard(
+    item: MediaItemEntity,
+    folderName: String,
+    onClick: () -> Unit,
+) {
+    val progress = if (item.durationMs > 0L) {
+        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val metaLabel = HomeLibraryPolicy.favoriteMetaLabel(
+        folderName = folderName,
+        parentPath = item.parentPath,
+        mediaType = item.mediaType,
+    )
+    Column(
+        modifier = Modifier
+            .width(168.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = "播放", onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.small),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = MaterialTheme.shapes.small,
+                iconSize = 24.dp,
+            )
+            if (item.durationMs > 0L) {
+                DurationBadge(
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.s8),
+                )
+            }
+            if (progress > 0f) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall.tabular(),
+            color = appColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = metaLabel,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = appColors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun RecentCard(
+    item: MediaItemEntity,
+    onClick: () -> Unit,
+) {
+    val progress = if (item.durationMs > 0L) {
+        (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Column(
+        modifier = Modifier
+            .width(168.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.small),
+        ) {
+            MediaThumbnail(
+                uri = item.uri,
+                mediaType = item.mediaType,
+                modifier = Modifier.matchParentSize(),
+                shape = MaterialTheme.shapes.small,
+                iconSize = 24.dp,
+            )
+            if (item.durationMs > 0L) {
+                DurationBadge(
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(Spacing.s8),
+                )
+            }
+            if (progress > 0f) {
+                PlaybackProgressBar(
+                    progress = progress,
+                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
+        }
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = if (item.positionMs > 0L) {
+                "已看到 ${formatDuration(item.positionMs)}"
+            } else {
+                "已看完"
+            },
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = appColors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 让横向列表突破父级 16dp 栅格内边距，贴到屏幕边缘裁切；列表自身用 contentPadding 保持首尾对齐。 */
+private fun Modifier.horizontalBleed(bleed: Dp): Modifier = layout { measurable, constraints ->
+    val extra = bleed.roundToPx() * 2
+    val width = constraints.maxWidth
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = width + extra,
+            maxWidth = width + extra,
+        ),
+    )
+    layout(width, placeable.height) {
+        placeable.place(-extra / 2, 0)
+    }
+}

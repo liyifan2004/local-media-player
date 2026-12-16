@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、clickable、图标、SnackbarHostState、rememberLauncherForActivityResult（CreateDocument/OpenDocument）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository；依赖 domain.AppSettings、AppSettingsBackup、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、PlaybackTrackPolicy、LibraryBackup、toPalette；依赖 ui.components（AppTopBar、AppSecondaryButton、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick 回调）与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、续播回退（关闭/3 秒/5 秒/10 秒 ChoiceChip）、长按倍速 1.5x/2x/3x 选项与说明、首选音轨语言与首选字幕语言 ChoiceChip 分段（跟随默认/中文/英语/日语，追加到「播放与手势」卡）、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 oneframe-settings.json）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup）、媒体库备份导出（CreateDocument 写 oneframe-library-backup.json，仅含 URI/进度/最近播放/收藏）与导入（OpenDocument 限 512KB 读取、按 URI 匹配恢复），通过 Snackbar 与状态文案反馈结果；LocalMediaRepository 未注入时媒体库备份按钮禁用。
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、续播回退（关闭/3 秒/5 秒/10 秒 ChoiceChip）、长按倍速 1.5x/2x/3x 选项与说明、首选音轨语言与首选字幕语言 ChoiceChip 分段（跟随默认/中文/英语/日语）、无痕播放开关（追加到「播放与手势」卡）、视频亮屏与息屏/后台继续播放与仅离线模式开关（屏幕与后台卡），全部即时写入 AppSettingsRepository 并全局生效；仅离线模式变化时同步 UpdateManager.setOfflineMode；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）；末尾「关于与数据」分组提供关于页入口、设置导出（CreateDocument 写 oneframe-settings.json）与导入（OpenDocument 限 64KB 读取、解析后 applyBackup）、媒体库备份导出（CreateDocument 写 oneframe-library-backup.json，仅含 URI/进度/最近播放/收藏）与导入（OpenDocument 限 512KB 读取、按 URI 匹配恢复），通过 Snackbar 与状态文案反馈结果；LocalMediaRepository 未注入时媒体库备份按钮禁用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,8 +97,12 @@ fun SettingsRoute(
 ) {
     val repository = LocalAppSettingsRepository.current
     val mediaRepository = LocalMediaRepository.current
+    val updateManager = LocalUpdateManager.current
     val settings by repository.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    LaunchedEffect(settings.offlineMode) {
+        updateManager?.setOfflineMode(settings.offlineMode)
+    }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var backupMessage by remember { mutableStateOf<String?>(null) }
@@ -248,7 +253,12 @@ fun SettingsRoute(
         onPreferredSubtitleLanguageSelect = repository::setPreferredSubtitleLanguage,
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
-        updateManager = LocalUpdateManager.current,
+        onIncognitoPlaybackChange = repository::setIncognitoPlayback,
+        onOfflineModeChange = { enabled ->
+            repository.setOfflineMode(enabled)
+            updateManager?.setOfflineMode(enabled)
+        },
+        updateManager = updateManager,
         onAboutClick = onAboutClick,
         backupMessage = backupMessage,
         onExportSettings = { exportLauncher.launch(BACKUP_FILE_NAME) },
@@ -279,6 +289,8 @@ private fun SettingsScreen(
     onPreferredSubtitleLanguageSelect: (String) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onBackgroundPlaybackChange: (Boolean) -> Unit,
+    onIncognitoPlaybackChange: (Boolean) -> Unit,
+    onOfflineModeChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
     onAboutClick: () -> Unit,
     backupMessage: String?,
@@ -415,6 +427,14 @@ private fun SettingsScreen(
                         selectedCode = settings.preferredSubtitleLanguage,
                         onSelect = onPreferredSubtitleLanguageSelect,
                     )
+                    Spacer(Modifier.height(AppSpacing.sectionGap))
+                    HorizontalDivider(color = appColors.borderSubtle)
+                    SwitchRow(
+                        title = "无痕播放",
+                        subtitle = "开启后播放不写入播放进度与最近播放记录",
+                        checked = settings.incognitoPlayback,
+                        onCheckedChange = onIncognitoPlaybackChange,
+                    )
                 }
             }
             item(key = "screen-header") {
@@ -437,6 +457,13 @@ private fun SettingsScreen(
                         subtitle = "锁屏或离开应用后继续播放，通知栏可暂停与停止",
                         checked = settings.backgroundPlayback,
                         onCheckedChange = onBackgroundPlaybackChange,
+                    )
+                    HorizontalDivider(color = appColors.borderSubtle)
+                    SwitchRow(
+                        title = "仅离线模式",
+                        subtitle = "开启后停止检查更新与下载，不发起任何网络请求",
+                        checked = settings.offlineMode,
+                        onCheckedChange = onOfflineModeChange,
                     )
                 }
             }

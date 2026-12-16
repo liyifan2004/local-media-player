@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy；仅使用 Kotlin 标准库（不依赖 Android org.json）
 [OUTPUT]: 导出 AppSettingsBackup（VERSION=2、兼容解码 v1/v2、MAX_BYTES=64KB、encode 生成紧凑 JSON、decode 返回 DecodeResult.Success/Failure）
-[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 新增 preferredAudioLanguage、preferredSubtitleLanguage 与 resumeRewindSeconds。
+[POS]: domain 层的设置备份纯编解码规则。设置页导出读取 AppSettingsRepository.snapshot 后调用 encode；导入读取文件文本后调用 decode，校验版本为 1 或 2 与字段类型，再经 SettingsCodec 夹取/回退默认，未知字段忽略；v2 包含 preferredAudioLanguage、preferredSubtitleLanguage、resumeRewindSeconds、offlineMode 与 incognitoPlayback，旧备份缺失字段回落默认关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,8 @@ object AppSettingsBackup {
         append(",\"preferredAudioLanguage\":").append(quote(settings.preferredAudioLanguage))
         append(",\"preferredSubtitleLanguage\":").append(quote(settings.preferredSubtitleLanguage))
         append(",\"resumeRewindSeconds\":").append(settings.resumeRewindSeconds)
+        append(",\"offlineMode\":").append(settings.offlineMode)
+        append(",\"incognitoPlayback\":").append(settings.incognitoPlayback)
         append('}')
     }
 
@@ -107,6 +109,10 @@ object AppSettingsBackup {
             }
             SettingsCodec.parseResumeRewindSeconds(wholeSeconds)
         }
+        val offlineMode = SettingsCodec.parseOfflineMode(root.optionalBoolean("offlineMode"))
+        val incognitoPlayback = SettingsCodec.parseIncognitoPlayback(
+            root.optionalBoolean("incognitoPlayback"),
+        )
         return DecodeResult.Success(
             AppSettings(
                 themeId = themeId,
@@ -121,6 +127,8 @@ object AppSettingsBackup {
                 preferredAudioLanguage = preferredAudioLanguage,
                 preferredSubtitleLanguage = preferredSubtitleLanguage,
                 resumeRewindSeconds = resumeRewindSeconds,
+                offlineMode = offlineMode,
+                incognitoPlayback = incognitoPlayback,
             ),
         )
     }

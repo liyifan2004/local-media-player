@@ -3,5 +3,8 @@ level: L2
 parent: ../CLAUDE.md
 members:
   HomeViewModel.kt: 合并观察文件夹、全部条目与收藏条目，计算 FolderSummary（含最多 4 个封面条目）、HomeLibraryPolicy 排序截断的最近播放列表、收藏列表、ContinueCardState 与 totalMediaCount，处理移除文件夹与清空最近播放记录
-  HomeScreen.kt: 首页；AppTopBar（搜索/设置/导入图标，搜索 48dp）、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的区块顺序与空态、继续观看 Hero（缩略图 + 四段黑遮罩 + 进度 + 主/次按钮）、最近播放横向轨道（168dp 卡片、SectionHeader trailing 48dp「查看全部」与清空文本按钮 + 确认 AlertDialog、贴屏幕边缘滚动）、我的收藏横向轨道（168dp 卡片、标题计数等宽数字、时长角标、进度条、目录与类型元信息、点击播放）、自适应列数文件夹卡（封面拼图 + borderSubtle 描边 + 更多菜单 DropdownMenu 移除）、空态 EmptyState、移除确认 AlertDialog 与导入结果 Snackbar
+  HomeScreen.kt: 首页入口与骨架；HomeRoute 收集状态并连接清空最近播放与移除文件夹确认弹窗、导入结果 Snackbar；HomeScreen 组装 AppTopBar（搜索 48dp、设置、导入图标，带发丝分隔线）、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态
+  HomeComponents.kt: 首页独立展示卡片；继续观看 Hero（缩略图 + 四段黑遮罩 + 进度 + 已看/还剩 + 主按钮与下一个按钮）、自适应文件夹卡（封面拼图或 FolderOpen 占位、borderSubtle 描边、更多菜单 DropdownMenu 移除）、FolderCoverMosaic 四格拼图、空态 EmptyHome
+  HomeRails.kt: 横向轨道与卡片；最近播放轨道（SectionHeader trailing「查看全部」与清空文本按钮、48dp 触控高度、贴屏幕边缘 horizontalBleed 滚动、168dp RecentCard）、我的收藏轨道（标题计数等宽数字、目录与类型元信息、FavoriteCard 时长角标与进度条）
+  HomeDialogs.kt: 二次确认弹窗；清空最近播放记录 AlertDialog 与移除导入文件夹 AlertDialog（显示文件夹名与媒体条目数），标题与按钮文案及错误色遵循主题
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

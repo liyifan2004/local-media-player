@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow）
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装。
+[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion/SettingsCodec、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException）
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,12 +18,15 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.AppVersion
+import com.liyifan.oneframe.domain.SettingsCodec
 import java.io.File
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +39,12 @@ import kotlinx.coroutines.sync.withLock
 class UpdateManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val settingsPreferences = appContext.getSharedPreferences(
+        SettingsCodec.PREFERENCES_NAME,
+        Context.MODE_PRIVATE,
+    )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var checkJob: Job? = null
     private val mutex = Mutex()
     private val releaseSource = GitHubReleaseSource()
     private val downloader = UpdateDownloader(appContext)
@@ -101,34 +109,97 @@ class UpdateManager private constructor(context: Context) {
             } else {
                 null
             },
+            offlineMode = isOfflineModeEnabled(),
         )
     }
 
+    /** 仅离线模式是否开启：直接读取 app_settings 的 offline_mode 键，启动后无需进入设置页即生效。 */
+    fun isOfflineModeEnabled(): Boolean =
+        settingsPreferences.getBoolean(SettingsCodec.KEY_OFFLINE_MODE, false)
+
+    /** 设置页切换仅离线模式时立即同步状态；开启时取消进行中的检查与后台下载任务。 */
+    fun setOfflineMode(enabled: Boolean) {
+        if (enabled) {
+            checkJob?.cancel()
+            checkJob = null
+            UpdateScheduler.cancelDownload(appContext)
+            applyOfflineState()
+        } else {
+            _state.update { it.copy(offlineMode = false) }
+        }
+    }
+
+    private fun isOfflineActive(): Boolean = _state.value.offlineMode || isOfflineModeEnabled()
+
+    private fun applyOfflineState() {
+        _state.update {
+            it.copy(
+                offlineMode = true,
+                checking = false,
+                availableVersionName = null,
+                downloading = false,
+                downloadProgress = null,
+                waitingForWifi = false,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun checkOnForeground() {
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastForegroundCheckElapsedMs < FOREGROUND_CHECK_THROTTLE_MS) return
         lastForegroundCheckElapsedMs = now
-        scope.launch { checkInternal(manual = false, forceDownload = false) }
+        checkJob?.cancel()
+        checkJob = scope.launch { checkInternal(manual = false, forceDownload = false) }
     }
 
     fun manualCheck() {
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return
+        }
         lastForegroundCheckElapsedMs = SystemClock.elapsedRealtime()
-        scope.launch { checkInternal(manual = true, forceDownload = false) }
+        checkJob?.cancel()
+        checkJob = scope.launch { checkInternal(manual = true, forceDownload = false) }
     }
 
     suspend fun backgroundCheck() {
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return
+        }
         checkInternal(manual = false, forceDownload = false)
     }
 
-    suspend fun backgroundDownload(): Boolean =
-        checkInternal(manual = false, forceDownload = true)
+    suspend fun backgroundDownload(): Boolean {
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return true
+        }
+        return checkInternal(manual = false, forceDownload = true)
+    }
 
     private suspend fun checkInternal(manual: Boolean, forceDownload: Boolean): Boolean = mutex.withLock {
+        if (isOfflineActive()) {
+            applyOfflineState()
+            return true
+        }
+        if (_state.value.offlineMode) {
+            _state.update { it.copy(offlineMode = false) }
+        }
         if (manual) {
             _state.update { it.copy(checking = true, errorMessage = null) }
         }
         try {
             val latest = releaseSource.fetchLatest()
+            if (isOfflineActive()) {
+                applyOfflineState()
+                return true
+            }
             val checkedAt = System.currentTimeMillis()
             preferences.edit().putLong(KEY_LAST_CHECKED_AT, checkedAt).apply()
             if (latest == null || !AppVersion.isNewer(latest.versionName, BuildConfig.VERSION_NAME)) {
@@ -192,6 +263,7 @@ class UpdateManager private constructor(context: Context) {
                 }
                 try {
                     val apkFile = downloader.download(latest) { downloadedBytes, totalBytes ->
+                        if (isOfflineActive()) throw CancellationException("仅离线模式已开启")
                         val progress = if (totalBytes > 0L) {
                             (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                         } else {
@@ -225,6 +297,12 @@ class UpdateManager private constructor(context: Context) {
                         )
                     }
                     return true
+                } catch (error: CancellationException) {
+                    if (isOfflineActive()) {
+                        applyOfflineState()
+                        return true
+                    }
+                    throw error
                 } catch (error: Exception) {
                     _state.update {
                         it.copy(
@@ -237,9 +315,19 @@ class UpdateManager private constructor(context: Context) {
                     return false
                 }
             }
+            if (isOfflineActive()) {
+                applyOfflineState()
+                return true
+            }
             UpdateScheduler.enqueueDownload(appContext)
             _state.update { it.copy(downloading = false, downloadProgress = null, waitingForWifi = true) }
             return true
+        } catch (error: CancellationException) {
+            if (isOfflineActive()) {
+                applyOfflineState()
+                return true
+            }
+            throw error
         } catch (error: Exception) {
             val message = when (error) {
                 is UnknownHostException -> "网络不可用，无法检查更新"

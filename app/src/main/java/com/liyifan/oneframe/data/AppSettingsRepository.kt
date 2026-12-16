@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数；snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放、应用内音量、首选音轨/字幕语言、续播回退秒数、仅离线模式、无痕播放；setOfflineMode 与 setIncognitoPlayback，snapshot 读取当前设置，applyBackup 经 SettingsCodec 清洗后整体写入 SharedPreferences 与 StateFlow）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal；设置备份导出读取 snapshot，导入调用 applyBackup。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class AppSettingsRepository(context: Context) {
     private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        .getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(readSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -48,6 +48,8 @@ class AppSettingsRepository(context: Context) {
             resumeRewindSeconds = SettingsCodec.parseResumeRewindSeconds(
                 settings.resumeRewindSeconds,
             ),
+            offlineMode = settings.offlineMode,
+            incognitoPlayback = settings.incognitoPlayback,
         )
     }
 
@@ -92,6 +94,10 @@ class AppSettingsRepository(context: Context) {
 
     fun setResumeRewindSeconds(seconds: Int) =
         update { it.copy(resumeRewindSeconds = SettingsCodec.parseResumeRewindSeconds(seconds)) }
+
+    fun setOfflineMode(enabled: Boolean) = update { it.copy(offlineMode = enabled) }
+
+    fun setIncognitoPlayback(enabled: Boolean) = update { it.copy(incognitoPlayback = enabled) }
 
     private fun readSettings(): AppSettings {
         val rawDoubleTapStep = if (preferences.contains(KEY_DOUBLE_TAP_STEP)) {
@@ -152,6 +158,20 @@ class AppSettingsRepository(context: Context) {
             } else {
                 SettingsCodec.DEFAULT_RESUME_REWIND_SECONDS
             },
+            offlineMode = SettingsCodec.parseOfflineMode(
+                if (preferences.contains(SettingsCodec.KEY_OFFLINE_MODE)) {
+                    preferences.getBoolean(SettingsCodec.KEY_OFFLINE_MODE, false)
+                } else {
+                    null
+                },
+            ),
+            incognitoPlayback = SettingsCodec.parseIncognitoPlayback(
+                if (preferences.contains(SettingsCodec.KEY_INCOGNITO_PLAYBACK)) {
+                    preferences.getBoolean(SettingsCodec.KEY_INCOGNITO_PLAYBACK, false)
+                } else {
+                    null
+                },
+            ),
         )
     }
 
@@ -176,12 +196,13 @@ class AppSettingsRepository(context: Context) {
             .putString(KEY_PREFERRED_AUDIO_LANGUAGE, next.preferredAudioLanguage)
             .putString(KEY_PREFERRED_SUBTITLE_LANGUAGE, next.preferredSubtitleLanguage)
             .putInt(KEY_RESUME_REWIND_SECONDS, next.resumeRewindSeconds)
+            .putBoolean(SettingsCodec.KEY_OFFLINE_MODE, next.offlineMode)
+            .putBoolean(SettingsCodec.KEY_INCOGNITO_PLAYBACK, next.incognitoPlayback)
             .apply()
         _settings.value = next
     }
 
     private companion object {
-        const val PREFERENCES_NAME = "app_settings"
         const val KEY_THEME = "theme_id"
         const val KEY_FOLLOW_SYSTEM_THEME = "follow_system_theme"
         const val KEY_SPEED_SCOPE = "speed_scope"

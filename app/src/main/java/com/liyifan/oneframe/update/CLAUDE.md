@@ -2,11 +2,11 @@ module: update/
 level: L2
 parent: ../CLAUDE.md
 members:
-  UpdateModels.kt: ReleaseInfo（versionName/tagName/apkUrl/releaseNotes/releaseUrl）与 UpdateUiState（检查/下载/下载进度 downloadProgress/等待 Wi-Fi/就绪/权限/错误/最近检查时间/promptSuspended 播放页暂缓弹窗/skippedVersion 忽略版本）
+  UpdateModels.kt: ReleaseInfo（versionName/tagName/apkUrl/releaseNotes/releaseUrl）与 UpdateUiState（检查/下载/下载进度 downloadProgress/等待 Wi-Fi/就绪/权限/错误/最近检查时间/promptSuspended 播放页暂缓弹窗/skippedVersion 忽略版本/offlineMode 仅离线模式开启）
   UpdatePromptPolicy.kt: 更新提示纯规则：shouldShowPrompt（就绪版本、稍后版本、忽略版本、播放页暂缓判定弹窗可见性）与 shouldNotifyAvailable（最新版本与忽略版本判定是否提示）
   GitHubReleaseSource.kt: 访问公开仓库 releases/latest，由 302 Location 解析最新 tag（parseLatestReleaseLocation 为纯解析函数），并按固定资产名 app-release.apk 拼装下载地址
   UpdateVerification.kt: 安全校验纯函数：isAllowedDownloadUrl（仅 https 且 github.com 或 *.githubusercontent.com）、sha256Hex、isPathInsideUpdatesDir（canonicalPath 边界）
   UpdateDownloader.kt: HTTPS 下载 APK 到 filesDir/updates，分块 32KB 读取并按 100ms/64KB 节流回调 onProgress（totalBytes 可能为 -1），逐跳校验 GitHub 白名单与重定向，校验包名、versionCode 高于当前 BuildConfig.VERSION_CODE、versionName 与标签一致及签名证书 SHA-256 集合与当前应用一致，并清理旧包
-  UpdateManager.kt: 单例协调器：前台节流检查、手动检查、后台检查/下载、StateFlow 状态（含 downloadProgress 与 skippedVersion）、Wi-Fi 判定、下载就绪与「稍后」版本及「忽略此版本」持久化（新版本出现自动清除忽略）、播放页暂缓弹窗、APK 路径校验、FileProvider 安装器启动、「允许安装未知应用」权限引导与返回续装
-  UpdateWorkers.kt: UpdateScheduler（15 分钟周期检查 + UNMETERED 单次下载任务）与 UpdateCheckWorker/UpdateDownloadWorker
+  UpdateManager.kt: 单例协调器：前台节流检查、手动检查、后台检查/下载、StateFlow 状态（含 downloadProgress、skippedVersion 与 offlineMode）、Wi-Fi 判定、下载就绪与「稍后」版本及「忽略此版本」持久化（新版本出现自动清除忽略）、播放页暂缓弹窗、APK 路径校验、FileProvider 安装器启动、「允许安装未知应用」权限引导与返回续装；isOfflineModeEnabled 直接读取 app_settings 的 offline_mode 键，setOfflineMode 立即同步状态并取消进行中检查与下载 worker，离线时所有检查/下载入口不联网并返回成功语义避免重试
+  UpdateWorkers.kt: UpdateScheduler（15 分钟周期检查 + UNMETERED 单次下载任务 + cancelDownload 取消唯一下载任务，离线时 enqueueDownload 直接返回）与 UpdateCheckWorker/UpdateDownloadWorker（仅离线模式开启时直接 Result.success，不发起网络也不重试）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

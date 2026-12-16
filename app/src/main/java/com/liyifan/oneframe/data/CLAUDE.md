@@ -9,7 +9,7 @@ members:
   MediaLibraryDatabase.kt: Room 单例数据库 local_media_library.db（version 2，schema 导出到 app/schemas，MIGRATION_1_2 为 media_items 增加 isFavorite 列）与 MediaTypeConverter
   MediaStoreScanner.kt: 在 IO 线程查询系统 MediaStore 的 Video/Audio 集合，推导相对存储根的 directoryPath（RELATIVE_PATH 优先，旧版本从 DATA 推导）
   ThumbnailStore.kt: 通过 MediaMetadataRetriever 提取视频 1 秒关键帧与音频内嵌封面，提供 16MB 内存 LRU + cacheDir JPEG 磁盘缓存，同 URI 互斥合并、提取并发 2
-  AppSettingsRepository.kt: SharedPreferences（app_settings）持久化主题、跟随系统深浅、倍速作用域/记忆倍速、长按倍速、双击步长、续播回退秒数（resume_rewind_seconds，0/3/5/10 回退 0）、亮屏、后台播放开关、应用内音量与首选音轨/字幕语言（preferred_audio_language/preferred_subtitle_language，规范码 zh/en/ja/空串），经 SettingsCodec 解析回退并暴露 StateFlow；snapshot 返回当前设置，applyBackup 经 SettingsCodec 清洗后整体持久化并更新 StateFlow
+  AppSettingsRepository.kt: SharedPreferences（app_settings）持久化主题、跟随系统深浅、倍速作用域/记忆倍速、长按倍速、双击步长、续播回退秒数（resume_rewind_seconds，0/3/5/10 回退 0）、亮屏、后台播放开关、应用内音量、首选音轨/字幕语言（preferred_audio_language/preferred_subtitle_language，规范码 zh/en/ja/空串）、仅离线模式（offline_mode，setOfflineMode）与无痕播放（incognito_playback，setIncognitoPlayback），经 SettingsCodec 解析回退并暴露 StateFlow；snapshot 返回当前设置，applyBackup 经 SettingsCodec 清洗后整体持久化并更新 StateFlow
   SubtitleAssociationStore.kt: SharedPreferences（subtitle_associations）按媒体 URI 持久化外挂字幕关联（uri/mimeType/language/label），键与值编解码委托 SubtitleFilePolicy，get 清理损坏条目，put 非法参数返回 false，remove 忽略缺失与写入失败且不抛异常
   MediaRepository.kt: data 层唯一对外入口；按 PlannedImportFolder 计划落库并统计 ImportSummary、兄弟条目查询、关键词搜索条目（MediaSearchPolicy 转义 LIKE 模式，空白查询不查库）、观察文件夹与条目（含播放历史与仅收藏条目）、立即/后台保存进度（DAO 条件更新跳过同位置写入）、更新收藏标记与批量更新收藏标记（setFavoriteBatch 空集合早返回、去重后单次 UPDATE）、清空最近播放记录（只清 lastPlayedAt 保留 positionMs）、删除文件夹、导出有进度或收藏的媒体库备份条目（不含文件名与路径，按 uri 排序）、导入备份按 uri 匹配现有条目写回并返回 MergeStats（未知 uri 跳过）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

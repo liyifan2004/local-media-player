@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、新增语言偏好与续播回退字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符与超长文件测试）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,12 +39,16 @@ class AppSettingsBackupTest {
             preferredAudioLanguage = "ja",
             preferredSubtitleLanguage = "en",
             resumeRewindSeconds = 5,
+            offlineMode = true,
+            incognitoPlayback = true,
         )
         val encoded = AppSettingsBackup.encode(original)
         assertTrue(encoded.contains("\"version\":2"))
         assertTrue(encoded.contains("\"preferredAudioLanguage\":\"ja\""))
         assertTrue(encoded.contains("\"preferredSubtitleLanguage\":\"en\""))
         assertTrue(encoded.contains("\"resumeRewindSeconds\":5"))
+        assertTrue(encoded.contains("\"offlineMode\":true"))
+        assertTrue(encoded.contains("\"incognitoPlayback\":true"))
         assertEquals(original, decodeSuccess(encoded))
     }
 
@@ -77,6 +81,30 @@ class AppSettingsBackupTest {
         assertEquals("", settings.preferredAudioLanguage)
         assertEquals("", settings.preferredSubtitleLanguage)
         assertEquals(0, settings.resumeRewindSeconds)
+        assertFalse(settings.offlineMode)
+        assertFalse(settings.incognitoPlayback)
+    }
+
+    @Test
+    fun offline_and_incognito_flags_parse_booleans_and_reject_wrong_types() {
+        val enabled = decodeSuccess(
+            """{"version":2,"offlineMode":true,"incognitoPlayback":true}""",
+        )
+        assertTrue(enabled.offlineMode)
+        assertTrue(enabled.incognitoPlayback)
+
+        val defaults = decodeSuccess("""{"version":2}""")
+        assertFalse(defaults.offlineMode)
+        assertFalse(defaults.incognitoPlayback)
+
+        assertTrue(
+            decodeFailure("""{"version":2,"offlineMode":"yes"}""")
+                .message.contains("offlineMode"),
+        )
+        assertTrue(
+            decodeFailure("""{"version":2,"incognitoPlayback":1}""")
+                .message.contains("incognitoPlayback"),
+        )
     }
 
     @Test
