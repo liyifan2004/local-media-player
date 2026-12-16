@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.FontScaleOption
 import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
@@ -284,31 +286,34 @@ internal fun ThemeGrid(
         R.string.settings_theme_group_light to themes.filter { it.toPalette().isLight },
         R.string.settings_theme_group_dark to themes.filterNot { it.toPalette().isLight },
     ).filter { it.second.isNotEmpty() }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-        groups.forEach { (labelRes, groupThemes) ->
-            Text(
-                text = stringResource(labelRes),
-                style = MaterialTheme.typography.labelLarge,
-                color = appColors.textSecondary,
-                modifier = Modifier
-                    .padding(top = Spacing.s4)
-                    .semantics { heading() },
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                groupThemes.chunked(2).forEach { rowThemes ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                        rowThemes.forEach { theme ->
-                            ThemeCard(
-                                theme = theme,
-                                title = stringResource(themeTitleRes(theme)),
-                                description = stringResource(themeDescriptionRes(theme)),
-                                selected = theme == selectedTheme,
-                                onClick = { onThemeSelect(theme) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        if (rowThemes.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = ScreenLayoutPolicy.themeGridColumns(maxWidth.value)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+            groups.forEach { (labelRes, groupThemes) ->
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = appColors.textSecondary,
+                    modifier = Modifier
+                        .padding(top = Spacing.s4)
+                        .semantics { heading() },
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                    groupThemes.chunked(columns).forEach { rowThemes ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                            rowThemes.forEach { theme ->
+                                ThemeCard(
+                                    theme = theme,
+                                    title = stringResource(themeTitleRes(theme)),
+                                    description = stringResource(themeDescriptionRes(theme)),
+                                    selected = theme == selectedTheme,
+                                    onClick = { onThemeSelect(theme) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(columns - rowThemes.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }

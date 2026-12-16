@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.64 已发布：ScreenLayoutPolicy 新增 ScreenWidthClass（compact <600 / medium 600–840 / expanded ≥840dp）、widthClass 与 themeGridColumns；设置页 ThemeGrid 用 BoxWithConstraints 在 expanded 宽度渲染 4 列、其余 2 列；补充断点与主题网格列数单测，核销 VIS-D6/D8；releases/latest 重定向指向 v0.5.64。
 - v0.5.63 已发布：AccessibilityGateTest 新增 Material 图标导入白名单门禁（仅 Icons / rounded.* / automirrored.rounded.*），核销 VIS-F14；design-system.md 升级 meta stage=verified / version=2.1 并新增变更记录一节，核销 VIS-F24；releases/latest 重定向指向 v0.5.63。
 - v0.5.62 已发布：隐藏管理页顶栏在有隐藏项时显示「全部恢复」动作，调用 MediaRepository.setHiddenBatch 批量取消隐藏并 Snackbar 提示恢复数量或失败；补充中英字符串；releases/latest 重定向指向 v0.5.62。
 - v0.5.61 已发布：新增 AccessibilityGateTest 无障碍源码门禁（扫描全部 Icon 调用必须声明 contentDescription，IconButton/AppFocusIconButton 必须含可见文本、非空描述或 semantics 名称），核销 VIS-G6；releases/latest 重定向指向 v0.5.61。
@@ -170,4 +171,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=119 / versionName=0.5.63`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=120 / versionName=0.5.64`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

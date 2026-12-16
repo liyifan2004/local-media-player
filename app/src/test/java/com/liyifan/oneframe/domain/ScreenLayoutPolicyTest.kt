@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 ScreenLayoutPolicyTest（横竖屏判断、自适应网格列数与音频封面尺寸测试）
+[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、横竖屏判断、自适应网格列数与音频封面尺寸测试）
 [POS]: domain 层屏幕布局规则的单元测试。锁定横竖屏阈值、最小两列与横屏紧凑封面尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,4 +32,22 @@ class ScreenLayoutPolicyTest {
         assertEquals(160, ScreenLayoutPolicy.audioArtworkSizeDp(891f, 411f))
         assertEquals(120, ScreenLayoutPolicy.audioArtworkSizeDp(640f, 320f))
     }
+    @Test
+    fun width_class_uses_compact_medium_expanded_breakpoints() {
+        assertEquals(ScreenWidthClass.COMPACT, ScreenLayoutPolicy.widthClass(320f))
+        assertEquals(ScreenWidthClass.COMPACT, ScreenLayoutPolicy.widthClass(599f))
+        assertEquals(ScreenWidthClass.MEDIUM, ScreenLayoutPolicy.widthClass(600f))
+        assertEquals(ScreenWidthClass.MEDIUM, ScreenLayoutPolicy.widthClass(839f))
+        assertEquals(ScreenWidthClass.EXPANDED, ScreenLayoutPolicy.widthClass(840f))
+        assertEquals(ScreenWidthClass.EXPANDED, ScreenLayoutPolicy.widthClass(1280f))
+    }
+
+    @Test
+    fun theme_grid_columns_are_two_until_expanded_four() {
+        assertEquals(2, ScreenLayoutPolicy.themeGridColumns(320f))
+        assertEquals(2, ScreenLayoutPolicy.themeGridColumns(720f))
+        assertEquals(4, ScreenLayoutPolicy.themeGridColumns(840f))
+        assertEquals(4, ScreenLayoutPolicy.themeGridColumns(1280f))
+    }
+
 }
