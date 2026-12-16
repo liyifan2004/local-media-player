@@ -14,5 +14,6 @@ members:
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式与播完停止测试（4 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
-  SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（6 个用例）
+  SettingsCodecTest.kt: 八套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
+  AppThemePairingTest.kt: 四组浅深配对主题与跟随系统深浅解析测试（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

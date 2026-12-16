@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.app.Service、NotificationManager、NotificationCompat、PendingIntent、PowerManager、Media3 Player；依赖 androidx.core.content.ContextCompat；依赖同包 LocalPlaybackEngine 所需的 PlaybackEngine 与 OneFrameApplication
-[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知、播放/暂停/停止操作、PARTIAL_WAKE_LOCK 保证息屏播放；前台启动与 startForeground 失败均降级不崩溃）
+[OUTPUT]: 导出 PlaybackService（前台播放服务：媒体通知使用单色小图标 ic_notification_oneframe、播放/暂停/停止操作、PARTIAL_WAKE_LOCK 保证息屏播放；前台启动与 startForeground 失败均降级不崩溃）
 [POS]: playback 层的后台播放保障。PlayerScreen 在进入播放页时同步标题并启动它；服务持有唤醒锁并监听播放器状态刷新通知，离开播放页时由 UI 停止服务。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -188,7 +188,7 @@ class PlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_oneframe)
             .setContentTitle(currentTitle.ifBlank { "一格" })
             .setContentText(if (isPlaying) "正在播放" else "已暂停")
             .setContentIntent(contentIntent)

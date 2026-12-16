@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -286,7 +287,8 @@ fun PlayerCenterControls(
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(Color.White)
+                .border(1.dp, if (appColors.isLight) appColors.outline else Color.Transparent, CircleShape),
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

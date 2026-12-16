@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppThemeId（八套主题：锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、AppSettings（含 appVolumeLevel）与 SettingsCodec（设置模型、默认值与存储字符串解析回退）
-[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题。
+[OUTPUT]: 导出 AppThemeId（八套主题与明暗配对解析 darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings（含 followSystemTheme、longPressSpeed、appVolumeLevel）与 SettingsCodec（设置模型、默认值与存储字符串解析回退）
+[POS]: domain 层的设置模型与编解码规则。data.AppSettingsRepository 用 SharedPreferences 持久化，UI 通过 StateFlow 读取并调用它解析/清洗数值；默认主题为锌白石墨，旧主题存储键解析时回落到默认主题；跟随系统深浅时按浅深配对主题解析生效主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,11 +19,34 @@ enum class AppThemeId(
     PINE_PERSIMMON("pine_persimmon", "松烟柿渋", "松墨绿底 · 柿渋橘强调"),
     MOON_BAMBOO("moon_bamboo", "月白竹青", "月白底 · 深竹青强调"),
     ROSE_PLUM("rose_plum", "藕粉梅子", "灰粉纸底 · 梅子紫红强调"),
-    NIGHT_BERRY("night_berry", "夜莓酒红", "近黑紫底 · 莓果玫瑰强调"),
+    NIGHT_BERRY("night_berry", "夜莓酒红", "近黑紫底 · 莓果玫瑰强调");
+
+    fun darkCounterpart(): AppThemeId = when (this) {
+        ZINC_LIGHT, ZINC_DARK -> ZINC_DARK
+        PAPER_CINNABAR, INK_GILT -> INK_GILT
+        MOON_BAMBOO, PINE_PERSIMMON -> PINE_PERSIMMON
+        ROSE_PLUM, NIGHT_BERRY -> NIGHT_BERRY
+    }
+
+    fun lightCounterpart(): AppThemeId = when (this) {
+        ZINC_LIGHT, ZINC_DARK -> ZINC_LIGHT
+        PAPER_CINNABAR, INK_GILT -> PAPER_CINNABAR
+        MOON_BAMBOO, PINE_PERSIMMON -> MOON_BAMBOO
+        ROSE_PLUM, NIGHT_BERRY -> ROSE_PLUM
+    }
+
+    fun resolveThemeId(systemDark: Boolean): AppThemeId =
+        if (systemDark) darkCounterpart() else lightCounterpart()
+
+    companion object {
+        fun resolveThemeId(themeId: AppThemeId, systemDark: Boolean): AppThemeId =
+            themeId.resolveThemeId(systemDark)
+    }
 }
 
 data class AppSettings(
     val themeId: AppThemeId = AppThemeId.ZINC_LIGHT,
+    val followSystemTheme: Boolean = false,
     val speedScope: SpeedApplyScope = SpeedApplyScope.REMEMBER_GLOBALLY,
     val rememberedSpeed: Float = 1f,
     val doubleTapSeekStepMs: Long = 10_000L,
@@ -36,6 +59,8 @@ data class AppSettings(
 object SettingsCodec {
     val DOUBLE_TAP_STEPS_MS: List<Long> = listOf(5_000L, 10_000L, 15_000L, 30_000L)
     const val DEFAULT_DOUBLE_TAP_STEP_MS: Long = 10_000L
+    val LONG_PRESS_SPEED_OPTIONS: List<Float> = listOf(1.5f, PlaybackSpeedPolicy.LONG_PRESS_SPEED, 3f)
+    const val DEFAULT_FOLLOW_SYSTEM_THEME: Boolean = false
 
     fun parseThemeId(raw: String?): AppThemeId =
         AppThemeId.entries.firstOrNull { it.storageKey == raw } ?: AppThemeId.ZINC_LIGHT
@@ -50,6 +75,15 @@ object SettingsCodec {
         if (raw != null && raw in DOUBLE_TAP_STEPS_MS) raw else DEFAULT_DOUBLE_TAP_STEP_MS
 
     fun parseBoolean(raw: Boolean?, default: Boolean): Boolean = raw ?: default
+
+    fun parseFollowSystemTheme(raw: Boolean?): Boolean =
+        parseBoolean(raw, default = DEFAULT_FOLLOW_SYSTEM_THEME)
+
+    fun parseLongPressSpeed(raw: Float?): Float {
+        if (raw == null || raw.isNaN()) return PlaybackSpeedPolicy.LONG_PRESS_SPEED
+        return LONG_PRESS_SPEED_OPTIONS.firstOrNull { kotlin.math.abs(it - raw) < 0.001f }
+            ?: PlaybackSpeedPolicy.LONG_PRESS_SPEED
+    }
 
     fun sanitizeSpeed(raw: Float): Float = PlaybackSpeedPolicy.clamp(raw)
 

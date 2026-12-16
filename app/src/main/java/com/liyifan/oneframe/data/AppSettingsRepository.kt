@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、SharedPreferences、kotlinx.coroutines.flow；依赖 domain.AppSettings、SettingsCodec、AppThemeId、SpeedApplyScope、PlaybackSpeedPolicy
-[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、倍速、双击步长、亮屏、后台播放与应用内音量）
+[OUTPUT]: 导出 AppSettingsRepository（设置读写与 StateFlow 观察，含主题、跟随系统深浅、倍速、长按倍速、双击步长、亮屏、后台播放与应用内音量）
 [POS]: data 层的应用设置持久化入口。使用 SharedPreferences 的 app_settings 文件，所有读取经 SettingsCodec 解析回退；由 AppContainer 持有唯一实例并注入 CompositionLocal。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,12 @@ class AppSettingsRepository(context: Context) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     fun setTheme(themeId: AppThemeId) = update { it.copy(themeId = themeId) }
+
+    fun setFollowSystemTheme(enabled: Boolean) =
+        update { it.copy(followSystemTheme = enabled) }
+
+    fun setLongPressSpeed(speed: Float) =
+        update { it.copy(longPressSpeed = SettingsCodec.parseLongPressSpeed(speed)) }
 
     fun setSpeedScope(speedScope: SpeedApplyScope) = update { it.copy(speedScope = speedScope) }
 
@@ -51,6 +57,13 @@ class AppSettingsRepository(context: Context) {
         }
         return AppSettings(
             themeId = SettingsCodec.parseThemeId(preferences.getString(KEY_THEME, null)),
+            followSystemTheme = SettingsCodec.parseFollowSystemTheme(
+                if (preferences.contains(KEY_FOLLOW_SYSTEM_THEME)) {
+                    preferences.getBoolean(KEY_FOLLOW_SYSTEM_THEME, false)
+                } else {
+                    null
+                },
+            ),
             speedScope = SettingsCodec.parseSpeedScope(preferences.getString(KEY_SPEED_SCOPE, null)),
             rememberedSpeed = SettingsCodec.sanitizeSpeed(
                 preferences.getFloat(KEY_REMEMBERED_SPEED, 1f),
@@ -72,7 +85,7 @@ class AppSettingsRepository(context: Context) {
                 },
                 default = true,
             ),
-            longPressSpeed = SettingsCodec.sanitizeSpeed(
+            longPressSpeed = SettingsCodec.parseLongPressSpeed(
                 preferences.getFloat(KEY_LONG_PRESS_SPEED, PlaybackSpeedPolicy.LONG_PRESS_SPEED),
             ),
             appVolumeLevel = SettingsCodec.parseAppVolumeLevel(
@@ -89,6 +102,7 @@ class AppSettingsRepository(context: Context) {
         val next = transform(_settings.value)
         preferences.edit()
             .putString(KEY_THEME, next.themeId.storageKey)
+            .putBoolean(KEY_FOLLOW_SYSTEM_THEME, next.followSystemTheme)
             .putString(
                 KEY_SPEED_SCOPE,
                 when (next.speedScope) {
@@ -109,6 +123,7 @@ class AppSettingsRepository(context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "app_settings"
         const val KEY_THEME = "theme_id"
+        const val KEY_FOLLOW_SYSTEM_THEME = "follow_system_theme"
         const val KEY_SPEED_SCOPE = "speed_scope"
         const val KEY_REMEMBERED_SPEED = "remembered_speed"
         const val KEY_DOUBLE_TAP_STEP = "double_tap_step_ms"

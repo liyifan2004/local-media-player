@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、selection.toggleable、图标；依赖同包 LocalAppSettingsRepository；依赖 domain.AppSettings、AppThemeId、SpeedApplyScope、SettingsCodec、PlaybackSpeedPolicy、toPalette；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme
 [OUTPUT]: 导出 SettingsRoute 与 SettingsScreen 可组合函数
-[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、倍速作用范围、双击步长、长按倍速说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
+[POS]: ui/settings 的设置页面。八套主题（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）2 列卡片切换并标注浅色/深色、跟随系统深浅开关（主题卡选中基础主题）、倍速作用范围、双击步长、长按倍速 1.5x/2x/3x 选项与说明、视频亮屏与息屏/后台继续播放开关，全部即时写入 AppSettingsRepository 并全局生效；当提供 LocalUpdateManager 时追加「软件更新」卡（当前版本、检查/下载状态、立即更新）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -70,8 +70,10 @@ fun SettingsRoute(onBack: () -> Unit) {
         settings = settings,
         onBack = onBack,
         onThemeSelect = repository::setTheme,
+        onFollowSystemThemeChange = repository::setFollowSystemTheme,
         onSpeedScopeSelect = repository::setSpeedScope,
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
+        onLongPressSpeedChange = repository::setLongPressSpeed,
         onKeepScreenOnChange = repository::setKeepScreenOnVideo,
         onBackgroundPlaybackChange = repository::setBackgroundPlayback,
         updateManager = LocalUpdateManager.current,
@@ -83,8 +85,10 @@ private fun SettingsScreen(
     settings: AppSettings,
     onBack: () -> Unit,
     onThemeSelect: (AppThemeId) -> Unit,
+    onFollowSystemThemeChange: (Boolean) -> Unit,
     onSpeedScopeSelect: (SpeedApplyScope) -> Unit,
     onDoubleTapStepSelect: (Long) -> Unit,
+    onLongPressSpeedChange: (Float) -> Unit,
     onKeepScreenOnChange: (Boolean) -> Unit,
     onBackgroundPlaybackChange: (Boolean) -> Unit,
     updateManager: UpdateManager?,
@@ -112,6 +116,16 @@ private fun SettingsScreen(
             }
             item(key = "theme-grid") {
                 ThemeGrid(selectedTheme = settings.themeId, onThemeSelect = onThemeSelect)
+            }
+            item(key = "follow-system-theme") {
+                SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s16, vertical = Spacing.s4)) {
+                    SwitchRow(
+                        title = "跟随系统深浅",
+                        subtitle = "开启后按系统深浅模式切换浅色/深色配对主题，主题卡选中基础主题",
+                        checked = settings.followSystemTheme,
+                        onCheckedChange = onFollowSystemThemeChange,
+                    )
+                }
             }
             item(key = "playback-header") {
                 SectionHeader(
@@ -167,7 +181,10 @@ private fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(AppSpacing.sectionGap))
-                    LongPressInfoRow(longPressSpeed = settings.longPressSpeed)
+                    LongPressInfoRow(
+                        longPressSpeed = settings.longPressSpeed,
+                        onLongPressSpeedChange = onLongPressSpeedChange,
+                    )
                 }
             }
             item(key = "screen-header") {
@@ -415,36 +432,51 @@ private fun SettingLabel(title: String, subtitle: String) {
 }
 
 @Composable
-private fun LongPressInfoRow(longPressSpeed: Float) {
+private fun LongPressInfoRow(
+    longPressSpeed: Float,
+    onLongPressSpeedChange: (Float) -> Unit,
+) {
     Surface(
         color = appColors.surfaceElevated,
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.FastForward,
-                contentDescription = null,
-                tint = appColors.accent,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(AppSpacing.inlineGap))
-            Column {
-                Text(
-                    text = "长按画面临时倍速",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.textPrimary,
+        Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s12)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.FastForward,
+                    contentDescription = null,
+                    tint = appColors.accent,
+                    modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = "长按画面以 ${PlaybackSpeedPolicy.format(longPressSpeed)} 倍速播放，松手恢复原速",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textSecondary,
-                )
+                Spacer(Modifier.width(AppSpacing.inlineGap))
+                Column {
+                    Text(
+                        text = "长按画面临时倍速",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = appColors.textPrimary,
+                    )
+                    Spacer(Modifier.height(AppSpacing.tightGap))
+                    Text(
+                        text = "长按画面以 ${PlaybackSpeedPolicy.format(longPressSpeed)} 倍速播放，松手恢复原速",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                    )
+                }
+            }
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                SettingsCodec.LONG_PRESS_SPEED_OPTIONS.forEach { speed ->
+                    ChoiceChip(
+                        text = PlaybackSpeedPolicy.format(speed),
+                        selected = longPressSpeed == speed,
+                        onClick = { onLongPressSpeedChange(speed) },
+                        shape = MaterialTheme.shapes.small,
+                        expand = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

@@ -16,5 +16,5 @@ members:
   SleepTimerPolicy.kt: 定时停止选项、截止时间、剩余时间、到期判断、倒计时格式化与播完当前停止
   SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
   ScreenLayoutPolicy.kt: 横竖屏判断、自适应网格列数与横屏音频封面尺寸
-  AppSettings.kt: AppThemeId 八套主题描述（默认 ZINC_LIGHT，旧主题键回落默认）、AppSettings 默认模型（含 appVolumeLevel）与 SettingsCodec 存储解析回退
+  AppSettings.kt: AppThemeId 八套主题描述与明暗配对解析（默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel）与 SettingsCodec 解析回退（follow_system_theme 默认关闭、长按倍速仅接受 1.5/2/3x）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
