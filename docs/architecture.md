@@ -24,7 +24,8 @@ domain（纯 Kotlin，无 Android 依赖）
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
 - **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
-- **依赖注入**：`AppContainer` 创建 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
+- **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `LocalMediaPlayerTheme(themeId)`。
+- **端到端测试缝**：`androidTest/.../flow/AppPlayerFlowTest` 用内存 Room 库与真实 `PlaybackEngine` 构造 `AppDependencies`，直接挂载生产 `AppNavHost` 验证首页→目录→播放器→返回全链路，不读写本机媒体库与设置。
 
 ## 数据与持久化
 

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 AppContainer；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
+[INPUT]: 依赖 android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.importflow、ui.folder、ui.player 四个界面；依赖 domain.ImportSummary
 [OUTPUT]: 导出 AppNavHost 可组合函数与 Routes 路由常量（含 settings 路由）
 [POS]: ui/navigation 的导航唯一入口。MainActivity 调用它；它负责装配首页、设置、导入文件夹、目录浏览、播放器五屏与转场，创建各自 ViewModel，并传递导入结果提示、设置入口与播放器到所在目录的跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -24,7 +24,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.liyifan.localmediaplayer.AppContainer
+import com.liyifan.localmediaplayer.AppDependencies
 import com.liyifan.localmediaplayer.domain.ImportSummary
 import com.liyifan.localmediaplayer.ui.folder.FolderRoute
 import com.liyifan.localmediaplayer.ui.folder.FolderViewModel
@@ -54,7 +54,7 @@ object Routes {
 }
 
 @Composable
-fun AppNavHost(container: AppContainer) {
+fun AppNavHost(dependencies: AppDependencies) {
     val navController = rememberNavController()
     val application = LocalContext.current.applicationContext as Application
 
@@ -72,7 +72,7 @@ fun AppNavHost(container: AppContainer) {
                 .collectAsStateWithLifecycle()
             HomeRoute(
                 viewModel = viewModel(
-                    factory = HomeViewModel.factory(container.repository),
+                    factory = HomeViewModel.factory(dependencies.repository),
                 ),
                 importResultMessage = importResultMessage,
                 onImportResultMessageShown = {
@@ -98,7 +98,7 @@ fun AppNavHost(container: AppContainer) {
                 viewModel = viewModel(
                     factory = ImportViewModel.factory(
                         application = application,
-                        repository = container.repository,
+                        repository = dependencies.repository,
                     ),
                 ),
                 onBack = { navController.popBackStack() },
@@ -127,7 +127,7 @@ fun AppNavHost(container: AppContainer) {
             FolderRoute(
                 viewModel = viewModel(
                     factory = FolderViewModel.factory(
-                        repository = container.repository,
+                        repository = dependencies.repository,
                         folderId = folderId,
                         initialPath = initialPath,
                     ),
@@ -148,7 +148,7 @@ fun AppNavHost(container: AppContainer) {
                 viewModel = viewModel(
                     key = "player-$mediaId",
                     factory = PlayerViewModel.factory(
-                        repository = container.repository,
+                        repository = dependencies.repository,
                         mediaId = mediaId,
                     ),
                 ),

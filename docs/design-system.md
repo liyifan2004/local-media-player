@@ -265,7 +265,7 @@
 |---|---|
 | 主题 Token、字体、圆角 | `ui/theme/Color.kt`、`Type.kt`、`Spacing.kt`、`Theme.kt` |
 | 通用组件 | `ui/components/AppTopBar.kt`、`AppButtons.kt`、`SectionHeader.kt`、`BreadcrumbBar.kt`、`EmptyState.kt`、`ChoiceChip.kt`、`MediaThumbnail.kt`、`MediaBadges.kt`、`PlayerSeekBar.kt`、`PlayerGestures.kt` |
-| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt` |
+| Compose UI 仪器测试 | `app/src/androidTest/java/com/liyifan/localmediaplayer/ui/components/PlayerGestureLayerTest.kt`、`PlayerSeekBarTest.kt`、`.../player/PlayerSheetsTest.kt`、`PlayerFeedbackTest.kt`、`PlayerAudioLayoutTest.kt`、`.../settings/SettingsScreenTest.kt`、`.../flow/AppPlayerFlowTest.kt` |
 | 首页 / 目录 / 导入 / 设置 | `ui/home/HomeScreen.kt`、`ui/folder/FolderScreen.kt`、`ui/importflow/ImportScreen.kt`、`ui/settings/SettingsScreen.kt` |
 | 播放器编排与控件 | `ui/player/PlayerRoute.kt`、`PlayerScreen.kt`、`PlayerScreenEffects.kt`、`PlayerAudioLayout.kt`、`PlayerControls.kt`、`PlayerSheets.kt`、`PlayerStateViews.kt` |
 | 播放规则与增益 | `domain/PlaybackSpeedPolicy.kt`、`VolumeGainPolicy.kt`、`SleepTimerPolicy.kt`、`SpeedScopePolicy.kt`、`PlayerControlMath.kt`、`playback/GainAudioProcessor.kt` |

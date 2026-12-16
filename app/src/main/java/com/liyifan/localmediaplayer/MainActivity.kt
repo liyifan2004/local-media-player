@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
                 LocalAppSettingsRepository provides container.settingsRepository,
             ) {
                 LocalMediaPlayerTheme(themeId = settings.themeId) {
-                    AppNavHost(container = container)
+                    AppNavHost(dependencies = container)
                 }
             }
         }

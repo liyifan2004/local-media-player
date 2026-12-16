@@ -61,7 +61,7 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 - 字幕轨道选择与外挂字幕加载
 - 播放列表（自建列表、循环、随机）与自动连播开关
 - 升级 MediaSession（通知栏进度条、锁屏与系统媒体中心集成）
-- Compose UI / 仪器化自动化测试
+- 更丰富的端到端场景（多集切换、倍速/音量/定时链路）与截图回归
 - 媒体库排序、搜索、筛选；真机 ROM 适配
 
 ## 技术选型
@@ -89,13 +89,14 @@ Android 本地音视频播放器（项目初期，名字暂用直白叫法，后
 ## 验证状态
 
 - 单元测试 **58 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与双击区域、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含音量持久化）
-- Compose UI 仪器测试 **16 个全部通过**（`adb shell am instrument` 与 `./gradlew connectedDebugAndroidTest` 均通过）：
+- Compose UI 仪器测试 **17 个全部通过**（`./gradlew connectedDebugAndroidTest` 与 `adb shell am instrument` 均通过）：
   - `PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动
   - `PlayerSeekBarTest` 2：拖动时间气泡与松手消失、点击跳转
   - `PlayerSheetsTest` 3：倍速/音量/定时弹层
   - `PlayerFeedbackTest` 1：长按提示条与松手恢复 HUD
   - `PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层
   - `SettingsScreenTest` 1：主题卡片切换、全局强调色与 SharedPreferences 持久化
+  - `AppPlayerFlowTest` 1：端到端链路——内存 Room + 真实 ExoPlayer + 生产 `AppNavHost`，首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘
 - `./gradlew lintDebug` 通过（0 error）
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
