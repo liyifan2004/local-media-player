@@ -36,12 +36,18 @@
     <string name="favorites_sort_direction_desc">Descending</string>
     <string name="favorites_sort_state_description">Sorted by %1$s, %2$s</string>
     <string name="favorites_sort_content_description">Sort by</string>
-    <string name="favorites_play_queue_state_description">%1$d visible favorites. You can play all or shuffle.</string>
-    <string name="favorites_play_queue_content_description">Play All or Shuffle</string>
+    <string name="favorites_play_queue_state_description">%1$d visible favorites. You can play all, shuffle, or export a playlist.</string>
+    <string name="favorites_play_queue_content_description">Play or export playlist</string>
     <string name="favorites_play_all">Play All</string>
     <string name="favorites_play_all_state_description">Play all %1$d favorites in the current sort order</string>
     <string name="favorites_shuffle_all">Shuffle</string>
     <string name="favorites_shuffle_all_state_description">Shuffle and play all %1$d favorites</string>
+    <string name="favorites_export_playlist">Export M3U Playlist</string>
+    <string name="favorites_export_playlist_state_description">Export the %1$d visible favorites to an M3U playlist file</string>
+    <string name="favorites_export_playlist_state_exporting">Exporting playlist</string>
+    <string name="favorites_export_source_name">Favorites</string>
+    <string name="favorites_export_playlist_success_format">Exported %1$d items to playlist</string>
+    <string name="favorites_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="favorites_message_removed">Removed from favorites</string>
     <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
 </resources>

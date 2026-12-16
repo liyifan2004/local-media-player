@@ -36,12 +36,18 @@
     <string name="favorites_sort_direction_desc">降序</string>
     <string name="favorites_sort_state_description">按%1$s%2$s</string>
     <string name="favorites_sort_content_description">排序方式</string>
-    <string name="favorites_play_queue_state_description">当前可见 %1$d 个收藏，可全部播放或随机播放</string>
-    <string name="favorites_play_queue_content_description">播放全部或随机播放</string>
+    <string name="favorites_play_queue_state_description">当前可见 %1$d 个收藏，可全部播放、随机播放或导出播放列表</string>
+    <string name="favorites_play_queue_content_description">播放或导出播放列表</string>
     <string name="favorites_play_all">播放全部</string>
     <string name="favorites_play_all_state_description">按当前排序顺序播放全部 %1$d 个收藏</string>
     <string name="favorites_shuffle_all">随机播放</string>
     <string name="favorites_shuffle_all_state_description">打乱后播放全部 %1$d 个收藏</string>
+    <string name="favorites_export_playlist">导出 M3U 播放列表</string>
+    <string name="favorites_export_playlist_state_description">将当前可见 %1$d 个收藏导出为 M3U 播放列表文件</string>
+    <string name="favorites_export_playlist_state_exporting">正在导出播放列表</string>
+    <string name="favorites_export_source_name">我的收藏</string>
+    <string name="favorites_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
+    <string name="favorites_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="favorites_message_removed">已取消收藏</string>
     <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
 </resources>
