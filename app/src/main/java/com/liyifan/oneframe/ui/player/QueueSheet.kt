@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable、图标 OpenInNew/PhotoCamera/Share、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3（Icon、MaterialTheme、Text）、foundation FlowRow/LazyColumn/itemsIndexed/clickable/verticalScroll/rememberScrollState、图标 OpenInNew/PhotoCamera/Share、ui.components.ChoiceChip、ui.formatDuration/formatPlaybackTime、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AbRepeatError、MediaInfoPolicy、MediaType、RepeatMode）与同包 PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
 [OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容）与文件内私有 AbRepeatSection、MediaInfoSection、MediaInfoRow、abRepeatErrorLabel、CaptureFrameAction、SharePositionAction、ShareFileAction、OpenExternallyAction、QueueItemRow
-[POS]: ui/player 弹层集合的播放队列层。显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（操作 FlowRow 在视频时提供 48dp「保存当前画面」按钮、始终提供 48dp「分享播放时间点」「分享文件」「用其他应用打开」按钮，含 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
+[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数、循环模式 ChoiceChip、A-B 循环控制区（A/B 点时间、当前位置、设为 A/B 点、清除循环、B 点非法内联提示）、当前媒体信息区（操作 FlowRow 在视频时提供 48dp「保存当前画面」按钮、始终提供 48dp「分享播放时间点」「分享文件」「用其他应用打开」按钮，含 contentDescription/stateDescription；文件名/类型/时长/大小/相对路径/播放进度，以及轨道就绪后经 MediaInfoPolicy 格式化的「画面」「声音」技术信息行）与最高 240dp 的条目列表，当前项强调色高亮并标记「正在播放」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -76,6 +78,7 @@ fun QueueSheetContent(
     onSetA: () -> Unit = {},
     onSetB: () -> Unit = {},
     onClearAb: () -> Unit = {},
+    techInfo: PlayerTechInfoState = PlayerTechInfoState(),
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
@@ -85,6 +88,7 @@ fun QueueSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(
                 start = AppSpacing.sheetHorizontal,
@@ -132,6 +136,7 @@ fun QueueSheetContent(
                 item = currentItem,
                 positionMs = currentPositionMs,
                 durationMs = durationMs,
+                techInfo = techInfo,
                 isCapturing = isCapturing,
                 onCaptureFrame = onCaptureFrame,
                 onSharePlaybackPosition = onSharePlaybackPosition,
@@ -259,6 +264,7 @@ private fun MediaInfoSection(
     item: MediaItemEntity,
     positionMs: Long,
     durationMs: Long,
+    techInfo: PlayerTechInfoState = PlayerTechInfoState(),
     isCapturing: Boolean = false,
     onCaptureFrame: (() -> Unit)? = null,
     onSharePlaybackPosition: (() -> Unit)? = null,
@@ -325,6 +331,29 @@ private fun MediaInfoSection(
                 "未开始"
             },
         )
+        val techSummary = MediaInfoPolicy.formatTrackSummary(
+            video = techInfo.video,
+            audio = techInfo.audio,
+        )
+        if (item.mediaType == MediaType.VIDEO) {
+            if (techSummary.videoLine != null || techInfo.tracksLoaded) {
+                MediaInfoRow(
+                    label = "画面",
+                    value = techSummary.videoLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+                )
+            }
+            if (techSummary.audioLine != null || techInfo.tracksLoaded) {
+                MediaInfoRow(
+                    label = "声音",
+                    value = techSummary.audioLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+                )
+            }
+        } else if (techSummary.audioLine != null || techInfo.tracksLoaded) {
+            MediaInfoRow(
+                label = "声音",
+                value = techSummary.audioLine ?: MediaInfoPolicy.UNKNOWN_LABEL,
+            )
+        }
     }
 }
 
@@ -485,7 +514,7 @@ private fun MediaInfoRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textSecondary,
             modifier = Modifier.weight(1f),
         )

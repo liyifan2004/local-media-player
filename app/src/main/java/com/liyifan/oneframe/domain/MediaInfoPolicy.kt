@@ -1,7 +1,7 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin），仅使用 kotlin.math.roundToInt
-[OUTPUT]: 导出 MediaInfoPolicy（媒体属性展示纯规则：文件大小、时长、分辨率、码率、采样率、声道、编码友好名称与未知回退文案）
-[POS]: domain 层的媒体属性格式化唯一入口。供播放页与目录页的媒体信息弹层复用；不依赖 Android，也不接触 data 层实体。
+[OUTPUT]: 导出 MediaInfoPolicy（媒体属性展示纯规则：文件大小、时长、分辨率、码率、采样率、声道、编码友好名称与未知回退文案，画面/声音技术信息行与轨道格式摘要，以及 MediaTrackKind/TrackFormatCandidate/TrackFormatSelection 与 selectTrackFormat 轨道选取规则）
+[POS]: domain 层的媒体属性格式化唯一入口。供播放页与目录页的媒体信息弹层复用；不依赖 Android，也不接触 data 层实体或 Media3 类型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,6 +124,79 @@ object MediaInfoPolicy {
         }.joinToString(" ")
     }
 
+    /** 画面技术行：分辨率 · 视频编码 · 码率；未知项跳过，全未知返回「未知」。 */
+    fun formatVideoTechLine(
+        width: Int,
+        height: Int,
+        mimeType: String?,
+        bitrateBps: Long,
+    ): String {
+        val parts = buildList {
+            if (width > 0 && height > 0) add(formatResolution(width, height))
+            if (!mimeType.isNullOrBlank()) add(codecLabel(mimeType))
+            if (bitrateBps > 0L) add(formatBitrate(bitrateBps))
+        }
+        return parts.joinToString(" · ").ifEmpty { UNKNOWN_LABEL }
+    }
+
+    /** 声音技术行：音频编码 · 声道 · 采样率 · 码率；未知项跳过，全未知返回「未知」。 */
+    fun formatAudioTechLine(
+        mimeType: String?,
+        sampleRateHz: Int,
+        channelCount: Int,
+        bitrateBps: Long,
+    ): String {
+        val parts = buildList {
+            if (!mimeType.isNullOrBlank()) add(codecLabel(mimeType))
+            if (channelCount > 0) add(formatChannels(channelCount))
+            if (sampleRateHz > 0) add(formatSampleRate(sampleRateHz))
+            if (bitrateBps > 0L) add(formatBitrate(bitrateBps))
+        }
+        return parts.joinToString(" · ").ifEmpty { UNKNOWN_LABEL }
+    }
+
+    /** 由已选轨道格式生成画面行与声音行；轨道缺失对应行为 null。 */
+    fun formatTrackSummary(
+        video: TrackFormatSelection?,
+        audio: TrackFormatSelection?,
+    ): MediaTechSummary = MediaTechSummary(
+        videoLine = video?.let {
+            formatVideoTechLine(it.width, it.height, it.mimeType, it.bitrateBps)
+        },
+        audioLine = audio?.let {
+            formatAudioTechLine(it.mimeType, it.sampleRateHz, it.channelCount, it.bitrateBps)
+        },
+    )
+
+    /** 选择指定类型的轨道格式：优先已选且格式有效的轨道，否则首个格式有效的轨道。 */
+    fun selectTrackFormat(
+        candidates: List<TrackFormatCandidate>,
+        kind: MediaTrackKind,
+    ): TrackFormatSelection? {
+        val usable = candidates.filter { it.kind == kind && it.hasUsableFormat(kind) }
+        val chosen = usable.firstOrNull { it.selected } ?: usable.firstOrNull() ?: return null
+        return TrackFormatSelection(
+            width = chosen.width.coerceAtLeast(0),
+            height = chosen.height.coerceAtLeast(0),
+            mimeType = chosen.mimeType?.takeIf { it.isNotBlank() },
+            bitrateBps = chosen.bitrateBps.coerceAtLeast(0L),
+            sampleRateHz = chosen.sampleRateHz.coerceAtLeast(0),
+            channelCount = chosen.channelCount.coerceAtLeast(0),
+        )
+    }
+
+    private fun TrackFormatCandidate.hasUsableFormat(kind: MediaTrackKind): Boolean =
+        when (kind) {
+            MediaTrackKind.VIDEO -> (width > 0 && height > 0) ||
+                !mimeType.isNullOrBlank() ||
+                bitrateBps > 0L
+
+            MediaTrackKind.AUDIO -> !mimeType.isNullOrBlank() ||
+                sampleRateHz > 0 ||
+                channelCount > 0 ||
+                bitrateBps > 0L
+        }
+
     private fun oneDecimal(value: Double): String {
         val rounded = (value * 10.0).roundToInt() / 10.0
         return if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
@@ -131,3 +204,34 @@ object MediaInfoPolicy {
 
     private fun Long.twoDigits(): String = if (this < 10L) "0$this" else toString()
 }
+
+/** 技术信息轨道类型。 */
+enum class MediaTrackKind { VIDEO, AUDIO }
+
+/** 轨道格式候选：由播放层从 Media3 轨道转换而来，供纯规则挑选。 */
+data class TrackFormatCandidate(
+    val kind: MediaTrackKind,
+    val selected: Boolean = false,
+    val width: Int = 0,
+    val height: Int = 0,
+    val mimeType: String? = null,
+    val bitrateBps: Long = 0L,
+    val sampleRateHz: Int = 0,
+    val channelCount: Int = 0,
+)
+
+/** 选中的轨道格式：承载画面与声音技术行所需的全部字段。 */
+data class TrackFormatSelection(
+    val width: Int = 0,
+    val height: Int = 0,
+    val mimeType: String? = null,
+    val bitrateBps: Long = 0L,
+    val sampleRateHz: Int = 0,
+    val channelCount: Int = 0,
+)
+
+/** 技术信息摘要：videoLine 与 audioLine 在对应轨道缺失时为 null。 */
+data class MediaTechSummary(
+    val videoLine: String? = null,
+    val audioLine: String? = null,
+)

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
 [OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive 与 selectedTotalSizeBytes 派生值与 importedSourcePaths 已导入路径集合）、ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）。
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并落库（以勾选集合为准，不受搜索过滤影响）；首次扫描成功时经 ImportBrowseStateStore 恢复上次浏览目录与已选路径，目录切换、返回上级、勾选切换与导入成功后持久化最新状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -56,9 +56,15 @@ data class ImportUiState(
 class ImportViewModel(
     private val application: Application,
     private val repository: MediaRepository,
+    private val browseStateStore: ImportBrowseStateStore =
+        SharedPreferencesImportBrowseStateStore(application),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ImportUiState())
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+
+    private var pendingRestoredState: ImportBrowseState =
+        runCatching { browseStateStore.load() }.getOrElse { ImportBrowseState() }
+    private var hasRestoredBrowseState: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -77,24 +83,26 @@ class ImportViewModel(
                 MediaStoreScanner.scan(application.contentResolver)
             }.onSuccess { candidates ->
                 val root = MediaFolderTree.build(candidates)
+                val restoredOnFirstScan = if (hasRestoredBrowseState) {
+                    null
+                } else {
+                    hasRestoredBrowseState = true
+                    pendingRestoredState
+                }
                 _uiState.update { state ->
-                    val targetPath = if (MediaFolderTree.findNode(root, state.currentPath) != null) {
-                        state.currentPath
-                    } else {
-                        ""
-                    }
-                    val selectedPaths = MediaFolderTree.normalizeSelection(
-                        state.selectedPaths
-                            .filter { MediaFolderTree.findNode(root, it) != null }
-                            .toSet(),
+                    val seed = restoredOnFirstScan ?: ImportBrowseState(
+                        currentPath = state.currentPath,
+                        selectedPaths = state.selectedPaths,
                     )
+                    val restored = ImportBrowseRestorePolicy.restore(seed, root)
                     state.copy(
                         isLoading = false,
                         root = root,
-                        currentPath = targetPath,
-                        selectedPaths = selectedPaths,
+                        currentPath = restored.currentPath,
+                        selectedPaths = restored.selectedPaths,
                     )
                 }
+                pendingRestoredState = ImportBrowseState()
             }.onFailure { error ->
                 _uiState.update { state ->
                     state.copy(
@@ -110,6 +118,7 @@ class ImportViewModel(
         val root = _uiState.value.root ?: return
         val node = MediaFolderTree.findNode(root, path) ?: return
         _uiState.update { it.copy(currentPath = node.path, searchQuery = "") }
+        persistBrowseState()
     }
 
     /** 返回上一级系统目录；已在存储根目录时返回 false。 */
@@ -122,6 +131,7 @@ class ImportViewModel(
                 searchQuery = "",
             )
         }
+        persistBrowseState()
         return true
     }
 
@@ -148,6 +158,7 @@ class ImportViewModel(
                 }
             }
         }
+        persistBrowseState()
     }
 
     fun importSelected(onDone: (ImportSummary) -> Unit) {
@@ -167,6 +178,7 @@ class ImportViewModel(
                             selectedPaths = emptySet(),
                         )
                     }
+                    persistBrowseState()
                     onDone(summary)
                 }
                 .onFailure { error ->
@@ -177,6 +189,18 @@ class ImportViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    private fun persistBrowseState() {
+        runCatching {
+            val state = _uiState.value
+            browseStateStore.save(
+                ImportBrowseState(
+                    currentPath = state.currentPath,
+                    selectedPaths = MediaFolderTree.normalizeSelection(state.selectedPaths),
+                ),
+            )
         }
     }
 
