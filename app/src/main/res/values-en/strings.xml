@@ -17,6 +17,11 @@
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
     <string name="widget_continue_watching_empty_title">No watch history yet</string>
     <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame and import media</string>
+    <string name="tile_playback_label">Playback Control</string>
+    <string name="tile_state_play">Play</string>
+    <string name="tile_state_pause">Pause</string>
+    <string name="tile_state_open_app">Open OneFrame</string>
+    <string name="tile_state_open_app_description">Open OneFrame to pick media</string>
 
     <string name="about_title">About OneFrame</string>
     <string name="about_brand_name">OneFrame</string>

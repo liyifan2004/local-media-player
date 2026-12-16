@@ -9,6 +9,7 @@ members:
   domain/CLAUDE.md: 纯业务规则子包（模型、导入目录树、相对目录索引、续播/继续观看、手势/倍速/音量/定时/布局/字幕样式/设置规则）
   playback/CLAUDE.md: 播放子包（应用级 ExoPlayer 引擎、音频增益处理器、前台播放服务）
   ui/CLAUDE.md: 界面层子包（导航、首页、搜索、设置、标签管理、导入、目录浏览、播放器、主题、组件、更新提示）
+  system/CLAUDE.md: 系统集成子包（快速设置播放控制磁贴服务）
   recording/CLAUDE.md: 屏幕录制子包（MediaProjection 前台服务、MediaRecorder MP4 输出与录制状态/纯规则）
   update/CLAUDE.md: 自动更新子包（GitHub Release 检查、APK 下载校验、更新状态与安装引导、WorkManager 调度）
   widget/CLAUDE.md: 桌面小组件子包（继续观看挂件 Provider、RemoteViews 文案刷新与点按打开 MainActivity）

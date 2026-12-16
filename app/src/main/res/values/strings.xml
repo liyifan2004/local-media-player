@@ -17,6 +17,11 @@
     <string name="widget_continue_watching_description">显示最近未看完的媒体与观看进度，点按打开一格</string>
     <string name="widget_continue_watching_empty_title">还没有观看记录</string>
     <string name="widget_continue_watching_empty_subtitle">点此打开一格导入媒体</string>
+    <string name="tile_playback_label">播放控制</string>
+    <string name="tile_state_play">继续播放</string>
+    <string name="tile_state_pause">暂停播放</string>
+    <string name="tile_state_open_app">打开一格</string>
+    <string name="tile_state_open_app_description">打开一格选择媒体</string>
 
     <string name="about_title">关于一格</string>
     <string name="about_brand_name">一格 OneFrame</string>
