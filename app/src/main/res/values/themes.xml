@@ -98,7 +98,6 @@
 
     <style name="Theme.OneFrame.AmoledBlack" parent="Theme.OneFrame">
         <item name="android:windowBackground">@color/startup_amoled_black</item>
-        <item name="android:windowSplashScreenBackground">@color/startup_amoled_black</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:colorEdgeEffect">@color/theme_accent_amoled_black</item>
     </style>
