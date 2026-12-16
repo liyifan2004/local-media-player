@@ -705,8 +705,8 @@
 - **VIS-D11** 卡片密度模式：紧凑/标准两档内边距（cardPaddingCompact 12 / cardPadding 16）落地（状态 ⬜；优先级 P2；SPACE；NUDGE 5 比例）
 - **VIS-D12** 列表/网格切换控件视觉统一：分段控件或单选图标按钮，选中态明确（状态 🔧；优先级 P2；FolderScreen.kt；QIAOMU 61 切换组）
 - **VIS-D13** 网格项间距 12dp、区块 24dp、组内 4/8dp 的节奏复核（避免所有间距等重）（状态 🔧；优先级 P2；NUDGE 5；IMP layout rhythm）
-- **VIS-D14** 骨架屏组件：首页 Hero、最近轨道、网格/列表加载占位替代纯转圈（状态 ⬜；优先级 P2；QIAOMU 49 骨架屏；ID 渐进式渲染 🧪）
-- **VIS-D15** 骨架屏 shimmer 动效遵循系统减弱动态效果，退化为静态占位（状态 ⬜；优先级 P2；ID §10 减弱动态；IMP motion）
+- **VIS-D14** 骨架屏组件：首页 Hero、最近轨道、网格/列表加载占位替代纯转圈（状态 ✅；v0.5.93；HomeSkeletonPlaceholder 静态骨架；优先级 P2；QIAOMU 49 骨架屏；ID 渐进式渲染 🧪）
+- **VIS-D15** 骨架屏 shimmer 动效遵循系统减弱动态效果，退化为静态占位（状态 ✅；v0.5.93；采用无 shimmer 静态占位；优先级 P2；ID §10 减弱动态；IMP motion）
 - **VIS-D16** 空态插画体系：线稿/几何/品牌图形三选一，统一 56dp 容器与留白（状态 ⬜；优先级 P2；QIAOMU 58 空状态；IMP craft）
 - **VIS-D17** 首页 Hero 四段中性黑遮罩参数固化为常量与暗/亮图可读性实测（状态 🔧；优先级 P1；HomeScreen.kt；DS §6.1）
 - **VIS-D18** Hero 标题过长两行截断与底部按钮安全区复核（状态 🔧；优先级 P1；NUDGE 16 真实内容；PRORULE）

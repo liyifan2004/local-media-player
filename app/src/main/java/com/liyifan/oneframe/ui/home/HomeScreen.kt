@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标（含 Rounded.Link）、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeMessage.resolveText、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.components（AppTopBar、SectionHeader、DelayedLoadingIndicator）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy）
+[INPUT]: 依赖 Compose Material3、图标（含 Rounded.Link）、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeMessage.resolveText、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.components（AppTopBar、SectionHeader、HomeSkeletonPlaceholder）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy）
 [OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页与 onOpenNetworkMedia 导航到播放页
 [POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗、网络媒体输入弹窗及导入/扫描/重命名结果 Snackbar，重新扫描结果 HomeMessage 经 LocalContext 按当前语言解析后展示；网络媒体弹窗提交后调用 NetworkMediaPolicy 生成标题与类型、写入 ExternalMediaHandoff 并触发 onOpenNetworkMedia；HomeScreen 组装统一顶栏（含网络媒体入口）、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 LazyVerticalGrid 区块顺序与空态，全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译），把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -50,7 +50,7 @@ import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
-import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
+import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
@@ -227,14 +227,11 @@ private fun HomeScreen(
     ) { padding ->
         when (val state = uiState) {
             HomeUiState.Loading -> {
-                Box(
+                HomeSkeletonPlaceholder(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    DelayedLoadingIndicator()
-                }
+                )
             }
 
             is HomeUiState.Ready -> {
