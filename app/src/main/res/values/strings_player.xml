@@ -128,6 +128,9 @@
     <string name="player_queue_now_playing">正在播放</string>
     <string name="player_queue_remove">从队列移除</string>
     <string name="player_queue_remove_state">仅从本次播放队列移除，不删除媒体库文件</string>
+    <string name="player_queue_undo_remove">撤销移除</string>
+    <string name="player_queue_undo_remove_format">撤销移除「%1$s」</string>
+    <string name="player_queue_undo_remove_state">将最近移除的条目恢复到原队列位置</string>
     <string name="player_ab_repeat_title">A-B 循环</string>
     <string name="player_ab_repeat_description">选择片段后将循环播放 A 到 B 之间内容</string>
     <string name="player_ab_point_a_label">A 点 %1$s</string>

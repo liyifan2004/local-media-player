@@ -7,4 +7,6 @@
     <string name="widget_updated_minutes_ago">%1$d 分钟前播放</string>
     <string name="widget_updated_hours_ago">%1$d 小时前播放</string>
     <string name="widget_updated_days_ago">%1$d 天前播放</string>
+    <string name="widget_toggle_play">播放</string>
+    <string name="widget_toggle_pause">暂停</string>
 </resources>

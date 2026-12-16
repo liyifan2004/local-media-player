@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 RepeatMode（含中文标签 labelZh）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem）
-[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与中文标签。
+[OUTPUT]: 导出 RepeatMode（含中文标签 labelZh）、PlaybackEndAction（ADVANCE/REPLAY_CURRENT/SHOW_ENDED）、QueueRemovalRejection（INVALID_QUEUE/OUT_OF_RANGE/ONLY_ITEM/CURRENT_ITEM）、QueueRemovalResult（Removed/Unchanged）、QueueRestoreRejection（INVALID_QUEUE）、QueueRestoreResult（Restored/Unchanged）、PlaybackQueuePolicy（resolveNextIndex、resolvePreviousIndex、resolveEndAction、removeQueueItem、canRemoveQueueItem、restoreQueueItem）
+[POS]: domain 层的播放队列顺序规则。PlayerViewModel 依据用户手动上一首/下一首计算目标索引，并依据 removeQueueItem 校验从当前播放队列移除条目并调整 currentIndex，依据 restoreQueueItem 把撤销移除的条目夹取插入位置并调整 currentIndex；PlayerScreenActions 依据播放结束动作规则决定自动前进、重播当前项或停在结束页；PlayerSheets 与 PlayerScreen 使用 RepeatMode 与中文标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,17 @@ enum class QueueRemovalRejection {
 sealed interface QueueRemovalResult {
     data class Removed(val newCurrentIndex: Int) : QueueRemovalResult
     data class Unchanged(val reason: QueueRemovalRejection) : QueueRemovalResult
+}
+
+/** 将条目恢复到播放队列被拒绝的原因。 */
+enum class QueueRestoreRejection {
+    INVALID_QUEUE,
+}
+
+/** 将条目恢复到播放队列纯规则的结果；restoredIndex 为夹取后的插入下标。 */
+sealed interface QueueRestoreResult {
+    data class Restored(val restoredIndex: Int, val newCurrentIndex: Int) : QueueRestoreResult
+    data class Unchanged(val reason: QueueRestoreRejection) : QueueRestoreResult
 }
 
 object PlaybackQueuePolicy {
@@ -135,4 +146,32 @@ object PlaybackQueuePolicy {
         size: Int,
         removeIndex: Int,
     ): Boolean = removeQueueItem(currentIndex, size, removeIndex) is QueueRemovalResult.Removed
+
+    /**
+     * 计算把被移除条目插回队列后的插入下标与当前条目新下标。
+     * size 为移除后的当前队列条目数；restoredIndex 为被移除条目原下标，夹取到 [0, size] 作为插入位置。
+     * size < 0、size > 0 时 currentIndex 越界、或空队列（size == 0）且 currentIndex != 0 返回 Unchanged(INVALID_QUEUE)。
+     * 空队列恢复返回 Restored(0, 0)。
+     * 插入位置 <= currentIndex 时当前条目后移一位（newCurrentIndex = currentIndex + 1），否则 currentIndex 不变。
+     */
+    fun restoreQueueItem(
+        currentIndex: Int,
+        size: Int,
+        restoredIndex: Int,
+    ): QueueRestoreResult {
+        if (size < 0) return QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE)
+        if (size > 0 && currentIndex !in 0 until size) {
+            return QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE)
+        }
+        if (size == 0 && currentIndex != 0) {
+            return QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE)
+        }
+        val insertIndex = restoredIndex.coerceIn(0, size)
+        if (size == 0) return QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 0)
+        val newCurrentIndex = if (insertIndex <= currentIndex) currentIndex + 1 else currentIndex
+        return QueueRestoreResult.Restored(
+            restoredIndex = insertIndex,
+            newCurrentIndex = newCurrentIndex,
+        )
+    }
 }

@@ -70,6 +70,7 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.5.39 已发布：播放队列移除支持「撤销移除」恢复原位置（PlaybackQueuePolicy.restoreQueueItem 纯规则 7 测试、PlayerViewModel undo 状态与 originalSiblings/siblings 同步、QueueSheet 48dp 按钮与 2 个新仪器测试）；继续观看桌面小组件新增播放/暂停按钮（WidgetPlaybackPolicy 7 测试、显式广播控制 PlaybackEngine/恢复最近未看完、RemoteViews 图标与中英资源）；releases/latest 重定向指向 v0.5.39。
 - v0.5.38 已发布：播放队列支持会话内移除非当前条目（PlaybackQueuePolicy.removeQueueItem/canRemoveQueueItem 纯规则、PlayerViewModel 同步 siblings/originalSiblings 与下标、QueueItemRow 48dp 移除按钮、当前项/单条目禁用、资源化文案与 stateDescription）；releases/latest 重定向指向 v0.5.38。
 - v0.5.37 已发布：批量移除媒体时同步清理 LyricsAssociationStore 歌词关联（MediaRepository 注入可选歌词关联存储，AppContainer 装配，LyricsAssociationStore 新增 removeAll），避免遗留孤儿关联；releases/latest 重定向指向 v0.5.37。
 - v0.5.36 已发布：音频新增外挂 LRC 歌词（LyricsPolicy 解析/offset/当前行 16 测试、LyricsAssociationStore、PlayerLyrics 控制器与 TrackSelectionSheet 歌词节、AudioPlayerLayout 当前/下一行同步显示）；补齐播放器自定义控件/滑杆/开关焦点环（AppFocusRing/AppFocusIconButton）；releases/latest 重定向指向 v0.5.36。
@@ -145,4 +146,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=94 / versionName=0.5.38`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=95 / versionName=0.5.39`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

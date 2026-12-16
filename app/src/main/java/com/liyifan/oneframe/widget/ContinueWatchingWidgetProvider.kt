@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.view.View、android.widget.RemoteViews、MainActivity、OneFrameApplication、R（widget_*、widget_continue_watching_empty_* 字符串资源）、domain.WidgetPolicy 与 kotlinx.coroutines
-[OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按打开 MainActivity；任何查询或渲染失败都回退空态文案，不崩溃。挂件配色固定为纸白墨色卡片，不跟随应用内主题。
+[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.os.Handler/Looper、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService 及 kotlinx.coroutines
+[OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按卡片打开 MainActivity；按钮状态经 WidgetPlaybackPolicy 结合主线程读取的播放器 isPlaying/mediaItemCount 解析，有可播放媒体时显示播放/暂停 ImageButton 并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放继续当前队列并同步 PlaybackService，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并同步 PlaybackService，无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询或渲染失败都回退空态文案，不崩溃。挂件配色固定为纸白墨色卡片，不跟随应用内主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,17 +13,32 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
+import androidx.media3.common.Player
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.SpeedScopePolicy
+import com.liyifan.oneframe.domain.WidgetPlaybackAction
+import com.liyifan.oneframe.domain.WidgetPlaybackIcon
+import com.liyifan.oneframe.domain.WidgetPlaybackPolicy
 import com.liyifan.oneframe.domain.WidgetPolicy
+import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.playback.PlaybackService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
@@ -32,12 +47,13 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         if (appWidgetIds.isEmpty()) return
-        val pendingResult = goAsync()
         val appContext = context.applicationContext
+        val playback = readPlaybackStateOnMain(appContext)
+        val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val snapshot = runCatching { querySnapshot(appContext) }
-                    .getOrElse { emptySnapshot(appContext) }
+                val snapshot = runCatching { querySnapshot(appContext, playback) }
+                    .getOrElse { emptySnapshot(appContext, playback) }
                 val views = runCatching { buildViews(appContext, snapshot) }.getOrNull()
                 if (views != null) {
                     runCatching {
@@ -52,29 +68,172 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private suspend fun querySnapshot(context: Context): WidgetSnapshot {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_TOGGLE_PLAYBACK) {
+            handleToggle(context.applicationContext)
+            return
+        }
+        super.onReceive(context, intent)
+    }
+
+    private fun handleToggle(context: Context) {
+        val appContext = context.applicationContext
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            try {
+                performToggle(appContext)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                openApp(appContext)
+            } finally {
+                runCatching { updateAll(appContext) }
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private suspend fun performToggle(context: Context) {
         val application = context.applicationContext as? OneFrameApplication
-            ?: return emptySnapshot(context)
+        if (application == null) {
+            openApp(context)
+            return
+        }
+        val engine = runCatching { application.container.playbackEngine }.getOrNull()
+        if (engine == null) {
+            openApp(context)
+            return
+        }
+        val player = engine.player
+        val playback = capturePlaybackState(player)
+        val loadedAction = WidgetPlaybackPolicy.resolveAction(
+            isPlaying = playback.isPlaying,
+            hasLoadedMedia = playback.hasLoadedMedia,
+            hasResumableTarget = false,
+        )
+        if (loadedAction != WidgetPlaybackAction.OPEN_APP) {
+            performPlayerAction(context, engine, loadedAction, target = null)
+            return
+        }
+        val target = withContext(Dispatchers.IO) {
+            runCatching { queryResumableTarget(context) }.getOrNull()
+        }
+        val action = WidgetPlaybackPolicy.resolveAction(
+            isPlaying = playback.isPlaying,
+            hasLoadedMedia = playback.hasLoadedMedia,
+            hasResumableTarget = target != null,
+        )
+        if (target == null || action == WidgetPlaybackAction.OPEN_APP) {
+            openApp(context)
+            return
+        }
+        performPlayerAction(context, engine, action, target)
+    }
+
+    private fun performPlayerAction(
+        context: Context,
+        engine: PlaybackEngine,
+        action: WidgetPlaybackAction,
+        target: MediaItemEntity?,
+    ) {
+        val player = engine.player
+        when (action) {
+            WidgetPlaybackAction.PAUSE -> player.pause()
+            WidgetPlaybackAction.PLAY_CURRENT -> {
+                val title = currentMediaTitle(player) ?: context.getString(R.string.app_name)
+                PlaybackService.sync(context, title)
+                player.play()
+            }
+
+            WidgetPlaybackAction.PLAY_TARGET -> {
+                val item = target ?: return
+                val settings = runCatching {
+                    (context.applicationContext as? OneFrameApplication)
+                        ?.container
+                        ?.settingsRepository
+                        ?.settings
+                        ?.value
+                }.getOrNull()
+                val rewindMs = (settings?.resumeRewindSeconds ?: 0) * MILLIS_PER_SECOND
+                val speed = settings?.let {
+                    SpeedScopePolicy.speedForNewMedia(it.speedScope, it.rememberedSpeed)
+                } ?: DEFAULT_PLAYBACK_SPEED
+                val startPositionMs = PlaybackResumePolicy.startPositionMs(
+                    savedPositionMs = item.positionMs,
+                    durationMs = item.durationMs,
+                    rewindMs = rewindMs,
+                )
+                val title = item.title.trim().ifEmpty { item.fileName.trim() }
+                PlaybackService.sync(context, title)
+                engine.prepareAndPlay(
+                    uri = item.uri,
+                    startPositionMs = startPositionMs,
+                    speed = speed,
+                    title = title,
+                    displayTitle = title,
+                )
+            }
+
+            WidgetPlaybackAction.OPEN_APP -> openApp(context)
+        }
+    }
+
+    private fun currentMediaTitle(player: Player): String? = runCatching {
+        player.currentMediaItem
+            ?.mediaMetadata
+            ?.title
+            ?.toString()
+            ?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private suspend fun querySnapshot(
+        context: Context,
+        playback: WidgetPlaybackState,
+    ): WidgetSnapshot {
+        val application = context.applicationContext as? OneFrameApplication
+            ?: return emptySnapshot(context, playback)
         val history = application.container.repository.observeHistory().first()
-        val nowMs = System.currentTimeMillis()
-        val target = history.firstOrNull { item ->
-            WidgetPolicy.isResumable(positionMs = item.positionMs, durationMs = item.durationMs)
-        } ?: return emptySnapshot(context)
+        val target = resumableTarget(history) ?: return emptySnapshot(context, playback)
+        val action = WidgetPlaybackPolicy.resolveAction(
+            isPlaying = playback.isPlaying,
+            hasLoadedMedia = playback.hasLoadedMedia,
+            hasResumableTarget = true,
+        )
         return WidgetSnapshot(
             title = localizedDisplayTitle(context, target.title),
             subtitle = localizedProgressLabel(context, target.positionMs, target.durationMs),
             percent = WidgetPolicy.progressPercent(target.positionMs, target.durationMs),
-            updated = localizedUpdatedLabel(context, target.lastPlayedAt, nowMs),
+            updated = localizedUpdatedLabel(context, target.lastPlayedAt, System.currentTimeMillis()),
             hasItem = true,
+            toggleAction = action,
         )
     }
 
-    private fun emptySnapshot(context: Context): WidgetSnapshot = WidgetSnapshot(
+    private suspend fun queryResumableTarget(context: Context): MediaItemEntity? {
+        val application = context.applicationContext as? OneFrameApplication ?: return null
+        val history = application.container.repository.observeHistory().first()
+        return resumableTarget(history)
+    }
+
+    private fun resumableTarget(history: List<MediaItemEntity>): MediaItemEntity? =
+        history.firstOrNull { item ->
+            WidgetPolicy.isResumable(positionMs = item.positionMs, durationMs = item.durationMs)
+        }
+
+    private fun emptySnapshot(
+        context: Context,
+        playback: WidgetPlaybackState,
+    ): WidgetSnapshot = WidgetSnapshot(
         title = context.getString(R.string.widget_continue_watching_empty_title),
         subtitle = context.getString(R.string.widget_continue_watching_empty_subtitle),
         percent = 0,
         updated = "",
         hasItem = false,
+        toggleAction = WidgetPlaybackPolicy.resolveAction(
+            isPlaying = playback.isPlaying,
+            hasLoadedMedia = playback.hasLoadedMedia,
+            hasResumableTarget = false,
+        ),
     )
 
     private fun localizedDisplayTitle(context: Context, title: String): String {
@@ -121,22 +280,57 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun buildViews(context: Context, snapshot: WidgetSnapshot): RemoteViews =
-        RemoteViews(context.packageName, R.layout.widget_continue_watching).apply {
-            setTextViewText(R.id.widget_title, snapshot.title)
-            setTextViewText(R.id.widget_subtitle, snapshot.subtitle)
-            setProgressBar(R.id.widget_progress, WidgetPolicy.PROGRESS_MAX, snapshot.percent, false)
-            setViewVisibility(
-                R.id.widget_progress,
-                if (snapshot.hasItem) View.VISIBLE else View.INVISIBLE,
-            )
-            setTextViewText(R.id.widget_updated, snapshot.updated)
-            setViewVisibility(
-                R.id.widget_updated,
-                if (snapshot.updated.isEmpty()) View.INVISIBLE else View.VISIBLE,
-            )
-            setOnClickPendingIntent(R.id.widget_root, launchPendingIntent(context))
+    private fun buildViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_continue_watching)
+        views.setTextViewText(R.id.widget_title, snapshot.title)
+        views.setTextViewText(R.id.widget_subtitle, snapshot.subtitle)
+        views.setProgressBar(R.id.widget_progress, WidgetPolicy.PROGRESS_MAX, snapshot.percent, false)
+        views.setViewVisibility(
+            R.id.widget_progress,
+            if (snapshot.hasItem) View.VISIBLE else View.INVISIBLE,
+        )
+        views.setTextViewText(R.id.widget_updated, snapshot.updated)
+        views.setViewVisibility(
+            R.id.widget_updated,
+            if (snapshot.updated.isEmpty()) View.INVISIBLE else View.VISIBLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, launchPendingIntent(context))
+        applyToggle(views, context, snapshot.toggleAction)
+        return views
+    }
+
+    private fun applyToggle(
+        views: RemoteViews,
+        context: Context,
+        action: WidgetPlaybackAction,
+    ) {
+        if (!WidgetPlaybackPolicy.isButtonVisible(action)) {
+            views.setViewVisibility(R.id.widget_toggle, View.GONE)
+            return
         }
+        val iconRes = when (WidgetPlaybackPolicy.icon(action)) {
+            WidgetPlaybackIcon.PLAY -> R.drawable.ic_widget_play
+            WidgetPlaybackIcon.PAUSE -> R.drawable.ic_widget_pause
+            WidgetPlaybackIcon.NONE -> {
+                views.setViewVisibility(R.id.widget_toggle, View.GONE)
+                return
+            }
+        }
+        val descriptionRes = when (action) {
+            WidgetPlaybackAction.PAUSE -> R.string.widget_toggle_pause
+            WidgetPlaybackAction.PLAY_CURRENT,
+            WidgetPlaybackAction.PLAY_TARGET -> R.string.widget_toggle_play
+
+            WidgetPlaybackAction.OPEN_APP -> {
+                views.setViewVisibility(R.id.widget_toggle, View.GONE)
+                return
+            }
+        }
+        views.setViewVisibility(R.id.widget_toggle, View.VISIBLE)
+        views.setImageViewResource(R.id.widget_toggle, iconRes)
+        views.setContentDescription(R.id.widget_toggle, context.getString(descriptionRes))
+        views.setOnClickPendingIntent(R.id.widget_toggle, togglePendingIntent(context))
+    }
 
     private fun launchPendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -150,20 +344,87 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         )
     }
 
+    private fun togglePendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, ContinueWatchingWidgetProvider::class.java).apply {
+            action = ACTION_TOGGLE_PLAYBACK
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            REQUEST_CODE_TOGGLE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun openApp(context: Context) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    private fun readPlaybackStateOnMain(context: Context): WidgetPlaybackState {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return readPlaybackStateDirect(context)
+        }
+        val latch = CountDownLatch(1)
+        var state: WidgetPlaybackState? = null
+        val posted = MAIN_HANDLER.post {
+            state = readPlaybackStateDirect(context)
+            latch.countDown()
+        }
+        if (!posted) return WidgetPlaybackState()
+        val completed = runCatching {
+            latch.await(STATE_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }.getOrDefault(false)
+        return if (completed) state ?: WidgetPlaybackState() else WidgetPlaybackState()
+    }
+
+    private fun readPlaybackStateDirect(context: Context): WidgetPlaybackState {
+        val application = context.applicationContext as? OneFrameApplication
+            ?: return WidgetPlaybackState()
+        return runCatching {
+            capturePlaybackState(application.container.playbackEngine.player)
+        }.getOrDefault(WidgetPlaybackState())
+    }
+
+    private fun capturePlaybackState(player: Player): WidgetPlaybackState = runCatching {
+        WidgetPlaybackState(
+            isPlaying = player.isPlaying,
+            hasLoadedMedia = player.mediaItemCount > 0,
+        )
+    }.getOrDefault(WidgetPlaybackState())
+
+    private data class WidgetPlaybackState(
+        val isPlaying: Boolean = false,
+        val hasLoadedMedia: Boolean = false,
+    )
+
     private data class WidgetSnapshot(
         val title: String,
         val subtitle: String,
         val percent: Int,
         val updated: String,
         val hasItem: Boolean,
+        val toggleAction: WidgetPlaybackAction,
     )
 
     companion object {
+        const val ACTION_TOGGLE_PLAYBACK =
+            "com.liyifan.oneframe.widget.action.TOGGLE_PLAYBACK"
+
         private const val REQUEST_CODE_OPEN_APP = 0
+        private const val REQUEST_CODE_TOGGLE = 1
+        private const val MILLIS_PER_SECOND = 1_000L
+        private const val DEFAULT_PLAYBACK_SPEED = 1f
+        private const val STATE_READ_TIMEOUT_MS = 1_000L
         private const val MILLIS_PER_MINUTE = 60_000L
         private const val MILLIS_PER_HOUR = 3_600_000L
         private const val MILLIS_PER_DAY = 86_400_000L
         private val WHITESPACE_REGEX = Regex("\\s+")
+        private val MAIN_HANDLER = Handler(Looper.getMainLooper())
 
         /** 向所有已添加的挂件实例发送刷新广播，供应用内数据变化后调用。 */
         fun updateAll(context: Context) {

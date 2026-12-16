@@ -2,6 +2,6 @@ module: widget/
 level: L2
 parent: ../CLAUDE.md
 members:
-  ContinueWatchingWidgetProvider.kt: 桌面继续观看小组件 AppWidgetProvider；onUpdate 用 goAsync 在 IO 协程读取 MediaRepository.observeHistory() 取最新未看完条目，经 WidgetPolicy 生成标题/进度/时间文案并填充 RemoteViews，点按以 PendingIntent 打开 MainActivity，查询或渲染失败回退空态，提供 companion updateAll(context) 广播刷新所有实例，MainActivity.onStop/onResume 通过 runCatching 调用它刷新最新播放进度
+  ContinueWatchingWidgetProvider.kt: 桌面继续观看小组件 AppWidgetProvider（含 40dp 播放/暂停按钮 widget_toggle：按 WidgetPlaybackPolicy 决定 OPEN_APP/PLAY_TARGET/PLAY_CURRENT/PAUSE，显式广播 ACTION_TOGGLE_PLAYBACK 控制 PlaybackEngine 并更新挂件；onUpdate 用 goAsync 在 IO 协程读取 MediaRepository.observeHistory() 取最新未看完条目，经 WidgetPolicy 生成标题/进度/时间文案并填充 RemoteViews，点按以 PendingIntent 打开 MainActivity，查询或渲染失败回退空态，提供 companion updateAll(context) 广播刷新所有实例，MainActivity.onStop/onResume 通过 runCatching 调用它刷新最新播放进度
 ContinueWatchingWidgetProvider 文案经 strings_widget 中英资源本地化（进度/未知时长/相对时间/空态，中文与 WidgetPolicy 输出一致）。
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

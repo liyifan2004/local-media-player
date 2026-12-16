@@ -128,6 +128,9 @@
     <string name="player_queue_now_playing">Now Playing</string>
     <string name="player_queue_remove">Remove from queue</string>
     <string name="player_queue_remove_state">Removes from this playback queue only; media library files are kept</string>
+    <string name="player_queue_undo_remove">Undo remove</string>
+    <string name="player_queue_undo_remove_format">Undo remove “%1$s”</string>
+    <string name="player_queue_undo_remove_state">Restores the most recently removed item to its original queue position</string>
     <string name="player_ab_repeat_title">A-B Loop</string>
     <string name="player_ab_repeat_description">Loops between points A and B after you set them</string>
     <string name="player_ab_point_a_label">Point A %1$s</string>

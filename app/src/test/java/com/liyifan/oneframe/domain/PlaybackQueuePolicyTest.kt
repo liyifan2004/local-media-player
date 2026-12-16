@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode、domain.QueueRemovalResult、domain.QueueRemovalRejection、domain.PlaybackShufflePolicy
-[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签共 16 个用例，resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定，以及 removeQueueItem/canRemoveQueueItem 移除条目边界与随机播放移除后 originalIndexOf 一致性）
-[POS]: domain 层的单元测试。锁定播放队列在 OFF/ALL/ONE 三种循环模式下手动与自动切换的目标索引、播完结束动作、移除条目后的 currentIndex 调整与随机播放原始队列定位行为。
+[INPUT]: 依赖 JUnit 4 与同主源码包 domain.PlaybackQueuePolicy、domain.RepeatMode、domain.QueueRemovalResult、domain.QueueRemovalRejection、domain.QueueRestoreResult、domain.QueueRestoreRejection、domain.PlaybackShufflePolicy
+[OUTPUT]: 导出 PlaybackQueuePolicyTest（手动/自动下一首、上一首、循环模式、越界与中文标签，resolveEndAction 播完自动下一集开关在 OFF/ALL/ONE、单条目与越界下的动作判定，removeQueueItem/canRemoveQueueItem 移除条目边界与随机播放移除后 originalIndexOf 一致性，以及 restoreQueueItem 撤销恢复插入位置夹取与当前下标调整的 36 个用例）
+[POS]: domain 层的单元测试。锁定播放队列在 OFF/ALL/ONE 三种循环模式下手动与自动切换的目标索引、播完结束动作、移除与恢复条目后的 currentIndex 调整与随机播放原始队列定位行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -317,5 +317,106 @@ class PlaybackQueuePolicyTest {
         assertEquals(listOf(1L, 3L, 4L), updatedOriginal)
         assertEquals(1, restoredCurrentIndex)
         assertEquals(original[currentIndex], updatedOriginal[restoredCurrentIndex])
+    }
+
+    @Test
+    fun restore_beforeCurrent_shiftsCurrentIndex() {
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 2),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 3, restoredIndex = 0),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 2, newCurrentIndex = 3),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 2, size = 3, restoredIndex = 2),
+        )
+    }
+
+    @Test
+    fun restore_afterCurrent_keepsCurrentIndex() {
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 2, newCurrentIndex = 1),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 4, restoredIndex = 2),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 4, newCurrentIndex = 1),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 4, restoredIndex = 4),
+        )
+    }
+
+    @Test
+    fun restore_firstAndLastEdges_adjustCorrectly() {
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 1),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 0, size = 2, restoredIndex = 0),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 3, newCurrentIndex = 2),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 2, size = 3, restoredIndex = 3),
+        )
+    }
+
+    @Test
+    fun restore_clampsNegativeAndOversizedIndex() {
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 2),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 3, restoredIndex = -5),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 3, newCurrentIndex = 1),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 3, restoredIndex = 99),
+        )
+    }
+
+    @Test
+    fun restore_emptyQueue_restoredAtIndexZero() {
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 0),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 0, size = 0, restoredIndex = 0),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 0),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 0, size = 0, restoredIndex = 5),
+        )
+        assertEquals(
+            QueueRestoreResult.Restored(restoredIndex = 0, newCurrentIndex = 0),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 0, size = 0, restoredIndex = -1),
+        )
+    }
+
+    @Test
+    fun restore_invalidQueueOrIndex_unchanged() {
+        assertEquals(
+            QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 0, size = -1, restoredIndex = 0),
+        )
+        listOf(-1, 3, 42).forEach { currentIndex ->
+            assertEquals(
+                QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE),
+                PlaybackQueuePolicy.restoreQueueItem(currentIndex, size = 3, restoredIndex = 0),
+            )
+        }
+        assertEquals(
+            QueueRestoreResult.Unchanged(QueueRestoreRejection.INVALID_QUEUE),
+            PlaybackQueuePolicy.restoreQueueItem(currentIndex = 1, size = 0, restoredIndex = 0),
+        )
+    }
+
+    @Test
+    fun restore_roundTripWithRemove_recoversQueueAndCurrentItem() {
+        val original = listOf(1L, 2L, 3L, 4L)
+        val currentIndex = 2
+        val removeIndex = 0
+        val removed = original[removeIndex]
+        val removal = PlaybackQueuePolicy.removeQueueItem(currentIndex, original.size, removeIndex)
+            as QueueRemovalResult.Removed
+        val remaining = original.toMutableList().also { it.removeAt(removeIndex) }
+        val restore = PlaybackQueuePolicy.restoreQueueItem(
+            currentIndex = removal.newCurrentIndex,
+            size = remaining.size,
+            restoredIndex = removeIndex,
+        ) as QueueRestoreResult.Restored
+        val restored = remaining.toMutableList().also { it.add(restore.restoredIndex, removed) }
+        assertEquals(original, restored)
+        assertEquals(original[currentIndex], restored[restore.newCurrentIndex])
     }
 }

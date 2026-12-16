@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、语义断言与点击、onAllNodesWithContentDescription 集合断言）、OneFrameTheme、同包 SpeedSheetContent/VolumeSheetContent/SleepTimerSheetContent/QueueSheetContent、domain.SleepTimerOption/RepeatMode、data.MediaItemEntity/MediaType、InstrumentationRegistry、R.string.player_* 字符串资源与 JUnit4 断言
-[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调仪器测试；断言文案经 targetContext 从字符串资源读取）
+[OUTPUT]: 导出 PlayerSheetsTest（倍速弹层预设/步进/恢复/关闭、音量弹层预设与软件增益提示/关闭、定时弹层选中与关闭定时、播放队列弹层条目/当前项/循环模式/选择/视频逐帧步进按钮/移除按钮可见性与独立点击回调/撤销移除按钮显示与点击回调仪器测试；断言文案经 targetContext 从字符串资源读取）
 [POS]: androidTest 的播放器弹层交互测试。直接挂载弹层内容组件，验证选项点击回调与状态驱动的界面反馈；断言文本与无障碍描述均从 R.string 动态读取以兼容中英文区域。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -272,6 +272,55 @@ class PlayerSheetsTest {
         composeRule.onAllNodesWithContentDescription(removeLabel)[0].performClick()
         assertEquals(listOf(0), removed)
         assertEquals(-1, selectedIndex)
+    }
+
+    @Test
+    fun queue_sheet_shows_undo_remove_action_when_available() {
+        val items = listOf(
+            queueItem(1L, "第一集", 60_000L),
+            queueItem(2L, "第二集", 90_000L),
+        )
+        var undoCount = 0
+        val undoLabel = context.getString(R.string.player_queue_undo_remove_format, "第一集")
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = items,
+                    currentMediaId = 2L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = {},
+                    canUndoRemove = true,
+                    undoRemoveTitle = "第一集",
+                    onUndoRemove = { undoCount++ },
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(undoLabel)
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, undoCount)
+    }
+
+    @Test
+    fun queue_sheet_hides_undo_remove_action_by_default() {
+        val items = listOf(
+            queueItem(1L, "第一集", 60_000L),
+            queueItem(2L, "第二集", 90_000L),
+        )
+        val undoLabel = context.getString(R.string.player_queue_undo_remove)
+        composeRule.setContent {
+            OneFrameTheme {
+                QueueSheetContent(
+                    items = items,
+                    currentMediaId = 2L,
+                    repeatMode = RepeatMode.OFF,
+                    onRepeatModeChange = {},
+                    onSelectIndex = {},
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(undoLabel).assertDoesNotExist()
     }
 
     @Test

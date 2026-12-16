@@ -7,4 +7,6 @@
     <string name="widget_updated_minutes_ago">Played %1$d min ago</string>
     <string name="widget_updated_hours_ago">Played %1$d hr ago</string>
     <string name="widget_updated_days_ago">Played %1$d d ago</string>
+    <string name="widget_toggle_play">Play</string>
+    <string name="widget_toggle_pause">Pause</string>
 </resources>

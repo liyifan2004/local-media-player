@@ -7,7 +7,7 @@ members:
   PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）与进度落盘规则测试（15 个用例）
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
-  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整（29 个用例）
+  PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复（36 个用例）
   ContinueWatchingShortcutPolicyTest.kt: 继续观看快捷方式目标选择测试：空/无效时间戳/乱序/跳过已看完与零进度/未知时长/片尾 3 秒边界/同 id 去重/并列 id 兜底/全看完返回 null（10 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
@@ -62,6 +62,7 @@ members:
   PlaybackErrorPolicyTest.kt: 播放错误分类纯规则测试：文件/格式/IO/未知 code 映射、message 关键词兜底、空白与详情截断（16 个用例）
   PlayerLockPolicyTest.kt: 播放页触控锁定纯规则测试：手势拦截、锁徽标显示、返回键解锁与默认放行、切集与进入 PiP 解锁（8 个用例）
   PipAspectPolicyTest.kt: 画中画宽高比规则测试：标准横屏约分、竖屏保留、超宽/超窄夹取至 0.418410–2.39、未知/非法尺寸回退 16:9 与全样本范围内正数分子分母（6 个用例）
+  WidgetPlaybackPolicyTest.kt: 桌面小组件播放按钮纯规则测试（无媒体无历史/播放中/暂停/无媒体有历史/当前媒体优先/按钮可见性与图标互斥，7 个用例）
   WidgetPolicyTest.kt: 桌面小组件展示规则测试：短标题与空白折叠、超长中文按 18 码点含省略号截断、空白/非法上限/emoji 代理对安全、进度百分比夹取与四舍五入、片尾 3 秒未看完边界、时钟 mm:ss 与 h:mm:ss 及负值、进度副文案与未知时长、空态文案、更新时间空值与刚刚/分钟/小时/天边界（12 个用例）
   LibraryBackupTest.kt: 媒体库备份 JSON 编解码与合并规则测试：v1/v2 编解码 round-trip、v1 旧备份兼容 tags 为空、tags 缺失/null/空数组、非法标签过滤去重排序与 32 上限、tags 类型错误、字符串转义与 Unicode、未知字段忽略、版本校验与坏 JSON、字段类型/整数范围错误、URI 与条目结构错误、超 512KB 拒绝、字段默认与归零、合并匹配与跳过统计、重复 URI 标签合并与保留最近播放时间、未匹配不产生孤立标签、sanitizeTags/shouldExport（27 个用例）
   SearchSortPolicyTest.kt: 搜索结果排序纯规则测试：五种字段升降序、空列表、稳定兜底、先筛选后排序、类型/收藏/标签组合筛选后排序（13 个用例）
