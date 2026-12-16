@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items）、图标 Icons.Rounded.History/Star/StarBorder/Close、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryPolicy、HistoryProgressKind、HistoryStats、MediaSearchPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryPolicy、HistoryStats、MediaSearchPolicy）
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序展示：缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 48dp「从历史中移除」关闭图标按钮（点击不触发播放）；筛选无结果展示「查看全部」空态，可撤销移除与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序展示：缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -59,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryPolicy
-import com.liyifan.oneframe.domain.HistoryProgressKind
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -103,6 +101,8 @@ fun HistoryRoute(
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
         onToggleFavorite = viewModel::toggleFavorite,
+        onMarkWatched = viewModel::markWatched,
+        onResetProgress = viewModel::resetProgress,
         onRemoveEntry = viewModel::removeEntry,
         onClearRequest = { showClearDialog = true },
     )
@@ -154,6 +154,8 @@ private fun HistoryScreen(
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (HistoryFilter) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onMarkWatched: (HistoryEntry) -> Unit,
+    onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
     onClearRequest: () -> Unit,
 ) {
@@ -263,6 +265,8 @@ private fun HistoryScreen(
                                 entries = state.entries,
                                 onPlayItem = onPlayItem,
                                 onToggleFavorite = onToggleFavorite,
+                                onMarkWatched = onMarkWatched,
+                                onResetProgress = onResetProgress,
                                 onRemoveEntry = onRemoveEntry,
                             )
                         }
@@ -335,6 +339,8 @@ private fun HistoryList(
     entries: List<HistoryEntry>,
     onPlayItem: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onMarkWatched: (HistoryEntry) -> Unit,
+    onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -356,6 +362,8 @@ private fun HistoryList(
                 entry = entry,
                 onClick = { onPlayItem(entry.item.id) },
                 onToggleFavorite = { onToggleFavorite(entry.item) },
+                onMarkWatched = { onMarkWatched(entry) },
+                onResetProgress = { onResetProgress(entry) },
                 onRemove = { onRemoveEntry(entry.item.id) },
             )
         }
@@ -367,24 +375,28 @@ private fun HistoryRow(
     entry: HistoryEntry,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onMarkWatched: () -> Unit,
+    onResetProgress: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val item = entry.item
     val durationMs = item.durationMs
-    val progressKind = HistoryPolicy.progressKind(item.positionMs, durationMs)
+    val progressKind = rowProgressKind(item.positionMs, durationMs)
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
     val progressLabel = when (progressKind) {
-        HistoryProgressKind.IN_PROGRESS -> if (durationMs > 0L) {
+        HistoryRowProgressKind.IN_PROGRESS -> if (durationMs > 0L) {
             "已看到 ${formatDuration(item.positionMs)} / ${formatDuration(durationMs)}"
         } else {
             "已看到 ${formatDuration(item.positionMs)}"
         }
 
-        HistoryProgressKind.FINISHED ->
+        HistoryRowProgressKind.FINISHED ->
             "已看完 · 全长 ${formatDuration(durationMs)}"
 
-        HistoryProgressKind.PLAYED -> "已播放"
+
+        HistoryRowProgressKind.PLAYED -> "已播放"
     }
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -443,7 +455,7 @@ private fun HistoryRow(
             Text(
                 text = progressLabel,
                 style = MaterialTheme.typography.bodySmall.tabular(),
-                color = if (progressKind == HistoryProgressKind.IN_PROGRESS) {
+                color = if (progressKind == HistoryRowProgressKind.IN_PROGRESS) {
                     appColors.textSecondary
                 } else {
                     appColors.textTertiary
@@ -463,17 +475,15 @@ private fun HistoryRow(
                 modifier = Modifier.size(24.dp),
             )
         }
-        IconButton(
-            onClick = onRemove,
-            modifier = Modifier.size(48.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = "从历史中移除",
-                tint = appColors.textTertiary,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        HistoryRowMenu(
+            positionMs = item.positionMs,
+            durationMs = durationMs,
+            expanded = menuExpanded,
+            onExpandedChange = { menuExpanded = it },
+            onMarkWatched = onMarkWatched,
+            onResetProgress = onResetProgress,
+            onRemove = onRemove,
+        )
     }
 }
 

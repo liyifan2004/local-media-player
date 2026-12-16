@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update）；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats）；依赖同包 HistoryMessage、HistoryUndoSlot、historyRemovalMessage
-[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、toggleFavorite、removeEntry、undoRemove、clearHistory
-[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹与当前筛选，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filter 输出当前筛选列表、用 stats 汇总全部记录统计摘要；提供 setFilter、toggleFavorite（写库失败发 Info 消息）与单次消息流 messages；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出 Undoable 消息（失败发「移除记录失败，请重试」）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发「已恢复播放记录」，失败保留快照并发「恢复失败，请重试」，并用单任务防重复提交。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、stateIn、update）；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats）；依赖同包 HistoryMessage、HistoryUndoSlot、historyRemovalMessage、markWatchedResultMessage、resetProgressResultMessage、historyStats
+[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready）与 HistoryEntry；HistoryViewModel 暴露 uiState、messages、setFilter、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、clearHistory
+[POS]: ui/history 的状态持有者。合并观察播放历史 Flow、导入文件夹与当前筛选，用 HistoryPolicy.isEmpty / orderIds 生成去重倒序的全部 HistoryEntry，用 filter 输出当前筛选列表、用 historyStats 汇总全部记录统计摘要；提供 setFilter、toggleFavorite（写库失败发 Info 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 复用 repository.clearRecentlyPlayed 只清 lastPlayedAt 保留 positionMs 并重置筛选与撤销快照；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、把快照写入最近一条 HistoryUndoSlot 并发出 Undoable 消息（失败发「移除记录失败，请重试」）；undoRemove 调用 repository.restoreHistoryEntry 恢复原时间戳，成功清空快照并发「已恢复播放记录」，失败保留快照并发「恢复失败，请重试」，并用单任务防重复提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -65,6 +65,7 @@ class HistoryViewModel(
     private val _messages = MutableSharedFlow<HistoryMessage>(extraBufferCapacity = 8)
     private val _pendingUndo = MutableStateFlow(HistoryUndoSlot.EMPTY)
     private val inFlightRemovals = mutableSetOf<Long>()
+    private val inFlightProgressUpdates = mutableSetOf<Long>()
     private var undoJob: Job? = null
 
     /** 一次性提示消息；页面单一收集循环展示，单次消费不重播。 */
@@ -84,7 +85,7 @@ class HistoryViewModel(
             HistoryUiState.Ready(
                 entries = filteredEntries,
                 allEntryCount = allEntries.size,
-                stats = HistoryPolicy.stats(records),
+                stats = historyStats(records),
                 filter = currentFilter,
             )
         }.stateIn(
@@ -107,6 +108,42 @@ class HistoryViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 _messages.tryEmit(HistoryMessage.Info("收藏更新失败，请重试"))
+            }
+        }
+    }
+
+    /** 标记为已看完：仅写 positionMs = durationMs，成功、时长未知或失败经消息提示用户。 */
+    fun markWatched(entry: HistoryEntry) {
+        val mediaId = entry.item.id
+        if (!inFlightProgressUpdates.add(mediaId)) return
+        viewModelScope.launch {
+            try {
+                val result = repository.markAsWatched(mediaId)
+                _messages.tryEmit(HistoryMessage.Info(markWatchedResultMessage(result)))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit(HistoryMessage.Info(PROGRESS_ACTION_FAILED_MESSAGE))
+            } finally {
+                inFlightProgressUpdates.remove(mediaId)
+            }
+        }
+    }
+
+    /** 重置观看进度：仅写 positionMs = 0，成功或失败经消息提示用户。 */
+    fun resetProgress(entry: HistoryEntry) {
+        val mediaId = entry.item.id
+        if (!inFlightProgressUpdates.add(mediaId)) return
+        viewModelScope.launch {
+            try {
+                val result = repository.resetPlaybackProgress(mediaId)
+                _messages.tryEmit(HistoryMessage.Info(resetProgressResultMessage(result)))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit(HistoryMessage.Info(PROGRESS_ACTION_FAILED_MESSAGE))
+            } finally {
+                inFlightProgressUpdates.remove(mediaId)
             }
         }
     }

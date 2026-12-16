@@ -79,9 +79,18 @@ object HistoryPolicy {
             .map { it.key }
     }
 
-    /** 播放进度分组：正进度为进行中，零进度且有全长为已看完，其余为已播放。 */
+    /**
+     * 播放进度分组：进度落在片尾 3 秒阈值内或到达全长为已看完；
+     * 其余正进度为进行中；零进度且有全长（自然播完归零约定）为已看完；其余为已播放。
+     */
     fun progressKind(positionMs: Long, durationMs: Long): HistoryProgressKind = when {
-        positionMs > 0L -> HistoryProgressKind.IN_PROGRESS
+        positionMs > 0L -> {
+            if (durationMs > 0L && positionMs >= durationMs - PlaybackResumePolicy.END_THRESHOLD_MS) {
+                HistoryProgressKind.FINISHED
+            } else {
+                HistoryProgressKind.IN_PROGRESS
+            }
+        }
         durationMs > 0L -> HistoryProgressKind.FINISHED
         else -> HistoryProgressKind.PLAYED
     }
