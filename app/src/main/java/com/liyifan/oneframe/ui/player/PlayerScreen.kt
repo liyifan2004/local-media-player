@@ -456,6 +456,8 @@ internal fun PlayerScreen(
             uri = item.uri,
             startPositionMs = state.startPositionMs,
             speed = PlaybackSpeedPolicy.effectiveSpeed(speed, false),
+            title = item.title,
+            displayTitle = item.title,
         )
         if (subtitleRestoreHandledItemId != item.id) {
             subtitleRestoreHandledItemId = item.id

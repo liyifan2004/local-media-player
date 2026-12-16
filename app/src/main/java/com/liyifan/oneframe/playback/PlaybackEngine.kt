@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、C、AudioAttributes、MediaItem；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕）与 LocalPlaybackEngine
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
 [POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -51,6 +52,7 @@ class PlaybackEngine(context: Context) {
         .build()
         .apply {
             setWakeMode(C.WAKE_MODE_LOCAL)
+            setHandleAudioBecomingNoisy(true)
         }
 
     /** 当前媒体项附加的外挂字幕配置；无外挂字幕时为 null。 */
@@ -62,8 +64,20 @@ class PlaybackEngine(context: Context) {
         gainProcessor.setGain(VolumeGainPolicy.softwareGain(level))
     }
 
-    fun prepareAndPlay(uri: String, startPositionMs: Long, speed: Float) {
+    fun prepareAndPlay(
+        uri: String,
+        startPositionMs: Long,
+        speed: Float,
+        title: String? = null,
+        displayTitle: String? = null,
+    ) {
         val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+        if (title != null || displayTitle != null) {
+            val metadataBuilder = MediaMetadata.Builder()
+            if (title != null) metadataBuilder.setTitle(title)
+            if (displayTitle != null) metadataBuilder.setDisplayTitle(displayTitle)
+            mediaItemBuilder.setMediaMetadata(metadataBuilder.build())
+        }
         externalSubtitleConfig?.let { subtitleConfig ->
             mediaItemBuilder.setSubtitleConfigurations(listOf(subtitleConfig))
         }

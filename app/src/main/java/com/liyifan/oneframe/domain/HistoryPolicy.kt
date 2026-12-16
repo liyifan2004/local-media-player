@@ -1,7 +1,7 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 HistoryKey、HistoryProgressKind 与 HistoryPolicy（播放历史条目过滤/去重/倒序、空状态判断、进度分组与进度比例）
-[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条；无 Android 依赖，可直接单元测试。
+[INPUT]: 依赖同包 MediaType 与 MediaSearchPolicy.isUnfinished；仅使用 Kotlin 标准库
+[OUTPUT]: 导出 HistoryKey、HistoryProgressKind、HistoryFilter、HistoryRecord、HistoryStats 与 HistoryPolicy（播放历史条目过滤/去重/倒序、空状态判断、进度分组与进度比例、筛选匹配、累计观看时长与统计汇总）
+[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，用 matchesFilter 筛选、stats 汇总统计；HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,33 @@ enum class HistoryProgressKind {
     FINISHED,
     PLAYED,
 }
+
+/** 播放历史筛选维度：全部、视频、音频、收藏、未看完。 */
+enum class HistoryFilter {
+    ALL,
+    VIDEO,
+    AUDIO,
+    FAVORITE,
+    UNFINISHED,
+}
+
+/** 播放历史筛选与统计所需的最小记录；与 data 层实体解耦。 */
+data class HistoryRecord(
+    val id: Long,
+    val mediaType: MediaType,
+    val durationMs: Long,
+    val positionMs: Long,
+    val isFavorite: Boolean,
+)
+
+/** 播放历史统计摘要：总条数、已看完条数、观看中条数、收藏条数与累计观看时长。 */
+data class HistoryStats(
+    val totalCount: Int,
+    val finishedCount: Int,
+    val inProgressCount: Int,
+    val favoriteCount: Int,
+    val watchedDurationMs: Long,
+)
 
 object HistoryPolicy {
     /** lastPlayedAt 为正数才视为播放历史条目。 */
@@ -63,5 +90,60 @@ object HistoryPolicy {
     fun progressFraction(positionMs: Long, durationMs: Long): Float {
         if (positionMs <= 0L || durationMs <= 0L) return 0f
         return (positionMs.toDouble() / durationMs.toDouble()).toFloat().coerceIn(0f, 1f)
+    }
+
+    /** 按筛选维度匹配历史记录；未看完沿用搜索的未看完判定。 */
+    fun matchesFilter(record: HistoryRecord, filter: HistoryFilter): Boolean = when (filter) {
+        HistoryFilter.ALL -> true
+        HistoryFilter.VIDEO -> record.mediaType == MediaType.VIDEO
+        HistoryFilter.AUDIO -> record.mediaType == MediaType.AUDIO
+        HistoryFilter.FAVORITE -> record.isFavorite
+        HistoryFilter.UNFINISHED ->
+            MediaSearchPolicy.isUnfinished(record.positionMs, record.durationMs)
+    }
+
+    /** 按筛选维度过滤历史记录并保持原有顺序。 */
+    fun filter(records: List<HistoryRecord>, filter: HistoryFilter): List<HistoryRecord> =
+        records.filter { matchesFilter(it, filter) }
+
+    /**
+     * 单条记录的累计观看时长：
+     * 已看完计全长，观看中计已观看进度（已知全长时夹取到全长），其余计 0。
+     */
+    fun watchedDurationMs(positionMs: Long, durationMs: Long): Long =
+        when (progressKind(positionMs, durationMs)) {
+            HistoryProgressKind.FINISHED -> durationMs.coerceAtLeast(0L)
+            HistoryProgressKind.IN_PROGRESS ->
+                if (durationMs > 0L) {
+                    positionMs.coerceIn(0L, durationMs)
+                } else {
+                    positionMs
+                }
+
+            HistoryProgressKind.PLAYED -> 0L
+        }
+
+    /** 汇总全部历史记录（不受当前筛选影响）的统计摘要。 */
+    fun stats(records: List<HistoryRecord>): HistoryStats {
+        var finishedCount = 0
+        var inProgressCount = 0
+        var favoriteCount = 0
+        var totalWatchedMs = 0L
+        records.forEach { record ->
+            when (progressKind(record.positionMs, record.durationMs)) {
+                HistoryProgressKind.FINISHED -> finishedCount++
+                HistoryProgressKind.IN_PROGRESS -> inProgressCount++
+                HistoryProgressKind.PLAYED -> Unit
+            }
+            if (record.isFavorite) favoriteCount++
+            totalWatchedMs += watchedDurationMs(record.positionMs, record.durationMs)
+        }
+        return HistoryStats(
+            totalCount = records.size,
+            finishedCount = finishedCount,
+            inProgressCount = inProgressCount,
+            favoriteCount = favoriteCount,
+            watchedDurationMs = totalWatchedMs,
+        )
     }
 }

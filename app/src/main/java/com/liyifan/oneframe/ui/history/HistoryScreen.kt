@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、TextButton、Text、MaterialTheme）、foundation（clickable、LazyColumn、items、布局）、图标 Icons.Rounded.History、lifecycle-runtime-compose；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryPolicy、HistoryProgressKind、MediaSearchPolicy）
-[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方按最近播放倒序虚拟化展示全部播放历史行：缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字文案；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryPolicy、HistoryProgressKind、HistoryStats、MediaSearchPolicy）
+[OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
+[POS]: ui/history 的播放历史页。AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序展示：缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字与 48dp 收藏星标；筛选无结果展示「查看全部」空态，收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,17 +22,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,17 +55,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryProgressKind
+import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -67,12 +85,22 @@ fun HistoryRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showClearDialog by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val message = (uiState as? HistoryUiState.Ready)?.message
+    LaunchedEffect(message) {
+        val text = message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.consumeMessage()
+    }
 
     HistoryScreen(
         uiState = uiState,
+        snackbarHostState = snackbarHostState,
         onBack = onBack,
         onPlayItem = onPlayItem,
         onBrowseLibrary = onBrowseLibrary,
+        onFilterSelect = viewModel::setFilter,
+        onToggleFavorite = viewModel::toggleFavorite,
         onClearRequest = { showClearDialog = true },
     )
 
@@ -117,14 +145,19 @@ fun HistoryRoute(
 @Composable
 private fun HistoryScreen(
     uiState: HistoryUiState,
+    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
+    onFilterSelect: (HistoryFilter) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
     onClearRequest: () -> Unit,
 ) {
-    val hasEntries = (uiState as? HistoryUiState.Ready)?.entries?.isNotEmpty() == true
+    val ready = uiState as? HistoryUiState.Ready
+    val hasEntries = ready != null && ready.allEntryCount > 0
     Scaffold(
         containerColor = appColors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppTopBar(
                 title = "播放历史",
@@ -156,7 +189,7 @@ private fun HistoryScreen(
                 DelayedLoadingIndicator()
             }
 
-            is HistoryUiState.Ready -> if (state.entries.isEmpty()) {
+            is HistoryUiState.Ready -> if (state.allEntryCount == 0) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -176,14 +209,118 @@ private fun HistoryScreen(
                     )
                 }
             } else {
-                HistoryList(
-                    entries = state.entries,
-                    onPlayItem = onPlayItem,
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
-                )
+                ) {
+                    HistorySummaryCard(
+                        stats = state.stats,
+                        modifier = Modifier.padding(
+                            start = AppSpacing.screenHorizontal,
+                            end = AppSpacing.screenHorizontal,
+                            top = AppSpacing.screenTop,
+                        ),
+                    )
+                    HistoryFilterChips(
+                        selected = state.filter,
+                        onSelect = onFilterSelect,
+                        modifier = Modifier.padding(
+                            start = AppSpacing.screenHorizontal,
+                            end = AppSpacing.screenHorizontal,
+                            top = Spacing.s8,
+                            bottom = Spacing.s4,
+                        ),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        if (state.entries.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EmptyState(
+                                    icon = Icons.Rounded.History,
+                                    title = "当前筛选下没有记录",
+                                    description = "没有符合「${state.filter.label}」的播放历史。",
+                                    action = {
+                                        AppPrimaryButton(
+                                            text = "查看全部",
+                                            onClick = { onFilterSelect(HistoryFilter.ALL) },
+                                        )
+                                    },
+                                )
+                            }
+                        } else {
+                            HistoryList(
+                                entries = state.entries,
+                                onPlayItem = onPlayItem,
+                                onToggleFavorite = onToggleFavorite,
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HistorySummaryCard(
+    stats: HistoryStats,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(appColors.surfaceElevated)
+            .border(1.dp, appColors.borderSubtle, MaterialTheme.shapes.medium)
+            .padding(
+                horizontal = AppSpacing.cardPadding,
+                vertical = AppSpacing.cardPaddingCompact,
+            ),
+    ) {
+        Text(
+            text = "共 ${stats.totalCount} 条记录 · 已看完 ${stats.finishedCount} · " +
+                "观看中 ${stats.inProgressCount}",
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        Text(
+            text = "累计观看 ${formatPlaybackTime(stats.watchedDurationMs)} · " +
+                "收藏 ${stats.favoriteCount}",
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = appColors.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun HistoryFilterChips(
+    selected: HistoryFilter,
+    onSelect: (HistoryFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HistoryFilter.entries.forEach { filter ->
+            ChoiceChip(
+                text = filter.label,
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+                shape = MaterialTheme.shapes.small,
+            )
         }
     }
 }
@@ -192,6 +329,7 @@ private fun HistoryScreen(
 private fun HistoryList(
     entries: List<HistoryEntry>,
     onPlayItem: (Long) -> Unit,
+    onToggleFavorite: (MediaItemEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -199,7 +337,7 @@ private fun HistoryList(
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,
-            top = AppSpacing.screenTop,
+            top = Spacing.s8,
             bottom = AppSpacing.screenBottom,
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -211,6 +349,7 @@ private fun HistoryList(
             HistoryRow(
                 entry = entry,
                 onClick = { onPlayItem(entry.item.id) },
+                onToggleFavorite = { onToggleFavorite(entry.item) },
             )
         }
     }
@@ -220,6 +359,7 @@ private fun HistoryList(
 private fun HistoryRow(
     entry: HistoryEntry,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     val item = entry.item
     val durationMs = item.durationMs
@@ -304,5 +444,25 @@ private fun HistoryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = if (item.isFavorite) "取消收藏" else "收藏",
+                tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
+
+private val HistoryFilter.label: String
+    get() = when (this) {
+        HistoryFilter.ALL -> "全部"
+        HistoryFilter.VIDEO -> "视频"
+        HistoryFilter.AUDIO -> "音频"
+        HistoryFilter.FAVORITE -> "收藏"
+        HistoryFilter.UNFINISHED -> "未看完"
+    }
