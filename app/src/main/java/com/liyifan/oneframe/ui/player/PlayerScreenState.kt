@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
+[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、AudioEqualizerPolicy、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含截图保存中标记 isCapturing 与均衡器当前 5 段自定义增益 equalizerValues），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerState
@@ -39,6 +40,7 @@ internal class PlayerScreenState(
     equalizerSupportedInitially: Boolean,
     equalizerEnabledInitially: Boolean,
     equalizerPresetInitially: EqualizerPreset,
+    equalizerValuesInitially: List<Int> = AudioEqualizerPolicy.resetCustom(),
 ) {
     var isPlaying by mutableStateOf(false)
     var playWhenReady by mutableStateOf(false)
@@ -62,6 +64,7 @@ internal class PlayerScreenState(
     var equalizerSupported by mutableStateOf(equalizerSupportedInitially)
     var equalizerEnabled by mutableStateOf(equalizerEnabledInitially)
     var equalizerPreset by mutableStateOf(equalizerPresetInitially)
+    var equalizerValues by mutableStateOf(equalizerValuesInitially)
     var isDraggingSeek by mutableStateOf(false)
     var dragSeekPositionMs by mutableStateOf(0L)
     var resizeIndex by mutableIntStateOf(0)
@@ -138,6 +141,7 @@ internal fun rememberPlayerScreenState(
         equalizerSupportedInitially = engine.isEqualizerAvailable(),
         equalizerEnabledInitially = engine.isEqualizerEnabled(),
         equalizerPresetInitially = engine.currentEqualizerPreset(),
+        equalizerValuesInitially = engine.currentEqualizerBandValues(),
     )
 }
 

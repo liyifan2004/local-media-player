@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain（TagPolicy、TagSummary、TagNameError、TagSelection）
-[OUTPUT]: 导出 TagPolicyTest（名称规范化、校验与错误文案、搜索匹配、自然序排序、三态判定与切换纯规则测试）
-[POS]: domain 层媒体标签纯规则的单元测试。锁定空白折叠、按码点长度限制与 emoji 安全、非法字符拒绝、排序与多选三态切换语义。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain（TagPolicy、TagSummary、TagNameError、TagSelection、TagMergeError、TagMergeStats）
+[OUTPUT]: 导出 TagPolicyTest（名称规范化、校验与错误文案、合并校验与文案、合并目标候选、搜索匹配、自然序排序、三态判定与切换纯规则测试）
+[POS]: domain 层媒体标签纯规则的单元测试。锁定空白折叠、按码点长度限制与 emoji 安全、非法字符拒绝、合并参数校验与目标过滤、排序与多选三态切换语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -70,6 +70,67 @@ class TagPolicyTest {
         assertTrue(TagPolicy.nameErrorMessage(TagNameError.EMPTY).isNotBlank())
         assertTrue(TagPolicy.nameErrorMessage(TagNameError.TOO_LONG).contains("24"))
         assertTrue(TagPolicy.nameErrorMessage(TagNameError.INVALID_CHARACTER).isNotBlank())
+    }
+
+    @Test
+    fun validateMerge_rejects_same_source_and_target() {
+        val tags = listOf(
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "电影", mediaCount = 1),
+        )
+        assertEquals(TagMergeError.SAME_TAG, TagPolicy.validateMerge(1L, 1L, tags))
+        assertEquals(TagMergeError.SAME_TAG, TagPolicy.validateMerge(9L, 9L, emptyList()))
+    }
+
+    @Test
+    fun validateMerge_reports_missing_source_or_target() {
+        val tags = listOf(
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "电影", mediaCount = 1),
+        )
+        assertEquals(TagMergeError.SOURCE_NOT_FOUND, TagPolicy.validateMerge(9L, 2L, tags))
+        assertEquals(TagMergeError.TARGET_NOT_FOUND, TagPolicy.validateMerge(1L, 9L, tags))
+        assertEquals(TagMergeError.SOURCE_NOT_FOUND, TagPolicy.validateMerge(1L, 2L, emptyList()))
+    }
+
+    @Test
+    fun validateMerge_accepts_existing_distinct_pair() {
+        val tags = listOf(
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "电影", mediaCount = 1),
+        )
+        assertNull(TagPolicy.validateMerge(1L, 2L, tags))
+    }
+
+    @Test
+    fun mergeErrorMessage_is_readable_for_each_error() {
+        assertTrue(TagPolicy.mergeErrorMessage(TagMergeError.SAME_TAG).isNotBlank())
+        assertTrue(TagPolicy.mergeErrorMessage(TagMergeError.SOURCE_NOT_FOUND).isNotBlank())
+        assertTrue(TagPolicy.mergeErrorMessage(TagMergeError.TARGET_NOT_FOUND).isNotBlank())
+    }
+
+    @Test
+    fun mergeTargets_excludes_source_and_preserves_order() {
+        val tags = listOf(
+            TagSummary(id = 1L, name = "动作", mediaCount = 2),
+            TagSummary(id = 2L, name = "电影", mediaCount = 1),
+            TagSummary(id = 3L, name = "纪录片", mediaCount = 0),
+        )
+        assertEquals(listOf(2L, 3L), TagPolicy.mergeTargets(tags, 1L).map { it.id })
+        assertEquals(emptyList<TagSummary>(), TagPolicy.mergeTargets(tags.take(1), 1L))
+    }
+
+    @Test
+    fun mergeDescription_mentions_source_and_explains_merge() {
+        val description = TagPolicy.mergeDescription("动作")
+        assertTrue(description.contains("「动作」"))
+        assertTrue(description.contains("删除来源标签"))
+    }
+
+    @Test
+    fun mergeStats_computes_already_tagged_count() {
+        assertEquals(2, TagMergeStats(sourceMediaCount = 5, addedMediaCount = 3).alreadyTaggedCount)
+        assertEquals(0, TagMergeStats(sourceMediaCount = 1, addedMediaCount = 4).alreadyTaggedCount)
     }
 
     @Test

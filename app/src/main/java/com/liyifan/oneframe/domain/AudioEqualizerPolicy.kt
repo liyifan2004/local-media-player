@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
-[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount）
-[POS]: domain 层的音频均衡器纯规则。PlaybackEngine 用预设增益表驱动 Android Equalizer 并映射到设备实际段数；PlayerSheets 用预设标签与增益格式化渲染均衡器区块。
+[OUTPUT]: 导出 EqualizerPreset（FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签）、AudioEqualizerPolicy（5 段中心频率、-15..+15 dB 增益范围、预设段增益表 valuesFor、预设解析与非法回退、增益夹取 clampBandLevel、数值归一化与校验、增益格式化 formatGain、设备段数映射 mapValuesToBandCount、自定义调节 updateBand/assignedPresetAfterManualEdit/resetCustom/normalizeBandValues/customLabel 与 frequencyLabel）
+[POS]: domain 层的音频均衡器纯规则。PlaybackEngine 用预设增益表与自定义 5 段增益驱动 Android Equalizer 并映射到设备实际段数；PlayerScreenActions 用自定义调节规则更新状态并判定归属预设；VolumeSheets 用预设标签、频段标签与增益格式化渲染均衡器区块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -101,4 +101,46 @@ object AudioEqualizerPolicy {
             values[sourceIndex]
         }
     }
+
+    /** 自定义调节的初始 5 段增益：全部为 0 dB（与 FLAT 一致）。 */
+    fun resetCustom(): List<Int> = List(BAND_COUNT) { 0 }
+
+    /** 归一化 Int 增益列表：null 或长度非法回退 5 段全 0，否则逐段夹取到 -15..+15 dB。 */
+    fun normalizeBandValues(values: List<Int>?): List<Int> {
+        if (values == null || values.size != BAND_COUNT) return resetCustom()
+        return values.map(::clampGainInt)
+    }
+
+    /** 修改单段增益并返回新列表：长度非法回退 5 段全 0，index 越界返回归一化副本，其余段保持不变。 */
+    fun updateBand(values: List<Int>, index: Int, newLevel: Int): List<Int> {
+        val normalized = normalizeBandValues(values)
+        if (index !in normalized.indices) return normalized
+        return normalized.toMutableList().also { updated ->
+            updated[index] = clampGainInt(newLevel)
+        }
+    }
+
+    /** 手动调节后的归属预设：恰好等于某个可选预设表则归为该预设，否则 CUSTOM。 */
+    fun assignedPresetAfterManualEdit(values: List<Int>): EqualizerPreset {
+        if (values.size != BAND_COUNT) return EqualizerPreset.CUSTOM
+        val normalized = values.map(::clampGainInt)
+        return SELECTABLE_PRESETS.firstOrNull { preset ->
+            valuesFor(preset).map { it.toInt() } == normalized
+        } ?: EqualizerPreset.CUSTOM
+    }
+
+    /** 第 index 段频段标签（如 60 Hz / 3.6 kHz / 14 kHz）；越界返回空串。 */
+    fun customLabel(index: Int): String =
+        BAND_CENTER_FREQUENCIES_HZ.getOrNull(index)?.let(::frequencyLabel).orEmpty()
+
+    /** 以 60 Hz / 3.6 kHz / 14 kHz 格式展示频率。 */
+    fun frequencyLabel(frequencyHz: Int): String {
+        if (frequencyHz < 1000) return "$frequencyHz Hz"
+        val kilohertz = frequencyHz / 1000
+        val tenths = (frequencyHz % 1000) / 100
+        return if (tenths == 0) "$kilohertz kHz" else "$kilohertz.${tenths} kHz"
+    }
+
+    private fun clampGainInt(level: Int): Int =
+        level.coerceIn(MIN_GAIN_DB.toInt(), MAX_GAIN_DB.toInt())
 }

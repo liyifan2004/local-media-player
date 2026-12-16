@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、C、AudioAttributes、MediaItem；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕、按 ExoPlayer audioSessionId 绑定 Android Equalizer 并应用预设/开关，失败静默降级；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
-[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项；均衡器以 5 段预设 dB 表映射到设备实际段数与毫贝范围，stopAndClear 时关闭并释放避免残留影响其他应用。
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，内置软件增益处理器，支持附加/清除外挂字幕、按 ExoPlayer audioSessionId 绑定 Android Equalizer 并应用预设/自定义 5 段增益/开关与当前增益读取，失败静默降级；prepareAndPlay 可写入标题元数据供系统媒体通知显示，自动处理拔耳机暂停）与 LocalPlaybackEngine
+[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；外挂字幕以 MediaItem.SubtitleConfiguration 附加到当前媒体项并在原位重建媒体项；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，stopAndClear 时关闭并释放避免残留影响其他应用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,6 +79,16 @@ class PlaybackEngine(context: Context) {
 
     fun currentEqualizerPreset(): EqualizerPreset = equalizerPreset
 
+    /** 当前生效的 5 段增益（dB）：CUSTOM 返回自定义值，其他预设返回预设表。 */
+    fun currentEqualizerBandValues(): List<Int> = when (equalizerPreset) {
+        EqualizerPreset.CUSTOM -> AudioEqualizerPolicy.normalizeValues(
+            EqualizerPreset.CUSTOM,
+            equalizerCustomBands,
+        ).map { it.toInt() }
+
+        else -> AudioEqualizerPolicy.valuesFor(equalizerPreset).map { it.toInt() }
+    }
+
     fun isEqualizerAvailable(): Boolean = equalizer != null
 
     /** 均衡器实际可用段数；尚未绑定或不可用时返回 0。 */
@@ -142,7 +152,11 @@ class PlaybackEngine(context: Context) {
         return true
     }
 
-    /** 应用预设并开启均衡器；CUSTOM 可使用传入的 5 段增益，非法列表回退预设表。 */
+    /**
+     * 应用预设并开启均衡器。
+     * CUSTOM 且传入 customBands 时更新自定义 5 段增益（非法列表回退全 0）；
+     * CUSTOM 且未传入时沿用上次保存的自定义增益（初始全 0）。
+     */
     fun applyEqualizerPreset(
         preset: EqualizerPreset,
         customBands: List<Short>? = null,
@@ -151,6 +165,23 @@ class PlaybackEngine(context: Context) {
         if (preset == EqualizerPreset.CUSTOM && customBands != null) {
             equalizerCustomBands = AudioEqualizerPolicy.normalizeValues(preset, customBands)
         }
+        equalizerEnabled = true
+        if (!ensureEqualizer()) {
+            equalizerEnabled = false
+            return false
+        }
+        return true
+    }
+
+    /**
+     * 应用自定义 5 段增益（dB）并开启均衡器：逐段夹取后按设备实际段数映射，
+     * 再按设备毫贝范围夹取写入；设备不支持或会话未就绪时安全返回 false，不抛异常。
+     * 传入值恰好匹配某个内置预设时，当前预设同步归为该预设。
+     */
+    fun applyEqualizerBandValues(values: List<Int>): Boolean {
+        val normalized = AudioEqualizerPolicy.normalizeBandValues(values)
+        equalizerPreset = AudioEqualizerPolicy.assignedPresetAfterManualEdit(normalized)
+        equalizerCustomBands = normalized.map { it.toShort() }
         equalizerEnabled = true
         if (!ensureEqualizer()) {
             equalizerEnabled = false

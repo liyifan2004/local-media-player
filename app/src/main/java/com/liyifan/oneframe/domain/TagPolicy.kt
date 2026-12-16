@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库；复用同包 NaturalOrder
-[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection 与 TagPolicy（名称规范化、名称校验与中文错误文案、标签搜索匹配、按自然序排序、多选媒体三态判定与勾选切换纯函数）
-[POS]: domain 层的媒体标签纯规则。供 MediaRepository 校验写入名称、TagsViewModel 管理标签、FolderTagDialog 计算三态与更新乐观关联；无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 TagSummary、MediaTagPair、TagNameError、TagSelection、TagMergeError、TagMergeStats 与 TagPolicy（名称规范化、名称校验与中文错误文案、合并校验与合并说明文案、合并目标候选、标签搜索匹配、按自然序排序、多选媒体三态判定与勾选切换纯函数）
+[POS]: domain 层的媒体标签纯规则。供 MediaRepository 校验写入名称与合并标签、TagsViewModel 管理标签与合并标签、MergeTagDialog 列出合并目标、FolderTagDialog 计算三态与更新乐观关联；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,21 @@ enum class TagSelection {
     ALL,
     SOME,
     NONE,
+}
+
+enum class TagMergeError {
+    SAME_TAG,
+    SOURCE_NOT_FOUND,
+    TARGET_NOT_FOUND,
+}
+
+/** 标签合并统计：sourceMediaCount 为来源标签原有媒体数，addedMediaCount 为合并后新归入目标的媒体数。 */
+data class TagMergeStats(
+    val sourceMediaCount: Int,
+    val addedMediaCount: Int,
+) {
+    val alreadyTaggedCount: Int
+        get() = (sourceMediaCount - addedMediaCount).coerceAtLeast(0)
 }
 
 object TagPolicy {
@@ -80,6 +95,27 @@ object TagPolicy {
         if (normalizedQuery.isEmpty()) return true
         return tagName.contains(normalizedQuery, ignoreCase = true)
     }
+
+    /** 校验合并参数：先判来源与目标相同，再按标签列表检查来源与目标是否存在。 */
+    fun validateMerge(sourceId: Long, targetId: Long, tags: List<TagSummary>): TagMergeError? {
+        if (sourceId == targetId) return TagMergeError.SAME_TAG
+        if (tags.none { tag -> tag.id == sourceId }) return TagMergeError.SOURCE_NOT_FOUND
+        if (tags.none { tag -> tag.id == targetId }) return TagMergeError.TARGET_NOT_FOUND
+        return null
+    }
+
+    fun mergeErrorMessage(error: TagMergeError): String = when (error) {
+        TagMergeError.SAME_TAG -> "不能将标签合并到自身"
+        TagMergeError.SOURCE_NOT_FOUND -> "来源标签已不存在"
+        TagMergeError.TARGET_NOT_FOUND -> "目标标签已不存在"
+    }
+
+    fun mergeDescription(sourceName: String): String =
+        "将「$sourceName」合并到目标：来源关联的所有媒体会同时归入目标，然后删除来源标签"
+
+    /** 可作为合并目标的标签：排除来源自身并保持既有排序。 */
+    fun mergeTargets(tags: List<TagSummary>, sourceId: Long): List<TagSummary> =
+        tags.filter { tag -> tag.id != sourceId }
 
     /** 按名称自然序排序，名称相同按 id 升序保证稳定。 */
     fun sortSummaries(summaries: List<TagSummary>): List<TagSummary> =

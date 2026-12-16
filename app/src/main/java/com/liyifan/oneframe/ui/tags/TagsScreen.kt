@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、布局、LazyColumn）、Material3（AlertDialog、Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Scaffold、SnackbarHost、SnackbarHostState、Surface、Text、TextButton）、图标（Edit、DeleteOutline、Sell）、semantics（liveRegion）、lifecycle-runtime-compose；依赖同包 TagsViewModel；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain.TagSummary
-[OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、TagRow、EditTagDialog、DeleteTagDialog 与 tagFieldColors
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集标签列表、忙碌态与消息并展示 Snackbar；TagsScreen 组装顶栏、新建输入与按钮（带内联校验错误）、空态或标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名与删除确认弹窗。
+[INPUT]: 依赖 Compose foundation（BorderStroke、selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Surface、Text、TextButton）、图标（Edit、DeleteOutline、Merge、Sell）、semantics（liveRegion、Role）、lifecycle-runtime-compose；依赖同包 TagsViewModel；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState）、ui.theme、domain（TagPolicy、TagSummary）
+[OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、TagRow、EditTagDialog、MergeTagDialog、DeleteTagDialog 与 tagFieldColors
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集标签列表、忙碌态与消息并展示 Snackbar；TagsScreen 组装顶栏、新建输入与按钮（带内联校验错误）、空态或标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗；编辑弹窗提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,12 +17,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Merge
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -30,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,12 +56,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -86,6 +96,7 @@ fun TagsRoute(
         onCreateTag = viewModel::createTag,
         onRenameTag = viewModel::renameTag,
         onDeleteTag = viewModel::deleteTag,
+        onMergeTags = viewModel::mergeTags,
     )
 }
 
@@ -98,10 +109,12 @@ private fun TagsScreen(
     onCreateTag: (String, (String?) -> Unit) -> Unit,
     onRenameTag: (Long, String, (String?) -> Unit) -> Unit,
     onDeleteTag: (Long) -> Unit,
+    onMergeTags: (Long, Long, String, (String?) -> Unit) -> Unit,
 ) {
     var newTagName by rememberSaveable { mutableStateOf("") }
     var createError by remember { mutableStateOf<String?>(null) }
     var editingTag by remember { mutableStateOf<TagSummary?>(null) }
+    var mergingTag by remember { mutableStateOf<TagSummary?>(null) }
     var deletingTag by remember { mutableStateOf<TagSummary?>(null) }
     val focusManager = LocalFocusManager.current
 
@@ -217,6 +230,20 @@ private fun TagsScreen(
             busy = busy,
             onDismiss = { editingTag = null },
             onRename = onRenameTag,
+            onMerge = {
+                editingTag = null
+                mergingTag = tagToEdit
+            },
+        )
+    }
+    val tagToMerge = mergingTag
+    if (tagToMerge != null) {
+        MergeTagDialog(
+            tags = tags,
+            sourceTag = tagToMerge,
+            busy = busy,
+            onDismiss = { mergingTag = null },
+            onMerge = onMergeTags,
         )
     }
     val tagToDelete = deletingTag
@@ -294,6 +321,7 @@ private fun EditTagDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onRename: (Long, String, (String?) -> Unit) -> Unit,
+    onMerge: () -> Unit,
 ) {
     var name by remember(tag.id) { mutableStateOf(tag.name) }
     var error by remember(tag.id) { mutableStateOf<String?>(null) }
@@ -342,6 +370,24 @@ private fun EditTagDialog(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+                Spacer(Modifier.height(Spacing.s8))
+                TextButton(
+                    onClick = onMerge,
+                    enabled = !busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Merge,
+                        contentDescription = null,
+                        tint = if (busy) appColors.textTertiary else appColors.accent,
+                    )
+                    Spacer(Modifier.width(Spacing.s8))
+                    Text(
+                        text = "合并到其他标签…",
+                        color = if (busy) appColors.textTertiary else appColors.accent,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -356,6 +402,137 @@ private fun EditTagDialog(
                 Text(
                     text = "保存",
                     color = if (busy) appColors.textTertiary else appColors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text("取消", color = appColors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+private fun MergeTagDialog(
+    tags: List<TagSummary>,
+    sourceTag: TagSummary,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onMerge: (Long, Long, String, (String?) -> Unit) -> Unit,
+) {
+    val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
+    var selectedTargetId by rememberSaveable(sourceTag.id) { mutableStateOf<Long?>(null) }
+    var error by remember(sourceTag.id) { mutableStateOf<String?>(null) }
+    val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = "合并标签",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = TagPolicy.mergeDescription(sourceTag.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                Spacer(Modifier.height(Spacing.s12))
+                if (targets.isEmpty()) {
+                    Text(
+                        text = "没有可合并的目标标签",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = Spacing.s176)
+                            .verticalScroll(rememberScrollState())
+                            .selectableGroup(),
+                    ) {
+                        targets.forEach { target ->
+                            val selected = target.id == selectedTargetId
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = Spacing.s48)
+                                    .selectable(
+                                        selected = selected,
+                                        enabled = !busy,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            selectedTargetId = target.id
+                                            error = null
+                                        },
+                                    )
+                                    .padding(vertical = Spacing.s4),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = null,
+                                    enabled = !busy,
+                                )
+                                Spacer(Modifier.width(Spacing.s12))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = target.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (busy) appColors.textTertiary else appColors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(AppSpacing.tightGap))
+                                    Text(
+                                        text = "${target.mediaCount} 个媒体",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = appColors.textTertiary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = error.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val target = selectedTarget ?: return@TextButton
+                    onMerge(sourceTag.id, target.id, target.name) { resultError ->
+                        if (resultError == null) onDismiss() else error = resultError
+                    }
+                },
+                enabled = !busy && selectedTarget != null,
+            ) {
+                Text(
+                    text = if (busy) "合并中…" else "合并",
+                    color = if (!busy && selectedTarget != null) {
+                        appColors.accent
+                    } else {
+                        appColors.textTertiary
+                    },
                     fontWeight = FontWeight.SemiBold,
                 )
             }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AudioEqualizerPolicy 与 domain.EqualizerPreset
-[OUTPUT]: 导出 AudioEqualizerPolicyTest（预设增益表、增益范围与夹取、格式化、归一化与校验、非法预设回退、设备段数映射与常量的单元测试）
-[POS]: domain 层音频均衡器纯规则的单元测试。锁定预设表数值、-15..+15 dB 边界、格式化与设备段数适配行为。
+[OUTPUT]: 导出 AudioEqualizerPolicyTest（预设增益表、增益范围与夹取、格式化、归一化与校验、非法预设回退、设备段数映射、自定义单段更新/归属预设/重置/频段标签与常量的单元测试）
+[POS]: domain 层音频均衡器纯规则的单元测试。锁定预设表数值、-15..+15 dB 边界、格式化、设备段数适配与自定义 5 段调节规则行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -145,5 +146,133 @@ class AudioEqualizerPolicyTest {
         )
         assertEquals(emptyList<Short>(), AudioEqualizerPolicy.mapValuesToBandCount(source, 0))
         assertEquals(emptyList<Short>(), AudioEqualizerPolicy.mapValuesToBandCount(emptyList(), 5))
+    }
+
+    @Test
+    fun reset_custom_is_five_zero_bands() {
+        assertEquals(listOf(0, 0, 0, 0, 0), AudioEqualizerPolicy.resetCustom())
+    }
+
+    @Test
+    fun update_band_clamps_and_keeps_original_list_unchanged() {
+        val original = listOf(0, 0, 0, 0, 0)
+        val raised = AudioEqualizerPolicy.updateBand(original, 2, 40)
+        assertEquals(listOf(0, 0, 15, 0, 0), raised)
+        assertEquals(listOf(0, 0, 0, 0, 0), original)
+        assertNotSame(original, raised)
+
+        val lowered = AudioEqualizerPolicy.updateBand(original, 1, -99)
+        assertEquals(listOf(0, -15, 0, 0, 0), lowered)
+        assertEquals(listOf(0, 0, 0, 0, 0), original)
+
+        val unchangedValue = AudioEqualizerPolicy.updateBand(original, 4, 0)
+        assertEquals(original, unchangedValue)
+        assertNotSame(original, unchangedValue)
+    }
+
+    @Test
+    fun update_band_with_out_of_range_index_returns_copy_without_change() {
+        val original = listOf(1, 2, 3, 4, 5)
+        val negative = AudioEqualizerPolicy.updateBand(original, -1, 9)
+        val tooLarge = AudioEqualizerPolicy.updateBand(original, 5, 9)
+        assertEquals(original, negative)
+        assertEquals(original, tooLarge)
+        assertNotSame(original, negative)
+        assertNotSame(original, tooLarge)
+    }
+
+    @Test
+    fun update_band_with_invalid_length_falls_back_to_flat_then_applies() {
+        assertEquals(
+            listOf(5, 0, 0, 0, 0),
+            AudioEqualizerPolicy.updateBand(listOf(1, 2), 0, 5),
+        )
+        assertEquals(
+            listOf(0, 0, 5, 0, 0),
+            AudioEqualizerPolicy.updateBand(emptyList(), 2, 5),
+        )
+        assertEquals(
+            listOf(0, 0, 0, 0, 0),
+            AudioEqualizerPolicy.updateBand(listOf(1, 2), 7, 5),
+        )
+    }
+
+    @Test
+    fun assigned_preset_matches_preset_table_else_custom() {
+        assertEquals(
+            EqualizerPreset.FLAT,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(0, 0, 0, 0, 0)),
+        )
+        assertEquals(
+            EqualizerPreset.ROCK,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(4, 2, -1, 2, 3)),
+        )
+        assertEquals(
+            EqualizerPreset.POP,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(-1, 2, 4, 2, -1)),
+        )
+        assertEquals(
+            EqualizerPreset.CLASSICAL,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(4, 2, -2, 2, 4)),
+        )
+        assertEquals(
+            EqualizerPreset.BASS_BOOST,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(6, 4, 1, 0, 0)),
+        )
+        assertEquals(
+            EqualizerPreset.CUSTOM,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(4, 2, -1, 2, 4)),
+        )
+        assertEquals(
+            EqualizerPreset.CUSTOM,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(1, 0, 0, 0, 0)),
+        )
+        assertEquals(
+            EqualizerPreset.CUSTOM,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(listOf(1, 2)),
+        )
+    }
+
+    @Test
+    fun manual_edit_turning_rock_into_one_band_custom() {
+        val rockValues = AudioEqualizerPolicy.valuesFor(EqualizerPreset.ROCK).map { it.toInt() }
+        val edited = AudioEqualizerPolicy.updateBand(rockValues, 0, 10)
+        assertEquals(listOf(10, 2, -1, 2, 3), edited)
+        assertEquals(
+            EqualizerPreset.CUSTOM,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(edited),
+        )
+        val backToFlat = AudioEqualizerPolicy.resetCustom()
+        assertEquals(
+            EqualizerPreset.FLAT,
+            AudioEqualizerPolicy.assignedPresetAfterManualEdit(backToFlat),
+        )
+    }
+
+    @Test
+    fun normalize_band_values_clamps_and_falls_back_on_bad_length() {
+        assertEquals(
+            listOf(15, -15, 0, 3, -1),
+            AudioEqualizerPolicy.normalizeBandValues(listOf(99, -99, 0, 3, -1)),
+        )
+        assertEquals(
+            listOf(0, 0, 0, 0, 0),
+            AudioEqualizerPolicy.normalizeBandValues(listOf(1, 2)),
+        )
+        assertEquals(
+            listOf(0, 0, 0, 0, 0),
+            AudioEqualizerPolicy.normalizeBandValues(null),
+        )
+    }
+
+    @Test
+    fun custom_labels_show_frequency_with_hz_or_khz_units() {
+        assertEquals("60 Hz", AudioEqualizerPolicy.customLabel(0))
+        assertEquals("230 Hz", AudioEqualizerPolicy.customLabel(1))
+        assertEquals("910 Hz", AudioEqualizerPolicy.customLabel(2))
+        assertEquals("3.6 kHz", AudioEqualizerPolicy.customLabel(3))
+        assertEquals("14 kHz", AudioEqualizerPolicy.customLabel(4))
+        assertEquals("", AudioEqualizerPolicy.customLabel(-1))
+        assertEquals("", AudioEqualizerPolicy.customLabel(5))
     }
 }
