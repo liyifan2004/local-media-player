@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryPolicy、HistoryStats、MediaSearchPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、horizontalScroll、selectableGroup、LazyColumn、items、item）、图标 Icons.Rounded.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader；依赖 ui.components（AppTopBar、AppPrimaryButton、ChoiceChip、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryPolicy、HistoryStats、MediaSearchPolicy）
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryFilterChips、HistoryList、HistoryRow 与清空确认 AlertDialog）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序展示：缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环以 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 48dp 清空文本按钮）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 ChoiceChip 筛选分段（全部/视频/音频/收藏/未看完），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组（今天/昨天/M月d日/yyyy年M月d日），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；筛选无结果展示「查看全部」空态，可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HistoryFilter
+import com.liyifan.oneframe.domain.HistoryGroupKey
+import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
@@ -344,6 +346,19 @@ private fun HistoryList(
     onRemoveEntry: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val entriesById = remember(entries) { entries.associateBy { it.item.id } }
+    val nowMs = remember(entries) { System.currentTimeMillis() }
+    val groups = remember(entries, nowMs) {
+        HistoryGroupingPolicy.groupHistoryPages(
+            entries = entries.map { entry ->
+                HistoryGroupKey(
+                    id = entry.item.id,
+                    playedAtMs = entry.item.lastPlayedAt ?: 0L,
+                )
+            },
+            nowMs = nowMs,
+        )
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
@@ -354,18 +369,36 @@ private fun HistoryList(
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        items(
-            items = entries,
-            key = { it.item.id },
-        ) { entry ->
-            HistoryRow(
-                entry = entry,
-                onClick = { onPlayItem(entry.item.id) },
-                onToggleFavorite = { onToggleFavorite(entry.item) },
-                onMarkWatched = { onMarkWatched(entry) },
-                onResetProgress = { onResetProgress(entry) },
-                onRemove = { onRemoveEntry(entry.item.id) },
-            )
+        groups.forEachIndexed { index, group ->
+            item(
+                key = "history-date-${group.dateKey}",
+                contentType = "history-date-header",
+            ) {
+                HistoryDateHeader(
+                    label = group.label,
+                    count = group.count,
+                    modifier = if (index == 0) {
+                        Modifier
+                    } else {
+                        Modifier.padding(top = Spacing.s8)
+                    },
+                )
+            }
+            val groupEntries = group.entries.mapNotNull { key -> entriesById[key.id] }
+            items(
+                items = groupEntries,
+                key = { it.item.id },
+                contentType = { "history-row" },
+            ) { entry ->
+                HistoryRow(
+                    entry = entry,
+                    onClick = { onPlayItem(entry.item.id) },
+                    onToggleFavorite = { onToggleFavorite(entry.item) },
+                    onMarkWatched = { onMarkWatched(entry) },
+                    onResetProgress = { onResetProgress(entry) },
+                    onRemove = { onRemoveEntry(entry.item.id) },
+                )
+            }
         }
     }
 }

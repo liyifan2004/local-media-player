@@ -10,6 +10,7 @@ members:
   PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 开关组合（19 个用例）
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
+  HistoryGroupingPolicyTest.kt: 历史日期分组纯规则测试：今天/昨天/同月/跨月/跨年、闰年、午夜边界、时区差异、空列表、非法时间与组内保序（9 个用例）
   HistoryPolicyTest.kt: 播放历史 lastPlayedAt 有效性、空状态判断、去重保留最新与倒序兜底、进度分组与进度比例夹取、五种筛选维度匹配与过滤保序、未看完边界、累计观看时长夹取与统计摘要求值测试（12 个用例）
   MediaFolderTreeTest.kt: 系统文件夹树构建、面包屑、勾选归一化与导入计划测试（8 个用例）
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
