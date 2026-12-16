@@ -40,6 +40,8 @@
     <string name="settings_theme_rose_plum_description">Daytime soft light · Dusty pink paper base · Plum magenta accent</string>
     <string name="settings_theme_night_berry_title">Night Berry</string>
     <string name="settings_theme_night_berry_description">Night ambience · Near-black purple base · Berry rose accent</string>
+    <string name="settings_theme_amoled_black_title">AMOLED Black</string>
+    <string name="settings_theme_amoled_black_description">Night battery saving · Pure black base · High-contrast light accent</string>
     <string name="settings_theme_current_description">Current theme</string>
     <string name="settings_theme_group_light">Light themes</string>
     <string name="settings_theme_group_dark">Dark themes</string>

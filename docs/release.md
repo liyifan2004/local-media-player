@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.6.0 已发布：新增第九套主题 AmoledBlackPalette（纯黑 OLED：纯黑背景/深层级表面/高对比浅色强调），AppThemeId、Settings 选择器、中英资源、Splash 样式、overscroll 强调色全链路接入；SettingsCodecTest 更新为 9 套主题，九套主题四屏与字号巡检基线全部刷新并通过 RMSE 对比；核销 VIS-A19；releases/latest 重定向指向 v0.6.0。
 - v0.5.99 已发布：colors.xml 新增八套 theme_accent_* 与 values/v27/v31 themes.xml 为每套主题配置 android:colorEdgeEffect，使 overscroll 边缘效果使用主题强调色；核销 VIS-D33；releases/latest 重定向指向 v0.5.99。
 - v0.5.98 已发布：新增 docs/design-system-modules.md（1+7 专项索引）与 docs/design-assets/asset-naming.md（占位/空态、缩略图格式缓存、商店素材命名规范），核销 VIS-F20/F26/F27/F28；releases/latest 重定向指向 v0.5.98。
 - v0.5.97 已发布：ScreenLayoutPolicy 新增 recentCardWidthDp（默认 168dp / ≥1.1× 188dp / ≥1.25× 208dp），首页最近播放与收藏横向卡片宽度随字体倍率自适应并补单测，核销 VIS-D19；releases/latest 重定向指向 v0.5.97。
@@ -206,4 +207,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=155 / versionName=0.5.99`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=156 / versionName=0.6.0`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

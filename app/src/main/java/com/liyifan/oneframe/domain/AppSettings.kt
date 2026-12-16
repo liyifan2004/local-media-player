@@ -19,13 +19,15 @@ enum class AppThemeId(
     PINE_PERSIMMON("pine_persimmon", "松烟柿渋", "夜间护眼 · 松墨绿底 · 柿渋橘强调"),
     MOON_BAMBOO("moon_bamboo", "月白竹青", "日间护眼 · 月白底 · 深竹青强调"),
     ROSE_PLUM("rose_plum", "藕粉梅子", "日间柔光 · 灰粉纸底 · 梅子紫红强调"),
-    NIGHT_BERRY("night_berry", "夜莓酒红", "夜间氛围 · 近黑紫底 · 莓果玫瑰强调");
+    NIGHT_BERRY("night_berry", "夜莓酒红", "夜间氛围 · 近黑紫底 · 莓果玫瑰强调"),
+    AMOLED_BLACK("amoled_black", "纯黑 OLED", "夜间省电 · 纯黑底 · 高对比浅色强调");
 
     fun darkCounterpart(): AppThemeId = when (this) {
         ZINC_LIGHT, ZINC_DARK -> ZINC_DARK
         PAPER_CINNABAR, INK_GILT -> INK_GILT
         MOON_BAMBOO, PINE_PERSIMMON -> PINE_PERSIMMON
         ROSE_PLUM, NIGHT_BERRY -> NIGHT_BERRY
+        AMOLED_BLACK -> AMOLED_BLACK
     }
 
     fun lightCounterpart(): AppThemeId = when (this) {
@@ -33,6 +35,7 @@ enum class AppThemeId(
         PAPER_CINNABAR, INK_GILT -> PAPER_CINNABAR
         MOON_BAMBOO, PINE_PERSIMMON -> MOON_BAMBOO
         ROSE_PLUM, NIGHT_BERRY -> ROSE_PLUM
+        AMOLED_BLACK -> ZINC_LIGHT
     }
 
     fun resolveThemeId(systemDark: Boolean): AppThemeId =

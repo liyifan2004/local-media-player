@@ -665,6 +665,7 @@ internal fun themeTitleRes(theme: AppThemeId): Int = when (theme) {
     AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_title
     AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_title
     AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_title
+    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_title
 }
 
 @StringRes
@@ -677,6 +678,7 @@ internal fun themeDescriptionRes(theme: AppThemeId): Int = when (theme) {
     AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_description
     AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_description
     AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_description
+    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_description
 }
 
 @StringRes

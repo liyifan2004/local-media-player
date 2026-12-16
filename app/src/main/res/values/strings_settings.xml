@@ -40,6 +40,8 @@
     <string name="settings_theme_rose_plum_description">日间柔光 · 灰粉纸底 · 梅子紫红强调</string>
     <string name="settings_theme_night_berry_title">夜莓酒红</string>
     <string name="settings_theme_night_berry_description">夜间氛围 · 近黑紫底 · 莓果玫瑰强调</string>
+    <string name="settings_theme_amoled_black_title">纯黑 OLED</string>
+    <string name="settings_theme_amoled_black_description">夜间省电 · 纯黑底 · 高对比浅色强调</string>
     <string name="settings_theme_current_description">当前主题</string>
     <string name="settings_theme_group_light">浅色主题</string>
     <string name="settings_theme_group_dark">深色主题</string>

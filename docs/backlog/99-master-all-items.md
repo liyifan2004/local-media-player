@@ -623,7 +623,7 @@
 - **VIS-A16** 深色主题 `borderSubtle` 可见性校准：锌夜石墨的 borderSubtle 与 surfaceHigh/outline 同为 `#27272A`（状态 ✅；v0.5.56；改为 #3F3F46 并加区分测试；优先级 P1；COLOR L62–66；PRORULE 对比度；NUDGE 3）
 - **VIS-A17** 新增「表面层级区分度」测试：背景/表面/抬升/高级四层色阶最小 ΔL 断言（状态 ✅；v0.5.88；PaletteContrastTest ΔL ≥1.5；优先级 P2；NUDGE 3 色彩深度；ID §7 图底关系）
 - **VIS-A18** 新增非文本对比度测试：控件边框、图标、开关轨道 ≥ 3:1（状态 ✅；v0.5.51；controlBorder + PaletteContrastTest；优先级 P1；NUDGE 15；IMP colorize；PRORULE）
-- **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ⬜；优先级 P2；主题体系待办候选；IMP colorize）
+- **VIS-A19** AMOLED 纯黑深色变体（背景 `#000000`）作为可选开关或独立主题（状态 ✅；v0.6.0；AmoledBlackPalette 独立主题；优先级 P2；主题体系待办候选；IMP colorize）
 - **VIS-A20** 高对比度模式：响应系统高对比度设置或提供「增强对比」开关（状态 ✅；v0.5.78；high_text_contrast_enabled；优先级 P2；ID §14 第 6 条；QIAOMU a11y）
 - **VIS-A21** 色弱友好验证：对红绿/蓝黄缺陷模拟 8 套主题，确认 warning/error/accent 可辨（状态 ✅；v0.5.77；PaletteContrastTest 模拟；优先级 P2；NUDGE 15；QIAOMU 44 皆附 a11y；IMP colorize）
 - **VIS-A22** warning 与 error 增加形状/图标差异，防止只能靠颜色区分（状态 ✅；v0.5.45；AppStatusMessage；优先级 P1；NUDGE 15；DS §1.3 禁颜色唯一编码）

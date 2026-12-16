@@ -19,7 +19,7 @@ mkdir -p "$OUT_DIR"
   com.liyifan.oneframe.ui.theme.ThemeAuditScreenshotTest \
   com.liyifan.oneframe.test/androidx.test.runner.AndroidJUnitRunner
 "$ADB" pull "$REMOTE_DIR/." "$OUT_DIR/" >/dev/null
-echo "已输四屏×八主题与字号巡检截图到 $OUT_DIR/"
+echo "已输出全部主题四屏与字号巡检截图到 $OUT_DIR/"
 
 if [ "$COMPARE" = "1" ]; then
   if command -v magick >/dev/null 2>&1; then

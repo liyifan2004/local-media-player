@@ -277,6 +277,7 @@ class MainActivity : ComponentActivity() {
         AppThemeId.MOON_BAMBOO -> R.style.Theme_OneFrame_Splash_MoonBamboo
         AppThemeId.ROSE_PLUM -> R.style.Theme_OneFrame_Splash_RosePlum
         AppThemeId.NIGHT_BERRY -> R.style.Theme_OneFrame_Splash_NightBerry
+        AppThemeId.AMOLED_BLACK -> R.style.Theme_OneFrame_Splash_AmoledBlack
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

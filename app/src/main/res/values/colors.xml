@@ -18,4 +18,6 @@
     <color name="theme_accent_moon_bamboo">#2F6B53</color>
     <color name="theme_accent_rose_plum">#8E3B5B</color>
     <color name="theme_accent_night_berry">#E08A9C</color>
+    <color name="startup_amoled_black">#FF000000</color>
+    <color name="theme_accent_amoled_black">#FFFAFAFA</color>
 </resources>

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、八套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -228,6 +228,26 @@ fun AppColors.overlayAccent(darkBackground: Boolean): Color =
 fun AppColors.overlayWarning(darkBackground: Boolean): Color =
     if (darkBackground && isLight) Color.White else warning
 
+/** 纯黑 OLED：纯黑背景与高对比浅色强调，适合夜间省电场景。 */
+val AmoledBlackPalette = AppColors(
+    isLight = false,
+    background = Color(0xFF000000),
+    surface = Color(0xFF0A0A0B),
+    surfaceElevated = Color(0xFF151517),
+    surfaceHigh = Color(0xFF242428),
+    outline = Color(0xFF3F3F46),
+    borderSubtle = Color(0xFF2A2A2E),
+    accent = Color(0xFFFAFAFA),
+    onAccent = Color(0xFF18181B),
+    accentContainer = Color(0xFF27272A),
+    onAccentContainer = Color(0xFFFAFAFA),
+    warning = Color(0xFFFBBF24),
+    error = Color(0xFFF87171),
+    textPrimary = Color(0xFFFAFAFA),
+    textSecondary = Color(0xFFD4D4D8),
+    textTertiary = Color(0xFFA1A1AA),
+)
+
 fun AppThemeId.toPalette(): AppColors = when (this) {
     AppThemeId.ZINC_LIGHT -> ZincLightPalette
     AppThemeId.ZINC_DARK -> ZincDarkPalette
@@ -237,6 +257,7 @@ fun AppThemeId.toPalette(): AppColors = when (this) {
     AppThemeId.MOON_BAMBOO -> MoonBambooPalette
     AppThemeId.ROSE_PLUM -> RosePlumPalette
     AppThemeId.NIGHT_BERRY -> NightBerryPalette
+    AppThemeId.AMOLED_BLACK -> AmoledBlackPalette
 }
 
 val LocalAppColors = staticCompositionLocalOf { ZincLightPalette }

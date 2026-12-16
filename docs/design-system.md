@@ -4,7 +4,7 @@ meta:
   stage: verified
   version: 2.1
 palette:
-  themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry]
+  themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
   accent_rule: 只用于主操作、选中态、进度、激活图标与主题选中边框
   forbidden_hues: [blue, sky, cyan, teal]

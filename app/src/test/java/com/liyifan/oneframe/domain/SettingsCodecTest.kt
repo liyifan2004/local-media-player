@@ -23,7 +23,7 @@ class SettingsCodecTest {
         assertEquals(AppThemeId.MOON_BAMBOO, SettingsCodec.parseThemeId("moon_bamboo"))
         assertEquals(AppThemeId.ROSE_PLUM, SettingsCodec.parseThemeId("rose_plum"))
         assertEquals(AppThemeId.NIGHT_BERRY, SettingsCodec.parseThemeId("night_berry"))
-        assertEquals(8, AppThemeId.entries.size)
+        assertEquals(9, AppThemeId.entries.size)
     }
 
     @Test
