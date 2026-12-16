@@ -1,0 +1,206 @@
+/*
+[INPUT]: 依赖 Compose runtime.Composable 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime；依赖同包 PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud；依赖 kotlin.math.roundToInt
+[OUTPUT]: 导出 PlayerGestureHost 可组合函数
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它；把 PlayerGestureLayer 的单击、双击步进/播放暂停、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消映射到 PlayerScreenState 与 PlayerScreenActions，并保持 HUD 文案与节流。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.media3.common.Player
+import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.domain.DoubleTapAction
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.PlayerControlMath
+import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.ui.components.PlayerGestureHandlers
+import com.liyifan.oneframe.ui.components.PlayerGestureLayer
+import com.liyifan.oneframe.ui.formatPlaybackTime
+import kotlin.math.roundToInt
+
+@Composable
+internal fun PlayerGestureHost(
+    player: Player,
+    ui: PlayerScreenState,
+    itemUi: PlayerItemState,
+    actions: PlayerScreenActions,
+    settingsRepository: AppSettingsRepository,
+    haptic: HapticFeedback,
+    seekStepMs: Long,
+    isVideo: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    PlayerGestureLayer(
+        enabled = enabled,
+        handlers = PlayerGestureHandlers(
+            onTap = {
+                if (isVideo) {
+                    ui.controlsVisible = !ui.controlsVisible
+                    ui.interactionTick++
+                }
+            },
+            onDoubleTap = { position, width ->
+                when (PlayerControlMath.resolveDoubleTapAction(position.x, width)) {
+                    DoubleTapAction.REWIND -> {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs)
+                    }
+
+                    DoubleTapAction.FORWARD -> {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
+                    }
+
+                    DoubleTapAction.TOGGLE_PLAY -> actions.togglePlayPause()
+                }
+            },
+            onLongPressStart = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                ui.longPressHolding = true
+                player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true))
+                ui.interactionTick++
+            },
+            onLongPressEnd = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                ui.longPressHolding = false
+                player.setPlaybackSpeed(itemUi.speed)
+                actions.showHud(PlayerHud(Icons.Rounded.Speed, "恢复 ${PlaybackSpeedPolicy.format(itemUi.speed)} 倍速"))
+                ui.interactionTick++
+            },
+            onHorizontalDragStart = {
+                ui.horizontalDragStartPositionMs = player.currentPosition.coerceAtLeast(0L)
+                ui.isDraggingSeek = true
+                ui.dragSeekPositionMs = ui.horizontalDragStartPositionMs
+                actions.touchControls()
+            },
+            onHorizontalDrag = { dxFraction ->
+                val target = PlayerControlMath.seekTargetMs(
+                    startPositionMs = ui.horizontalDragStartPositionMs,
+                    durationMs = ui.durationMs,
+                    dxFraction = dxFraction,
+                )
+                ui.dragSeekPositionMs = target
+                actions.showHud(
+                    PlayerHud(
+                        icon = if (target >= ui.horizontalDragStartPositionMs) {
+                            Icons.Rounded.FastForward
+                        } else {
+                            Icons.Rounded.FastRewind
+                        },
+                        text = "${formatPlaybackTime(target)} / ${formatPlaybackTime(ui.durationMs)}",
+                    ),
+                )
+            },
+            onHorizontalDragEnd = {
+                if (ui.durationMs > 0L) {
+                    val target = ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs)
+                    player.seekTo(target)
+                    ui.currentPositionMs = target
+                }
+                ui.isDraggingSeek = false
+                actions.touchControls()
+            },
+            onHorizontalDragCancel = {
+                ui.isDraggingSeek = false
+                ui.dragSeekPositionMs = ui.currentPositionMs
+                actions.touchControls()
+            },
+            onVerticalDragStart = { isLeftHalf ->
+                if (isLeftHalf) {
+                    ui.verticalMode = VerticalMode.BRIGHTNESS
+                    ui.verticalStartBrightness = ui.brightnessValue
+                    actions.showHud(
+                        PlayerHud(
+                            icon = Icons.Rounded.WbSunny,
+                            text = "${(ui.brightnessValue * 100f).roundToInt()}%",
+                            levelFraction = ui.brightnessValue,
+                        ),
+                    )
+                } else {
+                    ui.verticalMode = VerticalMode.VOLUME
+                    ui.verticalStartVolumeLevel = ui.volumeLevel
+                    actions.showHud(
+                        PlayerHud(
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            text = "音量 ${VolumeGainPolicy.percentLabel(ui.volumeLevel)}",
+                            levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
+                        ),
+                    )
+                }
+                actions.touchControls()
+            },
+            onVerticalDrag = { dyFraction ->
+                when (ui.verticalMode) {
+                    VerticalMode.BRIGHTNESS -> {
+                        val newValue = PlayerControlMath.adjustBrightness(ui.verticalStartBrightness, dyFraction)
+                        ui.brightnessValue = newValue
+                        actions.applyBrightness(newValue)
+                        actions.showHud(
+                            PlayerHud(
+                                icon = Icons.Rounded.WbSunny,
+                                text = "${(newValue * 100f).roundToInt()}%",
+                                levelFraction = newValue,
+                            ),
+                        )
+                    }
+
+                    VerticalMode.VOLUME -> {
+                        val newLevel = VolumeGainPolicy.adjustByDrag(ui.verticalStartVolumeLevel, dyFraction)
+                        actions.applyVolumeLevel(newLevel)
+                        actions.showHud(
+                            PlayerHud(
+                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                text = "音量 ${VolumeGainPolicy.percentLabel(newLevel)}",
+                                levelFraction = newLevel / VolumeGainPolicy.MAX_LEVEL,
+                            ),
+                        )
+                    }
+
+                    VerticalMode.NONE -> Unit
+                }
+            },
+            onVerticalDragEnd = {
+                if (ui.verticalMode == VerticalMode.VOLUME) {
+                    settingsRepository.setAppVolumeLevel(ui.volumeLevel)
+                }
+                ui.verticalMode = VerticalMode.NONE
+                actions.touchControls()
+            },
+            onVerticalDragCancel = {
+                when (ui.verticalMode) {
+                    VerticalMode.BRIGHTNESS -> {
+                        ui.brightnessValue = ui.verticalStartBrightness
+                        actions.applyBrightness(ui.verticalStartBrightness)
+                    }
+
+                    VerticalMode.VOLUME -> {
+                        actions.applyVolumeLevel(ui.verticalStartVolumeLevel)
+                    }
+
+                    VerticalMode.NONE -> Unit
+                }
+                ui.verticalMode = VerticalMode.NONE
+                actions.touchControls()
+            },
+            onLongPressCancel = {
+                if (ui.longPressHolding) {
+                    ui.longPressHolding = false
+                    player.setPlaybackSpeed(itemUi.speed)
+                    actions.touchControls()
+                }
+            },
+        ),
+        modifier = modifier,
+    )
+}

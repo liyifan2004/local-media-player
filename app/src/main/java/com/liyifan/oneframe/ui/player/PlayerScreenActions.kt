@@ -1,0 +1,436 @@
+/*
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Repeat、Speed、Timer、AutoMirrored VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、domain（AbRepeatError、AbRepeatPolicy、EqualizerPreset、IncognitoPolicy、PipAspectPolicy、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SleepTimerPolicy、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerHud、PlayerResizeModes、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice
+[OUTPUT]: 导出 PlayerScreenActions（播放页回调集合）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage
+[POS]: ui/player 的播放页动作集合。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停、seek、上下集、A-B 循环设置与清除、画中画进入、倍速与音量应用、均衡器开关与预设、亮度调整、定时停止选择、弹层开关与各弹层回调、播放结束自动前进、外挂字幕移除，保持原回调时机与文案。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.os.SystemClock
+import android.util.Rational
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.media3.common.Player
+import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.domain.AbRepeatError
+import com.liyifan.oneframe.domain.AbRepeatPolicy
+import com.liyifan.oneframe.domain.EqualizerPreset
+import com.liyifan.oneframe.domain.IncognitoPolicy
+import com.liyifan.oneframe.domain.PipAspectPolicy
+import com.liyifan.oneframe.domain.PlaybackQueuePolicy
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.SleepTimerPolicy
+import com.liyifan.oneframe.domain.SpeedScopePolicy
+import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.ui.formatPlaybackTime
+import kotlin.math.roundToInt
+
+internal const val AB_LOOP_SEEK_THROTTLE_MS: Long = 500L
+
+internal fun abRepeatErrorMessage(error: AbRepeatError?): String = when (error) {
+    AbRepeatError.NO_A_POINT -> "请先设置 A 点"
+    AbRepeatError.INVALID_POSITION -> "当前位置无效"
+    AbRepeatError.EXCEEDS_DURATION -> "位置超出媒体时长"
+    AbRepeatError.TOO_CLOSE_TO_A -> "B 点需距 A 点至少 1 秒"
+    null -> "无法设置 A-B 循环"
+}
+
+internal class PlayerScreenActions(
+    private val context: Context,
+    private val activity: Activity?,
+    private val engine: PlaybackEngine,
+    private val player: Player,
+    private val viewModel: PlayerViewModel,
+    private val settings: AppSettings,
+    private val settingsRepository: AppSettingsRepository,
+    private val haptic: HapticFeedback,
+    private val state: PlayerUiState,
+    private val itemUri: String,
+    private val ui: PlayerScreenState,
+    private val itemUi: PlayerItemState,
+    private val sleepTimer: PlayerSleepTimerState,
+    private val subtitleState: PlayerExternalSubtitleController,
+    private val persistProgress: (Long, Long) -> Unit,
+    private val isVideo: Boolean,
+    private val isInPip: Boolean,
+    val onBack: () -> Unit,
+    val onOpenDirectory: (folderId: Long, path: String) -> Unit,
+) {
+    val touchControls: () -> Unit = { ui.interactionTick++ }
+
+    val showHud: (PlayerHud) -> Unit = { newHud ->
+        ui.hud = newHud
+        ui.hudVisible = true
+        ui.hudRevision++
+    }
+
+    val applyBrightness: (Float) -> Unit = { value ->
+        applyWindowBrightness(activity, value)
+    }
+
+    val applyVolumeLevel: (Float) -> Unit = { level ->
+        val clamped = VolumeGainPolicy.clampLevel(level)
+        ui.volumeLevel = clamped
+        engine.applyVolumeLevel(clamped)
+    }
+
+    val applySpeed: (Float, Boolean) -> Unit = { newSpeed, persist ->
+        val clamped = PlaybackSpeedPolicy.clamp(newSpeed)
+        itemUi.speed = clamped
+        if (!ui.longPressHolding) {
+            player.setPlaybackSpeed(clamped)
+        }
+        if (persist && SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) {
+            settingsRepository.setRememberedSpeed(clamped)
+        }
+    }
+
+    val enterPip: () -> Unit = {
+        if (isVideo && !isInPip) {
+            val entered = runCatching {
+                val videoWidth = player.videoSize.width
+                val videoHeight = player.videoSize.height
+                val ratio = PipAspectPolicy.computeAspectRatio(videoWidth, videoHeight)
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(ratio.width, ratio.height))
+                    .build()
+                activity?.enterPictureInPictureMode(params) ?: false
+            }.getOrDefault(false)
+            if (!entered) {
+                showHud(PlayerHud(Icons.Rounded.PictureInPictureAlt, "无法进入画中画"))
+            }
+        }
+    }
+
+    val seekTo: (Long, Long) -> Unit = { targetMs, deltaForHud ->
+        val safeDuration = ui.durationMs.coerceAtLeast(0L)
+        if (safeDuration > 0L) {
+            val target = targetMs.coerceIn(0L, safeDuration)
+            player.seekTo(target)
+            ui.currentPositionMs = target
+            val label = when {
+                deltaForHud > 0L -> "快进 ${deltaForHud / 1000} 秒"
+                deltaForHud < 0L -> "快退 ${-deltaForHud / 1000} 秒"
+                else -> formatPlaybackTime(target)
+            }
+            showHud(
+                PlayerHud(
+                    icon = if (deltaForHud < 0L) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
+                    text = label,
+                ),
+            )
+        }
+        touchControls()
+    }
+
+    val replayCurrent: () -> Unit = {
+        viewModel.replayCurrent(IncognitoPolicy.shouldPersistProgress(settings.incognitoPlayback))
+    }
+
+    val togglePlayPause: () -> Unit = {
+        if (ui.isEnded) {
+            replayCurrent()
+        } else {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (player.playWhenReady) player.pause() else player.play()
+            // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
+            ui.playWhenReady = player.playWhenReady
+            touchControls()
+        }
+    }
+
+    val goPrevious: () -> Unit = {
+        persistProgress(player.currentPosition, player.duration)
+        viewModel.playPrevious()
+    }
+
+    val goNext: () -> Unit = {
+        persistProgress(player.currentPosition, player.duration)
+        viewModel.playNext()
+    }
+
+    val selectSleepTimer: (SleepTimerOption?) -> Unit = { option ->
+        if (option == null) {
+            sleepTimer.clear()
+            showHud(PlayerHud(Icons.Rounded.Timer, "已关闭定时停止"))
+        } else {
+            val now = SystemClock.elapsedRealtime()
+            val newState = SleepTimerPolicy.start(option, now)
+            sleepTimer.optionKey = option.name
+            sleepTimer.deadlineMs = newState.deadlineElapsedRealtimeMs
+            sleepTimer.remainingText = newState.deadlineElapsedRealtimeMs?.let { deadline ->
+                SleepTimerPolicy.formatRemaining(deadline - now)
+            }
+            val label = when (option) {
+                SleepTimerOption.END_OF_CURRENT -> "播完当前媒体后停止"
+                else -> "定时停止 · ${option.durationMinutes} 分钟"
+            }
+            showHud(PlayerHud(Icons.Rounded.Timer, label))
+        }
+        ui.timerSheetVisible = false
+        ui.interactionTick++
+    }
+
+    private fun displayedPositionMs(): Long =
+        if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
+
+    private fun knownDurationForAb(): Long? = ui.durationMs.takeIf { it > 0L }
+
+    val setAbPointA: () -> Unit = {
+        val target = displayedPositionMs().coerceAtLeast(0L)
+        val knownDuration = knownDurationForAb()
+        val error = AbRepeatPolicy.validateA(target, knownDuration)
+        val updated = AbRepeatPolicy.setA(itemUi.abRepeatState, target, knownDuration)
+        if (error == null && updated != null) {
+            itemUi.abRepeatState = updated
+            itemUi.lastAbLoopSeekAtMs = 0L
+            itemUi.abLoopHintShown = false
+            showHud(PlayerHud(Icons.Rounded.Repeat, "已设置 A 点 ${formatPlaybackTime(target)}"))
+        } else {
+            showHud(PlayerHud(Icons.Rounded.Repeat, abRepeatErrorMessage(error)))
+        }
+        touchControls()
+    }
+
+    val setAbPointB: () -> Unit = {
+        val target = displayedPositionMs().coerceAtLeast(0L)
+        val knownDuration = knownDurationForAb()
+        val error = AbRepeatPolicy.validateB(itemUi.abRepeatState, target, knownDuration)
+        val updated = AbRepeatPolicy.setB(itemUi.abRepeatState, target, knownDuration)
+        if (error == null && updated != null) {
+            itemUi.abRepeatState = updated
+            itemUi.lastAbLoopSeekAtMs = 0L
+            itemUi.abLoopHintShown = false
+            showHud(PlayerHud(Icons.Rounded.Repeat, "已设置 B 点 ${formatPlaybackTime(target)} · A-B 循环"))
+        } else {
+            showHud(PlayerHud(Icons.Rounded.Repeat, abRepeatErrorMessage(error)))
+        }
+        touchControls()
+    }
+
+    val clearAbRepeat: () -> Unit = {
+        itemUi.abRepeatState = AbRepeatPolicy.clear()
+        itemUi.lastAbLoopSeekAtMs = 0L
+        itemUi.abLoopHintShown = false
+        showHud(PlayerHud(Icons.Rounded.Repeat, "已清除 A-B 循环"))
+        touchControls()
+    }
+
+    fun handlePlaybackEnded() {
+        persistProgress(player.duration, player.duration)
+        if (ui.endedBySleepTimer) {
+            ui.isEnded = true
+            ui.controlsVisible = true
+            ui.hudVisible = false
+            ui.interactionTick++
+            return
+        }
+        val nextIndex = PlaybackQueuePolicy.resolveNextIndex(
+            currentIndex = state.currentIndex,
+            size = state.siblings.size,
+            repeatMode = state.repeatMode,
+            userInitiated = false,
+        )
+        when {
+            nextIndex == null -> {
+                ui.isEnded = true
+                ui.controlsVisible = true
+                ui.hudVisible = false
+                ui.interactionTick++
+            }
+
+            nextIndex == state.currentIndex -> replayCurrent()
+            else -> viewModel.playIndex(nextIndex)
+        }
+    }
+
+    val openSpeedSheet: () -> Unit = {
+        ui.speedSheetVisible = true
+        touchControls()
+    }
+
+    val openVolumeSheet: () -> Unit = {
+        ui.equalizerSupported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
+        ui.equalizerEnabled = engine.isEqualizerEnabled()
+        ui.equalizerPreset = engine.currentEqualizerPreset()
+        ui.volumeSheetVisible = true
+        touchControls()
+    }
+
+    val openTimerSheet: () -> Unit = {
+        ui.timerSheetVisible = true
+        touchControls()
+    }
+
+    val openTracksSheet: () -> Unit = {
+        ui.tracksSheetVisible = true
+        touchControls()
+    }
+
+    val openBrightnessSheet: () -> Unit = {
+        ui.brightnessSheetVisible = true
+        touchControls()
+    }
+
+    val openQueueSheet: () -> Unit = {
+        ui.queueSheetVisible = true
+        touchControls()
+    }
+
+    val cycleResize: () -> Unit = {
+        ui.resizeIndex = (ui.resizeIndex + 1) % PlayerResizeModes.size
+        showHud(
+            PlayerHud(
+                icon = Icons.Rounded.AspectRatio,
+                text = "画面 · ${PlayerResizeModes[ui.resizeIndex].second}",
+            ),
+        )
+        touchControls()
+    }
+
+    val closeSpeedSheet: () -> Unit = {
+        applySpeed(itemUi.speed, true)
+        ui.speedSheetVisible = false
+        touchControls()
+    }
+
+    val closeVolumeSheet: () -> Unit = {
+        settingsRepository.setAppVolumeLevel(ui.volumeLevel)
+        ui.volumeSheetVisible = false
+        touchControls()
+    }
+
+    val closeTracksSheet: () -> Unit = {
+        ui.tracksSheetVisible = false
+        touchControls()
+    }
+
+    val closeBrightnessSheet: () -> Unit = {
+        ui.brightnessSheetVisible = false
+        touchControls()
+    }
+
+    val closeTimerSheet: () -> Unit = {
+        ui.timerSheetVisible = false
+        touchControls()
+    }
+
+    val closeQueueSheet: () -> Unit = {
+        ui.queueSheetVisible = false
+        touchControls()
+    }
+
+    val onSpeedPreview: (Float) -> Unit = { option -> applySpeed(option, false) }
+
+    val onSpeedCommit: (Float) -> Unit = { option ->
+        applySpeed(option, true)
+        showHud(PlayerHud(icon = Icons.Rounded.Speed, text = "倍速 ${PlaybackSpeedPolicy.format(option)}"))
+        touchControls()
+    }
+
+    val onVolumeLevelChange: (Float) -> Unit = { level ->
+        applyVolumeLevel(level)
+        showHud(
+            PlayerHud(
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                text = "音量 ${VolumeGainPolicy.percentLabel(level)}",
+                levelFraction = level / VolumeGainPolicy.MAX_LEVEL,
+            ),
+        )
+    }
+
+    val onVolumeCommit: (Float) -> Unit = { level ->
+        settingsRepository.setAppVolumeLevel(level)
+    }
+
+    val onEqualizerEnabledChange: (Boolean) -> Unit = { enabledValue ->
+        if (!enabledValue) {
+            runCatching { engine.setEqualizerEnabled(false) }
+            ui.equalizerEnabled = false
+        } else {
+            val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
+            ui.equalizerSupported = supported
+            if (supported) {
+                val applied = runCatching {
+                    engine.applyEqualizerPreset(ui.equalizerPreset)
+                }.getOrDefault(false)
+                ui.equalizerEnabled = applied
+                if (!applied) {
+                    showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器启用失败"))
+                }
+            } else {
+                ui.equalizerEnabled = false
+                showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "当前设备不支持均衡器"))
+            }
+        }
+        touchControls()
+    }
+
+    val onEqualizerPresetSelect: (EqualizerPreset) -> Unit = { preset ->
+        val applied = runCatching { engine.applyEqualizerPreset(preset) }.getOrDefault(false)
+        ui.equalizerSupported = applied || engine.isEqualizerAvailable()
+        if (applied) {
+            ui.equalizerPreset = preset
+            ui.equalizerEnabled = true
+        } else {
+            showHud(PlayerHud(Icons.AutoMirrored.Rounded.VolumeUp, "均衡器预设应用失败"))
+        }
+        touchControls()
+    }
+
+    val onAudioSelect: (String) -> Unit = { id ->
+        itemUi.manualTrackOverride = true
+        selectAudioChoice(player, id)
+    }
+
+    val onSubtitleSelect: (String?) -> Unit = { id ->
+        itemUi.manualTrackOverride = true
+        selectSubtitleChoice(player, id)
+    }
+
+    val onRemoveExternalSubtitle: () -> Unit = {
+        subtitleState.remove(itemUri)
+        touchControls()
+    }
+
+    val onBrightnessChange: (Float) -> Unit = { value ->
+        val stepped = ((value.coerceIn(0.01f, 1f) * 100f).roundToInt() / 100f)
+            .coerceIn(0.01f, 1f)
+        ui.brightnessValue = stepped
+        applyBrightness(stepped)
+    }
+
+    val onFollowSystemBrightness: () -> Unit = {
+        applyWindowBrightness(activity, -1f)
+        ui.brightnessValue = resolveSystemBrightness(context)
+    }
+
+    val onSelectQueueIndex: (Int) -> Unit = { index ->
+        if (index != state.currentIndex) {
+            persistProgress(player.currentPosition, player.duration)
+            viewModel.playIndex(index)
+        }
+    }
+
+    val onRepeatModeChange: (RepeatMode) -> Unit = { mode ->
+        viewModel.setRepeatMode(mode)
+        touchControls()
+    }
+}

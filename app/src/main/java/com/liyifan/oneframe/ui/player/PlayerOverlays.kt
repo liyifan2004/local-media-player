@@ -1,0 +1,111 @@
+/*
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、statusBarsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime.Composable、ui（Alignment、Modifier、graphics.Color）；依赖 data.MediaItemEntity、ui.theme（Spacing、appColors）；依赖同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions
+[OUTPUT]: 导出 PlayerTopBarOverlay 与 PlayerHudOverlay 可组合函数（BoxScope 扩展）
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们；顶栏按可见条件淡入淡出并提供返回、定时、画面比例、打开目录、音轨字幕、画中画与播放队列入口，无痕播放开启时在顶栏下方显示「无痕播放中」标识；HUD 在非 PiP 可见时居中偏上淡入并渲染 PlayerHudPill。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+internal fun BoxScope.PlayerTopBarOverlay(
+    item: MediaItemEntity,
+    hasActiveTimer: Boolean,
+    isVideo: Boolean,
+    controlsVisible: Boolean,
+    playbackErrorMessage: String?,
+    incognitoActive: Boolean,
+    isInPip: Boolean,
+    actions: PlayerScreenActions,
+) {
+    val topBarVisible = !isInPip && (controlsVisible || !isVideo) && playbackErrorMessage == null
+    AnimatedVisibility(
+        visible = topBarVisible,
+        modifier = Modifier.align(Alignment.TopCenter),
+        enter = fadeIn(tween(180)),
+        exit = fadeOut(tween(160)),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TopBarOverlay(
+                item = item,
+                hasActiveTimer = hasActiveTimer,
+                withScrim = isVideo,
+                showTitle = isVideo,
+                onBack = actions.onBack,
+                onTimerClick = actions.openTimerSheet,
+                onCycleResize = actions.cycleResize,
+                onOpenDirectory = { actions.onOpenDirectory(item.folderId, item.parentPath) },
+                onTracksClick = actions.openTracksSheet,
+                showPipButton = isVideo,
+                onPipClick = actions.enterPip,
+                showQueue = true,
+                onQueueClick = actions.openQueueSheet,
+            )
+            if (incognitoActive) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(start = Spacing.s12, top = Spacing.s56),
+                    color = if (isVideo) {
+                        Color.Black.copy(alpha = 0.68f)
+                    } else {
+                        appColors.surfaceElevated
+                    },
+                    shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                    Text(
+                        text = "无痕播放中",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isVideo) Color.White else appColors.textSecondary,
+                        modifier = Modifier.padding(
+                            horizontal = Spacing.s8,
+                            vertical = Spacing.s4,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.PlayerHudOverlay(
+    hud: PlayerHud?,
+    visible: Boolean,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier
+            .align(Alignment.Center)
+            .offset(y = (-Spacing.s112)),
+        enter = fadeIn(tween(130)) + scaleIn(tween(150), initialScale = 0.9f),
+        exit = fadeOut(tween(180)),
+    ) {
+        hud?.let { currentHud ->
+            PlayerHudPill(hud = currentHud)
+        }
+    }
+}

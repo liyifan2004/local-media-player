@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
-[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、选择集合 selectedIds 与派生 selectionMode、toggleFavorite）及内部扩展 MediaItemEntity.toSelectionTarget
-[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项；维护媒体多选集合与多选模式（仅可见媒体可选，切换目录或筛选时清空，排序保留），通过 MediaRepository 切换单条收藏并批量更新所选条目的收藏标记，向页面发送批量结果消息。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaRemovalResult、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderDirectoryNode、NaturalOrder、MediaBrowsePolicy、MediaSelectionPolicy（MediaSelectionTarget）与排序/筛选类型
+[OUTPUT]: 导出 FolderViewModel、FolderUiState（含排序字段/方向、观看状态、媒体类型与仅收藏筛选、当前目录媒体总数、选择集合 selectedIds 与派生 selectionMode、toggleFavorite、removeSelectedMedia）及内部扩展 MediaItemEntity.toSelectionTarget
+[POS]: ui/folder 的状态持有者。观察单个导入文件夹及其全部条目，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按所选排序与三类筛选规则处理，未筛选的目录媒体数单独记录），维护当前相对路径、向上跳转与浏览选项；维护媒体多选集合与多选模式（仅可见媒体可选，切换目录或筛选时清空，排序保留），通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记，并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，向页面发送批量结果消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
@@ -277,6 +278,36 @@ class FolderViewModel(
                 _messages.tryEmit("收藏操作失败，请重试")
             }
         }
+    }
+
+    /**
+     * 从媒体库批量移除当前可见选中的媒体条目。
+     * 成功后清空选择并发出包含实际移除数与缺失数的结果消息；移除失败保留选择并提示重试。
+     */
+    fun removeSelectedMedia() {
+        val state = uiState.value
+        val targets = state.items.map { it.toSelectionTarget() }
+        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
+        if (mediaIds.isEmpty()) return
+        if (batchJob?.isActive == true) return
+        batchJob = viewModelScope.launch {
+            try {
+                val result = repository.removeMediaByIds(mediaIds)
+                clearSelection()
+                _messages.tryEmit(removalMessage(result))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit("移除失败，请重试")
+            }
+        }
+    }
+
+    private fun removalMessage(result: MediaRemovalResult): String = when {
+        result.removedCount == 0 -> "所选媒体已不在媒体库中"
+        result.missingCount > 0 ->
+            "已移除 ${result.removedCount} 项，另有 ${result.missingCount} 项未找到"
+        else -> "已从媒体库移除 ${result.removedCount} 项"
     }
 
     private fun MediaItemEntity.toSortKey(): MediaSortKey = MediaSortKey(

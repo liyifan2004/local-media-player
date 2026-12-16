@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats
-[OUTPUT]: 导出 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、删除文件夹、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
-[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、两个实体、ThumbnailStore、SubtitleAssociationStore；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、LibraryBackup、LibraryBackupEntry、MergeStats
+[OUTPUT]: 导出 MediaRemovalResult 与 MediaRepository（文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、单条与批量收藏标记更新、清空最近播放记录、删除文件夹、按 id 批量移除媒体条目并清理缓存与字幕关联、导出媒体库备份条目、按 URI 匹配导入媒体库备份）
+[POS]: data 层的唯一对外入口。ViewModel 只依赖它，不直接接触 DAO、Room 或 ContentResolver。播放历史按 lastPlayedAt 大于 0 过滤并按最近播放倒序观察；搜索把查询词交由 MediaSearchPolicy 规范化并转义 LIKE 通配符，空白查询不访问数据库；进度写入走应用级 externalScope，保证界面关闭后仍能落盘；DAO 侧对相同 positionMs 做条件跳过以减少无效写库；收藏标记更新按 id 写入 isFavorite，批量收藏去重后一次 UPDATE，空集合早返回；批量移除按 id 去重后先查询 uri 再删除 media_items 记录，只清理对应缩略图缓存与外挂字幕关联，不删除设备原始文件，空集合早返回；清空最近播放只清 lastPlayedAt，保留 positionMs 观看进度；导出备份仅包含 positionMs 大于 0 或已收藏的条目并按 uri 排序，不含文件名与路径；导入备份由 LibraryBackup.mergeIntoExisting 按 uri 匹配现有条目、跳过未知 URI，并逐条写回进度、最近播放时间与收藏标记，返回 MergeStats。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,10 +18,21 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
+/** 批量移除结果：requestedCount 为去重后的请求数，removedCount 为实际删除的媒体库记录数。 */
+data class MediaRemovalResult(
+    val requestedCount: Int,
+    val removedCount: Int,
+) {
+    val missingCount: Int
+        get() = (requestedCount - removedCount).coerceAtLeast(0)
+}
+
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
     private val mediaItemDao: MediaItemDao,
     private val externalScope: CoroutineScope,
+    private val thumbnailStore: ThumbnailStore? = null,
+    private val subtitleAssociationStore: SubtitleAssociationStore? = null,
 ) {
     fun observeFolders(): Flow<List<ImportedFolderEntity>> = folderDao.observeAll()
 
@@ -138,6 +149,29 @@ class MediaRepository(
 
     suspend fun deleteFolder(folderId: Long) {
         folderDao.deleteFolderWithItems(folderId)
+    }
+
+    /**
+     * 按 id 批量从媒体库移除条目，不触碰设备原始文件。
+     * 空列表直接返回且不访问数据库；删除后按被移除条目的 uri 清理缩略图缓存与外挂字幕关联。
+     */
+    suspend fun removeMediaByIds(ids: Collection<Long>): MediaRemovalResult {
+        val uniqueIds = ids.distinct()
+        if (uniqueIds.isEmpty()) {
+            return MediaRemovalResult(requestedCount = 0, removedCount = 0)
+        }
+        val items = mediaItemDao.getByIds(uniqueIds)
+        if (items.isEmpty()) {
+            return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
+        }
+        val removedCount = mediaItemDao.deleteByIds(items.map { it.id })
+        val removedUris = items.map { it.uri }.distinct()
+        thumbnailStore?.remove(removedUris)
+        subtitleAssociationStore?.removeAll(removedUris)
+        return MediaRemovalResult(
+            requestedCount = uniqueIds.size,
+            removedCount = removedCount,
+        )
     }
 
     /** 导出有播放进度或收藏标记的条目，按 uri 排序；不包含文件名与路径。 */

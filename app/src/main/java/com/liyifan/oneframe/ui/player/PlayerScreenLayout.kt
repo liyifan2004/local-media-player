@@ -1,0 +1,320 @@
+/*
+[INPUT]: 依赖 Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation.layout、Material3 CircularProgressIndicator、runtime.Composable、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、HapticFeedback、dp）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerStateViews、PlayerResizeModes
+[OUTPUT]: 导出 PlayerScreenLayout 可组合函数
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态与动作；根 Box 在视频时挂载 PlayerView 并按设置向 subtitleView 写入字幕样式与字号、渲染 30% 遮罩，叠放手势宿主、音频布局、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD、播完弹层与错误遮罩，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
+import com.liyifan.oneframe.data.AppSettingsRepository
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.ResolvedSubtitleStyle
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.domain.SubtitleEdgeType
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+internal fun PlayerScreenLayout(
+    item: MediaItemEntity,
+    state: PlayerUiState,
+    ui: PlayerScreenState,
+    itemUi: PlayerItemState,
+    sleepTimerState: SleepTimerState,
+    sleepRemainingText: String?,
+    actions: PlayerScreenActions,
+    player: Player,
+    subtitleStyle: ResolvedSubtitleStyle,
+    isVideo: Boolean,
+    isInPip: Boolean,
+    shouldKeepScreenOn: Boolean,
+    incognitoActive: Boolean,
+    haptic: HapticFeedback,
+    seekStepMs: Long,
+    settingsRepository: AppSettingsRepository,
+) {
+    val configuration = LocalConfiguration.current
+    val isLandscape = ScreenLayoutPolicy.isLandscape(
+        configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(),
+    )
+    val artworkSizeDp = ScreenLayoutPolicy.audioArtworkSizeDp(
+        configuration.screenWidthDp.toFloat(),
+        configuration.screenHeightDp.toFloat(),
+    )
+    val controlsShown = !ui.isEnded && ui.playbackErrorMessage == null && !isInPip
+    val videoControlsVisible = controlsShown && ui.controlsVisible
+    val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
+    val videoControlBackground = Color.Black.copy(alpha = 0.56f)
+
+    val centerControlsContent: @Composable (Color, Color) -> Unit = { controlBackground, foreground ->
+        PlayerCenterControls(
+            isPlaying = ui.playWhenReady,
+            hasPrevious = state.hasPrevious,
+            hasNext = state.hasNext,
+            stepMs = seekStepMs,
+            onPrevious = actions.goPrevious,
+            onRewind = { actions.seekTo(player.currentPosition - seekStepMs, -seekStepMs) },
+            onTogglePlayPause = actions.togglePlayPause,
+            onForward = { actions.seekTo(player.currentPosition + seekStepMs, seekStepMs) },
+            onNext = actions.goNext,
+            controlBackground = controlBackground,
+            foreground = foreground,
+        )
+    }
+    val bottomControlsContent: @Composable (Modifier, Boolean) -> Unit = { controlModifier, darkOverlay ->
+        PlayerBottomControls(
+            displayedPositionMs = displayedPositionMs,
+            bufferedPositionMs = ui.bufferedPositionMs,
+            durationMs = ui.durationMs,
+            speed = itemUi.speed,
+            volumeLevel = ui.volumeLevel,
+            timerLabel = sleepRemainingText ?: if (sleepTimerState.isActive) "播完停止" else null,
+            isScrubbing = ui.isDraggingSeek,
+            onScrubStart = { fraction ->
+                ui.isDraggingSeek = true
+                ui.dragSeekPositionMs = (fraction * ui.durationMs.coerceAtLeast(0L)).toLong()
+                actions.touchControls()
+            },
+            onScrub = { fraction ->
+                ui.dragSeekPositionMs = (fraction * ui.durationMs.coerceAtLeast(0L)).toLong()
+            },
+            onScrubEnd = {
+                if (ui.durationMs > 0L) {
+                    val target = ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs)
+                    player.seekTo(target)
+                    ui.currentPositionMs = target
+                }
+                ui.isDraggingSeek = false
+                actions.touchControls()
+            },
+            onScrubCancel = {
+                ui.isDraggingSeek = false
+                ui.dragSeekPositionMs = ui.currentPositionMs
+                actions.touchControls()
+            },
+            onSpeedClick = actions.openSpeedSheet,
+            onVolumeClick = actions.openVolumeSheet,
+            onTimerClick = actions.openTimerSheet,
+            brightnessValue = ui.brightnessValue,
+            onBrightnessClick = actions.openBrightnessSheet,
+            modifier = controlModifier,
+            darkOverlay = darkOverlay,
+            onAccessibilitySeek = { fraction ->
+                if (ui.durationMs > 0L) {
+                    val target = (fraction * ui.durationMs).toLong().coerceIn(0L, ui.durationMs)
+                    player.seekTo(target)
+                    ui.currentPositionMs = target
+                    actions.touchControls()
+                }
+            },
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (isVideo) Color.Black else appColors.background),
+    ) {
+        if (isVideo) {
+            AndroidView(
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        this.player = player
+                        useController = false
+                        this.keepScreenOn = shouldKeepScreenOn
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                },
+                update = { playerView ->
+                    playerView.player = player
+                    playerView.keepScreenOn = shouldKeepScreenOn
+                    playerView.resizeMode = PlayerResizeModes[ui.resizeIndex].first
+                    playerView.subtitleView?.let { subtitleView ->
+                        val captionStyle = subtitleStyle.captionStyle
+                        val edgeType = when (captionStyle.edgeType) {
+                            SubtitleEdgeType.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
+                            SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                        }
+                        subtitleView.setStyle(
+                            CaptionStyleCompat(
+                                captionStyle.foregroundColor,
+                                captionStyle.backgroundColor,
+                                captionStyle.windowColor,
+                                edgeType,
+                                captionStyle.edgeColor,
+                                null,
+                            ),
+                        )
+                        subtitleView.setFractionalTextSize(
+                            subtitleStyle.fractionalTextSize,
+                            false,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            AnimatedVisibility(
+                visible = videoControlsVisible,
+                modifier = Modifier.matchParentSize(),
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(160)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.3f)),
+                )
+            }
+        }
+
+        PlayerGestureHost(
+            player = player,
+            ui = ui,
+            itemUi = itemUi,
+            actions = actions,
+            settingsRepository = settingsRepository,
+            haptic = haptic,
+            seekStepMs = seekStepMs,
+            isVideo = isVideo,
+            enabled = !ui.touchExplorationEnabled && !isInPip,
+            modifier = Modifier.matchParentSize(),
+        )
+
+        if (!isVideo) {
+            AudioPlayerLayout(
+                item = item,
+                artworkSizeDp = artworkSizeDp,
+                isLandscape = isLandscape,
+                controlsShown = controlsShown,
+                centerControls = { centerControlsContent(appColors.surfaceElevated, appColors.textPrimary) },
+                bottomControls = { bottomControlsContent(Modifier, false) },
+            )
+        }
+
+        if (ui.isBuffering && !ui.isEnded && !ui.controlsVisible && ui.playbackErrorMessage == null) {
+            CircularProgressIndicator(
+                color = if (isVideo) Color.White else appColors.textPrimary,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(44.dp),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = !isInPip && ui.longPressHolding,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = Spacing.s64),
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(160)),
+        ) {
+            LongPressSpeedBanner()
+        }
+
+        PlayerTopBarOverlay(
+            item = item,
+            hasActiveTimer = sleepTimerState.isActive,
+            isVideo = isVideo,
+            controlsVisible = ui.controlsVisible,
+            playbackErrorMessage = ui.playbackErrorMessage,
+            incognitoActive = incognitoActive,
+            isInPip = isInPip,
+            actions = actions,
+        )
+
+        if (isVideo) {
+            AnimatedVisibility(
+                visible = videoControlsVisible,
+                modifier = Modifier.align(Alignment.Center),
+                enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.92f),
+                exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.94f),
+            ) {
+                centerControlsContent(videoControlBackground, Color.White)
+            }
+
+            AnimatedVisibility(
+                visible = videoControlsVisible,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(160)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.55f),
+                                    Color.Black.copy(alpha = 0.9f),
+                                ),
+                            ),
+                        )
+                        .navigationBarsPadding(),
+                ) {
+                    bottomControlsContent(Modifier, true)
+                }
+            }
+        }
+
+        PlayerHudOverlay(
+            hud = ui.hud,
+            visible = !isInPip && ui.hudVisible && ui.hud != null,
+        )
+
+        AnimatedVisibility(
+            visible = ui.isEnded && ui.playbackErrorMessage == null,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(160)),
+        ) {
+            EndedOverlay(
+                item = item,
+                hasNext = state.hasNext && !ui.endedBySleepTimer,
+                onReplay = actions.replayCurrent,
+                onNext = actions.goNext,
+                onBack = actions.onBack,
+            )
+        }
+
+        ui.playbackErrorMessage?.let { message ->
+            ErrorOverlay(
+                message = message,
+                onBack = actions.onBack,
+            )
+        }
+    }
+}

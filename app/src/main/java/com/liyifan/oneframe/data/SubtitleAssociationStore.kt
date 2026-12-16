@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/SharedPreferences；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）与 domain.SubtitleAssociation
-[OUTPUT]: 导出 SubtitleAssociationStore（get、put、remove）
-[POS]: data 层的外挂字幕关联持久化入口。使用 SharedPreferences 的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联；PlayerScreen 添加字幕时写入，移除或自动恢复发现文件不可读时删除，进入播放页时读取并在 IO 线程校验可读性。
+[OUTPUT]: 导出 SubtitleAssociationStore（get、put、remove、removeAll）
+[POS]: data 层的外挂字幕关联持久化入口。使用 SharedPreferences 的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联；PlayerScreen 添加字幕时写入，移除或自动恢复发现文件不可读时删除，进入播放页时读取并在 IO 线程校验可读性；MediaRepository 批量移除媒体条目时调用 removeAll 清理对应关联。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,10 +42,21 @@ class SubtitleAssociationStore(context: Context) {
     }
 
     /** 删除媒体 URI 对应的外挂字幕关联；缺失键或写入失败静默忽略，不抛出异常。 */
-    fun remove(mediaUri: String) {
-        val key = SubtitleFilePolicy.associationKey(mediaUri) ?: return
+    fun remove(mediaUri: String) = removeAll(listOf(mediaUri))
+
+    /** 批量删除多个媒体 URI 的外挂字幕关联；空键或写入失败静默忽略，不抛出异常。 */
+    fun removeAll(mediaUris: Collection<String>) {
+        val keys = mediaUris.asSequence()
+            .mapNotNull { SubtitleFilePolicy.associationKey(it) }
+            .distinct()
+            .toList()
+        if (keys.isEmpty()) return
         runCatching {
-            preferences.edit().remove(key).apply()
+            val editor = preferences.edit()
+            for (key in keys) {
+                editor.remove(key)
+            }
+            editor.apply()
         }
     }
 

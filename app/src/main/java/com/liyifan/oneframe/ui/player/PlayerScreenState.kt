@@ -1,0 +1,171 @@
+/*
+[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次，条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止以 rememberSaveable 持久化，六个弹层 SheetState 集中持有。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AbRepeatPolicy
+import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.domain.EqualizerPreset
+import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.domain.VolumeGainPolicy
+import com.liyifan.oneframe.playback.PlaybackEngine
+
+internal enum class VerticalMode { NONE, BRIGHTNESS, VOLUME }
+
+@Stable
+internal class PlayerScreenState(
+    initialDurationMs: Long,
+    initialVolumeLevel: Float,
+    equalizerSupportedInitially: Boolean,
+    equalizerEnabledInitially: Boolean,
+    equalizerPresetInitially: EqualizerPreset,
+) {
+    var isPlaying by mutableStateOf(false)
+    var playWhenReady by mutableStateOf(false)
+    var isBuffering by mutableStateOf(false)
+    var currentPositionMs by mutableStateOf(0L)
+    var bufferedPositionMs by mutableStateOf(0L)
+    var durationMs by mutableStateOf(initialDurationMs)
+    var isEnded by mutableStateOf(false)
+    var endedBySleepTimer by mutableStateOf(false)
+    var playbackErrorMessage by mutableStateOf<String?>(null)
+    var controlsVisible by mutableStateOf(true)
+    var interactionTick by mutableIntStateOf(0)
+    var longPressHolding by mutableStateOf(false)
+    var speedSheetVisible by mutableStateOf(false)
+    var volumeSheetVisible by mutableStateOf(false)
+    var timerSheetVisible by mutableStateOf(false)
+    var tracksSheetVisible by mutableStateOf(false)
+    var brightnessSheetVisible by mutableStateOf(false)
+    var queueSheetVisible by mutableStateOf(false)
+    var volumeLevel by mutableFloatStateOf(initialVolumeLevel)
+    var equalizerSupported by mutableStateOf(equalizerSupportedInitially)
+    var equalizerEnabled by mutableStateOf(equalizerEnabledInitially)
+    var equalizerPreset by mutableStateOf(equalizerPresetInitially)
+    var isDraggingSeek by mutableStateOf(false)
+    var dragSeekPositionMs by mutableStateOf(0L)
+    var resizeIndex by mutableIntStateOf(0)
+    var hud by mutableStateOf<PlayerHud?>(null)
+    var hudVisible by mutableStateOf(false)
+    var hudRevision by mutableIntStateOf(0)
+    var brightnessValue by mutableFloatStateOf(0.5f)
+    var horizontalDragStartPositionMs by mutableStateOf(0L)
+    var verticalMode by mutableStateOf(VerticalMode.NONE)
+    var verticalStartBrightness by mutableFloatStateOf(0.5f)
+    var verticalStartVolumeLevel by mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL)
+    var pipWasActive by mutableStateOf(false)
+    var touchExplorationEnabled by mutableStateOf(false)
+}
+
+@Stable
+internal class PlayerItemState(initialSpeed: Float) {
+    var speed by mutableFloatStateOf(initialSpeed)
+    var manualTrackOverride by mutableStateOf(false)
+    var abRepeatState by mutableStateOf(AbRepeatPolicy.start())
+    var lastAbLoopSeekAtMs by mutableLongStateOf(0L)
+    var abLoopHintShown by mutableStateOf(false)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+internal class PlayerSheetStates(
+    val speed: SheetState,
+    val volume: SheetState,
+    val timer: SheetState,
+    val tracks: SheetState,
+    val brightness: SheetState,
+    val queue: SheetState,
+)
+
+@Stable
+internal class PlayerSleepTimerState(
+    optionKeyState: MutableState<String?>,
+    deadlineState: MutableState<Long?>,
+) {
+    var optionKey by optionKeyState
+    var deadlineMs by deadlineState
+    var remainingText by mutableStateOf<String?>(null)
+
+    val state: SleepTimerState
+        get() = SleepTimerState(
+            option = optionKey?.let { key ->
+                SleepTimerOption.entries.firstOrNull { it.name == key }
+            },
+            deadlineElapsedRealtimeMs = deadlineMs,
+        )
+
+    fun clear() {
+        optionKey = null
+        deadlineMs = null
+        remainingText = null
+    }
+}
+
+@Composable
+internal fun rememberPlayerScreenState(
+    item: MediaItemEntity,
+    settings: AppSettings,
+    engine: PlaybackEngine,
+): PlayerScreenState = remember {
+    PlayerScreenState(
+        initialDurationMs = item.durationMs,
+        initialVolumeLevel = settings.appVolumeLevel,
+        equalizerSupportedInitially = engine.isEqualizerAvailable(),
+        equalizerEnabledInitially = engine.isEqualizerEnabled(),
+        equalizerPresetInitially = engine.currentEqualizerPreset(),
+    )
+}
+
+@Composable
+internal fun rememberPlayerItemState(
+    itemId: Long,
+    initialSpeed: Float,
+): PlayerItemState = remember(itemId) { PlayerItemState(initialSpeed) }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberPlayerSheetStates(): PlayerSheetStates {
+    val speed = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val volume = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val timer = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val tracks = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val brightness = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val queue = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    return remember(speed, volume, timer, tracks, brightness, queue) {
+        PlayerSheetStates(
+            speed = speed,
+            volume = volume,
+            timer = timer,
+            tracks = tracks,
+            brightness = brightness,
+            queue = queue,
+        )
+    }
+}
+
+@Composable
+internal fun rememberPlayerSleepTimerState(): PlayerSleepTimerState {
+    val optionKey = rememberSaveable { mutableStateOf<String?>(null) }
+    val deadline = rememberSaveable { mutableStateOf<Long?>(null) }
+    return remember { PlayerSleepTimerState(optionKey, deadline) }
+}

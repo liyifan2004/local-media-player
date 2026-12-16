@@ -70,9 +70,10 @@
 - v0.4.14 已发布：Media3 MediaSessionService 系统通知/锁屏控制、播放历史统计与筛选/收藏。
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
+- v0.4.18 已发布：PlayerScreen 按职责拆分为编排入口、状态容器、动作集合、外挂字幕控制器、布局、浮层、手势宿主与弹层绑定（单文件均 ≤616 行）；目录多选批量从媒体库移除（不删原始文件，清理缩略图缓存与字幕关联）；新增媒体信息展示纯规则 MediaInfoPolicy；releases/latest 重定向指向 v0.4.18。
 - v0.4.17 已发布：FolderScreen、SettingsScreen、ImportScreen 按职责拆分（单文件均 ≤600 行）；releases/latest 重定向指向 v0.4.17。
 
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=24 / versionName=0.4.17`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=25 / versionName=0.4.18`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

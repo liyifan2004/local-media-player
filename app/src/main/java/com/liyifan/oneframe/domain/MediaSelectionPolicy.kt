@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖其他模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 MediaSelectionTarget、MediaSelectionSummary 与 MediaSelectionPolicy（选择模式判断、切换选中、全选、取消全选切换、保留可见可选集合、汇总统计与批量收藏目标推导）
+[OUTPUT]: 导出 MediaSelectionTarget、MediaSelectionSummary 与 MediaSelectionPolicy（选择模式判断、切换选中、全选、取消全选切换、保留可见可选集合、提取选中媒体 id 列表、汇总统计与批量收藏目标推导）
 [POS]: domain 层的目录页多选批量操作纯规则。仅媒体条目可选，子文件夹等非媒体目标被忽略；供 FolderViewModel 与 FolderScreen 共用，无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -59,6 +59,14 @@ object MediaSelectionPolicy {
             .map { it.id }
             .toSet()
     }
+
+    /** 从可见目标中提取已选媒体 id 列表，忽略非媒体目标并按目标顺序去重。 */
+    fun selectedMediaIds(selectedIds: Set<Long>, targets: List<MediaSelectionTarget>): List<Long> =
+        targets.asSequence()
+            .filter { it.isMediaItem && it.id in selectedIds }
+            .map { it.id }
+            .distinct()
+            .toList()
 
     /** 汇总当前可见选择：选中数、可选项数、全选/部分选择状态、多选模式与选中项总时长。 */
     fun summary(selectedIds: Set<Long>, targets: List<MediaSelectionTarget>): MediaSelectionSummary {

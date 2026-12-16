@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenuItem/TextButton/Text/Icon）、图标（Check/Star/StarBorder）、semantics（paneTitle）；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar；文件内私有 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏）与多选批量操作栏（全选切换 + 按选中项收藏状态切换的收藏操作），只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary）
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、SortMenuOption、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有 playbackFilterLabel、mediaTypeFilterLabel
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏）、多选批量操作栏（全选切换、按选中项收藏状态切换的收藏操作与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,24 +15,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.MediaSelectionSummary
 import com.liyifan.oneframe.domain.MediaSortField
@@ -177,6 +185,7 @@ internal fun SelectionActionBar(
     desiredFavorite: Boolean?,
     onToggleSelectAll: () -> Unit,
     onSetFavorite: (Boolean) -> Unit,
+    onRequestRemove: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -190,7 +199,10 @@ internal fun SelectionActionBar(
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onToggleSelectAll) {
+        TextButton(
+            onClick = onToggleSelectAll,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
             Text(
                 text = if (summary.allSelected) "取消全选" else "全选",
                 style = MaterialTheme.typography.labelLarge,
@@ -205,5 +217,62 @@ internal fun SelectionActionBar(
                 onClick = { onSetFavorite(desiredFavorite) },
             )
         }
+        IconButton(
+            onClick = onRequestRemove,
+            enabled = summary.selectedCount > 0,
+            modifier = Modifier.semantics {
+                stateDescription = "从媒体库移除所选 ${summary.selectedCount} 项"
+            },
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = "移除",
+                tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
+            )
+        }
     }
+}
+
+@Composable
+internal fun RemoveSelectedMediaDialog(
+    selectedCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = "移除所选媒体？",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        text = {
+            Text(
+                text = "仅从应用媒体库移除所选 $selectedCount 项，不会删除设备上的原始文件。",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier.semantics {
+                    stateDescription = "从媒体库移除所选 $selectedCount 项，保留设备原始文件"
+                },
+            ) {
+                Text("移除", color = appColors.error, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", color = appColors.textSecondary)
+            }
+        },
+    )
 }

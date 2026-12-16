@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaSelectionPolicy、MediaSelectionTarget 与 MediaSelectionSummary
 [OUTPUT]: 导出 MediaSelectionPolicyTest（目录页多选批量操作纯规则测试）
-[POS]: domain 层多选规则的单元测试。锁定选择切换、仅媒体可选、全选/取消全选、可见保留、部分选择汇总与批量收藏目标推导。
+[POS]: domain 层多选规则的单元测试。锁定选择切换、仅媒体可选、全选/取消全选、可见保留、选中媒体 id 提取、部分选择汇总与批量收藏目标推导。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -89,6 +89,46 @@ class MediaSelectionPolicyTest {
         val targets = listOf(media(1L), media(2L), folder(3L))
         val retained = MediaSelectionPolicy.retainSelectable(setOf(1L, 3L, 42L), targets)
         assertEquals(setOf(1L), retained)
+    }
+
+    @Test
+    fun selected_media_ids_keeps_only_selected_media_targets() {
+        val targets = listOf(media(1L), media(2L), folder(3L), media(4L))
+        assertEquals(
+            listOf(1L, 4L),
+            MediaSelectionPolicy.selectedMediaIds(setOf(1L, 4L), targets),
+        )
+    }
+
+    @Test
+    fun selected_media_ids_ignores_selected_folder_target() {
+        val targets = listOf(media(1L), folder(2L))
+        assertTrue(MediaSelectionPolicy.selectedMediaIds(setOf(2L), targets).isEmpty())
+    }
+
+    @Test
+    fun selected_media_ids_ignores_unselected_and_unknown_ids() {
+        val targets = listOf(media(1L), media(2L))
+        assertEquals(
+            listOf(1L),
+            MediaSelectionPolicy.selectedMediaIds(setOf(1L, 99L), targets),
+        )
+    }
+
+    @Test
+    fun selected_media_ids_deduplicates_repeated_targets() {
+        val targets = listOf(media(1L), media(1L), media(2L), media(2L))
+        assertEquals(
+            listOf(1L, 2L),
+            MediaSelectionPolicy.selectedMediaIds(setOf(1L, 2L), targets),
+        )
+    }
+
+    @Test
+    fun selected_media_ids_is_empty_without_selection_or_targets() {
+        val targets = listOf(media(1L), folder(2L))
+        assertTrue(MediaSelectionPolicy.selectedMediaIds(emptySet(), targets).isEmpty())
+        assertTrue(MediaSelectionPolicy.selectedMediaIds(setOf(1L), emptyList()).isEmpty())
     }
 
     @Test

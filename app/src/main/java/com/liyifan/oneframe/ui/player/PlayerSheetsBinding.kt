@@ -1,0 +1,90 @@
+/*
+[INPUT]: 依赖 Compose runtime.Composable；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerState、SpeedScopePolicy）；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerScreenActions 与 PlayerSheetsHost
+[OUTPUT]: 导出 PlayerSheetsBinding 可组合函数
+[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；把集中状态与 PlayerScreenActions 回调映射到 PlayerSheetsHost 的倍速、音量/均衡器、定时停止、音轨与字幕（含外挂字幕标签、选择文件与移除）、亮度、播放队列（含 A-B 循环设置）六个弹层参数，不改弹层文案与回调时机。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import com.liyifan.oneframe.domain.AppSettings
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.domain.SpeedScopePolicy
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlayerSheetsBinding(
+    item: MediaItemEntity,
+    state: PlayerUiState,
+    ui: PlayerScreenState,
+    itemUi: PlayerItemState,
+    sheetStates: PlayerSheetStates,
+    sleepTimerState: SleepTimerState,
+    trackUiState: PlayerTrackUiState,
+    subtitleState: PlayerExternalSubtitleController,
+    settings: AppSettings,
+    actions: PlayerScreenActions,
+) {
+    PlayerSheetsHost(
+        speedSheetVisible = ui.speedSheetVisible,
+        speedSheetState = sheetStates.speed,
+        speedScopeLabel = if (SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) {
+            "全局记住倍速"
+        } else {
+            "仅当前音视频"
+        },
+        currentSpeed = itemUi.speed,
+        onSpeedPreview = actions.onSpeedPreview,
+        onSpeedCommit = actions.onSpeedCommit,
+        onSpeedClose = actions.closeSpeedSheet,
+        volumeSheetVisible = ui.volumeSheetVisible,
+        volumeSheetState = sheetStates.volume,
+        volumeLevel = ui.volumeLevel,
+        onVolumeLevelChange = actions.onVolumeLevelChange,
+        onVolumeCommit = actions.onVolumeCommit,
+        onVolumeClose = actions.closeVolumeSheet,
+        equalizerSupported = ui.equalizerSupported,
+        equalizerEnabled = ui.equalizerEnabled,
+        onEqualizerEnabledChange = actions.onEqualizerEnabledChange,
+        equalizerPreset = ui.equalizerPreset,
+        onEqualizerPresetSelect = actions.onEqualizerPresetSelect,
+        timerSheetVisible = ui.timerSheetVisible,
+        timerSheetState = sheetStates.timer,
+        onTimerDismiss = actions.closeTimerSheet,
+        activeTimerOption = sleepTimerState.option,
+        onTimerSelect = actions.selectSleepTimer,
+        tracksSheetVisible = ui.tracksSheetVisible,
+        tracksSheetState = sheetStates.tracks,
+        audioChoices = trackUiState.audioChoices,
+        subtitleChoices = trackUiState.subtitleChoices,
+        onAudioSelect = actions.onAudioSelect,
+        onSubtitleSelect = actions.onSubtitleSelect,
+        onTracksDismiss = actions.closeTracksSheet,
+        externalSubtitleLabel = subtitleState.label,
+        onPickSubtitleFile = { subtitleState.pickFile() },
+        onRemoveExternalSubtitle = actions.onRemoveExternalSubtitle,
+        brightnessSheetVisible = ui.brightnessSheetVisible,
+        brightnessSheetState = sheetStates.brightness,
+        brightnessValue = ui.brightnessValue,
+        onBrightnessChange = actions.onBrightnessChange,
+        onFollowSystemBrightness = actions.onFollowSystemBrightness,
+        onBrightnessClose = actions.closeBrightnessSheet,
+        queueSheetVisible = ui.queueSheetVisible,
+        queueSheetState = sheetStates.queue,
+        onQueueDismiss = actions.closeQueueSheet,
+        queueItems = state.siblings,
+        currentMediaId = item.id,
+        onSelectQueueIndex = actions.onSelectQueueIndex,
+        repeatMode = state.repeatMode,
+        onRepeatModeChange = actions.onRepeatModeChange,
+        abRepeatState = itemUi.abRepeatState,
+        queuePositionMs = ui.currentPositionMs,
+        queueDurationMs = ui.durationMs,
+        onSetAbA = actions.setAbPointA,
+        onSetAbB = actions.setAbPointB,
+        onClearAb = actions.clearAbRepeat,
+    )
+}

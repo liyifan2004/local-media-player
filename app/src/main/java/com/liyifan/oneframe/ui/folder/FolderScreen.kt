@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar）、FolderContent（FolderGridContent、FolderListContent）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView）、foundation（layout、padding）、lifecycle-runtime-compose、saveable；依赖同包 FolderViewModel、FolderUiState、toSelectionTarget、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog）、FolderContent（FolderGridContent、FolderListContent）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState）、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy）
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态收集、Snackbar、网格/列表切换状态、系统返回键优先级（退出多选 → 逐级上移 → 退出页面）、顶栏与排序菜单入口、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染。
+[POS]: ui/folder 的目录浏览页顶层编排。持有路由状态收集、Snackbar、网格/列表切换状态、移除所选媒体确认弹窗状态、系统返回键优先级（退出多选 → 逐级上移 → 退出页面）、顶栏与排序菜单入口、面包屑与筛选行挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置写入 FolderScrollMemory 后交给 FolderContent 渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -102,6 +102,7 @@ fun FolderRoute(
         onSelectAll = viewModel::selectAll,
         onClearSelection = viewModel::exitSelection,
         onSetSelectedFavorite = viewModel::setSelectedFavorite,
+        onRemoveSelected = viewModel::removeSelectedMedia,
         onBack = onBack,
     )
 }
@@ -126,6 +127,7 @@ private fun FolderScreen(
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
     onSetSelectedFavorite: (Boolean) -> Unit,
+    onRemoveSelected: () -> Unit,
     onBack: () -> Unit,
 ) {
     val folder = uiState.folder
@@ -141,6 +143,9 @@ private fun FolderScreen(
     val desiredFavorite = remember(selectionTargets, uiState.selectedIds) {
         MediaSelectionPolicy.desiredFavorite(uiState.selectedIds, selectionTargets)
     }
+    val selectedMediaIds = remember(selectionTargets, uiState.selectedIds) {
+        MediaSelectionPolicy.selectedMediaIds(uiState.selectedIds, selectionTargets)
+    }
     val scrollMemory = rememberSaveable(
         saver = FolderScrollMemory.Saver,
     ) { FolderScrollMemory() }
@@ -154,6 +159,7 @@ private fun FolderScreen(
         append(':').append(uiState.onlyFavorites)
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showRemoveDialog by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = appColors.background,
         topBar = {
@@ -184,6 +190,9 @@ private fun FolderScreen(
                             if (selectionSummary.allSelected) onClearSelection() else onSelectAll()
                         },
                         onSetFavorite = onSetSelectedFavorite,
+                        onRequestRemove = {
+                            if (selectedMediaIds.isNotEmpty()) showRemoveDialog = true
+                        },
                     )
                 } else {
                     AppTopBar(
@@ -369,6 +378,16 @@ private fun FolderScreen(
                 }
             }
         }
+    }
+    if (showRemoveDialog && selectedMediaIds.isNotEmpty()) {
+        RemoveSelectedMediaDialog(
+            selectedCount = selectedMediaIds.size,
+            onConfirm = {
+                showRemoveDialog = false
+                onRemoveSelected()
+            },
+            onDismiss = { showRemoveDialog = false },
+        )
     }
 }
 

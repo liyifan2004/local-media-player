@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、kotlinx.coroutines 与 domain.MediaType
-[OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存）
-[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2。
+[OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存）
+[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,18 @@ class ThumbnailStore(context: Context) {
                     memoryCache.put(uri, extracted)
                     extracted
                 }
+            }
+        }
+    }
+
+    /** 按 URI 驱逐内存与磁盘缩略图缓存；不触碰原始媒体文件，空列表直接返回。 */
+    suspend fun remove(uris: Collection<String>) {
+        val uniqueUris = uris.filter { it.isNotBlank() }.distinct()
+        if (uniqueUris.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            for (uri in uniqueUris) {
+                memoryCache.remove(uri)
+                runCatching { File(thumbnailDirectory, cacheFileName(uri)).delete() }
             }
         }
     }
