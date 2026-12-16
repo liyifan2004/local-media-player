@@ -16,4 +16,5 @@ members:
   HighlightedText.kt: HighlightedText 关键词高亮文本组件（接 text/query/style/highlightColor/modifier/maxLines/overflow/color，经 MediaSearchPolicy.matchRanges 生成 AnnotatedString，命中片段用 highlightColor 与 SemiBold，无命中直接渲染普通 Text，语义文本保持原始文本）
 （通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动；AppPrimaryButton/AppSecondaryButton/AppTopBar 返回按钮叠加统一 AppFocusIndication 焦点环）
 PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
+  M3uPlaylistExportController.kt: 公共 M3U 导出协调器（rememberM3uPlaylistExport：CreateDocument audio/x-mpegurl、待导出快照、导出中状态、IO UTF-8 写 buildM3u、Success/Failure 回调；launch/launchWithSuggestedName，过滤空白/控制字符 URI）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -11,4 +11,5 @@ members:
   HistoryFilterControls.kt: 历史筛选控件 HistoryFilterChips（48dp ChoiceChip、标签下拉菜单与 stateDescription，资源化文案）
   HistoryPlaylistExporter.kt: 历史 M3U 导出协调器（按日期分组展示顺序展平可见历史、CreateDocument audio/x-mpegurl、IO UTF-8 写 buildM3u、导出中防重复）
   HistoryExportAction.kt: 历史顶栏导出按钮与清空按钮组件（48dp FileDownload、stateDescription、独立 Channel Snackbar 队列）
+（M3U 导出复用 ui.components.M3uPlaylistExportController，仅保留条目映射与结果文案）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

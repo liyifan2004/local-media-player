@@ -7,4 +7,5 @@ members:
   FavoritesComponents.kt: 收藏筛选芯片行（全部/视频/音频带计数 ChoiceChip、48dp 最小高度、selectableGroup 语义）、分组 LazyColumn（位置标题 SectionHeader 与条目计数）与收藏行（112×63 缩略图 + 时长角标 + 进度条 + 标题 + 位置标签 + 进度文案 + 48dp 星标取消收藏、合并语义与播放点击）
   FavoritesFilterControls.kt: 收藏页筛选与排序控件（标签/排序文案资源化）；48dp 标签下拉芯片与排序菜单（名称/添加时间/时长/文件大小/观看进度与升降序，Check 高亮）
   FavoritesPlaylistExporter.kt: 收藏 M3U 导出协调器（rememberFavoritesPlaylistExport：CreateDocument audio/x-mpegurl、缓存可见收藏快照、IO UTF-8 写 buildM3u、favoritePlaylistEntries 纯映射）
+（M3U 导出复用 ui.components.M3uPlaylistExportController，仅保留条目映射与结果文案）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
