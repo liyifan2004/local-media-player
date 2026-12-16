@@ -766,8 +766,8 @@
 - **VIS-F19** DESIGN.md 治理定位：确认 `docs/design-system.md` 继续作为唯一源或收敛到根 `DESIGN.md`（状态 🔀；优先级 P3；PROP 04 段；IMP document.md）
 - **VIS-F20** 按「1+7」模板扩展专项模块：总纲 + 色卡/版式/组件/图标/动效/交互/布局 7 专项（状态 ✅；v0.5.98；design-system-modules.md；优先级 P2；x-article 1+7；PROP 04 段）
 - **VIS-F21** 定期清零 `design-system.md` YAML `omitted` 待补清单（现 5 项）（状态 ✅；v0.5.89；omitted: []；优先级 P1；DS L25–30）
-- **VIS-F22** 编写 OKLCH→Hex 色阶生成与对比度报告脚本（只读校验，不手改）（状态 ⬜；优先级 P3；IMP colorize；A26）
-- **VIS-F23** 生成 8 主题 × 18 配对对比度矩阵可视化文档（状态 ⬜；优先级 P3；PaletteContrastTest；NUDGE 15）
+- **VIS-F22** 编写 OKLCH→Hex 色阶生成与对比度报告脚本（只读校验，不手改）（状态 ✅；v0.6.3；scripts/design-token-audit.py；优先级 P3；IMP colorize；A26）
+- **VIS-F23** 生成 8 主题 × 18 配对对比度矩阵可视化文档（状态 ✅；v0.6.3；docs/design-assets/contrast-matrix.md；优先级 P3；PaletteContrastTest；NUDGE 15）
 - **VIS-F24** `design-system.md` 版本号与变更日志规范（seed→draft→verified）（状态 ✅；v0.5.63；meta verified v2.1 + 变更记录；优先级 P2；DS meta stage: draft；x-article）
 - **VIS-F25** 设计系统与 GEB L2/L3 同步审计：theme/CLAUDE.md、组件 L3 与代码一致（状态 🔧；优先级 P1；ui/theme/CLAUDE.md；GEB 同构）
 - **VIS-F26** 品牌插画/占位图规范：空态、错误态、无封面三种占位素材（状态 ✅；v0.5.98；asset-naming.md；优先级 P2；QIAOMU 58；DS §8）

@@ -5,6 +5,7 @@
 ## 内容清单
 
 - `asset-naming.md`：占位/空态、缩略图与商店素材命名规范。
+- `contrast-matrix.md`：九套主题对比度矩阵与 OKLCH 色阶报告（`python3 scripts/design-token-audit.py` 只读生成）。
 - `color-vision-audit.md`：色觉缺陷模拟审计（protan/deutan/tritan 三色区分度测试结论）。
 - `brand-guidelines.md`：品牌专项规范（字标字重/字距/最小尺寸、品牌色映射、图标禁止项与安全区）。
 
