@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId 的明暗配对与 resolveThemeId
-[OUTPUT]: 导出 AppThemePairingTest（四组浅深配对主题与跟随系统深浅解析测试）
+[OUTPUT]: 导出 AppThemePairingTest（四组浅深配对主题、跟随系统深浅解析与主题场景描述测试）
 [POS]: domain 层主题配对规则的单元测试。锁定 ZINC_LIGHT↔ZINC_DARK、PAPER_CINNABAR↔INK_GILT、MOON_BAMBOO↔PINE_PERSIMMON、ROSE_PLUM↔NIGHT_BERRY 及系统深浅解析结果。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,4 +34,17 @@ class AppThemePairingTest {
             )
         }
     }
+    @Test
+    fun every_theme_description_contains_scene_positioning_and_is_distinct() {
+        val descriptions = AppThemeId.entries.map { it.description }
+        descriptions.forEach { description ->
+            org.junit.Assert.assertTrue("主题描述为空", description.isNotBlank())
+            org.junit.Assert.assertTrue(
+                "主题描述缺少场景定位：$description",
+                description.contains("·") || description.contains("影院") || description.contains("日间") || description.contains("夜间"),
+            )
+        }
+        org.junit.Assert.assertEquals(AppThemeId.entries.size, descriptions.toSet().size)
+    }
+
 }

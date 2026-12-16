@@ -12,14 +12,14 @@ enum class AppThemeId(
     val title: String,
     val description: String,
 ) {
-    ZINC_LIGHT("zinc_light", "锌白石墨", "中性 Zinc 灰阶 · 近黑主色 · 发丝描边"),
-    ZINC_DARK("zinc_dark", "锌夜石墨", "深 Zinc 灰阶 · 近白主色 · 低对比描边"),
-    PAPER_CINNABAR("paper_cinnabar", "宣纸朱砂", "暖纸底 · 墨色文字 · 朱砂强调"),
-    INK_GILT("ink_gilt", "墨夜鎏金", "暖墨底 · 黄铜强调 · 影院感"),
-    PINE_PERSIMMON("pine_persimmon", "松烟柿渋", "松墨绿底 · 柿渋橘强调"),
-    MOON_BAMBOO("moon_bamboo", "月白竹青", "月白底 · 深竹青强调"),
-    ROSE_PLUM("rose_plum", "藕粉梅子", "灰粉纸底 · 梅子紫红强调"),
-    NIGHT_BERRY("night_berry", "夜莓酒红", "近黑紫底 · 莓果玫瑰强调");
+    ZINC_LIGHT("zinc_light", "锌白石墨", "日间通用 · 中性 Zinc 灰阶 · 近黑主色 · 发丝描边"),
+    ZINC_DARK("zinc_dark", "锌夜石墨", "夜间通用 · 深 Zinc 灰阶 · 近白主色 · 低对比描边"),
+    PAPER_CINNABAR("paper_cinnabar", "宣纸朱砂", "日间阅读 · 暖纸底 · 墨色文字 · 朱砂强调"),
+    INK_GILT("ink_gilt", "墨夜鎏金", "影院观影 · 暖墨底 · 黄铜强调 · 影院感"),
+    PINE_PERSIMMON("pine_persimmon", "松烟柿渋", "夜间护眼 · 松墨绿底 · 柿渋橘强调"),
+    MOON_BAMBOO("moon_bamboo", "月白竹青", "日间护眼 · 月白底 · 深竹青强调"),
+    ROSE_PLUM("rose_plum", "藕粉梅子", "日间柔光 · 灰粉纸底 · 梅子紫红强调"),
+    NIGHT_BERRY("night_berry", "夜莓酒红", "夜间氛围 · 近黑紫底 · 莓果玫瑰强调");
 
     fun darkCounterpart(): AppThemeId = when (this) {
         ZINC_LIGHT, ZINC_DARK -> ZINC_DARK
