@@ -28,7 +28,7 @@ members:
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索纯规则（FolderTreeSearchRow 节点/深度/是否命中；normalizeQuery/isSearchActive；目录名大小写不敏感匹配与含斜杠相对路径匹配 matchesNode；visibleRows 返回前序全量或命中节点加祖先链上下文且共享祖先去重）
   RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
   FolderSearchPolicy.kt: 目录内搜索纯规则（normalizeQuery 复用 MediaSearchPolicy 去首尾空白、isSearchActive 空白返回 false、matchesKeyword 空白不过滤且标题/文件名不区分大小写匹配、belongsToDirectory 直属匹配规范化 parentPath 相等且递归匹配当前目录与后代目录并用「当前目录/」前缀避免 dir 误匹配 directory2、matches 组合目录归属与关键词），供 FolderViewModel 使用
-  ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）
+  ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）及 ResumeHistoryEntry/latestResumable（历史去重倒序选最近未看完，3 秒片尾阈值）供继续观看快捷方式使用
   HomeLibraryPolicy.kt: 首页与收藏页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection / FavoritesFilter / FavoritesKey / FavoritesStats / FavoriteLocationGroup；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder；收藏页筛选 favoriteMatchesFilter / filterFavorites（支持标签过滤与排序参数）、favoritesForTag、类型计数 favoritesStats、组内按 MediaBrowsePolicy.compareMedia 排序且分组顺序固定的 sortFavorites 与按位置分组 groupFavoritesByLocation）
   NetworkMediaPolicy.kt: 网络媒体直链纯规则（validateNetworkUrl 仅允许 HTTPS/最长 2048/拒绝空白控制字符/非法格式与缺失主机；titleFromUrl 路径末段解码/回退网络媒体/80 码点截断；mediaTypeFromUrl 按扩展名音频或视频；NetworkUrlError 枚举）
   M3uPlaylistPolicy.kt: M3U8 播放列表纯规则（M3uEntry 标题/URI/时长；buildM3u 输出 #EXTM3U 与 EXTINF 行，标题清理折叠截断 120 码点、URI 校验跳过、时长秒取整或 -1；parseM3u 容忍 BOM/CRLF/注释/未知指令/无 EXTINF 条目/小数时长/坏行跳过，2000 条与 4096 字符行上限；matchEntries 按 URI 精确去重保序匹配并统计未匹配/重复；suggestedFileName 安全净化 40 码点与 yyyyMMdd_HHmm.m3u8）

@@ -26,4 +26,17 @@
             android:targetPackage="com.liyifan.oneframe" />
         <categories android:name="android.intent.category.DEFAULT" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutDisabledMessage="@string/shortcut_continue_disabled"
+        android:shortcutId="continue_watching"
+        android:shortcutLongLabel="@string/shortcut_continue_long"
+        android:shortcutShortLabel="@string/shortcut_continue_short">
+        <intent
+            android:action="com.liyifan.oneframe.action.CONTINUE_WATCHING"
+            android:targetClass="com.liyifan.oneframe.MainActivity"
+            android:targetPackage="com.liyifan.oneframe" />
+        <categories android:name="android.intent.category.DEFAULT" />
+    </shortcut>
 </shortcuts>

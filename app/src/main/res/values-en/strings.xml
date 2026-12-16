@@ -7,6 +7,10 @@
     <string name="shortcut_import_short">Import</string>
     <string name="shortcut_import_long">Import Folder</string>
     <string name="shortcut_import_disabled">This device cannot open the Import Folder shortcut</string>
+    <string name="shortcut_continue_short">Continue</string>
+    <string name="shortcut_continue_long">Continue Watching</string>
+    <string name="shortcut_continue_disabled">This device cannot open the Continue Watching shortcut</string>
+    <string name="shortcut_continue_empty">No unfinished media to continue</string>
     <string name="widget_continue_watching_label">Continue Watching</string>
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
     <string name="widget_continue_watching_empty_title">No watch history yet</string>

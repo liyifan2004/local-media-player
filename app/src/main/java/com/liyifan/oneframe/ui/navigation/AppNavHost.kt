@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、androidx.navigation.compose、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext 与 R.string 的 import_result_* 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary
-[OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入并回调清空，创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[INPUT]: 依赖 android.content.Context、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException 与 Flow.first）、R.string 的 import_result_*、shortcut_continue_empty 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary、ContinueWatchingPolicy 与 ResumeHistoryEntry
+[OUTPUT]: 导出 AppNavHost 可组合函数、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量（search、import、continue_watching）与 AppShortcut 快捷方式枚举（route 仅搜索/导入有值，continue_watching 走播放历史）
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入；continue_watching 读取 repository.observeHistory().first() 经 ContinueWatchingPolicy.latestResumable 选最近未看完媒体并导航到播放器（popUpTo 首页保留首页在栈底），无记录时回到首页并 Toast shortcut_continue_empty，处理结束回调清空；创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.navigation
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -29,7 +31,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.liyifan.oneframe.AppDependencies
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.ContinueWatchingPolicy
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.ResumeHistoryEntry
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.favorites.FavoritesRoute
 import com.liyifan.oneframe.ui.favorites.FavoritesViewModel
@@ -49,6 +53,8 @@ import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import com.liyifan.oneframe.ui.tags.TagsRoute
 import com.liyifan.oneframe.ui.tags.TagsViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /** 强 ease-out 曲线：进入即时响应、落位轻缓（Emil Kowalski 动画法则）。 */
 private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
@@ -57,12 +63,14 @@ private val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 object ShortcutActions {
     const val SEARCH = "com.liyifan.oneframe.action.SEARCH"
     const val IMPORT = "com.liyifan.oneframe.action.IMPORT"
+    const val CONTINUE_WATCHING = "com.liyifan.oneframe.action.CONTINUE_WATCHING"
 }
 
-/** 静态快捷方式到应用内路由的映射。 */
-enum class AppShortcut(val action: String, val route: String) {
+/** 静态快捷方式到应用内路由的映射；continue_watching 的目标由播放历史动态决定，route 为 null。 */
+enum class AppShortcut(val action: String, val route: String?) {
     SEARCH(ShortcutActions.SEARCH, Routes.SEARCH),
-    IMPORT(ShortcutActions.IMPORT, Routes.IMPORT);
+    IMPORT(ShortcutActions.IMPORT, Routes.IMPORT),
+    CONTINUE_WATCHING(ShortcutActions.CONTINUE_WATCHING, null);
 
     companion object {
         fun fromAction(action: String?): AppShortcut? =
@@ -286,13 +294,60 @@ fun AppNavHost(
     }
 
     LaunchedEffect(pendingShortcut) {
-        if (pendingShortcut != null) {
-            navController.navigate(pendingShortcut.route) {
-                launchSingleTop = true
+        val shortcut = pendingShortcut ?: return@LaunchedEffect
+        if (shortcut == AppShortcut.CONTINUE_WATCHING) {
+            openContinueWatchingShortcut(
+                dependencies = dependencies,
+                navController = navController,
+                context = context,
+            )
+        } else {
+            shortcut.route?.let { route ->
+                navController.navigate(route) {
+                    launchSingleTop = true
+                }
             }
-            onShortcutHandled()
+        }
+        onShortcutHandled()
+    }
+}
+
+/** 读取播放历史并打开最近未看完媒体；无记录时回到首页并提示，读取失败按无记录处理。 */
+private suspend fun openContinueWatchingShortcut(
+    dependencies: AppDependencies,
+    navController: NavHostController,
+    context: Context,
+) {
+    val history = try {
+        dependencies.repository.observeHistory().first()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
+        emptyList()
+    }
+    val targetId = ContinueWatchingPolicy.latestResumable(
+        history.map { item ->
+            ResumeHistoryEntry(
+                id = item.id,
+                lastPlayedAtMs = item.lastPlayedAt,
+                positionMs = item.positionMs,
+                durationMs = item.durationMs,
+            )
+        },
+    )
+    if (targetId != null) {
+        navController.navigate(Routes.player(targetId)) {
+            popUpTo(Routes.HOME) { inclusive = false }
+            launchSingleTop = true
+        }
+        return
+    }
+    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
+        navController.navigate(Routes.HOME) {
+            launchSingleTop = true
         }
     }
+    Toast.makeText(context, R.string.shortcut_continue_empty, Toast.LENGTH_SHORT).show()
 }
 
 private fun formatImportResult(context: Context, summary: ImportSummary): String {

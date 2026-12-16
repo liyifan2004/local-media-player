@@ -27,6 +27,14 @@ data class ContinueSuggestion(
     val lastPlayedDurationMs: Long,
 )
 
+/** 静态快捷方式选取继续观看目标所需的最小历史条目；与 data 层实体解耦。 */
+data class ResumeHistoryEntry(
+    val id: Long,
+    val lastPlayedAtMs: Long?,
+    val positionMs: Long,
+    val durationMs: Long,
+)
+
 object ContinueWatchingPolicy {
     /**
      * 规则：
@@ -54,6 +62,39 @@ object ContinueWatchingPolicy {
             ?: return null
         return suggestionFor(candidates, fallback)
     }
+
+    /**
+     * 从播放历史选取「继续观看」快捷方式目标 id：
+     * 1. 过滤 lastPlayedAtMs 为空或非正的条目；
+     * 2. 同 id 去重并保留最大时间戳；
+     * 3. 按 lastPlayedAtMs 倒序、id 倒序取首个未看完条目；
+     * 4. 未看完要求 positionMs > 0、durationMs > 0 且距片尾超过 3 秒；
+     * 5. 没有未看完条目返回 null。
+     */
+    fun latestResumable(entries: List<ResumeHistoryEntry>): Long? {
+        val latestById = LinkedHashMap<Long, ResumeHistoryEntry>()
+        entries.forEach { entry ->
+            val playedAt = entry.lastPlayedAtMs
+            if (!HistoryPolicy.isHistoryEntry(playedAt)) return@forEach
+            val safePlayedAt = playedAt ?: return@forEach
+            val existing = latestById[entry.id]
+            if (existing == null || safePlayedAt > (existing.lastPlayedAtMs ?: Long.MIN_VALUE)) {
+                latestById[entry.id] = entry.copy(lastPlayedAtMs = safePlayedAt)
+            }
+        }
+        return latestById.values
+            .sortedWith(
+                compareByDescending<ResumeHistoryEntry> { it.lastPlayedAtMs ?: Long.MIN_VALUE }
+                    .thenByDescending { it.id },
+            )
+            .firstOrNull { isResumableEntry(it) }
+            ?.id
+    }
+
+    private fun isResumableEntry(entry: ResumeHistoryEntry): Boolean =
+        entry.positionMs > 0L &&
+            entry.durationMs > 0L &&
+            entry.positionMs < entry.durationMs - PlaybackResumePolicy.END_THRESHOLD_MS
 
     private fun suggestionFor(
         candidates: List<ContinueCandidate>,
