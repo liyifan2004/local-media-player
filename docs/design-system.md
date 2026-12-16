@@ -294,9 +294,14 @@ omitted:
 - **减弱动态效果**：全部显隐/转场使用 Compose `tween`/`animate*AsState`，自动遵循系统 animator duration scale（设为 0 时跳过动画），无自定义无限装饰动画。
 - **大字号**：`FontScalePolicy` 将 1.3×/1.5×/2.0× 夹取到 0.8–1.4 后叠加系统字体缩放；字号巡检截图与端到端冒烟覆盖关键页面。
 
+### 9.4 平面层次与替代手法
+
+- **无投影策略**：全应用采用平面发丝描边与色阶层次，不使用卡片投影；仅系统弹层/模态底部弹层保留平台阴影。
+- **禁用渐变/玻璃后的替代手法库**：1dp `borderSubtle` / `controlBorder` 发丝描边、`background → surface → surfaceElevated → surfaceHigh` 四层色阶、留白与负空间、单一 `accent` 强调色、等宽数字与图标形状编码。
+
 ## 10. 变更记录
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明 |
+| 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次与替代手法库 |

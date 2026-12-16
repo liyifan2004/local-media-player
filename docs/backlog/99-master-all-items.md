@@ -752,7 +752,7 @@
 - **VIS-F5** 新建 `ui/theme/Motion.kt`：时长、缓动（EaseOut 0.23,1,0.32,1）、弹簧 Token（状态 ✅；v0.5.55；MotionDuration/MotionEasing/MotionSpring；优先级 P1；ID §14 第 8 条；AppNavHost 私有 EaseOut）
 - **VIS-F6** 收敛动画魔法数：`tween(220/140/180/160/120/320)` 全部改为 Motion Token 引用（状态 ✅；v0.5.43；优先级 P1；AppNavHost/PlayerScreen/DelayedLoadingIndicator/MediaThumbnail）
 - **VIS-F7** 触觉反馈封装 `Haptics`（轻点/确认/警告）统一调用（状态 ⬜；优先级 P2；ID §14 第 7 条）
-- **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ⬜；优先级 P2；DS §1 视觉语言；IMP craft-floor）
+- **VIS-F8** Elevation/Shadow 规范：明确本项目「平面发丝、无投影」策略与弹层例外（状态 ✅；v0.5.81；design-system §9.4；优先级 P2；DS §1 视觉语言；IMP craft-floor）
 - **VIS-F9** 若引入阴影：规定「偏移+柔化模糊、单一光源」，禁零偏移彩色光晕（状态 ⬜；优先级 P3；NUDGE 13 光源；IMP craft-floor）
 - **VIS-F10** Spacing 阶梯审计：`s44/s52/s60/s104/s112/s176` 等非连续值是否保留并文档化（状态 🔧；优先级 P1；SPACE L14–38；NUDGE 8 秩序）
 - **VIS-F11** 清理规范残余表述：提案期「浅色 55% 透明描边 / 深色无边框」已被现行发丝描边取代（状态 ⬜；优先级 P2；PROP 系统段 vs DS §2.2 现行规则）
@@ -777,7 +777,7 @@
 - **VIS-F30** 全局动画时长/缓动枚举检查：避免新增页面复制粘贴曲线（状态 ✅；v0.5.55；DesignSystemGateTest；优先级 P1；F5；AppNavHost 私有 EaseOut）
 - **VIS-F31** 颜色单一职责审计：结构色 vs 交互色不混用（状态 🔧；优先级 P2；NUDGE 3 色彩；DS accent 规则）
 - **VIS-F32** 设计系统文档补齐 8 套主题的完整色值表（background/surface/accent 等全 Token）（状态 🔧；优先级 P2；DS §2 仅列 6 列）
-- **VIS-F33** 沉淀「禁用渐变/玻璃后的替代手法库」：发丝描边、色阶、负空间、单一强调色（状态 ⬜；优先级 P2；DS §1.3；QIAOMU 极简/瑞士国际主义风格）
+- **VIS-F33** 沉淀「禁用渐变/玻璃后的替代手法库」：发丝描边、色阶、负空间、单一强调色（状态 ✅；v0.5.81；design-system §9.4；优先级 P2；DS §1.3；QIAOMU 极简/瑞士国际主义风格）
 - **VIS-F34** 设计系统验收清单补项：动态字号、主题巡检、非文本对比、图标对比（状态 ✅；v0.5.65；design-system.md §9.1；优先级 P1；DS §9.1；ID §10）
 - **VIS-G1** 8 主题文本与语义色 4.5:1 自动断言（状态 ✅；优先级 —；PaletteContrastTest）
 - **VIS-G2** 非文本对比度（图标、控件边框、开关、焦点）3:1 自动断言（状态 ✅；v0.5.51；PaletteContrastTest；优先级 P1；NUDGE 15；PRORULE）
@@ -790,7 +790,7 @@
 - **VIS-G9** 状态非纯色编码审计：选中、进度、错误、定时、当前主题（状态 🔧；优先级 P2；DS §1.3；ID §10）
 - **VIS-G10** 深色主题对比度独立评审（不沿用浅色结论）（状态 ✅；优先级 —；PaletteContrastTest；PRORULE）
 - **VIS-G11** 外接键盘/焦点遍历可见性与焦点归还测试（状态 ⬜；优先级 P3；ID §3 焦点管理 🧪）
-- **VIS-G12** 横竖屏、分屏、小屏回归矩阵文档化（状态 ⬜；优先级 P2；DS §9.1；PRORULE pre-delivery）
+- **VIS-G12** 横竖屏、分屏、小屏回归矩阵文档化（状态 ✅；v0.5.81；docs/regression-matrix.md；优先级 P2；DS §9.1；PRORULE pre-delivery）
 - **VIS-G13** APCA 对比度补充评估（可选，作为 WCAG 之外的参考）（状态 ⬜；优先级 P3；QIAOMU / IMP colorize）
 - **R2PV-001** 定义 320dp 窄屏下视频五键控制组（48+52+72+52+48 + 4×8dp=304dp，加两侧 16dp 栅格=336dp）的溢出收缩规则：缩间距或步长键改 48dp（类别 播放器视觉；优先级 P1；PlayerControls.kt PlayerCenterControls；NUDGE 16；IMP craft-floor）
 - **R2PV-002** 修复 `PlayerHudPill` 音量/亮度进度条填充在浅色主题的近黑不可见问题：改用白色或专用 HUD 填充 token（类别 播放器视觉；优先级 P0；PlayerControls.kt L486 `appColors.accent`；NUDGE 15 对比度；IMP android）
