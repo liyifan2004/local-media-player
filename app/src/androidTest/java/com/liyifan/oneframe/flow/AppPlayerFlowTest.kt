@@ -28,6 +28,7 @@ import androidx.media3.common.Player
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.liyifan.oneframe.AppDependencies
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaLibraryDatabase
 import com.liyifan.oneframe.data.MediaRepository
@@ -146,6 +147,8 @@ class AppPlayerFlowTest {
     @Test
     fun home_to_folder_to_player_play_pause_back_and_progress_persist() {
         val player = playbackEngine.player
+        val backToLibrary = context.getString(R.string.folder_back_to_library)
+        val homeTitle = context.getString(R.string.home_title)
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalThumbnailStore provides dependencies.thumbnailStore,
@@ -201,14 +204,14 @@ class AppPlayerFlowTest {
             onMain { player.currentMediaItem == null && !player.isPlaying }
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            hasNodeWithContentDescription("返回媒体库")
+            hasNodeWithContentDescription(backToLibrary)
         }
         composeRule.onNodeWithText("测试音轨").assertIsDisplayed()
 
         // 返回首页：回到媒体库，文件夹仍在
-        composeRule.onNodeWithContentDescription("返回媒体库").performClick()
+        composeRule.onNodeWithContentDescription(backToLibrary).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            hasNodeWithText("媒体库") && hasNodeWithText("E2E 音频文件夹")
+            hasNodeWithText(homeTitle) && hasNodeWithText("E2E 音频文件夹")
         }
 
         // 进度已由离开播放页时的清理逻辑异步落盘

@@ -25,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.appColors
 import org.junit.Assert.assertEquals
@@ -81,7 +83,9 @@ class PlayerSeekBarTest {
         val events = mutableListOf<String>()
         val positions = mutableListOf<Long>()
         launchSeekBar(events, positions)
-        val seekBar = composeRule.onNodeWithContentDescription("播放进度")
+        val seekBar = composeRule.onNodeWithContentDescription(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.components_seek_bar_description),
+        )
         seekBar.assertIsDisplayed()
 
         seekBar.performTouchInput { down(Offset(width * 0.1f, center.y)) }
@@ -106,7 +110,9 @@ class PlayerSeekBarTest {
         val events = mutableListOf<String>()
         val positions = mutableListOf<Long>()
         launchSeekBar(events, positions)
-        val seekBar = composeRule.onNodeWithContentDescription("播放进度")
+        val seekBar = composeRule.onNodeWithContentDescription(
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.components_seek_bar_description),
+        )
 
         seekBar.performTouchInput { click(Offset(width * 0.25f, center.y)) }
         composeRule.waitForIdle()
