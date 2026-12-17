@@ -223,9 +223,9 @@ fun MediaTagChips(
 @Composable
 private fun TagChipHitTarget(
     onClick: (() -> Unit)?,
-    content: @Composable () -> Unit,
     onClickLabel: String? = null,
     descriptionText: String? = null,
+    content: @Composable () -> Unit,
 ) {
     if (onClick == null) {
         content()

@@ -93,6 +93,7 @@ import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
@@ -830,7 +831,7 @@ private fun RecordingIndicator(
                 imageVector = AppIcons.StopCircle,
                 contentDescription = null,
                 tint = appColors.error,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(AppIconSize.s16),
             )
             Spacer(Modifier.width(Spacing.s4))
             Text(

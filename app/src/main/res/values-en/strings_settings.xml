@@ -73,9 +73,9 @@
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
     <string name="settings_preferred_audio_title">Preferred Audio Language</string>
-    <string name="settings_preferred_audio_subtitle">Prefer audio in this language; Follow Default uses the media&apos;s own tags</string>
+    <string name="settings_preferred_audio_subtitle">Prefer audio in this language; Follow Default uses the media\'s own tags</string>
     <string name="settings_preferred_subtitle_title">Preferred Subtitle Language</string>
-    <string name="settings_preferred_subtitle_subtitle">Prefer embedded subtitles in this language; Follow Default uses the media&apos;s own tags</string>
+    <string name="settings_preferred_subtitle_subtitle">Prefer embedded subtitles in this language; Follow Default uses the media\'s own tags</string>
     <string name="settings_language_follow_default">Follow Default</string>
     <string name="settings_language_chinese">Chinese</string>
     <string name="settings_language_english">English</string>

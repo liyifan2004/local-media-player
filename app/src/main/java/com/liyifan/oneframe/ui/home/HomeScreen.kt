@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
@@ -309,7 +310,7 @@ private fun HomeScreen(
                                 imageVector = AppIcons.Link,
                                 contentDescription = null,
                                 tint = appColors.textSecondary,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(AppIconSize.s18),
                             )
                             Spacer(Modifier.width(Spacing.s4))
                             Text(

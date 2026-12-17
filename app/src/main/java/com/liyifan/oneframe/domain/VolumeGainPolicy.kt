@@ -48,6 +48,7 @@ object VolumeGainPolicy {
 
     /** 软限幅膝点：归一化幅度低于该值时保持线性，超过后经 tanh 平滑压缩到 1 以内。 */
     private const val SOFT_CLIP_KNEE: Float = 0.5f
+    private const val SOFT_CLIP_CEILING: Float = 0.999999f
 
     fun applyGainPcm16(sample: Short, gain: Float): Short {
         val safeGain = if (gain.isNaN()) 1f else gain.coerceAtLeast(0f)
@@ -75,7 +76,8 @@ object VolumeGainPolicy {
         val magnitude = abs(sample)
         if (magnitude <= SOFT_CLIP_KNEE) return sample
         val headroom = 1f - SOFT_CLIP_KNEE
-        val compressed = SOFT_CLIP_KNEE + headroom * tanh((magnitude - SOFT_CLIP_KNEE) / headroom)
+        val compressed = (SOFT_CLIP_KNEE + headroom * tanh((magnitude - SOFT_CLIP_KNEE) / headroom))
+            .coerceAtMost(SOFT_CLIP_CEILING)
         return if (sample < 0f) -compressed else compressed
     }
 }

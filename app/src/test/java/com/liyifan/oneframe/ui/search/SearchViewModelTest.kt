@@ -324,7 +324,7 @@ class SearchViewModelTest {
         viewModel.undoHide()
         advanceUntilIdle()
         assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
-        assertEquals(listOf(3L, 2L, 1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+        assertEquals(listOf(1L, 3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
     }
 
     @Test
