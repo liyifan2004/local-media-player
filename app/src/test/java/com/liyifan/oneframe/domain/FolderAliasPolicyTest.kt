@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain（FolderAliasError、FolderAliasPolicy）
-[OUTPUT]: 导出 FolderAliasPolicyTest（文件夹显示名称规范化、校验、文案与 displayName 回退测试）
+[OUTPUT]: 导出 FolderAliasPolicyTest（文件夹显示名称规范化、校验、文案、isRootFolder 与 displayName 回退测试）
 [POS]: domain 层文件夹别名规则的单元测试。锁定空白折叠、中文与 Emoji、40 码点按码点计数、控制字符与斜杠拒绝、错误与成功文案及显示名回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,6 +97,15 @@ class FolderAliasPolicyTest {
             "已重命名为「我的 电影」",
             FolderAliasPolicy.renameSuccessMessage("  我的   电影  "),
         )
+    }
+
+    @Test
+    fun isRootFolder_detects_blank_or_slash_only_paths() {
+        org.junit.Assert.assertTrue(FolderAliasPolicy.isRootFolder(""))
+        org.junit.Assert.assertTrue(FolderAliasPolicy.isRootFolder("   "))
+        org.junit.Assert.assertTrue(FolderAliasPolicy.isRootFolder("/"))
+        org.junit.Assert.assertFalse(FolderAliasPolicy.isRootFolder("Movies"))
+        org.junit.Assert.assertFalse(FolderAliasPolicy.isRootFolder("/Movies"))
     }
 
     @Test

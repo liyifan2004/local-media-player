@@ -51,7 +51,7 @@
     <string name="import_search_results_title">Search results</string>
     <string name="import_result_no_media">No media files to import</string>
     <string name="import_result_folders_reused">Selected folders are already in your media library</string>
-    <string name="import_result_separator">.\U0020</string>
+    <string name="import_result_separator">.\u0020</string>
     <string name="import_permission_denied_soft_message">Access was denied. Allow media access to choose folders to import, or go back to the library for now.</string>
     <string name="import_permission_skip">Not now, back to library</string>
     <string name="import_clear_search_text">Clear search text</string>

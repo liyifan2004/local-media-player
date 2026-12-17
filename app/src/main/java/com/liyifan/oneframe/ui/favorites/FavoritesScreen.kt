@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（FavoritesScreen 支持加载/错误重试/空态/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态带合并子节点的 polite liveRegion；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，仅成功请求后记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/筛选无结果空态容器可滚动并叠加底部/IME 安全 padding，标题说明由 EmptyState 统一播报。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并支持滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，仅成功请求后记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,9 +22,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -51,8 +54,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -397,7 +398,10 @@ private fun FavoritesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(horizontal = AppSpacing.screenHorizontal),
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.screenHorizontal)
+                    .padding(bottom = AppSpacing.screenBottom),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
@@ -406,9 +410,6 @@ private fun FavoritesScreen(
                     description = stringResource(R.string.favorites_load_failed_description),
                     iconTint = appColors.error,
                     iconContainer = MaterialTheme.colorScheme.errorContainer,
-                    modifier = Modifier.semantics(mergeDescendants = true) {
-                        liveRegion = LiveRegionMode.Polite
-                    },
                     action = {
                         AppPrimaryButton(
                             text = stringResource(R.string.favorites_retry),
@@ -423,14 +424,16 @@ private fun FavoritesScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding),
+                        .padding(padding)
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = AppSpacing.screenBottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
                         icon = AppIcons.StarBorder,
                         title = stringResource(R.string.favorites_empty_title),
                         description = stringResource(R.string.favorites_empty_description),
-                        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.favorites_back_to_library),
@@ -508,14 +511,15 @@ private fun FavoritesScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(bottom = padding.calculateBottomPadding()),
+                                    .imePadding()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 EmptyState(
                                     icon = AppIcons.StarBorder,
                                     title = stringResource(R.string.favorites_filtered_empty_title),
                                     description = description,
-                                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                                     action = {
                                         AppPrimaryButton(
                                             text = stringResource(

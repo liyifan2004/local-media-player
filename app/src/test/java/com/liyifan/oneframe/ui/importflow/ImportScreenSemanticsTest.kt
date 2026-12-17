@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口源码门禁 2 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与受限访问空态提供选择更多视频/去设置入口。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动/IME 安全 padding 与扫描失败错误条对称 16dp 栅格源码门禁 4 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,49 @@ class ImportScreenSemanticsTest {
         assertTrue(
             "PermissionContent 内容必须消费 Scaffold 内边距",
             permissionCode.contains("consumeWindowInsets(padding)"),
+        )
+    }
+
+    @Test
+    fun full_screen_permission_and_empty_states_are_scrollable_with_ime_bottom_padding() {
+        val code = importScreenCode()
+        val permissionStart = code.indexOf("private fun PermissionContent(")
+        val permissionEnd = code.indexOf("private fun ImportContent(", permissionStart)
+        assertTrue("应找到 PermissionContent 函数", permissionStart >= 0 && permissionEnd > permissionStart)
+        val permissionCode = code.substring(permissionStart, permissionEnd)
+        assertTrue(
+            "PermissionContent 必须可垂直滚动",
+            permissionCode.contains("verticalScroll(rememberScrollState())"),
+        )
+        assertTrue(
+            "PermissionContent 必须叠加 IME 与底部安全 padding",
+            permissionCode.contains("imePadding()") &&
+                permissionCode.contains("padding(bottom = AppLayout.screenBottom)"),
+        )
+        val noMediaStart = code.indexOf("root == null || !hasMedia -> {")
+        assertTrue("应找到无媒体空态分支", noMediaStart >= 0)
+        val noMediaBranch = code.substring(noMediaStart, (noMediaStart + 700).coerceAtMost(code.length))
+        assertTrue(
+            "导入无媒体空态必须可垂直滚动并叠加 IME/底部安全 padding",
+            noMediaBranch.contains("verticalScroll(rememberScrollState())") &&
+                noMediaBranch.contains("imePadding()") &&
+                noMediaBranch.contains("padding(bottom = AppLayout.screenBottom)"),
+        )
+    }
+
+    @Test
+    fun scan_error_bar_uses_symmetric_sixteen_dp_grid() {
+        val code = importScreenCode()
+        val anchor = code.indexOf("if (errorMessage is ImportError.ScanFailed)")
+        assertTrue("应找到扫描失败错误条分支", anchor >= 0)
+        val block = code.substring(anchor, (anchor + 1400).coerceAtMost(code.length))
+        assertTrue(
+            "扫描失败错误条起始边距必须为 safeStart + groupedInset + rowContentInset",
+            block.contains("start = safeStart + AppLayout.groupedInset + AppLayout.rowContentInset"),
+        )
+        assertTrue(
+            "扫描失败错误条结束边距必须为 safeEnd + groupedInset + rowContentInset",
+            block.contains("end = safeEnd + AppLayout.groupedInset + AppLayout.rowContentInset"),
         )
     }
 

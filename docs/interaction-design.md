@@ -9,7 +9,7 @@
 | 触摸容差 | ✅ | 手势方向判定使用系统 `ViewConfiguration.touchSlop`；横竖轴互不干扰（`PlayerGestures.kt`） |
 | 滞回机制 | ⬜ | 目前靠磁吸与轴锁定避免抖动；如需可对音量/亮度手势加边界滞回 |
 | 输入缓冲 | ✅ | 导入有 `isImporting` 守卫与按钮禁用；播放/暂停乐观更新即时响应（`ImportViewModel`、`PlayerScreen`） |
-| 手势消歧 | ✅ | 单击延迟 300ms、双击窗口 320ms、长按系统阈值、拖动超过 `touchSlop` 后才锁定方向（`PlayerGestures.kt`） |
+| 手势消歧 | ✅ | 双击开启时单击延迟到系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，窗口内二次按下触发双击并取消待定单击；关闭双击时单击立即触发；长按系统阈值；拖动超过 `touchSlop` 后才锁定方向（`PlayerGestures.kt`） |
 | 指针捕获 | ✅ | Compose `pointerInput` 隐式捕获，拖出控件外仍持续收到事件；进度比例夹在 0..1（`PlayerSeekBar.kt`） |
 | 指针取消 | ⬜ | 系统中断（如来电、边缘手势）时当前以结束回调收尾；后续区分 cancel 回滚 |
 | 触觉反馈 | ✅ | 双击/长按 `LongPress`；播放暂停、进度条起步与端点吸附 `TextHandleMove` 轻反馈（`PlayerScreen.kt`、`PlayerSeekBar.kt`） |

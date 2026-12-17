@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库；复用同包 MediaFolderTree 的路径规范化与末段提取
-[OUTPUT]: 导出 FolderAliasError、FolderAliasPolicy（normalizeAlias、validateAlias、aliasErrorMessage、displayName 支持传入本地化回退名、renameSuccessMessage 与提示文案常量）
+[OUTPUT]: 导出 FolderAliasError、FolderAliasPolicy（normalizeAlias、validateAlias、aliasErrorMessage、displayName 支持传入本地化回退名、isRootFolder、renameSuccessMessage 与提示文案常量）
 [POS]: domain 层的导入文件夹显示名称纯规则。MediaRepository 校验并规范化重命名输入，HomeViewModel 映射结果文案，HomeDialogs 实时校验，HomeComponents 与 HomeScreen 展示显示名；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -55,6 +55,10 @@ object FolderAliasPolicy {
         FolderAliasError.TOO_LONG -> "显示名称不能超过 $MAX_ALIAS_CODE_POINTS 个字"
         FolderAliasError.INVALID_CHARACTER -> "显示名称不能包含控制字符或斜杠"
     }
+
+    /** 判断是否为导入文件夹中的存储根文件夹：路径规范化后为空。根文件夹不提供重命名入口。 */
+    fun isRootFolder(sourcePath: String): Boolean =
+        MediaFolderTree.normalizePath(sourcePath.trim()).isEmpty()
 
     /** 展示名优先非空规范化 storedName；否则回退 sourcePath 末段目录名；再回退「未命名文件夹」。 */
     fun displayName(

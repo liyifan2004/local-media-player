@@ -341,9 +341,6 @@ private fun TagsScreen(
                             description = stringResource(R.string.tags_load_failed_description),
                             iconTint = appColors.error,
                             iconContainer = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                liveRegion = LiveRegionMode.Polite
-                            },
                             action = {
                                 AppPrimaryButton(
                                     text = stringResource(R.string.tags_retry),
@@ -368,9 +365,6 @@ private fun TagsScreen(
                             icon = AppIcons.Sell,
                             title = stringResource(R.string.tags_empty_title),
                             description = stringResource(R.string.tags_empty_description),
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                liveRegion = LiveRegionMode.Polite
-                            },
                         )
                     }
                 }

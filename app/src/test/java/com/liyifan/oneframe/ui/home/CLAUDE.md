@@ -3,7 +3,8 @@ level: L2
 parent: ../CLAUDE.md
 members:
   HomeRenameFeedbackTest.kt: 首页文件夹重命名结果资源消息映射测试（成功/非法/未找到/失败，3 个用例，断言 HomeMessage 资源 ID 与参数）
-  NetworkMediaHistoryTest.kt: 网络媒体最近/书签规则与编解码测试（置顶去重/收藏保留/上限/排序/坏数据回退/updateEntry 编辑保留收藏与拒绝重复/再次播放复用已保存标题与类型/删除撤销快照恢复等 22 个用例）
+  NetworkMediaHistoryTest.kt: 网络媒体最近/书签规则与编解码测试（置顶去重/收藏保留/上限/排序/坏数据回退/updateEntry 编辑保留收藏与拒绝重复/再次播放复用已保存标题与类型/playbackFor 保留标题类型与缺失回退/删除撤销按原索引插回当前列表且保留后续修改/已存在忽略/越界夹取等 25 个用例）
   HomeViewModelTest.kt: HomeViewModel JVM 单测（首页聚合统计与继续观看卡片、文件夹重命名成功与失败仅回调不写全局消息、删除文件夹与清空最近播放、重扫分类权限缺失提示，5 个用例）
-  FolderTileOverlayStructureTest.kt: 首页文件夹卡结构门禁（更多按钮为整卡同级叠加节点、48dp/可访问名与菜单关闭归还焦点，2 个用例）
+  FolderTileOverlayStructureTest.kt: 首页文件夹卡结构门禁（更多按钮为整卡同级叠加节点、48dp/可访问名与菜单关闭归还焦点、根文件夹隐藏重命名入口、标题按 titleSmall 两行行高预留最小高度，4 个用例）
+  NetworkMediaDialogUxGateTest.kt: 网络媒体弹层体验门禁（首次打开聚焦判定纯规则、onPlay 回传完整条目/撤销合并当前列表/LaunchedEffect 不以 entries.isEmpty 为 key、HomeRoute 经 playbackFor 构造 ExternalMediaRequest，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

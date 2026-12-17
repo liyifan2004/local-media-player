@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
 [OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -162,14 +162,16 @@ class FavoritesViewModel(
                 emit(FavoritesLoad.Error)
             }
     }
-    private val tagContext = combine(
-        repository.tags.observeMediaTagPairs().catch { error ->
-            AppLog.failure("FavoritesViewModel", "observeMediaTagPairs", error)
-            emit(emptyList())
-        },
-        tagSummaries,
-    ) { pairs, tags ->
-        FavoritesTagContext(pairs = pairs, tags = tags)
+    private val tagContext = retryTrigger.flatMapLatest {
+        combine(
+            repository.tags.observeMediaTagPairs().catch { error ->
+                AppLog.failure("FavoritesViewModel", "observeMediaTagPairs", error)
+                emit(emptyList())
+            },
+            tagSummaries,
+        ) { pairs, tags ->
+            FavoritesTagContext(pairs = pairs, tags = tags)
+        }
     }
 
     init {
@@ -186,7 +188,12 @@ class FavoritesViewModel(
         }
         viewModelScope.launch {
             try {
-                repository.tags.observeSummaries().collect { summaries ->
+                retryTrigger.flatMapLatest {
+                    repository.tags.observeSummaries().catch { error ->
+                        AppLog.failure("FavoritesViewModel", "observeTags", error)
+                        emit(emptyList())
+                    }
+                }.collect { summaries ->
                     tagSummaries.value = summaries
                     val selectedTagId = browseOptions.value.selectedTagId
                     if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {

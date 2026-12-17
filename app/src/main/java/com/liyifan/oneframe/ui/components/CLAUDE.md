@@ -2,7 +2,7 @@ module: ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppWindowInsets.kt: appTopSafeInsets()（忽略系统栏显隐的状态栏+横向系统栏+屏幕开孔安全区）与 appSheetWindowInsets()（仅底部 safeDrawing 安全区，对齐 Material3 BottomSheetDefaults，避免弹层顶部空白带与横屏横向偏移），顶栏与播放器顶部浮层使用前者，首页网络媒体/目录标签/播放器 ModalBottomSheet 使用后者
+  AppWindowInsets.kt: appTopSafeInsets()（忽略系统栏显隐的状态栏+横向系统栏+屏幕开孔安全区）、appSheetWindowInsets()（仅底部 safeDrawing 安全区，对齐 Material3 BottomSheetDefaults，避免弹层顶部空白带与横屏横向偏移）与 appTopBarHeight()（顶栏内容高度偏移，普通字号取 TopAppBarExpandedHeight，大字号按两行标题与副标题行高加间距预留），顶栏与播放器顶部浮层使用前者，全局更新横幅用 appTopBarHeight 定位在顶栏下方，首页网络媒体/目录标签/播放器 ModalBottomSheet 使用后者
   AppTopBar.kt: AppTopBar 统一顶栏（显式 windowInsets = appTopSafeInsets() 与动态 expandedHeight，可选返回、标题/副标题、右侧 48dp 图标操作区，底部 1dp borderSubtle 发丝分隔线；标题带 heading 语义、根容器带 paneTitle，TV/键盘输入仅隐藏虚拟返回按钮，标题区只保留 heading 与 paneTitle 语义、不声明 focusable（初始焦点由页面可操作区承担），标题切换进入 EmphasizedDecelerate / 退出 EmphasizedAccelerate，字体倍率 ≥ FontScaleOption.XLARGE.scale（1.3×，由 shouldWrapAppTopBarText 判定）时标题与副标题允许 2 行并按行高扩展高度避免截断）
   AppButtons.kt: AppPrimaryButton（加载中保持 accent 底与 onAccent 的 AppSpinner Small、loading 语义 stateDescription/liveRegion，spinner 经 clearAndSetSemantics 清空自身进度语义避免重复播报）与 AppSecondaryButton（surfaceElevated + controlBorder CardBorderWidth 1dp，可选 destructive 使用 error 文字/描边），显式声明 Role.Button 供 TalkBack 识别为主要按钮，最小高度 48dp 且随大字号内容撑高（heightIn，垂直内边距 8dp），两者取 shapes.small 形状并经 AppFocusDefaults.cornerRadiusFor 按同一 shape 推导焦点环圆角
   AppCardContainer.kt: AppCardContainer 卡片容器统一组件（默认 surface、elevated 变体 surfaceElevated，统一 shapes.medium、CardBorderWidth borderSubtle 描边、无投影与 AppCard 内边距）与 AppCardClickableContainer 可点击卡片（复用 AppClickableSurface，整卡 Role.Button、shapes.medium 12dp 圆角自动推导焦点环），替代各页面重复手写 Surface 卡片

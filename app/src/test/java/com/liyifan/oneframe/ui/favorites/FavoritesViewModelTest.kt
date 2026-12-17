@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、数据流失败转 Error 与 retryLoad 重订阅、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
 [POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,10 +11,13 @@ import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagDao
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
@@ -44,7 +47,7 @@ class FavoritesViewModelTest {
     private data class Fixture(
         val viewModel: FavoritesViewModel,
         val mediaDao: FakeMediaItemDao,
-        val tagDao: FakeTagDao,
+        val tagDao: TagDao,
     )
 
     private class RecordingDispatcher(
@@ -72,6 +75,25 @@ class FavoritesViewModelTest {
             }
     }
 
+    private class FailingTagDao(
+        private val delegate: TagDao,
+        private val toggle: FailureToggle,
+    ) : TagDao by delegate {
+        override fun observeSummaries(): Flow<List<TagSummary>> =
+            if (toggle.fail) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeSummaries()
+            }
+
+        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> =
+            if (toggle.fail) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeAllMediaTagPairs()
+            }
+    }
+
     private fun createFixture(
         scope: kotlinx.coroutines.CoroutineScope,
         folderSourcePath: String = "Movies",
@@ -79,6 +101,7 @@ class FavoritesViewModelTest {
             mainDispatcherRule.testDispatcher.scheduler,
         ),
         folderFailure: FailureToggle? = null,
+        tagFailure: FailureToggle? = null,
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -123,13 +146,18 @@ class FavoritesViewModelTest {
         } else {
             baseFolderDao
         }
-        val tagDao = FakeTagDao(
+        val baseTagDao = FakeTagDao(
             initialTags = listOf(TagEntity(id = 5L, name = "Action", createdAt = 1L)),
             initialRefs = listOf(
                 MediaTagCrossRef(mediaId = 1L, tagId = 5L),
                 MediaTagCrossRef(mediaId = 2L, tagId = 5L),
             ),
         )
+        val tagDao: TagDao = if (tagFailure != null) {
+            FailingTagDao(baseTagDao, tagFailure)
+        } else {
+            baseTagDao
+        }
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = mediaDao,
@@ -404,6 +432,35 @@ class FavoritesViewModelTest {
         advanceUntilIdle()
         val ready = viewModel.uiState.value as FavoritesUiState.Ready
         assertEquals(listOf(1L, 2L), ready.entryIds())
+    }
+
+    @Test
+    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() = runTest(mainDispatcherRule.testDispatcher) {
+        val toggle = FailureToggle(fail = true)
+        val fixture = createFixture(backgroundScope, tagFailure = toggle)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val before = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(listOf(1L, 2L), before.entryIds())
+        assertTrue("标签流失败时标签摘要应为空", before.tags.isEmpty())
+        assertTrue(before.groups.single().entries.all { entry -> entry.tags.isEmpty() })
+
+        toggle.fail = false
+        viewModel.retryLoad()
+        advanceUntilIdle()
+        val after = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(listOf(5L), after.tags.map { tag -> tag.id })
+        assertEquals(
+            listOf(5L),
+            after.groups.single().entries.first { entry -> entry.item.id == 1L }.tags.map { it.id },
+        )
+        viewModel.setTagFilter(5L)
+        advanceUntilIdle()
+        assertEquals(5L, (viewModel.uiState.value as FavoritesUiState.Ready).selectedTagId)
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
     }
 
 }

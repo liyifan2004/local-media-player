@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
-[POS]: ui/update 的更新提示与设置展示组件。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（定位在 AppTopBar 下方：appTopSafeInsets 状态栏安全区 + appTopBarHeight 顶栏高度偏移，无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在顶栏之下避免遮挡返回/搜索/导入；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppLinearProgress
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.appTopBarHeight
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -77,6 +78,7 @@ import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
+import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import com.liyifan.oneframe.update.shouldShowPrompt
 import kotlin.math.roundToInt
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -295,6 +297,7 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(appTopSafeInsets())
+            .padding(top = appTopBarHeight())
             .padding(horizontal = AppLayout.screenHorizontal, vertical = Spacing.s8),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -545,6 +548,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
             confirmMobileRetry = true
         }
     }
+    val announceStatus = shouldAnnounceUpdateStatusInCard(state)
     AppCardContainer(padding = AppSpacing.cardPadding) {
         Text(
             text = stringResource(R.string.update_current_version, state.currentVersionName),
@@ -560,7 +564,11 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 } else {
                     appColors.textTertiary
                 },
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = if (announceStatus) {
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                },
             )
             val downloadProgress = state.downloadProgress
             if (state.downloading && downloadProgress != null) {

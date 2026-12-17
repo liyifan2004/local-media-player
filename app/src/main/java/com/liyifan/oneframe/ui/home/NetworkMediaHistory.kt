@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.util.Locale；依赖 domain（MediaType、NaturalOrder、NetworkMediaPolicy）
-[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaRemovalSnapshot 与 NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries/savedMetadataFor/removalSnapshot/restoreRemoval 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
-[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
+[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaPlayback、NetworkMediaRemovalSnapshot 与 NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries/savedMetadataFor/playbackFor/removalSnapshot/restoreRemoval 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
+[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝；playbackFor 生成播放交接元数据并仅在标题/类型缺失时回退推导；删除撤销只把被删条目按原索引插回当前列表（已存在忽略），不覆盖后续修改。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,11 +21,18 @@ data class NetworkMediaEntry(
     val lastUsedAt: Long = 0L,
 )
 
-/** 删除前快照：保存规范化排序后的完整列表与原条目位置，供撤销 Snackbar 恢复。 */
+/** 删除前快照：保存规范化排序前的完整列表与原条目位置，供撤销 Snackbar 按原索引插回。 */
 data class NetworkMediaRemovalSnapshot(
     val entries: List<NetworkMediaEntry>,
     val removed: NetworkMediaEntry,
     val index: Int,
+)
+
+/** 网络媒体交给播放页的交接数据：保存标题与媒体类型，仅缺失时回退 URL 推导。 */
+data class NetworkMediaPlayback(
+    val url: String,
+    val title: String,
+    val mediaType: MediaType,
 )
 
 object NetworkMediaHistoryPolicy {
@@ -239,8 +246,37 @@ object NetworkMediaHistoryPolicy {
         )
     }
 
-    /** 撤销删除：恢复删除前快照列表（保留收藏标记、标题、媒体类型与顺序）。 */
-    fun restoreRemoval(snapshot: NetworkMediaRemovalSnapshot): List<NetworkMediaEntry> = snapshot.entries
+    /** 解析播放交接数据：保留保存的标题与媒体类型，仅缺失时按规范化 URL 回退推导。 */
+    fun playbackFor(
+        entry: NetworkMediaEntry,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
+    ): NetworkMediaPlayback {
+        val normalized = normalizeUrl(entry.url) ?: entry.url.trim()
+        val title = entry.title.trim().ifEmpty {
+            NetworkMediaPolicy.titleFromUrl(normalized, fallbackTitle)
+        }
+        return NetworkMediaPlayback(
+            url = normalized,
+            title = title,
+            mediaType = entry.mediaType ?: NetworkMediaPolicy.mediaTypeFromUrl(normalized),
+        )
+    }
+
+    /**
+     * 撤销删除：只把快照中被删条目按原索引插回当前列表，保留删除后发生的其他增删改。
+     * 当前列表已存在同去重键条目时忽略插入；原索引越界时夹取到当前列表末尾。
+     */
+    fun restoreRemoval(
+        snapshot: NetworkMediaRemovalSnapshot,
+        currentEntries: List<NetworkMediaEntry>,
+    ): List<NetworkMediaEntry> {
+        val removedKey = urlKey(snapshot.removed.url)
+        if (currentEntries.any { entry -> urlKey(entry.url) == removedKey }) return currentEntries
+        val insertIndex = snapshot.index.coerceIn(0, currentEntries.size)
+        return currentEntries.toMutableList().apply {
+            add(insertIndex, snapshot.removed)
+        }
+    }
 
     /** 按规范化 URL 去重键移除单条记录。 */
     fun removeEntry(entries: List<NetworkMediaEntry>, url: String): List<NetworkMediaEntry> {

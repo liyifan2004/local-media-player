@@ -227,7 +227,7 @@ omitted: []
 | `AppDropdownMenu.kt` | `AppDropdownMenu` / `AppDropdownMenuItem` | 菜单项统一入口：共享 `MutableInteractionSource` + `AppFocusIndication` 焦点环、`Role.Button`、最小 48dp 触达；页面禁止裸用 Material3 `DropdownMenuItem` |
 | `FilterChips.kt` | `FilterToggleChip` / `TagFilterChip` | 跨页面共享筛选芯片（Switch/Button 角色、48dp 触达、焦点环）；搜索/历史/收藏/目录筛选均复用 |
 | `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 纯时间气泡，含 176×99dp 帧预览时扩展为 188dp（`AppComponentTokens.ScrubBubbleWidth` / `ScrubBubblePreviewWidth` / `ScrubPreviewWidth` / `ScrubPreviewHeight`）；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
-| `PlayerGestures.kt` | `PlayerGestureLayer` | 单击抬起立即响应（无 300ms 延迟与按压死区）、系统 `doubleTapTimeout` 双击窗口、长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
+| `PlayerGestures.kt` | `PlayerGestureLayer` | 双击手势开启时，单击延迟到系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，窗口内第二击触发双击并取消待定单击；关闭双击时单击抬起立即触发；长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
 | `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
 
 ### 5.1 缩略图比例
@@ -240,12 +240,12 @@ omitted: []
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
 - **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。未看完统一经 `MediaWatchStatusPolicy.isUnfinished` 判定（含片尾 3 秒阈值），手动标记已播完后 Hero 推进同目录下一个而不是显示 100% 继续播放。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动；标题行「查看全部/清空」在字号倍率 ≥1.3 时移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 `heading` 语义。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名、位置说明、分类计数。
-- **空状态**：`EmptyState` +「导入文件夹」主按钮，居中于内容区。
+- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格，内部缩略图关闭自身描边避免卡片双线），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名按 `titleSmall` 两行行高预留最小高度使同行卡片等高、位置说明、分类计数；根文件夹（路径为空）隐藏重命名入口，显示名固定为本地化根名。
+- **空状态**：`EmptyState` +「导入文件夹」主按钮，可垂直滚动居中于内容区并叠加底部/IME 安全 padding，2.0× 字体或横屏下按钮仍可达。
 
 ### 6.2 目录页
 - 顶栏为文件夹名、媒体总数与网格/列表切换；子目录显示 48dp 热区的 `BreadcrumbBar`。
-- 网格：子文件夹卡（`surface` + `borderSubtle`）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
+- 网格：子文件夹卡（`surface` + `borderSubtle`，标题按 `titleSmall` 两行行高预留最小高度使同行卡片底边对齐）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
 - 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
 - 顶栏只保留标题/返回、播放队列与搜索；排序/视图/多选位于第二行；面包屑、筛选摘要与筛选芯片作为内容列表首个 header 项随列表滚动，横屏（370–425dp 高度）与 IME 弹出时不再挤占顶栏导致结果区被裁剪。
 - `PlaybackFilter` 与 `MediaTypeFilter` 两个 `selectableGroup` 分别以分组标题作为 `contentDescription`，TalkBack 可区分分组。
@@ -258,16 +258,16 @@ omitted: []
 - 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹分组容器（`surface` + `borderSubtle`）内 Checkbox + 内容区进入；直属媒体独立分组。
 - 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交；配置重建后导入成功终态由 ViewModel 暴露并由当前 ImportRoute 消费后返回首页显示汇总。
 - TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；上次路径经 `rememberSaveable` 记忆，仅路径实际变化时列表滚到首项，配置重建由 LazyListState Saver 恢复位置；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
-- 搜索结果标题、路径与卡片统一 16dp 栅格（`groupedInset` 8dp + `rowContentInset` 8dp）；无结果空态消费 `bottomInset`/IME 并可滚动居中，避免清除搜索按钮被键盘遮挡。
+- 搜索结果标题、路径与卡片统一 16dp 栅格（`groupedInset` 8dp + `rowContentInset` 8dp）；扫描失败错误条左右均为 `safeStart/End + groupedInset + rowContentInset` 的对称 16dp 栅格；无结果空态消费 `bottomInset`/IME 并可滚动居中，避免清除搜索按钮被键盘遮挡。
 
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
-- 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义。
+- 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义；帮助页每个说明条目可聚焦（`focusGroup` + `focusable`），TV 遥控器可逐项移动焦点并滚动，初始焦点失败时 `moveFocus(Next)` 兜底。
 - **主题选择**：按浅色/深色两段分组展示九套主题卡，常规字号按宽度 2 列（宽屏 4 列），字体倍率 ≥1.5×（约 200% 字号）降为单列；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。同行主题卡以 `Row.height(IntrinsicSize.Max)` + 卡片 `fillMaxHeight()` 等高，常规字号标题单行、描述最多两行省略；大字体倍率下标题允许 2 行、描述允许 4 行，保证英文主题名完整可辨。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
-- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）。
+- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）；全局更新提示条定位在 `AppTopBar` 下方（`appTopSafeInsets()` 状态栏安全区 + `appTopBarHeight()` 顶栏内容高度偏移），不遮挡返回/搜索/导入，关闭与操作按钮保持可达。
 
 ### 6.5 播放器（视频）
 ```
@@ -295,7 +295,7 @@ omitted: []
 ### 6.7 底部弹层
 - 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区；`contentWindowInsets` 统一使用 `appSheetWindowInsets()` = `WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)`（仅底部安全区，对齐 Material3 BottomSheetDefaults），不得再叠加顶部状态栏或横向安全区，避免弹层顶部空白带与横屏横向偏移。
 - 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画；标签弹层以单一 `LazyColumn` 承载标题/预设/输入/错误/标签项/关闭按钮，禁止外层滚动嵌套限高列表。
-- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；全部页面 `Scaffold` 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费 `padding`，首页展开宽度 `HomeNavigationRail` 内部 `windowInsets` 归零、Rail 与内容只消费单次 `safeStart`/`safeEnd`；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器（含导入搜索无结果、标签无标签/搜索无结果）叠加底部/IME 安全区并可滚动居中避免键盘遮挡按钮。
+- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；全部页面 `Scaffold` 显式 `contentWindowInsets = WindowInsets.safeDrawing` 并消费 `padding`，首页展开宽度 `HomeNavigationRail` 内部 `windowInsets` 归零、Rail 与内容只消费单次 `safeStart`/`safeEnd`；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器（权限页、导入扫描失败/取消/无媒体、首页、目录加载失败/不存在/空目录、隐藏媒体、收藏、历史、导入搜索无结果、标签无标签/搜索无结果）叠加底部/IME 安全区并可滚动居中，2.0× 字体与横屏下按钮不被裁切。
 
 - 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
@@ -304,14 +304,14 @@ omitted: []
 - 搜索页在 `uiState` 有订阅者时观察 `observeAllItems()`（离开搜索页停止全表观察），从播放页返回后把最新进度、观看状态与收藏同步回当前 `rawResults` 并按当前筛选排序重建结果，不重置筛选条件。
 - 搜索结果隐藏、历史移除与隐藏、收藏取消与隐藏的可撤销 Snackbar 均携带目标媒体 id/查询；ViewModel 按条目 id/查询保存快照，撤销回调只恢复对应条目，连续多条操作各自撤销互不影响；搜索历史删除只按原位置重插被删查询（不恢复整份旧快照），后续新增/清空/删除使旧撤销失效；标签连续合并按 mergeId 定向撤销，不误撤销其他合并。
 - 标签页 Loading/Error（重试）/空态/无匹配态与搜索框齐全应用 `bottomInset`/IME 并可滚动居中；标签弹窗、搜索框与导入搜索框的提交仅在触屏清焦点，TV/键盘保持输入框或聚焦首项。
-- 搜索、历史、收藏与标签页的 `liveRegion` 只挂在文本节点或带 `mergeDescendants`/`contentDescription` 的语义节点，不挂在无文本未合并容器；多选操作栏以独立已选数量 `contentDescription` 加 polite liveRegion 播报；更新横幅 liveRegion 仅播报阶段消息（下载百分比单独文本不逐%打断）；首焦点按状态 key 变化重新聚焦并在失败时 moveFocus 兜底。
+- 搜索、历史、收藏与标签页的 `liveRegion` 只挂在文本节点或带 `mergeDescendants`/`contentDescription` 的语义节点，不挂在无文本未合并容器；空态/错误态统一由 `EmptyState` 内置合并节点播报，页面不再外层重复声明；多选操作栏以独立已选数量 `contentDescription` 加 polite liveRegion 播报；更新横幅 liveRegion 仅播报阶段消息（下载百分比单独文本不逐%打断），全局横幅显示时设置页更新状态卡不重复播报；首焦点按状态 key 变化重新聚焦并在失败时 moveFocus 兜底。
 - 播放历史与收藏 ViewModel 注入 `computationDispatcher`（默认 `Dispatchers.Default`），派生链经 `flowOn` 移出主线程。
 
 ## 7. 交互与动效规范
 
 | 主题 | 规范 |
 |---|---|
-| 手势参数 | `touchSlop` 来自系统；单击抬起立即触发，第二次按下在系统 `doubleTapTimeout` 窗口内触发双击；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴；手势取消调用 cancel 回调回滚；TalkBack 触摸探索开启时禁用手势层 |
+| 手势参数 | `touchSlop` 来自系统；双击手势开启时单击在系统 `doubleTapTimeout`（约 300ms 防双击窗口）后触发，第二次按下在窗口内触发双击并取消待定单击（防双击误触）；关闭双击时单击抬起立即触发；长按使用系统 `longPressTimeoutMillis`；一次手势锁定横轴或纵轴；手势取消调用 cancel 回调回滚；TalkBack 触摸探索开启时禁用手势层 |
 | 触觉反馈 | 双击跳转、长按倍速起止：`LongPress`；播放/暂停、进度条起步与端点吸附：`TextHandleMove` 轻反馈；不逐帧震动 |
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |

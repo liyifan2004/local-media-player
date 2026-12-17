@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryMessage、data（MediaRepository/ImportedFolderEntity/MediaItemEntity/MediaTagCrossRef/TagEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
+[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
 [POS]: ui/history ViewModel 的 JVM 单元测试，用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -13,9 +13,12 @@ import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagDao
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.HistoryFilter
+import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
@@ -50,7 +53,7 @@ class HistoryViewModelTest {
     private data class Fixture(
         val viewModel: HistoryViewModel,
         val mediaDao: FakeMediaItemDao,
-        val tagDao: FakeTagDao,
+        val tagDao: TagDao,
         val messages: MutableList<HistoryMessage>,
     )
 
@@ -143,9 +146,29 @@ class HistoryViewModelTest {
             }
     }
 
+    private class FailingTagDao(
+        private val delegate: TagDao,
+        private val toggle: FailureToggle,
+    ) : TagDao by delegate {
+        override fun observeSummaries(): Flow<List<TagSummary>> =
+            if (toggle.fail) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeSummaries()
+            }
+
+        override fun observeAllMediaTagPairs(): Flow<List<MediaTagPair>> =
+            if (toggle.fail) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeAllMediaTagPairs()
+            }
+    }
+
     private fun withFixture(
         computationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
         folderFailure: FailureToggle? = null,
+        tagFailure: FailureToggle? = null,
         block: suspend (Fixture) -> Unit,
     ) = runBlocking {
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
@@ -160,13 +183,18 @@ class HistoryViewModelTest {
         } else {
             baseFolderDao
         }
-        val tagDao = FakeTagDao(
+        val baseTagDao = FakeTagDao(
             initialTags = listOf(TagEntity(id = 5L, name = "Action", createdAt = 1L)),
             initialRefs = listOf(
                 MediaTagCrossRef(mediaId = 1L, tagId = 5L),
                 MediaTagCrossRef(mediaId = 5L, tagId = 5L),
             ),
         )
+        val tagDao: TagDao = if (tagFailure != null) {
+            FailingTagDao(baseTagDao, tagFailure)
+        } else {
+            baseTagDao
+        }
         val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val repository = MediaRepository(
             folderDao = folderDao,
@@ -563,6 +591,24 @@ class HistoryViewModelTest {
             viewModel.retryLoad()
             val ready = viewModel.awaitReady()
             assertEquals(listOf(1L, 2L, 6L, 3L), ready.entryIds())
+        }
+    }
+
+    @Test
+    fun retry_load_resubscribes_tag_summaries_and_tag_pairs() {
+        val toggle = FailureToggle(fail = true)
+        withFixture(tagFailure = toggle) { fixture ->
+            val viewModel = fixture.viewModel
+            val before = viewModel.awaitReady()
+            assertTrue("标签流失败时标签摘要应为空", before.tags.isEmpty())
+
+            toggle.fail = false
+            viewModel.retryLoad()
+            viewModel.awaitReady { state -> state.tags.map { tag -> tag.id } == listOf(5L) }
+            viewModel.setTagFilter(5L)
+            viewModel.awaitReady { state ->
+                state.selectedTagId == 5L && state.entryIds() == listOf(1L)
+            }
         }
     }
 }

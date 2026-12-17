@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.home.NetworkMediaEntry、NetworkMediaHistoryPolicy、NetworkMediaHistoryCodec；依赖 domain.MediaType
-[OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则与编解码测试）
-[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则、再次播放复用已保存标题/类型、删除撤销快照恢复，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
+[OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则、播放交接元数据、按原索引撤销删除与编解码测试）
+[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则、再次播放复用已保存标题/类型、playbackFor 交接元数据回退、删除撤销只按原索引插回当前列表不覆盖后续修改，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -357,7 +357,7 @@ class NetworkMediaHistoryTest {
     }
 
     @Test
-    fun removalSnapshot_restores_previous_entries_including_favorite_and_custom_title() {
+    fun removalSnapshot_restores_removed_entry_at_original_index_with_custom_title_and_favorite() {
         val recent = entry(
             url = "https://example.com/recent.mp4",
             title = "最近",
@@ -378,7 +378,82 @@ class NetworkMediaHistoryTest {
 
         val afterRemove = NetworkMediaHistoryPolicy.removeEntry(entries, favorite.url)
         assertEquals(listOf("https://example.com/recent.mp4"), afterRemove.map { it.url })
-        assertEquals(entries, NetworkMediaHistoryPolicy.restoreRemoval(snapshot!!))
+        val restored = NetworkMediaHistoryPolicy.restoreRemoval(snapshot!!, afterRemove)
+        assertEquals(listOf(recent.url, favorite.url), restored.map { it.url })
+        assertEquals(favorite, restored[1])
+        assertEquals(entries, restored)
         assertNull(NetworkMediaHistoryPolicy.removalSnapshot(entries, "https://example.com/missing.mp4"))
+    }
+
+    @Test
+    fun restoreRemoval_preserves_changes_after_removal_and_ignores_existing_entry() {
+        val first = entry("https://example.com/first.mp4", title = "一", lastUsedAt = 100L)
+        val removed = entry("https://example.com/removed.mp4", title = "被删", lastUsedAt = 200L)
+        val third = entry("https://example.com/third.mp4", title = "三", lastUsedAt = 300L)
+        val snapshot = NetworkMediaHistoryPolicy.removalSnapshot(listOf(first, removed, third), removed.url)!!
+
+        val addedLater = entry("https://example.com/later.mp4", title = "新加", lastUsedAt = 400L)
+        val editedFirst = first.copy(title = "一·改")
+        val current = listOf(addedLater, editedFirst, third)
+
+        val restored = NetworkMediaHistoryPolicy.restoreRemoval(snapshot, current)
+        assertEquals(
+            listOf(addedLater, removed, editedFirst, third).map { it.url },
+            restored.map { it.url },
+        )
+        assertEquals("被删", restored[1].title)
+        assertEquals("一·改", restored[2].title)
+
+        val alreadyPresent = listOf(first, removed.copy(title = "已存在的版本"), addedLater)
+        assertEquals(
+            alreadyPresent,
+            NetworkMediaHistoryPolicy.restoreRemoval(snapshot, alreadyPresent),
+        )
+    }
+
+    @Test
+    fun restoreRemoval_clamps_original_index_to_current_list_size() {
+        val first = entry("https://example.com/first.mp4", title = "一", lastUsedAt = 100L)
+        val second = entry("https://example.com/second.mp4", title = "二", lastUsedAt = 200L)
+        val snapshot = NetworkMediaHistoryPolicy.removalSnapshot(listOf(first, second), second.url)!!
+        val restored = NetworkMediaHistoryPolicy.restoreRemoval(snapshot, listOf(first))
+        assertEquals(listOf(first.url, second.url), restored.map { it.url })
+    }
+
+    @Test
+    fun playbackFor_preserves_saved_title_and_type_and_falls_back_only_when_missing() {
+        val saved = entry(
+            url = " https://example.com/clip.mp4 ",
+            title = "我的标题",
+            type = MediaType.AUDIO,
+        )
+        val playback = NetworkMediaHistoryPolicy.playbackFor(saved, fallbackTitle = "Network")
+        assertEquals("https://example.com/clip.mp4", playback.url)
+        assertEquals("我的标题", playback.title)
+        assertEquals(MediaType.AUDIO, playback.mediaType)
+
+        val missingTitleAndType = NetworkMediaEntry(
+            url = "https://cdn.example.com/music/song.mp3",
+            title = "   ",
+            mediaType = null,
+        )
+        val derived = NetworkMediaHistoryPolicy.playbackFor(
+            missingTitleAndType,
+            fallbackTitle = "Network",
+        )
+        assertEquals("song.mp3", derived.title)
+        assertEquals(MediaType.AUDIO, derived.mediaType)
+
+        val emptyTitleWithPath = NetworkMediaEntry(
+            url = "https://cdn.example.com/",
+            title = "",
+            mediaType = MediaType.VIDEO,
+        )
+        val fallback = NetworkMediaHistoryPolicy.playbackFor(
+            emptyTitleWithPath,
+            fallbackTitle = "Network",
+        )
+        assertEquals("Network", fallback.title)
+        assertEquals(MediaType.VIDEO, fallback.mediaType)
     }
 }

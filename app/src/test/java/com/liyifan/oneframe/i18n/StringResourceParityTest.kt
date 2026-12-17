@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖标准库 javax.xml.parsers.DocumentBuilderFactory 与 java.io.File；读取 app/src/main/res 下 values 与 values-en 的全部 XML 字符串资源
-[OUTPUT]: 导出 StringResourceParityTest（中英字符串键集一致性、重复键、printf 占位符序列一致性、非空与 XML 良构门禁）
+[OUTPUT]: 导出 StringResourceParityTest（中英字符串键集一致性、重复键、printf 占位符序列一致性、非空、XML 良构、禁止大写 \\U 转义与英文导入分隔符转义门禁）
 [POS]: test/i18n 唯一边界测试。机器验证 res/values 与 res/values-en 的翻译完整性与格式化占位符契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -303,6 +303,48 @@ class StringResourceParityTest {
         if (problems.isNotEmpty()) {
             fail("存在空翻译：\n" + problems.joinToString("\n"))
         }
+    }
+
+    @Test
+    fun resources_never_use_uppercase_unicode_escape() {
+        val resDir = resolveResDir()
+        val badEscape = Regex("""\\U[0-9A-Fa-f]{4}""")
+        val problems = resDir.listFiles { file -> file.isDirectory && file.name.startsWith("values") }
+            ?.sortedBy { it.name }
+            .orEmpty()
+            .flatMap { dir ->
+                dir.listFiles { file -> file.isFile && file.name.endsWith(".xml") }
+                    ?.sortedBy { it.name }
+                    .orEmpty()
+                    .map { file -> dir.name to file }
+            }
+            .flatMap { (locale, file) ->
+                file.readLines(Charsets.UTF_8).mapIndexedNotNull { index, line ->
+                    if (badEscape.containsMatchIn(line)) {
+                        "$locale/${file.name}:${index + 1}: ${line.trim()}"
+                    } else {
+                        null
+                    }
+                }
+            }
+        assertTrue(
+            "资源中出现无效的大写 \\U 转义（Android 仅支持 \\uXXXX）：\n" + problems.joinToString("\n"),
+            problems.isEmpty(),
+        )
+    }
+
+    @Test
+    fun english_import_result_separator_uses_valid_escape() {
+        val en = loadLocale(resolveResDir(), "values-en").stringEntries
+            .first { entry -> entry.name == "import_result_separator" }
+        assertTrue(
+            "英文 import_result_separator 必须是句点加有效空格转义，实际=${en.value}",
+            en.value == ".\\u0020" || en.value == ". ",
+        )
+        assertTrue(
+            "英文 import_result_separator 不得包含大写 \\U 坏转义",
+            !en.value.contains("\\U"),
+        )
     }
 
     @Test

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，显示名支持本地化根名与未命名回退，整卡焦点修饰 cardModifier 与外层 modifier 分离）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleSmall 两行行高预留最小高度与页脚最小高度使同行卡片等高，整卡焦点修饰 cardModifier 与外层 modifier 分离）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
 [POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -50,6 +50,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,7 +64,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
-import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -342,7 +342,7 @@ internal fun FolderTile(
 ) {
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val rootFolderName = stringResource(R.string.home_internal_storage)
-    val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
+    val displayName = if (FolderAliasPolicy.isRootFolder(summary.folder.sourcePath)) {
         rootFolderName
     } else {
         FolderAliasPolicy.displayName(
@@ -351,6 +351,11 @@ internal fun FolderTile(
             unnamedFolderFallback,
         )
     }
+    val titleLineHeight = with(LocalDensity.current) {
+        MaterialTheme.typography.titleSmall.lineHeight.toDp()
+    }
+    val titleMinHeight = titleLineHeight + titleLineHeight
+    val canRename = !FolderAliasPolicy.isRootFolder(summary.folder.sourcePath)
     val videoLabel = pluralStringResource(
         R.plurals.home_footer_video_count_format,
         summary.videoCount,
@@ -430,6 +435,7 @@ internal fun FolderTile(
                         color = appColors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.heightIn(min = titleMinHeight),
                     )
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
@@ -445,7 +451,10 @@ internal fun FolderTile(
                     )
                     Spacer(Modifier.height(AppSpacing.tightGap))
                     if (isScanning) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.heightIn(min = AppSpinnerDefaults.SmallSize),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             AppSpinner(
                                 size = AppSpinnerDefaults.SmallSize,
                                 strokeWidth = AppSpinnerDefaults.SmallStroke,
@@ -466,6 +475,7 @@ internal fun FolderTile(
                             color = appColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.heightIn(min = AppSpinnerDefaults.SmallSize),
                         )
                     }
                 }
@@ -600,28 +610,30 @@ internal fun FolderTile(
                         },
                     )
                 }
-                AppDropdownMenuItem(
-                    text = {
-                        Text(
-                            text = renameLabel,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textPrimary,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = AppIcons.Edit,
-                            contentDescription = null,
-                            tint = appColors.textSecondary,
-                            modifier = Modifier.size(AppIconSize.s20),
-                        )
-                    },
-                    modifier = Modifier.heightIn(min = Spacing.s48),
-                    onClick = {
-                        menuExpanded = false
-                        onRenameRequest()
-                    },
-                )
+                if (canRename) {
+                    AppDropdownMenuItem(
+                        text = {
+                            Text(
+                                text = renameLabel,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = appColors.textPrimary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.Edit,
+                                contentDescription = null,
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        onClick = {
+                            menuExpanded = false
+                            onRenameRequest()
+                        },
+                    )
+                }
                 AppDropdownMenuItem(
                     text = {
                         Text(

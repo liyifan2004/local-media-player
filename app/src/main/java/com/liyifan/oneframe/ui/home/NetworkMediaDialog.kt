@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
-[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（快照恢复）与清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
+[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -85,6 +85,12 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import kotlinx.coroutines.launch
 
+/** 仅在弹窗首次打开时判定是否自动聚焦主输入框：TV/键盘始终聚焦，触屏仅首次打开且确无历史时聚焦。 */
+internal fun shouldAutoFocusNetworkMediaInput(
+    televisionOrKeyboardInput: Boolean,
+    entriesEmptyAtOpen: Boolean,
+): Boolean = televisionOrKeyboardInput || entriesEmptyAtOpen
+
 @Composable
 internal fun networkUrlErrorMessage(error: NetworkUrlError): String =
     stringResource(networkUrlErrorMessageRes(error))
@@ -102,7 +108,7 @@ internal fun networkUrlErrorMessageRes(error: NetworkUrlError): Int = when (erro
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NetworkMediaDialog(
-    onPlay: (String) -> Unit,
+    onPlay: (NetworkMediaEntry) -> Unit,
     onDismiss: () -> Unit,
     visible: Boolean = true,
 ) {
@@ -169,7 +175,9 @@ internal fun NetworkMediaDialog(
                     duration = SnackbarDuration.Long,
                 )
                 if (result == SnackbarResult.ActionPerformed) {
-                    persistHistory(NetworkMediaHistoryPolicy.restoreRemoval(snapshot))
+                    persistHistory(
+                        NetworkMediaHistoryPolicy.restoreRemoval(snapshot, entries),
+                    )
                 }
             }
         }
@@ -199,7 +207,7 @@ internal fun NetworkMediaDialog(
             if (!saved) {
                 Toast.makeText(context, notSavedNotice, Toast.LENGTH_LONG).show()
             }
-            onPlay(normalized)
+            onPlay(entry)
             onDismiss()
         }
     }
@@ -214,14 +222,22 @@ internal fun NetworkMediaDialog(
     val hasRecent = entries.any { !it.isFavorite }
 
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
-    LaunchedEffect(televisionOrKeyboardInput, entries.isEmpty(), rendered) {
-        if (!rendered) return@LaunchedEffect
-        if (televisionOrKeyboardInput || entries.isEmpty()) {
+    val entriesEmptyAtOpen = remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(rendered) {
+        if (!rendered) {
+            entriesEmptyAtOpen.value = null
+            return@LaunchedEffect
+        }
+        val initialEmpty = entriesEmptyAtOpen.value ?: entries.isEmpty().also {
+            entriesEmptyAtOpen.value = it
+        }
+        if (!shouldAutoFocusNetworkMediaInput(televisionOrKeyboardInput, initialEmpty)) {
+            return@LaunchedEffect
+        }
+        withFrameNanos { }
+        if (runCatching { focusRequester.requestFocus() }.isFailure) {
             withFrameNanos { }
-            if (runCatching { focusRequester.requestFocus() }.isFailure) {
-                withFrameNanos { }
-                runCatching { focusRequester.requestFocus() }
-            }
+            runCatching { focusRequester.requestFocus() }
         }
     }
 

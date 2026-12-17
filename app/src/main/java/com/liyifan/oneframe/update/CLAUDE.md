@@ -3,7 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   UpdateModels.kt: ReleaseInfo 与 UpdateUiState（UpdateErrorKind 27 类含 DOWNLOAD_TIMEOUT 与 errorKind/errorDetail/errorDetailKind/hasError 及 withUpdateError/withoutUpdateError，保留 errorMessage 兼容）；BackgroundCheckOutcome SUCCESS/RETRY/FAILURE；UpdateDownloadException 携带结构化错误类型与详情
-  UpdatePromptPolicy.kt: 更新提示纯规则：shouldShowPrompt、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（「稍后」24 小时后重新提醒）、shouldNotifyAvailable、resolveSkippedVersionForCheck、shouldApplyOfflineMode（状态/偏好均与目标一致时早返回）、shouldWaitForWifiOnRetry（重试下载在计费网络等待 Wi-Fi）与 resolveGlobalUpdateBanner/UpdateGlobalBannerKind（就绪+hasError 优先返回 ERROR）
+  UpdatePromptPolicy.kt: 更新提示纯规则：shouldShowPrompt、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（「稍后」24 小时后重新提醒）、shouldNotifyAvailable、resolveSkippedVersionForCheck、shouldApplyOfflineMode（状态/偏好均与目标一致时早返回）、shouldWaitForWifiOnRetry（重试下载在计费网络等待 Wi-Fi）与 resolveGlobalUpdateBanner/UpdateGlobalBannerKind（就绪+hasError 优先返回 ERROR）、shouldAnnounceUpdateStatusInCard（横幅不可见时设置卡状态才启用 liveRegion）
   GitHubReleaseSource.kt: 访问公开仓库 releases/latest，由 302 Location 解析最新 tag（parseLatestReleaseLocation 为纯解析函数），并按固定资产名 app-release.apk 拼装下载地址
   UpdateVerification.kt: 安全校验纯函数：isAllowedDownloadUrl（仅 https 且 github.com 或 *.githubusercontent.com，URISyntaxException 返回 false）、sha256Hex、isPathInsideUpdatesDir（canonicalPath 边界，IOException 或 SecurityException 返回 false）
   UpdateDownloader.kt: HTTPS 下载 APK 到 filesDir/updates，连接超时 30s / 读取超时 60s，最多 4 次指数退避自动重试并保留临时文件通过 HTTP Range 断点续传（206 追加、200 重下、416 重置），校验完整字节数与包名/versionCode/versionName/签名，超时归一为 DOWNLOAD_TIMEOUT；按 32KB 分块与 100ms/64KB 节流回调进度，重试/最终失败/重定向解析异常记录 AppLog
