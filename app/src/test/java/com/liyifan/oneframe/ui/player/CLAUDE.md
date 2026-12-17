@@ -10,7 +10,7 @@ members:
   PlayerNotificationPermissionTest.kt: 通知权限引导纯规则测试（SDK<33/已授权/未询问/已提示/拒绝后不弹/允许条件，6 个用例）
   SeekPreviewDiskCacheTest.kt: seek_previews 磁盘缓存策略测试（目录统计、字节/文件数上限最旧淘汰、空子目录清理、clear 结果与写入裁剪节流，8 个用例）
   PlayerOverlayContrastTest.kt: 播放器顶栏/底栏/常驻标题遮罩 token 对比度门禁（白/中灰/黑帧合成白字 ≥4.5:1、顶栏与常驻标题 ≥0.65、底部工具区 ≥0.75）与视频中心次级控制按钮 BadgeScrim 圆底白图标 ≥3:1/步长文字 ≥4.5:1，3 个用例
-  PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在退出/Activity 结束触发与配置重建豁免、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
+  PlayerLifecyclePolicyTest.kt: 播放生命周期与 TV 锁屏纯规则测试（退出清理仅在用户退出或 Activity finishing 触发，配置重建与系统回收后台 Activity 保持后台播放、服务端进度落盘准入要求正 mediaId/已知时长/无前台观察者/非无痕、解锁浮层仅触屏非 TalkBack 自动隐藏，3 个用例）
   PlaybackSessionHolderTest.kt: 共享睡眠定时持有器单测（多 owner 共享同一协调器与 StateFlow、最后一个释放清理持久化、PlaybackSessionLifecycle 会话结束广播清理定时、新会话不恢复旧记录，2 个用例；注入恢复调度器验证异步恢复不阻塞）
   PlayerProgressContrastTest.kt: 播放进度条对比度门禁（九套主题音频进度底轨/缓冲/已播/滑块 ≥3:1 与缓冲/已播 ≥1.5:1、视频最坏白帧+底栏遮罩 ScrubTrack/ScrubBufferedTrack/白填充对比、HUD 24% 白底轨与白填充 ≥3:1，3 个用例）
   PlayerDeepLinkTargetTest.kt: 播放页同目标深链忽略规则测试（同路由参数或引擎当前媒体忽略、不同目标或其他页面不忽略，1 个用例）
@@ -34,4 +34,5 @@ members:
   PlayerTenthRoundStructureTest.kt: 第十轮复验结构门禁与纯规则（竖屏音频中心控制组居中与内容安全边距、焦点目标 onFocusChanged 实际 hasFocus 判定与禁止 requestFocus().isSuccess/isFailure、外部媒体动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION、PiP 抑制标记 StateFlow 驱动参数刷新、HUD 与音量倍速状态下沉子组合并引用 InteractionTiming.HudVisibleMs、CurrentAppRoute 路由状态同步、第九轮关键修复未回归，6 个用例）
   PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈浮层 Dialog 展示 HUD/Snackbar、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、步进按钮动态 stateDescription、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录，10 个用例）
   PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外、重新输入链接弹窗 initialUrl 预填与禁用色、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口，6 个用例）
+  PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题层级、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

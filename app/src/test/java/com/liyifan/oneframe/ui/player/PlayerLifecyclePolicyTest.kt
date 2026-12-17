@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.player.shouldStopPlaybackOnDispose、ui.player.shouldAutoHideLockOverlay 与 playback.shouldServicePersistProgress
-[OUTPUT]: 导出 PlayerLifecyclePolicyTest（退出清理判定、服务端进度落盘准入与锁屏浮层自动隐藏规则 3 组用例）
-[POS]: test/ui/player 的播放生命周期与 TV 锁屏纯规则单元测试；锁定 PL-07 离开播放页清理边界、PL-08 挂件进度落盘准入与 TV-21 解锁浮层自动隐藏分支，不依赖 Android 运行时或播放器实例。
+[OUTPUT]: 导出 PlayerLifecyclePolicyTest（退出清理判定含系统回收后台 Activity 不停止、服务端进度落盘准入与锁屏浮层自动隐藏规则 3 组用例）
+[POS]: test/ui/player 的播放生命周期与 TV 锁屏纯规则单元测试；锁定 PL-07 离开播放页清理边界（仅用户退出或 Activity finishing，系统回收后台 Activity 不停止）、PL-08 挂件进度落盘准入与 TV-21 解锁浮层自动隐藏分支，不依赖 Android 运行时或播放器实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,43 +16,43 @@ class PlayerLifecyclePolicyTest {
     @Test
     fun dispose_cleanup_only_stops_when_exiting_or_activity_finishing() {
         assertFalse(
+            "页面离开但 Activity 未 finishing 保持后台播放",
             shouldStopPlaybackOnDispose(
                 exitRequested = false,
                 isChangingConfigurations = false,
                 isFinishing = false,
-                isDestroyed = false,
             ),
         )
         assertFalse(
+            "系统回收后台 Activity（isFinishing=false）不得停止后台播放",
+            shouldStopPlaybackOnDispose(
+                exitRequested = false,
+                isChangingConfigurations = false,
+                isFinishing = false,
+            ),
+        )
+        assertFalse(
+            "配置重建保持播放会话",
             shouldStopPlaybackOnDispose(
                 exitRequested = false,
                 isChangingConfigurations = true,
                 isFinishing = false,
-                isDestroyed = true,
             ),
         )
         assertTrue(
+            "用户显式退出总是停止会话",
             shouldStopPlaybackOnDispose(
                 exitRequested = true,
                 isChangingConfigurations = true,
                 isFinishing = false,
-                isDestroyed = false,
             ),
         )
         assertTrue(
+            "Activity 真正 finishing 时停止会话",
             shouldStopPlaybackOnDispose(
                 exitRequested = false,
                 isChangingConfigurations = false,
                 isFinishing = true,
-                isDestroyed = false,
-            ),
-        )
-        assertTrue(
-            shouldStopPlaybackOnDispose(
-                exitRequested = false,
-                isChangingConfigurations = false,
-                isFinishing = false,
-                isDestroyed = true,
             ),
         )
     }

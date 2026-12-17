@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
-[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈浮层、外挂入口按媒体类型显隐、共享分区标题、遮罩 token 与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录等结构门禁）
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈浮层、外挂入口按媒体类型显隐、共享分区标题、遮罩 token（无痕徽标取 IncognitoBadgeScrim）与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录等结构门禁）
 [POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -202,8 +202,8 @@ class PlayerEleventhRoundStructureTest {
         val overlays = source("ui/player/PlayerOverlays.kt")
         assertFalse("无痕徽标不得硬编码 0.68 alpha", overlays.contains("alpha = 0.68f"))
         assertTrue(
-            "无痕徽标改用 MediaOverlayTokens.BadgeScrim 与 OverlayTextPrimary",
-            overlays.contains("MediaOverlayTokens.BadgeScrim") &&
+            "无痕徽标改用 MediaOverlayTokens.IncognitoBadgeScrim 与 OverlayTextPrimary",
+            overlays.contains("MediaOverlayTokens.IncognitoBadgeScrim") &&
                 overlays.contains("MediaOverlayTokens.OverlayTextPrimary"),
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")

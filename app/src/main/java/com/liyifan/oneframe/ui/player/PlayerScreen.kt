@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；仅真正切集 mediaChanged 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态、endedBySleepTimer 与 activeSheet）、rememberPlayerItemState 与单源 activeSheet；仅真正切集 mediaChanged 时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪并重置控制层可见，配置重建复用引擎时保留控制层/轨道/AB/弹层恢复并在旋转后保留 endedBySleepTimer（重置仅由 mediaChanged 守卫）；设置弹层内切到其他弹层经 pendingSheet 等旧弹层退场后再打开；经 LocalPlayerMediaType 向弹层提供媒体类型以隐藏不适用外挂入口；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 仅视频按锁定→收起控制层（音频控件常显、触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；HudAutoHideEffect 直接传入 ui 并在自身组合读取 hudVisible/hudRevision，顶层不读取 HUD 状态；首次进入与每次 state.item.id 变化（切集/自动连播/队列切歌）经 announce 播报含「正在播放」前缀的媒体标题；退出清理仅在用户退出或 Activity finishing 时停止，配置重建与系统回收后台 Activity 保留会话。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -422,8 +422,9 @@ internal fun PlayerScreen(
         onDispose { viewModel.setForegroundPlaybackEndedHandler(null) }
     }
 
-    // TalkBack/触摸探索下返回键不收起控制层并直接退出，避免与隐藏态唤回形成循环。
-    val hideControlsOnBack = !ui.isControlsLocked &&
+    // 仅视频页返回键先收起控制层；音频控件常显且 TalkBack/触摸探索下直接退出，避免循环。
+    val hideControlsOnBack = isVideo &&
+        !ui.isControlsLocked &&
         ui.controlsVisible &&
         !isInPip &&
         !ui.isEnded &&
@@ -581,7 +582,9 @@ internal fun PlayerScreen(
                 ui.hideLockOverlay()
             }
         }
-        ui.resetPlaybackForItemChange()
+        if (mediaChanged) {
+            ui.resetPlaybackForItemChange()
+        }
         val engineAlreadyPrepared = shouldReusePreparedEngine(
             itemId = item.id,
             currentMediaId = player.currentMediaItem?.mediaId,
@@ -729,7 +732,6 @@ internal fun PlayerScreen(
                 exitRequested = sessionExitState.exitRequested,
                 isChangingConfigurations = activity?.isChangingConfigurations == true,
                 isFinishing = activity?.isFinishing == true,
-                isDestroyed = activity?.isDestroyed == true,
             )
             if (shouldStop && !sessionExitState.cleaned) {
                 sessionExitState.cleaned = true

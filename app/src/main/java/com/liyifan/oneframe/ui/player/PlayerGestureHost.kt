@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable、LaunchedEffect 与 Modifier、ui.hapticfeedback（HapticFeedback、HapticFeedbackType）、ui.platform（LocalContext、LocalLayoutDirection）、ui.unit.LayoutDirection、Material3 图标（FastForward、FastRewind、Speed、WbSunny、AutoMirrored VolumeUp）、Media3 Player；依赖 data.AppSettingsRepository、domain（DoubleTapAction、PlaybackSpeedPolicy、PlayerControlMath、PlayerGesturePolicy、PlayerLockPolicy、VolumeGainPolicy）、ui.components（PlayerGestureLayer、PlayerGestureHandlers）、ui.formatPlaybackTime、R.string.player_hud_* 资源、同包 PlayerControls.formatBrightnessPercent、PlayerScreenState（含 VerticalMode）、PlayerItemState、PlayerScreenActions、PlayerHud
 [OUTPUT]: 导出 PlayerGestureHost 可组合函数（接受 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 三个开关与 hapticsEnabled 触觉开关，默认 true）
-[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击（音视频统一切换控制层显隐）、双击步进/播放暂停（doubleTapEnabled 直接跟随 gestureDoubleTapSeekEnabled，关闭后单击立即响应）、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消全部经 PlayerScreenState 意图方法写入；亮度手势结束经 actions.onBrightnessCommit 持久化，音量手势结束写设置；HUD 文案取自字符串资源；RTL 布局下镜像；触觉经 performPlayerHaptic 过滤；锁定期间经 PlayerLockPolicy 禁用手势层。
+[POS]: ui/player 的手势层宿主。PlayerScreenLayout 在视频与音频页装配它并传入设置中的三个播放手势开关与触觉开关；把 PlayerGestureLayer 的单击（视频切换控制层显隐，音频控件常显只刷新交互计时）、双击步进/播放暂停（doubleTapEnabled 恒启用，关闭两侧 seek 时经 PlayerGesturePolicy 仅保留中央播放/暂停）、长按倍速、横向拖动进度（取消回滚）、左右半屏纵向亮度/音量与长按取消全部经 PlayerScreenState 意图方法写入；亮度手势结束经 actions.onBrightnessCommit 持久化，音量手势结束写设置；HUD 文案取自字符串资源；RTL 布局下镜像；触觉经 performPlayerHaptic 过滤；锁定期间经 PlayerLockPolicy 禁用手势层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,11 +59,13 @@ internal fun PlayerGestureHost(
     PlayerGestureLayer(
         enabled = enabled && PlayerLockPolicy.canHandleGesture(ui.isControlsLocked),
         horizontalSeekEnabled = gestureHorizontalSeekEnabled,
-        doubleTapEnabled = gestureDoubleTapSeekEnabled,
+        doubleTapEnabled = true,
         longPressEnabled = gestureLongPressSpeedEnabled,
         handlers = PlayerGestureHandlers(
             onTap = {
-                ui.toggleControlsVisibility()
+                if (isVideo) {
+                    ui.toggleControlsVisibility()
+                }
                 actions.touchControls()
             },
             onDoubleTap = { position, width ->

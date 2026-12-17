@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（InteractionTiming、PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、TrackChoice、TrackDescriptor）、playback.PlaybackEngine、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
 [OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect(ui, onHide)（在自身组合读取 hudVisible/hudRevision，按 InteractionTiming.HudVisibleMs 后隐藏 HUD）、PlaybackProgressEffect、PlaybackSnapshot、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
-[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 对音视频统一生效且在触摸探索（TalkBack）下禁用自动隐藏；AutoHideControlsEffect 与 HudAutoHideEffect 的停留时长统一取 InteractionTiming.ControlsAutoHideMs/HudVisibleMs；HudAutoHideEffect 直接接收 PlayerScreenState，在自身重组域读取 ui.hudVisible 与 ui.hudRevision，避免 HUD 高频更新驱动 PlayerScreen 整页重组；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验），字幕轨道描述过滤 EXTERNAL_SUBTITLE_TRACK_ID 避免与外挂字幕节重复展示。
+[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 仅视频页生效（音频控件常显）且在触摸探索（TalkBack）下禁用自动隐藏；AutoHideControlsEffect 与 HudAutoHideEffect 的停留时长统一取 InteractionTiming.ControlsAutoHideMs/HudVisibleMs；HudAutoHideEffect 直接接收 PlayerScreenState，在自身重组域读取 ui.hudVisible 与 ui.hudRevision，避免 HUD 高频更新驱动 PlayerScreen 整页重组；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，shouldStopPlaybackOnDispose 仅在用户退出或 Activity finishing 时停止（配置重建与系统回收后台 Activity 保留会话），后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验），字幕轨道描述过滤 EXTERNAL_SUBTITLE_TRACK_ID 避免与外挂字幕节重复展示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -178,7 +178,7 @@ data class PlayerChromeState(
             !longPressHolding && !anySheetVisible
 
     val shouldAutoHideControls: Boolean
-        get() = controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
+        get() = isVideo && controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
             !isEnded && !longPressHolding && !anySheetVisible &&
             !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError &&
             !touchExplorationEnabled
@@ -691,18 +691,17 @@ fun applyWindowBrightness(activity: Activity?, value: Float) {
 }
 
 /**
- * 判断播放页销毁时是否应停止并清空播放会话：仅在用户退出（onBack/系统返回）或 Activity 真正结束时停止；
- * 配置重建（isChangingConfigurations）与前往设置/目录等页面内导航保持播放会话。
+ * 判断播放页销毁时是否应停止并清空播放会话：仅在用户主动退出（onBack/系统返回）或 Activity 真正 finishing 时停止；
+ * 配置重建（isChangingConfigurations）与系统回收后台 Activity（isFinishing=false）保持后台播放会话。
  */
 internal fun shouldStopPlaybackOnDispose(
     exitRequested: Boolean,
     isChangingConfigurations: Boolean,
     isFinishing: Boolean,
-    isDestroyed: Boolean,
 ): Boolean {
     if (exitRequested) return true
     if (isChangingConfigurations) return false
-    return isFinishing || isDestroyed
+    return isFinishing
 }
 
 /** 在 IO 线程读取系统亮度设置并换算到 [0.01, 1]，读取失败回退 0.5。 */
