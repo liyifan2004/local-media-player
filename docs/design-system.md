@@ -296,7 +296,7 @@ omitted: []
 ## 8. 素材与交付
 
 - 字体：系统无衬线字体，无额外字体文件。
-- 启动图标：自适应图标由 `drawable-nodpi/ic_launcher_foreground.png`（临时手绘文件夹+播放图标） + `color/ic_launcher_background` 组成（API 26+），Android 13+ 单色层为 `drawable-nodpi/ic_launcher_monochrome.png`（`mipmap-anydpi-v33`）；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
+- 启动图标：临时手绘文件夹+播放图标提供三款可切换样式（设置 → 外观 → 应用图标）：浅色原版、深色反色、黑框白芯（外围涂黑、中央播放三角纯黑）；每款含自适应前景/背景/单色层与 API 26/33 资源，通过 activity-alias 免重启切换；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
 - 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`。
 
 ## 9. 验收、设计禁忌与速查卡
@@ -350,5 +350,6 @@ omitted: []
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
+| 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
 | 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
 | 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |
