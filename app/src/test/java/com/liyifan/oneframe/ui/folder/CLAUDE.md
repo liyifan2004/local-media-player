@@ -4,7 +4,7 @@ parent: ../CLAUDE.md
 members:
   FolderSelectionModeTest.kt: 多选模式显式标志与空选中状态测试（2 个用例）
   FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、标签关联与外挂字幕/歌词关联快照按被移除条目过滤、结果默认快照与 FolderMessage 文本）
-  FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 的源码门禁（FocusRequester 透传与弹窗归还需区分单条/多选触发，1 个用例）
+  FolderRenameFocusReturnTest.kt: 单条重命名弹窗关闭归还实际挂载行菜单触发 requester 与旋转后按选择模式回退搜索按钮持久锚点的源码门禁（FocusRequester 透传、单条/多选触发区分与搜索按钮锚点注入，2 个用例）
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键，10 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试（3 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
@@ -17,11 +17,11 @@ members:
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
   FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字门禁（3 个用例）
-  FolderControlsStructureTest.kt: 目录筛选 FlowRow 换行与顶栏布局结构门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar，3 个用例）
+  FolderControlsStructureTest.kt: 目录筛选 FlowRow 换行、顶栏布局结构门禁与标记已播完确认弹窗门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar、MarkWatchedConfirmDialog 危险确认/默认聚焦取消/liveRegion 与 FolderScreen 二次确认接线，4 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleSmall 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）
   FolderSearchStatePolicyTest.kt: 仅目录路径实际变化时收起搜索的纯规则、searchExpanded/上次路径 rememberSaveable 与输入模式翻转不重跑首焦/补焦源码门禁（3 个用例）
   FolderSortStateDescriptionTest.kt: 目录排序按钮当前排序字段与方向 stateDescription 的中英资源与源码门禁（2 个用例）
-  FolderPlaylistImportDialogStructureTest.kt: 超大字号折叠未匹配标题纯规则与确认弹窗限高可滚动源码门禁（2 个用例）
+  FolderPlaylistImportDialogStructureTest.kt: 超大字号折叠未匹配标题纯规则与确认弹窗限高可滚动、未匹配标题两行换行源码门禁（2 个用例）
   FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
   FolderSearchAutoFocusTest.kt: 目录搜索自动聚焦纯规则与 FolderSearchInput/FolderRoute 源码门禁（仅点击展开、未处理、空搜索词且触屏时经 requestFocusBestEffort 聚焦弹键盘、失败 moveFocusOrClear，旋转恢复与返回不弹键盘，3 个用例）
   FolderPendingPlaylistImportResetTest.kt: 待确认 M3U 导入 resetKey 变化纯规则与 rememberSaveable lastResetKey 首帧/配置重建不清空源码门禁（2 个用例）

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult 与 scanCancelled）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore、ImportPermissionStateStore、SharedPreferencesImportPermissionStateStore、loadPermanentlyDeniedSafely
+[OUTPUT]: 导出 ImportViewModel（含 permanentlyDenied StateFlow 与 setPermanentlyDenied）、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult 与 scanCancelled）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。构造注入 ImportPermissionStateStore 并在 ioDispatcher 异步读取永久拒绝标记（首帧安全默认 false，用户写入后不被晚到读盘覆盖，保存经 ioDispatcher），避免导入页组合期主线程读 SharedPreferences；扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -167,6 +167,8 @@ class ImportViewModel(
     private val repository: MediaRepository,
     private val browseStateStore: ImportBrowseStateStore =
         SharedPreferencesImportBrowseStateStore(application),
+    private val permissionStateStore: ImportPermissionStateStore =
+        SharedPreferencesImportPermissionStateStore(application),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val savedStateHandle: SavedStateHandle? = null,
@@ -177,6 +179,9 @@ class ImportViewModel(
         ),
     )
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+    private val _permanentlyDenied = MutableStateFlow(false)
+    val permanentlyDenied: StateFlow<Boolean> = _permanentlyDenied.asStateFlow()
+    private var permissionDeniedTouched: Boolean = false
     private var loadJob: Job? = null
     private var importRequestInFlight: Boolean = false
     private var returnToCallerOnCompletion: Boolean = false
@@ -204,6 +209,14 @@ class ImportViewModel(
             restoredBrowseState.complete(loaded)
         }
         viewModelScope.launch {
+            val stored = withContext(ioDispatcher) {
+                loadPermanentlyDeniedSafely(permissionStateStore)
+            }
+            if (!permissionDeniedTouched) {
+                _permanentlyDenied.value = stored
+            }
+        }
+        viewModelScope.launch {
             repository.observeFolders().collect { folders ->
                 val sourcePaths = folders.map { it.sourcePath }.toSet()
                 _uiState.update { it.copy(importedSourcePaths = sourcePaths) }
@@ -211,6 +224,18 @@ class ImportViewModel(
         }
         viewModelScope.launch {
             repository.importTaskState.collect { taskState -> handleImportTaskState(taskState) }
+        }
+    }
+
+    /** 更新并持久化永久拒绝标记；相同值不重复写盘，保存经 ioDispatcher 执行。 */
+    fun setPermanentlyDenied(denied: Boolean) {
+        permissionDeniedTouched = true
+        if (_permanentlyDenied.value == denied) return
+        _permanentlyDenied.value = denied
+        viewModelScope.launch {
+            withContext(ioDispatcher) {
+                runCatching { permissionStateStore.savePermanentlyDenied(denied) }
+            }
         }
     }
 

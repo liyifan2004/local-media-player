@@ -7,7 +7,7 @@ members:
   ImportSelectedFoldersTest.kt: 已选文件夹相对根路径展示纯规则与清单弹窗两行省略、移除读屏描述源码门禁（2 个用例）
   ImportBrowseStateCodecTest.kt: 导入浏览状态编解码测试：round-trip、根路径与勾选、特殊字符转义、坏数据回退、500 条/64KB 截断与去重（10 个用例）
   ImportBrowseRestorePolicyTest.kt: 导入浏览状态恢复纯规则测试：路径缺失回落根、部分失效丢弃、父子归一化、根目录选择与 restoreWithReport 失效计数（8 个用例）
-  ImportViewModelTest.kt: 导入状态模型单测：当前节点解析、搜索激活、嵌套选中归一化计数、选中媒体数与预计占用大小、空树/失效路径回退、错误模型、强制重扫启动决策与导入完成终态归约（7 个用例；ImportViewModel 依赖 Application/MediaStoreScanner 无法在纯 JVM 实例化）
+  ImportViewModelTest.kt: 导入状态模型单测：当前节点解析、搜索激活、嵌套选中归一化计数、选中媒体数与预计占用大小、空树/失效路径回退、错误模型、强制重扫启动决策与导入完成终态归约、权限申请前后快照判定重扫/无变化/拒绝/永久拒绝、永久拒绝安全读取失败回退、权限状态经 ViewModel IO 加载而非组合期读盘的源码门禁（10 个用例；ImportViewModel 依赖 Application/MediaStoreScanner 无法在纯 JVM 实例化）
   ImportTaskSelectionTest.kt: 后台导入结果相关纯逻辑测试（导入成功后仅移除已导入来源路径并保留新选择、路径归一化、ImportNotice 结果模型）
   ImportFolderStatusTest.kt: 预归一化已导入路径的精确/祖先/相似前缀/根导入判定测试（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

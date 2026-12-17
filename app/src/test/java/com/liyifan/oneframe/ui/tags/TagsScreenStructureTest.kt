@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt
-[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑的源码门禁，4 个用例）
-[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽与输入模式翻转不重跑首焦/补焦。
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑、弹窗焦点归还旋转后回退持久锚点的源码门禁，5 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽、输入模式翻转不重跑首焦/补焦，以及旋转后重命名/合并/删除弹窗焦点归还回退页面持久锚点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -79,6 +79,23 @@ class TagsScreenStructureTest {
         assertFalse(
             "LifecycleResumeEffect 不得以输入模式为 key",
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
+        )
+    }
+    @Test
+    fun dialogs_return_focus_to_persistent_anchor_when_rotation_lost_trigger_requester() {
+        assertTrue(
+            "重命名与合并弹窗归还焦点时必须回退初始焦点持久锚点",
+            Regex(Regex.escape("returnFocusRequester = editingTriggerRequester ?: initialFocusRequester"))
+                .findAll(code).count() >= 2,
+        )
+        assertTrue(
+            "删除弹窗归还焦点时必须回退初始焦点持久锚点",
+            code.contains("returnFocusRequester = deletingTriggerRequester ?: initialFocusRequester"),
+        )
+        assertFalse(
+            "不得在旋转重建后直接向丢失的临时触发 requester 请求焦点",
+            code.contains("returnFocusRequester = editingTriggerRequester,") ||
+                code.contains("returnFocusRequester = deletingTriggerRequester,"),
         )
     }
 }

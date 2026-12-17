@@ -30,6 +30,7 @@
     <string name="import_limited_access_message">当前只能读取已授权的媒体（例如仅视频、部分视频或音频）。视频与音频权限分开授权，如需导入更多内容，请开启全部访问权限。</string>
     <string name="import_go_to_settings">去设置</string>
     <string name="import_select_more_videos">选择更多视频</string>
+    <string name="import_permission_no_change_message">未检测到新增授权。可再次选择更多视频，或到系统设置开启完整访问权限。</string>
     <string name="import_cancel_scan">取消扫描</string>
     <string name="import_scan_cancelled">已取消扫描</string>
     <string name="import_state_covered_by_ancestor">已包含在上级文件夹中</string>

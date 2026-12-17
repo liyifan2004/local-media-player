@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
+[OUTPUT]: 导出 TagsRoute 可组合函数（弹窗关闭焦点归还优先实际触发 requester，旋转后回退页面持久锚点）；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误作为唯一错误槽、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数（等宽数字）、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，旋转后临时触发 FocusRequester 丢失时统一回退到页面初始焦点持久锚点，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗正文限高可垂直滚动并 imePadding 避让键盘，列出目标标签单选列表（AppOutlinedTextField 搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -508,7 +508,7 @@ private fun TagsScreen(
                 editingTagId = null
                 mergingTagId = tagToEdit.id
             },
-            returnFocusRequester = editingTriggerRequester,
+            returnFocusRequester = editingTriggerRequester ?: initialFocusRequester,
         )
     }
     val tagToMerge = mergingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
@@ -519,7 +519,7 @@ private fun TagsScreen(
             busy = busy,
             onDismiss = { mergingTagId = null },
             onMerge = onMergeTags,
-            returnFocusRequester = editingTriggerRequester,
+            returnFocusRequester = editingTriggerRequester ?: initialFocusRequester,
         )
     }
     val tagToDelete = deletingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
@@ -532,7 +532,7 @@ private fun TagsScreen(
                 deletingTagId = null
                 onDeleteTag(tagToDelete.id)
             },
-            returnFocusRequester = deletingTriggerRequester,
+            returnFocusRequester = deletingTriggerRequester ?: initialFocusRequester,
         )
     }
 }

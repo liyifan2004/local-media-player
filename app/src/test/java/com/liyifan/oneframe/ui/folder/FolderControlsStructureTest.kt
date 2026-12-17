@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar 的源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行、PlaybackFilter/MediaTypeFilter 分组语义可区分，并锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar、标记已播完确认弹窗与可访问性源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行、PlaybackFilter/MediaTypeFilter 分组语义可区分，锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载，并锁定多选标记已播完与未播放一致地经确认弹窗（危险说明、默认聚焦取消、liveRegion）二次确认。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -104,6 +104,40 @@ class FolderControlsStructureTest {
         assertTrue(
             "列表内容把 header 作为 Lazy 首项渲染",
             Regex("""item\(key = "folder-header", contentType = "header"\)""").containsMatchIn(content),
+        )
+    }
+    @Test
+    fun mark_watched_uses_confirmation_dialog_consistent_with_mark_unwatched() {
+        val controls = codeOf("ui/folder/FolderControls.kt")
+        val dialogStart = controls.indexOf("internal fun MarkWatchedConfirmDialog(")
+        assertTrue("应找到 MarkWatchedConfirmDialog", dialogStart >= 0)
+        val dialogBlock = controls.substring(dialogStart)
+        assertTrue(
+            "标记已播完确认弹窗必须默认聚焦取消、正文 polite liveRegion 且确认使用危险错误色",
+            dialogBlock.contains("initialFocus = AlertDialogInitialFocus.DISMISS") &&
+                dialogBlock.contains("liveRegion = LiveRegionMode.Polite") &&
+                dialogBlock.contains("Text(confirmText, color = appColors.error)") &&
+                dialogBlock.contains("folder_mark_watched_dialog_title") &&
+                dialogBlock.contains("folder_mark_watched_dialog_message") &&
+                dialogBlock.contains("folder_mark_watched_dialog_confirm_state_description"),
+        )
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        assertTrue(
+            "FolderScreen 必须以 rememberSaveable 保存标记已播完确认弹窗状态并在选择清空时复位",
+            screen.contains("var showMarkWatchedDialog by rememberSaveable { mutableStateOf(false) }") &&
+                screen.contains("showMarkWatchedDialog = false"),
+        )
+        assertTrue(
+            "多选操作栏请求标记已播完必须先打开确认弹窗而非直接写入进度",
+            screen.contains("onRequestMarkWatched = {") &&
+                screen.contains("if (selectedMediaIds.isNotEmpty()) showMarkWatchedDialog = true") &&
+                !screen.contains("onRequestMarkWatched = onMarkSelectedWatched"),
+        )
+        assertTrue(
+            "确认弹窗确认后才调用 onMarkSelectedWatched 并归还更多操作触发焦点",
+            screen.contains("MarkWatchedConfirmDialog(") &&
+                screen.contains("returnFocusRequester = selectionMoreFocusRequester") &&
+                screen.contains("onMarkSelectedWatched()"),
         )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
-[OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点，onPlay 回传完整 NetworkMediaEntry 经 playbackFor 保留保存标题/媒体类型并仅缺失回退推导）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作，缺权限消息提供「去设置」动作；HomeRoute 在 RESUMED 期间监听后台导入任务终态并以一次性消息提示完成或失败；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏在所有宽度常驻 accent「导入文件夹」图标，宽屏同时常驻网络媒体图标，手机溢出菜单只收网络媒体入口避免重复，宽屏（≥840dp）Hero 经 shouldUseWideHeroLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例显示居中；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存并在关闭后归还触发控件焦点，最近清空与文件夹弹窗均接入持久焦点 requester；更多操作菜单关闭后焦点归还触发按钮，Scaffold 显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后（展开宽度 Rail 自行消费 start 安全区且 windowInsets 归零，内容区不重复叠加 start 安全区），支持 Loading/Error/Ready 三态、错误重试、错误态与空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页按状态 key 变化（loading/error/empty/区块）请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，请求前记录 lastRequestedKey 保证同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定并按需重试、失败 moveFocus(Next) 回退，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
+[OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位、folderDialogFallbackFocusRequester 参数）与 internal resolveImportedTargetFolder 纯规则；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗（旋转后触发 requester 丢失时回退到顶栏导入按钮持久锚点）、网络媒体底部弹层（关闭归还触发按钮焦点，onPlay 回传完整 NetworkMediaEntry 经 playbackFor 保留保存标题/媒体类型并仅缺失回退推导）与 Snackbar；导入结果保留 sourcePaths（含空字符串内部存储根路径）直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录，目标解析经 resolveImportedTargetFolder 纯规则；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作，缺权限消息提供「去设置」动作；HomeRoute 在 RESUMED 期间监听后台导入任务终态并以一次性消息提示完成或失败；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏在所有宽度常驻 accent「导入文件夹」图标，宽屏同时常驻网络媒体图标，手机溢出菜单只收网络媒体入口避免重复，宽屏（≥840dp）Hero 经 shouldUseWideHeroLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例显示居中；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存并在关闭后归还触发控件焦点，最近清空与文件夹弹窗均接入持久焦点 requester；更多操作菜单关闭后焦点归还触发按钮，Scaffold 显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后（展开宽度 Rail 自行消费 start 安全区且 windowInsets 归零，内容区不重复叠加 start 安全区），支持 Loading/Error/Ready 三态、错误重试、错误态与空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页按状态 key 变化（loading/error/empty/区块）请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，请求前记录 lastRequestedKey 保证同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定并按需重试、失败 moveFocus(Next) 回退，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -147,6 +147,7 @@ fun HomeRoute(
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val networkMediaTriggerRequester = remember { FocusRequester() }
     val clearRecentTriggerRequester = remember { FocusRequester() }
+    val folderDialogFallbackFocusRequester = remember { FocusRequester() }
     var folderDialogTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
     rememberFocusReturnOnDismiss(
         visible = showNetworkMediaDialog,
@@ -169,18 +170,11 @@ fun HomeRoute(
     LaunchedEffect(importResultMessage, importResultSourcePaths, readyFolders) {
         val message = importResultMessage ?: return@LaunchedEffect
         val ready = latestUiState as? HomeUiState.Ready ?: return@LaunchedEffect
-        val sourcePathKeys = importResultSourcePaths
-            .map { path -> MediaFolderTree.normalizePath(path) }
-            .filter { path -> path.isNotEmpty() }
-            .toSet()
-        val targetFolder = if (sourcePathKeys.isEmpty()) {
-            null
-        } else {
-            ready.folders.firstOrNull { summary ->
-                MediaFolderTree.normalizePath(summary.folder.sourcePath) in sourcePathKeys
-            }?.folder
-        }
-        if (sourcePathKeys.isNotEmpty() && targetFolder == null) {
+        val targetFolder = resolveImportedTargetFolder(
+            readyFolders = ready.folders,
+            sourcePaths = importResultSourcePaths,
+        )?.folder
+        if (importResultSourcePaths.isNotEmpty() && targetFolder == null) {
             return@LaunchedEffect
         }
         onImportResultMessageShown()
@@ -258,6 +252,7 @@ fun HomeRoute(
         onRetryLoad = viewModel::retryLoad,
         networkMediaTriggerRequester = networkMediaTriggerRequester,
         clearRecentFocusRequester = clearRecentTriggerRequester,
+        folderDialogFallbackFocusRequester = folderDialogFallbackFocusRequester,
         onFolderDialogTrigger = { requester -> folderDialogTriggerRequester = requester },
     )
 
@@ -309,7 +304,7 @@ fun HomeRoute(
                 pendingDeleteId = null
             },
             onDismiss = { pendingDeleteId = null },
-            returnFocusRequester = folderDialogTriggerRequester,
+            returnFocusRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester,
         )
     }
 
@@ -321,7 +316,7 @@ fun HomeRoute(
                 viewModel.renameFolder(summary.folder.id, newName, onResult)
             },
             onDismiss = { pendingRenameId = null },
-            returnFocusRequester = folderDialogTriggerRequester,
+            returnFocusRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester,
         )
     }
 
@@ -344,7 +339,7 @@ fun HomeRoute(
                 pendingExpandId = null
             },
             onDismiss = { pendingExpandId = null },
-            returnFocusRequester = folderDialogTriggerRequester,
+            returnFocusRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester,
         )
     }
 
@@ -373,7 +368,7 @@ fun HomeRoute(
                     pendingMergePath = null
                 },
                 onDismiss = { pendingMergePath = null },
-                returnFocusRequester = folderDialogTriggerRequester,
+                returnFocusRequester = folderDialogTriggerRequester ?: folderDialogFallbackFocusRequester,
             )
         }
     }
@@ -403,6 +398,7 @@ internal fun HomeScreen(
     onRetryLoad: () -> Unit = {},
     networkMediaTriggerRequester: FocusRequester? = null,
     clearRecentFocusRequester: FocusRequester? = null,
+    folderDialogFallbackFocusRequester: FocusRequester? = null,
     onFolderDialogTrigger: (FocusRequester) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -502,7 +498,15 @@ internal fun HomeScreen(
                     }
                     AppFocusIconButton(
                         onClick = importAction.onClick,
-                        modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                        modifier = Modifier
+                            .size(AppComponentTokens.IconButtonSize)
+                            .then(
+                                if (folderDialogFallbackFocusRequester != null) {
+                                    Modifier.focusRequester(folderDialogFallbackFocusRequester)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         tooltip = importAction.label,
                     ) {
                         Icon(
@@ -958,6 +962,21 @@ internal fun HomeScreen(
     }
 }
 
+
+/**
+ * 解析导入结果「打开」动作的目标文件夹：归一化来源路径并保留空字符串以匹配内部存储根目录；
+ * 来源列表为空时返回 null，非空但未找到目标由调用方等待 Ready 列表更新。
+ */
+internal fun resolveImportedTargetFolder(
+    readyFolders: List<FolderSummary>,
+    sourcePaths: List<String>,
+): FolderSummary? {
+    if (sourcePaths.isEmpty()) return null
+    val normalizedKeys = sourcePaths.map { path -> MediaFolderTree.normalizePath(path) }.toSet()
+    return readyFolders.firstOrNull { summary ->
+        MediaFolderTree.normalizePath(summary.folder.sourcePath) in normalizedKeys
+    }
+}
 
 private fun Context.openAppSettings() {
     startActivity(

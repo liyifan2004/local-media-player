@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn、verticalScroll、rememberScrollState）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、platform.LocalDensity、domain.ScreenLayoutPolicy、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（AppLayout、appColors、Spacing）；依赖同包 PendingPlaylistImport；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认弹窗）与 unmatchedPreviewTitles 纯规则
-[POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，按复数资源展示匹配/未匹配/重复跳过数量摘要，显示文件名兜底匹配数量与最多 5 条未匹配条目标题便于核对，并保留顺序播放说明；正文限制最大高度并可垂直滚动，超大字号（≥1.5×）时未匹配标题折叠为前 2 条并把其余计入「还有 N 条」；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列；数量与状态描述使用复数资源，标题不重复 liveRegion（仅摘要正文播报）；弹窗经 AppAlertDialog（默认聚焦确认）。
+[POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，按复数资源展示匹配/未匹配/重复跳过数量摘要，显示文件名兜底匹配数量与最多 5 条未匹配条目标题（每条允许两行省略，长文件名与大字号可辨）便于核对，并保留顺序播放说明；正文限制最大高度并可垂直滚动，超大字号（≥1.5×）时未匹配标题折叠为前 2 条并把其余计入「还有 N 条」；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列；数量与状态描述使用复数资源，标题不重复 liveRegion（仅摘要正文播报）；弹窗经 AppAlertDialog（默认聚焦确认）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -158,7 +158,7 @@ internal fun PlaylistImportConfirmDialog(
                             text = unmatchedTitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = appColors.textTertiary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

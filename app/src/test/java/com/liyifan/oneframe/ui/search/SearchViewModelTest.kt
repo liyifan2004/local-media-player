@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序）
-[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与成功反馈、隐藏撤销与会话恢复关键路径。
+[OUTPUT]: 导出 SearchViewModelTest（离开搜索清理查询/筛选/会话并忽略晚到旧会话、200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序）
+[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载，锁定离开搜索清理会话与再次进入空闲态、防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与成功反馈、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
+import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.SortDirection
@@ -22,7 +23,9 @@ import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -65,6 +68,7 @@ class SearchViewModelTest {
 
     private data class Fixture(
         val viewModel: SearchViewModel,
+        val repository: MediaRepository,
         val mediaDao: FakeMediaItemDao,
         val historyStore: FakeHistoryStore,
         val sessionStore: FakeSessionStore,
@@ -74,6 +78,7 @@ class SearchViewModelTest {
         scope: kotlinx.coroutines.CoroutineScope,
         history: List<String> = emptyList(),
         session: SearchSession? = null,
+        ioDispatcherOverride: CoroutineDispatcher? = null,
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -139,8 +144,10 @@ class SearchViewModelTest {
                 historyStore = historyStore,
                 sessionStore = sessionStore,
                 computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
-                ioDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+                ioDispatcher = ioDispatcherOverride
+                    ?: UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
             ),
+            repository = repository,
             mediaDao = mediaDao,
             historyStore = historyStore,
             sessionStore = sessionStore,
@@ -604,6 +611,68 @@ class SearchViewModelTest {
             .items.first { it.item.id == 1L }.item
         assertEquals(30_000L, afterSubscribe.positionMs)
         collector.cancel()
+    }
+
+    @Test
+    fun leaving_search_clears_query_filters_and_session_so_next_entry_starts_idle() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(
+            backgroundScope,
+            session = SearchSession(
+                query = "alpha",
+                filter = MediaSearchFilter.VIDEO,
+                favoritesOnly = true,
+                selectedTagId = 5L,
+                sortField = MediaSortField.SIZE,
+                sortDirection = SortDirection.DESC,
+            ),
+        )
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        assertEquals("alpha", viewModel.uiState.value.query)
+        assertTrue(viewModel.uiState.value.favoritesOnly)
+
+        viewModel.clearSessionOnLeave()
+
+        val cleared = viewModel.uiState.value
+        assertEquals("", cleared.query)
+        assertEquals(MediaSearchFilter.ALL, cleared.filter)
+        assertEquals(false, cleared.favoritesOnly)
+        assertNull(cleared.selectedTagId)
+        assertEquals(MediaSearchPolicy.DEFAULT_SORT_FIELD, cleared.sortField)
+        assertEquals(MediaSearchPolicy.DEFAULT_SORT_DIRECTION, cleared.sortDirection)
+        assertEquals(SearchPhase.Idle, cleared.phase)
+        assertNull(fixture.sessionStore.session)
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+
+        val nextEntry = SearchViewModel(
+            repository = fixture.repository,
+            historyStore = fixture.historyStore,
+            sessionStore = fixture.sessionStore,
+            computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+            ioDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+        )
+        advanceUntilIdle()
+        assertEquals("", nextEntry.uiState.value.query)
+        assertEquals(SearchPhase.Idle, nextEntry.uiState.value.phase)
+        assertEquals(MediaSearchFilter.ALL, nextEntry.uiState.value.filter)
+        assertEquals(false, nextEntry.uiState.value.favoritesOnly)
+    }
+
+    @Test
+    fun clear_on_leave_ignores_late_persisted_session_restore() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(
+            backgroundScope,
+            session = SearchSession(query = "alpha", filter = MediaSearchFilter.VIDEO),
+            ioDispatcherOverride = StandardTestDispatcher(testScheduler),
+        )
+        val viewModel = fixture.viewModel
+        viewModel.clearSessionOnLeave()
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals(MediaSearchFilter.ALL, viewModel.uiState.value.filter)
+        assertEquals(SearchPhase.Idle, viewModel.uiState.value.phase)
+        assertNull(fixture.sessionStore.session)
     }
 
     @Test

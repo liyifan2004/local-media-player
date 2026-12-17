@@ -2,6 +2,6 @@ module: test/ui/tags/
 level: L2
 parent: ../CLAUDE.md
 members:
-  TagsScreenStructureTest.kt: 标签页源码门禁（合并标签弹窗正文限高垂直滚动 + imePadding、命中数等宽数字、创建/编辑错误统一 AppOutlinedTextField errorMessage 错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑，4 个用例）
+  TagsScreenStructureTest.kt: 标签页源码门禁（合并标签弹窗正文限高垂直滚动 + imePadding、命中数等宽数字、创建/编辑错误统一 AppOutlinedTextField errorMessage 错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑、旋转后弹窗焦点归还回退页面持久锚点，5 个用例）
   TagsViewModelTest.kt: TagsViewModel JVM 单测（标签自然序与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/重名/异常与 busy 防重、重命名/删除消息、合并校验与成功消息、连续合并按 mergeId 定向撤销，8 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

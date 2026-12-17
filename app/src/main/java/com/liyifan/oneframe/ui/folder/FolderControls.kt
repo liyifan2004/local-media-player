@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（含 tabular）、ui.formatDuration、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
-[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、sortStateDescription、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。sortStateDescription 组合当前排序字段与方向文案（folder_sort_state_description）；PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 FlowRow 换行避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、sortStateDescription、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog、MarkWatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
+[POS]: ui/folder 的页头与批量操作控件层。MarkWatchedConfirmDialog 与 MarkUnwatchedConfirmDialog 同构（危险确认、说明将覆盖进度、默认聚焦取消、正文单一 polite liveRegion、确认状态描述复数资源）；sortStateDescription 组合当前排序字段与方向文案（folder_sort_state_description）；PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 FlowRow 换行避免 320/360dp 与 200% 字号裁切，并以 playable/type 分组添加 selectableGroup 与分组标题 contentDescription 语义，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以独立 contentDescription（已选数量）加 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -820,6 +820,71 @@ internal fun MarkUnwatchedConfirmDialog(
         selectedCount,
     )
     val confirmText = stringResource(R.string.folder_mark_unwatched_confirm)
+    val cancelText = stringResource(R.string.folder_cancel)
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = dialogTitle,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        text = {
+            Text(
+                text = dialogMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        confirmButton = {
+            AppTextButton(
+                onClick = onConfirm,
+                modifier = Modifier
+                    .heightIn(min = Spacing.s48)
+                    .semantics {
+                        stateDescription = confirmStateDescription
+                    },
+            ) {
+                Text(confirmText, color = appColors.error)
+            }
+        },
+        dismissButton = {
+            AppTextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = Spacing.s48),
+            ) {
+                Text(cancelText, color = appColors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+internal fun MarkWatchedConfirmDialog(
+    selectedCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
+) {
+    val dialogTitle = stringResource(R.string.folder_mark_watched_dialog_title)
+    val dialogMessage = pluralStringResource(
+        R.plurals.folder_mark_watched_dialog_message,
+        selectedCount,
+        selectedCount,
+    )
+    val confirmStateDescription = pluralStringResource(
+        R.plurals.folder_mark_watched_dialog_confirm_state_description,
+        selectedCount,
+        selectedCount,
+    )
+    val confirmText = stringResource(R.string.folder_mark_watched_confirm)
     val cancelText = stringResource(R.string.folder_cancel)
     AppAlertDialog(
         onDismissRequest = onDismiss,

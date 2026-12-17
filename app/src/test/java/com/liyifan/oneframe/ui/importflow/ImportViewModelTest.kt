@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、同包 ImportUiState/ImportError、domain（MediaFolderTree/MediaCandidate/MediaType）
-[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型）
-[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、同包 ImportUiState/ImportError/ImportPermissionStateStore/permissionRequestOutcome/PermissionRequestOutcome/loadPermanentlyDeniedSafely、domain（MediaFolderTree/MediaCandidate/MediaType）
+[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型、权限申请结果判定纯规则、永久拒绝安全读取、权限状态移出组合期经 ViewModel IO 加载源码门禁）
+[POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑、权限申请前后快照判定与永久拒绝安全读取，并以源码门禁锁定权限状态不在组合期读 SharedPreferences 而经 ViewModel 在 IO 加载，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,9 +12,12 @@ import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportViewModelTest {
@@ -180,6 +183,142 @@ class ImportViewModelTest {
         assertEquals(
             ImportNotice.Failed("io"),
             importTaskStateNotice(ImportTaskState.Failed("io")),
+        )
+    }
+
+    @Test
+    fun permission_request_outcome_rescans_only_on_permission_changes_and_hints_when_unchanged() {
+        val limitedStates = listOf(false, false, true)
+        assertEquals(
+            PermissionRequestOutcome.NO_CHANGE,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = true,
+                previousPermissionStates = limitedStates,
+                currentGranted = true,
+                currentLimited = true,
+                currentPermissionStates = limitedStates,
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = true,
+                previousPermissionStates = limitedStates,
+                currentGranted = true,
+                currentLimited = true,
+                currentPermissionStates = listOf(false, true, true),
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(
+                previousGranted = true,
+                previousLimited = true,
+                previousPermissionStates = limitedStates,
+                currentGranted = true,
+                currentLimited = false,
+                currentPermissionStates = listOf(true, true, false),
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            PermissionRequestOutcome.RESCAN,
+            permissionRequestOutcome(
+                previousGranted = false,
+                previousLimited = true,
+                previousPermissionStates = listOf(false, false, false),
+                currentGranted = true,
+                currentLimited = true,
+                currentPermissionStates = limitedStates,
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            PermissionRequestOutcome.DENIED,
+            permissionRequestOutcome(
+                previousGranted = false,
+                previousLimited = true,
+                previousPermissionStates = listOf(false, false, false),
+                currentGranted = false,
+                currentLimited = true,
+                currentPermissionStates = listOf(false, false, false),
+                permanentlyDenied = false,
+            ),
+        )
+        assertEquals(
+            PermissionRequestOutcome.PERMANENTLY_DENIED,
+            permissionRequestOutcome(
+                previousGranted = false,
+                previousLimited = true,
+                previousPermissionStates = listOf(false, false, false),
+                currentGranted = false,
+                currentLimited = true,
+                currentPermissionStates = listOf(false, false, false),
+                permanentlyDenied = true,
+            ),
+        )
+    }
+
+    @Test
+    fun permanently_denied_state_loads_safely_with_false_default_on_failure() {
+        val store = object : ImportPermissionStateStore {
+            var denied = true
+            var failure: RuntimeException? = null
+            override fun loadPermanentlyDenied(): Boolean {
+                failure?.let { throw it }
+                return denied
+            }
+
+            override fun savePermanentlyDenied(denied: Boolean) = Unit
+        }
+        assertTrue(loadPermanentlyDeniedSafely(store))
+        store.denied = false
+        assertFalse(loadPermanentlyDeniedSafely(store))
+        store.failure = IllegalStateException("disk unavailable")
+        assertFalse(loadPermanentlyDeniedSafely(store))
+    }
+
+    @Test
+    fun permission_state_is_loaded_through_viewmodel_io_not_composition_disk_read() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val sources = KotlinSourceScanner.kotlinSources(mainJavaDir).associateBy {
+            KotlinSourceScanner.relativePath(it, mainJavaDir)
+        }
+        val screen = KotlinSourceScanner.maskNonCode(sources.getValue("ui/importflow/ImportScreen.kt").readText())
+        assertFalse(
+            "导入页组合期不得直接 getSharedPreferences 读盘",
+            screen.contains("getSharedPreferences"),
+        )
+        assertFalse(
+            "导入页组合期不得同步 getBoolean 读取永久拒绝标记",
+            screen.contains("getBoolean"),
+        )
+        assertTrue(
+            "ImportRoute 必须从 ViewModel 收集永久拒绝状态并消费异步加载结果",
+            screen.contains("viewModel.permanentlyDenied.collectAsStateWithLifecycle()"),
+        )
+        assertTrue(
+            "权限选择器返回必须经 permissionRequestOutcome 比较授权变化并对无变化给出提示",
+            screen.contains("permissionRequestOutcome(") &&
+                screen.contains("PermissionRequestOutcome.NO_CHANGE") &&
+                screen.contains("R.string.import_permission_no_change_message") &&
+                screen.contains("viewModel.setPermanentlyDenied("),
+        )
+        val viewModel = KotlinSourceScanner.maskNonCode(
+            sources.getValue("ui/importflow/ImportViewModel.kt").readText(),
+        )
+        assertTrue(
+            "ImportViewModel 必须注入权限状态存储并在 ioDispatcher 异步加载与保存",
+            viewModel.contains("permissionStateStore: ImportPermissionStateStore") &&
+                viewModel.contains("loadPermanentlyDeniedSafely(permissionStateStore)") &&
+                viewModel.contains("withContext(ioDispatcher)") &&
+                viewModel.contains("permissionStateStore.savePermanentlyDenied(denied)") &&
+                viewModel.contains("val permanentlyDenied: StateFlow<Boolean>"),
         )
     }
 

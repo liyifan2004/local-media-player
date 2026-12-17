@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、统一错误槽/FlowRow 间距/共享焦点 helper、首页顶栏 accent 导入入口不重复、清空最近确认危险色源码门禁，7 个用例）
-[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、统一错误槽与间距与焦点 helper、首页顶栏常驻导入入口，以及危险清空操作统一使用 error 色。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、统一错误槽/FlowRow 间距/共享焦点 helper、编辑弹窗 IME 完成保存收起键盘与失焦错误 liveRegion、首页顶栏 accent 导入入口不重复、清空最近确认危险色源码门禁，9 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、统一错误槽与间距与焦点 helper、编辑弹窗 IME 完成保存与失焦错误 liveRegion 播报、首页顶栏常驻导入入口，以及危险清空操作统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -138,6 +138,41 @@ class NetworkMediaDialogUxGateTest {
         assertFalse(
             "清空最近确认按钮不得使用 accent 强调色",
             confirmBlock.contains("color = appColors.accent"),
+        )
+    }
+    @Test
+    fun edit_dialog_ime_done_saves_and_hides_keyboard() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "编辑弹窗链接输入框 IME 完成动作必须指向统一保存逻辑 submitEdit",
+            dialog.contains("keyboardActions = KeyboardActions(onDone = { submitEdit() })") &&
+                dialog.contains("val submitEdit: () -> Unit = {") &&
+                dialog.contains("onClick = submitEdit"),
+        )
+        assertTrue(
+            "编辑保存须在合法校验后写库关闭弹窗并收起键盘，失败聚焦回链接输入框",
+            dialog.contains("NetworkMediaHistoryPolicy.updateEntry(") &&
+                dialog.contains("persistHistory(updated)") &&
+                dialog.contains("editingEntryUrl = null") &&
+                dialog.contains("editKeyboardController?.hide()") &&
+                dialog.contains("requestFocusOrFallback(editUrlFocusRequester)"),
+        )
+    }
+
+    @Test
+    fun url_field_error_is_announced_via_polite_live_region() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "主链接输入框存在错误时必须声明 polite liveRegion 播报失焦校验失败原因",
+            dialog.contains("if (errorMessage != null)") &&
+                dialog.contains("Modifier.semantics { liveRegion = LiveRegionMode.Polite }") &&
+                dialog.contains("isError = errorMessage != null") &&
+                dialog.contains("errorMessage = errorMessage"),
+        )
+        assertTrue(
+            "编辑弹窗链接错误同样经 polite liveRegion 播报并接入 errorMessage 错误槽",
+            dialog.contains("if (editUrlError != null || editError != null)") &&
+                dialog.contains("errorMessage = editError ?: editUrlError"),
         )
     }
 }

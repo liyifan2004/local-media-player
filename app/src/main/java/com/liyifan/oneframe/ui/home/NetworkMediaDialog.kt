@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
-[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
+[OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回；主链接失焦错误经 polite liveRegion 播报；编辑弹窗 IME 完成键保存并收起键盘）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义，存在错误时输入框声明 polite liveRegion 播报失焦校验失败原因；编辑弹窗链接输入框 IME 完成键绑定保存（合法校验后写库并收起键盘，校验失败聚焦回链接输入框）；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -324,6 +325,13 @@ internal fun NetworkMediaDialog(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(
+                        if (errorMessage != null) {
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .onFocusChanged { state ->
                         if (state.isFocused) {
                             urlTouched = true
@@ -563,6 +571,29 @@ internal fun NetworkMediaDialog(
         val editUrlValidation = NetworkMediaPolicy.validateNetworkUrl(editUrl)
         val editUrlError = editUrlValidation?.let { networkUrlErrorMessage(it) }
         val canSaveEdit = editUrl.isNotBlank() && editUrlValidation == null
+        val editKeyboardController = LocalSoftwareKeyboardController.current
+        val submitEdit: () -> Unit = {
+            if (!canSaveEdit) {
+                requestFocusOrFallback(editUrlFocusRequester)
+            } else {
+                val updated = NetworkMediaHistoryPolicy.updateEntry(
+                    entries = entries,
+                    originalUrl = original.url,
+                    newUrl = editUrl,
+                    newTitle = editTitle,
+                    fallbackTitle = networkFallbackTitle,
+                )
+                if (updated == null) {
+                    editError = context.getString(R.string.home_network_edit_invalid)
+                    requestFocusOrFallback(editUrlFocusRequester)
+                } else {
+                    persistHistory(updated)
+                    limitNotice = null
+                    editingEntryUrl = null
+                    editKeyboardController?.hide()
+                }
+            }
+        }
         AppAlertDialog(
             onDismissRequest = { editingEntryUrl = null },
             initialFocus = AlertDialogInitialFocus.NONE,
@@ -606,6 +637,13 @@ internal fun NetworkMediaDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (editUrlError != null || editError != null) {
+                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .focusRequester(editUrlFocusRequester),
                         singleLine = true,
                         isError = editUrlError != null || editError != null,
@@ -616,28 +654,13 @@ internal fun NetworkMediaDialog(
                             keyboardType = KeyboardType.Uri,
                             imeAction = ImeAction.Done,
                         ),
+                        keyboardActions = KeyboardActions(onDone = { submitEdit() }),
                     )
                 }
             },
             confirmButton = {
                 AppTextButton(
-                    onClick = {
-                        val updated = NetworkMediaHistoryPolicy.updateEntry(
-                            entries = entries,
-                            originalUrl = original.url,
-                            newUrl = editUrl,
-                            newTitle = editTitle,
-                            fallbackTitle = networkFallbackTitle,
-                        )
-                        if (updated == null) {
-                            editError = context.getString(R.string.home_network_edit_invalid)
-                            requestFocusOrFallback(editUrlFocusRequester)
-                        } else {
-                            persistHistory(updated)
-                            limitNotice = null
-                            editingEntryUrl = null
-                        }
-                    },
+                    onClick = submitEdit,
                     enabled = canSaveEdit,
                     modifier = Modifier.heightIn(min = Spacing.s48),
                 ) {

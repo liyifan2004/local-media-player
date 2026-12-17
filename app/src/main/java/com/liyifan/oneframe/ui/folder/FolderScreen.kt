@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 FolderRoute、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调）与 internal FolderUiActions（收敛目录页全部交互回调）与 internal shouldCollapseFolderSearch；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。加载失败/不存在/空目录全屏空态可滚动，底部安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding）。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读，排序按钮以 stateDescription 提供当前排序字段与方向，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空，单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，请求前记录 key 保证只请求一次）并以 rootHasFocus 实际焦点状态判定、失败时 moveFocus 回退，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
+[OUTPUT]: 导出 FolderRoute、internal FolderScreen（含仅在点击展开时置位的 searchAutoFocus 与处理回调，支持外部注入 searchButtonFocusRequester 作为关闭弹窗的持久锚点）与 internal FolderUiActions（收敛目录页全部交互回调）与 internal shouldCollapseFolderSearch；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
+[POS]: ui/folder 的目录浏览页顶层编排。加载失败/不存在/空目录全屏空态可滚动，底部安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding）。搜索展开状态与上次路径均经 rememberSaveable 保留，仅 currentPath 实际变化时收起搜索；输入与展开状态在旋转与返回后保持，searchAutoFocus 仅用户点击搜索图标展开时置位并在处理/关闭/收起/进入多选后清除，旋转恢复与已有搜索词不自动聚焦弹键盘。持有消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让显示开孔，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读，排序按钮以 stateDescription 提供当前排序字段与方向，面包屑/筛选摘要/筛选芯片移入内容列表首项随列表滚动避免横屏与 IME 下顶栏过高挤压结果区；多选总时长在操作栏以等宽数字显示，进入多选时保留搜索上下文并聚焦操作栏，取消全选只清空选择保持多选，退出时按 searchFocused 聚焦搜索按钮或内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空，单条重命名弹窗关闭归还至实际挂载的行菜单触发 requester 而批量重命名归还操作栏 requester；移除/标记已播完/标记未看确认弹窗状态经 rememberSaveable 旋转保留且选择清空时复位关闭并归还触发控件焦点；旋转后单条重命名触发 requester 丢失时由按选择模式切换的持久搜索按钮锚点承接归还焦点；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点（首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式，请求前记录 key 保证只请求一次）并以 rootHasFocus 实际焦点状态判定、失败时 moveFocus 回退，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 持续保存、仅 scrollKey 实际变化时滚动恢复（配置重建由 LazyState Saver 保留），列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -222,7 +222,13 @@ fun FolderRoute(
             },
         )
     }
-    val selectionRenameFocusRequester = remember { FocusRequester() }
+    val selectionBarRenameFocusRequester = remember { FocusRequester() }
+    val searchButtonAnchorRequester = remember { FocusRequester() }
+    val selectionRenameFocusRequester = if (uiState.selectionMode) {
+        selectionBarRenameFocusRequester
+    } else {
+        searchButtonAnchorRequester
+    }
     val queueMenuFocusRequester = remember { FocusRequester() }
     var singleItemRenameTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
     FolderScreen(
@@ -232,6 +238,7 @@ fun FolderRoute(
         onSearchAutoFocusHandled = { searchAutoFocus = false },
         titleRenameFocusRequester = selectionRenameFocusRequester,
         queueMenuFocusRequester = queueMenuFocusRequester,
+        searchButtonFocusRequester = searchButtonAnchorRequester,
         actions = FolderUiActions(
             onToggleViewMode = { viewModel.setGridMode(!uiState.gridMode) },
             onOpenSearch = {
@@ -339,6 +346,7 @@ internal fun FolderScreen(
     onSearchAutoFocusHandled: () -> Unit = {},
     titleRenameFocusRequester: FocusRequester? = null,
     queueMenuFocusRequester: FocusRequester? = null,
+    searchButtonFocusRequester: FocusRequester? = null,
 ) {
     val onToggleViewMode = actions.onToggleViewMode
     val onOpenSearch = actions.onOpenSearch
@@ -451,13 +459,17 @@ internal fun FolderScreen(
     val sortMenuTriggerRequester = remember { FocusRequester() }
     var showRemoveDialog by rememberSaveable { mutableStateOf(false) }
     var showMarkUnwatchedDialog by rememberSaveable { mutableStateOf(false) }
+    var showMarkWatchedDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(selectedMediaIds.isEmpty()) {
         if (selectedMediaIds.isEmpty()) {
             showMarkUnwatchedDialog = false
+            showMarkWatchedDialog = false
             showRemoveDialog = false
         }
     }
-    val searchButtonFocusRequester = remember { FocusRequester() }
+    val fallbackSearchButtonFocusRequester = remember { FocusRequester() }
+    val effectiveSearchButtonFocusRequester =
+        searchButtonFocusRequester ?: fallbackSearchButtonFocusRequester
     val selectionMoreFocusRequester = remember { FocusRequester() }
     val selectionRemoveFocusRequester = remember { FocusRequester() }
     val localTitleRenameFocusRequester = remember { FocusRequester() }
@@ -486,7 +498,7 @@ internal fun FolderScreen(
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
         if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && folder != null) {
-            runCatching { searchButtonFocusRequester.requestFocus() }
+            runCatching { effectiveSearchButtonFocusRequester.requestFocus() }
         }
         wasSearchExpanded = searchExpanded
     }
@@ -499,7 +511,7 @@ internal fun FolderScreen(
         withFrameNanos { }
         val requester = when {
             uiState.selectionMode -> selectionBarFocusRequester
-            searchFocused -> searchButtonFocusRequester
+            searchFocused -> effectiveSearchButtonFocusRequester
             else -> initialFocusRequester
         }
         runCatching { requester.requestFocus() }
@@ -575,7 +587,9 @@ internal fun FolderScreen(
                         onSetFavorite = onSetSelectedFavorite,
                         onRequestRename = onRequestRenameTitle,
                         onRequestTags = onRequestTags,
-                        onRequestMarkWatched = onMarkSelectedWatched,
+                        onRequestMarkWatched = {
+                            if (selectedMediaIds.isNotEmpty()) showMarkWatchedDialog = true
+                        },
                         onRequestMarkUnwatched = {
                             if (selectedMediaIds.isNotEmpty()) showMarkUnwatchedDialog = true
                         },
@@ -626,7 +640,7 @@ internal fun FolderScreen(
                                     onClick = {
                                         if (searchExpanded) onCloseSearch() else onOpenSearch()
                                     },
-                                    modifier = Modifier.focusRequester(searchButtonFocusRequester),
+                                    modifier = Modifier.focusRequester(effectiveSearchButtonFocusRequester),
                                 ) {
                                     Icon(
                                         imageVector = if (searchExpanded) {
@@ -932,6 +946,17 @@ internal fun FolderScreen(
             },
             onDismiss = { showRemoveDialog = false },
             returnFocusRequester = selectionRemoveFocusRequester,
+        )
+    }
+    if (showMarkWatchedDialog && selectedMediaIds.isNotEmpty()) {
+        MarkWatchedConfirmDialog(
+            selectedCount = selectedMediaIds.size,
+            onConfirm = {
+                showMarkWatchedDialog = false
+                onMarkSelectedWatched()
+            },
+            onDismiss = { showMarkWatchedDialog = false },
+            returnFocusRequester = selectionMoreFocusRequester,
         )
     }
     if (showMarkUnwatchedDialog && selectedMediaIds.isNotEmpty()) {

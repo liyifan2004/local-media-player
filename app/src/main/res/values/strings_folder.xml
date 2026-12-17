@@ -85,6 +85,16 @@
         <item quantity="other">已将 %1$d 项标记为已播完</item>
     </plurals>
     <string name="folder_mark_watched_failed">标记播放状态失败，请重试</string>
+    <string name="folder_mark_watched_dialog_title">标记为已播完？</string>
+    <plurals name="folder_mark_watched_dialog_message">
+        <item quantity="one">将为所选 %1$d 项写入播完进度，原有播放进度会被覆盖。此操作不可撤销。</item>
+        <item quantity="other">将为所选 %1$d 项写入播完进度，原有播放进度会被覆盖。此操作不可撤销。</item>
+    </plurals>
+    <plurals name="folder_mark_watched_dialog_confirm_state_description">
+        <item quantity="one">覆盖所选 %1$d 项的播放进度并标记为已播完，不可撤销</item>
+        <item quantity="other">覆盖所选 %1$d 项的播放进度并标记为已播完，不可撤销</item>
+    </plurals>
+    <string name="folder_mark_watched_confirm">标记为已播完</string>
     <plurals name="folder_hide_selected_state_description">
         <item quantity="one">隐藏所选 %1$d 项</item>
         <item quantity="other">隐藏所选 %1$d 项</item>

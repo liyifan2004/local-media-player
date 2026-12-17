@@ -30,6 +30,7 @@
     <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). Video and audio permissions are granted separately. To import more, turn on full access.</string>
     <string name="import_go_to_settings">Open settings</string>
     <string name="import_select_more_videos">Select more videos</string>
+    <string name="import_permission_no_change_message">No new permission detected. Select more videos again, or allow full access in system settings.</string>
     <string name="import_cancel_scan">Cancel scan</string>
     <string name="import_scan_cancelled">Scan cancelled</string>
     <string name="import_state_covered_by_ancestor">Included in parent folder</string>

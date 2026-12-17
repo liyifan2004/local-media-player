@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
-[OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[INPUT]: 依赖 Compose Material3（含 SnackbarDuration/SnackbarResult）、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose、android.content.pm.PackageManager；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
+[OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction、PermissionRequestOutcome 与 permissionRequestOutcome（权限申请前后快照判定重扫/无变化/拒绝/永久拒绝）；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限申请前记录各必需权限授权快照，选择器返回经 permissionRequestOutcome 比较授权变化：有新增或变化才强制 loadCandidates(force=true) 重扫，受限访问下无变化显示可选择更多视频或去设置的 Snackbar 提示（直达系统设置），拒绝与永久拒绝更新对应状态与持久化标记（永久拒绝标记经 ImportViewModel 在 IO 异步加载，组合期安全默认 false 不读 SharedPreferences）；前台恢复检测到权限变化时强制重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.runtime.withFrameNanos
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -48,7 +49,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -115,9 +118,6 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import kotlinx.coroutines.launch
 
-private const val IMPORT_PERMISSION_PREFS = "import_permission_state"
-private const val KEY_PERMANENTLY_DENIED = "permanently_denied"
-
 @Composable
 fun ImportRoute(
     viewModel: ImportViewModel,
@@ -128,40 +128,65 @@ fun ImportRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
-    val permissionPrefs = remember(context) {
-        context.applicationContext.getSharedPreferences(IMPORT_PERMISSION_PREFS, Context.MODE_PRIVATE)
-    }
     var hasPermission by remember { mutableStateOf(MediaPermissions.hasPermission(context)) }
     var limitedAccess by remember { mutableStateOf(MediaPermissions.hasLimitedAccess(context)) }
-    var permanentlyDenied by rememberSaveable {
-        mutableStateOf(permissionPrefs.getBoolean(KEY_PERMANENTLY_DENIED, false))
-    }
+    val permanentlyDenied by viewModel.permanentlyDenied.collectAsStateWithLifecycle()
     var deniedOnce by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var lastPermissionRequestSnapshot by remember { mutableStateOf<PermissionSnapshot?>(null) }
+    val permissionNoChangeMessage = stringResource(R.string.import_permission_no_change_message)
+    val permissionSettingsAction = stringResource(R.string.import_go_to_settings)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
-        val granted = MediaPermissions.hasPermission(context)
-        val limited = MediaPermissions.hasLimitedAccess(context)
-        hasPermission = granted
-        limitedAccess = limited
-        if (granted) {
-            deniedOnce = false
-            permanentlyDenied = false
-            permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, false).apply()
-            // 部分授权（limitedAccess 仍为 true）时 permissionLevel 不变，仍需强制重扫以纳入新授权媒体。
-            viewModel.loadCandidates(force = true)
-        } else {
-            deniedOnce = true
-            val activity = context.findActivity()
-            val permanent = activity != null &&
-                MediaPermissions.requiredPermissions().none { permission ->
-                    ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        val current = readPermissionSnapshot(context)
+        val previous = lastPermissionRequestSnapshot
+        lastPermissionRequestSnapshot = null
+        hasPermission = current.granted
+        limitedAccess = current.limited
+        val permanent = !current.granted && context.findActivity()?.let { activity ->
+            MediaPermissions.requiredPermissions().none { permission ->
+                ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+            }
+        } ?: false
+        when (
+            permissionRequestOutcome(
+                previousGranted = previous?.granted ?: false,
+                previousLimited = previous?.limited ?: false,
+                previousPermissionStates = previous?.permissionStates ?: emptyList(),
+                currentGranted = current.granted,
+                currentLimited = current.limited,
+                currentPermissionStates = current.permissionStates,
+                permanentlyDenied = permanent,
+            )
+        ) {
+            PermissionRequestOutcome.RESCAN -> {
+                deniedOnce = false
+                viewModel.setPermanentlyDenied(false)
+                // 部分授权（limitedAccess 仍为 true）时 permissionLevel 可能不变，权限快照变化仍强制重扫以纳入新授权媒体。
+                viewModel.loadCandidates(force = true)
+            }
+            PermissionRequestOutcome.NO_CHANGE -> {
+                deniedOnce = false
+                viewModel.setPermanentlyDenied(false)
+                snackbarScope.launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = permissionNoChangeMessage,
+                        actionLabel = permissionSettingsAction,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        context.openAppSettings()
+                    }
                 }
-            permanentlyDenied = permanent
-            if (permanent) {
-                permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, true).apply()
+            }
+            PermissionRequestOutcome.DENIED -> {
+                deniedOnce = true
+            }
+            PermissionRequestOutcome.PERMANENTLY_DENIED -> {
+                deniedOnce = true
+                viewModel.setPermanentlyDenied(true)
             }
         }
     }
@@ -175,8 +200,7 @@ fun ImportRoute(
         if (granted) {
             deniedOnce = false
             if (permanentlyDenied) {
-                permanentlyDenied = false
-                permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, false).apply()
+                viewModel.setPermanentlyDenied(false)
             }
             if (permissionChanged) {
                 viewModel.loadCandidates(force = true)
@@ -187,8 +211,7 @@ fun ImportRoute(
                     ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
                 }
             ) {
-                permanentlyDenied = true
-                permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, true).apply()
+                viewModel.setPermanentlyDenied(true)
             }
         }
         onPauseOrDispose { }
@@ -241,6 +264,7 @@ fun ImportRoute(
     }
 
     val requestMediaPermissions = {
+        lastPermissionRequestSnapshot = readPermissionSnapshot(context)
         permissionLauncher.launch(MediaPermissions.requiredPermissions())
     }
     if (!hasPermission) {
@@ -1037,6 +1061,55 @@ internal fun importBackAction(
     searchExpanded || searchQuery.isNotBlank() -> ImportBackAction.CLOSE_SEARCH
     currentPath.isNotEmpty() -> ImportBackAction.NAVIGATE_UP
     else -> ImportBackAction.LEAVE
+}
+
+/** 权限申请前后的授权快照：总授权、受限访问与各必需权限授权状态。 */
+private data class PermissionSnapshot(
+    val granted: Boolean,
+    val limited: Boolean,
+    val permissionStates: List<Boolean>,
+)
+
+private fun readPermissionSnapshot(context: Context): PermissionSnapshot {
+    val states = MediaPermissions.requiredPermissions().map { permission ->
+        context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+    return PermissionSnapshot(
+        granted = MediaPermissions.hasPermission(context),
+        limited = MediaPermissions.hasLimitedAccess(context),
+        permissionStates = states,
+    )
+}
+
+internal enum class PermissionRequestOutcome {
+    RESCAN,
+    NO_CHANGE,
+    DENIED,
+    PERMANENTLY_DENIED,
+}
+
+/**
+ * 权限申请结果判定：拒绝时按永久拒绝标记区分；授权状态下仅快照（总授权/受限访问/各权限状态）实际变化才重扫，
+ * 无变化返回 NO_CHANGE 供页面提示可选择更多视频或去设置。
+ */
+internal fun permissionRequestOutcome(
+    previousGranted: Boolean,
+    previousLimited: Boolean,
+    previousPermissionStates: List<Boolean>,
+    currentGranted: Boolean,
+    currentLimited: Boolean,
+    currentPermissionStates: List<Boolean>,
+    permanentlyDenied: Boolean,
+): PermissionRequestOutcome = when {
+    !currentGranted -> if (permanentlyDenied) {
+        PermissionRequestOutcome.PERMANENTLY_DENIED
+    } else {
+        PermissionRequestOutcome.DENIED
+    }
+    currentGranted != previousGranted ||
+        currentLimited != previousLimited ||
+        currentPermissionStates != previousPermissionStates -> PermissionRequestOutcome.RESCAN
+    else -> PermissionRequestOutcome.NO_CHANGE
 }
 
 private data class SelectedFolderEntry(
