@@ -61,12 +61,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppThemeId
@@ -94,6 +96,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
+import com.liyifan.oneframe.system.AppIconManager
 import com.liyifan.oneframe.update.UpdateManager
 
 @Composable
@@ -107,6 +110,7 @@ fun SettingsRoute(
     val mediaRepository = LocalMediaRepository.current
     val updateManager = LocalUpdateManager.current
     val thumbnailStore = LocalThumbnailStore.current
+    val context = LocalContext.current
     val settings by repository.settings.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val tagSummariesFlow = remember(mediaRepository) {
@@ -121,6 +125,9 @@ fun SettingsRoute(
     val hiddenCount = if (mediaRepository != null) hiddenItems.size else null
     LaunchedEffect(settings.offlineMode) {
         updateManager?.setOfflineMode(settings.offlineMode)
+    }
+    LaunchedEffect(settings.appIconStyle) {
+        AppIconManager.apply(context, settings.appIconStyle)
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val backupControls = rememberSettingsBackupControls(
@@ -156,6 +163,7 @@ fun SettingsRoute(
             repository.setFollowSystemTheme(enabled)
         },
         onFontScaleSelect = repository::setFontScale,
+        onAppIconStyleSelect = repository::setAppIconStyle,
         onDoubleTapStepSelect = repository::setDoubleTapStepMs,
         onGestureHorizontalSeekChange = repository::setGestureHorizontalSeekEnabled,
         onGestureDoubleTapSeekChange = repository::setGestureDoubleTapSeekEnabled,
@@ -211,6 +219,7 @@ private fun SettingsScreen(
     onThemeSelect: (AppThemeId) -> Unit,
     onFollowSystemThemeChange: (Boolean) -> Unit,
     onFontScaleSelect: (Float) -> Unit,
+    onAppIconStyleSelect: (AppIconStyle) -> Unit,
     onDoubleTapStepSelect: (Long) -> Unit,
     onGestureHorizontalSeekChange: (Boolean) -> Unit,
     onGestureDoubleTapSeekChange: (Boolean) -> Unit,
@@ -431,6 +440,14 @@ private fun SettingsScreen(
                                     FontScaleSection(
                                         selectedScale = settings.fontScale,
                                         onFontScaleSelect = onFontScaleSelect,
+                                    )
+                                }
+                            }
+                            item(key = "app-icon") {
+                                SettingsCard {
+                                    AppIconStyleSection(
+                                        selectedStyle = settings.appIconStyle,
+                                        onSelect = onAppIconStyleSelect,
                                     )
                                 }
                             }

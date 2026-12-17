@@ -48,6 +48,7 @@ class AppSettingsBackupTest {
             autoPipEnabled = true,
             autoPlayNext = false,
             abRepeatEnabled = true,
+            appIconStyle = AppIconStyle.INVERTED,
             subtitleSize = SubtitleSize.XLARGE,
             subtitlePosition = SubtitlePosition.HIGH,
             subtitleBackground = SubtitleBackground.SOLID,
@@ -68,6 +69,7 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"autoPipEnabled\":true"))
         assertTrue(encoded.contains("\"autoPlayNext\":false"))
         assertTrue(encoded.contains("\"abRepeatEnabled\":true"))
+        assertTrue(encoded.contains("\"appIconStyle\":\"inverted\""))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"high\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
@@ -110,6 +112,7 @@ class AppSettingsBackupTest {
         assertFalse(partial.gestureDoubleTapSeekEnabled)
         assertTrue(partial.gestureLongPressSpeedEnabled)
         assertFalse(missingInV2.abRepeatEnabled)
+        assertEquals(AppIconStyle.DEFAULT, missingInV2.appIconStyle)
 
         listOf(
             "\"gestureHorizontalSeekEnabled\":\"no\"",

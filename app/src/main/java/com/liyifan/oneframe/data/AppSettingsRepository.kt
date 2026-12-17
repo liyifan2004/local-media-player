@@ -8,6 +8,8 @@
 package com.liyifan.oneframe.data
 
 import android.content.Context
+import com.liyifan.oneframe.domain.AppIconStyle
+import com.liyifan.oneframe.domain.AppIconStylePolicy
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
@@ -67,6 +69,7 @@ class AppSettingsRepository(context: Context) {
             autoPlayNext = settings.autoPlayNext,
             persistentPlayerChrome = settings.persistentPlayerChrome,
             abRepeatEnabled = settings.abRepeatEnabled,
+            appIconStyle = settings.appIconStyle,
             subtitleSize = settings.subtitleSize,
             subtitlePosition = settings.subtitlePosition,
             subtitleBackground = settings.subtitleBackground,
@@ -162,6 +165,9 @@ class AppSettingsRepository(context: Context) {
 
     fun setAbRepeatEnabled(enabled: Boolean) =
         update { it.copy(abRepeatEnabled = enabled) }
+
+    fun setAppIconStyle(style: AppIconStyle) =
+        update { it.copy(appIconStyle = style) }
 
     fun setSubtitleSize(size: SubtitleSize) = update { it.copy(subtitleSize = size) }
 
@@ -332,6 +338,9 @@ class AppSettingsRepository(context: Context) {
                     null
                 },
             ),
+            appIconStyle = SettingsCodec.parseAppIconStyle(
+                preferences.getString(SettingsCodec.KEY_APP_ICON_STYLE, null),
+            ),
             subtitleSize = SettingsCodec.parseSubtitleSize(
                 preferences.getString(SettingsCodec.KEY_SUBTITLE_SIZE, null),
             ),
@@ -410,6 +419,7 @@ class AppSettingsRepository(context: Context) {
             .putBoolean(SettingsCodec.KEY_AUTO_PLAY_NEXT, next.autoPlayNext)
             .putBoolean(SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME, next.persistentPlayerChrome)
             .putBoolean(SettingsCodec.KEY_AB_REPEAT_ENABLED, next.abRepeatEnabled)
+            .putString(SettingsCodec.KEY_APP_ICON_STYLE, AppIconStylePolicy.storageKey(next.appIconStyle))
             .putString(SettingsCodec.KEY_SUBTITLE_SIZE, next.subtitleSize.storageKey)
             .putString(
                 SettingsCodec.KEY_SUBTITLE_POSITION,

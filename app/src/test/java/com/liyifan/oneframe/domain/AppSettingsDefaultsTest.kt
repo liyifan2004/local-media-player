@@ -37,6 +37,7 @@ class AppSettingsDefaultsTest {
         assertFalse(defaults.autoPipEnabled)
         assertTrue(defaults.autoPlayNext)
         assertFalse(defaults.abRepeatEnabled)
+        assertEquals(AppIconStyle.DEFAULT, defaults.appIconStyle)
         assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
         assertEquals(SubtitlePosition.STANDARD, defaults.subtitlePosition)
         assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
@@ -63,6 +64,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
         assertTrue(encoded.contains("\"autoPlayNext\":true"))
         assertTrue(encoded.contains("\"abRepeatEnabled\":false"))
+        assertTrue(encoded.contains("\"appIconStyle\":\"default\""))
         assertTrue(encoded.contains("\"hapticsEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleTextColor\":\"white\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"standard\""))
@@ -85,6 +87,7 @@ class AppSettingsDefaultsTest {
         assertTrue(SettingsCodec.parseGestureLongPressSpeedEnabled(null))
         assertTrue(SettingsCodec.parseAutoPlayNext(null))
         assertFalse(SettingsCodec.parseAbRepeatEnabled(null))
+        assertEquals(AppIconStyle.DEFAULT, SettingsCodec.parseAppIconStyle(null))
         assertTrue(SettingsCodec.parseHapticsEnabled(null))
         assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
     }

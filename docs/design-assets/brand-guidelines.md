@@ -27,7 +27,7 @@
 
 ## 3. 图标
 
-- 母版为 `icons/*.svg`；应用图标使用自适应三层：前景 `drawable-nodpi/ic_launcher_foreground.png`（临时手绘文件夹+播放图标，背景 #FAFAFA，中心安全区 224×157px）、背景 `color/ic_launcher_background`、单色层 `drawable-nodpi/ic_launcher_monochrome.png`。
+- 母版为 `icons/*.svg`；应用图标使用自适应三层并提供三种用户可选样式（设置 → 外观 → 应用图标）：浅色原版（白底黑线 #FAFAFA）、深色反色（黑底白线 #09090B）、黑框白芯（外围涂黑 #000000、文件夹内部保持白色）；对应资源为 `drawable-nodpi/ic_launcher_foreground[_inverted|_black_frame].png`、`color/ic_launcher_background[_inverted|_black_frame]` 与 `ic_launcher_monochrome[_black_frame].png`，通过三个 activity-alias 动态切换。
 - 安全区：前景核心图形保持在 108dp 画布中心 66dp 直径圆内；当前圆角方形外接半径约 27.9dp < 33dp。
 - 禁止拉伸、改色、旋转、加描边与阴影；需要着色时使用单色层 `ic_launcher_monochrome` 并以主题 token 着色。
 - 应用内品牌标记固定为 72dp `accentContainer` 圆底 + 44dp 主题着色单色图标（`AboutScreen` 品牌卡）。

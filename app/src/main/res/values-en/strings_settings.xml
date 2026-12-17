@@ -240,4 +240,10 @@
 
     <string name="settings_ab_repeat_title">A-B repeat</string>
     <string name="settings_ab_repeat_subtitle">Off by default. When enabled, A-B loop controls appear in the player Settings sheet.</string>
+
+    <string name="settings_app_icon_title">App icon</string>
+    <string name="settings_app_icon_subtitle">Choose the launcher icon style; the home screen may take a moment to refresh</string>
+    <string name="settings_app_icon_default">Light original</string>
+    <string name="settings_app_icon_inverted">Dark inverted</string>
+    <string name="settings_app_icon_black_frame">Black frame</string>
 </resources>

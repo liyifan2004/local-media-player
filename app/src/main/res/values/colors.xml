@@ -2,6 +2,8 @@
 <resources>
     <color name="app_background">#FFFAFAFA</color>
     <color name="ic_launcher_background">#FFFAFAFA</color>
+    <color name="ic_launcher_background_inverted">#FF09090B</color>
+    <color name="ic_launcher_background_black_frame">#FF000000</color>
     <color name="startup_zinc_light">#FFFAFAFA</color>
     <color name="startup_zinc_dark">#FF09090B</color>
     <color name="startup_paper_cinnabar">#FFF2EDE2</color>

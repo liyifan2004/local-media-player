@@ -18,10 +18,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,7 +57,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -67,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.FontScaleOption
@@ -81,7 +86,10 @@ import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.theme.AmoledBlackPalette
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.ZincDarkPalette
+import com.liyifan.oneframe.ui.theme.ZincLightPalette
 import com.liyifan.oneframe.ui.theme.AppCard
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
@@ -615,6 +623,108 @@ internal fun LongPressInfoRow(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun AppIconStyleSection(
+    selectedStyle: AppIconStyle,
+    onSelect: (AppIconStyle) -> Unit,
+) {
+    SettingLabel(
+        title = stringResource(R.string.settings_app_icon_title),
+        subtitle = stringResource(R.string.settings_app_icon_subtitle),
+    )
+    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+    ) {
+        AppIconStyle.entries.forEach { style ->
+            AppIconStyleCard(
+                style = style,
+                selected = style == selectedStyle,
+                onClick = { onSelect(style) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppIconStyleCard(
+    style: AppIconStyle,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val previewBackground = when (style) {
+        AppIconStyle.DEFAULT -> ZincLightPalette.background
+        AppIconStyle.INVERTED -> ZincDarkPalette.background
+        AppIconStyle.BLACK_FRAME -> AmoledBlackPalette.background
+    }
+    val foregroundRes = when (style) {
+        AppIconStyle.DEFAULT -> R.drawable.ic_launcher_foreground
+        AppIconStyle.INVERTED -> R.drawable.ic_launcher_foreground_inverted
+        AppIconStyle.BLACK_FRAME -> R.drawable.ic_launcher_foreground_black_frame
+    }
+    val labelRes = when (style) {
+        AppIconStyle.DEFAULT -> R.string.settings_app_icon_default
+        AppIconStyle.INVERTED -> R.string.settings_app_icon_inverted
+        AppIconStyle.BLACK_FRAME -> R.string.settings_app_icon_black_frame
+    }
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "app-icon-card-border",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "app-icon-card-border-width",
+    )
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = appColors.surface,
+        border = BorderStroke(borderWidth, borderColor),
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(Spacing.s8),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(CircleShape)
+                    .background(previewBackground)
+                    .border(1.dp, appColors.borderSubtle, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(foregroundRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .scale(1.5f),
+                )
+            }
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = stringResource(labelRes),
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.textPrimary,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

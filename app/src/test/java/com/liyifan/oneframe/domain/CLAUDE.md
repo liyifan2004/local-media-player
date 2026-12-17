@@ -26,6 +26,7 @@ members:
   ImportedFolderMarkerPolicyTest.kt: 导入页已导入标记纯规则测试：精确匹配、祖先导入包含多层子目录、上级目录不匹配、相似前缀排除、大小写一致、根目录、首尾斜杠、多文件夹与空集合（10 个用例）
   MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 去空白与空值回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（9 个用例）
   StartupThemePolicyTest.kt: 启动主题纯规则测试：已存主题直用、跟随系统按明暗配对解析、缺失/非法键回退默认（3 个用例）
+  AppIconStylePolicyTest.kt: 应用图标样式存储键解析、大小写空白归一与非法回退默认（3 个用例）
   ImportedFolderOrganizationPolicyTest.kt: 文件夹整理纯规则测试（pathKey 合并/拆分稳定、根路径、分组顺序、子目录提取与自然序，4 个用例）
   SeekPreviewPolicyTest.kt: 缩略图时间轴纯规则测试（400ms 时间桶、短/长视频预加载采样、最近缓存桶，4 个用例）
   AppSettingsDefaultsTest.kt: 设置默认值一致性、默认对象备份往返与清键解析回退测试（3 个用例）

@@ -240,4 +240,10 @@
 
     <string name="settings_ab_repeat_title">A-B 循环</string>
     <string name="settings_ab_repeat_subtitle">默认关闭。开启后在播放器「设置」中显示 A-B 循环控制。</string>
+
+    <string name="settings_app_icon_title">应用图标</string>
+    <string name="settings_app_icon_subtitle">选择桌面图标样式；切换后桌面可能需要片刻刷新</string>
+    <string name="settings_app_icon_default">浅色原版</string>
+    <string name="settings_app_icon_inverted">深色反色</string>
+    <string name="settings_app_icon_black_frame">黑框白芯</string>
 </resources>

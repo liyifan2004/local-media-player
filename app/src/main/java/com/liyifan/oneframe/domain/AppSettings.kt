@@ -134,6 +134,7 @@ data class AppSettings(
     val autoPlayNext: Boolean = true,
     val persistentPlayerChrome: Boolean = false,
     val abRepeatEnabled: Boolean = false,
+    val appIconStyle: AppIconStyle = AppIconStyle.DEFAULT,
     val subtitleSize: SubtitleSize = SubtitleStylePolicy.DEFAULT_SIZE,
     val subtitlePosition: SubtitlePosition = SubtitleStylePolicy.DEFAULT_POSITION,
     val subtitleBackground: SubtitleBackground = SubtitleStylePolicy.DEFAULT_BACKGROUND,
@@ -176,6 +177,7 @@ object SettingsCodec {
     const val KEY_AUTO_PLAY_NEXT: String = "auto_play_next"
     const val KEY_PERSISTENT_PLAYER_CHROME: String = "persistent_player_chrome"
     const val KEY_AB_REPEAT_ENABLED: String = "ab_repeat_enabled"
+    const val KEY_APP_ICON_STYLE: String = "app_icon_style"
     const val KEY_SUBTITLE_SIZE: String = "subtitle_size"
     const val KEY_SUBTITLE_POSITION: String = "subtitle_position"
     const val KEY_SUBTITLE_BACKGROUND: String = "subtitle_background"
@@ -231,6 +233,8 @@ object SettingsCodec {
 
     fun parseAbRepeatEnabled(raw: Boolean?): Boolean =
         parseBoolean(raw, default = DEFAULT_AB_REPEAT_ENABLED)
+
+    fun parseAppIconStyle(raw: String?): AppIconStyle = AppIconStylePolicy.parse(raw)
 
     fun parseGestureHorizontalSeekEnabled(raw: Boolean?): Boolean =
         parseBoolean(raw, default = DEFAULT_GESTURE_HORIZONTAL_SEEK_ENABLED)
