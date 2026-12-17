@@ -16,12 +16,12 @@
     <string name="history_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="history_clear_dialog_title">清空播放历史？</string>
     <plurals name="history_clear_dialog_message_all">
-        <item quantity="one">将清空全部 %1$d 条播放历史记录。未播完的播放进度仍会保留，已看完标记可能丢失；此操作不可撤销。</item>
-        <item quantity="other">将清空全部 %1$d 条播放历史记录。未播完的播放进度仍会保留，已看完标记可能丢失；此操作不可撤销。</item>
+        <item quantity="one">将清空全部 %1$d 条播放历史记录。未播完的播放进度仍会保留，已播完标记可能丢失；此操作不可撤销。</item>
+        <item quantity="other">将清空全部 %1$d 条播放历史记录。未播完的播放进度仍会保留，已播完标记可能丢失；此操作不可撤销。</item>
     </plurals>
     <plurals name="history_clear_dialog_message_filtered">
-        <item quantity="one">当前筛选显示 %1$d 条，但清空会移除全部 %2$d 条播放历史记录（含筛选未显示的记录），已看完标记可能丢失。此操作不可撤销。</item>
-        <item quantity="other">当前筛选显示 %1$d 条，但清空会移除全部 %2$d 条播放历史记录（含筛选未显示的记录），已看完标记可能丢失。此操作不可撤销。</item>
+        <item quantity="one">当前筛选显示 %1$d 条，但清空会移除全部 %2$d 条播放历史记录（含筛选未显示的记录），已播完标记可能丢失。此操作不可撤销。</item>
+        <item quantity="other">当前筛选显示 %1$d 条，但清空会移除全部 %2$d 条播放历史记录（含筛选未显示的记录），已播完标记可能丢失。此操作不可撤销。</item>
     </plurals>
     <string name="history_cancel">取消</string>
     <string name="history_empty_title">还没有播放记录</string>
@@ -49,7 +49,7 @@
         <item quantity="other">%1$d 个</item>
     </plurals>
     <string name="history_tag_selected">已选中</string>
-    <string name="history_progress_watched">播放中 %1$s</string>
+    <string name="history_progress_watched">看到 %1$s</string>
     <string name="history_progress_finished">已播完</string>
     <string name="history_progress_played">已播放</string>
     <string name="history_play_action">播放</string>
@@ -57,7 +57,7 @@
     <string name="history_favorite_remove">取消收藏</string>
     <string name="history_more_actions">更多操作</string>
     <string name="history_state_finished">已播完</string>
-    <string name="history_state_in_progress">播放中</string>
+    <string name="history_state_in_progress">未播完</string>
     <string name="history_state_played">已播放</string>
     <string name="history_mark_watched">标记为已播完</string>
     <string name="history_reset_progress">重置进度并移出历史</string>

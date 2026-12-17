@@ -39,7 +39,7 @@
     <string name="update_settings_install_permission_hint">首次更新需要允许本应用安装应用，点击「去开启安装权限」后返回会自动继续安装。</string>
     <string name="update_status_up_to_date">已是最新版本</string>
     <string name="update_status_auto_check_hint">将在启动时及联网后自动检查更新</string>
-    <string name="update_error_network_unavailable">网络不可用，无法检查更新</string>
+    <string name="update_error_network_unavailable">网络不可用，请检查网络后重试</string>
     <string name="update_error_check_timeout">检查更新超时，请稍后重试</string>
     <string name="update_error_connect_server">无法连接更新服务器</string>
     <string name="update_error_package_missing">更新包已不存在，请重新检查更新</string>
@@ -72,6 +72,7 @@
     <string name="update_banner_downloading_progress">正在下载新版本 v%1$s… %2$d%%</string>
     <string name="update_banner_waiting_wifi">发现新版本 v%1$s，连接 Wi-Fi 后自动下载</string>
     <string name="update_banner_ready">新版本 v%1$s 已下载完成</string>
+    <string name="update_banner_ready_permission">新版本 v%1$s 已下载完成，首次更新需允许本应用安装应用</string>
 
     <string name="update_skip_confirm_title">忽略此版本？</string>
     <string name="update_skip_confirm_message">之后不再自动提示新版本 v%1$s；可在「设置 → 软件更新」中取消忽略。</string>

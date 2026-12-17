@@ -243,6 +243,7 @@
     <string name="settings_backup_import_success">Settings imported and applied</string>
     <string name="settings_backup_import_failed_format">Import failed: %1$s</string>
     <string name="settings_backup_error_write_file">Cannot write to the selected file</string>
+    <string name="settings_backup_error_build_export">Unable to build backup content</string>
     <string name="settings_backup_error_read_file">Cannot read the selected file</string>
     <string name="settings_backup_error_open_file">Cannot open the selected file</string>
     <string name="settings_backup_error_file_too_large_format">Backup file exceeds the %1$s limit</string>
@@ -258,7 +259,7 @@
     <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
     <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
     <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
-    <string name="settings_library_backup_export_too_large">The library backup exceeds the 512 KB import limit, so a usable backup file cannot be created. Reduce favorites, tags, or playback records and try again.</string>
+    <string name="settings_library_backup_export_too_large">The library backup exceeds the 512 KB import limit, and no backup file was created. Remove some favorites, delete unused tags in Tag management, reset unneeded progress in Playback history, or restore hidden items you do not need to back up, then try again.</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">Exported %1$d media record (progress, favorites, hidden state, and tags)</item>
         <item quantity="other">Exported %1$d media records (progress, favorites, hidden state, and tags)</item>

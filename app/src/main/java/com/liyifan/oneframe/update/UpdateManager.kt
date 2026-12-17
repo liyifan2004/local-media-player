@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel）、java.util.concurrent.atomic.AtomicReference
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、release、companion releaseInstance）
-[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、hasNetworkConnection、release、companion releaseInstance）
+[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；就绪版本被忽略后 UpdateSettingsCard 提供取消忽略入口，手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；setOfflineMode 在状态与偏好均与目标一致时早返回避免重复触发节流；retryDownload(requireUnmetered = true) 默认在计费网络等待 Wi-Fi，仅在用户确认后以 requireUnmetered = false 立即下载；retryDownload 与 downloadOnCurrentNetwork 在无网络连接时直接写入 NETWORK_UNAVAILABLE 错误并清除下载态；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -354,6 +354,10 @@ class UpdateManager private constructor(context: Context) {
             manualCheck()
             return
         }
+        if (!hasNetworkConnection()) {
+            reportNetworkUnavailableForRetry()
+            return
+        }
         UpdateScheduler.enqueueDownload(appContext, requireUnmetered = false)
         _state.update {
             it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false).withoutUpdateError()
@@ -373,6 +377,10 @@ class UpdateManager private constructor(context: Context) {
         if (state.downloading) return
         if (state.availableVersionName == null) {
             manualCheck()
+            return
+        }
+        if (!hasNetworkConnection()) {
+            reportNetworkUnavailableForRetry()
             return
         }
         val waitForWifi = shouldWaitForWifiOnRetry(
@@ -788,6 +796,14 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
+    /** 当前默认网络是否具备互联网连接；无活动网络或缺少互联网能力时视为断网。 */
+    fun hasNetworkConnection(): Boolean {
+        val connectivityManager = connectivityManager() ?: return false
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     /** 当前默认网络是否具备互联网且为不计费网络（Wi-Fi 等），供界面决定重试前是否需移动网络确认。 */
     fun isOnUnmeteredNetwork(): Boolean {
         val connectivityManager = connectivityManager() ?: return false
@@ -795,6 +811,19 @@ class UpdateManager private constructor(context: Context) {
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    /** 断网重试时直接写入网络不可用错误并清除下载态，避免停在 0% 无提示。 */
+    private fun reportNetworkUnavailableForRetry() {
+        _state.update {
+            it.copy(downloading = false, downloadProgress = null, waitingForWifi = false)
+                .withUpdateError(
+                    UpdateErrorKind.NETWORK_UNAVAILABLE,
+                    "网络不可用，请检查网络后重试",
+                    null,
+                    null,
+                )
+        }
     }
 
     companion object {

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、foundation（BorderStroke、layout、FlowRow、focusable、interaction.MutableInteractionSource、verticalScroll、rememberScrollState、imePadding）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.navigation（CurrentAppRoute、Routes）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文限高 dialogMaxHeight 并可滚动且 imePadding 避让软键盘保持按钮可达，正文保留单一 liveRegion 语义，标题 heading 语义，忽略确认经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（读取 CurrentAppRoute.route 按路由精确计算顶栏偏移：Search 含顶栏与搜索输入框高度、Folder 含副标题顶栏与该页第二操作行高度、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、自动下载中提供取消自动下载按钮、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
-[POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在当前路由顶栏实际结构（含搜索输入框、目录副标题顶栏与第二操作行、带副标题页）之下避免遮挡返回/搜索/导入，TV 顶部过扫描仅由 appTopSafeInsets 提供一次；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；两处进度条经 contentDescription/stateDescription 向 TalkBack 提供更新下载上下文与进度；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，正文限高可滚动并 imePadding）；忽略此版本先弹 AppAlertDialog 确认，就绪或可用版本被忽略后设置卡均显示取消忽略并重新检查入口，手动检查清除忽略；就绪版本缺少安装权限时设置卡显示说明与去开启安装权限按钮；等待 Wi-Fi 与自动下载中均可取消自动下载；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
+[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、foundation（BorderStroke、layout、FlowRow、focusable、interaction.MutableInteractionSource、verticalScroll、rememberScrollState、imePadding）、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOrKeyboardInput）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.navigation（CurrentAppRoute、Routes）、update.UpdateManager/UpdateUiState/shouldShowPrompt/isSkippedUpdate/readyUpdateNeedsInstallPermission/canCancelAutoDownload/UpdateRetryNetworkAction/resolveUpdateRetryNetworkAction、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文限高 dialogMaxHeight 并可滚动且 imePadding 避让软键盘保持按钮可达，正文保留单一 liveRegion 语义，标题 heading 语义，忽略确认经 skipTriggerRequester 归还焦点）、UpdateStatusBannerHost（读取 CurrentAppRoute.route 按路由精确计算顶栏偏移：Search 含顶栏与搜索输入框高度、Folder 含副标题顶栏与该页第二操作行高度、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区（TV 顶部过扫描已含其中、偏移规则不再重复叠加），无定时自动收起、可手动关闭且 TV/键盘下关闭前先 moveFocus 归还应用内容焦点、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，就绪横幅缺安装权限时切换「去开启安装权限」按钮、安装权限说明与 stateDescription，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」，下载中也提供「取消自动下载」，下载进度条带「更新下载进度」contentDescription 与已下载百分比 stateDescription）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、需安装权限时显示安装权限说明并以「去开启安装权限」按钮与 stateDescription 进入授权、就绪版本被忽略时优先显示取消忽略入口、AppLinearProgress 默认高对比轨道/分隔带下载进度条（带更新下载进度 contentDescription 与百分比 stateDescription）与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、自动下载中提供取消自动下载按钮、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在当前路由顶栏实际结构（含搜索输入框、目录副标题顶栏与第二操作行、带副标题页）之下避免遮挡返回/搜索/导入，TV 顶部过扫描仅由 appTopSafeInsets 提供一次；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；两处进度条经 contentDescription/stateDescription 向 TalkBack 提供更新下载上下文与进度；错误重试先经 resolveUpdateRetryNetworkAction 区分无网络（直接调用 retryDownload 写入网络不可用错误、不弹移动数据确认）、不计费网络（立即重试）与计费网络（先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载）；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，正文限高可滚动并 imePadding）；忽略此版本先弹 AppAlertDialog 确认，就绪或可用版本被忽略后设置卡均显示取消忽略并重新检查入口，手动检查清除忽略；就绪版本缺少安装权限时设置卡显示说明与去开启安装权限按钮；等待 Wi-Fi 与自动下载中均可取消自动下载；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -98,7 +98,9 @@ import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
+import com.liyifan.oneframe.update.UpdateRetryNetworkAction
 import com.liyifan.oneframe.update.canCancelAutoDownload
+import com.liyifan.oneframe.update.resolveUpdateRetryNetworkAction
 import com.liyifan.oneframe.update.isSkippedUpdate
 import com.liyifan.oneframe.update.readyUpdateNeedsInstallPermission
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
@@ -354,10 +356,15 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         )
     }
     val requestRetry: () -> Unit = {
-        if (updateManager.isOnUnmeteredNetwork()) {
-            updateManager.retryDownload()
-        } else {
-            confirmMobileRetry = true
+        when (
+            resolveUpdateRetryNetworkAction(
+                hasNetworkConnection = updateManager.hasNetworkConnection(),
+                onUnmeteredNetwork = updateManager.isOnUnmeteredNetwork(),
+            )
+        ) {
+            UpdateRetryNetworkAction.START_NOW -> updateManager.retryDownload()
+            UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA -> confirmMobileRetry = true
+            UpdateRetryNetworkAction.NETWORK_UNAVAILABLE -> updateManager.retryDownload()
         }
     }
     Box(
@@ -512,6 +519,9 @@ private fun UpdateStatusBanner(
     }
     val cancelledOffer = kind == UpdateGlobalBannerKind.FOUND && isCancelledDownloadOffer(state)
     val readyWithError = kind == UpdateGlobalBannerKind.ERROR && state.readyVersionName != null
+    val readyNeedsPermission = readyUpdateNeedsInstallPermission(state)
+    val readyPermissionMessage = stringResource(R.string.update_banner_ready_permission, version)
+    val installPermissionStateDescription = stringResource(R.string.update_install_permission_state)
     // 消息文本仅随阶段/错误变化，下载百分比单独展示，避免 liveRegion 每个百分比都打断朗读。
     val message = when (kind) {
         UpdateGlobalBannerKind.FOUND -> if (cancelledOffer) {
@@ -523,23 +533,39 @@ private fun UpdateStatusBanner(
             stringResource(R.string.update_banner_downloading, version)
         UpdateGlobalBannerKind.WAITING_WIFI ->
             stringResource(R.string.update_banner_waiting_wifi, version)
-        UpdateGlobalBannerKind.ERROR ->
-            localizedUpdateError(state) ?: stringResource(R.string.update_error_download_failed, "")
-        UpdateGlobalBannerKind.READY_SUSPENDED ->
+        UpdateGlobalBannerKind.ERROR -> {
+            val errorText = localizedUpdateError(state)
+                ?: stringResource(R.string.update_error_download_failed, "")
+            if (readyNeedsPermission) "$errorText\n$readyPermissionMessage" else errorText
+        }
+        UpdateGlobalBannerKind.READY_SUSPENDED -> if (readyNeedsPermission) {
+            readyPermissionMessage
+        } else {
             stringResource(R.string.update_banner_ready, version)
+        }
     }
     val icon: ImageVector = when (kind) {
         UpdateGlobalBannerKind.ERROR -> AppIcons.WarningAmber
         UpdateGlobalBannerKind.READY_SUSPENDED -> AppIcons.CheckCircle
         else -> AppIcons.FileDownload
     }
+    val actionNeedsPermission = readyNeedsPermission &&
+        (kind == UpdateGlobalBannerKind.READY_SUSPENDED || readyWithError)
     val actionLabel: String? = when (kind) {
         UpdateGlobalBannerKind.ERROR -> if (readyWithError) {
-            stringResource(R.string.update_now)
+            if (readyNeedsPermission) {
+                stringResource(R.string.update_open_install_permission)
+            } else {
+                stringResource(R.string.update_now)
+            }
         } else {
             stringResource(R.string.update_retry_download)
         }
-        UpdateGlobalBannerKind.READY_SUSPENDED -> stringResource(R.string.update_now)
+        UpdateGlobalBannerKind.READY_SUSPENDED -> if (readyNeedsPermission) {
+            stringResource(R.string.update_open_install_permission)
+        } else {
+            stringResource(R.string.update_now)
+        }
         UpdateGlobalBannerKind.WAITING_WIFI -> stringResource(R.string.update_download_on_mobile)
         UpdateGlobalBannerKind.FOUND -> if (cancelledOffer) {
             stringResource(R.string.update_redownload)
@@ -626,7 +652,12 @@ private fun UpdateStatusBanner(
                                     } else {
                                         Modifier
                                     },
-                                ),
+                                )
+                                .semantics {
+                                    if (actionNeedsPermission) {
+                                        stateDescription = installPermissionStateDescription
+                                    }
+                                },
                         ) {
                             Text(
                                 text = actionLabel,
@@ -732,10 +763,15 @@ fun UpdateSettingsCard(
         )
     }
     val requestRetry: () -> Unit = {
-        if (updateManager.isOnUnmeteredNetwork()) {
-            updateManager.retryDownload()
-        } else {
-            confirmMobileRetry = true
+        when (
+            resolveUpdateRetryNetworkAction(
+                hasNetworkConnection = updateManager.hasNetworkConnection(),
+                onUnmeteredNetwork = updateManager.isOnUnmeteredNetwork(),
+            )
+        ) {
+            UpdateRetryNetworkAction.START_NOW -> updateManager.retryDownload()
+            UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA -> confirmMobileRetry = true
+            UpdateRetryNetworkAction.NETWORK_UNAVAILABLE -> updateManager.retryDownload()
         }
     }
     val announceStatus = shouldAnnounceUpdateStatusInCard(state)

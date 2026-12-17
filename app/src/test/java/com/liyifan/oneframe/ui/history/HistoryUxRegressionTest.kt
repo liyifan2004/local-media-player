@@ -90,9 +90,14 @@ class HistoryUxRegressionTest {
                 }
             }
         val zh = resource("values/strings_history.xml")
-        assertTrue("中文清空文案需澄清已看完标记会清除", zh.contains("已看完标记"))
-        assertTrue("中文清空文案需说明未播完进度保留", zh.contains("未播完的播放进度仍会保留"))
         val en = resource("values-en/strings_history.xml")
+        assertTrue("中文清空文案需澄清已播完标记会清除", zh.contains("已播完标记"))
+        assertFalse("历史文案不得再使用旧术语已看完", zh.contains("已看完"))
+        assertTrue("中文历史未播完进度文案使用看到而非播放中", zh.contains("<string name=\"history_progress_watched\">看到 %1$s</string>"))
+        assertTrue("中文历史进度状态描述使用未播完而非播放中", zh.contains("<string name=\"history_state_in_progress\">未播完</string>"))
+        assertTrue("英文历史未播完进度文案使用 Watched", en.contains("<string name=\"history_progress_watched\">Watched %1$s</string>"))
+        assertTrue("英文历史进度状态描述不复用 Playing", en.contains("<string name=\"history_state_in_progress\">In progress</string>"))
+        assertTrue("中文清空文案需说明未播完进度保留", zh.contains("未播完的播放进度仍会保留"))
         assertTrue("英文清空文案需说明 finished marks", en.contains("Finished marks"))
         assertFalse("旧清空文案不得再无条件声称进度保留", en.contains("Playback progress will be kept."))
     }

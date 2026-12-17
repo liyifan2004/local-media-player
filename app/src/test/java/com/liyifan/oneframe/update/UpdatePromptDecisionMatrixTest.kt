@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
-[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定）
+[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、UpdateRetryNetworkAction、resolveUpdateRetryNetworkAction、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
+[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定与无网络/计费/不计费重试动作矩阵、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定）
 [POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -255,6 +255,30 @@ class UpdatePromptDecisionMatrixTest {
             ),
         )
         assertFalse(canCancelAutoDownload(base.copy(availableVersionName = "1.2.0")))
+    }
+
+    @Test
+    fun retry_network_action_distinguishes_no_connection_from_metered_and_unmetered() {
+        assertEquals(
+            "无网络连接时必须先报网络错误，不得弹移动数据确认",
+            UpdateRetryNetworkAction.NETWORK_UNAVAILABLE,
+            resolveUpdateRetryNetworkAction(hasNetworkConnection = false, onUnmeteredNetwork = false),
+        )
+        assertEquals(
+            "无网络连接即使被误判为不计费网络也优先报网络错误",
+            UpdateRetryNetworkAction.NETWORK_UNAVAILABLE,
+            resolveUpdateRetryNetworkAction(hasNetworkConnection = false, onUnmeteredNetwork = true),
+        )
+        assertEquals(
+            "不计费网络直接重试下载",
+            UpdateRetryNetworkAction.START_NOW,
+            resolveUpdateRetryNetworkAction(hasNetworkConnection = true, onUnmeteredNetwork = true),
+        )
+        assertEquals(
+            "计费网络先弹移动数据确认",
+            UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA,
+            resolveUpdateRetryNetworkAction(hasNetworkConnection = true, onUnmeteredNetwork = false),
+        )
     }
 
     @Test

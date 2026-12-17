@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsHelpSection.kt 与 ui/settings/SettingsScreen.kt
-[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目带共享焦点环可聚焦、首条接入初始焦点 requester 与失败 moveFocus 兜底门禁，1 个用例）
+[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目带共享焦点环可聚焦并合并子文本语义且 heading 不重复、首条接入初始焦点 requester 与失败 moveFocus 兜底门禁，1 个用例）
 [POS]: test/ui/settings 的 TV 帮助页焦点门禁。锁定帮助内容提供可见焦点环的可聚焦节点供遥控器滚动，且二级页初始焦点失败有 moveFocus 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -46,6 +46,16 @@ class SettingsHelpFocusGateTest {
             "帮助首条必须接收外部焦点修饰符",
             help.contains("firstEntryModifier: Modifier = Modifier") &&
                 help.contains("modifier = firstEntryModifier"),
+        )
+
+        assertTrue(
+            "帮助条目必须在 focusable 前合并子文本语义并把 heading 挂在合并节点",
+            help.indexOf("semantics(mergeDescendants = true)") in 0 until help.indexOf("focusable(interactionSource = interactionSource)") &&
+                help.contains("semantics(mergeDescendants = true) { heading() }"),
+        )
+        assertTrue(
+            "帮助条目 heading 语义只在合并焦点节点声明一次",
+            Regex("""heading\(\)""").findAll(help).count() == 1,
         )
 
         val screen = codeOf("ui/settings/SettingsScreen.kt")

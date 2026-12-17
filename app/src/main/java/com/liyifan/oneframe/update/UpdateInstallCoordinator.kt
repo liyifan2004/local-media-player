@@ -1,15 +1,18 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
+[INPUT]: 依赖 android.content.Context/Intent、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、ui.player（markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity）、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
 [OUTPUT]: 导出 UpdateInstallCoordinator（canRequestInstall、startInstall、continuePendingInstall、launchInstaller）
-[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
+[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程打开权限设置或启动安装器前统一经 ui.player.markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制 API 26-30 自动画中画误触发，启动失败立即清除抑制标记；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.update
 
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import com.liyifan.oneframe.ui.player.launchAppInitiatedExternalActivity
+import com.liyifan.oneframe.ui.player.markAppInitiatedExternalIntent
 import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -99,9 +102,9 @@ internal class UpdateInstallCoordinator(
 
     private fun openPermissionSettings() {
         val intent = installer.buildPermissionSettingsIntent()
-        runCatching { appContext.startActivity(intent) }.onFailure { error ->
+        launchExternalActivity(intent) { error ->
             AppLog.w(TAG, "打开安装权限设置失败", error)
-            val detail = error.message
+            val detail = error?.message
             onError(
                 UpdateErrorKind.OPEN_PERMISSION_SETTINGS_FAILED,
                 "无法打开安装权限设置：${detail ?: "请手动前往系统设置授权"}",
@@ -124,9 +127,9 @@ internal class UpdateInstallCoordinator(
             return
         }
         mainHandler.post {
-            runCatching { appContext.startActivity(intent) }.onFailure { error ->
+            launchExternalActivity(intent) { error ->
                 AppLog.w(TAG, "启动安装器失败", error)
-                val detail = error.message
+                val detail = error?.message
                 onError(
                     UpdateErrorKind.LAUNCH_INSTALLER_FAILED,
                     "无法启动安装器：${detail ?: "请稍后重试"}",
@@ -134,6 +137,23 @@ internal class UpdateInstallCoordinator(
                     if (detail.isNullOrBlank()) UpdateErrorKind.RETRY_LATER else null,
                 )
             }
+        }
+    }
+
+    /** 经应用内主动启动守卫拉起系统授权/安装 Activity，避免 API 26-30 误触发自动画中画。 */
+    private fun launchExternalActivity(intent: Intent, onFailure: (Throwable?) -> Unit) {
+        val preparedIntent = markAppInitiatedExternalIntent(intent)
+        var launchError: Throwable? = null
+        val launched = launchAppInitiatedExternalActivity {
+            try {
+                appContext.startActivity(preparedIntent)
+            } catch (error: Exception) {
+                launchError = error
+                throw error
+            }
+        }
+        if (!launched) {
+            onFailure(launchError)
         }
     }
 

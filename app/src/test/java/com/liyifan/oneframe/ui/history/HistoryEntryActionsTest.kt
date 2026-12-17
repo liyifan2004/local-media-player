@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 data.PlaybackProgressResult 与 ui.history（isHistoryFinished、canMarkWatched、canResetProgress、rowProgressKind、rowStateDescription、historyStats、markWatchedResultMessage、resetProgressResultMessage、HistoryRowProgressKind 与提示文案常量）；依赖 domain（HistoryRecord、MediaType）
-[OUTPUT]: 导出 HistoryEntryActionsTest（片尾已看完判定、菜单禁用态、行进度分组与状态描述、统计摘要归一化与操作结果提示文案测试）
-[POS]: ui/history 的纯规则单元测试。锁定标记已看完与重置进度后的进度分组、菜单可用性、统计汇总与 Snackbar 文案。
+[OUTPUT]: 导出 HistoryEntryActionsTest（片尾已播完判定、菜单禁用态、行进度分组与状态描述、统计摘要归一化与操作结果提示文案测试）
+[POS]: ui/history 的纯规则单元测试。锁定标记已播完与重置进度后的进度分组、菜单可用性、统计汇总与 Snackbar 文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -65,9 +65,9 @@ class HistoryEntryActionsTest {
 
     @Test
     fun rowStateDescription_matches_row_progress_kind() {
-        assertEquals("已看完", rowStateDescription(positionMs = 60_000L, durationMs = 60_000L))
-        assertEquals("观看中", rowStateDescription(positionMs = 1L, durationMs = 60_000L))
-        assertEquals("已看完", rowStateDescription(positionMs = 0L, durationMs = 60_000L))
+        assertEquals("已播完", rowStateDescription(positionMs = 60_000L, durationMs = 60_000L))
+        assertEquals("未播完", rowStateDescription(positionMs = 1L, durationMs = 60_000L))
+        assertEquals("已播完", rowStateDescription(positionMs = 0L, durationMs = 60_000L))
         assertEquals("已播放", rowStateDescription(positionMs = 0L, durationMs = 0L))
     }
 
@@ -125,7 +125,7 @@ class HistoryEntryActionsTest {
     @Test
     fun markWatched_result_messages_cover_success_duration_unknown_and_failure() {
         assertEquals(
-            "已标记为已看完",
+            "已标记为已播完",
             markWatchedResultMessage(PlaybackProgressResult.Success),
         )
         assertEquals(

@@ -243,6 +243,7 @@
     <string name="settings_backup_import_success">设置已导入并生效</string>
     <string name="settings_backup_import_failed_format">导入失败：%1$s</string>
     <string name="settings_backup_error_write_file">无法写入所选文件</string>
+    <string name="settings_backup_error_build_export">无法生成备份内容</string>
     <string name="settings_backup_error_read_file">无法读取所选文件</string>
     <string name="settings_backup_error_open_file">无法打开所选文件</string>
     <string name="settings_backup_error_file_too_large_format">备份文件超过 %1$s 上限</string>
@@ -258,7 +259,7 @@
     <string name="settings_backup_error_entry_missing_uri_format">备份条目缺少 uri：第 %1$d 条</string>
     <string name="settings_backup_error_entry_empty_uri_format">备份条目 uri 为空：第 %1$d 条</string>
     <string name="settings_backup_error_entry_structure">备份条目格式错误</string>
-    <string name="settings_library_backup_export_too_large">媒体库备份超过 512KB 导入上限，无法生成可用备份文件；请先减少收藏、标签或播放记录后再导出</string>
+    <string name="settings_library_backup_export_too_large">媒体库备份超过 512KB 导入上限，未创建备份文件。可先取消部分收藏、在标签管理中移除不用的标签、在播放历史中重置不需要的进度，并在隐藏的媒体中恢复不需要备份的条目后再导出</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">已导出 %1$d 条媒体记录（进度、收藏、隐藏状态与标签）</item>
         <item quantity="other">已导出 %1$d 条媒体记录（进度、收藏、隐藏状态与标签）</item>

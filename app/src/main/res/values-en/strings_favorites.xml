@@ -78,8 +78,8 @@
     <string name="favorites_clear_all_action">Clear all favorites</string>
     <string name="favorites_clear_all_dialog_title">Clear all favorites?</string>
     <plurals name="favorites_clear_all_dialog_message">
-        <item quantity="one">This removes all %1$d favorite. Media files and playback progress are not deleted.</item>
-        <item quantity="other">This removes all %1$d favorites. Media files and playback progress are not deleted.</item>
+        <item quantity="one">This removes all %1$d favorite, including hidden favorites. Media files and playback progress are not deleted. This cannot be undone.</item>
+        <item quantity="other">This removes all %1$d favorites, including hidden favorites. Media files and playback progress are not deleted. This cannot be undone.</item>
     </plurals>
     <string name="favorites_clear_all_confirm">Clear all</string>
     <string name="favorites_cancel">Cancel</string>

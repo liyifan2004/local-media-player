@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 ui/favorites/FavoritesScreen.kt、FavoritesFilterControls.kt
-[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、未就绪重置 lastRequestedKey 以重试后重新补焦源码门禁，2 个用例）
+[OUTPUT]: 导出 FavoritesUxRegressionTest（清除全部弹窗标题 heading 与顶栏菜单触发按钮焦点归还、清除全部含隐藏收藏与不可撤销文案门禁、未就绪重置 lastRequestedKey 以重试后重新补焦源码门禁，3 个用例）
 [POS]: test/ui/favorites 的交互与无障碍回归门禁。锁定收藏页对话框焦点归还与重试后首焦点补焦不丢失。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,14 @@ class FavoritesUxRegressionTest {
         KotlinSourceScanner.kotlinSources(mainJavaDir)
             .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
             .readText(Charsets.UTF_8)
+
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
 
     @Test
     fun clear_all_dialog_returns_focus_to_queue_menu_and_has_heading() {
@@ -41,6 +49,22 @@ class FavoritesUxRegressionTest {
             controls.contains("triggerFocusRequester: FocusRequester? = null") &&
                 controls.contains("resolvedTriggerFocusRequester"),
         )
+    }
+
+    @Test
+    fun clear_all_dialog_copy_explains_hidden_favorites_and_irreversible_effect() {
+        val screen = source("ui/favorites/FavoritesScreen.kt")
+        assertTrue(
+            "清除全部计数必须包含隐藏收藏",
+            screen.contains("readyState?.totalFavoritesCount") &&
+                screen.contains("?.totalFavoritesCount ?: 0"),
+        )
+        val zh = resource("values/strings_favorites.xml")
+        val en = resource("values-en/strings_favorites.xml")
+        assertTrue("中文弹窗需说明包含隐藏中的收藏", zh.contains("包括隐藏中的收藏"))
+        assertTrue("中文弹窗需说明不可撤销", zh.contains("此操作不可撤销"))
+        assertTrue("英文弹窗需说明 hidden favorites", en.contains("including hidden favorites"))
+        assertTrue("英文弹窗需说明不可撤销", en.contains("This cannot be undone."))
     }
 
     @Test

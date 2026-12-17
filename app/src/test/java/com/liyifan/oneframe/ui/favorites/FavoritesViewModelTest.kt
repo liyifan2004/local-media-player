@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、SavedStateHandle 筛选标签与排序持久化恢复、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、SavedStateHandle 筛选标签与排序持久化恢复、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏、清除全部收藏含隐藏收藏与总数消息）
 [POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -512,6 +512,48 @@ class FavoritesViewModelTest {
         advanceUntilIdle()
         assertEquals(5L, (viewModel.uiState.value as FavoritesUiState.Ready).selectedTagId)
         assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+    }
+
+    @Test
+    fun clear_all_favorites_includes_hidden_favorites_and_reports_total_count() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        fixture.mediaDao.setItems(
+            fixture.mediaDao.currentItems() + makeMediaItem(
+                id = 4L,
+                folderId = 1L,
+                title = "Hidden Favorite",
+                fileName = "hidden.mp4",
+                mediaType = MediaType.VIDEO,
+                addedAt = 400L,
+                isFavorite = true,
+                isHidden = true,
+            ),
+        )
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val ready = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(2, ready.allFavoritesCount)
+        assertEquals(1, ready.hiddenFavoritesCount)
+        assertEquals(3, ready.totalFavoritesCount)
+        assertEquals(listOf(1L, 2L), ready.entryIds())
+
+        viewModel.clearAllFavorites()
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.ClearedAll(3),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertTrue(
+            "清除全部收藏必须同时取消隐藏中的收藏",
+            fixture.mediaDao.currentItems().none { item -> item.isFavorite },
+        )
+        assertTrue(
+            "清除全部收藏不得改动隐藏状态",
+            fixture.mediaDao.currentItems().first { item -> item.id == 4L }.isHidden,
+        )
     }
 
 }

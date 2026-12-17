@@ -78,8 +78,8 @@
     <string name="favorites_clear_all_action">清除全部收藏</string>
     <string name="favorites_clear_all_dialog_title">清除全部收藏？</string>
     <plurals name="favorites_clear_all_dialog_message">
-        <item quantity="one">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</item>
-        <item quantity="other">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</item>
+        <item quantity="one">将取消收藏全部 %1$d 个媒体（包括隐藏中的收藏），不会删除媒体文件或播放进度。此操作不可撤销。</item>
+        <item quantity="other">将取消收藏全部 %1$d 个媒体（包括隐藏中的收藏），不会删除媒体文件或播放进度。此操作不可撤销。</item>
     </plurals>
     <string name="favorites_clear_all_confirm">全部清除</string>
     <string name="favorites_cancel">取消</string>

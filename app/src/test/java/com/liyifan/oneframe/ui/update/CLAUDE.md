@@ -9,4 +9,6 @@ members:
   UpdateBannerLayoutGateTest.kt: 更新横幅与设置卡单源 liveRegion 判定、按 Search/Folder/带副标题/普通路由计算横幅偏移纯规则（TV 顶部过扫描仅由 appTopSafeInsets 提供、偏移不再重复叠加）与 token 高度、CurrentAppRoute.route 读取及 AppTopBar/AppWindowInsets 共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁（4 个用例）
   UpdateSettingsCardFocusabilityTest.kt: 更新卡可聚焦操作状态矩阵纯规则（下载中取消与就绪忽略可聚焦、离线不可）与禁用态可聚焦状态行、恢复可聚焦重请求焦点源码门禁（2 个用例）
   UpdateRound12AccessibilityTest.kt: 更新就绪弹窗正文限高可滚动并 imePadding 避让软键盘、横幅与设置卡进度条带更新下载上下文 contentDescription 与进度 stateDescription、资源键中英完整源码门禁（2 个用例）
+  UpdateRound13GateTest.kt: 断网重试先经 hasNetworkConnection 与 resolveUpdateRetryNetworkAction 判定并无网络时写网络错误不放任 0% 下载态、就绪横幅缺安装权限切换「去开启安装权限」与说明资源门禁（2 个用例）
+  UpdateInstallLaunchGuardTest.kt: 更新安装权限设置与安装器启动统一经 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity 抑制自动画中画、失败保留错误回调且横幅安装委托 startInstall 源码门禁（1 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 的待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复、进行中状态不持久化，在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题带 heading 语义/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片；清理中禁用确认/取消按钮文字按 enabled 取 textTertiary。
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.provider.Settings、androidx.core.content.ContextCompat、androidx.lifecycle.compose.LifecycleResumeEffect；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaAccessPermissionPolicy、MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
+[OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection、MissingMediaConfirmDialog 可组合函数与 shouldRescanMissingMediaAfterSettingsReturn 纯规则
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 的待确认扫描结果经 rememberSaveable 保存缺失 id 与计数随旋转恢复、进行中状态不持久化，在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题带 heading 语义/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；打开系统设置前经 rememberSaveable 记录授权前权限状态与请求标记，LifecycleResume 检测到权限变化时清除旧错误态并在权限由未授权变为已授权时自动重检（shouldRescanMissingMediaAfterSettingsReturn），重组后仍读取已恢复的请求状态；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片；清理中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,8 +9,12 @@ package com.liyifan.oneframe.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaAccessPermissionPolicy
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
 import com.liyifan.oneframe.data.MissingMediaScanResult
@@ -81,6 +86,8 @@ internal fun rememberMissingMediaControls(
     var pendingUnknownCount by rememberSaveable(mediaRepository) { mutableStateOf(0) }
     var statusMessage by rememberSaveable(mediaRepository) { mutableStateOf<String?>(null) }
     var permissionRequired by rememberSaveable(mediaRepository) { mutableStateOf(false) }
+    var settingsRequested by rememberSaveable(mediaRepository) { mutableStateOf(false) }
+    var permissionBeforeSettings by rememberSaveable(mediaRepository) { mutableStateOf(false) }
     val setPendingMissing: (MissingMediaScanResult?) -> Unit = { result ->
         if (result == null) {
             pendingMissingIdsText = null
@@ -113,14 +120,6 @@ internal fun rememberMissingMediaControls(
         statusMessage = statusMessage,
         permissionRequired = permissionRequired,
     )
-
-    val onOpenSettings: () -> Unit = {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null),
-        )
-        runCatching { context.startActivity(intent) }
-    }
 
     val onScan: () -> Unit = {
         val target = mediaRepository
@@ -156,6 +155,34 @@ internal fun rememberMissingMediaControls(
                 }
             }
         }
+    }
+
+    val onOpenSettings: () -> Unit = {
+        permissionBeforeSettings = hasRequiredMediaPermission(context)
+        settingsRequested = true
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        )
+        val launched = runCatching { context.startActivity(intent) }.isSuccess
+        if (!launched) {
+            settingsRequested = false
+        }
+    }
+
+    LifecycleResumeEffect(mediaRepository, context) {
+        if (settingsRequested) {
+            settingsRequested = false
+            val permissionNow = hasRequiredMediaPermission(context)
+            if (permissionNow != permissionBeforeSettings) {
+                statusMessage = null
+                permissionRequired = false
+            }
+            if (shouldRescanMissingMediaAfterSettingsReturn(permissionBeforeSettings, permissionNow)) {
+                onScan()
+            }
+        }
+        onPauseOrDispose {}
     }
 
     val onConfirmRemove: () -> Unit = {
@@ -409,3 +436,14 @@ internal fun missingMediaRequiresSettingsAction(abortReason: MissingMediaAbortRe
     MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH -> true
     MissingMediaAbortReason.UNSUPPORTED, null -> false
 }
+
+/** 从系统设置授权页返回后，仅当媒体读取权限由未授权变为已授权时才自动重新检查。 */
+internal fun shouldRescanMissingMediaAfterSettingsReturn(
+    permissionBefore: Boolean,
+    permissionNow: Boolean,
+): Boolean = !permissionBefore && permissionNow
+
+private fun hasRequiredMediaPermission(context: Context): Boolean =
+    MediaAccessPermissionPolicy.hasRequiredMediaReadAccess(Build.VERSION.SDK_INT) { permission ->
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }

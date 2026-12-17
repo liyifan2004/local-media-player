@@ -300,7 +300,7 @@ class HistoryViewModel(
         }
     }
 
-    /** 标记为已看完：仅写 positionMs = durationMs，成功、时长未知或失败经消息提示用户。 */
+    /** 标记为已播完：仅写 positionMs = durationMs，成功、时长未知或失败经消息提示用户。 */
     fun markWatched(entry: HistoryEntry) {
         val mediaId = entry.item.id
         if (!inFlightProgressUpdates.add(mediaId)) return

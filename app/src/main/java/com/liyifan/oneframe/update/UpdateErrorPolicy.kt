@@ -24,7 +24,7 @@ object UpdateErrorPolicy {
     fun classifyCheckFailure(error: Exception): UpdateCheckFailure = when (error) {
         is UnknownHostException -> UpdateCheckFailure(
             kind = UpdateErrorKind.NETWORK_UNAVAILABLE,
-            message = "网络不可用，无法检查更新",
+            message = "网络不可用，请检查网络后重试",
             detail = null,
             detailKind = null,
             retryable = true,

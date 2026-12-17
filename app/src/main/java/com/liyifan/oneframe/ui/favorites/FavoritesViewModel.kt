@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、SavedStateHandle、viewmodel.initializer、viewModelFactory、createSavedStateHandle、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[OUTPUT]: 导出 FavoritesViewModel（可选 SavedStateHandle 持久化筛选类型、标签 id 与排序）、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount、hiddenFavoritesCount、totalFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default）与可选 SavedStateHandle，将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，筛选类型、标签 id、排序字段与排序方向经 SavedStateHandle 持久化并在进程重建后恢复，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签摘要与标签关联流同受 retryTrigger.flatMapLatest 驱动，retryLoad 同时重启收藏/文件夹与标签收集；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选可见收藏总数供空库判定、hiddenFavoritesCount 记录隐藏中的收藏数量与 totalFavoritesCount 提供全量计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏含隐藏中的收藏并提示总数/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -95,13 +95,19 @@ sealed interface FavoritesUiState {
         val tags: List<TagSummary> = emptyList(),
         val sortField: MediaSortField = MediaSortField.NAME,
         val sortDirection: SortDirection = SortDirection.ASC,
-        /** 未应用标签筛选时的全部收藏数量，用于区分空库与筛选无结果。 */
+        /** 未应用标签筛选时的全部可见收藏数量，用于区分空库与筛选无结果。 */
         val allFavoritesCount: Int = 0,
+        /** 隐藏媒体中仍标记为收藏的数量，用于清除全部计数与弹窗说明。 */
+        val hiddenFavoritesCount: Int = 0,
         val message: FavoritesMessage? = null,
     ) : FavoritesUiState {
         /** 当前是否启用了标签筛选。 */
         val tagFilterActive: Boolean
             get() = selectedTagId != null
+
+        /** 全部收藏总数：可见收藏加隐藏中的收藏，供清除全部入口与确认弹窗计数。 */
+        val totalFavoritesCount: Int
+            get() = allFavoritesCount + hiddenFavoritesCount
     }
 }
 
@@ -146,6 +152,7 @@ class FavoritesViewModel(
     private val inFlightFavorites = mutableSetOf<Long>()
     private val inFlightHides = mutableSetOf<Long>()
     private var allFavoriteIds: List<Long> = emptyList()
+    private val hiddenFavoriteIds = MutableStateFlow<List<Long>>(emptyList())
     private var clearingAll = false
     private val removedSnapshots = LinkedHashMap<Long, UndoSnapshot>()
     private val hiddenSnapshots = LinkedHashMap<Long, UndoSnapshot>()
@@ -187,6 +194,19 @@ class FavoritesViewModel(
                 throw cancellation
             } catch (error: Exception) {
                 AppLog.failure("FavoritesViewModel", "trackFavoriteIds", error)
+            }
+        }
+        viewModelScope.launch {
+            try {
+                repository.observeHiddenItems().collect { hiddenItems ->
+                    hiddenFavoriteIds.value = hiddenItems
+                        .filter { item -> item.isFavorite }
+                        .map { item -> item.id }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "trackHiddenFavoriteIds", error)
             }
         }
         viewModelScope.launch {
@@ -247,11 +267,15 @@ class FavoritesViewModel(
         combine(
             contentState,
             message,
-        ) { content, currentMessage ->
+            hiddenFavoriteIds,
+        ) { content, currentMessage, hiddenFavorites ->
             when (content) {
                 FavoritesContent.Loading -> FavoritesUiState.Loading
                 FavoritesContent.Error -> FavoritesUiState.Error
-                is FavoritesContent.Ready -> content.state.copy(message = currentMessage)
+                is FavoritesContent.Ready -> content.state.copy(
+                    hiddenFavoritesCount = hiddenFavorites.size,
+                    message = currentMessage,
+                )
             }
         }.flowOn(computationDispatcher).stateIn(
             scope = viewModelScope,
@@ -445,9 +469,9 @@ class FavoritesViewModel(
         }
     }
 
-    /** 批量取消全部收藏（用户经确认弹窗触发）；失败提示重试，成功后由 Room Flow 刷新列表。 */
+    /** 批量取消全部收藏（含隐藏中的收藏，用户经确认弹窗触发）；失败提示重试，成功后由 Room Flow 刷新列表。 */
     fun clearAllFavorites() {
-        val ids = allFavoriteIds
+        val ids = (allFavoriteIds + hiddenFavoriteIds.value).distinct()
         if (clearingAll || ids.isEmpty()) return
         clearingAll = true
         viewModelScope.launch {

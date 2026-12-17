@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateRetryNetworkAction 与 resolveUpdateRetryNetworkAction（按无网络/不计费网络/计费网络区分立即重试、移动数据确认与网络不可用）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后与提醒规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -86,6 +86,23 @@ fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean
 /** 重试下载在要求不计费网络且当前为计费网络时进入等待 Wi-Fi，而非直接使用移动网络。 */
 fun shouldWaitForWifiOnRetry(requireUnmetered: Boolean, onUnmeteredNetwork: Boolean): Boolean =
     requireUnmetered && !onUnmeteredNetwork
+
+/** 重试下载前的网络判定：无连接直接报网络错误，不计费网络直接重试，计费网络先经移动数据确认。 */
+enum class UpdateRetryNetworkAction {
+    START_NOW,
+    CONFIRM_MOBILE_DATA,
+    NETWORK_UNAVAILABLE,
+}
+
+/** 解析重试下载交互：先区分无网络（离线/无连接），避免断网时误弹移动数据确认。 */
+fun resolveUpdateRetryNetworkAction(
+    hasNetworkConnection: Boolean,
+    onUnmeteredNetwork: Boolean,
+): UpdateRetryNetworkAction = when {
+    !hasNetworkConnection -> UpdateRetryNetworkAction.NETWORK_UNAVAILABLE
+    onUnmeteredNetwork -> UpdateRetryNetworkAction.START_NOW
+    else -> UpdateRetryNetworkAction.CONFIRM_MOBILE_DATA
+}
 
 /** 全局更新提示条类型。 */
 enum class UpdateGlobalBannerKind {

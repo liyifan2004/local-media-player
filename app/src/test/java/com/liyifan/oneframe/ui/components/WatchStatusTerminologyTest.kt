@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 res/values 与 res/values-en 的 watch 状态字符串资源
-[OUTPUT]: 导出 WatchStatusTerminologyTest（WATCHED 统一已播完/Finished、IN_PROGRESS 统一播放中 2 个用例）
+[OUTPUT]: 导出 WatchStatusTerminologyTest（WATCHED 统一已播完/Finished、历史未播完统一看到/未播完，其他 IN_PROGRESS 统一播放中 2 个用例）
 [POS]: test/ui/components 的观看状态术语门禁。锁定徽标、筛选与历史对 WATCHED 与 IN_PROGRESS 的统一措辞。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,10 +71,17 @@ class WatchStatusTerminologyTest {
         )
         assertTrue(
             stringValue("values", "strings_history.xml", "history_progress_watched")
-                .startsWith("播放中 "),
+                .startsWith("看到 "),
         )
         assertTrue(
-            stringValue("values-en", "strings_history.xml", "history_state_in_progress") == "Playing",
+            stringValue("values-en", "strings_history.xml", "history_progress_watched")
+                .startsWith("Watched "),
+        )
+        assertTrue(
+            stringValue("values", "strings_history.xml", "history_state_in_progress") == "未播完",
+        )
+        assertTrue(
+            stringValue("values-en", "strings_history.xml", "history_state_in_progress") == "In progress",
         )
         assertTrue(
             stringValue("values", "strings_home.xml", "home_watched_percent_format")

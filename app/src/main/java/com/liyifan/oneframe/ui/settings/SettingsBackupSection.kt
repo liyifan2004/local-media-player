@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、Dispatchers.IO、combine、first、launch 与 withContext；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、util.AppLog、Dispatchers.IO、combine、first、launch 与 withContext；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库导出前检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限明确提示且不写文件；待确认导入经 rememberSaveable 仅保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源（NOT_SETTINGS_BACKUP 提示非法设置备份且不覆盖），未知类型回退通用损坏提示；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；待确认导入只经 rememberSaveable 保存来源文件 URI 与摘要计数（不再保存完整 512KB JSON，避免 TransactionTooLarge），确认时在 IO 重新读取并解码该 URI，旋转恢复仍可继续；媒体库导出前检查编码后 UTF-8 大小不超过 LibraryBackup.MAX_BYTES，超限时明确提示且不写入不可导入文件；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。读取阶段超限抛出 BackupFileTooLargeException 并映射为 FILE_TOO_LARGE 专门上限文案（含待确认导入重读），其余读取异常映射为无法读取所选文件；SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报；媒体库导出先在 IO 预生成载荷并检查 UTF-8 编码大小不超过 LibraryBackup.MAX_BYTES，超限时在创建系统文件前直接提示可行减项办法且不留下 0 字节空文件，选择目标文件后写入前再次校验并在超限时尽力删除空文件；待确认导入经 rememberSaveable 仅保存来源 URI 与摘要计数，确认时在 IO 重新读取并解码，避免 TransactionTooLarge，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源（NOT_SETTINGS_BACKUP 提示非法设置备份且不覆盖），未知类型回退通用损坏提示；导入确认弹窗标题带 heading 语义；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；待确认导入只经 rememberSaveable 保存来源文件 URI 与摘要计数（不再保存完整 512KB JSON，避免 TransactionTooLarge），确认时在 IO 重新读取并解码该 URI，旋转恢复仍可继续；取消或返回键仅清空待确认数据不写库；导入中禁用确认/取消按钮文字按 enabled 取 textTertiary。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,7 @@ import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.domain.LibraryBackupEntry
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.util.AppLog
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -157,6 +158,12 @@ private sealed interface LibraryBackupExportOutcome {
     data class Exported(val count: Int) : LibraryBackupExportOutcome
     data object TooLarge : LibraryBackupExportOutcome
     data object Failed : LibraryBackupExportOutcome
+}
+
+private sealed interface LibraryBackupExportPreflight {
+    data object Ready : LibraryBackupExportPreflight
+    data object TooLarge : LibraryBackupExportPreflight
+    data object Failed : LibraryBackupExportPreflight
 }
 
 internal class SettingsBackupControls(
@@ -304,6 +311,7 @@ internal fun rememberSettingsBackupControls(
                             val entries = target.backup.exportLibraryBackupEntries()
                             val payload = LibraryBackup.encode(entries)
                             if (!isLibraryBackupWithinLimit(payload)) {
+                                runCatching { context.contentResolver.delete(uri, null, null) }
                                 LibraryBackupExportOutcome.TooLarge
                             } else {
                                 writeBackupText(context, uri, payload)
@@ -624,10 +632,56 @@ internal fun rememberSettingsBackupControls(
             }
         },
         onExportLibrary = {
-            if (!libraryBusy && !importInProgress && pendingImport == null) {
+            val target = mediaRepository
+            if (target != null && !libraryBusy && !importInProgress && pendingImport == null) {
                 libraryBusy = true
-                runCatching { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) }
-                    .onFailure { libraryBusy = false }
+                scope.launch {
+                    val preflight = withContext(Dispatchers.IO) {
+                        try {
+                            val entries = target.backup.exportLibraryBackupEntries()
+                            val payload = LibraryBackup.encode(entries)
+                            if (isLibraryBackupWithinLimit(payload)) {
+                                LibraryBackupExportPreflight.Ready
+                            } else {
+                                LibraryBackupExportPreflight.TooLarge
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            AppLog.w("SettingsBackupSection", "预检媒体库备份载荷失败", error)
+                            LibraryBackupExportPreflight.Failed
+                        }
+                    }
+                    when (preflight) {
+                        LibraryBackupExportPreflight.Ready -> {
+                            runCatching { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) }
+                                .onFailure {
+                                    libraryBusy = false
+                                    reportLibraryBackupResult(
+                                        context.getString(
+                                            R.string.settings_backup_export_failed_format,
+                                            context.getString(R.string.settings_backup_error_build_export),
+                                        ),
+                                    )
+                                }
+                        }
+                        LibraryBackupExportPreflight.TooLarge -> {
+                            libraryBusy = false
+                            reportLibraryBackupResult(
+                                context.getString(R.string.settings_library_backup_export_too_large),
+                            )
+                        }
+                        LibraryBackupExportPreflight.Failed -> {
+                            libraryBusy = false
+                            reportLibraryBackupResult(
+                                context.getString(
+                                    R.string.settings_backup_export_failed_format,
+                                    context.getString(R.string.settings_backup_error_build_export),
+                                ),
+                            )
+                        }
+                    }
+                }
             }
         },
         onImportLibrary = {
