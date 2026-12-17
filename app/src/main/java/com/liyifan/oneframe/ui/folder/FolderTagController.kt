@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.string 的 folder_* 字符串资源；依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
 [OUTPUT]: 导出 FolderTagError 枚举、FolderTagUiState（含 error: FolderTagError?）与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
-[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器持续收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，通过 MediaRepository.tags 批量写库，失败回滚乐观状态并写入 FolderTagError 供弹窗按当前语言渲染，同时发送资源化 Snackbar 消息。
+[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，写库失败回滚并写入 FolderTagError；dismiss/reset 取消加载与在途写入/新建任务并清空临时状态，避免旧任务阻塞新弹层交互。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -111,6 +111,10 @@ internal class FolderTagController(
     fun dismiss() {
         loadJob?.cancel()
         loadJob = null
+        mutationJob?.cancel()
+        mutationJob = null
+        createJob?.cancel()
+        createJob = null
         _state.update {
             it.copy(
                 visible = false,

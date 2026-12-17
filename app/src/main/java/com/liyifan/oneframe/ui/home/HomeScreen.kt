@@ -1,27 +1,32 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标（含 Rounded.Link）、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeMessage.resolveText、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.components（AppTopBar、SectionHeader、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppIconButton、SectionHeader、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy、ImportedFolderOrganizationPolicy）
 [OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页与 onOpenNetworkMedia 导航到播放页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态与重新扫描状态并连接清空/移除确认弹窗、重命名文件夹弹窗、网络媒体输入弹窗及导入/扫描/重命名结果 Snackbar，重新扫描结果 HomeMessage 经 LocalContext 按当前语言解析后展示；网络媒体弹窗提交后调用 NetworkMediaPolicy 生成标题与类型、写入 ExternalMediaHandoff 并触发 onOpenNetworkMedia；HomeScreen 组装统一顶栏（含网络媒体入口）、延迟加载指示器、HomeLibraryPolicy.visibleSections 驱动的 挂 focusRestorer 的 LazyVerticalGrid 区块顺序与空态，全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译），把收藏轨道「查看全部」回调传入 FavoritesRail，并向文件夹卡传入扫描中 folderId、重新扫描回调与重命名请求回调；文件夹名经 FolderAliasPolicy.displayName 展示；TV/键盘输入下就绪后按空态/继续观看/首个文件夹/首条轨道分别请求确定性初始焦点，触屏手机不主动请求。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理（展开与合并确认）弹窗、网络媒体弹窗与 Snackbar；导入结果与扫描消息先消费再展示，避免重组重播；HomeScreen 以 paneTitle 标注页面，加载骨架挂 loading 描述与 polite liveRegion，expanded 宽度显示带文字的「播放网络媒体」操作，空态提供导入与播放网络媒体两个入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -43,6 +48,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -86,21 +96,23 @@ fun HomeRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<FolderSummary?>(null) }
     var pendingRename by remember { mutableStateOf<FolderSummary?>(null) }
+    var pendingExpand by remember { mutableStateOf<FolderSummary?>(null) }
+    var pendingMergePath by remember { mutableStateOf<String?>(null) }
     var showClearRecentDialog by remember { mutableStateOf(false) }
     var showNetworkMediaDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(importResultMessage) {
-        if (importResultMessage != null) {
-            snackbarHostState.showSnackbar(importResultMessage)
-            onImportResultMessageShown()
-        }
+        val message = importResultMessage ?: return@LaunchedEffect
+        onImportResultMessageShown()
+        snackbarHostState.showSnackbar(message)
     }
 
     LaunchedEffect(rescanState.message, context) {
         val message = rescanState.message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message.resolveText(context))
+        val text = message.resolveText(context)
         viewModel.consumeRescanMessage()
+        snackbarHostState.showSnackbar(text)
     }
 
     HomeScreen(
@@ -115,8 +127,8 @@ fun HomeRoute(
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onRescanFolderRequest = { viewModel.rescanFolder(it) },
-        onExpandFolderRequest = { viewModel.expandFolderIntoChildren(it) },
-        onMergeGroupRequest = { viewModel.mergeFoldersIntoParent(it) },
+        onExpandFolderRequest = { pendingExpand = it },
+        onMergeGroupRequest = { pendingMergePath = it },
         onRenameFolderRequest = { pendingRename = it },
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
@@ -173,6 +185,51 @@ fun HomeRoute(
             onDismiss = { pendingRename = null },
         )
     }
+
+    pendingExpand?.let { summary ->
+        val displayName = FolderAliasPolicy.displayName(
+            summary.folder.name,
+            summary.folder.sourcePath,
+        )
+        FolderOrganizeConfirmDialog(
+            title = stringResource(R.string.home_expand_confirm_title),
+            message = stringResource(R.string.home_expand_confirm_message, displayName),
+            confirmLabel = stringResource(R.string.home_expand_confirm_action),
+            onConfirm = {
+                viewModel.expandFolderIntoChildren(summary.folder.id)
+                pendingExpand = null
+            },
+            onDismiss = { pendingExpand = null },
+        )
+    }
+
+    pendingMergePath?.let { parentPath ->
+        val readyState = uiState as? HomeUiState.Ready
+        val group = readyState?.folderGroups?.firstOrNull { it.parentPath == parentPath }
+        val folders = group?.folders ?: readyState?.folders
+            ?.filter { ImportedFolderOrganizationPolicy.parentGroupKey(it.folder.sourcePath) == parentPath }
+            .orEmpty()
+        if (folders.isNotEmpty()) {
+            val targetName = group?.title
+                ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentPath)
+            val mediaCount = folders.sumOf { it.videoCount + it.audioCount }
+            FolderOrganizeConfirmDialog(
+                title = stringResource(R.string.home_merge_confirm_title, targetName),
+                message = stringResource(
+                    R.string.home_merge_confirm_message,
+                    folders.size,
+                    mediaCount,
+                    targetName,
+                ),
+                confirmLabel = stringResource(R.string.home_merge_confirm_action),
+                onConfirm = {
+                    viewModel.mergeFoldersIntoParent(parentPath)
+                    pendingMergePath = null
+                },
+                onDismiss = { pendingMergePath = null },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -189,7 +246,7 @@ private fun HomeScreen(
     onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
-    onExpandFolderRequest: (Long) -> Unit,
+    onExpandFolderRequest: (FolderSummary) -> Unit,
     onMergeGroupRequest: (String) -> Unit,
     onRenameFolderRequest: (FolderSummary) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
@@ -222,7 +279,9 @@ private fun HomeScreen(
         key = initialFocusKey,
     )
     var moreExpanded by remember { mutableStateOf(false) }
+    val homeTitle = stringResource(R.string.home_title)
     Scaffold(
+        modifier = Modifier.semantics { paneTitle = homeTitle },
         containerColor = appColors.background,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
@@ -242,14 +301,21 @@ private fun HomeScreen(
                         }
                     }
                     if (expandedLayout) {
-                        AppFocusIconButton(
+                        AppTextButton(
                             onClick = onNetworkMediaClick,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = AppIcons.Link,
-                                contentDescription = stringResource(R.string.home_network_media),
+                                contentDescription = null,
                                 tint = appColors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(Spacing.s4))
+                            Text(
+                                text = stringResource(R.string.home_network_media),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.textSecondary,
                             )
                         }
                     } else {
@@ -340,11 +406,18 @@ private fun HomeScreen(
     ) { padding ->
         when (val state = uiState) {
             HomeUiState.Loading -> {
-                HomeSkeletonPlaceholder(
+                val loadingDescription = stringResource(R.string.components_loading)
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding),
-                )
+                        .padding(padding)
+                        .semantics {
+                            contentDescription = loadingDescription
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                ) {
+                    HomeSkeletonPlaceholder(modifier = Modifier.fillMaxSize())
+                }
             }
 
             is HomeUiState.Ready -> {
@@ -372,6 +445,7 @@ private fun HomeScreen(
                         ) {
                             EmptyHome(
                                 onImportClick = onImportClick,
+                                onNetworkMediaClick = onNetworkMediaClick,
                                 actionModifier = Modifier.focusRequester(initialFocusRequester),
                             )
                         }
@@ -564,7 +638,7 @@ private fun HomeScreen(
                                                 onRenameRequest = { onRenameFolderRequest(summary) },
                                                 onDeleteRequest = { onDeleteFolderRequest(summary) },
                                                 onExpandRequest = {
-                                                    onExpandFolderRequest(summary.folder.id)
+                                                    onExpandFolderRequest(summary)
                                                 },
                                                 onMergeToParentRequest = if (parentPath.isNotEmpty()) {
                                                     { onMergeGroupRequest(parentPath) }

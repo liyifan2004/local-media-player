@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage、data.MediaRepository/ImportedFolderEntity、domain.MediaType、R.string 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功/校验错误消息、删除文件夹清理、清空最近播放）
-[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机。
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理、清空最近播放）
+[POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -149,7 +149,7 @@ class HomeViewModelTest {
 
         viewModel.renameFolder(1L, "   ") { result = it }
         assertEquals(R.string.folder_alias_error_empty, result?.resId)
-        assertEquals(R.string.folder_alias_error_empty, viewModel.rescanState.value.message?.resId)
+        assertNull(viewModel.rescanState.value.message)
     }
 
     @Test

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看、移除撤销与失败保留、标题编辑与标签弹层、普通信息消息）
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、普通信息消息）
 [POS]: ui/folder ViewModel 的 JVM 单元测试，用内存 Fake DAO 与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -501,7 +501,7 @@ class FolderViewModelTest {
         viewModel.markSelectedWatched()
         viewModel.awaitUi { it.selectedIds == setOf(3L) && it.selectionMode }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed)),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration)),
             fixture.messages,
         )
     }

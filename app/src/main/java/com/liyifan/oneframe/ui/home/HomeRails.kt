@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、ui.focus.focusRestorer、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完。HomeScreen 渲染最近播放与我的收藏轨道；两条横向 LazyRow 挂 Modifier.focusRestorer() 记忆行内焦点以恢复行间方向导航；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时于元信息下展示可读的已看进度文本；最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完；两条 LazyRow 挂 focusRestorer；全部可见文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,7 +69,7 @@ internal fun RecentRail(
             trailing = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                 ) {
                     AppTextButton(
                         onClick = onHistoryClick,
@@ -89,7 +89,7 @@ internal fun RecentRail(
                             Text(
                                 text = stringResource(R.string.home_clear),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = appColors.textSecondary,
+                                color = appColors.error,
                             )
                         }
                     }
@@ -241,6 +241,20 @@ internal fun FavoriteCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (progress > 0f && item.durationMs > 0L) {
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = stringResource(
+                    R.string.home_watched_progress_format,
+                    formatDuration(item.positionMs),
+                    formatDuration(item.durationMs),
+                ),
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

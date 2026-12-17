@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.importflow.ImportBrowseState、ImportBrowseRestorePolicy；依赖 domain.MediaCandidate、MediaType、MediaFolderTree
-[OUTPUT]: 导出 ImportBrowseRestorePolicyTest（有效路径恢复、失效路径回落、部分失效过滤与父子重叠归一化测试）
-[POS]: ui/importflow 的单元测试。锁定 ImportBrowseRestorePolicy 在新扫描树中对保存路径的存在性校验与选择归一化行为。
+[OUTPUT]: 导出 ImportBrowseRestorePolicyTest（有效路径恢复、失效路径回落、部分失效过滤、父子重叠归一化与失效数量报告测试）
+[POS]: ui/importflow 的单元测试。锁定 ImportBrowseRestorePolicy 在新扫描树中对保存路径的存在性校验、选择归一化与 restoreWithReport 失效计数行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,6 +83,19 @@ class ImportBrowseRestorePolicyTest {
         )
         assertEquals("", restored.currentPath)
         assertEquals(setOf(""), restored.selectedPaths)
+    }
+
+    @Test
+    fun restore_report_counts_missing_selections() {
+        val report = ImportBrowseRestorePolicy.restoreWithReport(
+            ImportBrowseState(
+                currentPath = "Music",
+                selectedPaths = setOf("Movies/A", "Deleted/One", "Deleted/Two", "Music"),
+            ),
+            root,
+        )
+        assertEquals(setOf("Movies/A", "Music"), report.state.selectedPaths)
+        assertEquals(2, report.droppedSelectionCount)
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
-[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数与预计占用大小）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件，自身不持有页面状态，仅通过参数接收节点、选中集合、已导入标记状态与回调；已导入标记以 labelSmall 辅助文字显示在文件夹行内，勾选状态不受影响；用户可见文案取自字符串资源（values 默认中文、values-en 英文），folderSelectionStateDescription 默认参数保持中文兜底；FolderNodeRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。
+[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（多于 2 个显示前 2 个与数量）并可打开已选清单；CurrentFolderCard 与 FolderNodeRow 支持 enabled 禁用勾选与进入，FolderNodeRow 复选框带文件夹名 contentDescription 与 stateDescription；用户可见文案取自字符串资源，FolderNodeRow 的 ChevronRight 在 RTL 下水平镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +62,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -75,6 +78,8 @@ internal fun ImportBottomBar(
     isImporting: Boolean,
     errorMessage: String?,
     onImportClick: () -> Unit,
+    selectedFolderNames: List<String> = emptyList(),
+    onShowSelections: (() -> Unit)? = null,
 ) {
     Surface(color = appColors.surface) {
         Column(
@@ -112,6 +117,44 @@ internal fun ImportBottomBar(
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textSecondary,
                     )
+                    if (selectedFolderNames.isNotEmpty()) {
+                        Spacer(Modifier.height(Spacing.s4))
+                        val separator = stringResource(R.string.import_names_separator)
+                        val preview = if (selectedFolderNames.size > 2) {
+                            stringResource(
+                                R.string.import_selected_names_more_format,
+                                selectedFolderNames.take(2).joinToString(separator),
+                                selectedFolderNames.size,
+                            )
+                        } else {
+                            selectedFolderNames.joinToString(separator)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(
+                                    R.string.import_selected_names_preview_format,
+                                    preview,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onShowSelections != null) {
+                                AppTextButton(
+                                    onClick = onShowSelections,
+                                    modifier = Modifier.heightIn(min = Spacing.s48),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.import_selected_folders_manage),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = appColors.accent,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
@@ -274,12 +317,13 @@ internal fun CurrentFolderCard(
     onToggleSelection: () -> Unit,
     importedStatus: ImportedFolderStatus = ImportedFolderStatus.NONE,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val normalizedPath = MediaFolderTree.normalizePath(currentPath)
     val directlySelected = normalizedPath in selectedPaths
     val coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(normalizedPath, selectedPaths)
     val checked = directlySelected || coveredByAncestor
-    val enabled = !coveredByAncestor
+    val selectionEnabled = enabled && !coveredByAncestor
     val selectionStateDescription = folderSelectionStateDescriptionText(directlySelected, coveredByAncestor)
     val folderStatusText = when {
         coveredByAncestor -> stringResource(R.string.import_current_folder_covered)
@@ -303,7 +347,7 @@ internal fun CurrentFolderCard(
                 .fillMaxWidth()
                 .toggleable(
                     value = checked,
-                    enabled = enabled,
+                    enabled = selectionEnabled,
                     role = Role.Checkbox,
                     onValueChange = { onToggleSelection() },
                 )
@@ -316,7 +360,7 @@ internal fun CurrentFolderCard(
             Checkbox(
                 checked = checked,
                 onCheckedChange = null,
-                enabled = enabled,
+                enabled = selectionEnabled,
                 colors = CheckboxDefaults.colors(
                     checkedColor = appColors.accent,
                     checkmarkColor = appColors.onAccent,
@@ -371,11 +415,13 @@ internal fun FolderNodeRow(
     onEnter: () -> Unit,
     onToggleSelection: () -> Unit,
     importedStatus: ImportedFolderStatus = ImportedFolderStatus.NONE,
+    enabled: Boolean = true,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val checked = selected || coveredByAncestor
-    val checkboxEnabled = !coveredByAncestor
+    val checkboxEnabled = enabled && !coveredByAncestor
     val selectionStateDescription = folderSelectionStateDescriptionText(selected, coveredByAncestor)
+    val selectDescription = stringResource(R.string.import_folder_select_content_description, node.name)
     val mediaText = stringResource(R.string.import_folder_meta_media_format, node.recursiveMediaCount)
     val childrenSuffix = if (node.children.isNotEmpty()) {
         stringResource(R.string.import_folder_meta_children_suffix, node.children.size)
@@ -409,6 +455,7 @@ internal fun FolderNodeRow(
                     onValueChange = { onToggleSelection() },
                 )
                 .semantics {
+                    contentDescription = selectDescription
                     stateDescription = selectionStateDescription
                 },
             contentAlignment = Alignment.Center,
@@ -430,6 +477,7 @@ internal fun FolderNodeRow(
             modifier = Modifier
                 .weight(1f)
                 .clickable(
+                    enabled = enabled,
                     onClickLabel = stringResource(R.string.import_enter_folder_action),
                     role = Role.Button,
                     onClick = onEnter,

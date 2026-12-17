@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text，输入框持久 label 与 label 配色）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗）
-[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射为当前语言内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗并显示资源化服务端错误；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
+[POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射内联错误；输入框以 error 语义关联错误，校验或服务端失败时聚焦输入框；IME 完成或点按「保存」提交，保存中禁用输入与按钮；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -72,11 +73,18 @@ internal fun RenameMediaDialog(
         if (canSubmit) {
             focusManager.clearFocus()
             onConfirm(title)
+        } else if (errorMessage != null) {
+            runCatching { focusRequester.requestFocus() }
         }
     }
 
     LaunchedEffect(mediaId) {
         runCatching { focusRequester.requestFocus() }
+    }
+    LaunchedEffect(state.error) {
+        if (state.error != null) {
+            runCatching { focusRequester.requestFocus() }
+        }
     }
     val dialogTitle = stringResource(R.string.folder_rename_dialog_title)
     val labelText = stringResource(R.string.folder_rename_label)
@@ -113,7 +121,10 @@ internal fun RenameMediaDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .semantics {
+                            if (errorMessage != null) error(errorMessage)
+                        },
                     enabled = !state.busy,
                     singleLine = true,
                     isError = errorMessage != null,

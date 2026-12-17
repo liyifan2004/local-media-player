@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、ui.focus.focusRestorer、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格（列数由 ScreenLayoutPolicy 依屏宽计算，最小 180dp）或列表双视图排列文件夹段与媒体段，搜索态标题切换为「搜索结果」且不显示子文件夹，并向媒体网格卡/列表行传入当前 searchQuery 作为 highlightQuery 高亮标题，列表分支额外向 MediaListRow 传入 uiState.sortField 供展示排序依据元信息；网格与列表容器均挂 Modifier.focusRestorer() 记忆行焦点，滚动位置在 dispose 时回调写回；搜索无结果显示「未找到匹配的媒体」空态与清除搜索/清除筛选动作，筛选无结果而目录仍有媒体时显示清除筛选空态（标签筛选命中时提示当前标签名称并支持清除筛选）。不持有业务状态，不直接访问 ViewModel。
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段并挂 focusRestorer，搜索态标题为「搜索结果」并隐藏子文件夹，向媒体卡/行传入 highlightQuery 与 sortField；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时（含仅有子文件夹的目录）展示「没有符合条件的媒体」空态，说明无直属媒体并可清除筛选。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,13 +47,14 @@ import com.liyifan.oneframe.ui.theme.Spacing
 @Composable
 private fun FilterEmptyState(
     selectedTagName: String?,
+    noDirectMedia: Boolean,
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val description = if (selectedTagName != null) {
-        stringResource(R.string.folder_filter_empty_tag_description, selectedTagName)
-    } else {
-        stringResource(R.string.folder_filter_empty_description)
+    val description = when {
+        noDirectMedia -> stringResource(R.string.folder_filter_empty_no_direct_description)
+        selectedTagName != null -> stringResource(R.string.folder_filter_empty_tag_description, selectedTagName)
+        else -> stringResource(R.string.folder_filter_empty_description)
     }
     EmptyState(
         icon = AppIcons.FilterList,
@@ -220,13 +221,18 @@ internal fun FolderGridContent(
                 )
             }
         }
-        if (uiState.items.isEmpty() && !uiState.isSearchActive && uiState.mediaInDirectoryCount > 0) {
+        if (
+            uiState.items.isEmpty() &&
+            !uiState.isSearchActive &&
+            (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
+        ) {
             item(
                 key = "filter-empty",
                 span = { GridItemSpan(maxLineSpan) },
             ) {
                 FilterEmptyState(
                     selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
+                    noDirectMedia = uiState.mediaInDirectoryCount == 0,
                     onClearFilters = onClearFilters,
                     modifier = Modifier.padding(top = AppSpacing.blockGap),
                 )
@@ -340,10 +346,15 @@ internal fun FolderListContent(
                 )
             }
         }
-        if (uiState.items.isEmpty() && !uiState.isSearchActive && uiState.mediaInDirectoryCount > 0) {
+        if (
+            uiState.items.isEmpty() &&
+            !uiState.isSearchActive &&
+            (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
+        ) {
             item(key = "filter-empty") {
                 FilterEmptyState(
                     selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
+                    noDirectMedia = uiState.mediaInDirectoryCount == 0,
                     onClearFilters = onClearFilters,
                     modifier = Modifier.padding(top = AppSpacing.blockGap),
                 )

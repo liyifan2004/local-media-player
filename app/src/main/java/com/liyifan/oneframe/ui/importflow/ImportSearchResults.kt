@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、ui.focus.focusRestorer、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppSecondaryButton、SectionHeader）、ui.theme
+[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（搜索结果列表与无结果空态）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。ImportScreen 在查询激活时挂载它，LazyColumn 挂 focusRestorer 按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进；命中行复用 FolderNodeRow 的勾选、进入与已导入标记，标记状态由 importedSourcePaths 经 ImportedFolderMarkerPolicy 派生，祖先行只作层级上下文；自身不持有状态；空态与计数文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/importflow 的搜索态结果渲染层。按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进，命中行复用 FolderNodeRow 并可整体禁用；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -37,7 +40,7 @@ import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
-import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -59,10 +62,13 @@ internal fun FolderSearchResults(
     onToggleSelection: (String) -> Unit,
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     if (rows.isEmpty()) {
         Box(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier
+                .fillMaxSize()
+                .semantics { liveRegion = LiveRegionMode.Polite },
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
@@ -70,7 +76,7 @@ internal fun FolderSearchResults(
                 title = stringResource(R.string.import_search_no_results_title),
                 description = stringResource(R.string.import_search_no_results_description),
                 action = {
-                    AppSecondaryButton(
+                    AppPrimaryButton(
                         text = stringResource(R.string.import_clear_search),
                         onClick = onClearSearch,
                     )
@@ -101,7 +107,9 @@ internal fun FolderSearchResults(
             SectionHeader(
                 title = stringResource(R.string.import_search_results_title),
                 meta = stringResource(R.string.import_search_results_meta_format, matchedCount),
-                modifier = Modifier.padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop),
+                modifier = Modifier
+                    .padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         itemsIndexed(
@@ -128,6 +136,7 @@ internal fun FolderSearchResults(
                                 row.node.path,
                                 importedSourcePaths,
                             ),
+                            enabled = enabled,
                         )
                     } else {
                         FolderSearchContextRow(node = row.node)

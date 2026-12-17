@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 ui.components（rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Search 样式色板 appColors）
-[OUTPUT]: 导出内部 ImportSearchInput（触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
-[POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载它，仅传递查询值与回调，不持有业务状态；占位与清除无障碍文案取自字符串资源（values 默认中文、values-en 英文）；视觉与 ui/folder 的 FolderSearchInput 保持一致。
+[OUTPUT]: 导出内部 ImportSearchInput（支持 enabled 禁用；触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
+[POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载，传递查询值、启用态与回调；清除按钮内容描述为「清除搜索词」，与空态「清除搜索」按钮区分。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,6 +45,7 @@ internal fun ImportSearchInput(
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -102,16 +103,18 @@ internal fun ImportSearchInput(
                         runCatching { focusRequester.requestFocus() }
                         if (!televisionOrKeyboardInput) keyboardController?.show()
                     },
+                    enabled = enabled,
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
-                        contentDescription = stringResource(R.string.import_clear_search),
+                        contentDescription = stringResource(R.string.import_clear_search_text),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 }
             }
         },
+        enabled = enabled,
         singleLine = true,
         shape = MaterialTheme.shapes.small,
         textStyle = MaterialTheme.typography.bodyMedium,

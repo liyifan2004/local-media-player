@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow.flowOn 与其余 flow 操作符）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy、FolderAliasError、ImportSummary
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow.flowOn 与其余 flow 操作符）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
 [OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、HomeMessage.resolveText 与兼容纯文本映射 folderRenameErrorMessage
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，并通过 flowOn(Dispatchers.Default) 在后台线程计算文件夹汇总与封面、分组、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与资源化结果消息；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误以 HomeMessage 复用 RescanUiState.message 供 Snackbar 展示，页面按当前语言解析文案。
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，并经 flowOn(Dispatchers.Default) 计算文件夹汇总、分组、最近播放、收藏与继续观看卡片；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入 RescanUiState.message；rescanFolder 扫描前校验媒体权限并区分权限缺失文案，同一时间只运行一个扫描任务；mergeFoldersIntoParent/expandFolderIntoChildren 结果经资源化 HomeMessage 反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,8 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
+import com.liyifan.oneframe.ui.importflow.MediaPermissions
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -104,6 +106,7 @@ data class RescanUiState(
 class HomeViewModel(
     private val repository: MediaRepository,
     private val contentResolver: ContentResolver? = null,
+    private val hasMediaPermission: () -> Boolean = { true },
 ) : ViewModel() {
     val uiState: StateFlow<HomeUiState> =
         combine(
@@ -125,17 +128,29 @@ class HomeViewModel(
     val renamingFolderId: StateFlow<Long?> = _renamingFolderId.asStateFlow()
 
     private var folderOperationJob: Job? = null
+    private val deletingFolderIds = mutableSetOf<Long>()
+    private var clearRecentInFlight = false
 
+    /** 移除导入文件夹；同一文件夹移除进行中时忽略重复请求，失败写入提示消息。 */
     fun deleteFolder(folderId: Long) {
+        if (!deletingFolderIds.add(folderId)) return
         viewModelScope.launch {
-            repository.deleteFolder(folderId)
+            try {
+                repository.deleteFolder(folderId)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Home", "deleteFolder", error, "folderId=$folderId")
+                _rescanState.update { it.copy(message = HomeMessage(R.string.home_delete_folder_failed)) }
+            } finally {
+                deletingFolderIds.remove(folderId)
+            }
         }
     }
 
     /**
      * 重命名导入文件夹在媒体库中的显示名称；成功后文件夹 Flow 自动刷新。
-     * 同一时间只允许一个重命名任务；结果消息写入 RescanUiState.message 供首页 Snackbar 展示。
-     * 回调参数为 null 表示成功，非空为资源化错误消息；异常转换为失败消息不抛出。
+     * 同一时间只允许一个重命名任务；失败结果只经回调在弹窗内展示，成功后写入一次性 Snackbar 消息。
      */
     fun renameFolder(folderId: Long, newName: String, onResult: (HomeMessage?) -> Unit = {}) {
         if (_renamingFolderId.value != null) return
@@ -151,11 +166,16 @@ class HomeViewModel(
             } finally {
                 _renamingFolderId.value = null
             }
-            val message = error ?: HomeMessage(
-                R.string.home_rename_success_format,
-                listOf(normalized),
-            )
-            _rescanState.update { it.copy(message = message) }
+            if (error == null) {
+                _rescanState.update {
+                    it.copy(
+                        message = HomeMessage(
+                            R.string.home_rename_success_format,
+                            listOf(normalized),
+                        ),
+                    )
+                }
+            }
             onResult(error)
         }
     }
@@ -210,9 +230,21 @@ class HomeViewModel(
         }
     }
 
+    /** 清空最近播放记录；进行中忽略重复请求，失败写入提示消息。 */
     fun clearRecentlyPlayed() {
+        if (clearRecentInFlight) return
+        clearRecentInFlight = true
         viewModelScope.launch {
-            repository.clearRecentlyPlayed()
+            try {
+                repository.clearRecentlyPlayed()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Home", "clearRecentlyPlayed", error)
+                _rescanState.update { it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed)) }
+            } finally {
+                clearRecentInFlight = false
+            }
         }
     }
 
@@ -222,6 +254,10 @@ class HomeViewModel(
         val resolver = contentResolver
         if (resolver == null) {
             _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_failed)) }
+            return
+        }
+        if (!hasMediaPermission()) {
+            _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_permission_required)) }
             return
         }
         _rescanState.update { it.copy(scanningFolderId = folderId, message = null) }
@@ -323,6 +359,9 @@ class HomeViewModel(
                 HomeViewModel(
                     repository = repository,
                     contentResolver = application?.contentResolver,
+                    hasMediaPermission = {
+                        application?.let { MediaPermissions.hasPermission(it) } ?: true
+                    },
                 )
             }
         }

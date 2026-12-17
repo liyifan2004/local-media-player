@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines（Dispatchers、flow.flowOn 及 flow 操作符）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
 [OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）与消息发送入口 postInfoMessage
-[POS]: ui/folder 的状态持有者。初始化时经 FolderPreferencesStore 恢复排序字段、排序方向与网格/列表视图，setSortField/setSortDirection/setGridMode 变更时写回该存储；观察单个导入文件夹及其全部条目、经 repository.tags 观察全部媒体标签关联对与标签摘要，uiState 合并与筛选排序经 flowOn(Dispatchers.Default) 在后台线程执行，按当前相对目录计算直接子文件夹（名称自然序，降序时反转）与直属媒体（按目录/搜索 → 标签筛选 → 观看状态/类型/仅收藏 → 排序的顺序处理，未筛选的目录媒体数单独记录），并把当前导入文件夹全部媒体未经筛选写入 FolderUiState.allItems 供播放列表导入匹配；非搜索态保持目录浏览，搜索态经 FolderSearchPolicy 过滤当前目录直属或递归子目录媒体并隐藏子文件夹，结果复用相同标签筛选、排序与其余筛选；维护当前相对路径、向上跳转与选中标签，标签被删除时自动回落 null，切换目录保留标签筛选并清空搜索词与选择；维护媒体多选集合与显式多选模式 selectionMode（enterSelectionMode 可在零选中进入，toggleSelection/selectAll 自动进入，长按可进入，clearSelection/exitSelection 退出；仅当前可见媒体可选，切换目录、筛选含标签、搜索词或递归开关时清空，排序保留）；观看状态筛选取条目 lastPlayedAt 委托权威规则，通过 MediaRepository 切换单条收藏、批量更新所选条目的收藏标记与隐藏所选（hideSelectedMedia 写 isHidden 并清空选择提示数量）、更新单条所选媒体显示标题（委托 FolderTitleController，成功清空选择并提示「标题已更新」），并经 MediaSelectionPolicy.selectedMediaIds 提取媒体 id 调用 removeMediaByIds 批量移除媒体库记录，保存最近一次移除的实体快照到 pendingUndo 并发送可撤销或普通结果消息；undoLastRemoval 按快照经 restoreMediaItems 恢复最近一批条目、清空快照并发送恢复结果消息，失败保留快照提示重试；标签弹层委托 FolderTagController 持有弹层标签列表、所选媒体标签映射与逐项三态切换，清空选择时同步关闭并清理弹层与标题编辑状态；postInfoMessage 经同一消息流发送普通 Info 提示，供 FolderRoute 展示播放列表导出与导入结果。
+[POS]: ui/folder 的状态持有者。初始化恢复偏好并观察文件夹、条目、标签关联与摘要，在后台线程计算子目录、筛选排序与多选目标；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口；批量收藏/隐藏/观看/移除/撤销沿用 batchJob 互斥与消息通道。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +108,7 @@ class FolderViewModel(
         repository.observeItemsByFolder(folderId),
     ) { folder, items -> FolderItems(folder = folder, items = items) }
     private var batchJob: Job? = null
+    private val favoriteMutationsInFlight = mutableSetOf<Long>()
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
         _messages.tryEmit(message)
     }
@@ -129,6 +131,9 @@ class FolderViewModel(
                         } else {
                             options
                         }
+                    }
+                    if (browseOptions.value.selectedTagId == null) {
+                        _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_tag_filter_removed))
                     }
                 }
             }
@@ -348,10 +353,20 @@ class FolderViewModel(
         clearSelection()
     }
 
-    /** 切换条目收藏标记并写库；界面由条目 Flow 即时刷新。 */
+    /** 切换条目收藏标记并写库；同一媒体写库进行中时忽略重复点击，失败提示重试。 */
     fun toggleFavorite(item: MediaItemEntity) {
+        if (!favoriteMutationsInFlight.add(item.id)) return
         viewModelScope.launch {
-            repository.setFavorite(id = item.id, favorite = !item.isFavorite)
+            try {
+                repository.setFavorite(id = item.id, favorite = !item.isFavorite)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Folder", "toggleFavorite", error, "mediaId=${item.id}")
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
+            } finally {
+                favoriteMutationsInFlight.remove(item.id)
+            }
         }
     }
 
@@ -529,19 +544,36 @@ class FolderViewModel(
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
         if (batchJob?.isActive == true) return
+        val expectedKnownCount = state.items.count { it.id in mediaIds && it.durationMs > 0L }
         batchJob = viewModelScope.launch {
             try {
                 val affected = repository.setWatchedBatch(mediaIds)
-                if (affected > 0) {
-                    clearSelection()
-                    _messages.tryEmit(
-                        FolderMessage.LocalizedInfo(
-                            R.string.folder_mark_watched_success_format,
-                            listOf(affected),
-                        ),
+                val skipped = (mediaIds.size - affected).coerceAtLeast(0)
+                when {
+                    affected > 0 && skipped > 0 -> {
+                        clearSelection()
+                        _messages.tryEmit(
+                            FolderMessage.LocalizedInfo(
+                                R.string.folder_mark_watched_partial_format,
+                                listOf(affected, skipped),
+                            ),
+                        )
+                    }
+                    affected > 0 -> {
+                        clearSelection()
+                        _messages.tryEmit(
+                            FolderMessage.LocalizedInfo(
+                                R.string.folder_mark_watched_success_format,
+                                listOf(affected),
+                            ),
+                        )
+                    }
+                    expectedKnownCount == 0 -> _messages.tryEmit(
+                        FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration),
                     )
-                } else {
-                    _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed))
+                    else -> _messages.tryEmit(
+                        FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed),
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

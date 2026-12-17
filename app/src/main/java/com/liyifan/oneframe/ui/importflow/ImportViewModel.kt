@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、selectedTotalSizeBytes 派生值、importedSourcePaths 已导入路径集合与 pendingNotice 待展示的后台导入结果）、ImportNotice（Succeeded / Failed）、ImportError（ScanFailed / ImportFailed，detail 为 null 表示未知错误）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树，维护当前浏览路径、搜索查询词、已选文件夹集合（互不嵌套）与观察仓库得到的已导入文件夹 sourcePath 集合，切换目录清空搜索词，把所选文件夹转为导入计划并交给 repository.startImportFolders 在应用级作用域执行（页面销毁不取消导入）；观察 repository.importTaskState 同步 isImporting，终态被本页消费后仅从已选中移除已导入路径，本页发起时回调 onDone，离开后重新进入时写入 pendingNotice 供 Snackbar 展示；扫描与导入失败时把异常原始 detail 写入 ImportUiState.errorMessage 的 ImportError 供页面按当前语言模板渲染；首次扫描成功时经 ImportBrowseStateStore 恢复上次浏览目录与已选路径，目录切换、返回上级、勾选切换与导入成功后持久化最新状态。
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、selectedTotalSizeBytes、importedSourcePaths 与 pendingNotice）、ImportNotice（Succeeded / Failed / DroppedSelections）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；首次扫描经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates 显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,9 @@ sealed interface ImportNotice {
     data class Succeeded(val summary: ImportSummary) : ImportNotice
 
     data class Failed(val detail: String?) : ImportNotice
+
+    /** 恢复上次浏览状态时失效的已选路径数量。 */
+    data class DroppedSelections(val count: Int) : ImportNotice
 }
 
 /** 导入成功后从已选集合移除已导入来源路径，保留未导入的新选择。 */
@@ -111,9 +115,8 @@ class ImportViewModel(
         if (_uiState.value.isImporting || _uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            runCatching {
-                MediaStoreScanner.scan(application.contentResolver)
-            }.onSuccess { candidates ->
+            try {
+                val candidates = MediaStoreScanner.scan(application.contentResolver)
                 val root = MediaFolderTree.build(candidates)
                 val restoredOnFirstScan = if (hasRestoredBrowseState) {
                     null
@@ -126,16 +129,27 @@ class ImportViewModel(
                         currentPath = state.currentPath,
                         selectedPaths = state.selectedPaths,
                     )
-                    val restored = ImportBrowseRestorePolicy.restore(seed, root)
+                    val report = ImportBrowseRestorePolicy.restoreWithReport(seed, root)
+                    val restored = report.state
+                    val droppedNotice = if (
+                        restoredOnFirstScan != null && report.droppedSelectionCount > 0
+                    ) {
+                        ImportNotice.DroppedSelections(report.droppedSelectionCount)
+                    } else {
+                        null
+                    }
                     state.copy(
                         isLoading = false,
                         root = root,
                         currentPath = restored.currentPath,
                         selectedPaths = restored.selectedPaths,
+                        pendingNotice = state.pendingNotice ?: droppedNotice,
                     )
                 }
                 pendingRestoredState = ImportBrowseState()
-            }.onFailure { error ->
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
@@ -147,6 +161,7 @@ class ImportViewModel(
     }
 
     fun enterDirectory(path: String) {
+        if (_uiState.value.isImporting) return
         val root = _uiState.value.root ?: return
         val node = MediaFolderTree.findNode(root, path) ?: return
         _uiState.update { it.copy(currentPath = node.path, searchQuery = "") }
@@ -168,6 +183,7 @@ class ImportViewModel(
     }
 
     fun setSearchQuery(query: String) {
+        if (_uiState.value.isImporting) return
         _uiState.update { it.copy(searchQuery = query) }
     }
 
@@ -176,6 +192,7 @@ class ImportViewModel(
     }
 
     fun toggleSelection(path: String) {
+        if (_uiState.value.isImporting) return
         val root = _uiState.value.root ?: return
         val normalized = MediaFolderTree.normalizePath(path)
         if (MediaFolderTree.findNode(root, normalized) == null) return

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（Icon、OutlinedTextField、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton）、图标（AppIcons.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口弹窗。标题回退经字符串资源 media_fallback_network 本地化。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
+[POS]: ui/home 的网络媒体入口弹窗。标题回退经字符串资源本地化。输入框校验错误同时以 error 语义关联字段；仅在无历史记录时自动聚焦输入框，历史列表由外层可滚动正文承载而不嵌套限高滚动；历史播放行带 Role.Button 与播放 onClickLabel；弹窗经 AppAlertDialog（NONE 保留输入框焦点）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,7 +47,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -140,7 +142,9 @@ internal fun NetworkMediaDialog(
     val hasRecent = entries.any { !it.isFavorite }
 
     LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
+        if (entries.isEmpty()) {
+            runCatching { focusRequester.requestFocus() }
+        }
     }
 
     AppAlertDialog(
@@ -163,7 +167,10 @@ internal fun NetworkMediaDialog(
                     onValueChange = { url = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .semantics {
+                            if (errorMessage != null) error(errorMessage)
+                        },
                     singleLine = true,
                     isError = errorMessage != null,
                     label = {
@@ -262,10 +269,7 @@ internal fun NetworkMediaDialog(
                         }
                     }
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = Spacing.s176)
-                            .verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         entries.forEach { entry ->
                             NetworkMediaHistoryRow(
@@ -326,6 +330,7 @@ private fun NetworkMediaHistoryRow(
     onRemove: () -> Unit,
 ) {
     val fallbackTitle = stringResource(R.string.media_fallback_network)
+    val playLabel = stringResource(R.string.home_play_action)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,7 +341,11 @@ private fun NetworkMediaHistoryRow(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = Spacing.s48)
-                .clickable(onClick = onPlay)
+                .clickable(
+                    onClickLabel = playLabel,
+                    role = Role.Button,
+                    onClick = onPlay,
+                )
                 .padding(vertical = Spacing.s4),
             verticalArrangement = Arrangement.Center,
         ) {

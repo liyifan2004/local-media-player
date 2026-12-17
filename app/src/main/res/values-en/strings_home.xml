@@ -46,8 +46,8 @@
     <string name="home_clear_confirm">Clear</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_delete_folder_dialog_title">Remove Imported Folder</string>
-    <string name="home_delete_folder_dialog_message">This removes “%1$s” and its %2$d media entries and playback progress from your media library. Original files are not deleted.</string>
-    <string name="home_remove_confirm">Remove</string>
+    <string name="home_delete_folder_dialog_message">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</string>
+    <string name="home_remove_confirm">Remove %1$d items</string>
     <string name="home_rename_dialog_title">Rename Folder</string>
     <string name="home_rename_placeholder">Display Name</string>
     <string name="home_rename_label">Folder display name</string>
@@ -84,9 +84,18 @@
     <string name="home_folder_group_title_format">%1$s · %2$d folders</string>
     <string name="home_merge_to_parent_format">Merge into “%1$s”</string>
     <string name="home_folder_action_expand_subfolders">Split into subfolders</string>
-    <string name="home_folder_action_merge_parent">Move into parent folder</string>
-    <string name="home_merge_success_format">Merged %1$d folders and %2$d items into “%3$s”</string>
+        <string name="home_merge_success_format">Merged %1$d folders and %2$d items into “%3$s”</string>
     <string name="home_expand_success_format">Split into %1$d folders</string>
     <string name="home_folder_operation_empty">Nothing to organize</string>
     <string name="home_folder_operation_failed">Could not organize folders. Try again.</string>
+    <string name="home_delete_folder_failed">Could not remove the folder. Try again.</string>
+    <string name="home_clear_recently_played_failed">Could not clear recently played. Try again.</string>
+    <string name="home_rescan_permission_required">Media access permission is required to rescan. Allow media access in system settings.</string>
+    <string name="home_rescan_busy">Another folder is being scanned</string>
+    <string name="home_expand_confirm_title">Split into subfolders?</string>
+    <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept.</string>
+    <string name="home_expand_confirm_action">Split</string>
+    <string name="home_merge_confirm_title">Merge into “%1$s”?</string>
+    <string name="home_merge_confirm_message">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</string>
+    <string name="home_merge_confirm_action">Merge</string>
 </resources>

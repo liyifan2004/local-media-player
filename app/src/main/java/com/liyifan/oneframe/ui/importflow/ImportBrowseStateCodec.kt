@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 domain.MediaFolderTree、ImportFolderTreeNode；仅依赖 Kotlin 标准库（不依赖 Android）
-[OUTPUT]: 导出 ImportBrowseState、ImportBrowseStateCodec（encode/decode 与上限常量）、ImportBrowseRestorePolicy.restore
-[POS]: ui/importflow 的浏览状态纯规则层。ImportBrowseState 是上次浏览目录与已选路径的快照；ImportBrowseStateCodec 以单行转义文本在 v1|当前路径|数量|已选路径... 格式与字符串间互转并限制长度与条目数；ImportBrowseRestorePolicy 在新扫描树中过滤失效路径并用 MediaFolderTree.normalizeSelection 归一化已选集合。供 ImportViewModel 与 ImportBrowseStateStore 调用。
+[OUTPUT]: 导出 ImportBrowseState、ImportBrowseStateCodec（encode/decode 与上限常量）、ImportBrowseRestoreResult 与 ImportBrowseRestorePolicy.restore/restoreWithReport
+[POS]: ui/importflow 的浏览状态纯规则层。ImportBrowseStateCodec 在单行转义文本与状态间互转并限制路径长度与条目数；ImportBrowseRestorePolicy.restoreWithReport 在新树中过滤失效路径、归一化选择并返回失效选择数量，restore 委托返回其状态。供 ImportViewModel 与 ImportBrowseStateStore 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -123,22 +123,36 @@ object ImportBrowseStateCodec {
     }
 }
 
+/** 恢复结果：归一化后的状态与在新树中失效而被丢弃的已选路径数量。 */
+data class ImportBrowseRestoreResult(
+    val state: ImportBrowseState,
+    val droppedSelectionCount: Int = 0,
+)
+
 object ImportBrowseRestorePolicy {
     /** 在新树中恢复保存状态：不存在的目录回落根目录，失效选择丢弃，剩余选择归一化为互不嵌套集合。 */
-    fun restore(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseState {
+    fun restore(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseState =
+        restoreWithReport(saved, root).state
+
+    /** 与 restore 相同，同时返回失效选择数量供页面提示用户。 */
+    fun restoreWithReport(saved: ImportBrowseState, root: ImportFolderTreeNode): ImportBrowseRestoreResult {
         val normalizedCurrent = MediaFolderTree.normalizePath(saved.currentPath)
         val currentPath = if (MediaFolderTree.findNode(root, normalizedCurrent) != null) {
             normalizedCurrent
         } else {
             ""
         }
-        val validSelection = saved.selectedPaths
+        val normalizedSaved = saved.selectedPaths
             .map { MediaFolderTree.normalizePath(it) }
-            .filter { MediaFolderTree.findNode(root, it) != null }
-            .toSet()
-        return ImportBrowseState(
-            currentPath = currentPath,
-            selectedPaths = MediaFolderTree.normalizeSelection(validSelection),
+            .distinct()
+        val validSelection = normalizedSaved.filter { MediaFolderTree.findNode(root, it) != null }.toSet()
+        val droppedCount = normalizedSaved.size - validSelection.size
+        return ImportBrowseRestoreResult(
+            state = ImportBrowseState(
+                currentPath = currentPath,
+                selectedPaths = MediaFolderTree.normalizeSelection(validSelection),
+            ),
+            droppedSelectionCount = droppedCount,
         )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome（均可接收外部焦点 modifier）
-[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；继续观看 Hero 使用 MediaOverlayTokens.HeroScrimStops 单调深遮罩、暗底 overlayAccent 圆点与白底深字主按钮（焦点环围绕白底清晰可见）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中/其他扫描中状态）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 仅由内部明确按钮触发播放与下一个，外层卡片不设整卡点击；FolderTile 更多菜单的整理入口与分组按钮统一使用「合并到「目标」」文案，其他文件夹扫描中时重新扫描项显示原因文案；EmptyHome 提供导入与播放网络媒体两个可发现动作；全部可见文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,6 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +59,10 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
@@ -125,8 +126,7 @@ internal fun ContinueHeroCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (isLandscape) 168.dp else 184.dp)
-            .clip(shape)
-            .clickable(onClickLabel = primaryLabel) { onPlayItem(primary.id) },
+            .clip(shape),
     ) {
         MediaThumbnail(
             uri = primary.uri,
@@ -340,6 +340,7 @@ internal fun FolderTile(
     val folderActionsLabel = stringResource(R.string.home_folder_actions)
     val scanningLabel = stringResource(R.string.home_scanning)
     val rescanLabel = stringResource(R.string.home_rescan_update)
+    val rescanBusyLabel = stringResource(R.string.home_rescan_busy)
     val renameLabel = stringResource(R.string.home_rename)
     val removeLabel = stringResource(R.string.home_remove_from_library)
     val internalStorageRootLabel = stringResource(R.string.home_internal_storage_root)
@@ -408,7 +409,11 @@ internal fun FolderTile(
                             enabled = !isScanning && rescanEnabled,
                             text = {
                                 Text(
-                                    text = if (isScanning) scanningLabel else rescanLabel,
+                                    text = when {
+                                        isScanning -> scanningLabel
+                                        !rescanEnabled -> rescanBusyLabel
+                                        else -> rescanLabel
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (isScanning || !rescanEnabled) {
                                         appColors.textTertiary
@@ -467,10 +472,18 @@ internal fun FolderTile(
                             )
                         }
                         if (onMergeToParentRequest != null) {
+                            val mergeTargetName = ImportedFolderOrganizationPolicy.mergeTargetName(
+                                ImportedFolderOrganizationPolicy.parentGroupKey(
+                                    summary.folder.sourcePath,
+                                ),
+                            )
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = stringResource(R.string.home_folder_action_merge_parent),
+                                        text = stringResource(
+                                            R.string.home_merge_to_parent_format,
+                                            mergeTargetName,
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = appColors.textPrimary,
                                     )
@@ -682,6 +695,7 @@ internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
 @Composable
 internal fun EmptyHome(
     onImportClick: () -> Unit,
+    onNetworkMediaClick: (() -> Unit)? = null,
     actionModifier: Modifier = Modifier,
 ) {
     EmptyState(
@@ -689,12 +703,22 @@ internal fun EmptyHome(
         title = stringResource(R.string.home_empty_title),
         description = stringResource(R.string.home_empty_description),
         action = {
-            AppPrimaryButton(
-                text = stringResource(R.string.home_import_folder),
-                onClick = onImportClick,
-                leadingIcon = AppIcons.Add,
-                modifier = actionModifier,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                AppPrimaryButton(
+                    text = stringResource(R.string.home_import_folder),
+                    onClick = onImportClick,
+                    leadingIcon = AppIcons.Add,
+                    modifier = actionModifier,
+                )
+                if (onNetworkMediaClick != null) {
+                    Spacer(Modifier.height(AppSpacing.controlGap))
+                    AppSecondaryButton(
+                        text = stringResource(R.string.home_network_media),
+                        onClick = onNetworkMediaClick,
+                        leadingIcon = AppIcons.Link,
+                    )
+                }
+            }
         },
     )
 }

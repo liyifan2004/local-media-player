@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus（FocusRequester、focusRequester、focusRestorer）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，预设芯片以 toggleable(Role.Checkbox) 表达多选，标签行通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染；弹层打开后经 initialFocusGroup 落焦首个可操作控件，标签 LazyColumn 挂 focusRestorer 记忆行焦点。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。预设标签不存在时显示「＋ 名称（新建）」，新建输入框支持 IME 完成提交并关联 error 语义，失败时聚焦输入框；加载状态带 contentDescription 与 polite liveRegion；标签行以 triStateToggleable 暴露三态，弹层经 initialFocusGroup 落焦首个操作、标签列表挂 focusRestorer；错误经 folderTagErrorMessage 按当前语言渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -51,15 +53,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +98,8 @@ internal fun FolderTagDialog(
     var newTagName by rememberSaveable { mutableStateOf("") }
     var createError by remember { mutableStateOf<FolderTagError?>(null) }
     val focusManager = LocalFocusManager.current
+    val newTagFocusRequester = remember { FocusRequester() }
+    val loadingLabel = stringResource(R.string.folder_tag_loading)
     val initialFocusRequester = rememberInitialScreenFocusRequester(
         isReady = !state.loading,
         key = state.selectedMediaIds,
@@ -103,6 +112,20 @@ internal fun FolderTagDialog(
     val stateErrorText = when (val error = state.error) {
         null -> null
         else -> folderTagErrorMessage(error)
+    }
+    val submitNewTag: () -> Unit = {
+        if (interactionEnabled) {
+            onCreateTag(newTagName) { error ->
+                if (error == null) {
+                    newTagName = ""
+                    createError = null
+                    focusManager.clearFocus()
+                } else {
+                    createError = error
+                    runCatching { newTagFocusRequester.requestFocus() }
+                }
+            }
+        }
     }
 
     ModalBottomSheet(
@@ -164,7 +187,11 @@ internal fun FolderTagDialog(
                         tagId = existing.id,
                     ) != TagSelection.NONE
                     TagPresetChip(
-                        text = presetName,
+                        text = if (existing != null) {
+                            presetName
+                        } else {
+                            stringResource(R.string.folder_tag_preset_create_format, presetName)
+                        },
                         selected = selected,
                         enabled = interactionEnabled,
                         onClick = {
@@ -172,7 +199,12 @@ internal fun FolderTagDialog(
                                 onToggleTag(existing.id)
                             } else {
                                 onCreateTag(presetName) { error ->
-                                    if (error == null) createError = null else createError = error
+                                    if (error == null) {
+                                        createError = null
+                                    } else {
+                                        createError = error
+                                        runCatching { newTagFocusRequester.requestFocus() }
+                                    }
                                 }
                             }
                         },
@@ -191,9 +223,16 @@ internal fun FolderTagDialog(
                         newTagName = it
                         createError = null
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(newTagFocusRequester)
+                        .semantics {
+                            if (createErrorText != null) error(createErrorText)
+                        },
                     singleLine = true,
                     enabled = interactionEnabled,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
                     placeholder = {
                         Text(
                             text = stringResource(R.string.folder_tag_new_placeholder),
@@ -231,17 +270,7 @@ internal fun FolderTagDialog(
                 )
                 AppPrimaryButton(
                     text = stringResource(R.string.folder_tag_add),
-                    onClick = {
-                        onCreateTag(newTagName) { error ->
-                            if (error == null) {
-                                newTagName = ""
-                                createError = null
-                                focusManager.clearFocus()
-                            } else {
-                                createError = error
-                            }
-                        }
-                    },
+                    onClick = submitNewTag,
                     loading = state.creating,
                     enabled = interactionEnabled,
                 )
@@ -266,7 +295,11 @@ internal fun FolderTagDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(96.dp),
+                            .height(96.dp)
+                            .semantics {
+                                contentDescription = loadingLabel
+                                liveRegion = LiveRegionMode.Polite
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel（非 Composable 中文映射，保留给纯逻辑）、可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」「导出 M3U 播放列表」与「导入 M3U 播放列表」，导出项在导出进行中禁用、导入项在导入进行中禁用并附语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗、标记为未观看确认弹窗（说明清零所选 N 项进度并移出播放历史且不可撤销，取消/错误色确认按钮与 48dp 高度），只接受状态与回调，不持有业务状态。
+[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」；筛选芯片行以「全部观看」「全部类型」区分两个全部选项；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，将标记已看完/未观看与隐藏收进「更多操作」下拉菜单；确认弹窗保留 liveRegion 与 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,19 +61,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
-internal fun sortFieldLabel(field: MediaSortField): String = when (field) {
-    MediaSortField.NAME -> "名称"
-    MediaSortField.ADDED_AT -> "添加时间"
-    MediaSortField.DURATION -> "时长"
-    MediaSortField.SIZE -> "文件大小"
-    MediaSortField.PROGRESS -> "观看进度"
-}
-
-internal fun sortDirectionLabel(direction: SortDirection): String = when (direction) {
-    SortDirection.ASC -> "升序"
-    SortDirection.DESC -> "降序"
-}
-
 @Composable
 internal fun sortFieldLabelText(field: MediaSortField): String = stringResource(
     when (field) {
@@ -96,7 +83,7 @@ internal fun sortDirectionLabelText(direction: SortDirection): String = stringRe
 @Composable
 private fun playbackFilterLabel(filter: PlaybackFilter): String = stringResource(
     when (filter) {
-        PlaybackFilter.ALL -> R.string.folder_filter_all
+        PlaybackFilter.ALL -> R.string.folder_filter_all_playback
         PlaybackFilter.UNWATCHED -> R.string.folder_filter_unwatched
         PlaybackFilter.IN_PROGRESS -> R.string.folder_filter_in_progress
         PlaybackFilter.WATCHED -> R.string.folder_filter_watched
@@ -106,7 +93,7 @@ private fun playbackFilterLabel(filter: PlaybackFilter): String = stringResource
 @Composable
 private fun mediaTypeFilterLabel(filter: MediaTypeFilter): String = stringResource(
     when (filter) {
-        MediaTypeFilter.ALL -> R.string.folder_filter_all
+        MediaTypeFilter.ALL -> R.string.folder_filter_all_type
         MediaTypeFilter.VIDEO -> R.string.folder_filter_video
         MediaTypeFilter.AUDIO -> R.string.folder_filter_audio
     },
@@ -348,7 +335,7 @@ internal fun PlayQueueMenu(
     exportInProgress: Boolean = false,
     importInProgress: Boolean = false,
 ) {
-    if (mediaCount <= 0) return
+    val hasMedia = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
     val queueStateDescription = stringResource(
         R.string.folder_play_queue_state_description,
@@ -383,7 +370,7 @@ internal fun PlayQueueMenu(
                 },
         ) {
             Icon(
-                imageVector = AppIcons.PlayArrow,
+                imageVector = AppIcons.PlaylistPlay,
                 contentDescription = queueContentDescription,
                 tint = appColors.accent,
             )
@@ -393,6 +380,7 @@ internal fun PlayQueueMenu(
             onDismissRequest = { menuExpanded = false },
         ) {
             DropdownMenuItem(
+                enabled = hasMedia,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { stateDescription = playAllStateDescription },
@@ -400,14 +388,14 @@ internal fun PlayQueueMenu(
                     Text(
                         text = stringResource(R.string.folder_play_all),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textPrimary,
+                        color = if (hasMedia) appColors.textPrimary else appColors.textTertiary,
                     )
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = AppIcons.PlaylistPlay,
                         contentDescription = null,
-                        tint = appColors.textSecondary,
+                        tint = if (hasMedia) appColors.textSecondary else appColors.textTertiary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
@@ -417,6 +405,7 @@ internal fun PlayQueueMenu(
                 },
             )
             DropdownMenuItem(
+                enabled = hasMedia,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { stateDescription = shuffleAllStateDescription },
@@ -424,14 +413,14 @@ internal fun PlayQueueMenu(
                     Text(
                         text = stringResource(R.string.folder_shuffle_all),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textPrimary,
+                        color = if (hasMedia) appColors.textPrimary else appColors.textTertiary,
                     )
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = AppIcons.Shuffle,
                         contentDescription = null,
-                        tint = appColors.textSecondary,
+                        tint = if (hasMedia) appColors.textSecondary else appColors.textTertiary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
@@ -441,7 +430,7 @@ internal fun PlayQueueMenu(
                 },
             )
             DropdownMenuItem(
-                enabled = !exportInProgress,
+                enabled = hasMedia && !exportInProgress,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { stateDescription = exportStateDescription },
@@ -449,14 +438,14 @@ internal fun PlayQueueMenu(
                     Text(
                         text = stringResource(R.string.folder_export_playlist),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (exportInProgress) appColors.textTertiary else appColors.textPrimary,
+                        color = if (hasMedia && !exportInProgress) appColors.textPrimary else appColors.textTertiary,
                     )
                 },
                 leadingIcon = {
                     Icon(
                         imageVector = AppIcons.FileDownload,
                         contentDescription = null,
-                        tint = if (exportInProgress) appColors.textTertiary else appColors.textSecondary,
+                        tint = if (hasMedia && !exportInProgress) appColors.textSecondary else appColors.textTertiary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
@@ -535,6 +524,8 @@ internal fun SelectionActionBar(
         summary.selectedCount,
     )
     val removeContentDescription = stringResource(R.string.folder_remove_content_description)
+    val moreActionsContentDescription = stringResource(R.string.folder_more_actions)
+    var moreExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -608,44 +599,98 @@ internal fun SelectionActionBar(
                     tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
                 )
             }
-            AppFocusIconButton(
-                onClick = onRequestMarkWatched,
-                enabled = summary.selectedCount > 0,
-                modifier = Modifier.semantics {
-                    stateDescription = watchedStateDescription
-                },
-            ) {
-                Icon(
-                    imageVector = AppIcons.CheckCircle,
-                    contentDescription = watchedContentDescription,
-                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
-                )
-            }
-            AppFocusIconButton(
-                onClick = onRequestMarkUnwatched,
-                enabled = summary.selectedCount > 0,
-                modifier = Modifier.semantics {
-                    stateDescription = unwatchedStateDescription
-                },
-            ) {
-                Icon(
-                    imageVector = AppIcons.Replay,
-                    contentDescription = unwatchedContentDescription,
-                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
-                )
-            }
-            AppFocusIconButton(
-                onClick = onRequestHide,
-                enabled = summary.selectedCount > 0,
-                modifier = Modifier.semantics {
-                    stateDescription = hideStateDescription
-                },
-            ) {
-                Icon(
-                    imageVector = AppIcons.VisibilityOff,
-                    contentDescription = hideContentDescription,
-                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
-                )
+            Box {
+                val hasSelection = summary.selectedCount > 0
+                AppFocusIconButton(
+                    onClick = { moreExpanded = true },
+                    enabled = hasSelection,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.MoreVert,
+                        contentDescription = moreActionsContentDescription,
+                        tint = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
+                    )
+                }
+                AppDropdownMenu(
+                    expanded = moreExpanded,
+                    onDismissRequest = { moreExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        enabled = hasSelection,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { stateDescription = watchedStateDescription },
+                        text = {
+                            Text(
+                                text = watchedContentDescription,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.CheckCircle,
+                                contentDescription = null,
+                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        onClick = {
+                            moreExpanded = false
+                            onRequestMarkWatched()
+                        },
+                    )
+                    DropdownMenuItem(
+                        enabled = hasSelection,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { stateDescription = unwatchedStateDescription },
+                        text = {
+                            Text(
+                                text = unwatchedContentDescription,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.Replay,
+                                contentDescription = null,
+                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        onClick = {
+                            moreExpanded = false
+                            onRequestMarkUnwatched()
+                        },
+                    )
+                    DropdownMenuItem(
+                        enabled = hasSelection,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { stateDescription = hideStateDescription },
+                        text = {
+                            Text(
+                                text = hideContentDescription,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (hasSelection) appColors.textPrimary else appColors.textTertiary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.VisibilityOff,
+                                contentDescription = null,
+                                tint = if (hasSelection) appColors.textSecondary else appColors.textTertiary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        onClick = {
+                            moreExpanded = false
+                            onRequestHide()
+                        },
+                    )
+                }
             }
             AppFocusIconButton(
                 onClick = onRequestRemove,

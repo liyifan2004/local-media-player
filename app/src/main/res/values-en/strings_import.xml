@@ -2,9 +2,9 @@
 <resources>
     <string name="import_title">Import Folder</string>
     <string name="import_permission_title">Media Access Required</string>
-    <string name="import_permission_description">Used to list video and audio folders on this device so you can choose which folders to import. The app never uploads any files.</string>
+    <string name="import_permission_description">Used to list video and audio folders on this device so you can choose which folders to import. Video and audio permissions are granted separately: video access alone lets you browse and import videos, while audio access also lets you import local music. The app never uploads any files.</string>
     <string name="import_allow_media_access">Allow Media Access</string>
-    <string name="import_permission_denied_message">Permission was denied. Turn on media permissions for this app in system settings.</string>
+    <string name="import_permission_denied_message">Media permission is still off. Turn on media permissions for this app in system settings.</string>
     <string name="import_open_system_settings">Open System Settings</string>
     <string name="import_clear_search">Clear Search</string>
     <string name="import_close_search">Close Search</string>
@@ -30,7 +30,7 @@
     <string name="import_estimated_size_format">Estimated size: %1$s</string>
     <string name="import_importing">Importing…</string>
     <string name="import_import_to_library">Import to Library</string>
-    <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). To import more, turn on full access.</string>
+    <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). Video and audio permissions are granted separately. To import more, turn on full access.</string>
     <string name="import_go_to_settings">Open Settings</string>
     <string name="import_state_covered_by_ancestor">Included in parent folder</string>
     <string name="import_state_selected">Selected</string>
@@ -60,4 +60,17 @@
     <string name="import_result_file_imported_and_skipped">Added %1$d media files, skipped %2$d existing ones</string>
     <string name="import_result_file_imported">Added %1$d media files</string>
     <string name="import_result_file_skipped">%1$d media files are already in your media library</string>
+    <string name="import_permission_denied_soft_message">Access was denied. Allow media access to choose folders to import, or go back to the library for now.</string>
+    <string name="import_permission_skip">Not now, back to library</string>
+    <string name="import_clear_search_text">Clear search text</string>
+    <string name="import_restore_dropped_format">Ignored %1$d saved selections that no longer exist</string>
+    <string name="import_selected_names_preview_format">Selected: %1$s</string>
+    <string name="import_selected_names_more_format">%1$s and %2$d more folders</string>
+    <string name="import_names_separator">, </string>
+    <string name="import_selected_folders_dialog_title">Selected folders (%1$d)</string>
+    <string name="import_selected_folder_remove">Remove</string>
+    <string name="import_selected_folder_remove_description">Deselect %1$s</string>
+    <string name="import_selected_folders_manage">View or remove</string>
+    <string name="import_close">Close</string>
+    <string name="import_folder_select_content_description">Select %1$s</string>
 </resources>
