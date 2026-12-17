@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、ui/components 禁止用 requestFocus 的 runCatching isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，6 个用例）
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（ui/ 页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、整个 ui/ 禁止用 runCatching{requestFocus()/moveFocus()}.isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，6 个用例）
 [POS]: test/ui/components 的焦点环与焦点判定源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项、丢失首页 NavigationRail/NavigationBar 焦点环，或回到 Compose 1.7 requestFocus() 返回 Unit 却以 runCatching isSuccess/isFailure 判定焦点成败的错误模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,19 +24,7 @@ class AppDropdownMenuFocusGateTest {
         KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
 
     private val pagePackages = listOf(
-        "ui/home/",
-        "ui/folder/",
-        "ui/importflow/",
-        "ui/search/",
-        "ui/history/",
-        "ui/favorites/",
-        "ui/tags/",
-        "ui/hidden/",
-        "ui/settings/",
-        "ui/about/",
-        "ui/update/",
-        "ui/components/",
-        "ui/player/",
+        "ui/",
     )
 
     private val rawMenuExemptFiles = setOf("ui/components/AppDropdownMenu.kt")
@@ -124,13 +112,14 @@ class AppDropdownMenuFocusGateTest {
     }
 
     @Test
-    fun components_do_not_judge_request_focus_by_run_catching_result() {
+    fun ui_does_not_judge_focus_success_by_run_catching_result() {
         val forbiddenPatterns = listOf(
             Regex("""runCatching\s*\{[^}]*requestFocus\(\)[^}]*\}\s*\??\.\s*(?:isSuccess|isFailure)\b"""),
             Regex("""requestFocus\(\)\s*\}\s*\.\s*(?:isSuccess|isFailure)\b"""),
+            Regex("""runCatching\s*\{[^}]*moveFocus\([^}]*\}\s*\??\.\s*(?:isSuccess|isFailure)\b"""),
         )
         val violations = kotlinSources()
-            .filter { relativePath(it).startsWith("ui/components/") }
+            .filter { relativePath(it).startsWith("ui/") }
             .flatMap { file ->
                 val path = relativePath(file)
                 val raw = file.readText(Charsets.UTF_8)
@@ -142,7 +131,7 @@ class AppDropdownMenuFocusGateTest {
                 }
             }
         assertTrue(
-            "requestFocus() 在 Compose 1.7 返回 Unit，ui/components 禁止用 runCatching 的 isSuccess/isFailure 判定焦点成败：\n" +
+            "requestFocus() 在 Compose 1.7 返回 Unit，moveFocus() 返回 Boolean，ui/ 禁止用 runCatching 的 isSuccess/isFailure 判定焦点成败：\n" +
                 violations.joinToString("\n"),
             violations.isEmpty(),
         )

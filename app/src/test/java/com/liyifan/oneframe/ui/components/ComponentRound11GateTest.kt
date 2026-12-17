@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/components、ui/settings/SettingsComponents.kt 与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppSnackbarHost liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，7 个用例）
-[POS]: test/ui/components 的第十一轮组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 弹层过扫描与设置图标卡外观。
+[INPUT]: 依赖 JUnit 4、android.content.res.Configuration、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.resolveTelevisionUi；读取 ui/components、ui/settings/SettingsComponents.kt 与 ui/theme 源码
+[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppSnackbarHost liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，9 个用例）
+[POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import android.content.res.Configuration
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertFalse
@@ -107,9 +108,55 @@ class ComponentRound11GateTest {
             focus.contains("val currentEnabled by rememberUpdatedState(enabled)") &&
                 focus.contains("LaunchedEffect(isReady, key)"),
         )
+        assertTrue(
+            "首焦准入必须在 effect 内读取当前 enabled 与已请求 key",
+            focus.contains("shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey.value, key)"),
+        )
+        val effectKeys = Regex("""LaunchedEffect\(([^)]*)\)""")
+            .findAll(focus)
+            .map { it.groupValues[1].replace(" ", "") }
+            .toList()
+        assertTrue("必须存在以 isReady,key 为键的首焦 effect", effectKeys.any { it == "isReady,key" })
+        assertFalse("首焦 LaunchedEffect 键不得包含 enabled", effectKeys.any { it.contains("enabled") })
+    }
+
+    @Test
+    fun tv_classification_uses_ui_mode_and_leanback_features_not_missing_touchscreen() {
+        assertTrue(resolveTelevisionUi(Configuration.UI_MODE_TYPE_TELEVISION, false, false))
+        assertTrue(resolveTelevisionUi(Configuration.UI_MODE_TYPE_NORMAL, hasLeanbackFeature = true, hasTelevisionHardwareFeature = false))
+        assertTrue(resolveTelevisionUi(Configuration.UI_MODE_TYPE_NORMAL, hasLeanbackFeature = false, hasTelevisionHardwareFeature = true))
         assertFalse(
-            "LaunchedEffect 不得再以 enabled 为键导致硬件键盘首键重跑首焦",
-            focus.contains("LaunchedEffect(enabled, isReady, key)"),
+            "无触屏桌面或外接键鼠设备不得仅因缺少触控特性被判为 TV",
+            resolveTelevisionUi(Configuration.UI_MODE_TYPE_NORMAL, hasLeanbackFeature = false, hasTelevisionHardwareFeature = false),
+        )
+        val focus = codeOf("ui/components/InputDeviceFocus.kt")
+        assertTrue(
+            "isTelevisionUi 必须委托 resolveTelevisionUi 并读取 Leanback 与电视硬件特性",
+            focus.contains("resolveTelevisionUi(") &&
+                focus.contains("PackageManager.FEATURE_LEANBACK") &&
+                focus.contains("PackageManager.FEATURE_TELEVISION") &&
+                focus.contains("Configuration.UI_MODE_TYPE_TELEVISION"),
+        )
+        assertFalse(
+            "TV 判定不得再以无触屏设备特征作为条件",
+            focus.contains("TOUCHSCREEN_NOTOUCH") || focus.contains("FEATURE_TOUCHSCREEN"),
+        )
+        assertTrue(
+            "TV/键盘输入交互辅助仍需叠加输入模式 Keyboard",
+            focus.contains("isTelevisionUi(context, configuration) || inputMode == InputMode.Keyboard"),
+        )
+    }
+
+    @Test
+    fun media_status_add_entry_uses_add_icon_instead_of_text_plus() {
+        val indicators = codeOf("ui/components/MediaStatusIndicators.kt")
+        assertTrue(
+            "已有标签时添加入口必须使用 AppIcons.Add 图标",
+            indicators.contains("imageVector = AppIcons.Add"),
+        )
+        assertFalse(
+            "添加入口不得再使用文本 + 充当图标",
+            indicators.contains("text = \"+\""),
         )
     }
 

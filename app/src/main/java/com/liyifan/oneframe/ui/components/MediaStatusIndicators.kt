@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（FlowRow）/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、Spacing、appColors）
 [OUTPUT]: 导出 WatchStatusBadge（文本单行省略号兜底）、MediaTagChips（FlowRow 窄列自动换行）、watchStatusLabel 可组合函数与 internal resolveWatchStatusBadgeStatus 纯规则（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音（调用方不依赖徽标表达未看，目录进度排序文案另有 folder_list_meta_unwatched）；已完看使用 accentContainer 容器 + onAccentContainer 文字与 Check 图标，不再用实底 accent 稀释主操作强调色；观看中为 surfaceElevated + textPrimary + PlayArrow 图标；徽标与可点击标签均带 controlBorder 描边保证边界可读；点击标签区打开直接打标签弹层；标签行经 FlowRow 在窄列换行不裁切，徽标文案单行 Ellipsis；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签：未看为默认态由 resolveWatchStatusBadgeStatus 返回 null 不渲染徽标以降低视觉噪音（调用方不依赖徽标表达未看，目录进度排序文案另有 folder_list_meta_unwatched）；已完看使用 accentContainer 容器 + onAccentContainer 文字与 Check 图标，不再用实底 accent 稀释主操作强调色；观看中为 surfaceElevated + textPrimary + PlayArrow 图标；徽标与可点击标签均带 controlBorder 描边保证边界可读；点击标签区打开直接打标签弹层；标签行经 FlowRow 在窄列换行不裁切，徽标文案单行 Ellipsis；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，已有标签时添加入口使用 AppIcons.Add 图标且可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -214,11 +214,18 @@ fun MediaTagChips(
                     contentColor = appColors.textSecondary,
                     border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
                 ) {
-                    Text(
-                        text = "+",
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
-                    )
+                    Box(
+                        modifier = Modifier.padding(
+                            horizontal = Spacing.s4,
+                            vertical = AppComponentTokens.BadgePaddingVertical,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppIconSize.s12),
+                        )
+                    }
                 }
             }
         }

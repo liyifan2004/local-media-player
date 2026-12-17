@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation、resolvePlayerNavigationPopUpTo）
-[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、深链/外部媒体替换播放页保留 FOLDER 下层栈 popUpTo 规则、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation、resolvePlayerNavigationPopUpTo、shouldStopPlaybackBeforeFolderDeepLink）
+[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、深链/外部媒体替换播放页保留 FOLDER 下层栈 popUpTo 规则、Folder 深链离开播放页前停播规则与进度落盘/停止引擎/停止前台服务结构门禁、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
 [POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，深链/外部媒体替换播放页保留目录下层栈，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -209,6 +209,53 @@ class PlayerNavigationPolicyTest {
             "外部媒体替换播放页必须经 navigateToPlayerPreservingFolder 保留目录下层栈",
             externalResolver.contains("navigateToPlayerPreservingFolder(navController, EXTERNAL_MEDIA_ID)") &&
                 !externalResolver.contains("popUpTo(Routes.HOME)"),
+        )
+    }
+
+    @Test
+    fun folderDeepLinkStopsOrphanPlaybackBeforeLeavingPlayer() {
+        assertTrue(
+            "当前位于播放页时 Folder 深链必须先停播",
+            shouldStopPlaybackBeforeFolderDeepLink(Routes.PLAYER),
+        )
+        assertFalse(
+            "非播放页进入目录深链不得触发停播",
+            shouldStopPlaybackBeforeFolderDeepLink(Routes.HOME),
+        )
+        assertFalse(shouldStopPlaybackBeforeFolderDeepLink(Routes.FOLDER))
+        assertFalse(shouldStopPlaybackBeforeFolderDeepLink(null))
+
+        val navigation = navigationSource("DeepLinkNavigator.kt")
+        val folderBranchStart = navigation.indexOf("is DeepLinkTarget.Folder ->")
+        val folderBranchEnd = navigation.indexOf("DeepLinkTarget.PlayerSession ->", folderBranchStart)
+        assertTrue("应找到 Folder 深链分支", folderBranchStart >= 0 && folderBranchEnd > folderBranchStart)
+        val folderBranch = navigation.substring(folderBranchStart, folderBranchEnd)
+        assertTrue(
+            "Folder 深链离开播放页前必须按 shouldStopPlaybackBeforeFolderDeepLink 调用停播回调再导航",
+            navigation.contains("shouldStopPlaybackBeforeFolderDeepLink(currentRoute)") &&
+                navigation.contains("shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_DIRECTORY)") &&
+                folderBranch.indexOf("stopPlaybackBeforeFolder?.invoke()") in
+                0 until folderBranch.indexOf("navController.navigate(Routes.folder("),
+        )
+        assertTrue(
+            "AppNavHost 必须把真实停播实现作为 stopPlaybackBeforeFolder 传入 openDeepLink",
+            appNavHostSource.contains("stopPlaybackBeforeFolder = {") &&
+                appNavHostSource.contains("stopPlaybackForFolderDeepLink("),
+        )
+        val stopHelperStart = appNavHostSource.indexOf("internal fun stopPlaybackForFolderDeepLink(")
+        assertTrue("AppNavHost 必须提供 stopPlaybackForFolderDeepLink", stopHelperStart >= 0)
+        val stopHelper = appNavHostSource.substring(stopHelperStart)
+        assertTrue(
+            "停播实现必须按 shouldPersistImmediately 落盘进度并清理睡眠定时会话",
+            stopHelper.contains("PlaybackResumePolicy.shouldPersistImmediately(") &&
+                stopHelper.contains("PlaybackResumePolicy.persistablePositionMs(") &&
+                stopHelper.contains("saveProgressInBackground(") &&
+                stopHelper.contains("PlaybackSessionHolder.clearSleepTimerSession()"),
+        )
+        assertTrue(
+            "停播实现必须停止引擎与前台播放服务",
+            stopHelper.contains("engine.stopAndClear()") &&
+                stopHelper.contains("PlaybackService.stop(context)"),
         )
     }
 

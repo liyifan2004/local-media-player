@@ -8,6 +8,8 @@
     <string name="components_seek_bar_description">Playback progress</string>
     <string name="components_seek_back_10s">Back 10 seconds</string>
     <string name="components_seek_forward_10s">Forward 10 seconds</string>
+    <string name="components_seek_back_format">Back %1$d seconds</string>
+    <string name="components_seek_forward_format">Forward %1$d seconds</string>
     <string name="components_seek_to_start">Jump to start</string>
     <string name="components_seek_to_end">Jump to end</string>
     <string name="components_seek_state_format">%1$s / %2$s</string>

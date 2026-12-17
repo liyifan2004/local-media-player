@@ -8,6 +8,8 @@
     <string name="components_seek_bar_description">播放进度</string>
     <string name="components_seek_back_10s">后退 10 秒</string>
     <string name="components_seek_forward_10s">前进 10 秒</string>
+    <string name="components_seek_back_format">后退 %1$d 秒</string>
+    <string name="components_seek_forward_format">前进 %1$d 秒</string>
     <string name="components_seek_to_start">跳到开头</string>
     <string name="components_seek_to_end">跳到结尾</string>
     <string name="components_seek_state_format">%1$s / %2$s</string>

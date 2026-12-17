@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、onNodeWithContentDescription、onNodeWithText、performTouchInput、fetchSemanticsNode）、CompositionLocalProvider、LocalLayoutDirection、LayoutDirection.Rtl、OneFrameTheme、同包 PlayerSeekBar 与 SemanticsActions；依赖 InstrumentationRegistry 读取 targetContext 资源字符串；依赖 JUnit4 断言
-[OUTPUT]: 导出 PlayerSeekBarRtlTest（RTL 点击分数换算、RTL 拖动事件顺序与气泡时间、RTL 无障碍描述与自定义动作资源化文案 3 个仪器测试）
-[POS]: androidTest 的进度条 RTL 行为测试。与 PlayerSeekBarTest 的 LTR 用例互补，锁定 RTL 下触点 x 映射为 1 - x/width 及资源化无障碍文案。
+[OUTPUT]: 导出 PlayerSeekBarRtlTest（RTL 点击分数换算、RTL 拖动事件顺序与气泡时间、RTL 无障碍描述与按步长动态格式化的自定义动作文案 3 个仪器测试）
+[POS]: androidTest 的进度条 RTL 行为测试。与 PlayerSeekBarTest 的 LTR 用例互补，锁定 RTL 下触点 x 映射为 1 - x/width 及 components_seek_forward_format 按步长秒数生成的无障碍文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -147,7 +147,7 @@ class PlayerSeekBarRtlTest {
         val seekBar = seekBarNode()
         seekBar.assertIsDisplayed()
 
-        val forwardLabel = context.getString(R.string.components_seek_forward_10s)
+        val forwardLabel = context.getString(R.string.components_seek_forward_format, 10)
         val actions = seekBar.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         val forward = actions.firstOrNull { it.label == forwardLabel }
         assertTrue("missing localized forward action: $forwardLabel", forward != null)
