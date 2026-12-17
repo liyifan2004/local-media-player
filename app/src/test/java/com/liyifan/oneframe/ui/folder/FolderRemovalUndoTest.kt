@@ -1,15 +1,17 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 data（MediaRemovalResult、MediaItemEntity）、domain.MediaType 与 ui.folder（mediaUndoFor、removalMessage、restoredMessage、FolderMessage）
-[OUTPUT]: 导出 FolderRemovalUndoTest（批量移除撤销快照与提示文案纯逻辑测试）
-[POS]: ui/folder 的单元测试。锁定移除结果快照转换、可撤销判定、移除/缺失/恢复提示文案与消息文本。
+[INPUT]: 依赖 JUnit 4；依赖主源码 data（MediaAssociationSnapshot、MediaRemovalResult、MediaItemEntity）、domain（MediaType、SubtitleAssociation）与 ui.folder（mediaUndoFor、removalMessage、restoredMessage、FolderMessage）
+[OUTPUT]: 导出 FolderRemovalUndoTest（批量移除撤销快照、外挂字幕/歌词关联快照过滤与提示文案纯逻辑测试）
+[POS]: ui/folder 的单元测试。锁定移除结果快照转换、可撤销判定、标签与关联快照按被移除条目过滤、移除/缺失/恢复提示文案与消息文本。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.data.MediaAssociationSnapshot
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.SubtitleAssociation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -98,6 +100,38 @@ class FolderRemovalUndoTest {
     @Test
     fun restored_message_reports_restored_count() {
         assertEquals("已恢复 3 项媒体", restoredMessage(3))
+    }
+
+    @Test
+    fun media_undo_keeps_association_snapshot_filtered_to_removed_uris() {
+        val removed = listOf(item(1L))
+        val subtitle = SubtitleAssociation(
+            uri = "content://subtitles/1.srt",
+            mimeType = "application/x-subrip",
+            language = "zh",
+            label = "中文",
+        )
+        val snapshot = MediaAssociationSnapshot(
+            subtitlesByUri = mapOf(
+                "content://media/1" to subtitle,
+                "content://media/2" to subtitle,
+            ),
+            lyricsByUri = mapOf(
+                "content://media/1" to "content://lyrics/1.lrc",
+                "content://media/9" to "content://lyrics/9.lrc",
+            ),
+        )
+        val undo = mediaUndoFor(
+            result = MediaRemovalResult(
+                requestedCount = 1,
+                removedCount = 1,
+                removedItems = removed,
+            ),
+            message = "已从媒体库移除 1 项媒体",
+            associations = snapshot,
+        )
+        assertEquals(mapOf("content://media/1" to subtitle), undo?.associations?.subtitlesByUri)
+        assertEquals(mapOf("content://media/1" to "content://lyrics/1.lrc"), undo?.associations?.lyricsByUri)
     }
 
     @Test

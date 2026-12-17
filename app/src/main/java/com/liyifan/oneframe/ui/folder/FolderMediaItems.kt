@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状、heightIn）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状、heightIn）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions 纯规则；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡标题按 titleSmall 两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；非多选态提供可见 48dp 更多操作按钮且保留长按快捷方式，菜单统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标（网格卡底部操作行与更多按钮作为整卡 combinedClickable 的同级叠加节点，避免遮挡左上角观看状态徽标与嵌套点击热区）、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（标志由列表容器经 shouldStackFolderMediaRowActions 计算传入，行内不再 BoxWithConstraints；RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定；递归搜索命中子目录媒体时在标题下展示其相对目录路径。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡标题按 titleSmall 两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦，禁用时仅切换 textTertiary 文本色而不叠加手写透明度），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；非多选态提供可见 48dp 更多操作按钮且保留长按快捷方式，菜单统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点，重命名回调透出实际挂载的触发 requester 供弹窗关闭归还；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标（网格卡底部操作行与更多按钮作为整卡 combinedClickable 的同级叠加节点，避免遮挡左上角观看状态徽标与嵌套点击热区）、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（标志由列表容器经 shouldStackFolderMediaRowActions 计算传入，行内不再 BoxWithConstraints；RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定；递归搜索命中子目录媒体时在标题下展示其相对目录路径。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -100,22 +99,20 @@ internal fun SubfolderGridTile(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
         border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.5f),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
             Icon(
                 imageVector = AppIcons.FolderOpen,
                 contentDescription = null,
-                tint = appColors.textSecondary,
+                tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s28),
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
                 text = subfolder.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
+                color = if (enabled) appColors.textPrimary else appColors.textTertiary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.heightIn(min = titleMinHeight),
@@ -152,7 +149,7 @@ internal fun MediaGridTile(
     searchSubpath: String = "",
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
-    onRequestRename: (() -> Unit)? = null,
+    onRequestRename: ((FocusRequester) -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -297,21 +294,22 @@ internal fun MediaGridTile(
             )
         }
     }
+    val menuReturnRequester = if (menuOpenedFromButton) {
+        moreButtonRequester
+    } else {
+        rowMenuTriggerRequester
+    }
     AppDropdownMenu(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
-        returnFocusRequester = if (menuOpenedFromButton) {
-            moreButtonRequester
-        } else {
-            rowMenuTriggerRequester
-        },
+        returnFocusRequester = menuReturnRequester,
     ) {
         if (onRequestRename != null) {
             AppDropdownMenuItem(
                 text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
                 onClick = {
                     menuExpanded = false
-                    onRequestRename()
+                    onRequestRename(menuReturnRequester)
                 },
             )
         }
@@ -365,14 +363,13 @@ internal fun SubfolderListRow(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = AppIcons.FolderOpen,
             contentDescription = null,
-            tint = appColors.textSecondary,
+            tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
             modifier = Modifier.size(AppIconSize.s22),
         )
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
@@ -380,7 +377,7 @@ internal fun SubfolderListRow(
             Text(
                 text = subfolder.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
+                color = if (enabled) appColors.textPrimary else appColors.textTertiary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -425,7 +422,7 @@ internal fun MediaListRow(
     sortField: MediaSortField = MediaSortField.NAME,
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
-    onRequestRename: (() -> Unit)? = null,
+    onRequestRename: ((FocusRequester) -> Unit)? = null,
     stackActions: Boolean = false,
 ) {
     val progress = if (item.durationMs > 0L) {
@@ -594,21 +591,22 @@ internal fun MediaListRow(
                 }
             }
         }
+        val menuReturnRequester = if (menuOpenedFromButton) {
+            moreButtonRequester
+        } else {
+            rowMenuTriggerRequester
+        }
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = if (menuOpenedFromButton) {
-                moreButtonRequester
-            } else {
-                rowMenuTriggerRequester
-            },
+            returnFocusRequester = menuReturnRequester,
         ) {
             if (onRequestRename != null) {
                 AppDropdownMenuItem(
                     text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
                     onClick = {
                         menuExpanded = false
-                        onRequestRename()
+                        onRequestRename(menuReturnRequester)
                     },
                 )
             }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleSmall 两行行高预留最小高度与页脚最小高度使同行卡片等高，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义，标题与长合并按钮分行避免标题被挤压；叠加文字/轨道色复用 MediaOverlayTokens。
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.platform.LocalDensity、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppLayout、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy、ScreenLayoutPolicy、ScreenWidthClass）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier，宽屏按 16:9 限宽）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，根文件夹隐藏重命名入口，显示名支持本地化根名与未命名回退，标题按 titleSmall 两行行高预留最小高度与页脚最小高度使同行卡片等高，整卡焦点修饰 cardModifier 与外层 modifier 分离，菜单操作经 onMenuActionTrigger 透出触发 requester）、FolderCoverMosaic（内部 MediaThumbnail 关闭描边避免卡片双线）、FolderGroupHeader、EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）、WIDE_HERO_ASPECT_RATIO 与 shouldUseWideHeroLayout 纯规则
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape，宽度 ≥840dp 时经 wideLayout 限制到 AppLayout.bannerMaxWidth 并按 16:9 比例撑高封面；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义，标题与长合并按钮分行避免标题被挤压；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
@@ -64,6 +65,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -72,6 +75,7 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -81,6 +85,12 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.roundToInt
 import com.liyifan.oneframe.ui.theme.AppHomeLayout
 
+/** 宽屏（≥840dp）Hero 采用横幅限宽与 16:9 比例，避免封面被压成贴边细条。 */
+internal const val WIDE_HERO_ASPECT_RATIO: Float = 16f / 9f
+
+internal fun shouldUseWideHeroLayout(windowWidthDp: Float): Boolean =
+    ScreenLayoutPolicy.widthClass(windowWidthDp) == ScreenWidthClass.EXPANDED
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ContinueHeroCard(
@@ -89,6 +99,7 @@ internal fun ContinueHeroCard(
     onOpenDirectory: () -> Unit = {},
     modifier: Modifier = Modifier,
     isLandscape: Boolean = false,
+    wideLayout: Boolean = false,
     primaryActionModifier: Modifier = Modifier,
 ) {
     val primary = card.primaryItem
@@ -129,11 +140,18 @@ internal fun ContinueHeroCard(
         primary.title,
     )
 
-    Box(
-        modifier = modifier
+    val heroModifier = if (wideLayout) {
+        modifier
+            .widthIn(max = AppLayout.bannerMaxWidth)
+            .fillMaxWidth()
+            .aspectRatio(WIDE_HERO_ASPECT_RATIO)
+    } else {
+        modifier
             .fillMaxWidth()
             .heightIn(min = if (isLandscape) AppHomeLayout.heroMinHeightLandscape else AppHomeLayout.heroMinHeightPortrait)
-            .clip(shape),
+    }
+    Box(
+        modifier = heroModifier.clip(shape),
     ) {
         MediaThumbnail(
             uri = primary.uri,
@@ -472,7 +490,7 @@ internal fun FolderTile(
                     } else {
                         Text(
                             text = footerText,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.tabular(),
                             color = appColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

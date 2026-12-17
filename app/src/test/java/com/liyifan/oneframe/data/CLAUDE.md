@@ -6,6 +6,7 @@ members:
   ImportTaskTest.kt: 导入任务状态机与应用级执行/事务回滚测试（防重复启动与终态消费、调用方取消不影响应用作用域、失败与取消整体回滚、后台导入状态流转）
   ThumbnailCachePolicyTest.kt: 缩略图磁盘缓存淘汰纯规则测试（上限内不淘汰、超限按最旧修改时间淘汰至 85% 目标、同时间戳按名称稳定排序、默认上限常量）
   MediaRepositoryBatchItemsTest.kt: getItemsByIds 保序、缺失跳过、重复去重与跨 400 分块批量查询测试；收藏/隐藏/观看/移除批量 IN 操作按 400 分块并汇总受影响行数（分块记录双测）
+  MediaAssociationSnapshotTest.kt: 移除前外挂字幕/歌词关联快照、空输入与缺失存储回退、按 URI 过滤、移除后清理与撤销写回、读取/写回失败记录 AppLog 且不外泄异常的纯 JVM 测试（6 个用例）
   MediaRepositoryRecentHistoryTest.kt: getRecentHistory 按 lastPlayedAt/id 倒序、排除隐藏与未播放条目、limit 截断与默认上限测试
   MediaItemProgressTest.kt: MediaItemEntity.progressFraction() 扩展单测（正常比例、越界夹取、未播放/未知时长回退 0）
   PlaybackStateSnapshotStoreTest.kt: 进程内播放状态快照单测（初始未观测、noteEngineObserved、record 写入并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发读写快照配对一致）

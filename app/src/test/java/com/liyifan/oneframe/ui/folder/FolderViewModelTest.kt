@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 FolderViewModel/FolderUiState/FolderMessage/FolderPreferences/FolderPreferencesStore/FolderTitleError/FolderTagError、data（MediaRepository/ImportedFolderEntity/TagEntity/MediaTagCrossRef/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、普通信息消息）
-[POS]: ui/folder ViewModel 的 JVM 单元测试，用内存 Fake DAO 与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope，不依赖 Android/网络/真实 SharedPreferences。
+[OUTPUT]: 导出 FolderViewModelTest（偏好恢复与持久化、目录浏览与子文件夹、当前路径写入 SavedStateHandle 供导航复用、筛选排序与标签删除回落、搜索与递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与外挂字幕/歌词关联恢复、失败保留、标题编辑与标签弹层、普通信息消息）
+[POS]: ui/folder ViewModel 的 JVM 单元测试，用内存 Fake DAO、Fake 关联存储与 FakePreferencesStore 驱动真实 MediaRepository 与 viewModelScope（偏好读取注入 Unconfined 调度器验证异步加载合并），不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,20 +10,25 @@ package com.liyifan.oneframe.ui.folder
 import androidx.lifecycle.SavedStateHandle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.LyricsAssociationAccess
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.SubtitleAssociationAccess
 import com.liyifan.oneframe.data.TagEntity
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.MediaTypeFilter
 import com.liyifan.oneframe.domain.PlaybackFilter
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,11 +70,47 @@ class FolderViewModelTest {
         }
     }
 
+    private class FakeSubtitleStore(
+        initial: Map<String, SubtitleAssociation> = emptyMap(),
+    ) : SubtitleAssociationAccess {
+        val associations: MutableMap<String, SubtitleAssociation> = initial.toMutableMap()
+
+        override fun get(mediaUri: String): SubtitleAssociation? = associations[mediaUri]
+
+        override fun put(mediaUri: String, association: SubtitleAssociation): Boolean {
+            associations[mediaUri] = association
+            return true
+        }
+
+        override fun removeAll(mediaUris: Collection<String>) {
+            mediaUris.forEach { uri -> associations.remove(uri) }
+        }
+    }
+
+    private class FakeLyricsStore(
+        initial: Map<String, String> = emptyMap(),
+    ) : LyricsAssociationAccess {
+        val associations: MutableMap<String, String> = initial.toMutableMap()
+
+        override fun get(mediaUri: String): String? = associations[mediaUri]
+
+        override fun put(mediaUri: String, lyricsUri: String): Boolean {
+            associations[mediaUri] = lyricsUri
+            return true
+        }
+
+        override fun removeAll(mediaUris: Collection<String>) {
+            mediaUris.forEach { uri -> associations.remove(uri) }
+        }
+    }
+
     private data class Fixture(
         val viewModel: FolderViewModel,
         val mediaDao: FakeMediaItemDao,
         val tagDao: FakeTagDao,
         val preferencesStore: FakePreferencesStore,
+        val subtitleStore: FakeSubtitleStore,
+        val lyricsStore: FakeLyricsStore,
         val messages: MutableList<FolderMessage>,
     )
 
@@ -156,6 +197,8 @@ class FolderViewModelTest {
         initialPreferences: FolderPreferences = FolderPreferences(),
         initialPath: String = "",
         savedStateHandle: SavedStateHandle? = null,
+        subtitleAssociations: Map<String, SubtitleAssociation> = emptyMap(),
+        lyricsAssociations: Map<String, String> = emptyMap(),
         block: suspend (Fixture) -> Unit,
     ) = runBlocking {
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
@@ -172,12 +215,17 @@ class FolderViewModelTest {
                 MediaTagCrossRef(mediaId = 2L, tagId = 5L),
             ),
         )
+        val subtitleStore = FakeSubtitleStore(subtitleAssociations)
+        val lyricsStore = FakeLyricsStore(lyricsAssociations)
         val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val repository = MediaRepository(
             folderDao = folderDao,
             mediaItemDao = mediaDao,
             externalScope = externalScope,
+            subtitleAssociationStore = subtitleStore,
+            lyricsAssociationStore = lyricsStore,
             tagDao = tagDao,
+            associationDispatcher = Dispatchers.Unconfined,
         )
         val store = FakePreferencesStore(initialPreferences)
         val viewModel = FolderViewModel(
@@ -186,13 +234,14 @@ class FolderViewModelTest {
             initialPath = initialPath,
             preferencesStore = store,
             computeDispatcher = Dispatchers.Unconfined,
+            preferencesDispatcher = Dispatchers.Unconfined,
             savedStateHandle = savedStateHandle,
         )
         val messages = mutableListOf<FolderMessage>()
         val messageScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         messageScope.launch { viewModel.messages.collect { message -> messages += message } }
         try {
-            block(Fixture(viewModel, mediaDao, tagDao, store, messages))
+            block(Fixture(viewModel, mediaDao, tagDao, store, subtitleStore, lyricsStore, messages))
         } finally {
             messageScope.cancel()
             externalScope.cancel()
@@ -203,6 +252,25 @@ class FolderViewModelTest {
         withTimeout(5_000L) { uiState.first { state -> predicate(state) } }
 
     private fun List<MediaItemEntity>.ids(): List<Long> = map { it.id }
+
+    @Test
+    fun preferences_are_loaded_asynchronously_on_injected_dispatcher() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderViewModel.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "偏好读取必须经注入的 preferencesDispatcher 在 IO 协程执行",
+            code.contains("private val preferencesDispatcher: CoroutineDispatcher = Dispatchers.IO") &&
+                code.contains("withContext(preferencesDispatcher) { preferencesStore?.load() }"),
+        )
+        assertFalse(
+            "构造属性不得同步调用 preferencesStore?.load() 阻塞首帧",
+            code.contains("private val initialPreferences = runCatching { preferencesStore?.load() }"),
+        )
+    }
 
     @Test
     fun restores_preferences_and_persists_sort_and_grid_changes() = withFixture(
@@ -605,6 +673,42 @@ class FolderViewModelTest {
         fixture.messages.clear()
         viewModel.undoLastRemoval()
         assertTrue(fixture.messages.isEmpty())
+    }
+
+    @Test
+    fun removal_undo_restores_subtitle_and_lyrics_associations() = withFixture(
+        subtitleAssociations = mapOf(
+            "content://media/1" to SubtitleAssociation(
+                uri = "content://subtitles/1.srt",
+                mimeType = "application/x-subrip",
+                language = "zh",
+                label = "中文",
+            ),
+        ),
+        lyricsAssociations = mapOf("content://media/1" to "content://lyrics/1.lrc"),
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitUi { it.folder != null && !it.isLoading }
+
+        viewModel.toggleSelection(1L)
+        viewModel.awaitUi { it.selectedIds == setOf(1L) }
+        viewModel.removeSelectedMedia()
+        viewModel.awaitUi { it.items.ids() == listOf(2L, 3L) }
+        assertNull(fixture.subtitleStore.associations["content://media/1"])
+        assertNull(fixture.lyricsStore.associations["content://media/1"])
+        assertEquals(1, viewModel.pendingUndo.value?.associations?.subtitlesByUri?.size)
+        assertEquals(1, viewModel.pendingUndo.value?.associations?.lyricsByUri?.size)
+
+        viewModel.undoLastRemoval()
+        viewModel.awaitUi { it.items.ids().contains(1L) && it.allItems.size == 5 }
+        assertEquals(
+            "content://subtitles/1.srt",
+            fixture.subtitleStore.associations["content://media/1"]?.uri,
+        )
+        assertEquals(
+            "content://lyrics/1.lrc",
+            fixture.lyricsStore.associations["content://media/1"],
+        )
     }
 
     @Test

@@ -58,6 +58,12 @@ class FolderSearchAutoFocusTest {
             "不得再在仅依赖输入设备的 LaunchedEffect 中无条件聚焦弹键盘",
             !code.contains("LaunchedEffect(televisionOrKeyboardInput) {"),
         )
+        assertTrue(
+            "自动聚焦与控制回焦必须经 requestFocusBestEffort 与 moveFocusOrClear 判定兜底",
+            code.contains("focusRequester.requestFocusBestEffort()") &&
+                code.contains("focusManager.moveFocusOrClear()") &&
+                !code.contains(".isFailure"),
+        )
     }
 
     @Test

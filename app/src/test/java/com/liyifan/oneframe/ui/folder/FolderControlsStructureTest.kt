@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
-[OUTPUT]: 导出 FolderControlsStructureTest（筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar 的源码门禁）
-[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定 PlaybackFilter/MediaTypeFilter 分组语义可区分，并锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载。
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选 FlowRow 换行、筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar 的源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定窄屏筛选芯片行以 FlowRow 换行、PlaybackFilter/MediaTypeFilter 分组语义可区分，并锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,17 @@ class FolderControlsStructureTest {
             index++
         }
         return source.substring(openBraceIndex)
+    }
+
+    @Test
+    fun filter_chips_wrap_in_flow_row_instead_of_horizontal_scroll() {
+        val code = codeOf("ui/folder/FolderControls.kt")
+        val start = code.indexOf("internal fun FilterChipsRow(")
+        val end = code.indexOf("internal fun ActiveFiltersSummaryRow(", start)
+        assertTrue("应找到 FilterChipsRow", start >= 0 && end > start)
+        val functionBody = code.substring(start, end)
+        assertTrue("目录筛选芯片行必须使用 FlowRow 换行", functionBody.contains("FlowRow("))
+        assertFalse("目录筛选芯片行不得继续使用横向滚动", functionBody.contains("horizontalScroll"))
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、清空最近确认危险色源码门禁，4 个用例）
-[POS]: test/ui/home 的网络媒体弹层体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点，以及危险清空操作与其他清空确认统一使用 error 色。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、统一错误槽/FlowRow 间距/共享焦点 helper、首页顶栏 accent 导入入口不重复、清空最近确认危险色源码门禁，7 个用例）
+[POS]: test/ui/home 的网络媒体弹层与首页入口体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点、统一错误槽与间距与焦点 helper、首页顶栏常驻导入入口，以及危险清空操作统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,6 +75,54 @@ class NetworkMediaDialogUxGateTest {
         assertFalse(shouldStackNetworkMediaRowActions(availableWidthDp = 308f, fontScale = 1f))
         assertTrue(shouldStackNetworkMediaRowActions(availableWidthDp = 600f, fontScale = 1.3f))
         assertFalse(shouldStackNetworkMediaRowActions(availableWidthDp = 600f, fontScale = 1.29f))
+    }
+
+    @Test
+    fun dialog_uses_unified_error_slot_flow_row_spacing_and_shared_focus_helpers() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        assertTrue(
+            "主输入框与编辑输入框必须经 AppOutlinedTextField errorMessage 统一错误槽展示",
+            dialog.contains("errorMessage = errorMessage") &&
+                dialog.contains("errorMessage = editError ?: editUrlError"),
+        )
+        assertTrue(
+            "操作按钮 FlowRow 通过 spacedBy 控制间距并随行右对齐",
+            dialog.contains("horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End)"),
+        )
+        assertFalse(
+            "FlowRow 内不得再叠加额外水平 Spacer",
+            dialog.contains("Spacer(Modifier.width(Spacing.s8))"),
+        )
+        assertFalse(
+            "播放按钮不得再叠加 start padding",
+            dialog.contains("Modifier.padding(start = Spacing.s8)"),
+        )
+        assertTrue(
+            "聚焦统一经 requestFocusBestEffort 与 moveFocusOrClear 判定与兜底",
+            dialog.contains("requestFocusBestEffort()") &&
+                dialog.contains("focusManager.moveFocusOrClear()") &&
+                !dialog.contains(".isFailure"),
+        )
+    }
+
+    @Test
+    fun home_top_bar_keeps_accent_import_action_and_does_not_duplicate_it_in_overflow() {
+        val home = codeOf("ui/home/HomeScreen.kt")
+        assertTrue(
+            "顶栏在所有宽度常驻 accent 导入图标并保留可访问名称",
+            home.contains("onClick = importAction.onClick") &&
+                home.contains("contentDescription = importAction.label") &&
+                home.contains("tint = appColors.accent"),
+        )
+        assertTrue(
+            "溢出菜单只遍历非强调的次级动作（仅网络媒体），避免与常驻导入图标重复",
+            home.contains("headerActions.filterNot { action -> action.emphasized }") &&
+                home.contains("secondaryHeaderActions.forEach"),
+        )
+        assertFalse(
+            "手机溢出菜单不得再遍历包含导入入口的全部 headerActions",
+            home.contains("headerActions.forEach"),
+        )
     }
 
     @Test

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项源码门禁 5 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，以及扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例、系统返回优先关闭搜索的 importBackAction 纯规则 1 个用例，以及权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项源码门禁 5 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，系统返回在搜索态先关闭搜索而非跳上级目录，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，以及扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.importflow
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,6 +30,66 @@ class ImportScreenSemanticsTest {
         assertEquals(
             "已包含在上级文件夹中",
             folderSelectionStateDescription(selected = true, coveredByAncestor = true),
+        )
+    }
+
+    @Test
+    fun system_back_closes_search_before_navigating_up() {
+        assertEquals(
+            ImportBackAction.CLOSE_SEARCH,
+            importBackAction(searchExpanded = true, searchQuery = "movie", currentPath = "Movies"),
+        )
+        assertEquals(
+            ImportBackAction.CLOSE_SEARCH,
+            importBackAction(searchExpanded = true, searchQuery = "", currentPath = "Movies"),
+        )
+        assertEquals(
+            ImportBackAction.CLOSE_SEARCH,
+            importBackAction(searchExpanded = false, searchQuery = "movie", currentPath = "Movies"),
+        )
+        assertEquals(
+            ImportBackAction.NAVIGATE_UP,
+            importBackAction(searchExpanded = false, searchQuery = "", currentPath = "Movies"),
+        )
+        assertEquals(
+            ImportBackAction.NAVIGATE_UP,
+            importBackAction(searchExpanded = false, searchQuery = "  ", currentPath = "Movies"),
+        )
+        assertEquals(
+            ImportBackAction.LEAVE,
+            importBackAction(searchExpanded = false, searchQuery = "", currentPath = ""),
+        )
+        assertEquals(
+            ImportBackAction.LEAVE,
+            importBackAction(searchExpanded = false, searchQuery = "  ", currentPath = ""),
+        )
+        val code = importScreenCode()
+        assertTrue(
+            "BackHandler 必须经 importBackAction 分派搜索关闭与目录返回",
+            code.contains("when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath))"),
+        )
+        assertTrue(
+            "导入页首焦必须经共享 rememberInitialScreenFocusRequester",
+            code.contains("rememberInitialScreenFocusRequester(") &&
+                !code.contains("rememberFirstEntryFocusRequester("),
+        )
+        assertTrue(
+            "LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式",
+            code.contains("LifecycleResumeEffect(initialFocusKey)") &&
+                code.contains("currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)"),
+        )
+        assertFalse(
+            "LifecycleResumeEffect 不得以输入模式为 key",
+            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
+        )
+        val searchBar = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportSearchBar.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        assertTrue(
+            "导入搜索框焦点成败必须经 requestFocusBestEffort 与 moveFocusOrClear 判定",
+            searchBar.contains("requestFocusBestEffort()") &&
+                searchBar.contains("focusManager.moveFocusOrClear()") &&
+                !searchBar.contains(".isFailure"),
         )
     }
 

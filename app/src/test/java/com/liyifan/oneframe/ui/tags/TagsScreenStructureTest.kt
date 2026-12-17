@@ -1,0 +1,84 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/tags/TagsScreen.kt
+[OUTPUT]: 导出 TagsScreenStructureTest（合并标签弹窗正文限高可滚动并 IME 避让、命中数等宽数字、输入错误统一错误槽、首焦与 LifecycleResume 不因输入模式翻转重跑的源码门禁，4 个用例）
+[POS]: test/ui/tags 的标签管理页布局与焦点门禁。锁定合并弹窗在 200% 字号与软键盘下按钮可达、错误槽统一、计数等宽与输入模式翻转不重跑首焦/补焦。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.tags
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TagsScreenStructureTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private val rawSource: String by lazy {
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/tags/TagsScreen.kt" }
+            .readText(Charsets.UTF_8)
+    }
+
+    private val code: String by lazy { KotlinSourceScanner.maskNonCode(rawSource) }
+
+    @Test
+    fun merge_dialog_body_scrolls_with_height_cap_and_ime_padding() {
+        val start = rawSource.indexOf("private fun MergeTagDialog(")
+        val end = rawSource.indexOf("private fun DeleteTagDialog(", start)
+        assertTrue("找不到 MergeTagDialog 函数块", start >= 0 && end > start)
+        val dialog = KotlinSourceScanner.maskNonCode(rawSource.substring(start, end))
+        assertTrue(
+            "合并弹窗正文必须限高并可垂直滚动以在 200% 字号与软键盘下保持按钮可达",
+            dialog.contains(".heightIn(max = AppLayout.dialogMaxHeight)") &&
+                dialog.contains(".verticalScroll(rememberScrollState())") &&
+                dialog.contains(".imePadding()"),
+        )
+        assertFalse(
+            "合并弹窗不得再嵌套限高滚动列表",
+            dialog.contains("heightIn(max = Spacing.s176)"),
+        )
+    }
+
+    @Test
+    fun search_result_count_uses_tabular_numbers() {
+        assertTrue(
+            "搜索命中数必须使用等宽数字样式",
+            code.contains("bodySmall.tabular()") && rawSource.contains("tags_search_result_count_format"),
+        )
+    }
+
+    @Test
+    fun create_and_edit_errors_use_the_field_error_slot() {
+        assertTrue(
+            "新建与重命名输入校验错误必须统一经 AppOutlinedTextField errorMessage 错误槽展示",
+            code.contains("errorMessage = createErrorText") &&
+                code.contains("errorMessage = errorText"),
+        )
+    }
+
+    @Test
+    fun focus_helpers_ignore_input_mode_flip() {
+        assertTrue(
+            "首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式",
+            code.contains("val currentEnabled by rememberUpdatedState(enabled)") &&
+                code.contains("LaunchedEffect(isReady, key)"),
+        )
+        assertFalse(
+            "首焦 LaunchedEffect 不得以 enabled 为键",
+            code.contains("LaunchedEffect(enabled, isReady, key)"),
+        )
+        assertTrue(
+            "LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式",
+            code.contains("LifecycleResumeEffect(initialFocusKey)") &&
+                code.contains("val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)"),
+        )
+        assertFalse(
+            "LifecycleResumeEffect 不得以输入模式为 key",
+            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
+        )
+    }
+}

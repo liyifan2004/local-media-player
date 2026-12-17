@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationAccess、SubtitleAssociationStore、LyricsAssociationAccess、LyricsAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、SubtitleAssociation、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、MediaAssociationSnapshot（按媒体 URI 索引的外挂字幕与歌词关联快照及 limitedTo 过滤）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、移除前快照与撤销时恢复外挂字幕/歌词关联（失败记录 AppLog 不抛异常）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
 [POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不直接触碰系统媒体文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,8 +22,10 @@ import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,25 @@ data class MediaRemovalResult(
 ) {
     val missingCount: Int
         get() = (requestedCount - removedCount).coerceAtLeast(0)
+}
+
+/** 移除前捕获的外挂字幕与歌词关联快照；按媒体 URI 索引，供撤销时写回。 */
+data class MediaAssociationSnapshot(
+    val subtitlesByUri: Map<String, SubtitleAssociation> = emptyMap(),
+    val lyricsByUri: Map<String, String> = emptyMap(),
+) {
+    val isEmpty: Boolean
+        get() = subtitlesByUri.isEmpty() && lyricsByUri.isEmpty()
+
+    /** 仅保留属于给定媒体 URI 集合的关联，避免撤销时写回不属于被移除条目的记录。 */
+    fun limitedTo(mediaUris: Collection<String>): MediaAssociationSnapshot {
+        if (isEmpty || mediaUris.isEmpty()) return MediaAssociationSnapshot()
+        val allowed = mediaUris.toSet()
+        return MediaAssociationSnapshot(
+            subtitlesByUri = subtitlesByUri.filterKeys { uri -> uri in allowed },
+            lyricsByUri = lyricsByUri.filterKeys { uri -> uri in allowed },
+        )
+    }
 }
 
 /** 单条播放历史移除快照：记录被清空条目的 id、标题与原 lastPlayedAt，供撤销写回。 */
@@ -97,11 +118,12 @@ class MediaRepository(
     private val mediaItemDao: MediaItemDao,
     private val externalScope: CoroutineScope,
     private val thumbnailStore: ThumbnailStore? = null,
-    private val subtitleAssociationStore: SubtitleAssociationStore? = null,
-    private val lyricsAssociationStore: LyricsAssociationStore? = null,
+    private val subtitleAssociationStore: SubtitleAssociationAccess? = null,
+    private val lyricsAssociationStore: LyricsAssociationAccess? = null,
     private val tagDao: TagDao? = null,
     private val mediaAccessChecker: MediaAccessChecker? = null,
     private val resumeStateDao: MediaResumeStateDao? = null,
+    private val associationDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** 标签读写边界：摘要与关联对观察、标签校验与合并、媒体批量关联。 */
     val tags: MediaTagRepository = MediaTagRepository(tagDao)
@@ -809,8 +831,97 @@ class MediaRepository(
     }
 
     /**
+     * 在移除媒体条目前读取外挂字幕与歌词关联快照；空 URI 集合直接返回空快照。
+     * 单个 URI 读取异常记录 AppLog 后跳过，不向调用方抛出，写入在 IO 线程执行。
+     */
+    suspend fun snapshotMediaAssociations(mediaUris: Collection<String>): MediaAssociationSnapshot {
+        val uris = mediaUris.filter { it.isNotBlank() }.distinct()
+        if (uris.isEmpty()) return MediaAssociationSnapshot()
+        if (subtitleAssociationStore == null && lyricsAssociationStore == null) {
+            return MediaAssociationSnapshot()
+        }
+        return withContext(associationDispatcher) {
+            val subtitles = LinkedHashMap<String, SubtitleAssociation>()
+            val lyrics = LinkedHashMap<String, String>()
+            for (uri in uris) {
+                subtitleAssociationStore?.let { store ->
+                    try {
+                        store.get(uri)?.let { association -> subtitles[uri] = association }
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        AppLog.failure(TAG, "snapshotSubtitleAssociation", error, "uriLength=${uri.length}")
+                    }
+                }
+                lyricsAssociationStore?.let { store ->
+                    try {
+                        store.get(uri)?.let { lyricsUri -> lyrics[uri] = lyricsUri }
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        AppLog.failure(TAG, "snapshotLyricsAssociation", error, "uriLength=${uri.length}")
+                    }
+                }
+            }
+            MediaAssociationSnapshot(subtitlesByUri = subtitles, lyricsByUri = lyrics)
+        }
+    }
+
+    /**
+     * 按快照写回外挂字幕与歌词关联；空快照返回 true。单条写入失败或存储未注入时记录 AppLog 并返回 false，
+     * 其余条目继续写回，不向调用方抛出异常。
+     */
+    suspend fun restoreMediaAssociations(snapshot: MediaAssociationSnapshot): Boolean {
+        if (snapshot.isEmpty) return true
+        return withContext(associationDispatcher) {
+            var allRestored = true
+            for ((uri, association) in snapshot.subtitlesByUri) {
+                val store = subtitleAssociationStore
+                if (store == null) {
+                    AppLog.w(TAG, "恢复字幕关联失败：存储未注入 length=${uri.length}")
+                    allRestored = false
+                    continue
+                }
+                val restored = try {
+                    store.put(uri, association)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    AppLog.failure(TAG, "restoreSubtitleAssociation", error, "uriLength=${uri.length}")
+                    false
+                }
+                if (!restored) {
+                    AppLog.w(TAG, "恢复字幕关联失败 length=${uri.length}")
+                    allRestored = false
+                }
+            }
+            for ((uri, lyricsUri) in snapshot.lyricsByUri) {
+                val store = lyricsAssociationStore
+                if (store == null) {
+                    AppLog.w(TAG, "恢复歌词关联失败：存储未注入 length=${uri.length}")
+                    allRestored = false
+                    continue
+                }
+                val restored = try {
+                    store.put(uri, lyricsUri)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    AppLog.failure(TAG, "restoreLyricsAssociation", error, "uriLength=${uri.length}")
+                    false
+                }
+                if (!restored) {
+                    AppLog.w(TAG, "恢复歌词关联失败 length=${uri.length}")
+                    allRestored = false
+                }
+            }
+            allRestored
+        }
+    }
+
+    /**
      * 按移除快照恢复媒体库记录，保留原 id、folderId、进度与收藏字段。
-     * 空列表直接返回且不访问数据库；缩略图缓存按需重建，已清除的外挂字幕关联不恢复；写库异常向上抛出。
+     * 空列表直接返回且不访问数据库；缩略图缓存按需重建，外挂字幕/歌词关联经 restoreMediaAssociations 写回；写库异常向上抛出。
      */
     suspend fun restoreMediaItems(items: List<MediaItemEntity>) {
         if (items.isEmpty()) return

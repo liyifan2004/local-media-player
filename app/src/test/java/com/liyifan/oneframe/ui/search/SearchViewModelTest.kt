@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序）
-[POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚、隐藏撤销与会话恢复关键路径。
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚与成功反馈、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序）
+[POS]: ui/search ViewModel 的 JVM 单元测试，注入 Unconfined IO 调度器驱动异步会话加载，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚与成功反馈、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,8 +17,10 @@ import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -137,6 +139,7 @@ class SearchViewModelTest {
                 historyStore = historyStore,
                 sessionStore = sessionStore,
                 computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+                ioDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
             ),
             mediaDao = mediaDao,
             historyStore = historyStore,
@@ -145,6 +148,22 @@ class SearchViewModelTest {
     }
 
     private fun SearchPhase.Results.ids(): List<Long> = items.map { it.item.id }
+
+    @Test
+    fun persisted_state_read_is_dispatched_off_main_thread() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchViewModel.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "构造期读盘必须经 ioDispatcher 的 withContext 异步执行",
+            code.contains("private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO") &&
+                code.contains("withContext(ioDispatcher)") &&
+                code.contains("historyStore.load() to sessionStore.load()"),
+        )
+    }
 
     @Test
     fun debounce_shows_loading_for_200ms_and_does_not_record_history_while_typing() = runTest(mainDispatcherRule.testDispatcher) {
@@ -306,6 +325,23 @@ class SearchViewModelTest {
         assertEquals(SearchMessage.FavoriteUpdateFailed, viewModel.uiState.value.message)
         viewModel.consumeMessage()
         assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun toggle_favorite_success_reports_feedback_message() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        viewModel.onHistorySelect("a")
+        runCurrent()
+        val item = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 2L }.item
+
+        viewModel.toggleFavorite(item)
+        advanceUntilIdle()
+
+        val afterSuccess = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 2L }.item
+        assertEquals(true, afterSuccess.isFavorite)
+        assertEquals(SearchMessage.FavoriteUpdated("Beta Song", true), viewModel.uiState.value.message)
     }
 
     @Test

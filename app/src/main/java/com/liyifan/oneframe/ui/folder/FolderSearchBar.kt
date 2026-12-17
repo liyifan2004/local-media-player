@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（MaterialTheme/Icon/Text）、图标（Search/Close）、focus、platform、saveable（rememberSaveable）、semantics（Role/liveRegion/stateDescription）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）与共享 FilterToggleChip、ui.theme（AppSpacing/Spacing/AppIconSize/appColors/tabular）
-[OUTPUT]: 导出内部 FolderSearchInput（仅在 autoFocus 由用户点击搜索图标展开且未处理、搜索词为空、触屏输入时下一帧重试聚焦并弹软键盘，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）、纯规则 shouldAutoFocusFolderSearch 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
-[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框统一走 AppOutlinedTextField；触屏自动聚焦经下一帧重试避免静默失败，IME 搜索提交仅触屏清焦点并隐藏键盘、TV/键盘保持输入框焦点；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源，仅在正结果数时播报 polite liveRegion，零结果交给空态单一播报。
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（MaterialTheme/Icon/Text）、图标（Search/Close）、focus、platform、saveable（rememberSaveable）、semantics（Role/liveRegion/stateDescription）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack、requestFocusBestEffort、moveFocusOrClear）与共享 FilterToggleChip、ui.theme（AppSpacing/Spacing/AppIconSize/appColors/tabular）
+[OUTPUT]: 导出内部 FolderSearchInput（仅在 autoFocus 由用户点击搜索图标展开且未处理、搜索词为空、触屏输入时下一帧经 requestFocusBestEffort 聚焦并弹软键盘，失败 moveFocusOrClear 兜底，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）、纯规则 shouldAutoFocusFolderSearch 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
+[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框统一走 AppOutlinedTextField；触屏自动聚焦经下一帧重试避免静默失败，清除与 TV/键盘提交回焦统一走 requestFocusBestEffort + moveFocusOrClear 兜底，IME 搜索提交仅触屏清焦点并隐藏键盘、TV/键盘保持输入框焦点；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源，仅在正结果数时播报 polite liveRegion，零结果交给空态单一播报。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -47,12 +48,15 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import kotlinx.coroutines.launch
 
 /** 仅用户点击展开、尚未处理、搜索词为空且为触屏输入时自动聚焦搜索框并弹出软键盘。 */
 internal fun shouldAutoFocusFolderSearch(
@@ -75,6 +79,14 @@ internal fun FolderSearchInput(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val focusScope = rememberCoroutineScope()
+    val requestInputFocus: () -> Unit = {
+        focusScope.launch {
+            if (!focusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
+        }
+    }
     var autoFocusHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(televisionOrKeyboardInput, autoFocus) {
         if (!autoFocus || autoFocusHandled) return@LaunchedEffect
@@ -88,11 +100,9 @@ internal fun FolderSearchInput(
         onAutoFocusHandled()
         if (shouldFocus) {
             withFrameNanos { }
-            if (runCatching { focusRequester.requestFocus() }.isFailure) {
-                withFrameNanos { }
-                runCatching { focusRequester.requestFocus() }
-            }
-            keyboardController?.show()
+            val focused = focusRequester.requestFocusBestEffort()
+            if (!focused) focusManager.moveFocusOrClear()
+            if (focused) keyboardController?.show()
         }
     }
     AppOutlinedTextField(
@@ -120,7 +130,7 @@ internal fun FolderSearchInput(
                 AppFocusIconButton(
                     onClick = {
                         onClearQuery()
-                        runCatching { focusRequester.requestFocus() }
+                        requestInputFocus()
                         if (!televisionOrKeyboardInput) keyboardController?.show()
                     },
                 ) {
@@ -142,7 +152,7 @@ internal fun FolderSearchInput(
                 if (!televisionOrKeyboardInput) {
                     focusManager.clearFocus()
                 } else {
-                    runCatching { focusRequester.requestFocus() }
+                    requestInputFocus()
                 }
             },
         ),

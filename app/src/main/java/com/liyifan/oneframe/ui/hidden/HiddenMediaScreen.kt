@@ -1,13 +1,11 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost、shouldStartInitialScreenFocus）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HiddenMediaRoute、HiddenMediaScreen 与 internal shouldStackHiddenRowActions 纯规则
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行采用无卡片平铺行（AppList 112×63 缩略图与行内边距，与搜索/历史/收藏一致），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，以 onFocusChanged 实际焦点状态判定成功，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行采用无卡片平铺行（AppList 112×63 缩略图与行内边距，与搜索/历史/收藏一致），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定成功，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.hidden
-
-import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 
 import androidx.compose.ui.focus.FocusRequester
 
@@ -94,9 +92,11 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -240,10 +240,12 @@ internal fun HiddenMediaScreen(
     )
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val currentIsLoading by rememberUpdatedState(isLoading)
     val resumeFocusScope = rememberCoroutineScope()
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
-    LifecycleResumeEffect(televisionOrKeyboardInput) {
-        if (televisionOrKeyboardInput && !isLoading && !currentRootHasFocus) {
+    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    LifecycleResumeEffect(initialFocusKey) {
+        if (currentTelevisionOrKeyboardInput && !currentIsLoading && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
@@ -439,11 +441,16 @@ private fun rememberFirstEntryFocusRequester(
     hasFocus: () -> Boolean,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val currentEnabled by rememberUpdatedState(enabled)
     val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
+    LaunchedEffect(isReady, key) {
+        val targetKey = key ?: return@LaunchedEffect
+        if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey, targetKey)) {
+            return@LaunchedEffect
+        }
+        lastRequestedKey = targetKey
         withFrameNanos { }
         runCatching { requester.requestFocus() }
         withFrameNanos { }
@@ -457,7 +464,6 @@ private fun rememberFirstEntryFocusRequester(
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
         }
-        if (focused) lastRequestedKey = key
     }
     return requester
 }

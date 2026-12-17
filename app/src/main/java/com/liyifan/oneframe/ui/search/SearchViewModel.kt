@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden(title, mediaId) / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
-[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / FavoriteUpdated(title, isFavorite) / Hidden(title, mediaId) / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default）与 ioDispatcher（默认 Dispatchers.IO），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState 在 ioDispatcher 读盘，失败记录 AppLog 并回退安全默认值，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter（未播完传入 lastPlayedAt 排除已看完）、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库成功写入 SearchMessage.FavoriteUpdated、失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,9 @@ sealed interface SearchError {
 /** 搜索页一次性操作消息；由搜索页按当前语言映射为 Snackbar 文案。 */
 sealed interface SearchMessage {
     data object FavoriteUpdateFailed : SearchMessage
+
+    /** 收藏状态已成功写库；isFavorite 为切换后的目标状态。 */
+    data class FavoriteUpdated(val title: String, val isFavorite: Boolean) : SearchMessage
 
     data class Hidden(val title: String, val mediaId: Long) : SearchMessage
 
@@ -241,6 +244,7 @@ class SearchViewModel(
     private val historyStore: SearchHistoryStore,
     private val sessionStore: SearchSessionStore = SearchSessionStore.None,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
@@ -323,10 +327,20 @@ class SearchViewModel(
         }
     }
 
-    /** 在协程中加载最近搜索与会话，避免 ViewModel 构造阶段同步阻塞磁盘读取。 */
+    /** 在 ioDispatcher 协程中加载最近搜索与会话，避免 ViewModel 构造阶段在主线程序列化磁盘读取。 */
     private suspend fun loadPersistedState() {
-        val loadedHistory = historyStore.load()
-        val restored = sessionStore.load()
+        val loaded = try {
+            withContext(ioDispatcher) {
+                historyStore.load() to sessionStore.load()
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            AppLog.failure("SearchViewModel", "loadPersistedState", error)
+            null
+        }
+        val loadedHistory = loaded?.first ?: emptyList()
+        val restored = loaded?.second
         history = loadedHistory
         if (restored != null) {
             val normalized = MediaSearchPolicy.normalizeQuery(restored.query)
@@ -475,9 +489,13 @@ class SearchViewModel(
         viewModelScope.launch {
             try {
                 repository.setFavorite(current.id, target)
+                _uiState.update {
+                    it.copy(message = SearchMessage.FavoriteUpdated(current.title, target))
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.failure("SearchViewModel", "toggleFavorite", error, "mediaId=${current.id}")
                 applyFavorite(current.id, !target)
                 _uiState.update { it.copy(message = SearchMessage.FavoriteUpdateFailed) }
             } finally {

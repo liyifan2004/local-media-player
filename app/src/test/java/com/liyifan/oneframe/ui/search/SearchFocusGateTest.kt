@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
-[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口的源码门禁，2 个用例）
-[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求。
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口 + 输入模式翻转不重跑首焦/补焦的源码门禁，3 个用例）
+[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求，并锁定首焦与 LifecycleResume 不因输入模式翻转重跑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,7 +61,7 @@ class SearchFocusGateTest {
         val code = KotlinSourceScanner.maskNonCode(source)
         assertTrue(
             "返回页面无焦点时必须经 LifecycleResume 补焦输入框并走实际焦点验证",
-            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput)") &&
+            code.contains("LifecycleResumeEffect(Unit)") &&
                 code.contains("currentFocusRequester.requestFocusVerified(focusManager)") &&
                 code.contains("if (!currentPageHasFocus)"),
         )
@@ -80,6 +80,31 @@ class SearchFocusGateTest {
             "不得再以裸 requestFocus 作为聚焦恢复或清空查询的实现",
             code.contains("runCatching { focusRequester.requestFocus() }") ||
                 code.contains("currentFocusRequester.requestFocus()"),
+        )
+    }
+
+    @Test
+    fun search_input_mode_flip_does_not_rerun_initial_or_resume_focus() {
+        val code = KotlinSourceScanner.maskNonCode(rawCode())
+        assertTrue(
+            "首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取 enabled",
+            code.contains("val currentEnabled by rememberUpdatedState(enabled)") &&
+                code.contains("LaunchedEffect(isReady, key)") &&
+                code.contains("if (!currentEnabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect"),
+        )
+        assertFalse(
+            "首焦 LaunchedEffect 不得以 enabled 为键导致硬件键盘首键重跑首焦",
+            code.contains("LaunchedEffect(enabled, isReady, key)"),
+        )
+        assertTrue(
+            "LifecycleResume 以稳定 key 注册并经 rememberUpdatedState 读取输入模式",
+            code.contains("val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)") &&
+                code.contains("LifecycleResumeEffect(Unit)") &&
+                code.contains("if (currentTelevisionOrKeyboardInput && !currentPageHasFocus)"),
+        )
+        assertFalse(
+            "LifecycleResumeEffect 不得以输入模式为 key 导致硬件键盘首键重跑补焦",
+            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput)"),
         )
     }
 }

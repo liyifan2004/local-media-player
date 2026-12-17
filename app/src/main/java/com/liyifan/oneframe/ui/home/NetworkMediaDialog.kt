@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost、requestFocusBestEffort、moveFocusOrClear）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog（onPlay 回传完整 NetworkMediaEntry，撤销删除基于当前列表按原索引插回）、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes 与 internal shouldAutoFocusNetworkMediaInput
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验与服务端错误统一经 errorMessage 错误槽展示与关联语义；操作按钮 FlowRow 仅以 spacedBy 控制间距并随行对齐，不叠加额外 Spacer 与起始内边距；聚焦统一经 requestFocusBestEffort + moveFocusOrClear 判定与兜底；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，仅在弹窗首次打开时决定聚焦（TV/键盘输入始终聚焦主输入框，触屏仅首次打开且当时确无历史才聚焦；删除条目不会重复抢焦点）；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（按原索引插回当前列表，已存在忽略）与使用 appColors.error 危险色的清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,7 +66,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -86,7 +85,9 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -146,6 +147,14 @@ internal fun NetworkMediaDialog(
     val errorMessage = if (showUrlError) validation?.let { networkUrlErrorMessage(it) } else null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val focusScope = rememberCoroutineScope()
+    val requestFocusOrFallback: (FocusRequester) -> Unit = { requester ->
+        focusScope.launch {
+            if (!requester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
+        }
+    }
     val context = LocalContext.current
     val networkFallbackTitle = stringResource(R.string.media_fallback_network)
     val historyStore = remember(context) {
@@ -236,7 +245,7 @@ internal fun NetworkMediaDialog(
                 playUrl(normalized, saved?.title, saved?.mediaType)
             } else {
                 showUrlError = true
-                runCatching { focusRequester.requestFocus() }
+                requestFocusOrFallback(focusRequester)
             }
         }
     }
@@ -276,9 +285,8 @@ internal fun NetworkMediaDialog(
             return@LaunchedEffect
         }
         withFrameNanos { }
-        if (runCatching { focusRequester.requestFocus() }.isFailure) {
-            withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+        if (!focusRequester.requestFocusBestEffort()) {
+            focusManager.moveFocusOrClear()
         }
     }
 
@@ -323,12 +331,10 @@ internal fun NetworkMediaDialog(
                             showUrlError = true
                         }
                     }
-                    .focusRequester(focusRequester)
-                    .semantics {
-                        if (errorMessage != null) error(errorMessage)
-                    },
+                    .focusRequester(focusRequester),
                 singleLine = true,
                 isError = errorMessage != null,
+                errorMessage = errorMessage,
                 label = stringResource(R.string.home_network_url_accessibility),
                 placeholder = stringResource(R.string.home_network_dialog_placeholder),
                 textStyle = MaterialTheme.typography.bodyMedium,
@@ -343,18 +349,11 @@ internal fun NetworkMediaDialog(
                             focusManager.clearFocus()
                         } else {
                             showUrlError = true
-                            runCatching { focusRequester.requestFocus() }
+                            requestFocusOrFallback(focusRequester)
                         }
                     },
                 ),
             )
-            if (errorMessage != null) {
-                AppStatusMessage(
-                    text = errorMessage,
-                    severity = AppMessageSeverity.ERROR,
-                    modifier = Modifier.padding(top = Spacing.s4),
-                )
-            }
             Spacer(Modifier.height(Spacing.s8))
             Text(
                 text = stringResource(R.string.home_network_dialog_helper),
@@ -364,7 +363,7 @@ internal fun NetworkMediaDialog(
             Spacer(Modifier.height(Spacing.s12))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
                 AppTextButton(
@@ -377,12 +376,10 @@ internal fun NetworkMediaDialog(
                         color = appColors.textSecondary,
                     )
                 }
-                Spacer(Modifier.width(Spacing.s8))
                 AppPrimaryButton(
                     text = stringResource(R.string.home_play_action),
                     onClick = submit,
                     enabled = entriesLoaded,
-                    modifier = Modifier.padding(start = Spacing.s8),
                 )
             }
             Spacer(Modifier.height(Spacing.s12))
@@ -559,9 +556,8 @@ internal fun NetworkMediaDialog(
         val editUrlFocusRequester = remember(original.url) { FocusRequester() }
         LaunchedEffect(original.url) {
             withFrameNanos { }
-            if (runCatching { editTitleFocusRequester.requestFocus() }.isFailure) {
-                withFrameNanos { }
-                runCatching { editTitleFocusRequester.requestFocus() }
+            if (!editTitleFocusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
             }
         }
         val editUrlValidation = NetworkMediaPolicy.validateNetworkUrl(editUrl)
@@ -610,13 +606,10 @@ internal fun NetworkMediaDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .focusRequester(editUrlFocusRequester)
-                            .semantics {
-                                val message = editError ?: editUrlError
-                                if (message != null) error(message)
-                            },
+                            .focusRequester(editUrlFocusRequester),
                         singleLine = true,
                         isError = editUrlError != null || editError != null,
+                        errorMessage = editError ?: editUrlError,
                         label = stringResource(R.string.home_network_edit_url_label),
                         textStyle = MaterialTheme.typography.bodyMedium,
                         keyboardOptions = KeyboardOptions(
@@ -624,14 +617,6 @@ internal fun NetworkMediaDialog(
                             imeAction = ImeAction.Done,
                         ),
                     )
-                    val shownError = editError ?: editUrlError
-                    if (shownError != null) {
-                        AppStatusMessage(
-                            text = shownError,
-                            severity = AppMessageSeverity.ERROR,
-                            modifier = Modifier.padding(top = Spacing.s4),
-                        )
-                    }
                 }
             },
             confirmButton = {
@@ -646,7 +631,7 @@ internal fun NetworkMediaDialog(
                         )
                         if (updated == null) {
                             editError = context.getString(R.string.home_network_edit_invalid)
-                            runCatching { editUrlFocusRequester.requestFocus() }
+                            requestFocusOrFallback(editUrlFocusRequester)
                         } else {
                             persistHistory(updated)
                             limitNotice = null

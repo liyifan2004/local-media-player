@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
-[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
+[INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaAssociationSnapshot、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联与外挂字幕/歌词关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
 [POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.folder
 import androidx.annotation.StringRes
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaAssociationSnapshot
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRemovalResult
 import com.liyifan.oneframe.domain.FolderDirectoryNode
@@ -28,11 +29,12 @@ internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSe
     durationMs = durationMs,
 )
 
-/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用；标签关联按媒体 id 一并快照。 */
+/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用；标签关联按媒体 id、字幕/歌词关联按媒体 URI 一并快照。 */
 data class MediaUndo(
     val items: List<MediaItemEntity>,
     val message: String,
     val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
+    val associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
 )
 
 /** Snackbar「撤销」操作对应的动作类型。 */
@@ -76,6 +78,7 @@ internal fun mediaUndoFor(
     result: MediaRemovalResult,
     message: String,
     tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
+    associations: MediaAssociationSnapshot = MediaAssociationSnapshot(),
 ): MediaUndo? =
     if (result.removedItems.isEmpty()) {
         null
@@ -84,6 +87,7 @@ internal fun mediaUndoFor(
             items = result.removedItems,
             message = message,
             tagIdsByMedia = tagIdsByMedia.filterKeys { id -> result.removedItems.any { it.id == id } },
+            associations = associations.limitedTo(result.removedItems.map { item -> item.uri }),
         )
     }
 

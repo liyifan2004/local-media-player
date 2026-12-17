@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch
-[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则与 rememberSaveable 搜索状态源码门禁，2 个用例）
-[POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态。
+[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则、rememberSaveable 搜索状态与输入模式翻转不重跑首焦/补焦源码门禁，3 个用例）
+[POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态，首焦与 LifecycleResume 不因输入模式翻转重跑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,32 @@ class FolderSearchStatePolicyTest {
         assertFalse(
             "不得在 currentPath 的 LaunchedEffect 中无条件收起搜索",
             code.contains("LaunchedEffect(uiState.currentPath) {\n        searchExpanded = false"),
+        )
+    }
+
+    @Test
+    fun folder_focus_effects_ignore_input_mode_flip() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式",
+            code.contains("val currentEnabled by rememberUpdatedState(enabled)") &&
+                code.contains("LaunchedEffect(isReady, key)"),
+        )
+        assertFalse(
+            "首焦 LaunchedEffect 不得以 enabled 为键",
+            code.contains("LaunchedEffect(enabled, isReady, key)"),
+        )
+        assertTrue(
+            "LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式",
+            code.contains("LifecycleResumeEffect(initialFocusKey)") &&
+                code.contains("val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)"),
+        )
+        assertFalse(
+            "LifecycleResumeEffect 不得以输入模式为 key",
+            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
         )
     }
 }

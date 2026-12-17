@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
-[OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔，业务 key（currentPath）变化时重新请求首项焦点并以 onFocusChanged 实际焦点状态判定成功、失败 moveFocus 兜底并滚到列表首项，返回页面无焦点时回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup、requestFocusBestEffort、moveFocusOrClear）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
+[OUTPUT]: 导出 ImportRoute 与纯规则 importBackAction/ImportBackAction；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），系统返回经 importBackAction 优先关闭搜索（清空搜索词并收起搜索框），搜索未展开时才返回上一级目录；权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔；两页首焦统一经共享 rememberInitialScreenFocusRequester（仅以 isReady/key 为键、同一 key 只请求一次），业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式、返回页面无焦点时经 requestFocusBestEffort + moveFocusOrClear 回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发并经 requestFocusBestEffort + moveFocusOrClear 兜底、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,6 +67,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -102,8 +103,10 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -223,11 +226,13 @@ fun ImportRoute(
                 uiState.currentPath.isNotEmpty()
             ),
     ) {
-        when {
-            uiState.currentPath.isNotEmpty() -> viewModel.navigateUp()
-            uiState.searchQuery.isNotEmpty() -> viewModel.clearSearch()
-            searchExpanded -> searchExpanded = false
-            else -> onBack()
+        when (importBackAction(searchExpanded, uiState.searchQuery, uiState.currentPath)) {
+            ImportBackAction.CLOSE_SEARCH -> {
+                if (uiState.searchQuery.isNotEmpty()) viewModel.clearSearch()
+                searchExpanded = false
+            }
+            ImportBackAction.NAVIGATE_UP -> viewModel.navigateUp()
+            ImportBackAction.LEAVE -> onBack()
         }
     }
     val enterDirectory: (String) -> Unit = { path ->
@@ -291,17 +296,14 @@ private fun PermissionContent(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    var rootHasFocus by remember { mutableStateOf(false) }
-    val initialFocusRequester = rememberFirstEntryFocusRequester(
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
         isReady = true,
         key = "permission",
-        hasFocus = { rootHasFocus },
     )
     val pageTitle = stringResource(R.string.import_title)
     Scaffold(
         modifier = Modifier
-            .semantics { paneTitle = pageTitle }
-            .onFocusChanged { rootHasFocus = it.hasFocus },
+            .semantics { paneTitle = pageTitle },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = snackbarHost,
@@ -423,13 +425,14 @@ private fun ImportContent(
         else -> "content:${uiState.currentPath}"
     }
     var rootHasFocus by remember { mutableStateOf(false) }
-    val initialFocusRequester = rememberFirstEntryFocusRequester(
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
-        hasFocus = { rootHasFocus },
     )
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    val focusManager = LocalFocusManager.current
     val resumeFocusScope = rememberCoroutineScope()
     val contentListState = rememberLazyListState()
     var previousScrollPath by rememberSaveable { mutableStateOf(uiState.currentPath) }
@@ -438,12 +441,14 @@ private fun ImportContent(
         previousScrollPath = uiState.currentPath
         contentListState.scrollToItem(0)
     }
-    LifecycleResumeEffect(televisionOrKeyboardInput) {
-        if (televisionOrKeyboardInput && initialFocusKey != null && !currentRootHasFocus) {
+    LifecycleResumeEffect(initialFocusKey) {
+        if (currentTelevisionOrKeyboardInput && initialFocusKey != null && !currentRootHasFocus) {
             resumeFocusScope.launch {
                 withFrameNanos { }
                 if (!currentRootHasFocus) {
-                    runCatching { currentInitialFocusRequester.requestFocus() }
+                    if (!currentInitialFocusRequester.requestFocusBestEffort()) {
+                        focusManager.moveFocusOrClear()
+                    }
                 }
             }
         }
@@ -475,7 +480,9 @@ private fun ImportContent(
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
         if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && hasMedia) {
-            runCatching { searchButtonFocusRequester.requestFocus() }
+            if (!searchButtonFocusRequester.requestFocusBestEffort()) {
+                focusManager.moveFocusOrClear()
+            }
         }
         wasSearchExpanded = searchExpanded
     }
@@ -1015,31 +1022,21 @@ private fun ImportContent(
 internal fun shouldResetImportScroll(previousPath: String, currentPath: String): Boolean =
     previousPath != currentPath
 
-/** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
-@Composable
-private fun rememberFirstEntryFocusRequester(
-    isReady: Boolean,
-    key: String? = null,
-    hasFocus: () -> Boolean,
-): FocusRequester {
-    val enabled = rememberTelevisionOrKeyboardInput()
-    val requester = remember { FocusRequester() }
-    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (focused) lastRequestedKey = key
-    }
-    return requester
+/** 导入页系统返回动作：搜索态（展开或仍有搜索词）先关闭搜索，搜索未展开才返回上一级目录。 */
+internal enum class ImportBackAction {
+    CLOSE_SEARCH,
+    NAVIGATE_UP,
+    LEAVE,
+}
+
+internal fun importBackAction(
+    searchExpanded: Boolean,
+    searchQuery: String,
+    currentPath: String,
+): ImportBackAction = when {
+    searchExpanded || searchQuery.isNotBlank() -> ImportBackAction.CLOSE_SEARCH
+    currentPath.isNotEmpty() -> ImportBackAction.NAVIGATE_UP
+    else -> ImportBackAction.LEAVE
 }
 
 private data class SelectedFolderEntry(
