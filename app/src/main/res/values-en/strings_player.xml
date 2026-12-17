@@ -342,6 +342,10 @@
     <string name="player_record_audio_switch">Record microphone audio</string>
     <string name="player_record_audio_dialog_start">Start recording</string>
     <string name="player_record_audio_dialog_cancel">Cancel</string>
+    <string name="player_record_audio_denied_dialog_title">Microphone permission not granted</string>
+    <string name="player_record_audio_denied_dialog_message">Microphone audio cannot be recorded. Grant permission again to retry with microphone, or record the screen only.</string>
+    <string name="player_record_audio_denied_retry">Retry with microphone</string>
+    <string name="player_record_audio_denied_continue">Continue without microphone</string>
     <string name="player_recording_indicator">REC · Recording</string>
     <string name="player_recording_indicator_stop">Stop recording</string>
     <string name="player_recording_channel_name">Screen recording</string>

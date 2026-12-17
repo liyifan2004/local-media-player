@@ -18,7 +18,7 @@ members:
   PlayerSessionSnapshotTest.kt: 会话快照与进程恢复单测（内部/外部快照编解码往返、坏数据与越界拒绝、有界编码 Full/Degraded/Skipped 与 64KiB 上限、超大队列写入 SavedStateHandle 自动降级并安全恢复当前条目、SavedStateHandle 恢复内部队列索引位置重复随机状态且内部媒体恢复以库进度覆盖旧快照位置、外部队列无交接恢复且 resumePaused 暂停、会话方向覆盖经 SavedStateHandle 跨重建保持与清除，9 个用例）
   PlayerViewModelTest.kt: 播放 ViewModel 单测：兄弟队列自然序与循环切集、队列交接消费与回退、外部队列与缺失错误（最近外部 URI 为本地文件时返回 EXTERNAL_LOCAL_MEDIA_MISSING、网络直链返回 EXTERNAL_MEDIA_MISSING）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/重试起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话而 finish 释放（16 个用例）
   ExternalSubtitleValidationTest.kt: 外挂字幕预检纯规则单测（SRT UTF-8/GB18030/UTF-16 BOM、WebVTT、ASS、TTML、二进制与空样本拒绝、截断尾字节容错 9 个用例）
-  ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签 6 个用例）
+  ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签、换新字幕重置 AUTO/0 并清除旧偏好与同字幕沿用已存偏好 7 个用例）
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则与写入时序单测（夹取/跟随系统、编解码损坏回退、系统亮度换算、写入协调器代际丢弃过期在途写入与乱序旧写入不覆盖最新值，5 个用例）
   PlayerTrackPreferencesTest.kt: 单媒体手动轨道选择纯规则单测（指纹匹配、编解码转义往返、轨道存在校验与关闭字幕互斥 4 个用例）
   PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区/方向键 RTL/AB 回环/配置重建复用与后台准备失效重准备/紧凑设备与方向判定/队列命令准备/切集落盘/字幕 fraction/错误恢复/时长分隔/媒体键/恢复完成置位与选择快照校验/焦点追踪/加载失败主操作与本地-网络缺失分流/无痕徽标布局，以及定时播完 HUD 保留、离开播放页停播原因、ViewModel 清理释放会话判定、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行，33 个用例）
@@ -37,5 +37,5 @@ members:
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题层级、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
   PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
-  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）与 player_recording_prefs 读写下沉 IO、初始 saveable 不读盘源码门禁（2 个用例）
+  PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）、麦克风权限被拒弹窗重选决策与 saveable 状态/heading/returnFocusRequester 源码门禁、player_recording_prefs 读写下沉 IO、初始 saveable 不读盘源码门禁（4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

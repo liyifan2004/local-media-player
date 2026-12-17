@@ -342,6 +342,10 @@
     <string name="player_record_audio_switch">同时录制麦克风声音</string>
     <string name="player_record_audio_dialog_start">开始录制</string>
     <string name="player_record_audio_dialog_cancel">取消</string>
+    <string name="player_record_audio_denied_dialog_title">麦克风权限未授予</string>
+    <string name="player_record_audio_denied_dialog_message">无法录制麦克风声音。可重新授权并带麦克风重试，或仅录制屏幕画面。</string>
+    <string name="player_record_audio_denied_retry">带麦克风重试</string>
+    <string name="player_record_audio_denied_continue">不带麦克风继续</string>
     <string name="player_recording_indicator">REC · 录屏中</string>
     <string name="player_recording_indicator_stop">停止录制</string>
     <string name="player_recording_channel_name">屏幕录制</string>

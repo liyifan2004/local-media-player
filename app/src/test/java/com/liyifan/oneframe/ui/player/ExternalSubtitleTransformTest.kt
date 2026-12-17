@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.nio.charset.Charset 与主源码同包 ExternalSubtitleTransform、SubtitleEncodingOption、SubtitleTransformPreference、SubtitleTransformCodec
-[OUTPUT]: 导出 ExternalSubtitleTransformTest（GBK/Big5/UTF-8 解码与 BOM、SRT/VTT/ASS/TTML 时间偏移、负偏移夹取、偏好编解码与偏移标签）
-[POS]: ui/player 外挂字幕编码与时间轴偏移纯规则单元测试，锁定常见字幕格式变换与编码回退。
+[INPUT]: 依赖 JUnit 4、java.nio.charset.Charset 与主源码同包 ExternalSubtitleTransform、SubtitleEncodingOption、SubtitleTransformPreference、SubtitleTransformCodec、resolveSubtitleTransformForPick
+[OUTPUT]: 导出 ExternalSubtitleTransformTest（GBK/Big5/UTF-8 解码与 BOM、SRT/VTT/ASS/TTML 时间偏移、负偏移夹取、偏好编解码与偏移标签、换新字幕重置编码偏移偏好与同字幕沿用）
+[POS]: ui/player 外挂字幕编码与时间轴偏移纯规则单元测试，锁定常见字幕格式变换、编码回退与换字幕偏好重置。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,5 +79,44 @@ class ExternalSubtitleTransformTest {
         assertEquals("+0.5s", ExternalSubtitleTransform.formatOffsetLabel(500L))
         assertEquals("-1s", ExternalSubtitleTransform.formatOffsetLabel(-1_000L))
         assertEquals("+1.5s", ExternalSubtitleTransform.formatOffsetLabel(1_500L))
+    }
+
+    @Test
+    fun newSubtitlePickResetsTransformWhileSameSubtitleKeepsStoredPreference() {
+        val stored = SubtitleTransformPreference(
+            encoding = SubtitleEncodingOption.GBK,
+            offsetMs = 1_500L,
+        )
+        val switched = resolveSubtitleTransformForPick(
+            pickedUri = "content://docs/new.srt",
+            existingAssociationUri = "content://docs/old.srt",
+            storedPreference = stored,
+        )
+        assertEquals(SubtitleTransformPreference(), switched.preference)
+        assertTrue(switched.clearStoredPreference)
+
+        val same = resolveSubtitleTransformForPick(
+            pickedUri = "content://docs/old.srt",
+            existingAssociationUri = "content://docs/old.srt",
+            storedPreference = stored,
+        )
+        assertEquals(stored, same.preference)
+        assertFalse(same.clearStoredPreference)
+
+        val sameWithoutStored = resolveSubtitleTransformForPick(
+            pickedUri = "content://docs/old.srt",
+            existingAssociationUri = "content://docs/old.srt",
+            storedPreference = null,
+        )
+        assertEquals(SubtitleTransformPreference(), sameWithoutStored.preference)
+        assertFalse(sameWithoutStored.clearStoredPreference)
+
+        val staleStored = resolveSubtitleTransformForPick(
+            pickedUri = "content://docs/new.srt",
+            existingAssociationUri = null,
+            storedPreference = stored,
+        )
+        assertEquals(SubtitleTransformPreference(), staleStored.preference)
+        assertTrue(staleStored.clearStoredPreference)
     }
 }

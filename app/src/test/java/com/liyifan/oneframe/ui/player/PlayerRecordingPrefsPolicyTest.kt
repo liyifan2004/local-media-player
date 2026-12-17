@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player.shouldShowRecordingResult
-[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则与 SharedPreferences 异步读盘源码门禁）
-[POS]: test/ui/player 的录屏偏好加载规则单元测试。锁定 player_recording_prefs 读取不阻塞主线程、异步加载完成前不误判提示、同结果只提示一次。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test.testing.KotlinSourceScanner；依赖主源码 ui.player.shouldShowRecordingResult、RecordingMicPermissionStep、resolveRecordingMicPermissionStep、RecordingMicDeniedChoice、RecordingMicDeniedAction、resolveRecordingMicDeniedAction
+[OUTPUT]: 导出 PlayerRecordingPrefsPolicyTest（录屏结果提示去重纯规则、麦克风被拒弹窗重选决策与 SharedPreferences 异步读盘源码门禁）
+[POS]: test/ui/player 的录屏偏好加载规则单元测试。锁定 player_recording_prefs 读取不阻塞主线程、异步加载完成前不误判提示、同结果只提示一次、麦克风权限被拒不静默开录并弹窗等待用户选择。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,6 +22,72 @@ class PlayerRecordingPrefsPolicyTest {
         assertFalse(shouldShowRecordingResult(currentResultId = 5L, lastShownResultId = 5L, preferencesLoaded = true))
         assertTrue(shouldShowRecordingResult(currentResultId = 6L, lastShownResultId = 5L, preferencesLoaded = true))
         assertFalse(shouldShowRecordingResult(currentResultId = 0L, lastShownResultId = 0L, preferencesLoaded = true))
+    }
+
+    @Test
+    fun mic_permission_denial_prompts_user_choice_before_recording() {
+        assertEquals(
+            RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG,
+            resolveRecordingMicPermissionStep(granted = false, hasPermission = false),
+        )
+        assertEquals(
+            RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG,
+            resolveRecordingMicPermissionStep(granted = true, hasPermission = false),
+        )
+        assertEquals(
+            RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG,
+            resolveRecordingMicPermissionStep(granted = false, hasPermission = true),
+        )
+        assertEquals(
+            RecordingMicPermissionStep.LAUNCH_CONSENT_WITH_MIC,
+            resolveRecordingMicPermissionStep(granted = true, hasPermission = true),
+        )
+        assertEquals(
+            RecordingMicDeniedAction.REQUEST_MIC_PERMISSION,
+            resolveRecordingMicDeniedAction(RecordingMicDeniedChoice.RETRY_WITH_MIC),
+        )
+        assertEquals(
+            RecordingMicDeniedAction.LAUNCH_PROJECTION_WITHOUT_MIC,
+            resolveRecordingMicDeniedAction(RecordingMicDeniedChoice.CONTINUE_WITHOUT_MIC),
+        )
+        assertEquals(
+            RecordingMicDeniedAction.CANCEL_RECORDING,
+            resolveRecordingMicDeniedAction(RecordingMicDeniedChoice.CANCEL),
+        )
+    }
+
+    @Test
+    fun mic_denied_dialog_keeps_saveable_state_heading_and_focus_return() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val source = KotlinSourceScanner.maskNonCode(
+            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerScreenRecording.kt").readText(Charsets.UTF_8),
+        )
+        assertTrue(
+            "麦克风被拒弹窗可见状态必须使用 rememberSaveable 抵抗 Activity 重建",
+            source.contains("var showMicDeniedDialog by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertTrue(
+            "权限被拒回调只弹窗等待用户选择，不得静默以降级无麦克风启动录屏",
+            source.contains("RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG -> showMicDeniedDialog = true") &&
+                !source.contains("launchProjectionConsent(recordAudio)"),
+        )
+        assertTrue(
+            "被拒弹窗标题必须声明 heading 语义",
+            source.contains("PlayerRecordingMicDeniedDialog(") &&
+                source.contains("modifier = Modifier.semantics { heading() }"),
+        )
+        assertTrue(
+            "被拒弹窗必须传入 returnFocusRequester 归还焦点",
+            source.contains("micDeniedReturnFocusRequester") &&
+                source.contains("returnFocusRequester = micDeniedReturnFocusRequester"),
+        )
+        assertTrue(
+            "被拒弹窗必须提供带麦克风重试、不带麦克风继续与取消三种选择",
+            source.contains("R.string.player_record_audio_denied_retry") &&
+                source.contains("R.string.player_record_audio_denied_continue") &&
+                source.contains("R.string.player_record_audio_dialog_cancel"),
+        )
     }
 
     @Test

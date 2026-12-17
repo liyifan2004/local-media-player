@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、MediaAssociationRestoreTracker、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、isMediaAssociationPickStillCurrent 与 kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、resolveSubtitleTransformForPick、PlayerHud、MediaAssociationRestoreTracker、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、isMediaAssociationPickStillCurrent 与 kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择发起时经 rememberSaveable 快照界面媒体 itemId+URI，选择器返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体才继续；随后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach，恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
+[POS]: ui/player 的外挂字幕控制器。选择发起时经 rememberSaveable 快照界面媒体 itemId+URI，选择器返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体才继续；随后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后经 resolveSubtitleTransformForPick 按已关联字幕 URI 判定本次选择偏好：仅同一字幕沿用已存编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒），换新字幕回到 AUTO/0 并在附加成功后清除旧偏好；经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach，恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -291,11 +291,19 @@ internal class PlayerExternalSubtitleController internal constructor(
                 )
                 return@launch
             }
-            val preference = withContext(Dispatchers.IO) {
-                runCatching { transformStore.load(mediaUri) }.getOrNull()
-            } ?: SubtitleTransformPreference()
+            val pickedUri = uri.toString()
+            val transformResolution = withContext(Dispatchers.IO) {
+                val existingAssociation = runCatching { subtitleStore.get(mediaUri) }.getOrNull()
+                val storedPreference = runCatching { transformStore.load(mediaUri) }.getOrNull()
+                resolveSubtitleTransformForPick(
+                    pickedUri = pickedUri,
+                    existingAssociationUri = existingAssociation?.uri,
+                    storedPreference = storedPreference,
+                )
+            }
             if (!isRequestCurrent(mediaId, mediaUri, requestGeneration)) return@launch
-            val preparedResult = prepareSubtitleUri(uri.toString(), mimeType, preference)
+            val preference = transformResolution.preference
+            val preparedResult = prepareSubtitleUri(pickedUri, mimeType, preference)
             val prepared = preparedResult.getOrNull()
             if (prepared == null) {
                 if (isRequestCurrent(mediaId, mediaUri, requestGeneration)) {
@@ -350,11 +358,14 @@ internal class PlayerExternalSubtitleController internal constructor(
             activeMediaId = mediaId
             replaceTransformTempFile(prepared.tempFile)
             withContext(Dispatchers.IO) {
+                if (transformResolution.clearStoredPreference) {
+                    runCatching { transformStore.clear(mediaUri) }
+                }
                 runCatching {
                     subtitleStore.put(
                         mediaUri = mediaUri,
                         association = SubtitleAssociation(
-                            uri = uri.toString(),
+                            uri = pickedUri,
                             mimeType = mimeType,
                             language = pickedSource.language,
                             label = pickedSource.fileName,

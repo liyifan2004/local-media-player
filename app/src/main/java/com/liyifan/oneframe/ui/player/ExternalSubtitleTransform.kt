@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 domain.SubtitleFilePolicy（decodeContent、isValidContent）与 Kotlin 标准库、java.nio.charset、java.util.Locale
-[OUTPUT]: 导出 SubtitleEncodingOption、SubtitleTransformPreference、ExternalSubtitleTransformStore 接口、SubtitleTransformCodec 与 ExternalSubtitleTransform（decode、applyTimeOffset、coerceOffset、formatOffsetLabel、MAX_OFFSET_MS）
-[POS]: ui/player 的外挂字幕编码选择与时间轴偏移纯规则。PlayerExternalSubtitleController 按用户选择的编码将字幕转为 UTF-8 并偏移 SRT/VTT/ASS/TTML 时间轴后写入缓存副本；编码与偏移按媒体 URI 记住。不依赖 Android，供 JVM 单测覆盖。
+[OUTPUT]: 导出 SubtitleEncodingOption、SubtitleTransformPreference、SubtitleTransformPickResolution、resolveSubtitleTransformForPick、ExternalSubtitleTransformStore 接口、SubtitleTransformCodec 与 ExternalSubtitleTransform（decode、applyTimeOffset、coerceOffset、formatOffsetLabel、MAX_OFFSET_MS）
+[POS]: ui/player 的外挂字幕编码选择与时间轴偏移纯规则。PlayerExternalSubtitleController 按用户选择的编码将字幕转为 UTF-8 并偏移 SRT/VTT/ASS/TTML 时间轴后写入缓存副本；编码与偏移按媒体 URI 记住；选择新字幕经 resolveSubtitleTransformForPick 判定仅同一字幕沿用已存偏好，换新字幕回到 AUTO/0 并清除旧偏好。不依赖 Android，供 JVM 单测覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,34 @@ internal interface ExternalSubtitleTransformStore {
     fun save(mediaUri: String, preference: SubtitleTransformPreference)
 
     fun clear(mediaUri: String)
+}
+
+/** 选择外挂字幕时的偏好决议：本次使用的编码/偏移，以及成功后是否清除旧字幕遗留的已存偏好。 */
+internal data class SubtitleTransformPickResolution(
+    val preference: SubtitleTransformPreference,
+    val clearStoredPreference: Boolean,
+)
+
+/**
+ * 选择外挂字幕文件的编码/偏移规则：仅重新选择同一字幕（与已有字幕关联 URI 相同）时沿用已存偏好；
+ * 换新字幕一律回到 AUTO/0，并清除旧字幕遗留的偏好，避免新字幕乱码或错位。
+ */
+internal fun resolveSubtitleTransformForPick(
+    pickedUri: String,
+    existingAssociationUri: String?,
+    storedPreference: SubtitleTransformPreference?,
+): SubtitleTransformPickResolution {
+    val sameSubtitle = existingAssociationUri != null && pickedUri == existingAssociationUri
+    if (sameSubtitle) {
+        return SubtitleTransformPickResolution(
+            preference = storedPreference ?: SubtitleTransformPreference(),
+            clearStoredPreference = false,
+        )
+    }
+    return SubtitleTransformPickResolution(
+        preference = SubtitleTransformPreference(),
+        clearStoredPreference = existingAssociationUri != null || storedPreference != null,
+    )
 }
 
 internal object SubtitleTransformCodec {

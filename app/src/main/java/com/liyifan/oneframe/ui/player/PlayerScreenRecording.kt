@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包、util.AppLog、kotlinx.coroutines（Dispatchers、launch、withContext）与同包 PlayerHud、markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 AppInitiatedRequestPermissionContract
-[OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器、rememberScreenRecordingResultEffect 结果 HUD 副作用与纯规则 shouldShowRecordingResult
-[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog 使用 rememberSaveable 抵抗 Activity 重建，recordWithMic 以轻量 rememberSaveable 初值并在 Dispatchers.IO 异步读取 player_recording_prefs，避免首次磁盘 XML 解析阻塞主线程，用户修改后不被迟到读取覆盖且写入在 IO 协程执行；录屏分段结果文案经 plurals 资源；麦克风权限请求经 AppInitiatedRequestPermissionContract 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记抑制自动画中画，MediaProjection 授权 Intent 经 markAppInitiatedExternalIntent 叠加该标志并经 launchAppInitiatedExternalActivity 启动，授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用在 Dispatchers.IO 读取并写回 player_recording_prefs 的 last_shown_result_id，读取完成前不重复提示，离开播放页期间产生的保存/失败结果在返回后只提示一次且不被丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、setValue、LocalContext、ui.focus.FocusRequester、ui.res.stringResource/pluralStringResource、ui.semantics（LiveRegionMode、heading、liveRegion、semantics））与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AlertDialogInitialFocus、AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包、util.AppLog、kotlinx.coroutines（Dispatchers、launch、withContext）与同包 PlayerHud、markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 AppInitiatedRequestPermissionContract
+[OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器、rememberScreenRecordingResultEffect 结果 HUD 副作用与纯规则 shouldShowRecordingResult、RecordingMicPermissionStep、resolveRecordingMicPermissionStep、RecordingMicDeniedChoice、RecordingMicDeniedAction、resolveRecordingMicDeniedAction
+[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog/showMicDeniedDialog 使用 rememberSaveable 抵抗 Activity 重建，recordWithMic 以轻量 rememberSaveable 初值并在 Dispatchers.IO 异步读取 player_recording_prefs，避免首次磁盘 XML 解析阻塞主线程，用户修改后不被迟到读取覆盖且写入在 IO 协程执行；麦克风权限被拒后不静默降级开录，经 PlayerRecordingMicDeniedDialog（标题 heading、正文 polite liveRegion、returnFocusRequester 归还焦点）让用户选择带麦克风重试/不带麦克风继续/取消，选择前保持 consentPending 且不启动录屏，决策由纯规则 resolveRecordingMicPermissionStep 与 resolveRecordingMicDeniedAction 判定；录屏分段结果文案经 plurals 资源；麦克风权限请求经 AppInitiatedRequestPermissionContract 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记抑制自动画中画，MediaProjection 授权 Intent 经 markAppInitiatedExternalIntent 叠加该标志并经 launchAppInitiatedExternalActivity 启动，授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用在 Dispatchers.IO 读取并写回 player_recording_prefs 的 last_shown_result_id，读取完成前不重复提示，离开播放页期间产生的保存/失败结果在返回后只提示一次且不被丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,10 +39,15 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +56,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.recording.ScreenRecordingOutcome
 import com.liyifan.oneframe.recording.ScreenRecordingService
 import com.liyifan.oneframe.recording.ScreenRecordingState
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -85,6 +91,44 @@ internal fun shouldShowRecordingResult(
     preferencesLoaded: Boolean,
 ): Boolean = preferencesLoaded && currentResultId != lastShownResultId
 
+/** 麦克风权限返回后的下一步：授权才带麦克风进入录屏授权，拒绝必须弹窗等待用户重选而非静默降级。 */
+internal enum class RecordingMicPermissionStep {
+    LAUNCH_CONSENT_WITH_MIC,
+    SHOW_MIC_DENIED_DIALOG,
+}
+
+internal fun resolveRecordingMicPermissionStep(
+    granted: Boolean,
+    hasPermission: Boolean,
+): RecordingMicPermissionStep =
+    if (granted && hasPermission) {
+        RecordingMicPermissionStep.LAUNCH_CONSENT_WITH_MIC
+    } else {
+        RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG
+    }
+
+/** 麦克风被拒弹窗的用户选择。 */
+internal enum class RecordingMicDeniedChoice {
+    RETRY_WITH_MIC,
+    CONTINUE_WITHOUT_MIC,
+    CANCEL,
+}
+
+/** 麦克风被拒后的下一步动作。 */
+internal enum class RecordingMicDeniedAction {
+    REQUEST_MIC_PERMISSION,
+    LAUNCH_PROJECTION_WITHOUT_MIC,
+    CANCEL_RECORDING,
+}
+
+internal fun resolveRecordingMicDeniedAction(choice: RecordingMicDeniedChoice): RecordingMicDeniedAction =
+    when (choice) {
+        RecordingMicDeniedChoice.RETRY_WITH_MIC -> RecordingMicDeniedAction.REQUEST_MIC_PERMISSION
+        RecordingMicDeniedChoice.CONTINUE_WITHOUT_MIC ->
+            RecordingMicDeniedAction.LAUNCH_PROJECTION_WITHOUT_MIC
+        RecordingMicDeniedChoice.CANCEL -> RecordingMicDeniedAction.CANCEL_RECORDING
+    }
+
 @Composable
 internal fun rememberScreenRecordingController(
     context: Context,
@@ -99,8 +143,10 @@ internal fun rememberScreenRecordingController(
     var consentPending by rememberSaveable { mutableStateOf(false) }
     var pendingRecordAudio by rememberSaveable { mutableStateOf(false) }
     var showAudioChoiceDialog by rememberSaveable { mutableStateOf(false) }
+    var showMicDeniedDialog by rememberSaveable { mutableStateOf(false) }
     var recordWithMic by rememberSaveable { mutableStateOf(false) }
     var recordWithMicEdited by rememberSaveable { mutableStateOf(false) }
+    val micDeniedReturnFocusRequester = remember { FocusRequester() }
     LaunchedEffect(preferences) {
         val stored = withContext(Dispatchers.IO) {
             runCatching { preferences.getBoolean(KEY_RECORD_WITH_MIC, false) }
@@ -109,6 +155,13 @@ internal fun rememberScreenRecordingController(
         }
         if (!recordWithMicEdited) {
             recordWithMic = stored
+        }
+    }
+    val persistRecordWithMic: (Boolean) -> Unit = { includeMic ->
+        ioScope.launch(Dispatchers.IO) {
+            runCatching {
+                preferences.edit().putBoolean(KEY_RECORD_WITH_MIC, includeMic).apply()
+            }.onFailure { AppLog.w(TAG, "保存录屏麦克风偏好失败", it) }
         }
     }
     val projectionLauncher = rememberLauncherForActivityResult(
@@ -163,31 +216,54 @@ internal fun rememberScreenRecordingController(
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         AppInitiatedRequestPermissionContract,
     ) { granted ->
-        val recordAudio = granted && hasRecordAudioPermission(appContext)
-        if (!recordAudio) {
-            onAudioPermissionDenied()
+        when (
+            resolveRecordingMicPermissionStep(
+                granted = granted,
+                hasPermission = hasRecordAudioPermission(appContext),
+            )
+        ) {
+            RecordingMicPermissionStep.LAUNCH_CONSENT_WITH_MIC -> launchProjectionConsent(true)
+            RecordingMicPermissionStep.SHOW_MIC_DENIED_DIALOG -> showMicDeniedDialog = true
         }
-        launchProjectionConsent(recordAudio)
+    }
+    val requestMicPermission: () -> Unit = {
+        val requested = launchAppInitiatedExternalActivity {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+        if (!requested) {
+            showMicDeniedDialog = true
+        }
+    }
+    val onMicDeniedChoice: (RecordingMicDeniedChoice) -> Unit = { choice ->
+        when (resolveRecordingMicDeniedAction(choice)) {
+            RecordingMicDeniedAction.REQUEST_MIC_PERMISSION -> {
+                showMicDeniedDialog = false
+                requestMicPermission()
+            }
+
+            RecordingMicDeniedAction.LAUNCH_PROJECTION_WITHOUT_MIC -> {
+                showMicDeniedDialog = false
+                persistRecordWithMic(false)
+                onAudioPermissionDenied()
+                launchProjectionConsent(false)
+            }
+
+            RecordingMicDeniedAction.CANCEL_RECORDING -> {
+                showMicDeniedDialog = false
+                consentPending = false
+            }
+        }
     }
     val startRecordingWithChoice: (Boolean) -> Unit = { includeMic ->
         showAudioChoiceDialog = false
-        ioScope.launch(Dispatchers.IO) {
-            runCatching {
-                preferences.edit().putBoolean(KEY_RECORD_WITH_MIC, includeMic).apply()
-            }.onFailure { AppLog.w(TAG, "保存录屏麦克风偏好失败", it) }
-        }
+        persistRecordWithMic(includeMic)
         consentPending = true
         if (!includeMic) {
             launchProjectionConsent(false)
         } else if (hasRecordAudioPermission(appContext)) {
             launchProjectionConsent(true)
         } else {
-            val requested = launchAppInitiatedExternalActivity {
-                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-            if (!requested) {
-                launchProjectionConsent(false)
-            }
+            requestMicPermission()
         }
     }
     val onToggleRecording: () -> Unit = {
@@ -202,7 +278,16 @@ internal fun rememberScreenRecordingController(
             showAudioChoiceDialog = true
         }
     }
-    if (showAudioChoiceDialog) {
+    if (showMicDeniedDialog) {
+        PlayerRecordingMicDeniedDialog(
+            onRetryWithMic = { onMicDeniedChoice(RecordingMicDeniedChoice.RETRY_WITH_MIC) },
+            onContinueWithoutMic = {
+                onMicDeniedChoice(RecordingMicDeniedChoice.CONTINUE_WITHOUT_MIC)
+            },
+            onCancel = { onMicDeniedChoice(RecordingMicDeniedChoice.CANCEL) },
+            returnFocusRequester = micDeniedReturnFocusRequester,
+        )
+    } else if (showAudioChoiceDialog) {
         PlayerRecordingAudioChoiceDialog(
             recordWithMic = recordWithMic,
             onRecordWithMicChange = {
@@ -298,6 +383,71 @@ private fun PlayerRecordingAudioChoiceDialog(
                     text = stringResource(R.string.player_record_audio_dialog_cancel),
                     color = appColors.textSecondary,
                 )
+            }
+        },
+    )
+}
+
+@Composable
+private fun PlayerRecordingMicDeniedDialog(
+    onRetryWithMic: () -> Unit,
+    onContinueWithoutMic: () -> Unit,
+    onCancel: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
+) {
+    AppAlertDialog(
+        onDismissRequest = onCancel,
+        initialFocus = AlertDialogInitialFocus.CONFIRM,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        returnFocusRequester = returnFocusRequester,
+        title = {
+            Text(
+                text = stringResource(R.string.player_record_audio_denied_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.player_record_audio_denied_dialog_message),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        confirmButton = {
+            AppTextButton(
+                onClick = onRetryWithMic,
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            ) {
+                Text(
+                    text = stringResource(R.string.player_record_audio_denied_retry),
+                    color = appColors.accent,
+                )
+            }
+        },
+        dismissButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                AppTextButton(
+                    onClick = onContinueWithoutMic,
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_record_audio_denied_continue),
+                        color = appColors.textSecondary,
+                    )
+                }
+                AppTextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_record_audio_dialog_cancel),
+                        color = appColors.textSecondary,
+                    )
+                }
             }
         },
     )
