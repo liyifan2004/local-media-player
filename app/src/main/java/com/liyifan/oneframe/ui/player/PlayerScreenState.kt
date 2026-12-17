@@ -203,11 +203,11 @@ internal class PlayerScreenState(
         noteInteraction()
     }
 
-    fun setEnded(ended: Boolean) {
+    fun applyEnded(ended: Boolean) {
         isEnded = ended
     }
 
-    fun setEndedBySleepTimer(value: Boolean) {
+    fun applyEndedBySleepTimer(value: Boolean) {
         endedBySleepTimer = value
     }
 
@@ -229,7 +229,7 @@ internal class PlayerScreenState(
         isPlaying = true
     }
 
-    fun setPlayWhenReady(value: Boolean) {
+    fun applyPlayWhenReady(value: Boolean) {
         playWhenReady = value
     }
 
@@ -268,7 +268,7 @@ internal class PlayerScreenState(
         controlsVisible = false
     }
 
-    fun setControlsVisible(visible: Boolean) {
+    fun applyControlsVisible(visible: Boolean) {
         controlsVisible = visible
     }
 
@@ -276,7 +276,7 @@ internal class PlayerScreenState(
         controlsVisible = !controlsVisible
     }
 
-    fun setControlsHaveFocus(hasFocus: Boolean) {
+    fun applyControlsHaveFocus(hasFocus: Boolean) {
         controlsHaveFocus = hasFocus
     }
 
@@ -284,7 +284,7 @@ internal class PlayerScreenState(
         interactionTick++
     }
 
-    fun setLongPressHolding(holding: Boolean) {
+    fun applyLongPressHolding(holding: Boolean) {
         longPressHolding = holding
     }
 
@@ -304,23 +304,23 @@ internal class PlayerScreenState(
         hudRevision++
     }
 
-    fun setVolumeLevel(level: Float) {
+    fun applyVolumeLevel(level: Float) {
         volumeLevel = level
     }
 
-    fun setEqualizerSupported(supported: Boolean) {
+    fun applyEqualizerSupported(supported: Boolean) {
         equalizerSupported = supported
     }
 
-    fun setEqualizerEnabled(enabled: Boolean) {
+    fun applyEqualizerEnabled(enabled: Boolean) {
         equalizerEnabled = enabled
     }
 
-    fun setEqualizerPreset(preset: EqualizerPreset) {
+    fun applyEqualizerPreset(preset: EqualizerPreset) {
         equalizerPreset = preset
     }
 
-    fun setEqualizerValues(values: List<Int>) {
+    fun applyEqualizerValues(values: List<Int>) {
         equalizerValues = values
     }
 
@@ -363,7 +363,7 @@ internal class PlayerScreenState(
         verticalStartVolumeLevel = volumeLevel
     }
 
-    fun setBrightnessValue(value: Float) {
+    fun applyBrightnessValue(value: Float) {
         brightnessValue = value
     }
 
@@ -373,15 +373,15 @@ internal class PlayerScreenState(
         return mode
     }
 
-    fun setPipWasActive(active: Boolean) {
+    fun applyPipWasActive(active: Boolean) {
         pipWasActive = active
     }
 
-    fun setTouchExplorationEnabled(enabled: Boolean) {
+    fun applyTouchExplorationEnabled(enabled: Boolean) {
         touchExplorationEnabled = enabled
     }
 
-    fun setCapturing(capturing: Boolean) {
+    fun applyCapturing(capturing: Boolean) {
         isCapturing = capturing
     }
 
@@ -468,11 +468,11 @@ internal class PlayerItemState(initialSpeed: Float) {
     var abLoopHintShown by mutableStateOf(false)
         private set
 
-    fun setSpeed(value: Float) {
+    fun applySpeed(value: Float) {
         speed = value
     }
 
-    fun setManualTrackOverride(value: Boolean) {
+    fun applyManualTrackOverride(value: Boolean) {
         manualTrackOverride = value
     }
 
@@ -689,8 +689,8 @@ internal fun rememberPlayerItemState(
             },
             restore = { values ->
                 PlayerItemState(initialSpeed = (values[0] as? Float) ?: initialSpeed).apply {
-                    setSpeed((values[0] as? Float) ?: initialSpeed)
-                    setManualTrackOverride(values[1] as? Boolean ?: false)
+                    applySpeed((values[0] as? Float) ?: initialSpeed)
+                    applyManualTrackOverride(values[1] as? Boolean ?: false)
                     val aMs = (values[2] as? Long)?.takeIf { it >= 0L }
                     val bMs = (values[3] as? Long)?.takeIf { it >= 0L }
                     updateAbRepeatState(AbRepeatState(aMs = aMs, bMs = bMs))

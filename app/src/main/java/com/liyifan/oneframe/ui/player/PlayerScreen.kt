@@ -334,7 +334,7 @@ internal fun PlayerScreen(
         activity = activity,
         shouldKeepScreenOn = shouldKeepScreenOn,
         context = context,
-        onBrightnessResolved = { resolved -> ui.setBrightnessValue(resolved) },
+        onBrightnessResolved = { resolved -> ui.applyBrightnessValue(resolved) },
     )
 
     PlayerEngineEffects(engine = engine, settings = settings, ui = ui)
@@ -395,7 +395,7 @@ internal fun PlayerScreen(
             ui.applyStartingPosition(effectiveStartPositionMs, item.durationMs)
         }
         ui.closeAllSheets()
-        itemUi.setManualTrackOverride(false)
+        itemUi.applyManualTrackOverride(false)
         itemUi.resetAbLoopTracking()
         if (preparedExternally) {
             applyTrackLanguagePreferences(
@@ -422,7 +422,7 @@ internal fun PlayerScreen(
         }
         subtitleState.restoreForItem(item.id, item.uri)
         lyricsState.restoreForItem(item.id, item.uri)
-        ui.setControlsVisible(!ui.isControlsLocked)
+        ui.applyControlsVisible(!ui.isControlsLocked)
         ui.noteInteraction()
     }
 
@@ -460,7 +460,7 @@ internal fun PlayerScreen(
         sleepTimerState = sleepTimerState,
         onSleepTimerEndOfCurrent = {
             sleepTimer.clear()
-            ui.setEndedBySleepTimer(true)
+            ui.applyEndedBySleepTimer(true)
             showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
         },
         onRecordPosition = { position, duration -> persistProgress(position, duration) },

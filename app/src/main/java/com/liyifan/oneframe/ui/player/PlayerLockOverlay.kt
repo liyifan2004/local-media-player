@@ -137,10 +137,10 @@ internal fun BoxScope.PlayerLockOverlay(
     LaunchedEffect(showUnlockButton, lockOverlayRevision) {
         withFrameNanos { }
         val target = if (showUnlockButton) unlockFocusRequester else overlayFocusRequester
-        var focused = runCatching { target.requestFocus() }.getOrDefault(false)
+        var focused = runCatching { target.requestFocus() }.isSuccess
         if (!focused) {
             delay(60L)
-            focused = runCatching { target.requestFocus() }.getOrDefault(false)
+            focused = runCatching { target.requestFocus() }.isSuccess
         }
         if (!focused) {
             AppLog.w("PlayerLockOverlay", "锁定浮层焦点请求失败 showUnlockButton=$showUnlockButton")

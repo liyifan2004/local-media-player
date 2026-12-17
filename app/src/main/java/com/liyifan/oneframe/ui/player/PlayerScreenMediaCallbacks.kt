@@ -39,14 +39,14 @@ internal fun capturePlayerFrame(
         )
         return
     }
-    ui.setCapturing(true)
+    ui.applyCapturing(true)
     PlayerCapture.captureFrame(
         context = context,
         playerView = playerView,
         title = title,
         scope = scope,
         onResult = { result ->
-            ui.setCapturing(false)
+            ui.applyCapturing(false)
             val message = when (result) {
                 is CaptureResult.Success -> result.message
                 is CaptureResult.Failure -> result.message

@@ -88,7 +88,7 @@ internal class PlayerScreenActions(
 
     private fun restoreLongPressSpeedIfNeeded() {
         if (ui.longPressHolding) {
-            ui.setLongPressHolding(false)
+            ui.applyLongPressHolding(false)
             player.setPlaybackSpeed(itemUi.speed)
         }
     }
@@ -125,7 +125,7 @@ internal class PlayerScreenActions(
         when (ui.finishVerticalAdjust()) {
             VerticalMode.BRIGHTNESS -> {
                 val startBrightness = ui.verticalStartBrightness
-                ui.setBrightnessValue(startBrightness)
+                ui.applyBrightnessValue(startBrightness)
                 applyBrightness(startBrightness)
             }
 
@@ -170,13 +170,13 @@ internal class PlayerScreenActions(
 
     val applyVolumeLevel: (Float) -> Unit = { level ->
         val clamped = VolumeGainPolicy.clampLevel(level)
-        ui.setVolumeLevel(clamped)
+        ui.applyVolumeLevel(clamped)
         engine.applyVolumeLevel(clamped)
     }
 
     val applySpeed: (Float, Boolean) -> Unit = { newSpeed, persist ->
         val clamped = PlaybackSpeedPolicy.clamp(newSpeed)
-        itemUi.setSpeed(clamped)
+        itemUi.applySpeed(clamped)
         if (!ui.longPressHolding) {
             player.setPlaybackSpeed(clamped)
         }
@@ -287,12 +287,12 @@ internal class PlayerScreenActions(
         )
         if (ui.isEnded) {
             replayCurrent()
-            ui.setEnded(false)
+            ui.applyEnded(false)
             ui.playOptimistic()
         } else {
             if (player.playWhenReady) player.pause() else player.play()
             // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
-            ui.setPlayWhenReady(player.playWhenReady)
+            ui.applyPlayWhenReady(player.playWhenReady)
         }
         touchControls()
     }
@@ -340,7 +340,7 @@ internal class PlayerScreenActions(
     val clearAbRepeat: () -> Unit = abLoopActions.clearAbRepeat
 
     private fun showEndedState() {
-        ui.setEnded(true)
+        ui.applyEnded(true)
         ui.markBackgroundPreparedEnded()
         ui.showControls()
         ui.hideHud()
@@ -401,10 +401,10 @@ internal class PlayerScreenActions(
 
     val openVolumeSheet: () -> Unit = openVolume@{
         if (ui.isControlsLocked) return@openVolume
-        ui.setEqualizerSupported(runCatching { engine.ensureEqualizer() }.getOrDefault(false))
-        ui.setEqualizerEnabled(engine.isEqualizerEnabled())
-        ui.setEqualizerPreset(engine.currentEqualizerPreset())
-        ui.setEqualizerValues(engine.currentEqualizerBandValues())
+        ui.applyEqualizerSupported(runCatching { engine.ensureEqualizer() }.getOrDefault(false))
+        ui.applyEqualizerEnabled(engine.isEqualizerEnabled())
+        ui.applyEqualizerPreset(engine.currentEqualizerPreset())
+        ui.applyEqualizerValues(engine.currentEqualizerBandValues())
         ui.openSheet(PlayerSheet.VOLUME)
         touchControls()
     }
@@ -558,12 +558,12 @@ internal class PlayerScreenActions(
     val onEqualizerBandChange: (Int, Int) -> Unit = equalizerActions.onEqualizerBandChange
 
     val onAudioSelect: (String) -> Unit = { id ->
-        itemUi.setManualTrackOverride(true)
+        itemUi.applyManualTrackOverride(true)
         selectAudioChoice(player, id)
     }
 
     val onSubtitleSelect: (String?) -> Unit = { id ->
-        itemUi.setManualTrackOverride(true)
+        itemUi.applyManualTrackOverride(true)
         selectSubtitleChoice(player, id)
     }
 
@@ -580,13 +580,13 @@ internal class PlayerScreenActions(
     val onBrightnessChange: (Float) -> Unit = { value ->
         val stepped = ((value.coerceIn(0.01f, 1f) * 100f).roundToInt() / 100f)
             .coerceIn(0.01f, 1f)
-        ui.setBrightnessValue(stepped)
+        ui.applyBrightnessValue(stepped)
         applyBrightness(stepped)
     }
 
     val onFollowSystemBrightness: () -> Unit = {
         applyWindowBrightness(activity, -1f)
-        ui.setBrightnessValue(resolveSystemBrightness(context))
+        ui.applyBrightnessValue(resolveSystemBrightness(context))
     }
 
     val onSelectQueueIndex: (Int) -> Unit = { index ->

@@ -5,6 +5,8 @@
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.focusGroup

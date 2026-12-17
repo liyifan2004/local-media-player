@@ -27,12 +27,12 @@ internal class PlayerEqualizerActions(
         if (!enabledValue) {
             val disabled = runCatching { engine.setEqualizerEnabled(false) }.getOrDefault(false)
             if (disabled) {
-                ui.setEqualizerEnabled(false)
+                ui.applyEqualizerEnabled(false)
                 settingsRepository.setEqualizerEnabled(false)
             }
         } else {
             val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            ui.setEqualizerSupported(supported)
+            ui.applyEqualizerSupported(supported)
             if (supported) {
                 val customBands = if (ui.equalizerPreset == EqualizerPreset.CUSTOM) {
                     clampedBandShorts(ui.equalizerValues)
@@ -42,9 +42,9 @@ internal class PlayerEqualizerActions(
                 val applied = runCatching {
                     engine.applyEqualizerPreset(ui.equalizerPreset, customBands)
                 }.getOrDefault(false)
-                ui.setEqualizerEnabled(applied)
+                ui.applyEqualizerEnabled(applied)
                 if (applied) {
-                    ui.setEqualizerValues(engine.currentEqualizerBandValues())
+                    ui.applyEqualizerValues(engine.currentEqualizerBandValues())
                     settingsRepository.saveEqualizerState(
                         enabled = true,
                         preset = ui.equalizerPreset,
@@ -59,7 +59,7 @@ internal class PlayerEqualizerActions(
                     )
                 }
             } else {
-                ui.setEqualizerEnabled(false)
+                ui.applyEqualizerEnabled(false)
                 showHud(
                     PlayerHud(
                         AppIcons.VolumeUp,
@@ -80,11 +80,11 @@ internal class PlayerEqualizerActions(
         val applied = runCatching {
             engine.applyEqualizerPreset(preset, customBands)
         }.getOrDefault(false)
-        ui.setEqualizerSupported(applied || engine.isEqualizerAvailable())
+        ui.applyEqualizerSupported(applied || engine.isEqualizerAvailable())
         if (applied) {
-            ui.setEqualizerPreset(preset)
-            ui.setEqualizerEnabled(true)
-            ui.setEqualizerValues(
+            ui.applyEqualizerPreset(preset)
+            ui.applyEqualizerEnabled(true)
+            ui.applyEqualizerValues(
                 if (preset == EqualizerPreset.CUSTOM) {
                     engine.currentEqualizerBandValues()
                 } else {
@@ -127,11 +127,11 @@ internal class PlayerEqualizerActions(
                     engine.applyEqualizerPreset(assigned)
                 }
             }.getOrDefault(false)
-            ui.setEqualizerSupported(applied || engine.isEqualizerAvailable())
+            ui.applyEqualizerSupported(applied || engine.isEqualizerAvailable())
             if (applied) {
-                ui.setEqualizerPreset(assigned)
-                ui.setEqualizerValues(updated)
-                ui.setEqualizerEnabled(true)
+                ui.applyEqualizerPreset(assigned)
+                ui.applyEqualizerValues(updated)
+                ui.applyEqualizerEnabled(true)
                 if (persist) {
                     settingsRepository.saveEqualizerState(
                         enabled = true,

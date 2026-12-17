@@ -15,6 +15,7 @@ import android.util.Rational
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -114,9 +115,9 @@ internal fun AccessibilityTouchExplorationEffect(
         context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     } ?: return
     DisposableEffect(accessibilityManager) {
-        ui.setTouchExplorationEnabled(accessibilityManager.isTouchExplorationEnabled)
+        ui.applyTouchExplorationEnabled(accessibilityManager.isTouchExplorationEnabled)
         val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
-            ui.setTouchExplorationEnabled(enabled)
+            ui.applyTouchExplorationEnabled(enabled)
         }
         accessibilityManager.addTouchExplorationStateChangeListener(listener)
         onDispose {
@@ -134,12 +135,12 @@ internal fun PlayerPipTransitionEffect(
 ) {
     LaunchedEffect(isInPip) {
         if (isInPip) {
-            ui.setPipWasActive(true)
+            ui.applyPipWasActive(true)
             if (PlayerLockPolicy.shouldUnlockOnPipEnter(isInPip)) {
                 ui.unlockControls()
             }
             if (ui.longPressHolding) {
-                ui.setLongPressHolding(false)
+                ui.applyLongPressHolding(false)
                 player.setPlaybackSpeed(itemUi.speed)
             }
             ui.hideControls()
@@ -148,7 +149,7 @@ internal fun PlayerPipTransitionEffect(
             ui.finishVerticalAdjust()
             ui.stopSeekDrag()
         } else if (ui.pipWasActive) {
-            ui.setPipWasActive(false)
+            ui.applyPipWasActive(false)
             ui.showControls()
             ui.noteInteraction()
         }
@@ -176,17 +177,17 @@ internal fun PlayerEngineEffects(
                 bandValues = initialEqualizerValues,
             )
         }
-        ui.setEqualizerSupported(runCatching { engine.isEqualizerAvailable() }.getOrDefault(false))
-        ui.setEqualizerEnabled(engine.isEqualizerEnabled())
-        ui.setEqualizerPreset(engine.currentEqualizerPreset())
-        ui.setEqualizerValues(engine.currentEqualizerBandValues())
+        ui.applyEqualizerSupported(runCatching { engine.isEqualizerAvailable() }.getOrDefault(false))
+        ui.applyEqualizerEnabled(engine.isEqualizerEnabled())
+        ui.applyEqualizerPreset(engine.currentEqualizerPreset())
+        ui.applyEqualizerValues(engine.currentEqualizerBandValues())
     }
 
     LaunchedEffect(ui.isPlaying) {
         if (ui.isPlaying) {
             val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            if (supported) ui.setEqualizerSupported(true)
-            if (engine.isEqualizerEnabled()) ui.setEqualizerEnabled(true)
+            if (supported) ui.applyEqualizerSupported(true)
+            if (engine.isEqualizerEnabled()) ui.applyEqualizerEnabled(true)
         }
     }
 }

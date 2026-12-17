@@ -51,7 +51,7 @@ internal fun PlayerGestureHost(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(gestureLongPressSpeedEnabled) {
         if (!gestureLongPressSpeedEnabled && ui.longPressHolding) {
-            ui.setLongPressHolding(false)
+            ui.applyLongPressHolding(false)
             player.setPlaybackSpeed(itemUi.speed)
             actions.touchControls()
         }
@@ -121,7 +121,7 @@ internal fun PlayerGestureHost(
             onLongPressStart = {
                 if (PlayerGesturePolicy.shouldEnterLongPressSpeed(gestureLongPressSpeedEnabled)) {
                     performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
-                    ui.setLongPressHolding(true)
+                    ui.applyLongPressHolding(true)
                     player.setPlaybackSpeed(
                         PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true, longPressSpeed),
                     )
@@ -142,7 +142,7 @@ internal fun PlayerGestureHost(
                             ),
                         )
                     }
-                    ui.setLongPressHolding(false)
+                    ui.applyLongPressHolding(false)
                     player.setPlaybackSpeed(itemUi.speed)
                     ui.noteInteraction()
                 }
@@ -221,7 +221,7 @@ internal fun PlayerGestureHost(
                 when (ui.verticalMode) {
                     VerticalMode.BRIGHTNESS -> {
                         val newValue = PlayerControlMath.adjustBrightness(ui.verticalStartBrightness, dyFraction)
-                        ui.setBrightnessValue(newValue)
+                        ui.applyBrightnessValue(newValue)
                         actions.applyBrightness(newValue)
                         actions.showHud(
                             PlayerHud(
@@ -261,7 +261,7 @@ internal fun PlayerGestureHost(
                 when (ui.finishVerticalAdjust()) {
                     VerticalMode.BRIGHTNESS -> {
                         val startBrightness = ui.verticalStartBrightness
-                        ui.setBrightnessValue(startBrightness)
+                        ui.applyBrightnessValue(startBrightness)
                         actions.applyBrightness(startBrightness)
                     }
 
@@ -275,7 +275,7 @@ internal fun PlayerGestureHost(
             },
             onLongPressCancel = {
                 if (ui.longPressHolding) {
-                    ui.setLongPressHolding(false)
+                    ui.applyLongPressHolding(false)
                     player.setPlaybackSpeed(itemUi.speed)
                     actions.touchControls()
                 }

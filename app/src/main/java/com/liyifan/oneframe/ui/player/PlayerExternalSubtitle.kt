@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation（前 64KB 样本编码与格式特征校验）、PlayerHud 与 kotlinx.coroutines
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label 按当前语言资源实时生成）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验（BOM/UTF-8 回退 GB18030；SRT/WebVTT/ASS/TTML 结构特征），不可读或内容无效分别弹 HUD 且不附加不持久化；通过后 takePersistableUriPermission、attachExternalSubtitle 并持久化关联；OpenDocument 使用具体字幕 MIME 列表而非 */*，并在 LaunchedEffect 注入 pickerLauncher；自动恢复时若关联文件不可读或内容失效则保留关联（便于存储恢复后找回）并弹一次不可用提示，附加失败同样保留关联与提示；resetForItem 清理当前/待附加字幕；来源状态持有在控制器内。
+[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验（BOM/UTF-8 回退 GB18030；SRT/WebVTT/ASS/TTML 结构特征），不可读或内容无效分别弹 HUD 且不附加不持久化；通过后 takePersistableUriPermission、attachExternalSubtitle 并持久化关联；OpenDocument 使用具体字幕 MIME 列表而非通配 MIME，并在 LaunchedEffect 注入 pickerLauncher；自动恢复时若关联文件不可读或内容失效则保留关联（便于存储恢复后找回）并弹一次不可用提示，附加失败同样保留关联与提示；resetForItem 清理当前/待附加字幕；来源状态持有在控制器内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

@@ -329,10 +329,10 @@ internal suspend fun requestFocusWithRetry(
     tag: String,
 ) {
     withFrameNanos { }
-    var focused = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
+    var focused = runCatching { focusRequester.requestFocus() }.isSuccess
     if (!focused) {
         delay(80L)
-        focused = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
+        focused = runCatching { focusRequester.requestFocus() }.isSuccess
     }
     if (!focused) {
         AppLog.w(tag, "焦点请求失败，目标节点尚未可用")

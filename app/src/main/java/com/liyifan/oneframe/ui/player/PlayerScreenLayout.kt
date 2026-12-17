@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -196,13 +197,13 @@ internal fun PlayerScreenLayout(
         !isInPip
     val videoControlsVisible = controlsShown && ui.controlsVisible
     val controlsFocusModifier = if (isVideo) {
-        Modifier.onFocusChanged { focusState -> ui.setControlsHaveFocus(focusState.hasFocus) }
+        Modifier.onFocusChanged { focusState -> ui.applyControlsHaveFocus(focusState.hasFocus) }
     } else {
         Modifier
     }
     LaunchedEffect(isVideo, videoControlsVisible) {
         if (!isVideo || !videoControlsVisible) {
-            ui.setControlsHaveFocus(false)
+            ui.applyControlsHaveFocus(false)
         }
     }
     // 弹层关闭后把焦点确定性归还主播放/暂停键（TV/键盘），等待收起动画完成再请求，避免弹层窗口仍持有焦点。

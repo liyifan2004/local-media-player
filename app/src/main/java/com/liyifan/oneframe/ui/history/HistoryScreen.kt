@@ -41,8 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -478,12 +478,13 @@ private fun HistoryList(
     modifier: Modifier = Modifier,
 ) {
     val entriesById = remember(entries) { entries.associateBy { it.item.id } }
-    val nowMs by produceState(initialValue = System.currentTimeMillis(), entries) {
+    var nowMs by remember(entries) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(entries) {
         while (true) {
             val now = System.currentTimeMillis()
             val waitUntilNextMinute = 60_000L - (now % 60_000L)
             delay(waitUntilNextMinute.coerceAtLeast(1_000L))
-            value = System.currentTimeMillis()
+            nowMs = System.currentTimeMillis()
         }
     }
     val groups = remember(entries, nowMs) {
