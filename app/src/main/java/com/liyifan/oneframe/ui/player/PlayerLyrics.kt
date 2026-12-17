@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines 与 java.nio.charset
-[OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，歌词行不限制行数允许大字号完整换行。
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines 与 java.nio.charset
+[OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数（可选手动 maxLines 限制歌词行数）
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
@@ -255,12 +255,14 @@ internal fun rememberPlayerLyrics(
         )
     }
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
+        AppInitiatedOpenDocumentContract,
     ) { uri ->
         if (uri != null) controller.onDocumentPicked(uri, latestMediaUri)
     }
     LaunchedEffect(controller, launcher) {
-        controller.setPickerLauncher { launcher.launch(LYRICS_PICKER_MIME_TYPES) }
+        controller.setPickerLauncher {
+            launchAppInitiatedExternalActivity { launcher.launch(LYRICS_PICKER_MIME_TYPES) }
+        }
     }
     return controller
 }
@@ -270,6 +272,7 @@ internal fun AudioLyricsView(
     lines: List<LrcLine>,
     positionMs: () -> Long,
     modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     if (lines.isEmpty()) return
     val currentPositionProvider by rememberUpdatedState(positionMs)
@@ -299,6 +302,8 @@ internal fun AudioLyricsView(
                 fontWeight = FontWeight.SemiBold,
                 color = appColors.accent,
                 textAlign = TextAlign.Center,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -310,6 +315,8 @@ internal fun AudioLyricsView(
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textSecondary,
                     textAlign = TextAlign.Center,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -319,6 +326,8 @@ internal fun AudioLyricsView(
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textSecondary,
                 textAlign = TextAlign.Center,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

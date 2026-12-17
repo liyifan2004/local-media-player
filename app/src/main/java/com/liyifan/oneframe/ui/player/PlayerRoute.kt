@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 主操作返回媒体库（不提供必然再次失败的重新加载），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘），输入框 IME Done 先 clearFocus 再在链接合法时确认提交，经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 主操作返回媒体库（不提供必然再次失败的重新加载），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘；支持可选 initialUrl，播放页网络错误传入当前 state.item.uri 预填并用 rememberSaveable 跨旋转保留输入；确认按钮文字按 canConfirm 启用 accent、禁用 textTertiary），输入框 IME Done 先 clearFocus 再在链接合法时确认提交，经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -146,6 +146,7 @@ fun PlayerRoute(
     }
     if (showReenterUrlDialog) {
         ReenterExternalUrlDialog(
+            initialUrl = state.item?.uri.orEmpty(),
             onDismiss = { showReenterUrlDialog = false },
             onConfirm = { normalizedUrl ->
                 showReenterUrlDialog = false
@@ -163,8 +164,9 @@ fun PlayerRoute(
 private fun ReenterExternalUrlDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    initialUrl: String = "",
 ) {
-    var url by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf(initialUrl) }
     val trimmed = url.trim()
     val validation = if (trimmed.isEmpty()) null else NetworkMediaPolicy.validateNetworkUrl(url)
     val errorMessage = validation?.let { stringResource(playerNetworkUrlErrorMessageRes(it)) }
@@ -234,7 +236,7 @@ private fun ReenterExternalUrlDialog(
             ) {
                 Text(
                     text = stringResource(R.string.player_error_reenter_url_confirm),
-                    color = appColors.accent,
+                    color = if (canConfirm) appColors.accent else appColors.textTertiary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }

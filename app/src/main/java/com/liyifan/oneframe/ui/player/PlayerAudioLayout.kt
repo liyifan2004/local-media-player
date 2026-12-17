@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.platform.LocalDensity、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；大字体时按组合字体倍率收缩封面与扩大歌词预留高度）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；目录行点击经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行在可用区域内居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.platform.LocalDensity、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView、resolvePortraitAudioContentBudget 与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏自适应内容区布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；私有 PortraitAudioLayout 固定控制区在加权内容区之外，按剩余高度预算收缩封面与限制歌词行数；大字体时按组合字体倍率收缩封面与扩大横屏歌词预留高度）
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；目录行点击经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环）。PlayerScreen 在非视频媒体时调用它；竖屏在加权 BoxWithConstraints 内容区按 resolvePortraitAudioContentBudget 约束封面尺寸与歌词行数，中心控制组与底部控制栏固定在加权区之外，保证小屏大字号下控制栏始终可达；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,11 +32,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -65,7 +68,6 @@ fun AudioPlayerLayout(
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val scaledArtworkSizeDp = (artworkSizeDp / fontScale).toInt().coerceAtLeast(72)
     if (isLandscape) {
         Column(
             modifier = Modifier
@@ -130,52 +132,84 @@ fun AudioPlayerLayout(
             }
         }
     } else {
-        Column(
+        PortraitAudioLayout(
+            item = item,
+            artworkSizeDp = artworkSizeDp,
+            fontScale = fontScale,
+            controlsShown = controlsShown,
+            centerControls = centerControls,
+            bottomControls = bottomControls,
+            lyricsLines = lyricsLines,
+            lyricsPositionProvider = lyricsPositionProvider,
+            onOpenDirectory = onOpenDirectory,
+            tvOverscanHorizontal = tvOverscanHorizontal,
+            tvOverscanVertical = tvOverscanVertical,
+        )
+    }
+}
+
+@Composable
+private fun PortraitAudioLayout(
+    item: MediaItemEntity,
+    artworkSizeDp: Int,
+    fontScale: Float,
+    controlsShown: Boolean,
+    centerControls: @Composable () -> Unit,
+    bottomControls: @Composable () -> Unit,
+    lyricsLines: List<LrcLine>,
+    lyricsPositionProvider: () -> Long,
+    onOpenDirectory: (() -> Unit)?,
+    tvOverscanHorizontal: Dp,
+    tvOverscanVertical: Dp,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(appTopSafeInsets())
+            .navigationBarsPadding(),
+    ) {
+        Spacer(Modifier.height(AppPlayerLayout.topClearance + tvOverscanVertical))
+        BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(appTopSafeInsets())
-                .navigationBarsPadding(),
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds(),
         ) {
-            Spacer(Modifier.height(AppPlayerLayout.topClearance + tvOverscanVertical))
-            Box(
+            val contentBudget = resolvePortraitAudioContentBudget(
+                artworkSizeDp = artworkSizeDp,
+                fontScale = fontScale,
+                availableHeightDp = maxHeight.value,
+                hasLyrics = lyricsLines.isNotEmpty(),
+            )
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                    .fillMaxSize()
+                    .padding(horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    AudioArtwork(
-                        item = item,
-                        artworkSizeDp = scaledArtworkSizeDp,
-                        isLandscape = false,
-                        onOpenDirectory = onOpenDirectory,
-                        modifier = Modifier.padding(
-                            horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal,
-                        ),
+                AudioArtwork(
+                    item = item,
+                    artworkSizeDp = contentBudget.artworkSizeDp,
+                    isLandscape = false,
+                    onOpenDirectory = onOpenDirectory,
+                )
+                if (lyricsLines.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.s16))
+                    AudioLyricsView(
+                        lines = lyricsLines,
+                        positionMs = lyricsPositionProvider,
+                        maxLines = contentBudget.lyricsMaxLines,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    if (lyricsLines.isNotEmpty()) {
-                        Spacer(Modifier.height(Spacing.s16))
-                        AudioLyricsView(
-                            lines = lyricsLines,
-                            positionMs = lyricsPositionProvider,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = AppPlayerLayout.contentHorizontal + tvOverscanHorizontal,
-                                ),
-                        )
-                    }
-                    if (controlsShown) {
-                        Spacer(Modifier.height(Spacing.s24))
-                        centerControls()
-                        Spacer(Modifier.height(Spacing.s12))
-                        bottomControls()
-                    }
                 }
             }
+        }
+        if (controlsShown) {
+            Spacer(Modifier.height(Spacing.s16))
+            centerControls()
+            Spacer(Modifier.height(Spacing.s12))
+            bottomControls()
         }
     }
 }

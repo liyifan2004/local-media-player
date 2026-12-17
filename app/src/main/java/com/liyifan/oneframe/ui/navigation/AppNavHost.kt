@@ -207,7 +207,7 @@ data class PendingDeepLink(
 private const val DYNAMIC_SHORTCUT_DEBOUNCE_MS = 300L
 
 /** 仅在播放页已打开、播放服务运行或引擎已观测时安全读取当前媒体 id，冷启动不构造 ExoPlayer。 */
-private fun resolveObservedEngineMediaId(
+internal fun resolveObservedEngineMediaId(
     navController: NavHostController,
     dependencies: AppDependencies,
 ): Long? {

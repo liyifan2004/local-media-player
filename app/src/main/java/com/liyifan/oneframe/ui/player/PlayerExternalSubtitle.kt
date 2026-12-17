@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation 与 kotlinx.coroutines
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation 与 kotlinx.coroutines
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
+[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -685,14 +684,16 @@ internal fun rememberPlayerExternalSubtitle(
         )
     }
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
+        AppInitiatedOpenDocumentContract,
     ) { uri ->
         if (uri != null) {
             controller.onDocumentPicked(uri, latestMediaTarget.itemId, latestMediaTarget.mediaUri)
         }
     }
     LaunchedEffect(controller, launcher) {
-        controller.setPickerLauncher { launcher.launch(SUBTITLE_PICKER_MIME_TYPES) }
+        controller.setPickerLauncher {
+            launchAppInitiatedExternalActivity { launcher.launch(SUBTITLE_PICKER_MIME_TYPES) }
+        }
     }
     return controller
 }

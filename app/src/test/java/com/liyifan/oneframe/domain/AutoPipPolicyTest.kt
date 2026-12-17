@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AutoPipPolicy、domain.PipAspectRatio
-[OUTPUT]: 导出 AutoPipPolicyTest（自动进入画中画条件判定、各否决条件、配置重建否决、API 31+ AutoEnter 旧回调判定与宽高比安全换算测试）
-[POS]: domain 层自动画中画纯规则的单元测试。锁定开启、视频活跃、正在播放、未在 PiP、未结束、非配置重建同时满足才触发，低版本才回退 onUserLeaveHint，以及宽高比未知回退与边界夹取。
+[OUTPUT]: 导出 AutoPipPolicyTest（自动进入画中画条件判定、各否决条件、配置重建否决、应用内主动启动外部 Activity 抑制否决、API 31+ AutoEnter 旧回调判定与宽高比安全换算测试）
+[POS]: domain 层自动画中画纯规则的单元测试。锁定开启、视频活跃、正在播放、未在 PiP、未结束、非配置重建、非应用内主动启动外部 Activity 同时满足才触发，低版本才回退 onUserLeaveHint，以及宽高比未知回退与边界夹取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -101,6 +101,32 @@ class AutoPipPolicyTest {
                 isInPip = false,
                 isFinishing = false,
                 isChangingConfigurations = true,
+            ),
+        )
+    }
+
+    @Test
+    fun does_not_enter_while_app_initiated_external_activity_launch_is_in_progress() {
+        assertFalse(
+            AutoPipPolicy.shouldEnterAutoPip(
+                autoPipEnabled = true,
+                videoActive = true,
+                isPlaying = true,
+                isInPip = false,
+                isFinishing = false,
+                isChangingConfigurations = false,
+                appInitiatedExternalLaunch = true,
+            ),
+        )
+        assertTrue(
+            AutoPipPolicy.shouldEnterAutoPip(
+                autoPipEnabled = true,
+                videoActive = true,
+                isPlaying = true,
+                isInPip = false,
+                isFinishing = false,
+                isChangingConfigurations = false,
+                appInitiatedExternalLaunch = false,
             ),
         )
     }

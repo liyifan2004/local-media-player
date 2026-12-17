@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction）
-[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略与 AppNavHost 目录-播放器返回栈及 savedStateHandle 路径读取结构门禁）
-[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，且同 folderId 不同子目录不复用旧目录条目。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation）
+[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
+[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,17 +10,19 @@ package com.liyifan.oneframe.ui.navigation
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerNavigationPolicyTest {
-    private val appNavHostSource: String by lazy {
+    private val navigationSource: (String) -> String = { fileName ->
         val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
-        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/navigation/AppNavHost.kt")
-        assertTrue("找不到 AppNavHost.kt", file.isFile)
+        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/navigation/$fileName")
+        assertTrue("找不到 $fileName", file.isFile)
         KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
     }
+    private val appNavHostSource: String by lazy { navigationSource("AppNavHost.kt") }
 
     @Test
     fun openDirectoryPopsBackToMatchingFolderOrReplacesPlayer() {
@@ -106,6 +108,89 @@ class PlayerNavigationPolicyTest {
         assertTrue(
             "目录进入播放页保留目录条目，退出播放页后先回到目录",
             appNavHostSource.contains("popUpTo(Routes.FOLDER) { inclusive = false }"),
+        )
+    }
+
+    @Test
+    fun playerTargetNavigationKeepsSameTargetAndPopsToExistingPlayer() {
+        assertEquals(
+            PlayerTargetNavigationAction.IGNORE,
+            resolvePlayerTargetNavigation(
+                currentRoute = Routes.PLAYER,
+                currentRouteMediaId = 10L,
+                currentEngineMediaId = 20L,
+                targetMediaId = 10L,
+            ),
+        )
+        assertEquals(
+            PlayerTargetNavigationAction.IGNORE,
+            resolvePlayerTargetNavigation(
+                currentRoute = Routes.PLAYER,
+                currentRouteMediaId = 10L,
+                currentEngineMediaId = 20L,
+                targetMediaId = 20L,
+            ),
+        )
+        assertEquals(
+            PlayerTargetNavigationAction.REPLACE_CURRENT_PLAYER,
+            resolvePlayerTargetNavigation(
+                currentRoute = Routes.PLAYER,
+                currentRouteMediaId = 10L,
+                currentEngineMediaId = 20L,
+                targetMediaId = 30L,
+            ),
+        )
+        assertEquals(
+            PlayerTargetNavigationAction.POP_TO_EXISTING_PLAYER,
+            resolvePlayerTargetNavigation(
+                currentRoute = Routes.HOME,
+                currentRouteMediaId = null,
+                currentEngineMediaId = 20L,
+                targetMediaId = 20L,
+            ),
+        )
+        assertEquals(
+            PlayerTargetNavigationAction.NAVIGATE_NEW,
+            resolvePlayerTargetNavigation(
+                currentRoute = Routes.HOME,
+                currentRouteMediaId = null,
+                currentEngineMediaId = 20L,
+                targetMediaId = 30L,
+            ),
+        )
+        assertEquals(
+            PlayerTargetNavigationAction.NAVIGATE_NEW,
+            resolvePlayerTargetNavigation(
+                currentRoute = null,
+                currentRouteMediaId = null,
+                currentEngineMediaId = null,
+                targetMediaId = 30L,
+            ),
+        )
+    }
+
+    @Test
+    fun continueWatchingShortcutReusesDeepLinkPlayerNavigation() {
+        val navigation = navigationSource("DeepLinkNavigator.kt")
+        val shortcut = navigationSource("ShortcutNavigator.kt")
+        assertTrue(
+            "DeepLinkNavigator 必须暴露统一播放器目标导航并保留已有播放页 popBackStack 复用",
+            navigation.contains("internal fun navigateToPlayerTarget(") &&
+                navigation.contains("navController.popBackStack(Routes.PLAYER, inclusive = false)") &&
+                navigation.contains("resolvePlayerTargetNavigation("),
+        )
+        assertTrue(
+            "继续观看快捷方式必须复用 navigateToPlayerTarget 并传入引擎当前媒体 id",
+            shortcut.contains("navigateToPlayerTarget(") &&
+                shortcut.contains("resolveObservedEngineMediaId(navController, dependencies)"),
+        )
+        assertFalse(
+            "继续观看快捷方式不得绕过同目标策略直接 navigate 播放器",
+            shortcut.contains("navController.navigate(Routes.player(targetId))"),
+        )
+        assertTrue(
+            "引擎当前媒体 id 读取助手必须在导航包内可复用",
+            appNavHostSource.contains("internal fun resolveObservedEngineMediaId("),
         )
     }
 }

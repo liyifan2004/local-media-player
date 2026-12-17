@@ -9,7 +9,7 @@ members:
   AppSettingsBackup.kt: 设置备份 JSON 编解码与校验
   AppVersion.kt: 版本标签规范化与语义版本比较
   AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则
-  AutoPipPolicy.kt: 自动画中画进入判定（含配置重建否决与 API 31+ 旧回调边界）与宽高比换算入口
+  AutoPipPolicy.kt: 自动画中画进入判定（含配置重建与应用内主动启动外部 Activity 否决、API 31+ 旧回调边界）与宽高比换算入口
   BackupJson.kt: 手写 JSON 解析与转义基础设施
   ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则（经 MediaWatchStatusPolicy.isUnfinished 判定未看完，手动标记已播完或进入片尾阈值时推进同目录下一项并回退最近未看完；快捷方式未看完筛选同源）
   DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验（Player/PlayerSession/Folder；oneframe://player/external 会话深链与 playerSessionDeepLink）

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
 [OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
-[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；录屏分段结果文案经 plurals 资源；MediaProjection 授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
+[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；录屏分段结果文案经 plurals 资源；麦克风权限请求与 MediaProjection 授权 Intent 均经 launchAppInitiatedExternalActivity 标记抑制自动画中画并叠加 FLAG_ACTIVITY_NO_USER_ACTION，授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -117,7 +117,9 @@ internal fun rememberScreenRecordingController(
     val launchProjectionConsent: (Boolean) -> Unit = { recordAudio ->
         val projectionManager = appContext.getSystemService(MediaProjectionManager::class.java)
         val captureIntent = runCatching {
-            projectionManager?.createScreenCaptureIntent()
+            projectionManager?.createScreenCaptureIntent()?.let { intent ->
+                markAppInitiatedExternalIntent(intent)
+            }
         }.getOrNull()
         if (captureIntent == null) {
             consentPending = false
@@ -125,7 +127,9 @@ internal fun rememberScreenRecordingController(
             ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
         } else {
             pendingRecordAudio = recordAudio
-            val launched = runCatching { projectionLauncher.launch(captureIntent) }.isSuccess
+            val launched = launchAppInitiatedExternalActivity {
+                projectionLauncher.launch(captureIntent)
+            }
             if (!launched) {
                 consentPending = false
                 pendingRecordAudio = false
@@ -153,9 +157,9 @@ internal fun rememberScreenRecordingController(
         } else if (hasRecordAudioPermission(appContext)) {
             launchProjectionConsent(true)
         } else {
-            val requested = runCatching {
+            val requested = launchAppInitiatedExternalActivity {
                 audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }.isSuccess
+            }
             if (!requested) {
                 launchProjectionConsent(false)
             }

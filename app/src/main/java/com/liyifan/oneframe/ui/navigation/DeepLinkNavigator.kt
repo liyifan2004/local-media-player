@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.widget.Toast、androidx.navigation.NavHostController、R.string 的 home_deep_link_invalid_* 资源；依赖 domain（DeepLinkPolicy、DeepLinkTarget）、ui.player.EXTERNAL_MEDIA_ID 与同包 Routes
-[OUTPUT]: 导出 internal openDeepLink(pending, context, navController, currentEngineMediaId)、internal shouldIgnorePlayerDeepLink(currentRoute, currentRouteMediaId, currentEngineMediaId, targetMediaId)、PLAYER_ROUTE_PATTERN 与 internal deepLinkErrorMessageRes(raw)
-[POS]: ui/navigation 的应用内深链导航适配层。AppNavHost 在消费 PendingDeepLink 时传入安全读取的引擎当前媒体 id；解析 domain.DeepLinkPolicy 结果并导航至播放器、会话播放页或目录路由，若当前已在播放页且目标媒体与当前路由参数或引擎媒体一致则忽略导航避免 pop 重建丢失队列/随机/循环状态；PlayerSession（外部媒体通知）已在播放页时忽略，返回栈存在播放页时 popBackStack 回栈顶保留状态，否则创建外部队列播放页；无效格式与失效目标分别映射到不同 Toast 文案；Route 常量由同包 AppNavHost 提供。
+[OUTPUT]: 导出 internal openDeepLink(pending, context, navController, currentEngineMediaId)、internal shouldIgnorePlayerDeepLink(currentRoute, currentRouteMediaId, currentEngineMediaId, targetMediaId)、internal PlayerTargetNavigationAction 与 resolvePlayerTargetNavigation、internal navigateToPlayerTarget(navController, targetMediaId, currentEngineMediaId)、PLAYER_ROUTE_PATTERN 与 internal deepLinkErrorMessageRes(raw)
+[POS]: ui/navigation 的应用内深链导航适配层。AppNavHost 在消费 PendingDeepLink 与 CONTINUE_WATCHING 快捷方式时传入安全读取的引擎当前媒体 id；解析 domain.DeepLinkPolicy 结果并导航至播放器、会话播放页或目录路由，Player 目标统一经 resolvePlayerTargetNavigation/navigateToPlayerTarget 决策：若当前已在播放页且目标媒体与当前路由参数或引擎媒体一致则忽略导航避免 pop 重建丢失队列/随机/循环状态；当前不在播放页且引擎正在播放目标时 popBackStack(Routes.PLAYER, false) 回退复用播放页；当前在播放页但目标不同则替换当前播放页，否则导航新播放页；PlayerSession（外部媒体通知）已在播放页时忽略，返回栈存在播放页时 popBackStack 回栈顶保留状态，否则创建外部队列播放页；无效格式与失效目标分别映射到不同 Toast 文案；Route 常量由同包 AppNavHost 提供。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,14 @@ import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 
 internal const val PLAYER_ROUTE_PATTERN = "player/{mediaId}"
 
+/** 播放器目标导航动作：忽略、回到栈内已有播放页、替换当前播放页或新建播放页。 */
+internal enum class PlayerTargetNavigationAction {
+    IGNORE,
+    POP_TO_EXISTING_PLAYER,
+    REPLACE_CURRENT_PLAYER,
+    NAVIGATE_NEW,
+}
+
 /**
  * 当前位于播放页且目标 mediaId 与播放页路由参数或引擎当前媒体一致时忽略导航：
  * 避免通知/锁屏/同目标深链 pop 重建播放页导致队列、随机与循环状态丢失。
@@ -29,6 +37,56 @@ internal fun shouldIgnorePlayerDeepLink(
 ): Boolean {
     if (currentRoute != PLAYER_ROUTE_PATTERN) return false
     return currentRouteMediaId == targetMediaId || currentEngineMediaId == targetMediaId
+}
+
+/** 播放器目标导航纯规则：同目标保留、栈内已有目标播放页回退复用、当前播放页换目标替换或新建。 */
+internal fun resolvePlayerTargetNavigation(
+    currentRoute: String?,
+    currentRouteMediaId: Long?,
+    currentEngineMediaId: Long?,
+    targetMediaId: Long,
+): PlayerTargetNavigationAction {
+    if (shouldIgnorePlayerDeepLink(currentRoute, currentRouteMediaId, currentEngineMediaId, targetMediaId)) {
+        return PlayerTargetNavigationAction.IGNORE
+    }
+    if (currentRoute != Routes.PLAYER && currentEngineMediaId == targetMediaId) {
+        return PlayerTargetNavigationAction.POP_TO_EXISTING_PLAYER
+    }
+    if (currentRoute == Routes.PLAYER) {
+        return PlayerTargetNavigationAction.REPLACE_CURRENT_PLAYER
+    }
+    return PlayerTargetNavigationAction.NAVIGATE_NEW
+}
+
+/** 统一播放器目标导航：深链与继续观看快捷方式共用，避免同目标重建丢失队列/随机/循环状态。 */
+internal fun navigateToPlayerTarget(
+    navController: NavHostController,
+    targetMediaId: Long,
+    currentEngineMediaId: Long? = null,
+) {
+    val currentRoute = navController.currentDestination?.route
+    val currentRouteMediaId = if (currentRoute == Routes.PLAYER) {
+        navController.currentBackStackEntry?.arguments?.getLong(Routes.ARG_MEDIA_ID)
+    } else {
+        null
+    }
+    when (resolvePlayerTargetNavigation(
+        currentRoute = currentRoute,
+        currentRouteMediaId = currentRouteMediaId,
+        currentEngineMediaId = currentEngineMediaId,
+        targetMediaId = targetMediaId,
+    )) {
+        PlayerTargetNavigationAction.IGNORE -> return
+        PlayerTargetNavigationAction.POP_TO_EXISTING_PLAYER -> {
+            // 返回栈已有播放页且引擎正在播放目标媒体时只回退到该页，保留队列/随机/循环状态。
+            if (navController.popBackStack(Routes.PLAYER, inclusive = false)) return
+        }
+        PlayerTargetNavigationAction.REPLACE_CURRENT_PLAYER -> navController.popBackStack()
+        PlayerTargetNavigationAction.NAVIGATE_NEW -> Unit
+    }
+    navController.navigate(Routes.player(targetMediaId)) {
+        popUpTo(Routes.HOME) { inclusive = false }
+    }
 }
 
 /** 解析应用内深链并导航：Player 直达播放器（同目标忽略），Folder 带可选相对路径直达目录页；无效链接 Toast 提示。 */
@@ -45,32 +103,11 @@ internal fun openDeepLink(
     }
     val currentRoute = navController.currentDestination?.route
     when (target) {
-        is DeepLinkTarget.Player -> {
-            val currentRouteMediaId = if (currentRoute == Routes.PLAYER) {
-                navController.currentBackStackEntry?.arguments?.getLong(Routes.ARG_MEDIA_ID)
-            } else {
-                null
-            }
-            if (shouldIgnorePlayerDeepLink(
-                    currentRoute = currentRoute,
-                    currentRouteMediaId = currentRouteMediaId,
-                    currentEngineMediaId = currentEngineMediaId,
-                    targetMediaId = target.mediaId,
-                )
-            ) {
-                return
-            }
-            if (currentRoute != Routes.PLAYER && currentEngineMediaId == target.mediaId) {
-                // 返回栈已有播放页且引擎正在播放目标媒体时只回退到该页，保留队列/随机/循环状态。
-                if (navController.popBackStack(Routes.PLAYER, inclusive = false)) {
-                    return
-                }
-            }
-            if (currentRoute == Routes.PLAYER) navController.popBackStack()
-            navController.navigate(Routes.player(target.mediaId)) {
-                popUpTo(Routes.HOME) { inclusive = false }
-            }
-        }
+        is DeepLinkTarget.Player -> navigateToPlayerTarget(
+            navController = navController,
+            targetMediaId = target.mediaId,
+            currentEngineMediaId = currentEngineMediaId,
+        )
         is DeepLinkTarget.Folder -> {
             if (currentRoute == Routes.FOLDER) navController.popBackStack()
             navController.navigate(Routes.folder(target.folderId, target.path)) {
