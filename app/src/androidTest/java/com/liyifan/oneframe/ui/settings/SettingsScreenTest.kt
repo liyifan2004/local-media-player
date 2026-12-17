@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -171,6 +172,31 @@ class SettingsScreenTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
+    }
+
+    @Test
+    fun setting_descriptions_collapse_until_info_icon_is_tapped() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                    SettingsRoute(onBack = {})
+                }
+            }
+        }
+        val appearanceTitle = context.getString(R.string.settings_section_appearance)
+        val subtitle = context.getString(R.string.settings_follow_system_subtitle)
+        val showDetails = context.getString(R.string.components_show_details)
+        composeRule.onNodeWithText(appearanceTitle).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(subtitle).assertDoesNotExist()
+        composeRule.onAllNodesWithContentDescription(showDetails).onFirst().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(subtitle).onFirst().assertIsDisplayed()
     }
 
 }

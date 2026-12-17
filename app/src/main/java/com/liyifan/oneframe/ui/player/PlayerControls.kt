@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.components.appFocusRing、ui.components.AppFocusIconButton、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。PlayerScreen 在视频控制层与音频页中装配它们；顶栏/中心/底部控件统一无描边样式，主播放按钮保持唯一实色白圆，中心 52dp 步长键按下立即跳转并支持长按按步长连续跳转（松手停止，TalkBack 双击单次跳转），进度条使用 PlayerSeekBar 并透传 TalkBack 直接 seek 回调，同时用稳定包装的 gatedPlayerHapticFeedback 经 LocalHapticFeedback 包裹 PlayerSeekBar，使拖动起步与端点磁吸触觉按 hapticsEnabled 实时生效；顶栏始终提供「音轨与字幕」48dp 入口（用于选择内嵌轨道与附加外挂字幕）、「播放队列」48dp 入口（始终显示，默认开启并承载队列与 A-B 循环片段入口）与视频时「画中画」按钮，showDirectory 为 true 时视频标题区整块可点击打开所在目录以把顶栏控制在最多 6 个图标、无标题时保留「打开所在目录」按钮；底部工具行提供亮度/音量/倍速/锁定触控四个 48dp 热区入口并收缩时间区避免 320dp 溢出；HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
+[POS]: ui/player 的播放控制层组件集合。顶栏只保留返回、视频横竖屏切换（Fullscreen/ExitFullscreen）、画中画与设置图标，标题显示视频文件名与完整相对路径并可点击打开所在目录；中心控制组支持透明背景（视频使用），所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口并收缩时间区避免 320dp 溢出；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
@@ -91,13 +92,13 @@ fun MediaItemEntity.displayDirectory(): String =
 @Composable
 fun TopBarOverlay(
     item: MediaItemEntity,
-    hasActiveTimer: Boolean,
-    withScrim: Boolean,
-    showTitle: Boolean,
+    hasActiveTimer: Boolean = false,
+    withScrim: Boolean = false,
+    showTitle: Boolean = true,
     onBack: () -> Unit,
-    onTimerClick: () -> Unit,
-    onCycleResize: () -> Unit,
-    onOpenDirectory: () -> Unit,
+    onTimerClick: () -> Unit = {},
+    onCycleResize: () -> Unit = {},
+    onOpenDirectory: () -> Unit = {},
     onTracksClick: () -> Unit = {},
     showPipButton: Boolean = false,
     onPipClick: () -> Unit = {},
@@ -106,12 +107,15 @@ fun TopBarOverlay(
     showDirectory: Boolean = true,
     showFullscreenButton: Boolean = false,
     onFullscreenClick: () -> Unit = {},
+    isLandscape: Boolean = false,
+    showSettingsButton: Boolean = false,
+    onSettingsClick: () -> Unit = {},
 ) {
-    val directory = item.displayDirectory()
+    val titleText = item.fileName.ifBlank { item.title }
+    val relativePath = item.relativePath.ifBlank { item.displayDirectory() }
     val foreground = if (withScrim) Color.White else appColors.textPrimary
     val secondaryForeground = if (withScrim) Color.White.copy(alpha = 0.78f) else appColors.textTertiary
     val actionTint = if (withScrim) Color.White else appColors.textSecondary
-    val overlayAccent = appColors.overlayAccent(withScrim)
     val scrimModifier = if (withScrim) {
         Modifier.background(
             Brush.verticalGradient(
@@ -130,77 +134,52 @@ fun TopBarOverlay(
     val stackTitleBelow = showTitle && isPortrait
 
     fun actionButtons(): @Composable () -> Unit = {
-        AppFocusIconButton(onClick = onTimerClick) {
-            Icon(
-                imageVector = AppIcons.Timer,
-                contentDescription = if (hasActiveTimer) {
-                    stringResource(R.string.player_timer_active)
-                } else {
-                    stringResource(R.string.player_timer)
-                },
-                tint = if (hasActiveTimer) overlayAccent else actionTint,
-            )
-        }
-        AppFocusIconButton(
-            onClick = onTracksClick,
-            modifier = Modifier.size(48.dp),
-        ) {
-            Icon(
-                imageVector = AppIcons.Subtitles,
-                contentDescription = stringResource(R.string.player_tracks_and_subtitles),
-                tint = actionTint,
-            )
-        }
-        if (showQueue) {
-            AppFocusIconButton(
-                onClick = onQueueClick,
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(
-                    imageVector = AppIcons.QueueMusic,
-                    contentDescription = stringResource(R.string.player_playback_queue),
-                    tint = actionTint,
-                )
-            }
-        }
         if (item.mediaType == MediaType.VIDEO) {
             if (showFullscreenButton) {
+                val fullscreenLabel = stringResource(
+                    if (isLandscape) R.string.player_exit_fullscreen else R.string.player_force_landscape,
+                )
+                val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
                 AppFocusIconButton(
                     onClick = onFullscreenClick,
                     modifier = Modifier.size(48.dp),
+                    tooltip = fullscreenLabel,
+                    tooltipDescription = fullscreenHint,
                 ) {
                     Icon(
-                        imageVector = AppIcons.Fullscreen,
-                        contentDescription = stringResource(R.string.player_force_landscape),
+                        imageVector = if (isLandscape) AppIcons.ExitFullscreen else AppIcons.Fullscreen,
+                        contentDescription = fullscreenLabel,
                         tint = actionTint,
                     )
                 }
             }
-            AppFocusIconButton(onClick = onCycleResize) {
-                Icon(
-                    imageVector = AppIcons.AspectRatio,
-                    contentDescription = stringResource(R.string.player_cycle_aspect_ratio),
-                    tint = actionTint,
-                )
-            }
             if (showPipButton) {
+                val pipLabel = stringResource(R.string.player_picture_in_picture)
+                val pipHint = stringResource(R.string.player_pip_hint)
                 AppFocusIconButton(
                     onClick = onPipClick,
                     modifier = Modifier.size(48.dp),
+                    tooltip = pipLabel,
+                    tooltipDescription = pipHint,
                 ) {
                     Icon(
                         imageVector = AppIcons.PictureInPictureAlt,
-                        contentDescription = stringResource(R.string.player_picture_in_picture),
+                        contentDescription = pipLabel,
                         tint = actionTint,
                     )
                 }
             }
         }
-        if (!showTitle && showDirectory) {
-            AppFocusIconButton(onClick = onOpenDirectory) {
+        if (showSettingsButton) {
+            val settingsLabel = stringResource(R.string.player_player_settings)
+            AppFocusIconButton(
+                onClick = onSettingsClick,
+                modifier = Modifier.size(48.dp),
+                tooltip = settingsLabel,
+            ) {
                 Icon(
-                    imageVector = AppIcons.FolderOpen,
-                    contentDescription = stringResource(R.string.player_open_directory),
+                    imageVector = AppIcons.Settings,
+                    contentDescription = settingsLabel,
                     tint = actionTint,
                 )
             }
@@ -227,19 +206,19 @@ fun TopBarOverlay(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = item.title,
+                text = titleText,
                 style = MaterialTheme.typography.titleSmall,
                 color = foreground,
                 maxLines = if (stackTitleBelow) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (directory.isNotEmpty()) {
+            if (relativePath.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = directory,
+                    text = relativePath,
                     style = MaterialTheme.typography.bodySmall,
                     color = secondaryForeground,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -258,10 +237,14 @@ fun TopBarOverlay(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppFocusIconButton(onClick = onBack) {
+                val backLabel = stringResource(R.string.player_back)
+                AppFocusIconButton(
+                    onClick = onBack,
+                    tooltip = backLabel,
+                ) {
                     Icon(
                         imageVector = AppIcons.ArrowBack,
-                        contentDescription = stringResource(R.string.player_back),
+                        contentDescription = backLabel,
                         tint = foreground,
                     )
                 }
@@ -279,10 +262,14 @@ fun TopBarOverlay(
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppFocusIconButton(onClick = onBack) {
+            val backLabel = stringResource(R.string.player_back)
+            AppFocusIconButton(
+                onClick = onBack,
+                tooltip = backLabel,
+            ) {
                 Icon(
                     imageVector = AppIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.player_back),
+                    contentDescription = backLabel,
                     tint = foreground,
                 )
             }
@@ -307,33 +294,36 @@ private fun PlayerIconButton(
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
     background: Color = ControlBackground,
+    tooltipDescription: String? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(background)
-            .appFocusRing(
-                interactionSource = interactionSource,
-                cornerRadius = size / 2,
-                drawPressOverlay = true,
+    AppTooltip(label = contentDescription, description = tooltipDescription) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(background)
+                .appFocusRing(
+                    interactionSource = interactionSource,
+                    cornerRadius = size / 2,
+                    drawPressOverlay = true,
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint.copy(alpha = if (enabled) 1f else 0.36f),
+                modifier = Modifier.size(iconSize),
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint.copy(alpha = if (enabled) 1f else 0.36f),
-            modifier = Modifier.size(iconSize),
-        )
+        }
     }
 }
 
@@ -345,28 +335,31 @@ private fun SeekStepButton(
     background: Color,
     foreground: Color,
     onClick: () -> Unit,
+    tooltipDescription: String? = null,
 ) {
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(background)
-            .seekPressRepeat(enabled = true, focusCornerRadius = 26.dp, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = foreground,
-                modifier = Modifier.size(AppIconSize.s20),
-            )
-            Text(
-                text = stringResource(R.string.player_seek_step_seconds, seconds.toInt()),
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = foreground.copy(alpha = 0.86f),
-                maxLines = 1,
-            )
+    AppTooltip(label = contentDescription, description = tooltipDescription) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(background)
+                .seekPressRepeat(enabled = true, focusCornerRadius = 26.dp, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = foreground,
+                    modifier = Modifier.size(AppIconSize.s20),
+                )
+                Text(
+                    text = stringResource(R.string.player_seek_step_seconds, seconds.toInt()),
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = foreground.copy(alpha = 0.86f),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -384,8 +377,11 @@ fun PlayerCenterControls(
     onNext: () -> Unit,
     controlBackground: Color,
     foreground: Color = Color.White,
+    transparentBackground: Boolean = false,
 ) {
     val stepSeconds = stepMs / 1000L
+    val buttonBackground = if (transparentBackground) Color.Transparent else controlBackground
+    val primaryBackground = if (transparentBackground) Color.White.copy(alpha = 0.82f) else Color.White
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
@@ -395,25 +391,29 @@ fun PlayerCenterControls(
             contentDescription = stringResource(R.string.player_previous),
             onClick = onPrevious,
             enabled = hasPrevious,
-            background = controlBackground,
+            background = buttonBackground,
             tint = foreground,
+            tooltipDescription = stringResource(R.string.player_previous_hint),
         )
         SeekStepButton(
             icon = AppIcons.FastRewind,
             seconds = stepSeconds,
             contentDescription = stringResource(R.string.player_rewind_seconds, stepSeconds.toInt()),
-            background = controlBackground,
+            background = buttonBackground,
             foreground = foreground,
             onClick = onRewind,
+            tooltipDescription = stringResource(R.string.player_rewind_hint),
         )
         AppFocusIconButton(
             onClick = onTogglePlayPause,
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, if (appColors.isLight) appColors.outline else Color.Transparent, CircleShape),
+                .background(primaryBackground)
+                .border(1.dp, if (appColors.isLight && !transparentBackground) appColors.outline else Color.Transparent, CircleShape),
             focusCornerRadius = 36.dp,
+            tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
+            tooltipDescription = stringResource(R.string.player_play_pause_hint),
         ) {
             Icon(
                 imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
@@ -430,17 +430,19 @@ fun PlayerCenterControls(
             icon = AppIcons.FastForward,
             seconds = stepSeconds,
             contentDescription = stringResource(R.string.player_forward_seconds, stepSeconds.toInt()),
-            background = controlBackground,
+            background = buttonBackground,
             foreground = foreground,
             onClick = onForward,
+            tooltipDescription = stringResource(R.string.player_forward_hint),
         )
         PlayerIconButton(
             icon = AppIcons.SkipNext,
             contentDescription = stringResource(R.string.player_next),
             onClick = onNext,
             enabled = hasNext,
-            background = controlBackground,
+            background = buttonBackground,
             tint = foreground,
+            tooltipDescription = stringResource(R.string.player_next_hint),
         )
     }
 }
@@ -550,17 +552,6 @@ fun PlayerBottomControls(
                 )
             }
             PlayerUtilityButton(
-                icon = AppIcons.WbSunny,
-                label = formatBrightnessPercent(brightnessValue),
-                contentDescription = stringResource(R.string.player_playback_brightness),
-                active = false,
-                activeTint = overlayAccent,
-                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-                normalText = primaryText,
-                onClick = onBrightnessClick,
-            )
-            Spacer(Modifier.width(Spacing.s4))
-            PlayerUtilityButton(
                 icon = AppIcons.VolumeUp,
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
                 contentDescription = stringResource(R.string.player_playback_volume),
@@ -568,6 +559,7 @@ fun PlayerBottomControls(
                 activeTint = appColors.overlayWarning(darkOverlay),
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
+                tooltipDescription = stringResource(R.string.player_volume_hint),
                 onClick = onVolumeClick,
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -579,6 +571,7 @@ fun PlayerBottomControls(
                 activeTint = overlayAccent,
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
+                tooltipDescription = stringResource(R.string.player_speed_hint),
                 onClick = onSpeedClick,
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -599,9 +592,11 @@ private fun PlayerUtilityButton(
     activeTint: Color,
     normalTint: Color,
     normalText: Color,
+    tooltipDescription: String? = null,
     onClick: () -> Unit,
 ) {
     val tint = if (active) activeTint else normalTint
+    AppTooltip(label = contentDescription, description = tooltipDescription) {
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
@@ -627,6 +622,7 @@ private fun PlayerUtilityButton(
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = if (active) activeTint else normalText,
         )
+    }
     }
 }
 

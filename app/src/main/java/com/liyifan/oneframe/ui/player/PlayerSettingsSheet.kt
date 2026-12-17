@@ -1,0 +1,424 @@
+/*
+[INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow）、Material3（Icon、IconButton、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、AppFocusIconButton）、ui.theme（AppIcons、AppIconSize、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState
+[OUTPUT]: 导出 PlayerSettingsSheetContent 与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环）
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AbRepeatState
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppTooltip
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlayerSettingsSheetContent(
+    item: MediaItemEntity,
+    isVideo: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    resizeLabel: String,
+    brightnessValue: Float,
+    timerLabel: String?,
+    abRepeatEnabled: Boolean,
+    abRepeatState: AbRepeatState,
+    techInfo: PlayerTechInfoState = PlayerTechInfoState(),
+    onCycleResize: () -> Unit = {},
+    onBrightnessClick: () -> Unit = {},
+    onTimerClick: () -> Unit = {},
+    onTracksClick: () -> Unit = {},
+    onQueueClick: () -> Unit = {},
+    onTagsClick: (() -> Unit)? = null,
+    onOpenDirectory: (() -> Unit)? = null,
+    onOpenGlobalSettings: (() -> Unit)? = null,
+    onSetAbA: () -> Unit = {},
+    onSetAbB: () -> Unit = {},
+    onClearAb: () -> Unit = {},
+    isRecording: Boolean = false,
+    onToggleScreenRecording: (() -> Unit)? = null,
+    isCapturing: Boolean = false,
+    onCaptureFrame: (() -> Unit)? = null,
+    onStepFrame: ((Int) -> Unit)? = null,
+    onSharePlaybackPosition: (() -> Unit)? = null,
+    onShareMediaFile: (() -> Unit)? = null,
+    onOpenMediaExternally: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
+    ) {
+        Text(
+            text = stringResource(R.string.player_settings_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = appColors.textPrimary,
+        )
+        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+
+        SettingsSectionLabel(stringResource(R.string.player_settings_section_picture))
+        SettingsCard {
+            PlayerSettingsRow(
+                icon = AppIcons.AspectRatio,
+                title = stringResource(R.string.player_settings_resize),
+                value = resizeLabel,
+                hint = stringResource(R.string.player_settings_resize_hint),
+                onClick = onCycleResize,
+            )
+            SettingsDivider()
+            PlayerSettingsRow(
+                icon = AppIcons.WbSunny,
+                title = stringResource(R.string.player_settings_brightness),
+                value = formatBrightnessPercent(brightnessValue),
+                hint = stringResource(R.string.player_settings_brightness_hint),
+                onClick = onBrightnessClick,
+            )
+            SettingsDivider()
+            PlayerSettingsRow(
+                icon = AppIcons.Timer,
+                title = stringResource(R.string.player_settings_timer),
+                value = timerLabel ?: stringResource(R.string.player_settings_mode_off),
+                hint = stringResource(R.string.player_settings_timer_hint),
+                onClick = onTimerClick,
+            )
+            SettingsDivider()
+            PlayerSettingsRow(
+                icon = AppIcons.Subtitles,
+                title = stringResource(R.string.player_settings_tracks),
+                hint = stringResource(R.string.player_settings_tracks_hint),
+                onClick = onTracksClick,
+            )
+            SettingsDivider()
+            PlayerSettingsRow(
+                icon = AppIcons.QueueMusic,
+                title = stringResource(R.string.player_settings_queue),
+                hint = stringResource(R.string.player_settings_queue_hint),
+                onClick = onQueueClick,
+            )
+            if (onTagsClick != null) {
+                SettingsDivider()
+                PlayerSettingsRow(
+                    icon = AppIcons.Sell,
+                    title = stringResource(R.string.player_settings_tags),
+                    value = stringResource(R.string.player_settings_tags_value),
+                    hint = stringResource(R.string.player_settings_tags_hint),
+                    onClick = onTagsClick,
+                )
+            }
+            if (onOpenDirectory != null) {
+                SettingsDivider()
+                PlayerSettingsRow(
+                    icon = AppIcons.FolderOpen,
+                    title = stringResource(R.string.player_settings_open_directory),
+                    hint = stringResource(R.string.player_settings_open_directory_hint),
+                    onClick = onOpenDirectory,
+                )
+            }
+        }
+
+        val hasTools = isVideo && (onCaptureFrame != null || onStepFrame != null) ||
+            onToggleScreenRecording != null ||
+            onSharePlaybackPosition != null ||
+            onShareMediaFile != null ||
+            onOpenMediaExternally != null
+        if (hasTools) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            SettingsSectionLabel(stringResource(R.string.player_settings_section_tools))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                if (isVideo && onCaptureFrame != null) {
+                    PlayerToolChip(
+                        icon = AppIcons.PhotoCamera,
+                        label = stringResource(
+                            if (isCapturing) R.string.player_capture_saving else R.string.player_settings_capture,
+                        ),
+                        enabled = !isCapturing,
+                        onClick = onCaptureFrame,
+                    )
+                }
+                if (isVideo && onStepFrame != null) {
+                    PlayerToolChip(
+                        icon = AppIcons.ArrowBack,
+                        label = stringResource(R.string.player_settings_frame_previous),
+                        onClick = { onStepFrame(-1) },
+                    )
+                    PlayerToolChip(
+                        icon = AppIcons.ArrowForward,
+                        label = stringResource(R.string.player_settings_frame_next),
+                        onClick = { onStepFrame(1) },
+                    )
+                }
+                if (onToggleScreenRecording != null) {
+                    PlayerToolChip(
+                        icon = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
+                        label = stringResource(
+                            if (isRecording) R.string.player_settings_stop_record else R.string.player_settings_record,
+                        ),
+                        onClick = onToggleScreenRecording,
+                    )
+                }
+                if (onSharePlaybackPosition != null) {
+                    PlayerToolChip(
+                        icon = AppIcons.Share,
+                        label = stringResource(R.string.player_settings_share_position),
+                        onClick = onSharePlaybackPosition,
+                    )
+                }
+                if (onShareMediaFile != null) {
+                    PlayerToolChip(
+                        icon = AppIcons.Share,
+                        label = stringResource(R.string.player_settings_share_file),
+                        onClick = onShareMediaFile,
+                    )
+                }
+                if (onOpenMediaExternally != null) {
+                    PlayerToolChip(
+                        icon = AppIcons.OpenInNew,
+                        label = stringResource(R.string.player_settings_open_external),
+                        onClick = onOpenMediaExternally,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        SettingsSectionLabel(stringResource(R.string.player_settings_section_info))
+        SettingsCard {
+            var infoExpanded by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { infoExpanded = !infoExpanded }
+                    .padding(vertical = Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = item.fileName.ifBlank { item.title },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                val toggleLabel = stringResource(R.string.player_settings_media_info_toggle)
+                AppFocusIconButton(
+                    onClick = { infoExpanded = !infoExpanded },
+                    modifier = Modifier.size(AppIconSize.s36),
+                    tooltip = toggleLabel,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Info,
+                        contentDescription = toggleLabel,
+                        tint = appColors.textSecondary,
+                    )
+                }
+            }
+            if (infoExpanded) {
+                HorizontalDivider(color = appColors.borderSubtle)
+                Spacer(Modifier.height(Spacing.s8))
+                MediaInfoSection(
+                    item = item,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    techInfo = techInfo,
+                    showTitle = false,
+                    showActions = false,
+                )
+            }
+        }
+
+        if (abRepeatEnabled) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            SettingsCard {
+                AbRepeatSection(
+                    state = abRepeatState,
+                    currentPositionMs = positionMs,
+                    durationMs = durationMs,
+                    onSetA = onSetAbA,
+                    onSetB = onSetAbB,
+                    onClearAb = onClearAb,
+                )
+            }
+        }
+
+        if (onOpenGlobalSettings != null) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            SettingsCard {
+                PlayerSettingsRow(
+                    icon = AppIcons.Settings,
+                    title = stringResource(R.string.player_settings_global),
+                    hint = stringResource(R.string.player_settings_global_hint),
+                    onClick = onOpenGlobalSettings,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = appColors.textSecondary,
+        modifier = Modifier.padding(bottom = Spacing.s8),
+    )
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = appColors.surfaceElevated,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(color = appColors.borderSubtle)
+}
+
+@Composable
+private fun PlayerSettingsRow(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    onClick: () -> Unit,
+    value: String? = null,
+) {
+    AppTooltip(label = title, description = hint) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = appColors.accent,
+                modifier = Modifier.size(AppIconSize.s20),
+            )
+            Spacer(Modifier.width(AppSpacing.inlineGap))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = appColors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(Spacing.s4))
+            }
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = appColors.textTertiary,
+                modifier = Modifier.size(AppIconSize.s18),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerToolChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    AppTooltip(label = label) {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            shape = MaterialTheme.shapes.small,
+            color = appColors.surfaceElevated,
+            contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary,
+            border = BorderStroke(1.dp, appColors.controlBorder),
+            modifier = Modifier.heightIn(min = 44.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(AppIconSize.s18),
+                )
+                Spacer(Modifier.width(Spacing.s4))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}

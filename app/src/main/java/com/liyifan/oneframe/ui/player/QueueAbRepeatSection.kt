@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、getValue、setValue、mutableStateOf、remember）、foundation（Column/FlowRow/Row/Spacer/fillMaxWidth/height/Arrangement、ExperimentalLayoutApi）、Material3（MaterialTheme、Text）、ui.res.stringResource、R.string.player_ab_* 资源、domain（AbRepeatError、AbRepeatPolicy、AbRepeatState）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 internal 可组合 AbRepeatSection 与文件内私有 abRepeatErrorLabel
-[POS]: ui/player 队列弹层的 A-B 循环控制区：显示 A/B 点时间、当前位置与设为 A 点/设为 B 点/清除循环按钮，B 点设置失败时内联校验错误提示；由 QueueSheetContent 调用，不持有跨条目状态；全部文案取自字符串资源。
+[POS]: ui/player 播放设置弹层的 A-B 循环控制区（仅设置开启时显示）：显示 A/B 点时间、当前位置与设为 A 点/设为 B 点/清除循环按钮，B 点设置失败时内联校验错误提示；由 QueueSheetContent 调用，不持有跨条目状态；全部文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

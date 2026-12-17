@@ -63,21 +63,19 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 withScrim = isVideo,
                 showTitle = isVideo,
                 onBack = actions.onBack,
-                onTimerClick = actions.openTimerSheet,
-                onCycleResize = actions.cycleResize,
                 onOpenDirectory = {
                     if (showDirectory) {
                         actions.onOpenDirectory(item.folderId, item.parentPath)
                     }
                 },
-                onTracksClick = actions.openTracksSheet,
                 showPipButton = isVideo,
                 onPipClick = actions.enterPip,
-                showQueue = true,
-                onQueueClick = actions.openQueueSheet,
                 showDirectory = showDirectory,
-                showFullscreenButton = isVideo && !isLandscape,
-                onFullscreenClick = { actions.forceLandscape() },
+                showFullscreenButton = isVideo,
+                onFullscreenClick = { actions.toggleFullscreenOrientation(isLandscape) },
+                isLandscape = isLandscape,
+                showSettingsButton = true,
+                onSettingsClick = actions.openSettingsSheet,
             )
             if (incognitoActive) {
                 Surface(

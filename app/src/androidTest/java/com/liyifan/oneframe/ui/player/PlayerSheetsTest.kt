@@ -196,7 +196,7 @@ class PlayerSheetsTest {
     }
 
     @Test
-    fun queue_sheet_video_shows_frame_step_actions_and_invokes_callbacks() {
+    fun player_settings_video_shows_media_tools_and_invokes_callbacks() {
         val video = queueItem(1L, "测试视频", 60_000L).copy(
             uri = "file:///test/1.mp4",
             fileName = "测试视频.mp4",
@@ -204,6 +204,77 @@ class PlayerSheetsTest {
             relativePath = "测试视频.mp4",
         )
         val directions = mutableListOf<Int>()
+        var captured = 0
+        var recorded = 0
+        composeRule.setContent {
+            OneFrameTheme {
+                PlayerSettingsSheetContent(
+                    item = video,
+                    isVideo = true,
+                    positionMs = 0L,
+                    durationMs = 60_000L,
+                    resizeLabel = context.getString(R.string.player_resize_fit),
+                    brightnessValue = 0.5f,
+                    timerLabel = null,
+                    abRepeatEnabled = false,
+                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                    onStepFrame = { directions += it },
+                    onCaptureFrame = { captured++ },
+                    onToggleScreenRecording = { recorded++ },
+                    onSharePlaybackPosition = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_capture))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, captured)
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_previous))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_next))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(listOf(-1, 1), directions)
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_record))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, recorded)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_previous))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun player_settings_audio_hides_frame_step_actions() {
+        val audio = queueItem(1L, "测试音频", 60_000L)
+        composeRule.setContent {
+            OneFrameTheme {
+                PlayerSettingsSheetContent(
+                    item = audio,
+                    isVideo = false,
+                    positionMs = 0L,
+                    durationMs = 60_000L,
+                    resizeLabel = context.getString(R.string.player_resize_fit),
+                    brightnessValue = 0.5f,
+                    timerLabel = null,
+                    abRepeatEnabled = false,
+                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                    onStepFrame = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_previous))
+            .assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_frame_next))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun queue_sheet_ignores_legacy_media_tools_and_ab_controls() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(
+            mediaType = MediaType.VIDEO,
+            fileName = "测试视频.mp4",
+        )
         composeRule.setContent {
             OneFrameTheme {
                 QueueSheetContent(
@@ -212,38 +283,101 @@ class PlayerSheetsTest {
                     repeatMode = RepeatMode.OFF,
                     onRepeatModeChange = {},
                     onSelectIndex = {},
-                    onStepFrame = { directions += it },
+                    onStepFrame = {},
+                    onSetA = {},
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_previous))
+        composeRule.onNodeWithText(context.getString(R.string.player_ab_repeat_title))
+            .assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.player_media_info_title))
+            .assertDoesNotExist()
+        composeRule.onNodeWithText(context.getString(R.string.player_queue_section_mode))
             .assertIsDisplayed()
-            .performClick()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_next))
+        composeRule.onNodeWithText(context.getString(R.string.player_queue_section_list))
             .assertIsDisplayed()
-            .performClick()
-        assertEquals(listOf(-1, 1), directions)
     }
 
     @Test
-    fun queue_sheet_audio_hides_frame_step_actions() {
-        val audio = queueItem(1L, "测试音频", 60_000L)
+    fun player_settings_ab_repeat_hidden_by_default_and_shown_when_enabled() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
         composeRule.setContent {
             OneFrameTheme {
-                QueueSheetContent(
-                    items = listOf(audio),
-                    currentMediaId = 1L,
-                    repeatMode = RepeatMode.OFF,
-                    onRepeatModeChange = {},
-                    onSelectIndex = {},
-                    onStepFrame = {},
+                PlayerSettingsSheetContent(
+                    item = video,
+                    isVideo = true,
+                    positionMs = 0L,
+                    durationMs = 60_000L,
+                    resizeLabel = context.getString(R.string.player_resize_fit),
+                    brightnessValue = 0.5f,
+                    timerLabel = null,
+                    abRepeatEnabled = false,
+                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_previous))
+        composeRule.onNodeWithText(context.getString(R.string.player_ab_repeat_title))
             .assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(context.getString(R.string.player_frame_next))
-            .assertDoesNotExist()
+    }
+
+    @Test
+    fun player_settings_ab_repeat_shown_when_enabled() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
+        composeRule.setContent {
+            OneFrameTheme {
+                PlayerSettingsSheetContent(
+                    item = video,
+                    isVideo = true,
+                    positionMs = 10_000L,
+                    durationMs = 60_000L,
+                    resizeLabel = context.getString(R.string.player_resize_fit),
+                    brightnessValue = 0.5f,
+                    timerLabel = null,
+                    abRepeatEnabled = true,
+                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.player_ab_repeat_title))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun player_settings_global_settings_and_tags_actions_invoke_callbacks() {
+        val video = queueItem(1L, "测试视频", 60_000L).copy(mediaType = MediaType.VIDEO)
+        var globalClicks = 0
+        var tagClicks = 0
+        var resizeClicks = 0
+        composeRule.setContent {
+            OneFrameTheme {
+                PlayerSettingsSheetContent(
+                    item = video,
+                    isVideo = true,
+                    positionMs = 0L,
+                    durationMs = 60_000L,
+                    resizeLabel = context.getString(R.string.player_resize_fit),
+                    brightnessValue = 0.5f,
+                    timerLabel = null,
+                    abRepeatEnabled = false,
+                    abRepeatState = com.liyifan.oneframe.domain.AbRepeatPolicy.start(),
+                    onCycleResize = { resizeClicks++ },
+                    onTagsClick = { tagClicks++ },
+                    onOpenGlobalSettings = { globalClicks++ },
+                )
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_resize))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_tags))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(context.getString(R.string.player_settings_global))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, resizeClicks)
+        assertEquals(1, tagClicks)
+        assertEquals(1, globalClicks)
     }
 
     @Test
@@ -339,6 +473,73 @@ class PlayerSheetsTest {
             }
         }
         composeRule.onAllNodesWithContentDescription(removeLabel).assertCountEquals(0)
+    }
+
+    @Test
+    fun top_bar_shows_file_name_and_full_relative_path() {
+        val video = MediaItemEntity(
+            id = 9L,
+            folderId = 1L,
+            uri = "file:///test/anime/s01/01.mp4",
+            title = "第 1 集",
+            fileName = "01.mp4",
+            mediaType = MediaType.VIDEO,
+            durationMs = 60_000L,
+            sizeBytes = 1024L,
+            relativePath = "动画/第一季/01.mp4",
+            parentPath = "动画/第一季",
+            addedAt = 0L,
+        )
+        composeRule.setContent {
+            OneFrameTheme {
+                TopBarOverlay(
+                    item = video,
+                    withScrim = false,
+                    showTitle = true,
+                    onBack = {},
+                    onOpenDirectory = {},
+                    showSettingsButton = true,
+                )
+            }
+        }
+        composeRule.onNodeWithText("01.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("动画/第一季/01.mp4").assertIsDisplayed()
+        composeRule.onNodeWithText("动画/第一季").assertDoesNotExist()
+    }
+
+    @Test
+    fun top_bar_landscape_offers_exit_fullscreen_action() {
+        val video = MediaItemEntity(
+            id = 10L,
+            folderId = 1L,
+            uri = "file:///test/1.mp4",
+            title = "测试视频",
+            fileName = "1.mp4",
+            mediaType = MediaType.VIDEO,
+            durationMs = 60_000L,
+            sizeBytes = 1024L,
+            relativePath = "1.mp4",
+            parentPath = "",
+            addedAt = 0L,
+        )
+        composeRule.setContent {
+            OneFrameTheme {
+                TopBarOverlay(
+                    item = video,
+                    withScrim = false,
+                    showTitle = true,
+                    onBack = {},
+                    onOpenDirectory = {},
+                    showFullscreenButton = true,
+                    showSettingsButton = true,
+                    isLandscape = true,
+                )
+            }
+        }
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_exit_fullscreen))
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.player_player_settings))
+            .assertIsDisplayed()
     }
 
     private fun queueItem(id: Long, title: String, durationMs: Long): MediaItemEntity =

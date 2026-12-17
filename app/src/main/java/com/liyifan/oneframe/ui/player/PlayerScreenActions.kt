@@ -77,6 +77,7 @@ internal class PlayerScreenActions(
         ui.tracksSheetVisible = false
         ui.brightnessSheetVisible = false
         ui.queueSheetVisible = false
+        ui.settingsSheetVisible = false
     }
 
     private fun restoreLongPressSpeedIfNeeded() {
@@ -86,10 +87,15 @@ internal class PlayerScreenActions(
         }
     }
 
-    /** 竖屏视频强制横屏放大：直接锁定横屏，不受系统自动旋转设置影响，离开播放页恢复原方向。 */
-    fun forceLandscape() {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    /** 横竖屏放大切换：竖屏时锁定横屏，横屏时切回竖屏，不受系统自动旋转设置影响，离开播放页恢复原方向。 */
+    fun toggleFullscreenOrientation(isLandscape: Boolean) {
+        activity?.requestedOrientation = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
         touchControls()
+        closeSettingsSheet()
     }
 
     fun lockControls() {
@@ -421,6 +427,37 @@ internal class PlayerScreenActions(
     val closeQueueSheet: () -> Unit = {
         ui.queueSheetVisible = false
         touchControls()
+    }
+
+    val openSettingsSheet: () -> Unit = openSettings@{
+        if (ui.isControlsLocked) return@openSettings
+        ui.settingsSheetVisible = true
+        touchControls()
+    }
+
+    val closeSettingsSheet: () -> Unit = {
+        ui.settingsSheetVisible = false
+        touchControls()
+    }
+
+    val openBrightnessSheetFromSettings: () -> Unit = {
+        ui.settingsSheetVisible = false
+        openBrightnessSheet()
+    }
+
+    val openTimerSheetFromSettings: () -> Unit = {
+        ui.settingsSheetVisible = false
+        openTimerSheet()
+    }
+
+    val openTracksSheetFromSettings: () -> Unit = {
+        ui.settingsSheetVisible = false
+        openTracksSheet()
+    }
+
+    val openQueueSheetFromSettings: () -> Unit = {
+        ui.settingsSheetVisible = false
+        openQueueSheet()
     }
 
     val onSpeedPreview: (Float) -> Unit = { option -> applySpeed(option, false) }

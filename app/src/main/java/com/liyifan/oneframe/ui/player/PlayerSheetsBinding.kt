@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SpeedScopePolicy
@@ -44,7 +45,16 @@ internal fun PlayerSheetsBinding(
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
     onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
+    sleepRemainingText: String? = null,
+    onOpenTags: (() -> Unit)? = null,
+    onOpenDirectory: (() -> Unit)? = null,
+    onOpenGlobalSettings: (() -> Unit)? = null,
 ) {
+    val timerEndOfCurrentLabel = stringResource(R.string.player_timer_end_of_current_short)
+    val resizeLabel = stringResource(PlayerResizeModes[ui.resizeIndex].second)
+    val isVideo = item.mediaType == com.liyifan.oneframe.domain.MediaType.VIDEO
+    val settingsTimerLabel = sleepRemainingText
+        ?: if (SleepTimerPolicy.isEndOfCurrent(sleepTimerState)) timerEndOfCurrentLabel else null
     PlayerSheetsHost(
         speedSheetVisible = ui.speedSheetVisible,
         speedSheetState = sheetStates.speed,
@@ -127,5 +137,41 @@ internal fun PlayerSheetsBinding(
         onSharePlaybackPosition = onSharePlaybackPosition,
         onShareMediaFile = onShareMediaFile,
         onOpenMediaExternally = onOpenMediaExternally,
+        settingsSheetVisible = ui.settingsSheetVisible,
+        settingsSheetState = sheetStates.settings,
+        onSettingsDismiss = actions.closeSettingsSheet,
+        settingsSheetContent = {
+            PlayerSettingsSheetContent(
+                item = item,
+                isVideo = isVideo,
+                positionMs = ui.currentPositionMs,
+                durationMs = ui.durationMs,
+                resizeLabel = resizeLabel,
+                brightnessValue = ui.brightnessValue,
+                timerLabel = settingsTimerLabel,
+                abRepeatEnabled = settings.abRepeatEnabled,
+                abRepeatState = itemUi.abRepeatState,
+                techInfo = trackUiState.techInfo,
+                onCycleResize = actions.cycleResize,
+                onBrightnessClick = actions.openBrightnessSheetFromSettings,
+                onTimerClick = actions.openTimerSheetFromSettings,
+                onTracksClick = actions.openTracksSheetFromSettings,
+                onQueueClick = actions.openQueueSheetFromSettings,
+                onTagsClick = onOpenTags,
+                onOpenDirectory = if (!isExternalMediaId(item.id)) onOpenDirectory else null,
+                onOpenGlobalSettings = onOpenGlobalSettings,
+                onSetAbA = actions.setAbPointA,
+                onSetAbB = actions.setAbPointB,
+                onClearAb = actions.clearAbRepeat,
+                isRecording = isRecording,
+                onToggleScreenRecording = onToggleScreenRecording,
+                isCapturing = isCapturing,
+                onCaptureFrame = onCaptureFrame,
+                onStepFrame = onStepFrame,
+                onSharePlaybackPosition = onSharePlaybackPosition,
+                onShareMediaFile = onShareMediaFile,
+                onOpenMediaExternally = onOpenMediaExternally,
+            )
+        },
     )
 }

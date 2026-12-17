@@ -105,6 +105,7 @@ fun PlayerSystemBarsEffect(
     tracksSheetVisible: Boolean = false,
     brightnessSheetVisible: Boolean = false,
     queueSheetVisible: Boolean = false,
+    settingsSheetVisible: Boolean = false,
     isInPip: Boolean = false,
 ) {
     val paletteIsLight = appColors.isLight
@@ -119,6 +120,7 @@ fun PlayerSystemBarsEffect(
         tracksSheetVisible,
         brightnessSheetVisible,
         queueSheetVisible,
+        settingsSheetVisible,
         isInPip,
         isVideo,
         activity,
@@ -141,7 +143,8 @@ fun PlayerSystemBarsEffect(
                 !longPressHolding &&
                 !tracksSheetVisible &&
                 !brightnessSheetVisible &&
-                !queueSheetVisible
+                !queueSheetVisible &&
+                !settingsSheetVisible
             if (shouldHideSystemBars) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -189,6 +192,7 @@ fun AutoHideControlsEffect(
     tracksSheetVisible: Boolean = false,
     brightnessSheetVisible: Boolean = false,
     queueSheetVisible: Boolean = false,
+    settingsSheetVisible: Boolean = false,
     isLocked: Boolean = false,
 ) {
     val currentOnAutoHide by rememberUpdatedState(onAutoHide)
@@ -203,6 +207,7 @@ fun AutoHideControlsEffect(
         tracksSheetVisible,
         brightnessSheetVisible,
         queueSheetVisible,
+        settingsSheetVisible,
         isEnded,
         hasPlaybackError,
         isDraggingSeek,
@@ -220,6 +225,7 @@ fun AutoHideControlsEffect(
             !tracksSheetVisible &&
             !brightnessSheetVisible &&
             !queueSheetVisible &&
+            !settingsSheetVisible &&
             !isDraggingSeek &&
             !isVerticalAdjusting &&
             !hasPlaybackError &&

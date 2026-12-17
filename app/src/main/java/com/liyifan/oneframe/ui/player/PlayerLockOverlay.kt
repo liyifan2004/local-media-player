@@ -49,6 +49,7 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
+import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -62,7 +63,9 @@ internal fun PlayerLockEntryButton(
 ) {
     val lockLabel = stringResource(R.string.player_lock_controls)
     val unlockedState = stringResource(R.string.player_lock_state_unlocked)
+    val lockHint = stringResource(R.string.player_lock_hint)
     val interactionSource = remember { MutableInteractionSource() }
+    AppTooltip(label = lockLabel, description = lockHint) {
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -91,6 +94,7 @@ internal fun PlayerLockEntryButton(
             tint = tint,
             modifier = Modifier.size(AppIconSize.s20),
         )
+    }
     }
 }
 

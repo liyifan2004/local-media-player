@@ -62,6 +62,7 @@ internal class PlayerScreenState(
     var tracksSheetVisible by mutableStateOf(false)
     var brightnessSheetVisible by mutableStateOf(false)
     var queueSheetVisible by mutableStateOf(false)
+    var settingsSheetVisible by mutableStateOf(false)
     var volumeLevel by mutableFloatStateOf(initialVolumeLevel)
     var equalizerSupported by mutableStateOf(equalizerSupportedInitially)
     var equalizerEnabled by mutableStateOf(equalizerEnabledInitially)
@@ -104,6 +105,7 @@ internal class PlayerSheetStates(
     val tracks: SheetState,
     val brightness: SheetState,
     val queue: SheetState,
+    val settings: SheetState,
 )
 
 @Stable
@@ -171,7 +173,8 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
     val tracks = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val brightness = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val queue = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    return remember(speed, volume, timer, tracks, brightness, queue) {
+    val settings = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    return remember(speed, volume, timer, tracks, brightness, queue, settings) {
         PlayerSheetStates(
             speed = speed,
             volume = volume,
@@ -179,6 +182,7 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
             tracks = tracks,
             brightness = brightness,
             queue = queue,
+            settings = settings,
         )
     }
 }

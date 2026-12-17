@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
-[OUTPUT]: 导出 AppIcons（67 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
+[OUTPUT]: 导出 AppIcons（68 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
 [POS]: ui/theme 的图标唯一来源。由 lucide-static v0.468.0 SVG 路径转换生成（24dp 视口、2dp 圆角描边；Star 为实心变体），界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,6 +82,7 @@ object AppIcons {
     val WarningAmber: ImageVector by lazy { lucide("WarningAmber", listOf("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"), filled = false) }
     val WbSunny: ImageVector by lazy { lucide("WbSunny", listOf("M8,12 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"), filled = false) }
     val Fullscreen: ImageVector by lazy { lucide("Fullscreen", listOf("M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"), filled = false) }
+    val ExitFullscreen: ImageVector by lazy { lucide("ExitFullscreen", listOf("M8 3v3a2 2 0 0 1-2 2H3", "M21 8h-3a2 2 0 0 1-2-2V3", "M3 16h3a2 2 0 0 1 2 2v3", "M16 21v-3a2 2 0 0 1 2-2h3"), filled = false) }
 
     val CheckCircle: ImageVector by lazy {
         lucide("CheckCircle", listOf("M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z", "M9 12 L11 14 L15 10"))

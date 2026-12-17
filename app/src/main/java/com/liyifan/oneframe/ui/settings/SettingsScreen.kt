@@ -158,6 +158,7 @@ fun SettingsRoute(
         onAutoPipEnabledChange = repository::setAutoPipEnabled,
         onAutoPlayNextChange = repository::setAutoPlayNext,
         onPersistentPlayerChromeChange = repository::setPersistentPlayerChrome,
+        onAbRepeatEnabledChange = repository::setAbRepeatEnabled,
         onSubtitleSizeSelect = repository::setSubtitleSize,
         onSubtitlePositionSelect = repository::setSubtitlePosition,
         onSubtitleBackgroundSelect = repository::setSubtitleBackground,
@@ -212,6 +213,7 @@ private fun SettingsScreen(
     onAutoPipEnabledChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onPersistentPlayerChromeChange: (Boolean) -> Unit,
+    onAbRepeatEnabledChange: (Boolean) -> Unit,
     onSubtitleSizeSelect: (SubtitleSize) -> Unit,
     onSubtitlePositionSelect: (SubtitlePosition) -> Unit,
     onSubtitleBackgroundSelect: (SubtitleBackground) -> Unit,
@@ -630,6 +632,13 @@ private fun SettingsScreen(
                             }
                             item(key = "advanced-privacy-card") {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
+                                    SwitchRow(
+                                        title = stringResource(R.string.settings_ab_repeat_title),
+                                        subtitle = stringResource(R.string.settings_ab_repeat_subtitle),
+                                        checked = settings.abRepeatEnabled,
+                                        onCheckedChange = onAbRepeatEnabledChange,
+                                    )
+                                    HorizontalDivider(color = appColors.borderSubtle)
                                     SwitchRow(
                                         title = stringResource(R.string.settings_incognito_title),
                                         subtitle = stringResource(R.string.settings_incognito_subtitle),

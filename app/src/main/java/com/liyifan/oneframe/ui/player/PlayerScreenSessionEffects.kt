@@ -133,6 +133,7 @@ internal fun PlayerPipTransitionEffect(
             ui.tracksSheetVisible = false
             ui.brightnessSheetVisible = false
             ui.queueSheetVisible = false
+            ui.settingsSheetVisible = false
             ui.verticalMode = VerticalMode.NONE
             ui.isDraggingSeek = false
         } else if (ui.pipWasActive) {

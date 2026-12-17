@@ -36,6 +36,7 @@ class AppSettingsDefaultsTest {
         assertFalse(defaults.incognitoPlayback)
         assertFalse(defaults.autoPipEnabled)
         assertTrue(defaults.autoPlayNext)
+        assertFalse(defaults.abRepeatEnabled)
         assertEquals(SubtitleSize.STANDARD, defaults.subtitleSize)
         assertEquals(SubtitlePosition.STANDARD, defaults.subtitlePosition)
         assertEquals(SubtitleBackground.SEMI, defaults.subtitleBackground)
@@ -61,6 +62,7 @@ class AppSettingsDefaultsTest {
         assertTrue(encoded.contains("\"playerOrientation\":\"auto\""))
         assertTrue(encoded.contains("\"equalizerEnabled\":false"))
         assertTrue(encoded.contains("\"autoPlayNext\":true"))
+        assertTrue(encoded.contains("\"abRepeatEnabled\":false"))
         assertTrue(encoded.contains("\"hapticsEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleTextColor\":\"white\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"standard\""))
@@ -82,6 +84,7 @@ class AppSettingsDefaultsTest {
         assertTrue(SettingsCodec.parseGestureDoubleTapSeekEnabled(null))
         assertTrue(SettingsCodec.parseGestureLongPressSpeedEnabled(null))
         assertTrue(SettingsCodec.parseAutoPlayNext(null))
+        assertFalse(SettingsCodec.parseAbRepeatEnabled(null))
         assertTrue(SettingsCodec.parseHapticsEnabled(null))
         assertEquals(VolumeGainPolicy.DEFAULT_LEVEL, SettingsCodec.parseAppVolumeLevel(null), 0f)
     }

@@ -324,6 +324,7 @@ fun AppNavHost(
                 onOpenDirectory = { folderId, path ->
                     navController.navigate(Routes.folder(folderId, path))
                 },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
     }

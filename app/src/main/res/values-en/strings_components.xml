@@ -14,4 +14,7 @@
     <string name="media_status_in_progress_format">%1$d%% watched</string>
     <string name="media_tags_add">Add tag</string>
     <string name="media_tags_more_format">+%1$d</string>
+
+    <string name="components_show_details">Show details</string>
+    <string name="components_hide_details">Hide details</string>
 </resources>

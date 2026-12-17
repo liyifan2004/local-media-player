@@ -298,11 +298,11 @@ fun PlayerSeekBar(
 
         if (isScrubbing) {
             val hasPreview = scrubPreview != null
-            val bubbleWidth = if (hasPreview) 112.dp else ScrubBubbleWidth
+            val bubbleWidth = if (hasPreview) 188.dp else ScrubBubbleWidth
             val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
             val maxOffset = (barWidthPx - bubbleWidthPx).coerceAtLeast(0f)
             val xOffset = (barWidthPx * fraction - bubbleWidthPx / 2f).coerceIn(0f, maxOffset)
-            val yOffset = if (hasPreview) -with(density) { 84.dp.toPx() }.roundToInt() else 0
+            val yOffset = if (hasPreview) -with(density) { 140.dp.toPx() }.roundToInt() else 0
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -322,8 +322,8 @@ fun PlayerSeekBar(
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .width(104.dp)
-                                .height(58.dp)
+                                .width(176.dp)
+                                .height(99.dp)
                                 .clip(RoundedCornerShape(6.dp)),
                         )
                         Spacer(Modifier.height(Spacing.s4))

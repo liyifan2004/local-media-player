@@ -26,6 +26,7 @@ fun PlayerRoute(
     viewModel: PlayerViewModel,
     onBack: () -> Unit,
     onOpenDirectory: (folderId: Long, path: String) -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState
@@ -61,6 +62,7 @@ fun PlayerRoute(
                 viewModel = viewModel,
                 onBack = onBack,
                 onOpenDirectory = onOpenDirectory,
+                onOpenSettings = onOpenSettings,
             )
         }
     }

@@ -14,4 +14,7 @@
     <string name="media_status_in_progress_format">观看 %1$d%%</string>
     <string name="media_tags_add">添加标签</string>
     <string name="media_tags_more_format">+%1$d</string>
+
+    <string name="components_show_details">查看说明</string>
+    <string name="components_hide_details">收起说明</string>
 </resources>

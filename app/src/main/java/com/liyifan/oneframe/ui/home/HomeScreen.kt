@@ -289,7 +289,7 @@ private fun HomeScreen(
                             bottom = AppSpacing.screenBottom,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
                     ) {
                         sections.forEach { section ->
                             when (section) {
@@ -354,7 +354,6 @@ private fun HomeScreen(
                                                 state.folders.size,
                                                 state.totalMediaCount,
                                             ),
-                                            modifier = Modifier.padding(top = Spacing.s8),
                                         )
                                     }
                                     items(

@@ -63,6 +63,8 @@ internal fun MediaInfoSection(
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
+    showTitle: Boolean = true,
+    showActions: Boolean = true,
 ) {
     val paneTitleText = stringResource(R.string.player_media_info_pane_title)
     val unknownLabel = stringResource(R.string.player_media_info_unknown)
@@ -71,16 +73,20 @@ internal fun MediaInfoSection(
             .fillMaxWidth()
             .semantics { paneTitle = paneTitleText },
     ) {
+        if (showTitle || showActions) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (showTitle) {
             Text(
                 text = stringResource(R.string.player_media_info_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
             )
+            }
             Spacer(Modifier.weight(1f))
+            if (showActions) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -111,6 +117,8 @@ internal fun MediaInfoSection(
                     OpenExternallyAction(onClick = onOpenMediaExternally)
                 }
             }
+            }
+        }
         }
         Spacer(Modifier.height(AppSpacing.tightGap))
         MediaInfoRow(

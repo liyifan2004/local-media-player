@@ -104,6 +104,10 @@ fun PlayerSheetsHost(
     onEqualizerPresetSelect: (EqualizerPreset) -> Unit = {},
     equalizerBandValues: List<Int>? = null,
     onEqualizerBandChange: (Int, Int) -> Unit = { _, _ -> },
+    settingsSheetVisible: Boolean = false,
+    settingsSheetState: SheetState? = null,
+    onSettingsDismiss: () -> Unit = {},
+    settingsSheetContent: (@Composable () -> Unit)? = null,
 ) {
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
@@ -253,4 +257,18 @@ fun PlayerSheetsHost(
             )
         }
     }
+    if (settingsSheetVisible && settingsSheetContent != null) {
+        val resolvedSettingsSheetState = settingsSheetState
+            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onSettingsDismiss,
+            sheetState = resolvedSettingsSheetState,
+            containerColor = appColors.surface,
+            shape = sheetShape,
+            dragHandle = dragHandle,
+        ) {
+            settingsSheetContent()
+        }
+    }
+
 }

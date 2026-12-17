@@ -47,6 +47,7 @@ class AppSettingsBackupTest {
             incognitoPlayback = true,
             autoPipEnabled = true,
             autoPlayNext = false,
+            abRepeatEnabled = true,
             subtitleSize = SubtitleSize.XLARGE,
             subtitlePosition = SubtitlePosition.HIGH,
             subtitleBackground = SubtitleBackground.SOLID,
@@ -66,6 +67,7 @@ class AppSettingsBackupTest {
         assertTrue(encoded.contains("\"incognitoPlayback\":true"))
         assertTrue(encoded.contains("\"autoPipEnabled\":true"))
         assertTrue(encoded.contains("\"autoPlayNext\":false"))
+        assertTrue(encoded.contains("\"abRepeatEnabled\":true"))
         assertTrue(encoded.contains("\"subtitleSize\":\"xlarge\""))
         assertTrue(encoded.contains("\"subtitlePosition\":\"high\""))
         assertTrue(encoded.contains("\"subtitleBackground\":\"solid\""))
@@ -107,6 +109,7 @@ class AppSettingsBackupTest {
         assertTrue(partial.gestureHorizontalSeekEnabled)
         assertFalse(partial.gestureDoubleTapSeekEnabled)
         assertTrue(partial.gestureLongPressSpeedEnabled)
+        assertFalse(missingInV2.abRepeatEnabled)
 
         listOf(
             "\"gestureHorizontalSeekEnabled\":\"no\"",

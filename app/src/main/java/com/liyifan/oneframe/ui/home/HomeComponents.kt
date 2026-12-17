@@ -117,7 +117,7 @@ internal fun ContinueHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isLandscape) 176.dp else 216.dp)
+            .height(if (isLandscape) 168.dp else 184.dp)
             .clip(shape)
             .clickable(onClickLabel = primaryLabel) { onPlayItem(primary.id) },
     ) {
@@ -145,7 +145,7 @@ internal fun ContinueHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(Spacing.s16),
+                .padding(Spacing.s12),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +220,7 @@ internal fun ContinueHeroCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                Spacer(Modifier.height(AppSpacing.tightGap))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -313,7 +313,7 @@ internal fun FolderTile(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(if (wide) 2.2f else 1.5f),
+                    .aspectRatio(if (wide) 2.8f else 1.9f),
             ) {
                 if (summary.coverItems.isEmpty()) {
                     Box(
@@ -448,13 +448,13 @@ internal fun FolderTile(
                 modifier = Modifier.padding(
                     start = Spacing.s12,
                     end = Spacing.s12,
-                    top = Spacing.s12,
-                    bottom = Spacing.s12,
+                    top = Spacing.s8,
+                    bottom = Spacing.s8,
                 ),
             ) {
                 Text(
                     text = displayName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -471,7 +471,7 @@ internal fun FolderTile(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(AppSpacing.inlineGap))
+                Spacer(Modifier.height(AppSpacing.tightGap))
                 if (isScanning) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(

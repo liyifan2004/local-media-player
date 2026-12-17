@@ -237,4 +237,7 @@
     <string name="settings_reset_confirm">Reset</string>
     <string name="settings_reset_success">Settings reset to defaults</string>
     <string name="settings_reset_failure">Failed to reset settings. Try again.</string>
+
+    <string name="settings_ab_repeat_title">A-B repeat</string>
+    <string name="settings_ab_repeat_subtitle">Off by default. When enabled, A-B loop controls appear in the player Settings sheet.</string>
 </resources>

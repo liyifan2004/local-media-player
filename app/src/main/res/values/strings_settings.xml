@@ -237,4 +237,7 @@
     <string name="settings_reset_confirm">恢复默认</string>
     <string name="settings_reset_success">已恢复默认设置</string>
     <string name="settings_reset_failure">恢复默认设置失败，请重试</string>
+
+    <string name="settings_ab_repeat_title">A-B 循环</string>
+    <string name="settings_ab_repeat_subtitle">默认关闭。开启后在播放器「设置」中显示 A-B 循环控制。</string>
 </resources>

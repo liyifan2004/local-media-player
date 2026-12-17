@@ -41,6 +41,11 @@ import com.liyifan.oneframe.playback.LocalPlaybackEngine
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
+import com.liyifan.oneframe.ui.settings.LocalMediaRepository
+import com.liyifan.oneframe.ui.folder.FolderTagController
+import com.liyifan.oneframe.ui.folder.FolderTagDialog
+import com.liyifan.oneframe.ui.folder.FolderTagUiState
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -50,6 +55,7 @@ internal fun PlayerScreen(
     viewModel: PlayerViewModel,
     onBack: () -> Unit,
     onOpenDirectory: (folderId: Long, path: String) -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val incognitoHudText = stringResource(R.string.player_hud_incognito_playback)
@@ -103,6 +109,17 @@ internal fun PlayerScreen(
 
     val ui = rememberPlayerScreenState(item, settings, engine)
     val captureScope = rememberCoroutineScope()
+    val mediaRepository = LocalMediaRepository.current
+    val tagController = remember(mediaRepository, captureScope) {
+        mediaRepository?.let { repository ->
+            FolderTagController(repository = repository, scope = captureScope, messageSink = {})
+        }
+    }
+    val tagStateFlow = remember(tagController) {
+        tagController?.state ?: MutableStateFlow(FolderTagUiState())
+    }
+    val tagState by tagStateFlow.collectAsStateWithLifecycle()
+    LaunchedEffect(item.id) { tagController?.dismiss() }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
     DisposableEffect(Unit) {
         onDispose { playerView = null }
@@ -353,7 +370,8 @@ internal fun PlayerScreen(
             if (!ui.isDraggingSeek) {
                 ui.currentPositionMs = snapshot.currentPositionMs
             }
-            if (!ui.isDraggingSeek &&
+            if (settings.abRepeatEnabled &&
+                !ui.isDraggingSeek &&
                 !ui.isEnded &&
                 snapshot.playWhenReady &&
                 AbRepeatPolicy.shouldLoop(snapshot.currentPositionMs, itemUi.abRepeatState)
@@ -391,6 +409,7 @@ internal fun PlayerScreen(
         tracksSheetVisible = ui.tracksSheetVisible,
         brightnessSheetVisible = ui.brightnessSheetVisible,
         queueSheetVisible = ui.queueSheetVisible,
+        settingsSheetVisible = ui.settingsSheetVisible,
         isLocked = ui.isControlsLocked,
     )
 
@@ -412,6 +431,7 @@ internal fun PlayerScreen(
         tracksSheetVisible = ui.tracksSheetVisible,
         brightnessSheetVisible = ui.brightnessSheetVisible,
         queueSheetVisible = ui.queueSheetVisible,
+        settingsSheetVisible = ui.settingsSheetVisible,
         isInPip = isInPip,
     )
 
@@ -470,5 +490,29 @@ internal fun PlayerScreen(
         onShareMediaFile = onShareMediaFile,
         onOpenMediaExternally = onOpenMediaExternally,
         onSpeedScopeChange = settingsRepository::setSpeedScope,
+        sleepRemainingText = sleepTimer.remainingText,
+        onOpenTags = if (tagController != null && item.id > 0L) {
+            {
+                actions.closeSettingsSheet()
+                tagController.open(listOf(item.id))
+            }
+        } else {
+            null
+        },
+        onOpenDirectory = {
+            actions.onOpenDirectory(item.folderId, item.parentPath)
+        },
+        onOpenGlobalSettings = {
+            actions.closeSettingsSheet()
+            onOpenSettings()
+        },
     )
+    if (tagState.visible) {
+        FolderTagDialog(
+            state = tagState,
+            onDismiss = { tagController?.dismiss() },
+            onToggleTag = { tagId -> tagController?.toggleTag(tagId) },
+            onCreateTag = { name, onResult -> tagController?.createTag(name, onResult) },
+        )
+    }
 }

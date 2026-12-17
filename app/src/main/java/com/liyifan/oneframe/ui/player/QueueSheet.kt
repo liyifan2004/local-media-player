@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（ButtonDefaults、Icon、MaterialTheme、Text、TextButton）、foundation FlowRow/LazyColumn/itemsIndexed/verticalScroll/rememberScrollState、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、R.string.player_* 资源、data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、RepeatMode）与同包 QueueAbRepeatSection.AbRepeatSection、QueueMediaInfoSection.MediaInfoSection、QueueItemRow.QueueItemRow、PlayerSheetCommon.SheetTextAction、PlayerTechInfoState
-[OUTPUT]: 导出 QueueSheetContent（播放队列弹层内容，含 shuffleEnabled/onShuffleToggle、onRemoveIndex 移除条目回调、canUndoRemove/undoRemoveTitle/onUndoRemove 撤销移除参数、isRecording/onToggleScreenRecording、onStepFrame 逐帧步进回调参数）
-[POS]: ui/player 弹层集合的播放队列层。可整体纵向滚动，显示同目录同类型条目数（随机播放开启时追加「随机播放中」）；canUndoRemove 为真时在副标题下方显示 48dp 撤销移除 TextButton（Undo 图标，文案优先带被移除标题的 player_queue_undo_remove_format，无标题回退 player_queue_undo_remove，带文案 contentDescription 与 player_queue_undo_remove_state stateDescription，点击回调 onUndoRemove）；循环模式与随机播放 ChoiceChip、调用 AbRepeatSection 渲染 A-B 循环控制区、调用 MediaInfoSection 渲染当前媒体信息与操作按钮区（透传录屏状态 isRecording 与切换回调 onToggleScreenRecording、截图状态 isCapturing 与截图/逐帧/分享/外部打开回调），并以最高 240dp 的 LazyColumn 经 QueueItemRow 渲染条目列表（非当前项且队列多于一条时 canRemove=true、回调 onRemoveIndex(index)，当前项与单条目队列隐藏移除按钮）；随机播放 ChoiceChip 带「随机播放」contentDescription 与开启/关闭 stateDescription；循环模式与全部文案取自字符串资源（RepeatMode 标签在 UI 层映射资源）。A-B 区、媒体信息区与条目行拆在同包 QueueAbRepeatSection.kt、QueueMediaInfoSection.kt 与 QueueItemRow.kt。
+[INPUT]: 依赖 Compose Material3（ButtonDefaults、MaterialTheme、Text、TextButton）、foundation（FlowRow、LazyColumn、itemsIndexed、rememberScrollState、verticalScroll）、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、R.string.player_queue_* 与 player_repeat_* 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 QueueSheetContent（只负责播放顺序与队列列表：循环模式 ChoiceChip、随机播放 ChoiceChip、当前模式说明、撤销移除入口、队列列表与移除；保留旧媒体/A-B 参数仅为源码兼容，不再渲染）
+[POS]: ui/player 弹层的播放队列层。A-B 循环与媒体信息/工具已迁移到 PlayerSettingsSheetContent；本弹层聚焦「播放顺序 + 队列内容」两段，按钮逻辑单一清晰。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,14 +35,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -58,21 +58,21 @@ fun QueueSheetContent(
     onShuffleToggle: () -> Unit = {},
     onSelectIndex: (Int) -> Unit,
     onRemoveIndex: (Int) -> Unit = {},
-    abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
-    currentPositionMs: Long = 0L,
-    durationMs: Long = 0L,
-    onSetA: () -> Unit = {},
-    onSetB: () -> Unit = {},
-    onClearAb: () -> Unit = {},
-    techInfo: PlayerTechInfoState = PlayerTechInfoState(),
-    isRecording: Boolean = false,
-    onToggleScreenRecording: (() -> Unit)? = null,
-    isCapturing: Boolean = false,
-    onCaptureFrame: (() -> Unit)? = null,
-    onStepFrame: ((Int) -> Unit)? = null,
-    onSharePlaybackPosition: (() -> Unit)? = null,
-    onShareMediaFile: (() -> Unit)? = null,
-    onOpenMediaExternally: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
+    @Suppress("UNUSED_PARAMETER") currentPositionMs: Long = 0L,
+    @Suppress("UNUSED_PARAMETER") durationMs: Long = 0L,
+    @Suppress("UNUSED_PARAMETER") onSetA: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onSetB: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onClearAb: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") techInfo: PlayerTechInfoState = PlayerTechInfoState(),
+    @Suppress("UNUSED_PARAMETER") isRecording: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") onToggleScreenRecording: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") isCapturing: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") onCaptureFrame: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onStepFrame: ((Int) -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onSharePlaybackPosition: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onShareMediaFile: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenMediaExternally: (() -> Unit)? = null,
     canUndoRemove: Boolean = false,
     undoRemoveTitle: String? = null,
     onUndoRemove: () -> Unit = {},
@@ -115,6 +115,56 @@ fun QueueSheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
+
+        Spacer(Modifier.height(AppSpacing.sectionGap))
+        Text(
+            text = stringResource(R.string.player_queue_section_mode),
+            style = MaterialTheme.typography.labelLarge,
+            color = appColors.textSecondary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
+            RepeatMode.entries.forEach { mode ->
+                ChoiceChip(
+                    text = stringResource(repeatModeLabelRes(mode)),
+                    selected = mode == repeatMode,
+                    onClick = { onRepeatModeChange(mode) },
+                )
+            }
+            ChoiceChip(
+                text = shuffleLabel,
+                selected = shuffleEnabled,
+                onClick = onShuffleToggle,
+                modifier = Modifier.semantics {
+                    contentDescription = shuffleLabel
+                    stateDescription = shuffleStateDescription
+                },
+            )
+        }
+        Spacer(Modifier.height(Spacing.s8))
+        val modeHint = stringResource(
+            when (repeatMode) {
+                RepeatMode.OFF -> R.string.player_queue_mode_off_hint
+                RepeatMode.ALL -> R.string.player_queue_mode_all_hint
+                RepeatMode.ONE -> R.string.player_queue_mode_one_hint
+            },
+        )
+        val shuffleSummary = stringResource(
+            if (shuffleEnabled) {
+                R.string.player_queue_shuffle_summary_on
+            } else {
+                R.string.player_queue_shuffle_summary_off
+            },
+        )
+        Text(
+            text = "$modeHint · $shuffleSummary",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+
         if (canUndoRemove) {
             val undoLabel = if (undoRemoveTitle.isNullOrBlank()) {
                 stringResource(R.string.player_queue_undo_remove)
@@ -122,7 +172,7 @@ fun QueueSheetContent(
                 stringResource(R.string.player_queue_undo_remove_format, undoRemoveTitle)
             }
             val undoStateLabel = stringResource(R.string.player_queue_undo_remove_state)
-            Spacer(Modifier.height(AppSpacing.tightGap))
+            Spacer(Modifier.height(Spacing.s8))
             TextButton(
                 onClick = onUndoRemove,
                 modifier = Modifier
@@ -145,56 +195,14 @@ fun QueueSheetContent(
                 )
             }
         }
-        Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
-            RepeatMode.entries.forEach { mode ->
-                ChoiceChip(
-                    text = stringResource(repeatModeLabelRes(mode)),
-                    selected = mode == repeatMode,
-                    onClick = { onRepeatModeChange(mode) },
-                )
-            }
-            ChoiceChip(
-                text = shuffleLabel,
-                selected = shuffleEnabled,
-                onClick = onShuffleToggle,
-                modifier = Modifier.semantics {
-                    contentDescription = shuffleLabel
-                    stateDescription = shuffleStateDescription
-                },
-            )
-        }
+
         Spacer(Modifier.height(AppSpacing.sectionGap))
-        AbRepeatSection(
-            state = abRepeatState,
-            currentPositionMs = currentPositionMs,
-            durationMs = durationMs,
-            onSetA = onSetA,
-            onSetB = onSetB,
-            onClearAb = onClearAb,
+        Text(
+            text = stringResource(R.string.player_queue_section_list),
+            style = MaterialTheme.typography.labelLarge,
+            color = appColors.textSecondary,
         )
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        val currentItem = items.firstOrNull { it.id == currentMediaId }
-        if (currentItem != null) {
-            MediaInfoSection(
-                item = currentItem,
-                positionMs = currentPositionMs,
-                durationMs = durationMs,
-                techInfo = techInfo,
-                isRecording = isRecording,
-                onToggleScreenRecording = onToggleScreenRecording,
-                isCapturing = isCapturing,
-                onCaptureFrame = onCaptureFrame,
-                onStepFrame = onStepFrame,
-                onSharePlaybackPosition = onSharePlaybackPosition,
-                onShareMediaFile = onShareMediaFile,
-                onOpenMediaExternally = onOpenMediaExternally,
-            )
-            Spacer(Modifier.height(AppSpacing.sectionGap))
-        }
+        Spacer(Modifier.height(Spacing.s8))
         if (items.isEmpty()) {
             Text(
                 text = stringResource(R.string.player_queue_empty),
@@ -205,7 +213,7 @@ fun QueueSheetContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 240.dp),
+                    .heightIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
                 itemsIndexed(items, key = { _, queueItem -> queueItem.id }) { index, queueItem ->
