@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、selectableGroup）、material3.Text、OneFrameTheme 与 ui.components 公共组件
-[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见 8 个仪器测试）
+[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、FilterToggleChip Switch 角色/48dp 宽高与切换、TagFilterChip Button 角色/48dp 宽高、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见 10 个仪器测试）
 [POS]: androidTest 的无障碍语义断言套件。直接挂载通用组件，锁定可访问角色、标题语义、最小触摸高度、错误关联与进度播报，防止组件回归无形状可访问信息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,7 +41,9 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.TagFilterChip
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -127,6 +129,47 @@ class ComponentAccessibilityTest {
         composeRule.runOnIdle {
             assertEquals(1, clicks)
         }
+    }
+
+    @Test
+    fun filter_toggle_chip_exposes_switch_role_and_touch_target() {
+        var checked = false
+        composeRule.setContent {
+            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                FilterToggleChip(
+                    text = "收藏",
+                    checked = checked,
+                    onCheckedChange = { checked = it },
+                )
+            }
+        }
+        val chip = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        chip.assertIsDisplayed()
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+        chip.performClick()
+        composeRule.runOnIdle {
+            assertTrue("FilterToggleChip 点击未切换开关状态", checked)
+        }
+    }
+
+    @Test
+    fun tag_filter_chip_exposes_button_role_and_touch_target() {
+        composeRule.setContent {
+            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                TagFilterChip(
+                    tags = emptyList(),
+                    selectedTagId = null,
+                    onTagFilterChange = {},
+                )
+            }
+        }
+        val chip = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        chip.assertIsDisplayed()
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
     }
 
     @Test

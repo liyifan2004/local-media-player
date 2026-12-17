@@ -17,7 +17,7 @@ members:
   ExternalFilePolicy.kt: 外部打开/分享 URI 校验、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
   FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
   FolderAliasPolicy.kt: 文件夹显示名规范化与校验（displayName 支持本地化回退名）
-  FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比）
+  FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比，进度元信息使用「未播放」「已播放 N%」）
   FolderRescanPolicy.kt: 单文件夹重新扫描计划规则
   FolderSearchPolicy.kt: 目录内搜索范围与查询匹配规则
   FolderTreeSearchPolicy.kt: 导入文件夹树搜索与祖先链保留

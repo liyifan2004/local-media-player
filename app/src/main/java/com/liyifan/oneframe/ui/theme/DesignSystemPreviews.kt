@@ -111,7 +111,7 @@ private fun DesignSystemPreviewContent(
                             color = appColors.textPrimary,
                         )
                         Text(
-                            text = "上次看到 12:34 / 45:00",
+                            text = "上次播放到 12:34 / 45:00",
                             style = MaterialTheme.typography.bodySmall,
                             color = appColors.textSecondary,
                         )
@@ -301,7 +301,7 @@ fun DesignSystemPreviewConfirmDialog() {
             },
             text = {
                 Text(
-                    text = "原文件不会被删除，重新导入同一路径可恢复观看记录。",
+                    text = "原文件不会被删除，重新导入同一路径可恢复播放记录。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textSecondary,
                 )

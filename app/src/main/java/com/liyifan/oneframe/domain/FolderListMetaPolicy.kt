@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress、MediaWatchStatusPolicy 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
 [OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本
-[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径，名称排序直接复用公开的 nameMeta；观看进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已看 100%）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、播放进度或目录路径，名称排序直接复用公开的 nameMeta；播放进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已播放 100%）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 object FolderListMetaPolicy {
     const val UNKNOWN_DATE_LABEL: String = "未知"
     const val UNKNOWN_ADDED_LABEL: String = "添加时间未知"
-    const val UNWATCHED_LABEL: String = "未观看"
+    const val UNWATCHED_LABEL: String = "未播放"
 
     /** 把 epoch 毫秒按指定时区格式化为 yyyy-MM-dd；非正时间戳返回「未知」。 */
     fun formatAddedDate(
@@ -52,7 +52,7 @@ object FolderListMetaPolicy {
      * - ADDED_AT：合法时间戳返回「添加于 yyyy-MM-dd」，否则「添加时间未知」。
      * - DURATION：返回空串，避免与时长徽标和副标题重复。
      * - SIZE：返回「大小 <B/KB/MB/GB>」，非正值按 0 B。
-     * - PROGRESS：时长未知返回空串；未开始返回「未观看」；否则返回「已看 N%」（0..100 夹取）。
+     * - PROGRESS：时长未知返回空串；未开始返回「未播放」；否则返回「已播放 N%」（0..100 夹取）。
      */
     fun listMetaText(
         sortField: MediaSortField,
@@ -108,10 +108,10 @@ object FolderListMetaPolicy {
     ): String {
         if (durationMs <= 0L) return ""
         if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
-            return "已看 100%"
+            return "已播放 100%"
         }
         if (positionMs <= 0L) return UNWATCHED_LABEL
         val percent = progressPercent(positionMs, durationMs, lastPlayedAt) ?: return ""
-        return "已看 $percent%"
+        return "已播放 $percent%"
     }
 }

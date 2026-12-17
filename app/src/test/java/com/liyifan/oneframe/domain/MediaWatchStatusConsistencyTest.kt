@@ -58,7 +58,7 @@ class MediaWatchStatusConsistencyTest {
         )
         assertEquals(100, FolderListMetaPolicy.progressPercent(position, duration, playedAt))
         assertEquals(
-            "已看 100%",
+            "已播放 100%",
             FolderListMetaPolicy.listMetaText(
                 sortField = MediaSortField.PROGRESS,
                 sizeBytes = 0L,
@@ -86,7 +86,7 @@ class MediaWatchStatusConsistencyTest {
             HistoryProgressKind.PLAYED,
             HistoryPolicy.progressKind(position, duration, lastPlayedAt = 0L),
         )
-        assertEquals("未观看", FolderListMetaPolicy.listMetaText(
+        assertEquals("未播放", FolderListMetaPolicy.listMetaText(
             sortField = MediaSortField.PROGRESS,
             sizeBytes = 0L,
             addedAtMs = 0L,

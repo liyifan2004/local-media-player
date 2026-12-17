@@ -19,7 +19,7 @@
     <string name="external_media_unsupported">无法打开：仅支持本地视频或音频文件</string>
     <string name="deep_link_invalid">无法打开链接</string>
     <string name="widget_continue_watching_label">继续播放</string>
-    <string name="widget_continue_watching_description">显示最近未看完的媒体与播放进度，点击打开一格</string>
+    <string name="widget_continue_watching_description">显示最近未播完的媒体与播放进度，点击打开一格</string>
     <string name="widget_continue_watching_empty_title">还没有播放记录</string>
     <string name="widget_continue_watching_empty_subtitle">点此打开一格</string>
     <string name="widget_content_description_format">继续播放：%1$s，%2$s</string>

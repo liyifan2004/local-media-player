@@ -9,4 +9,5 @@ members:
   ThemeResourceConsistencyTest.kt: values / values-v27 / values-v31 九套主题样式、导航栏明暗、启动色与强调色一致性，values/widget_colors.xml 与 values-night/widget_colors.xml 对齐 ZincLight/ZincDark 调色板字段（含 widget_progress_track=inactiveTrack）断言，九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1，widget_progress_drawable 中性底轨对九套主题表面 ≥3:1、填充对底轨 ≥3:1 且布局不使用 progressTint 断言
   AppFocusDefaultsTest.kt: 焦点环圆角随 AppShapes 各档 radius 推导、RectangleShape 推导 0dp 与未知形状回退 10dp 单测，AppShapes 与 AppComponentTokens 圆角 token 同源及 ButtonCornerRadius 对齐断言
   TvTypographyPolicyTest.kt: TV 10-foot 字号策略测试（1.2× 仅 TV 生效、手机倍率不变、应用夹取与总倍率 2.0× 封顶、非法输入回退）
+  ThemePreviewTokensTest.kt: 主题迷你样张尺寸单测（AppThemePreviewTokens.previewHeight 覆盖上下内边距与双行内容所需高度，且高于 48dp 触控基线）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

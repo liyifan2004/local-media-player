@@ -149,11 +149,11 @@ class FolderListMetaPolicyTest {
     @Test
     fun progress_meta_shows_unwatched_for_zero_or_negative_position() {
         assertEquals(
-            "未观看",
+            "未播放",
             meta(MediaSortField.PROGRESS, positionMs = 0L, durationMs = 10_000L),
         )
         assertEquals(
-            "未观看",
+            "未播放",
             meta(MediaSortField.PROGRESS, positionMs = -1L, durationMs = 10_000L),
         )
     }
@@ -166,11 +166,11 @@ class FolderListMetaPolicyTest {
 
     @Test
     fun progress_meta_rounds_percentage_and_clamps_to_hundred() {
-        assertEquals("已看 25%", meta(MediaSortField.PROGRESS, positionMs = 2_500L, durationMs = 10_000L))
-        assertEquals("已看 33%", meta(MediaSortField.PROGRESS, positionMs = 10_000L, durationMs = 30_000L))
-        assertEquals("已看 67%", meta(MediaSortField.PROGRESS, positionMs = 20_000L, durationMs = 30_000L))
-        assertEquals("已看 1%", meta(MediaSortField.PROGRESS, positionMs = 100L, durationMs = 10_000L))
-        assertEquals("已看 100%", meta(MediaSortField.PROGRESS, positionMs = 12_000L, durationMs = 10_000L))
+        assertEquals("已播放 25%", meta(MediaSortField.PROGRESS, positionMs = 2_500L, durationMs = 10_000L))
+        assertEquals("已播放 33%", meta(MediaSortField.PROGRESS, positionMs = 10_000L, durationMs = 30_000L))
+        assertEquals("已播放 67%", meta(MediaSortField.PROGRESS, positionMs = 20_000L, durationMs = 30_000L))
+        assertEquals("已播放 1%", meta(MediaSortField.PROGRESS, positionMs = 100L, durationMs = 10_000L))
+        assertEquals("已播放 100%", meta(MediaSortField.PROGRESS, positionMs = 12_000L, durationMs = 10_000L))
     }
 
     @Test

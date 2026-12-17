@@ -1,0 +1,142 @@
+/*
+[INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
+[OUTPUT]: 导出 ChipFocusGateTest（appFocusRingForShape 按 Shape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 保留形状焦点环与 48dp 触达、TagFilterChip 保留 ChoiceChip 触达与焦点归还、筛选页迁移文件复用共享芯片且页面不重定义同名芯片 5 个用例）
+[POS]: test/ui/components 的芯片与焦点环源码门禁。锁定页面迁移后的共享芯片焦点环、48dp 热区与焦点归还路径，防止回退为无焦点环或无触达保证的私有实现。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.components
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ChipFocusGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun kotlinSources(): List<File> = KotlinSourceScanner.kotlinSources(mainJavaDir)
+
+    private fun relativePath(file: File): String = KotlinSourceScanner.relativePath(file, mainJavaDir)
+
+    private fun codeOnly(path: String): String {
+        val file = kotlinSources().first { relativePath(it) == path }
+        return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun app_focus_ring_for_shape_delegates_to_shape_derived_indication() {
+        val code = codeOnly("ui/components/AppFocusRing.kt")
+        assertTrue(
+            "AppFocusRing.kt 必须导出 Modifier.appFocusRingForShape",
+            code.contains("fun Modifier.appFocusRingForShape("),
+        )
+        assertTrue(
+            "appFocusRingForShape 必须接受 InteractionSource 与 Shape",
+            code.contains("interactionSource: InteractionSource") && code.contains("shape: Shape"),
+        )
+        assertTrue(
+            "appFocusRingForShape 必须经 rememberAppFocusIndicationForShape 按 Shape 推导圆角",
+            code.contains("indication = rememberAppFocusIndicationForShape(") &&
+                code.contains("shape = shape") &&
+                code.contains("drawPressOverlay = drawPressOverlay"),
+        )
+    }
+
+    @Test
+    fun choice_chip_keeps_shape_focus_ring_and_touch_targets() {
+        val code = codeOnly("ui/components/ChoiceChip.kt")
+        assertTrue(
+            "ChoiceChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
+            code.contains("rememberAppFocusIndicationForShape(") &&
+                code.contains("drawPressOverlay = true"),
+        )
+        assertTrue(
+            "ChoiceChip 必须经 LocalIndication 向 selectable 提供统一焦点环",
+            code.contains("LocalIndication provides focusIndication") &&
+                code.contains(".selectable(") &&
+                code.contains("role = role"),
+        )
+        assertTrue(
+            "ChoiceChip 必须保留 48dp 最小宽高触控热区",
+            code.contains("widthIn(min = AppComponentTokens.ChipMinWidth)") &&
+                code.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+        )
+    }
+
+    @Test
+    fun filter_toggle_chip_keeps_shape_focus_ring_and_touch_targets() {
+        val code = codeOnly("ui/components/FilterChips.kt")
+        assertTrue(
+            "FilterToggleChip 必须经 rememberAppFocusIndicationForShape 按 shape 推导焦点环并启用按压覆盖层",
+            code.contains("rememberAppFocusIndicationForShape(") &&
+                code.contains("drawPressOverlay = true"),
+        )
+        assertTrue(
+            "FilterToggleChip 必须经 LocalIndication 向 toggleable 提供统一焦点环并保持 Switch 语义",
+            code.contains("LocalIndication provides focusIndication") &&
+                code.contains(".toggleable(") &&
+                code.contains("role = role"),
+        )
+        assertTrue(
+            "FilterToggleChip 必须保留 48dp 最小宽高触控热区",
+            code.contains("widthIn(min = AppComponentTokens.ChipMinWidth)") &&
+                code.contains("heightIn(min = AppComponentTokens.ChipMinHeight)"),
+        )
+    }
+
+    @Test
+    fun tag_filter_chip_keeps_choice_chip_touch_target_and_focus_return() {
+        val code = codeOnly("ui/components/FilterChips.kt")
+        val tagChipStart = code.indexOf("fun TagFilterChip(")
+        val tagChipCode = code.substring(tagChipStart)
+        assertTrue(
+            "TagFilterChip 必须复用 ChoiceChip 获得统一焦点环与 48dp 触达",
+            tagChipCode.contains("ChoiceChip(") &&
+                tagChipCode.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        assertTrue(
+            "TagFilterChip 必须是 Button 角色并保留菜单关闭后的焦点归还",
+            tagChipCode.contains("role = Role.Button") &&
+                tagChipCode.contains("returnFocusRequester = triggerFocusRequester"),
+        )
+    }
+
+    @Test
+    fun page_filters_reuse_shared_chips_without_private_reimplementations() {
+        val sharedChips = setOf(
+            "ui/components/ChoiceChip.kt",
+            "ui/components/FilterChips.kt",
+        )
+        val chipDefinition = Regex("""\bfun\s+(?:ChoiceChip|FilterToggleChip|TagFilterChip)\s*\(""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (!path.startsWith("ui/") || path in sharedChips) return@flatMap emptyList()
+            val code = KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+            if (chipDefinition.containsMatchIn(code)) listOf(path) else emptyList()
+        }
+        assertTrue(
+            "页面子包不得重定义 ChoiceChip/FilterToggleChip/TagFilterChip，请复用 ui/components 共享实现：\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+
+        val expectedSharedChipUsage = mapOf(
+            "ui/search/SearchFilterControls.kt" to listOf("TagFilterChip(", "FilterToggleChip(", "ChoiceChip("),
+            "ui/history/HistoryFilterControls.kt" to listOf("TagFilterChip(", "ChoiceChip("),
+            "ui/favorites/FavoritesComponents.kt" to listOf("TagFilterChip(", "ChoiceChip("),
+            "ui/folder/FolderControls.kt" to listOf("TagFilterChip(", "FilterToggleChip(", "ChoiceChip("),
+            "ui/folder/FolderSearchBar.kt" to listOf("FilterToggleChip("),
+            "ui/player/QueueSheet.kt" to listOf("FilterToggleChip(", "ChoiceChip("),
+        )
+        val missingUsage = expectedSharedChipUsage.flatMap { (path, symbols) ->
+            val code = codeOnly(path)
+            symbols.filterNot { symbol -> code.contains(symbol) }.map { "$path 缺少 $symbol" }
+        }
+        assertTrue(
+            "筛选页迁移必须继续复用共享芯片组件：\n${missingUsage.joinToString("\n")}",
+            missingUsage.isEmpty(),
+        )
+    }
+}

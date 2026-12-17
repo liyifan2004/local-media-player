@@ -30,7 +30,12 @@ internal fun Modifier.appFocusRing(
     ),
 )
 
-/** 按控件实体 Shape 推导焦点环圆角的便捷挂载：与 rememberAppFocusIndicationForShape 同源，供页面自定义控件直接复用。 */
+/**
+ * 按控件实体 Shape 推导焦点环圆角的便捷挂载：与 rememberAppFocusIndicationForShape 同源，
+ * 经 AppFocusDefaults.cornerRadiusFor 把 MaterialTheme.shapes 各档圆角映射为焦点环半径（RectangleShape 为 0dp），
+ * 供页面自定义可点击/可选择控件直接复用。调用方把同一 InteractionSource 交给点击/选择/手势处理；
+ * 焦点描边内缩在布局边界内绘制，可安全置于实体的 clip 内；默认 drawPressOverlay = false 保留 Material3 ripple。
+ */
 @Composable
 internal fun Modifier.appFocusRingForShape(
     interactionSource: InteractionSource,
