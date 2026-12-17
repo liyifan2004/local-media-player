@@ -30,4 +30,5 @@ members:
   PlayerScreenLayoutStructureTest.kt: 播放页结构门禁（根 focusable 与 AudioPlayerLayout 目录回调/录制指示条终态关闭接线、手势提示门控与 clearAndSetSemantics 的关闭手势提示 onClickLabel 与 liveRegion 及中英资源、截图与队列撤销 Snackbar 拆分与抢占消费接线，3 个用例）
   PlayerScreenStateSaverTest.kt: 播放页状态 saver 纯规则单测（endedBySleepTimer 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、旧列表缺字段回退 false 与 UI 状态往返，2 个用例）
   PlayerSeventhRoundStructureTest.kt: 第七轮复验结构门禁（外挂字幕一次性强制选中与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、实时续播回退与恢复库进度、音频隐藏画面比例、播放器弹层不自叠 navigationBarsPadding、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与 HUD 合并语义 liveRegion，7 个用例）
+  PlayerEighthRoundStructureTest.kt: 第八轮复验结构门禁与纯规则（根布局 paneTitle 与首次进入/item.id 变化单一 announce 正在播放标题及中英资源、控制层媒体标题 heading、PlayerErrorContent 仅保留 EmptyState 单一 liveRegion、底栏工具按钮可访问名称含标签与数值且保留 onClickLabel/tooltip/可见文本、resolvePlayerMediaTitle 回退链、PiP 隐藏 EndedOverlay/ErrorOverlay/Snackbar，5 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

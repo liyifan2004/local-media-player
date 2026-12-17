@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_back">Back</string>
+    <string name="player_now_playing_format">Now playing: %1$s</string>
     <string name="player_show_controls">Show playback controls</string>
     <string name="player_open_directory">Open containing folder</string>
     <string name="player_timer">Sleep timer</string>

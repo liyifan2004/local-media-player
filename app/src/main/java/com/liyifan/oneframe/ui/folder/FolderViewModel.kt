@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation 无、androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentCoroutinesApi、flow 操作符含 flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath
-[POS]: ui/folder 的状态持有者。初始化恢复偏好并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
+[POS]: ui/folder 的状态持有者。初始化恢复偏好并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -96,6 +96,9 @@ private data class FolderContent(
     val failed: Boolean = false,
 )
 
+/** SavedStateHandle 中当前目录相对路径的键，供目录条目持久化并被导航层读取以精确复用目录页。 */
+internal const val FOLDER_STATE_CURRENT_PATH = "folder_current_path"
+
 /** 校验初始相对目录是否存在；根目录总是有效，其余须出现在条目父路径构建的目录集合中。 */
 internal fun resolveFolderInitialPath(requestedPath: String, parentPaths: List<String>): String {
     val normalized = RelativeFolderTree.normalizePath(requestedPath)
@@ -116,7 +119,7 @@ class FolderViewModel(
         .getOrNull() ?: FolderPreferences()
     private val currentPath = MutableStateFlow(
         RelativeFolderTree.normalizePath(
-            savedStateHandle?.get<String>(STATE_CURRENT_PATH) ?: initialPath,
+            savedStateHandle?.get<String>(FOLDER_STATE_CURRENT_PATH) ?: initialPath,
         ),
     )
     private val browseOptions = MutableStateFlow(
@@ -184,6 +187,12 @@ class FolderViewModel(
     )
 
     init {
+        // 创建即写入当前路径，保证从目录进入播放页后导航层可读取同一路径判断能否复用目录条目。
+        savedStateHandle?.let { handle ->
+            if (handle.get<String>(FOLDER_STATE_CURRENT_PATH) != currentPath.value) {
+                handle[FOLDER_STATE_CURRENT_PATH] = currentPath.value
+            }
+        }
         viewModelScope.launch {
             val requestedPath = currentPath.value
             if (requestedPath.isNotEmpty()) {
@@ -847,7 +856,7 @@ class FolderViewModel(
     private fun persistState() {
         val handle = savedStateHandle ?: return
         val options = browseOptions.value
-        handle[STATE_CURRENT_PATH] = currentPath.value
+        handle[FOLDER_STATE_CURRENT_PATH] = currentPath.value
         handle[STATE_SORT_FIELD] = options.sortField.name
         handle[STATE_SORT_DIRECTION] = options.sortDirection.name
         handle[STATE_GRID_MODE] = options.gridMode
@@ -895,7 +904,6 @@ class FolderViewModel(
             }
         }
 
-        private const val STATE_CURRENT_PATH = "folder_current_path"
         private const val STATE_SORT_FIELD = "folder_sort_field"
         private const val STATE_SORT_DIRECTION = "folder_sort_direction"
         private const val STATE_GRID_MODE = "folder_grid_mode"

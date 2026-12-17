@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction）
-[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录复用/替换栈策略与 AppNavHost 目录-播放器返回栈结构门禁）
-[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页。
+[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略与 AppNavHost 目录-播放器返回栈及 savedStateHandle 路径读取结构门禁）
+[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，且同 folderId 不同子目录不复用旧目录条目。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,33 @@ class PlayerNavigationPolicyTest {
             PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER,
             resolvePlayerOpenDirectoryAction(existingFolderId = 3L, targetFolderId = 7L),
         )
+        assertEquals(
+            PlayerOpenDirectoryAction.POP_TO_EXISTING_FOLDER,
+            resolvePlayerOpenDirectoryAction(
+                existingFolderId = 7L,
+                targetFolderId = 7L,
+                existingPath = "Season/Extras",
+                targetPath = "/Season/Extras/",
+            ),
+        )
+        assertEquals(
+            PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER,
+            resolvePlayerOpenDirectoryAction(
+                existingFolderId = 7L,
+                targetFolderId = 7L,
+                existingPath = "Season",
+                targetPath = "Season/Extras",
+            ),
+        )
+        assertEquals(
+            PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER,
+            resolvePlayerOpenDirectoryAction(
+                existingFolderId = 7L,
+                targetFolderId = 7L,
+                existingPath = "Season",
+                targetPath = "",
+            ),
+        )
     }
 
     @Test
@@ -47,6 +74,18 @@ class PlayerNavigationPolicyTest {
         assertTrue(
             "命中已有目录时必须 popBackStack 复用目录条目，避免重复入栈",
             appNavHostSource.contains("navController.popBackStack(Routes.FOLDER, inclusive = false)"),
+        )
+        assertTrue(
+            "必须读取上一目录条目 savedStateHandle 的当前路径参与匹配",
+            appNavHostSource.contains("previous.savedStateHandle") &&
+                appNavHostSource.contains("FOLDER_STATE_CURRENT_PATH") &&
+                appNavHostSource.contains("existingPath != null") &&
+                appNavHostSource.contains("existingPath = existingPath") &&
+                appNavHostSource.contains("targetPath = path"),
+        )
+        assertTrue(
+            "同 folderId 不同子目录或不同文件夹时必须连同旧目录与播放页替换，避免重复目录条目",
+            appNavHostSource.contains("popUpTo(Routes.FOLDER) { inclusive = true }"),
         )
         assertTrue(
             "无已有目录时必须以 popUpTo PLAYER inclusive 用目录替换当前播放页",
