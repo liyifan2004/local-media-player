@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。队列命令处理器与睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止）；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试；挂载亮度/轨道偏好存储，轨道就绪后恢复手动轨道选择；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止）；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；挂载亮度/轨道偏好存储，轨道就绪后恢复手动轨道选择；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -64,6 +64,7 @@ internal fun PlayerScreen(
     onBack: () -> Unit,
     onOpenDirectory: (folderId: Long, path: String) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onReenterExternalUrl: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val incognitoHudText = stringResource(R.string.player_hud_incognito_playback)
@@ -295,6 +296,7 @@ internal fun PlayerScreen(
         {
             sessionExitState.exitRequested = true
             viewModel.clearOrientationOverride()
+            viewModel.clearSleepTimerSession()
             if (!sessionExitState.cleaned) {
                 sessionExitState.cleaned = true
                 currentPersistProgress(player.currentPosition, player.duration)
@@ -776,6 +778,13 @@ internal fun PlayerScreen(
             }
         },
         onDismissCaptureResult = { captureSuccess = null },
+        onReenterExternalUrl = if (onReenterExternalUrl != null &&
+            PlayerMediaSharePolicy.isNetworkMediaUri(item.uri)
+        ) {
+            onReenterExternalUrl
+        } else {
+            null
+        },
     )
 
     val sheetCallbacks = PlayerSheetsCallbacks(

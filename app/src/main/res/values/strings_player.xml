@@ -46,6 +46,8 @@
     <string name="player_show_unlock_button">显示解锁按钮</string>
     <string name="player_lock_state_locked_tap_show_unlock">已锁定，点击显示解锁按钮</string>
     <string name="player_playback_ended">播放完毕</string>
+    <string name="player_ended_announcement">播放结束，可重新播放</string>
+    <string name="player_ended_announcement_with_next">播放结束，可播放下一个或重新播放</string>
     <string name="player_play_next">播放下一个</string>
     <string name="player_back_to_library">返回媒体库</string>
     <string name="player_replay">重新播放</string>
@@ -56,6 +58,9 @@
     <string name="player_error_file_unavailable">无法访问媒体文件，可能已被移动或删除</string>
     <string name="player_error_unsupported_format">当前设备无法解码此媒体格式</string>
     <string name="player_error_read_failed">无法读取此媒体，文件可能已损坏或位于不可访问的存储</string>
+    <string name="player_error_network_connection">网络连接失败，请检查网络后重试</string>
+    <string name="player_error_network_timeout">网络连接超时，请检查网络后重试</string>
+    <string name="player_error_network_http">网络媒体加载失败，服务器返回错误</string>
     <string name="player_error_unknown">无法播放此媒体，请重试</string>
     <string name="player_retry_playback">重试播放</string>
     <string name="player_media_load_failed">无法加载媒体</string>
@@ -67,6 +72,7 @@
     <string name="player_error_reenter_url_placeholder">https://example.com/video.mp4</string>
     <string name="player_error_reenter_url_hint">仅支持 HTTPS 直链</string>
     <string name="player_error_reenter_url_confirm">播放</string>
+    <string name="player_error_modify_url">修改链接</string>
     <string name="player_error_reenter_url_cancel">取消</string>
     <string name="player_network_media_fallback">网络媒体</string>
     <string name="player_network_url_error_empty">请输入网络媒体链接</string>
@@ -405,6 +411,7 @@
 
     <string name="player_hud_landscape">横屏（仅本次）</string>
     <string name="player_hud_portrait">竖屏（仅本次）</string>
+    <string name="player_hud_fullscreen_unavailable">当前窗口不支持切换方向</string>
     <string name="player_gesture_hint_video">双击快进/快退 · 左右滑调节进度 · 左侧上下滑亮度 · 右侧上下滑音量 · 长按加速</string>
     <string name="player_gesture_hint_audio">双击快进/快退 · 左右滑调节进度 · 左右侧上下滑亮度与音量 · 长按加速</string>
     <string name="player_tag_updated">标签已更新</string>

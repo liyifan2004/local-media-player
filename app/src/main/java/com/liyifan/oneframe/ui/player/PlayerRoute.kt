@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text.KeyboardOptions、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.res.stringResource、ui.text.input.KeyboardType、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；非外部媒体缺失错误页传入 viewModel.retryLoad 重新加载，外部媒体缺失页提供「重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘），经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；非外部媒体缺失错误页传入 viewModel.retryLoad 重新加载，外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘），经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -135,6 +135,7 @@ fun PlayerRoute(
                     onBack = onBack,
                     onOpenDirectory = onOpenDirectory,
                     onOpenSettings = onOpenSettings,
+                    onReenterExternalUrl = { showReenterUrlDialog = true },
                 )
             }
         }

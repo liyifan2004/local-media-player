@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack 对 surface/background/surfaceElevated ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -286,8 +286,13 @@ object MediaOverlayTokens {
     /** 播放器 HUD 进度条填充：固定纯白，对底轨与最坏 HUD 合成底均 ≥3:1。 */
     val HudFill = Color.White
 
+    /** HUD 进度条兼容别名（与 HudTrack/HudFill 同源）。 */
+    val HudProgressTrack = HudTrack
+    val HudProgressFill = HudFill
+
     /** 拖动时滑块外圈光晕透明度：24% 当前遮罩强调色，由调用方着色。 */
     const val ScrubThumbHaloAlpha: Float = 0.24f
+
 
     /** 播放器锁定态解锁按钮底遮罩：72% 黑，白色图标在亮画面上仍 ≥4.5:1。 */
     val LockUnlockButtonScrim = Color.Black.copy(alpha = 0.72f)
@@ -423,6 +428,52 @@ val AppColors.controlBorder: Color
  */
 val AppColors.inactiveTrackSeparator: Color
     get() = surface
+
+private const val PlayerAudioSeekStepContrast = 3.05
+
+/** 将 base 朝 target 混色直到与 base 达到目标对比度（按亮度单调二分）。 */
+private fun blendColorToContrast(
+    base: Color,
+    target: Color,
+    minimumRatio: Double,
+): Color {
+    if (contrastRatio(base, target) <= minimumRatio) return target
+    var low = 0f
+    var high = 1f
+    repeat(24) {
+        val middle = (low + high) / 2f
+        if (contrastRatio(mixColors(base, target, middle), base) >= minimumRatio) {
+            high = middle
+        } else {
+            low = middle
+        }
+    }
+    return mixColors(base, target, high)
+}
+
+/**
+ * 音频页进度条高对比派生配色：PlayerSeekBar 读取 surfaceHigh（底轨）、controlBorder→textTertiary（缓冲轨）
+ * 与 accent（已播/滑块）；以背景与 textPrimary 为两端，底轨对背景 3.05:1、缓冲对底轨 3.05:1、
+ * 已播（textPrimary）对底轨 ≥4.6:1，缓冲与已播保持 ≥1.5:1 层级。
+ */
+val AppColors.playerAudioSeekBarColors: AppColors
+    get() {
+        val track = blendColorToContrast(
+            base = background,
+            target = textPrimary,
+            minimumRatio = PlayerAudioSeekStepContrast,
+        )
+        val buffered = blendColorToContrast(
+            base = track,
+            target = textPrimary,
+            minimumRatio = PlayerAudioSeekStepContrast,
+        )
+        return copy(
+            surfaceHigh = track,
+            textTertiary = buffered,
+            accent = textPrimary,
+        )
+    }
 
 /** 缩略图加载占位图标的低强调前景：textTertiary 55% 叠加，仅作装饰不承载信息。 */
 val AppColors.thumbnailPlaceholderIcon: Color

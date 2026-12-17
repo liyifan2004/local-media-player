@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
 [OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；标题与各分区标签带 heading 语义；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行以 clickable 的 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态。
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；标题与各分区标签带 heading 语义；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,6 +61,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.AppList
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -279,12 +281,17 @@ fun PlayerSettingsSheetContent(
                 },
             )
             val mediaInfoToggleLabel = stringResource(R.string.player_settings_media_info_toggle)
+            val infoRowShape = MaterialTheme.shapes.small
+            val infoRowInteractionSource = remember { MutableInteractionSource() }
+            val infoRowFocusIndication = rememberAppFocusIndicationForShape(infoRowShape)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = AppComponentTokens.TouchTarget)
-                    .clip(MaterialTheme.shapes.small)
+                    .clip(infoRowShape)
                     .clickable(
+                        interactionSource = infoRowInteractionSource,
+                        indication = infoRowFocusIndication,
                         role = Role.Button,
                         onClickLabel = mediaInfoToggleLabel,
                         onClick = { infoExpanded = !infoExpanded },
@@ -379,13 +386,21 @@ private fun PlayerSettingsRow(
     onClick: () -> Unit,
     value: String? = null,
 ) {
+    val rowShape = MaterialTheme.shapes.small
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val rowFocusIndication = rememberAppFocusIndicationForShape(rowShape)
     AppTooltip(label = title, description = hint) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = AppList.rowMinHeight)
-                .clip(MaterialTheme.shapes.small)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clip(rowShape)
+                .clickable(
+                    interactionSource = rowInteractionSource,
+                    indication = rowFocusIndication,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
                 .padding(vertical = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {

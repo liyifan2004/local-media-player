@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察（observeRecentHistory 有界 Flow 与 getRecentHistory 有界前 N 条快照）、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、按 id 列表批量查询（getItemsByIds 分块保序）、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新（按 400 分块）、单条与批量隐藏标记更新（分块汇总受影响行数）、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目（分块查询与删除并汇总删除数）并清理缓存、字幕与歌词关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
 [POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不直接触碰系统媒体文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -475,18 +475,25 @@ class MediaRepository(
         mediaItemDao.setFavorite(id = id, favorite = favorite)
     }
 
-    /** 批量更新收藏标记；空集合直接返回，不访问数据库。 */
+    /** 批量更新收藏标记；空集合直接返回，去重后按 ITEM_QUERY_CHUNK_SIZE 分块更新避免 SQLite 变量上限。 */
     suspend fun setFavoriteBatch(ids: Collection<Long>, favorite: Boolean) {
-        if (ids.isEmpty()) return
-        mediaItemDao.setFavoriteBatch(ids = ids.distinct(), favorite = favorite)
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return
+        for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
+            mediaItemDao.setFavoriteBatch(ids = chunk, favorite = favorite)
+        }
     }
 
-    /** 批量标记为未观看：进度归零并移出历史，去重后单次 UPDATE。 */
+    /** 批量标记为未观看：进度归零并移出历史，去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数。 */
     suspend fun resetWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            mediaItemDao.resetWatchedBatch(distinct)
+            var affected = 0
+            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
+                affected += mediaItemDao.resetWatchedBatch(chunk)
+            }
+            affected
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -495,12 +502,16 @@ class MediaRepository(
         }
     }
 
-    /** 批量标记为已看完，去重后单次 UPDATE，返回受影响行数（时长未知条目跳过）。 */
+    /** 批量标记为已看完，去重后分块 UPDATE 并汇总受影响行数（时长未知条目跳过）。 */
     suspend fun setWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            mediaItemDao.setWatchedBatch(distinct)
+            var affected = 0
+            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
+                affected += mediaItemDao.setWatchedBatch(chunk)
+            }
+            affected
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -509,12 +520,16 @@ class MediaRepository(
         }
     }
 
-    /** 批量设置隐藏标记，去重后单次 UPDATE，返回受影响行数。 */
+    /** 批量设置隐藏标记，去重后按 ITEM_QUERY_CHUNK_SIZE 分块 UPDATE 并汇总受影响行数。 */
     suspend fun setHiddenBatch(ids: Collection<Long>, hidden: Boolean): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
         return try {
-            mediaItemDao.setHiddenBatch(ids = distinct, hidden = hidden)
+            var affected = 0
+            for (chunk in distinct.chunked(ITEM_QUERY_CHUNK_SIZE)) {
+                affected += mediaItemDao.setHiddenBatch(ids = chunk, hidden = hidden)
+            }
+            affected
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -773,12 +788,15 @@ class MediaRepository(
         if (uniqueIds.isEmpty()) {
             return MediaRemovalResult(requestedCount = 0, removedCount = 0)
         }
-        val items = mediaItemDao.getByIds(uniqueIds)
+        val items = getItemsByIds(uniqueIds)
         if (items.isEmpty()) {
             return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
         }
         persistResumeStates(items, System.currentTimeMillis())
-        val removedCount = mediaItemDao.deleteByIds(items.map { it.id })
+        var removedCount = 0
+        for (chunk in items.map { it.id }.chunked(ITEM_QUERY_CHUNK_SIZE)) {
+            removedCount += mediaItemDao.deleteByIds(chunk)
+        }
         val removedUris = items.map { it.uri }.distinct()
         thumbnailStore?.remove(removedUris)
         subtitleAssociationStore?.removeAll(removedUris)

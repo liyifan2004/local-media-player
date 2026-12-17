@@ -47,7 +47,7 @@ members:
   NaturalOrder.kt: 文件名自然排序比较器
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断
   PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
-  PlaybackErrorPolicy.kt: 播放错误分类、友好文案与详情截断规则
+  PlaybackErrorPolicy.kt: 播放错误分类、友好文案与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT/NETWORK_CONNECTION_FAILED/NETWORK_TIMEOUT/NETWORK_HTTP_ERROR/READ_FAILED/UNKNOWN 七类）
   PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
   PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）

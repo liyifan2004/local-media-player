@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 isCompactDeviceConfiguration、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页非暗遮罩进度条经 LocalAppColors 覆盖 surfaceHigh 为高对比 controlBorder；视频进度条在深色遮罩下于 PlayerSeekBar 下方叠加同几何 MediaOverlayTokens.ScrubTrack 底层轨道（与组件轨道复合后对亮/暗画面均 ≥3:1 可见），不修改 ui/components 与 ui/theme；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
+[OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack 24% 白与 HudProgressFill 白色填充（≥5.5:1）；顶栏页面内可点击标题与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -93,7 +93,10 @@ import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.mediaPrimaryButtonColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.overlayWarning
+import com.liyifan.oneframe.ui.theme.playerAudioSeekBarColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.findActivity
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -156,6 +159,7 @@ fun TopBarOverlay(
     val configuration = LocalConfiguration.current
     val context = LocalContext.current
     val televisionUi = rememberTelevisionDevice()
+    val activity = remember(context) { context.findActivity() }
     val supportsPictureInPicture = remember(context) {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
@@ -163,10 +167,12 @@ fun TopBarOverlay(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
     val stackTitleBelow = showTitle && isPortrait
-    val compactWidth = isCompactDeviceConfiguration(
+    val isInMultiWindow = activity?.isInMultiWindowMode == true
+    val fullscreenAllowed = showFullscreenButton && canApplyPlayerOrientation(
         widthDp = configuration.screenWidthDp.toFloat(),
         heightDp = configuration.screenHeightDp.toFloat(),
         isTv = televisionUi,
+        isInMultiWindow = isInMultiWindow,
     )
     val downRequester = downFocusRequester
     val downFocusModifier = if (downRequester != null) {
@@ -182,9 +188,8 @@ fun TopBarOverlay(
 
     val actionParams = TopBarActionParams(
         item = item,
-        showFullscreenButton = showFullscreenButton,
+        showFullscreenButton = fullscreenAllowed,
         televisionUi = televisionUi,
-        compactWidth = compactWidth,
         isLandscape = isLandscape,
         fullscreenRotation = fullscreenRotation,
         actionTint = actionTint,
@@ -272,7 +277,6 @@ private data class TopBarActionParams(
     val item: MediaItemEntity,
     val showFullscreenButton: Boolean,
     val televisionUi: Boolean,
-    val compactWidth: Boolean,
     val isLandscape: Boolean,
     val fullscreenRotation: Float,
     val actionTint: Color,
@@ -289,7 +293,7 @@ private data class TopBarActionParams(
 @Composable
 private fun TopBarActionButtons(params: TopBarActionParams) {
     if (params.item.mediaType == MediaType.VIDEO) {
-        if (params.showFullscreenButton && !params.televisionUi && params.compactWidth) {
+        if (params.showFullscreenButton && !params.televisionUi) {
             val fullscreenLabel = stringResource(
                 if (params.isLandscape) {
                     R.string.player_exit_fullscreen
@@ -388,11 +392,16 @@ private fun TopBarTitleBlock(
     onOpenDirectory: () -> Unit,
     modifier: Modifier,
 ) {
+    val titleShape = MaterialTheme.shapes.extraSmall
+    val titleInteractionSource = remember { MutableInteractionSource() }
+    val titleFocusIndication = rememberAppFocusIndicationForShape(titleShape)
     val titleModifier = if (showDirectory) {
         modifier
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(titleShape)
             .then(downFocusModifier)
             .clickable(
+                interactionSource = titleInteractionSource,
+                indication = titleFocusIndication,
                 role = Role.Button,
                 onClickLabel = stringResource(R.string.player_open_directory),
                 onClick = onOpenDirectory,
@@ -696,13 +705,11 @@ internal fun PlayerBottomControlsLive(
     val overlayAccent = appColors.overlayAccent(darkOverlay)
     val baseColors = appColors
     val seekBarColors = if (darkOverlay) {
-        baseColors
+        // 视频深色遮罩进度条：填充与滑块固定白，对最坏白帧+底栏遮罩上的 ScrubTrack 与缓冲轨 ≥3:1。
+        baseColors.copy(accent = MediaOverlayTokens.OverlayTextPrimary)
     } else {
-        // 音频页非暗遮罩进度条：将底轨 surfaceHigh 提升为高对比 controlBorder，缓冲轨用 textSecondary 保持层级。
-        baseColors.copy(
-            surfaceHigh = baseColors.controlBorder,
-            textTertiary = baseColors.textSecondary,
-        )
+        // 音频页非暗遮罩进度条：底轨/缓冲/已播由 playerAudioSeekBarColors 推导并满足 ≥3:1 层级对比。
+        baseColors.playerAudioSeekBarColors
     }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
@@ -814,6 +821,11 @@ private fun BottomTimerLabelRow(
 ) {
     val label = timerLabel()
     if (label == null && !abLoopActive) return
+    val shape = MaterialTheme.shapes.extraSmall
+    val timerInteractionSource = remember { MutableInteractionSource() }
+    val timerFocusIndication = rememberAppFocusIndicationForShape(shape)
+    val abInteractionSource = remember { MutableInteractionSource() }
+    val abFocusIndication = rememberAppFocusIndicationForShape(shape)
     Row(
         modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         verticalAlignment = Alignment.CenterVertically,
@@ -822,8 +834,10 @@ private fun BottomTimerLabelRow(
             Row(
                 modifier = Modifier
                     .then(timerTriggerModifier)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(shape)
                     .clickable(
+                        interactionSource = timerInteractionSource,
+                        indication = timerFocusIndication,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.player_adjust_timer),
                         onClick = onTimerClick,
@@ -850,8 +864,10 @@ private fun BottomTimerLabelRow(
             Row(
                 modifier = Modifier
                     .then(abTriggerModifier)
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(shape)
                     .clickable(
+                        interactionSource = abInteractionSource,
+                        indication = abFocusIndication,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.player_ab_repeat_title),
                         onClick = onAbClick,
@@ -895,29 +911,8 @@ private fun LivePlayerSeekBar(
     abRepeatEnabled: Boolean,
     markerColor: Color,
 ) {
-    val density = LocalDensity.current
     val totalDurationMs = durationMs()
     Box(modifier = Modifier.fillMaxWidth()) {
-        if (darkOverlay) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val width = size.width
-                if (width <= 0f) return@Canvas
-                val centerY = with(density) { AppPlayerLayout.seekBarCenterY.toPx() }
-                val trackHeight = with(density) {
-                    (if (isScrubbing) {
-                        AppPlayerLayout.seekBarScrubTrackHeight
-                    } else {
-                        AppComponentTokens.ProgressHeight
-                    }).toPx()
-                }
-                drawRoundRect(
-                    color = MediaOverlayTokens.ScrubTrack,
-                    topLeft = Offset(0f, centerY - trackHeight / 2f),
-                    size = Size(width, trackHeight),
-                    cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f),
-                )
-            }
-        }
         PlayerSeekBar(
             positionMs = positionMs(),
             bufferedPositionMs = bufferedPositionMs(),
@@ -1040,13 +1035,18 @@ private fun PlayerUtilityButton(
     } else {
         Modifier
     }
+    val shape = MaterialTheme.shapes.extraSmall
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(shape)
     AppTooltip(label = contentDescription, description = tooltipDescription) {
     Row(
         modifier = Modifier
             .then(triggerModifier)
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(shape)
             .then(upFocusModifier)
             .clickable(
+                interactionSource = interactionSource,
+                indication = focusIndication,
                 role = Role.Button,
                 onClickLabel = contentDescription,
                 onClick = onClick,
@@ -1102,14 +1102,14 @@ fun PlayerHudPill(
                         .width(AppPlayerLayout.hudProgressWidth)
                         .height(AppComponentTokens.ProgressHeight)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.24f)),
+                        .background(MediaOverlayTokens.HudProgressTrack),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .height(AppComponentTokens.ProgressHeight)
                             .clip(CircleShape)
-                            .background(if (appColors.isLight) Color.White else appColors.accent),
+                            .background(MediaOverlayTokens.HudProgressFill),
                     )
                 }
                 Spacer(Modifier.width(Spacing.s12))

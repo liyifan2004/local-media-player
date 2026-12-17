@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 outline）、ui.components.appSheetWindowInsets、ui.res.stringResource、domain（EqualizerPreset、RepeatMode、SleepTimerOption、SpeedApplyScope、SpeedScopePolicy、TrackChoice）、data.MediaItemEntity、util.AppLog、R.string.player_speed_scope_*、同包各弹层内容组件与 kotlinx.coroutines.delay
+[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 controlBorder）、ui.components.appSheetWindowInsets、ui.res.stringResource、domain（EqualizerPreset、RepeatMode、SleepTimerOption、SpeedApplyScope、SpeedScopePolicy、TrackChoice）、data.MediaItemEntity、util.AppLog、R.string.player_speed_scope_*、同包各弹层内容组件与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 internal PlayerBottomSheetHost 与七个按弹层拆分的独立宿主（PlayerSpeedSheetHost、PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerBrightnessSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost）
-[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、outline 拖拽条与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败重试一次并记录日志）；七个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移与切换失败回调，provider 仅在渲染期间读取。
+[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、controlBorder 拖拽条（与首页网络媒体及标签弹层一致）与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，显式关闭先以 sheetState.hide() 播放动画再移出组合，仅在 TV/键盘输入下打开后聚焦首个可操作控件（触屏不请求焦点，失败重试一次并记录日志）；七个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移与切换失败回调，provider 仅在渲染期间读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
 
@@ -66,7 +67,7 @@ internal fun PlayerBottomSheetHost(
     if (!rendered) return
     val sheetShape = MaterialTheme.shapes.extraLarge
     val dragHandle: @Composable () -> Unit = {
-        BottomSheetDefaults.DragHandle(color = appColors.outline)
+        BottomSheetDefaults.DragHandle(color = appColors.controlBorder)
     }
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,

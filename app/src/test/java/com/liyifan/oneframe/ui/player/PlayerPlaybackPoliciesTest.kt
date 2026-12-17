@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration
-[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、横竖屏紧凑设备宽度与 TV 排除判定）
-[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量与 A-B 片尾行为，无需 Android 运行时。
+[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize 与 DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION
+[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算）
+[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -183,5 +183,39 @@ class PlayerPlaybackPoliciesTest {
         // TV（如 960×540dp）即使短边紧凑也不按手机处理
         assertTrue(isCompactDeviceConfiguration(widthDp = 960f, heightDp = 540f))
         assertTrue(!isCompactDeviceConfiguration(widthDp = 960f, heightDp = 540f, isTv = true))
+    }
+
+    @Test
+    fun orientationRequiresCompactPhoneWithoutTvMultiWindowOrPip() {
+        assertTrue(canApplyPlayerOrientation(360f, 800f, isTv = false, isInMultiWindow = false))
+        assertTrue(canApplyPlayerOrientation(800f, 360f, isTv = false, isInMultiWindow = false))
+        assertTrue(!canApplyPlayerOrientation(360f, 800f, isTv = true, isInMultiWindow = false))
+        assertTrue(!canApplyPlayerOrientation(360f, 800f, isTv = false, isInMultiWindow = true))
+        assertTrue(!canApplyPlayerOrientation(360f, 800f, isTv = false, isInMultiWindow = false, isInPip = true))
+        assertTrue(!canApplyPlayerOrientation(800f, 600f, isTv = false, isInMultiWindow = false))
+    }
+
+    @Test
+    fun queueSwitchPreparesInSessionWhenEngineAndSettingsAreAvailable() {
+        assertTrue(shouldPrepareQueueSwitchInSession(true, true))
+        assertTrue(!shouldPrepareQueueSwitchInSession(false, true))
+        assertTrue(!shouldPrepareQueueSwitchInSession(true, false))
+    }
+
+    @Test
+    fun queueSwitchProgressPersistsOnlyForValidNonIncognitoMedia() {
+        assertEquals(30_000L, queueSwitchProgressToPersist(7L, 30_000L, 60_000L, false))
+        assertEquals(0L, queueSwitchProgressToPersist(7L, 59_500L, 60_000L, false))
+        assertNull(queueSwitchProgressToPersist(7L, 30_000L, 60_000L, true))
+        assertNull(queueSwitchProgressToPersist(0L, 30_000L, 60_000L, false))
+        assertNull(queueSwitchProgressToPersist(7L, 30_000L, 0L, false))
+        assertEquals(15_000L, queueSwitchProgressToPersist(-1L, 15_000L, 60_000L, false))
+    }
+
+    @Test
+    fun subtitleFractionUsesMedia3DefaultTextSizeFactor() {
+        assertEquals(0.0533f, DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION, 0.00001f)
+        assertEquals(0.0533f, subtitleViewFractionalTextSize(1f), 0.00001f)
+        assertEquals(0.066625f, subtitleViewFractionalTextSize(1.25f), 0.0001f)
     }
 }

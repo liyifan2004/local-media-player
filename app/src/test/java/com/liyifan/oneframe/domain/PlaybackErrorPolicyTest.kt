@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与同主源码包 domain（PlaybackErrorCategory、PlaybackErrorClassification、PlaybackErrorPolicy）
 [OUTPUT]: 导出 PlaybackErrorPolicyTest（错误码归类、文案映射、关键词兜底、优先级、未知与空值、原始详情折叠空白与 120 码点截断测试）
-[POS]: domain 层的单元测试。锁定文件不可访问、格式或解码不支持、IO 读取失败、未知四类错误的中文文案、Media3 errorCodeName 映射与原始详情截断规则。
+[POS]: domain 层的单元测试。锁定文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类错误的中文文案、Media3 errorCodeName 映射与原始详情截断规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,18 +59,40 @@ class PlaybackErrorPolicyTest {
     }
 
     @Test
-    fun classify_ioAndNetworkCodes_mapToReadFailed() {
-        val codes = listOf(
-            "ERROR_CODE_IO_UNSPECIFIED",
+    fun classify_networkCodes_splitIntoConnectionTimeoutAndHttpCategories() {
+        listOf(
             "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
-            "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT",
-            "ERROR_CODE_IO_BAD_HTTP_STATUS",
-            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED",
-            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE",
-            "ERROR_CODE_TIMEOUT",
             "ERROR_CODE_DISCONNECTED",
-        )
-        codes.forEach { code ->
+        ).forEach { code ->
+            val classification = PlaybackErrorPolicy.classifyErrorCode(code, null)
+            assertEquals(code, PlaybackErrorCategory.NETWORK_CONNECTION_FAILED, classification.category)
+            assertEquals(PlaybackErrorPolicy.MESSAGE_NETWORK_CONNECTION_FAILED, classification.friendlyMessage)
+        }
+        listOf(
+            "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT",
+            "ERROR_CODE_TIMEOUT",
+        ).forEach { code ->
+            val classification = PlaybackErrorPolicy.classifyErrorCode(code, null)
+            assertEquals(code, PlaybackErrorCategory.NETWORK_TIMEOUT, classification.category)
+            assertEquals(PlaybackErrorPolicy.MESSAGE_NETWORK_TIMEOUT, classification.friendlyMessage)
+        }
+        listOf(
+            "ERROR_CODE_IO_BAD_HTTP_STATUS",
+            "ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE",
+            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED",
+        ).forEach { code ->
+            val classification = PlaybackErrorPolicy.classifyErrorCode(code, null)
+            assertEquals(code, PlaybackErrorCategory.NETWORK_HTTP_ERROR, classification.category)
+            assertEquals(PlaybackErrorPolicy.MESSAGE_NETWORK_HTTP_ERROR, classification.friendlyMessage)
+        }
+    }
+
+    @Test
+    fun classify_genericIoCodes_mapToReadFailed() {
+        listOf(
+            "ERROR_CODE_IO_UNSPECIFIED",
+            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE",
+        ).forEach { code ->
             val classification = PlaybackErrorPolicy.classifyErrorCode(code, null)
             assertEquals(code, PlaybackErrorCategory.READ_FAILED, classification.category)
             assertEquals(PlaybackErrorPolicy.MESSAGE_READ_FAILED, classification.friendlyMessage)
@@ -121,8 +143,20 @@ class PlaybackErrorPolicyTest {
             PlaybackErrorPolicy.classifyErrorCode(null, "Decoder init failed").category,
         )
         assertEquals(
-            PlaybackErrorCategory.READ_FAILED,
+            PlaybackErrorCategory.NETWORK_TIMEOUT,
             PlaybackErrorPolicy.classifyErrorCode(null, "java.io.IOException: timeout").category,
+        )
+        assertEquals(
+            PlaybackErrorCategory.NETWORK_CONNECTION_FAILED,
+            PlaybackErrorPolicy.classifyErrorCode(null, "Network connection failed").category,
+        )
+        assertEquals(
+            PlaybackErrorCategory.NETWORK_HTTP_ERROR,
+            PlaybackErrorPolicy.classifyErrorCode(null, "HTTP 503 Service Unavailable").category,
+        )
+        assertEquals(
+            PlaybackErrorCategory.READ_FAILED,
+            PlaybackErrorPolicy.classifyErrorCode(null, "java.io.IOException: read error").category,
         )
         assertEquals(
             PlaybackErrorCategory.FILE_UNAVAILABLE,
@@ -155,8 +189,16 @@ class PlaybackErrorPolicyTest {
             PlaybackErrorPolicy.friendlyErrorMessage("ERROR_CODE_IO_FILE_NOT_FOUND", null),
         )
         assertEquals(
-            PlaybackErrorPolicy.MESSAGE_READ_FAILED,
+            PlaybackErrorPolicy.MESSAGE_NETWORK_TIMEOUT,
             PlaybackErrorPolicy.friendlyErrorMessage("network timeout"),
+        )
+        assertEquals(
+            PlaybackErrorPolicy.MESSAGE_NETWORK_CONNECTION_FAILED,
+            PlaybackErrorPolicy.friendlyErrorMessage("connection refused"),
+        )
+        assertEquals(
+            PlaybackErrorPolicy.MESSAGE_NETWORK_HTTP_ERROR,
+            PlaybackErrorPolicy.friendlyErrorMessage("HTTP 404"),
         )
         assertEquals(
             PlaybackErrorPolicy.MESSAGE_UNKNOWN,
@@ -215,9 +257,23 @@ class PlaybackErrorPolicyTest {
             PlaybackErrorPolicy.classifyErrorCode("ERROR_CODE_DECODER_INIT_FAILED", null).friendlyMessage,
         )
         assertEquals(
-            "读取媒体时出现问题，请重试",
+            "网络连接超时，请检查网络后重试",
             PlaybackErrorPolicy.classifyErrorCode(
                 "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT",
+                null,
+            ).friendlyMessage,
+        )
+        assertEquals(
+            "网络连接失败，请检查网络后重试",
+            PlaybackErrorPolicy.classifyErrorCode(
+                "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
+                null,
+            ).friendlyMessage,
+        )
+        assertEquals(
+            "网络媒体加载失败，服务器返回错误",
+            PlaybackErrorPolicy.classifyErrorCode(
+                "ERROR_CODE_IO_BAD_HTTP_STATUS",
                 null,
             ).friendlyMessage,
         )

@@ -1,13 +1,14 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.platform.LocalDensity、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme（AppComponentTokens、AppIconSize、AppPlayerLayout、Spacing、appColors）、R.string.player_open_directory
 [OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；大字体时按组合字体倍率收缩封面与扩大歌词预留高度）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行在可用区域内居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距；目录行点击经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行在可用区域内居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +46,7 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 
@@ -212,10 +215,15 @@ private fun AudioArtwork(
         )
         if (directory.isNotEmpty()) {
             Spacer(Modifier.height(Spacing.s4))
+            val directoryShape = MaterialTheme.shapes.extraSmall
+            val directoryInteractionSource = remember { MutableInteractionSource() }
+            val directoryFocusIndication = rememberAppFocusIndicationForShape(directoryShape)
             val directoryModifier = if (onOpenDirectory != null) {
                 Modifier
-                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clip(directoryShape)
                     .clickable(
+                        interactionSource = directoryInteractionSource,
+                        indication = directoryFocusIndication,
                         role = Role.Button,
                         onClickLabel = stringResource(R.string.player_open_directory),
                         onClick = onOpenDirectory,

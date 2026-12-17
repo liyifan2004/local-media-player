@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.playback.PlaybackQueueCommands
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
@@ -431,6 +432,23 @@ class PlayerViewModelTest {
 
         viewModel.setShuffle(false)
         assertEquals(listOf(1L, 2L, 3L), viewModel.uiState.value.siblings.map { item -> item.id })
+    }
+
+    @Test
+    fun media_session_queue_commands_advance_and_rewind_viewmodel_queue() = withPlayer(mediaId = 1L) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        assertTrue(PlaybackQueueCommands.canGoNext())
+        assertFalse(PlaybackQueueCommands.canGoPrevious())
+
+        assertTrue(PlaybackQueueCommands.goNext())
+        assertEquals(2L, viewModel.uiState.value.item?.id)
+        assertEquals(1, viewModel.uiState.value.playRequestId)
+        assertTrue(PlaybackQueueCommands.canGoPrevious())
+
+        assertTrue(PlaybackQueueCommands.goPrevious())
+        assertEquals(1L, viewModel.uiState.value.item?.id)
+        assertEquals(2, viewModel.uiState.value.playRequestId)
     }
 
     @Test

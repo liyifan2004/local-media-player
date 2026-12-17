@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics）、ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
-[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情并通过 liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 并以 polite liveRegion 播报标题原因，在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
+[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接入口）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作，网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情与 polite liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 并以 polite liveRegion 播报标题原因，在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -141,6 +141,13 @@ fun EndedOverlay(
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
     val paneTitleText = stringResource(R.string.player_playback_ended)
+    val announcement = stringResource(
+        if (hasNext) {
+            R.string.player_ended_announcement_with_next
+        } else {
+            R.string.player_ended_announcement
+        },
+    )
     PlayerOverlayScaffold(
         title = paneTitleText,
         focusRequester = primaryButtonFocus,
@@ -149,6 +156,7 @@ fun EndedOverlay(
         horizontalPadding = Spacing.s32,
         verticalPadding = Spacing.none,
         modifier = modifier,
+        announcement = announcement,
     ) {
         Text(
             text = item.title,
@@ -197,6 +205,7 @@ fun ErrorOverlay(
     detail: String? = null,
     category: PlaybackErrorCategory? = null,
     modifier: Modifier = Modifier,
+    onReenterExternalUrl: (() -> Unit)? = null,
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
     val problemTitle = stringResource(R.string.player_playback_problem)
@@ -261,7 +270,16 @@ fun ErrorOverlay(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        val shouldShowBackText = retryable || onNext != null
+        if (onReenterExternalUrl != null) {
+            Spacer(Modifier.height(AppSpacing.controlGap))
+            AppSecondaryButton(
+                text = stringResource(R.string.player_error_modify_url),
+                onClick = onReenterExternalUrl,
+                leadingIcon = AppIcons.Link,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val shouldShowBackText = retryable || onNext != null || onReenterExternalUrl != null
         if (shouldShowBackText) {
             Spacer(Modifier.height(AppSpacing.controlGap))
             Box(

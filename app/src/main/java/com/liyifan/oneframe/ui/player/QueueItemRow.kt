@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow（title、durationMs、isCurrent、onClick、canRemove 默认 false、onRemove 默认空操作）
-[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，最小高度引用 AppList、当前项强调色容器高亮并标记「正在播放」、标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、带媒体标题的移除可访问名称与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
+[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，可点击整行经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，最小高度引用 AppList、当前项强调色容器高亮并标记「正在播放」、标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、带媒体标题的移除可访问名称与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +42,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -55,13 +58,18 @@ internal fun QueueItemRow(
 ) {
     val removeLabel = stringResource(R.string.player_queue_remove_named_format, title)
     val removeStateLabel = stringResource(R.string.player_queue_remove_state)
+    val rowShape = MaterialTheme.shapes.extraSmall
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val rowFocusIndication = rememberAppFocusIndicationForShape(rowShape)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .focusGroup()
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(rowShape)
             .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
             .clickable(
+                interactionSource = rowInteractionSource,
+                indication = rowFocusIndication,
                 role = Role.Button,
                 onClickLabel = stringResource(R.string.player_queue_play_this),
                 onClick = onClick,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState、withFrameNanos）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、MediaOverlayTokens、Spacing）、util.AppLog、R.string.player_* 资源、domain.PlayerLockPolicy、kotlinx.coroutines.delay
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 AppPlayerLayout.unlockButtonSize 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；焦点请求先等一帧、失败延迟重试一次并在仍失败时记录 AppLog；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple（不再使用 indication=null 手绘）；锁徽标与解锁按钮使用播放器局部 LockOverlayScrim（82% 黑）底色、OverlayTextPrimary 全不透明图标/文字与 OverlayTextSecondary 描边确保亮/暗画面 ≥3:1 可见；全屏捕获层只负责焦点承接不绘制焦点环；全部提示与无障碍文案取自 R.string.player_* 资源。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；焦点请求先等一帧、失败延迟重试一次并在仍失败时记录 AppLog；解锁浮层可见时聚焦解锁按钮，TV/键盘且解锁浮层隐藏时聚焦可见锁徽标（AppFocusIconButton 焦点环可见），其余情况聚焦全屏捕获层；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple；锁徽标与解锁按钮使用播放器局部 LockOverlayScrim（82% 黑）底色、OverlayTextPrimary 全不透明图标/文字与 OverlayTextSecondary 描边确保亮/暗画面 ≥3:1 可见；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -126,7 +126,12 @@ internal fun BoxScope.PlayerLockOverlay(
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     val currentOnHideUnlockOverlay by rememberUpdatedState(onHideUnlockOverlay)
     val unlockFocusRequester = remember { FocusRequester() }
+    val lockBadgeFocusRequester = remember { FocusRequester() }
     val overlayFocusRequester = remember { FocusRequester() }
+    val showLockBadge = PlayerLockPolicy.shouldShowLockBadge(
+        locked = locked,
+        controlsVisible = showUnlockButton,
+    )
     LaunchedEffect(
         unlockOverlayVisible,
         lockOverlayRevision,
@@ -140,18 +145,25 @@ internal fun BoxScope.PlayerLockOverlay(
             currentOnHideUnlockOverlay()
         }
     }
-    // 每次唤出解锁浮层或锁定态变化都重新确认焦点落点：可见时聚焦解锁按钮，隐藏时聚焦全屏捕获层；
-    // 避免遥控器下焦点停在不可解锁的捕获层而被按键事件反复吞掉。
-    LaunchedEffect(showUnlockButton, lockOverlayRevision) {
+    // 每次唤出解锁浮层或锁定态变化都重新确认焦点落点：解锁浮层可见聚焦解锁按钮；
+    // TV/键盘且浮层隐藏时聚焦可见锁徽标获得焦点环；其余聚焦全屏捕获层。
+    LaunchedEffect(showUnlockButton, showLockBadge, lockOverlayRevision, keyboardOrTelevisionInput) {
         withFrameNanos { }
-        val target = if (showUnlockButton) unlockFocusRequester else overlayFocusRequester
+        val target = when {
+            showUnlockButton -> unlockFocusRequester
+            keyboardOrTelevisionInput && showLockBadge -> lockBadgeFocusRequester
+            else -> overlayFocusRequester
+        }
         var focused = runCatching { target.requestFocus() }.isSuccess
         if (!focused) {
             delay(60L)
             focused = runCatching { target.requestFocus() }.isSuccess
         }
         if (!focused) {
-            AppLog.w("PlayerLockOverlay", "锁定浮层焦点请求失败 showUnlockButton=$showUnlockButton")
+            AppLog.w(
+                "PlayerLockOverlay",
+                "锁定浮层焦点请求失败 showUnlockButton=$showUnlockButton showLockBadge=$showLockBadge",
+            )
         }
     }
     Box(
@@ -221,7 +233,7 @@ internal fun BoxScope.PlayerLockOverlay(
                 )
             }
         }
-    } else if (PlayerLockPolicy.shouldShowLockBadge(locked = locked, controlsVisible = showUnlockButton)) {
+    } else if (showLockBadge) {
         val showUnlockLabel = stringResource(R.string.player_show_unlock_button)
         val lockedShowUnlockState = stringResource(R.string.player_lock_state_locked_tap_show_unlock)
         AppFocusIconButton(
@@ -236,6 +248,18 @@ internal fun BoxScope.PlayerLockOverlay(
                     MediaOverlayTokens.OverlayTextSecondary,
                     CircleShape,
                 )
+                .focusRequester(lockBadgeFocusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        event.key != Key.DirectionCenter &&
+                        event.key.isLockOverlayRevealKey()
+                    ) {
+                        onTapLockedScreen()
+                        true
+                    } else {
+                        false
+                    }
+                }
                 .semantics { stateDescription = lockedShowUnlockState },
             focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
         ) {

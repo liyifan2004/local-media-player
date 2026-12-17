@@ -1,12 +1,14 @@
 /*
-[INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain.ScreenLayoutPolicy 与 ScreenWidthClass
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine 与 isCompactDeviceConfiguration
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值。
+[INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist 与 subtitleViewFractionalTextSize
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import com.liyifan.oneframe.domain.IncognitoPolicy
+import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
 
@@ -112,6 +114,52 @@ internal fun isCompactDeviceConfiguration(
     if (isTv) return false
     return ScreenLayoutPolicy.widthClass(minOf(widthDp, heightDp)) == ScreenWidthClass.COMPACT
 }
+
+/**
+ * 播放器横竖屏切换与方向偏好是否在某窗口生效：仅在紧凑手机、非 TV、非多窗口、非画中画时生效。
+ * 全屏按钮显示、会话方向应用与设置页方向显示统一引用此判定，避免分屏下按钮可点但无效果。
+ */
+internal fun canApplyPlayerOrientation(
+    widthDp: Float,
+    heightDp: Float,
+    isTv: Boolean,
+    isInMultiWindow: Boolean,
+    isInPip: Boolean = false,
+): Boolean {
+    if (isTv || isInMultiWindow || isInPip) return false
+    return isCompactDeviceConfiguration(widthDp, heightDp, isTv = false)
+}
+
+/**
+ * 队列命令（MediaSession 上一首/下一首）切集后是否由 ViewModel 直接准备引擎：
+ * 持有引擎与设置仓库即直接准备，不依赖播放页组合是否存活（应用后台时 Compose 重组可能暂停）；
+ * 播放页在前台时 LaunchedEffect 通过 shouldReusePreparedEngine 识别引擎已准备并跳过重复准备。
+ */
+internal fun shouldPrepareQueueSwitchInSession(
+    hasPlaybackEngine: Boolean,
+    hasSettingsRepository: Boolean,
+): Boolean = hasPlaybackEngine && hasSettingsRepository
+
+/**
+ * 队列切集前当前条目进度落盘值：mediaId 非零、时长已知且非无痕时返回持久化位置，否则返回 null。
+ * 供 PlayerViewModel 在切集前保存当前媒体进度，避免后台切歌丢失续播位置。
+ */
+internal fun queueSwitchProgressToPersist(
+    mediaId: Long,
+    positionMs: Long,
+    durationMs: Long,
+    incognitoPlayback: Boolean,
+): Long? {
+    if (mediaId == 0L || durationMs <= 0L) return null
+    if (!IncognitoPolicy.shouldPersistProgress(incognitoPlayback)) return null
+    return PlaybackResumePolicy.persistablePositionMs(positionMs, durationMs)
+}
+
+/** Media3 SubtitleView 默认文字高度比例（0.0533），字幕倍率相对它换算为实际 fraction。 */
+internal const val DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION: Float = 0.0533f
+
+internal fun subtitleViewFractionalTextSize(styleFractionalTextSize: Float): Float =
+    styleFractionalTextSize * DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION
 
 /**
  * 是否复用引擎已准备的当前媒体：

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSliderColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -430,15 +431,29 @@ private fun TimerOptionRow(
     onClick: () -> Unit,
     isDismiss: Boolean = false,
 ) {
+    val shape = MaterialTheme.shapes.extraSmall
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(shape)
     val interactionModifier = if (isDismiss) {
-        Modifier.clickable(role = Role.Button, onClick = onClick)
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = focusIndication,
+            role = Role.Button,
+            onClick = onClick,
+        )
     } else {
-        Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        Modifier.selectable(
+            selected = selected,
+            interactionSource = interactionSource,
+            indication = focusIndication,
+            role = Role.RadioButton,
+            onClick = onClick,
+        )
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.extraSmall)
+            .clip(shape)
             .then(interactionModifier)
             .heightIn(min = AppList.rowMinHeight)
             .padding(vertical = Spacing.s12),

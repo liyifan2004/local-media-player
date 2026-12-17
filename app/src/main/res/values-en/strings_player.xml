@@ -46,6 +46,8 @@
     <string name="player_show_unlock_button">Show unlock button</string>
     <string name="player_lock_state_locked_tap_show_unlock">Locked, tap to show unlock button</string>
     <string name="player_playback_ended">Playback finished</string>
+    <string name="player_ended_announcement">Playback ended. You can replay.</string>
+    <string name="player_ended_announcement_with_next">Playback ended. Play next or replay.</string>
     <string name="player_play_next">Play next</string>
     <string name="player_back_to_library">Back to library</string>
     <string name="player_replay">Replay</string>
@@ -56,6 +58,9 @@
     <string name="player_error_file_unavailable">Unable to access the media file. It may have been moved or deleted.</string>
     <string name="player_error_unsupported_format">This device cannot decode this media format.</string>
     <string name="player_error_read_failed">Unable to read this media. The file may be corrupted or on unavailable storage.</string>
+    <string name="player_error_network_connection">Network connection failed. Check your connection and try again.</string>
+    <string name="player_error_network_timeout">Network connection timed out. Check your connection and try again.</string>
+    <string name="player_error_network_http">Unable to load network media. The server returned an error.</string>
     <string name="player_error_unknown">Unable to play this media. Try again.</string>
     <string name="player_retry_playback">Retry playback</string>
     <string name="player_media_load_failed">Unable to load media</string>
@@ -67,6 +72,7 @@
     <string name="player_error_reenter_url_placeholder">https://example.com/video.mp4</string>
     <string name="player_error_reenter_url_hint">Only HTTPS direct links are supported</string>
     <string name="player_error_reenter_url_confirm">Play</string>
+    <string name="player_error_modify_url">Change link</string>
     <string name="player_error_reenter_url_cancel">Cancel</string>
     <string name="player_network_media_fallback">Network media</string>
     <string name="player_network_url_error_empty">Enter a network media link</string>
@@ -405,6 +411,7 @@
 
     <string name="player_hud_landscape">Landscape (this session)</string>
     <string name="player_hud_portrait">Portrait (this session)</string>
+    <string name="player_hud_fullscreen_unavailable">Orientation is not available in this window</string>
     <string name="player_gesture_hint_video">Double-tap to seek · swipe to scrub · left side adjusts brightness · right side adjusts volume · hold for speed-up</string>
     <string name="player_gesture_hint_audio">Double-tap to seek · swipe to scrub · swipe sides for brightness or volume · hold for speed-up</string>
     <string name="player_tag_updated">Tags updated</string>

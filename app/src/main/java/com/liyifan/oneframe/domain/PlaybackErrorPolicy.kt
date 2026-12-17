@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale
 [OUTPUT]: 导出 PlaybackErrorCategory、PlaybackErrorClassification 与 PlaybackErrorPolicy（classifyErrorCode、friendlyErrorMessage、truncateRawDetail 与中文错误文案常量）
-[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、IO 读取失败、未知四类给出固定中文提示与恢复方向。
+[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类给出固定中文提示与恢复方向。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,9 @@ import java.util.Locale
 enum class PlaybackErrorCategory {
     FILE_UNAVAILABLE,
     UNSUPPORTED_FORMAT,
+    NETWORK_CONNECTION_FAILED,
+    NETWORK_TIMEOUT,
+    NETWORK_HTTP_ERROR,
     READ_FAILED,
     UNKNOWN,
 }
@@ -27,6 +30,9 @@ object PlaybackErrorPolicy {
 
     const val MESSAGE_FILE_UNAVAILABLE: String = "无法访问媒体文件，可能已被移动或删除"
     const val MESSAGE_UNSUPPORTED_FORMAT: String = "当前设备无法解码此媒体格式"
+    const val MESSAGE_NETWORK_CONNECTION_FAILED: String = "网络连接失败，请检查网络后重试"
+    const val MESSAGE_NETWORK_TIMEOUT: String = "网络连接超时，请检查网络后重试"
+    const val MESSAGE_NETWORK_HTTP_ERROR: String = "网络媒体加载失败，服务器返回错误"
     const val MESSAGE_READ_FAILED: String = "读取媒体时出现问题，请重试"
     const val MESSAGE_UNKNOWN: String = "播放遇到问题，请重试"
 
@@ -59,13 +65,31 @@ object PlaybackErrorPolicy {
         "格式",
     )
 
-    private val READ_FAILED_KEYWORDS = listOf(
-        "network",
+    private val NETWORK_TIMEOUT_KEYWORDS = listOf(
         "timeout",
         "timed out",
+        "超时",
+    )
+
+    private val NETWORK_HTTP_KEYWORDS = listOf(
+        "http",
+        "status code",
+        "status=",
+        "server returned",
+        "服务器",
+    )
+
+    private val NETWORK_CONNECTION_KEYWORDS = listOf(
+        "network",
         "connection",
         "socket",
-        "http",
+        "connect failed",
+        "unreachable",
+        "网络",
+        "连接",
+    )
+
+    private val READ_FAILED_KEYWORDS = listOf(
         "i/o",
         "ioexception",
         "io error",
@@ -73,9 +97,6 @@ object PlaybackErrorPolicy {
         "failed to read",
         "read error",
         "读取",
-        "网络",
-        "连接",
-        "超时",
     )
 
     /**
@@ -116,6 +137,9 @@ object PlaybackErrorPolicy {
     private fun friendlyMessageFor(category: PlaybackErrorCategory): String = when (category) {
         PlaybackErrorCategory.FILE_UNAVAILABLE -> MESSAGE_FILE_UNAVAILABLE
         PlaybackErrorCategory.UNSUPPORTED_FORMAT -> MESSAGE_UNSUPPORTED_FORMAT
+        PlaybackErrorCategory.NETWORK_CONNECTION_FAILED -> MESSAGE_NETWORK_CONNECTION_FAILED
+        PlaybackErrorCategory.NETWORK_TIMEOUT -> MESSAGE_NETWORK_TIMEOUT
+        PlaybackErrorCategory.NETWORK_HTTP_ERROR -> MESSAGE_NETWORK_HTTP_ERROR
         PlaybackErrorCategory.READ_FAILED -> MESSAGE_READ_FAILED
         PlaybackErrorCategory.UNKNOWN -> MESSAGE_UNKNOWN
     }
@@ -145,15 +169,18 @@ object PlaybackErrorPolicy {
             "ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED",
             "ERROR_CODE_NOT_SUPPORTED" -> PlaybackErrorCategory.UNSUPPORTED_FORMAT
 
-            "ERROR_CODE_IO_UNSPECIFIED",
             "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED",
+            "ERROR_CODE_DISCONNECTED" -> PlaybackErrorCategory.NETWORK_CONNECTION_FAILED
+
             "ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT",
+            "ERROR_CODE_TIMEOUT" -> PlaybackErrorCategory.NETWORK_TIMEOUT
+
             "ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE",
             "ERROR_CODE_IO_BAD_HTTP_STATUS",
-            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED",
-            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE",
-            "ERROR_CODE_TIMEOUT",
-            "ERROR_CODE_DISCONNECTED" -> PlaybackErrorCategory.READ_FAILED
+            "ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED" -> PlaybackErrorCategory.NETWORK_HTTP_ERROR
+
+            "ERROR_CODE_IO_UNSPECIFIED",
+            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE" -> PlaybackErrorCategory.READ_FAILED
 
             else -> null
         }
@@ -168,6 +195,18 @@ object PlaybackErrorPolicy {
 
             UNSUPPORTED_FORMAT_KEYWORDS.any(normalized::contains) -> {
                 PlaybackErrorCategory.UNSUPPORTED_FORMAT
+            }
+
+            NETWORK_TIMEOUT_KEYWORDS.any(normalized::contains) -> {
+                PlaybackErrorCategory.NETWORK_TIMEOUT
+            }
+
+            NETWORK_HTTP_KEYWORDS.any(normalized::contains) -> {
+                PlaybackErrorCategory.NETWORK_HTTP_ERROR
+            }
+
+            NETWORK_CONNECTION_KEYWORDS.any(normalized::contains) -> {
+                PlaybackErrorCategory.NETWORK_CONNECTION_FAILED
             }
 
             READ_FAILED_KEYWORDS.any(normalized::contains) -> {

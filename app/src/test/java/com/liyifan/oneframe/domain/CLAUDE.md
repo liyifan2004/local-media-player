@@ -71,7 +71,7 @@ members:
   ImportSelectionPreviewPolicyTest.kt: 导入已选总大小纯规则测试：空/单/多选择、父子归一防重复、负值夹取、根目录、无媒体与未知路径、大小格式化边界与进位（13 个用例）
   FolderTreeSearchPolicyTest.kt: 导入文件夹树搜索纯规则测试：空白恢复全量、子节点命中保留祖先链、父名不带动子节点、大小写、共享祖先去重、斜杠路径匹配、多命中保序、根节点命中、无匹配与空白不命中（14 个用例）
   PlayerGesturePolicyTest.kt: 播放手势开关纯规则测试（横向滑动/双击/长按开关与锁定状态判定，3 个用例）
-  PlaybackErrorPolicyTest.kt: 播放错误分类纯规则测试：文件/格式/IO/未知 code 映射、message 关键词兜底、空白与详情截断（16 个用例）
+  PlaybackErrorPolicyTest.kt: 播放错误分类纯规则测试：文件/格式/网络连接/网络超时/网络 HTTP/IO/未知 code 映射、message 关键词兜底、空白与详情截断（18 个用例）
   PlayerLockPolicyTest.kt: 播放页触控锁定纯规则测试：手势拦截、锁徽标显示、返回键解锁与默认放行、切集与进入 PiP 解锁（8 个用例）
   PipAspectPolicyTest.kt: 画中画宽高比规则测试：标准横屏约分、竖屏保留、超宽/超窄夹取至 0.418410–2.39、未知/非法尺寸回退 16:9 与全样本范围内正数分子分母（6 个用例）
   WidgetPlaybackPolicyTest.kt: 桌面小组件播放按钮纯规则测试（无媒体无历史/播放中/暂停/无媒体有历史/当前媒体优先/按钮可见性与图标互斥，7 个用例）

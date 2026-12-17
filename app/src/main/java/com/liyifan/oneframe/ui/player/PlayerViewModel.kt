@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlayerSleepTimerCoordinator 与 SleepTimerStorage
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、sleepTimer 协调器）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；队列命令处理器与睡眠定时协调器随 ViewModel 存活（离开播放页仍可后台切集与定时暂停），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库；不持有 ExoPlayer 实例本身。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain（PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、NaturalOrder、MediaType）；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlaybackSessionHolder、PlayerSleepTimerCoordinator、SleepTimerStorage、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、resetTrackSelection 与 applyTrackLanguagePreferences
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、clearSleepTimerSession、sleepTimer 协调器）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；队列命令处理器随 ViewModel 存活并在切集前落盘当前引擎进度，离开播放页组合时由 ViewModel 直接调用 engine.prepareAndPlay 准备目标媒体（前台组合存在时由 PlayerScreen LaunchedEffect 准备避免重复），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；睡眠定时协调器经 PlaybackSessionHolder 在应用内多 ViewModel 间共享唯一实例与唯一任务，onCleared 释放并在最后一个持有者退出时清理持久化；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库；不持有 ExoPlayer 实例本身。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,10 +22,12 @@ import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackShufflePolicy
+import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.QueueRemovalResult
 import com.liyifan.oneframe.domain.QueueRestoreResult
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
 import com.liyifan.oneframe.playback.PlaybackQueueCommands
@@ -108,10 +110,10 @@ class PlayerViewModel(
 
     private val activeScreenToken = Any()
 
-    /** 随 ViewModel 存活的睡眠定时协调器：离开播放页后继续倒计时并在到期时暂停共享播放器。 */
-    val sleepTimer: PlayerSleepTimerCoordinator = PlayerSleepTimerCoordinator(
+    /** 应用内共享的睡眠定时协调器：多播放页 ViewModel 复用同一 StateFlow 与唯一倒计时任务。 */
+    val sleepTimer: PlayerSleepTimerCoordinator = PlaybackSessionHolder.acquireSleepTimer(
+        owner = activeScreenToken,
         storage = sleepTimerStorage,
-        scope = viewModelScope,
         pausePlayback = { playbackEngine?.player?.pause() },
         applyVolumeLevel = { level -> playbackEngine?.applyVolumeLevel(level) },
         restoreVolumeLevel = { playbackEngine?.applyVolumeLevel(currentVolumeLevel()) },
@@ -136,14 +138,25 @@ class PlayerViewModel(
         override fun canGoPrevious(): Boolean = _uiState.value.hasPrevious
 
         override fun goNext(): Boolean {
-            if (!_uiState.value.hasNext) return false
-            playNext()
+            val state = _uiState.value
+            val nextIndex = PlaybackQueuePolicy.resolveNextIndex(
+                currentIndex = state.currentIndex,
+                size = state.siblings.size,
+                repeatMode = state.repeatMode,
+                userInitiated = true,
+            ) ?: return false
+            switchToIndex(nextIndex, prepareWhenInactive = true)
             return true
         }
 
         override fun goPrevious(): Boolean {
-            if (!_uiState.value.hasPrevious) return false
-            playPrevious()
+            val state = _uiState.value
+            val previousIndex = PlaybackQueuePolicy.resolvePreviousIndex(
+                currentIndex = state.currentIndex,
+                size = state.siblings.size,
+                repeatMode = state.repeatMode,
+            ) ?: return false
+            switchToIndex(previousIndex, prepareWhenInactive = true)
             return true
         }
     }
@@ -383,7 +396,7 @@ class PlayerViewModel(
         )
     }
 
-    /** 加载指定网络直链为单条外部队列（外部媒体失效页重新输入后使用）。 */
+    /** 加载指定网络直链为单条外部队列（外部媒体失效页重新输入后使用）；递增 playRequestId 确保同 id 重载重新准备。 */
     fun loadExternalUrl(uri: String, title: String, mediaType: MediaType) {
         val item = externalMediaEntity(
             id = EXTERNAL_MEDIA_ID,
@@ -391,6 +404,8 @@ class PlayerViewModel(
             title = title,
             mediaType = mediaType,
         )
+        val previousRequestId = _uiState.value.playRequestId
+        latestPositions.clear()
         originalSiblings = listOf(item)
         lastPlayWhenReady = true
         _uiState.value = PlayerUiState(
@@ -399,7 +414,7 @@ class PlayerViewModel(
             siblings = listOf(item),
             currentIndex = 0,
             startPositionMs = 0L,
-            playRequestId = 0,
+            playRequestId = previousRequestId + 1,
         )
         persistSessionSnapshot()
     }
@@ -424,10 +439,16 @@ class PlayerViewModel(
         backgroundPlaybackController?.setForegroundEndHandler(handler)
     }
 
+    /** 用户退出播放会话时立即清理共享睡眠定时的持久化与保留任务。 */
+    fun clearSleepTimerSession() {
+        PlaybackSessionHolder.clearSleepTimerSession()
+    }
+
     override fun onCleared() {
         backgroundPlaybackController?.release()
         PlaybackQueueCommands.unregister(queueCommandHandler)
         ActivePlaybackScreenRegistry.deactivate(activeScreenToken)
+        PlaybackSessionHolder.releaseSleepTimer(activeScreenToken)
         super.onCleared()
     }
 
@@ -798,27 +819,91 @@ class PlayerViewModel(
         }
     }
 
-    private fun switchToIndex(index: Int) {
+    private fun switchToIndex(index: Int, prepareWhenInactive: Boolean = false) {
         val state = _uiState.value
         if (index !in state.siblings.indices) return
         val target = state.siblings[index]
+        persistCurrentItemProgressBeforeSwitch()
         val savedPosition = latestPositions[target.id] ?: target.positionMs
+        val startPositionMs = PlaybackResumePolicy.startPositionMs(
+            savedPosition,
+            target.durationMs,
+            resumeRewindMs,
+        )
+        val nextPlayRequestId = state.playRequestId + 1
         _uiState.update {
             it.copy(
                 item = target,
                 currentIndex = index,
-                startPositionMs = PlaybackResumePolicy.startPositionMs(
-                    savedPosition,
-                    target.durationMs,
-                    resumeRewindMs,
-                ),
-                playRequestId = it.playRequestId + 1,
+                startPositionMs = startPositionMs,
+                playRequestId = nextPlayRequestId,
                 errorMessage = null,
                 loadError = null,
                 resumePaused = false,
             )
         }
         persistSessionSnapshot()
+        if (prepareWhenInactive) {
+            if (shouldPrepareQueueSwitchInSession(
+                    hasPlaybackEngine = playbackEngine != null,
+                    hasSettingsRepository = settingsRepository != null,
+                )
+            ) {
+                prepareQueueSwitchInSession(
+                    target = target,
+                    startPositionMs = startPositionMs,
+                    playRequestId = nextPlayRequestId,
+                )
+            }
+        }
+    }
+
+    /** 队列切集前把当前引擎媒体进度落盘并更新会话位置缓存（无痕或时长未知时跳过）。 */
+    private fun persistCurrentItemProgressBeforeSwitch() {
+        val engine = playbackEngine ?: return
+        val current = _uiState.value.item ?: return
+        val player = engine.player
+        if (player.currentMediaItem?.mediaId != current.id.toString()) return
+        val durationMs = player.duration.takeIf { it > 0L } ?: current.durationMs
+        val incognito = settingsRepository?.settings?.value?.incognitoPlayback == true
+        val persistable = queueSwitchProgressToPersist(
+            mediaId = current.id,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            durationMs = durationMs,
+            incognitoPlayback = incognito,
+        ) ?: return
+        recordPositionForItem(current.id, persistable, durationMs)
+    }
+
+    /** 不依赖播放页组合直接准备下一队列条目，供后台/离开播放页时的 MediaSession 队列命令切集。 */
+    private fun prepareQueueSwitchInSession(
+        target: MediaItemEntity,
+        startPositionMs: Long,
+        playRequestId: Int,
+    ) {
+        val engine = playbackEngine ?: return
+        val settings = settingsRepository?.settings?.value ?: return
+        val nextSpeed = SpeedScopePolicy.speedForNewMedia(
+            settings.speedScope,
+            settings.rememberedSpeed,
+        )
+        engine.clearExternalSubtitleForNextItem()
+        resetTrackSelection(engine.player)
+        applyTrackLanguagePreferences(
+            player = engine.player,
+            preferredAudioLanguage = settings.preferredAudioLanguage,
+            preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
+        )
+        engine.applyVolumeLevel(settings.appVolumeLevel)
+        engine.prepareAndPlay(
+            uri = target.uri,
+            startPositionMs = startPositionMs.coerceAtLeast(0L),
+            speed = PlaybackSpeedPolicy.effectiveSpeed(nextSpeed, false),
+            title = target.title,
+            displayTitle = target.title,
+            mediaId = target.id,
+        )
+        markPlayRequestHandled(playRequestId)
     }
 
     companion object {

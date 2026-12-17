@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、isCompactDeviceConfiguration
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换以 min(宽,高) 判定紧凑手机（TV 不应用）；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -104,14 +104,26 @@ internal class PlayerScreenActions(
 
     /** 横竖屏放大切换：竖屏时锁定横屏，横屏时切回竖屏，不受系统自动旋转设置影响，离开播放页恢复原方向；TV 无操作。 */
     fun toggleFullscreenOrientation(isLandscape: Boolean) {
-        if (isTelevisionUi(context)) return
+        val television = isTelevisionUi(context)
+        if (television) return
         val configuration = activity?.resources?.configuration ?: context.resources.configuration
-        val compactDevice = isCompactDeviceConfiguration(
+        val orientationAllowed = canApplyPlayerOrientation(
             widthDp = configuration.screenWidthDp.toFloat(),
             heightDp = configuration.screenHeightDp.toFloat(),
-            isTv = isTelevisionUi(context),
+            isTv = television,
+            isInMultiWindow = activity?.isInMultiWindowMode == true,
+            isInPip = isInPip,
         )
-        if (!compactDevice || activity?.isInMultiWindowMode == true) return
+        if (!orientationAllowed) {
+            showHud(
+                PlayerHud(
+                    icon = AppIcons.Fullscreen,
+                    text = context.getString(R.string.player_hud_fullscreen_unavailable),
+                ),
+            )
+            touchControls()
+            return
+        }
         val requestedOrientation = if (isLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {

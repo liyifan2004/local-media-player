@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components.isTelevisionUi；依赖同包 isCompactDeviceConfiguration、PipModeState、PlayerScreenState、PlayerItemState
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components.isTelevisionUi；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：TV 不应用方向偏好，仅按 min(宽,高) 判定的紧凑手机且非多窗口应用设置方向，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,15 +66,16 @@ private fun applyRequestedOrientation(
     sessionOverride: Int?,
 ) {
     val targetActivity = activity ?: return
-    if (isInPip) return
-    if (isTelevisionUi(targetActivity)) return
-    // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑手机（按 min(宽,高) 判定）应用横竖屏偏好。
+    // 大屏/平板/折叠屏、多窗口、画中画与 TV 交由系统自由排布，仅紧凑手机应用横竖屏偏好。
     val configuration = targetActivity.resources.configuration
-    val compactDevice = isCompactDeviceConfiguration(
+    val orientationAllowed = canApplyPlayerOrientation(
         widthDp = configuration.screenWidthDp.toFloat(),
         heightDp = configuration.screenHeightDp.toFloat(),
+        isTv = isTelevisionUi(targetActivity),
+        isInMultiWindow = targetActivity.isInMultiWindowMode,
+        isInPip = isInPip,
     )
-    if (!compactDevice || targetActivity.isInMultiWindowMode) return
+    if (!orientationAllowed) return
     val requested = sessionOverride ?: orientation.toRequestedOrientation()
     if (targetActivity.requestedOrientation != requested) {
         targetActivity.requestedOrientation = requested

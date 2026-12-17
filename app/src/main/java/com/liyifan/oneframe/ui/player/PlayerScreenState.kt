@@ -258,6 +258,7 @@ internal class PlayerScreenState(
 
     fun closeAllSheets() {
         activeSheet = null
+        clearSheetTriggerFocus()
     }
 
     fun showControls() {
@@ -281,17 +282,31 @@ internal class PlayerScreenState(
     }
 
     private var sheetTriggerFocusRequester: FocusRequester? = null
+    private var sheetTriggerOwner: PlayerSheet? = null
 
-    /** 记录触发当前弹层的最近焦点节点，弹层关闭后据此归还焦点（TV/键盘）。 */
-    fun recordSheetTriggerFocus(requester: FocusRequester?) {
+    /** 记录打开指定弹层的触发焦点节点与对应弹层类型，仅同类型弹层关闭时归还焦点。 */
+    fun recordSheetTriggerFocus(sheet: PlayerSheet, requester: FocusRequester?) {
+        sheetTriggerOwner = sheet
         sheetTriggerFocusRequester = requester
     }
 
-    /** 取出并清除待归还的弹层触发焦点节点。 */
-    fun consumeSheetTriggerFocus(): FocusRequester? {
+    /**
+     * 取出并清除待归还的弹层触发焦点节点；传入 closedSheet 时仅当记录所有者与关闭弹层一致才返回，
+     * 无论是否匹配都会消费清除，避免切集或触屏关闭后残留触发者。
+     */
+    fun consumeSheetTriggerFocus(closedSheet: PlayerSheet? = null): FocusRequester? {
+        val owner = sheetTriggerOwner
         val requester = sheetTriggerFocusRequester
+        sheetTriggerOwner = null
         sheetTriggerFocusRequester = null
+        if (closedSheet != null && owner != closedSheet) return null
         return requester
+    }
+
+    /** 丢弃尚未消费的弹层触发焦点记录（切集、关闭全部弹层与条目变化时调用）。 */
+    fun clearSheetTriggerFocus() {
+        sheetTriggerOwner = null
+        sheetTriggerFocusRequester = null
     }
 
     fun noteInteraction() {
