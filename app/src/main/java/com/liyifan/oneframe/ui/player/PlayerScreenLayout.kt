@@ -508,7 +508,7 @@ internal fun PlayerScreenLayout(
             }
             .focusRequester(rootFocusRequester)
             .focusable(interactionSource = remember { MutableInteractionSource() }),
-    ) {
+    ) box@{
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -521,8 +521,8 @@ internal fun PlayerScreenLayout(
                 ),
         ) {
         if (isVideo) {
-            val rootAspectRatio = if (maxWidth.value > 0f && maxHeight.value > 0f) {
-                maxWidth.value / maxHeight.value
+            val rootAspectRatio = if (this@box.maxWidth.value > 0f && this@box.maxHeight.value > 0f) {
+                this@box.maxWidth.value / this@box.maxHeight.value
             } else {
                 null
             }
@@ -532,7 +532,7 @@ internal fun PlayerScreenLayout(
                 resizeMode = PlayerResizeModes[ui.resizeIndex].first,
                 subtitleStyle = subtitleStyle,
                 viewAspectRatio = rootAspectRatio,
-                viewHeight = maxHeight,
+                viewHeight = this@box.maxHeight,
                 controlsHeightPx = bottomControlsHeightPx,
                 controlsVisible = videoControlsVisible,
                 sheetVisible = anySheetVisible,

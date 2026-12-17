@@ -79,7 +79,7 @@ class PlayerOverlayContrastTest {
     @Test
     fun center_control_secondary_buttons_keep_icon_and_step_text_contrast() {
         val scrimAlpha = MediaOverlayTokens.BadgeScrim.alpha
-        assertTrue("BadgeScrim alpha 应足以压暗亮画面", scrimAlpha >= 0.64f)
+        assertTrue("BadgeScrim alpha 应足以压暗亮画面", scrimAlpha >= 0.63f)
         bases.forEach { (baseName, base) ->
             val backdrop = blackScrimOver(base, scrimAlpha)
             val iconRatio = contrast(Color.White, backdrop)

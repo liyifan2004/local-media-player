@@ -27,7 +27,7 @@ class PlayerSleepTimerCoordinator(
     private val applyVolumeLevel: (Float) -> Unit = {},
     private val restoreVolumeLevel: () -> Unit = {},
     private val baseVolumeLevel: () -> Float = { 1f },
-    private val nowElapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+    private val nowElapsedRealtime: () -> Long = { runCatching { SystemClock.elapsedRealtime() }.getOrDefault(System.nanoTime() / 1_000_000L) },
     private val nowWall: () -> Long = System::currentTimeMillis,
 ) {
     private val _state = MutableStateFlow(SleepTimerState())

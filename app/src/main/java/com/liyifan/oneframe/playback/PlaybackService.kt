@@ -471,7 +471,7 @@ class PlaybackService : MediaSessionService() {
                     context.startService(
                         Intent(context, PlaybackService::class.java).setAction(ACTION_ENSURE_RUNNING),
                     )
-                }.onFailure { AppLog.d(TAG, "服务已运行时投递恢复信号失败", it) }
+                }.onFailure { AppLog.w(TAG, "服务已运行时投递恢复信号失败", it) }
                 return true
             }
             val intent = Intent(context, PlaybackService::class.java).setAction(ACTION_ENSURE_RUNNING)
