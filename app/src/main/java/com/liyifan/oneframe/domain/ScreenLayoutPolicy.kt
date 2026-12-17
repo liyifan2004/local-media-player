@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 ScreenWidthClass（COMPACT <600 / MEDIUM 600–840 / EXPANDED ≥840dp）与 ScreenLayoutPolicy（widthClass、themeGridColumns、contentMaxWidthDp、recentCardWidthDp、横竖屏判断、扣除页面水平内边距与列间距的自适应网格列数、音频封面尺寸）
+[OUTPUT]: 导出 ScreenWidthClass（COMPACT <600 / MEDIUM 600–840 / EXPANDED ≥840dp）与 ScreenLayoutPolicy（widthClass、themeGridColumns(widthDp, fontScale)、THEME_GRID_LARGE_FONT_SCALE、contentMaxWidthDp、recentCardWidthDp、横竖屏判断、扣除页面水平内边距与列间距的自适应网格列数、音频封面尺寸）
 [POS]: domain 层的横竖屏布局规则。首页/目录网格按宽度计算列数，播放器按横竖屏切换音频封面与控件布局。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -38,9 +38,15 @@ object ScreenLayoutPolicy {
         else -> 168
     }
 
-    /** 设置页主题网格列数：宽屏 expanded 用 4 列，其余 2 列。 */
-    fun themeGridColumns(widthDp: Float): Int =
-        if (widthClass(widthDp) == ScreenWidthClass.EXPANDED) 4 else 2
+    /** 主题网格降为单列的大字体倍率阈值（约 200% 系统字号或应用超大字号叠加）。 */
+    const val THEME_GRID_LARGE_FONT_SCALE: Float = 1.5f
+
+    /** 设置页主题网格列数：大字体倍率降为单列避免标题截断，宽屏 expanded 用 4 列，其余 2 列。 */
+    fun themeGridColumns(widthDp: Float, fontScale: Float = 1f): Int = when {
+        fontScale >= THEME_GRID_LARGE_FONT_SCALE -> 1
+        widthClass(widthDp) == ScreenWidthClass.EXPANDED -> 4
+        else -> 2
+    }
 
     fun isLandscape(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp
 

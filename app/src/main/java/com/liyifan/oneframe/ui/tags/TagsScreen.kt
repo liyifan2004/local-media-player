@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误且不再重复显示独立错误条、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数提示、空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误且不再重复显示独立错误条、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数提示、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -94,6 +94,7 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
@@ -125,7 +126,8 @@ fun TagsRoute(
         val text = messageText ?: return@LaunchedEffect
         viewModel.consumeMessage()
         snackbarScope.launch {
-            val undoRequested = if (current is TagsMessage.Merged) {
+            val mergeId = (current as? TagsMessage.Merged)?.mergeId
+            val undoRequested = if (mergeId != null) {
                 val result = snackbarHostState.showSnackbar(
                     message = text,
                     actionLabel = undoLabel,
@@ -136,7 +138,7 @@ fun TagsRoute(
                 snackbarHostState.showSnackbar(text)
                 false
             }
-            if (undoRequested) viewModel.undoMerge()
+            if (undoRequested && mergeId != null) viewModel.undoMerge(mergeId)
         }
     }
 
@@ -145,9 +147,11 @@ fun TagsRoute(
         visibleTags = uiState.visibleTags,
         searchQuery = uiState.searchQuery,
         isSearchActive = uiState.isSearchActive,
+        loadStatus = uiState.loadStatus,
         busy = busy,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        onRetryLoad = viewModel::retryLoad,
         onSearchQueryChange = viewModel::setSearchQuery,
         onClearSearch = viewModel::clearSearch,
         onCreateTag = viewModel::createTag,
@@ -164,9 +168,11 @@ private fun TagsScreen(
     visibleTags: List<TagSummary>,
     searchQuery: String,
     isSearchActive: Boolean,
+    loadStatus: TagsLoadStatus,
     busy: Boolean,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onRetryLoad: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onClearSearch: () -> Unit,
     onCreateTag: (String, (TagsError?) -> Unit) -> Unit,
@@ -179,9 +185,14 @@ private fun TagsScreen(
     var editingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
     var mergingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val initialFocusKey = if (tags.isEmpty()) "empty" else "list"
+    val initialFocusKey = when {
+        loadStatus == TagsLoadStatus.LOADING -> null
+        loadStatus == TagsLoadStatus.ERROR -> "error"
+        tags.isEmpty() -> "empty"
+        else -> "list"
+    }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
-        isReady = true,
+        isReady = loadStatus != TagsLoadStatus.LOADING,
         key = initialFocusKey,
     )
     val liveValidationError = if (newTagName.isBlank()) {
@@ -303,22 +314,68 @@ private fun TagsScreen(
                     height = Spacing.s56,
                 )
             }
-            if (tags.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = bottomInset),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    EmptyState(
-                        icon = AppIcons.Sell,
-                        title = stringResource(R.string.tags_empty_title),
-                        description = stringResource(R.string.tags_empty_description),
-                    )
+            when {
+                loadStatus == TagsLoadStatus.LOADING -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DelayedLoadingIndicator()
+                    }
                 }
-            } else {
+
+                loadStatus == TagsLoadStatus.ERROR -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = bottomInset),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = AppIcons.ErrorOutline,
+                            title = stringResource(R.string.tags_load_failed_title),
+                            description = stringResource(R.string.tags_load_failed_description),
+                            iconTint = appColors.error,
+                            iconContainer = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.tags_retry),
+                                    onClick = onRetryLoad,
+                                    modifier = Modifier.focusRequester(initialFocusRequester),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                tags.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = bottomInset),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyState(
+                            icon = AppIcons.Sell,
+                            title = stringResource(R.string.tags_empty_title),
+                            description = stringResource(R.string.tags_empty_description),
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                        )
+                    }
+                }
+
+                else -> {
                 Spacer(Modifier.height(Spacing.s12))
                 TagsSearchField(
                     query = searchQuery,
@@ -385,6 +442,7 @@ private fun TagsScreen(
                         }
                     }
                 }
+                }
             }
         }
         }
@@ -435,16 +493,22 @@ private fun rememberFirstEntryFocusRequester(
     key: Any? = Unit,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        val targetKey = key?.toString() ?: return@LaunchedEffect
+        if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        if (runCatching { requester.requestFocus() }.isFailure) {
+        var focused = runCatching { requester.requestFocus() }.isSuccess
+        if (!focused) {
             withFrameNanos { }
-            runCatching { requester.requestFocus() }
+            focused = runCatching { requester.requestFocus() }.isSuccess
         }
-        consumed = true
+        if (!focused) {
+            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+        }
+        if (focused) lastRequestedKey = targetKey
     }
     return requester
 }

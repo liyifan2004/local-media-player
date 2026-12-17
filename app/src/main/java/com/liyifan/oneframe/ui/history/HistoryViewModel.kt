@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（Job、CancellationException、CoroutineDispatcher、Dispatchers、launch、Flow、MutableSharedFlow、SharedFlow、asSharedFlow、MutableStateFlow、StateFlow、combine、flowOn、map、distinctUntilChanged、stateIn、update、collect）、R.string 的 history_message_* 字符串资源；依赖 data.MediaRepository、MediaItemEntity、RemovedHistoryEntry；依赖 domain（HistoryPolicy、HistoryKey、HistoryFilter、HistoryRecord、HistoryStats、MediaTagPair、TagSummary）；依赖同包 HistoryMessage（含 LocalizedInfo / LocalizedUndoable）、HistoryUndoSlot、historyRemovalUndoable、markWatchedResultLocalizedMessage、resetProgressResultLocalizedMessage、historyStats、effectiveHistoryTagId、filterHistoryRecords
-[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
-[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；消息文案由 HistoryRoute 按当前语言资源解析。
+[OUTPUT]: 导出 HistoryViewModel、HistoryUiState（Loading / Error / Ready，Ready 含 entries、allEntryCount、stats、filter、selectedTagId、tags）与 HistoryEntry（含结构化 isRootLocation）；HistoryViewModel 暴露 uiState、messages、setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite、markWatched、resetProgress、removeEntry、undoRemove、hideEntry、undoHide、undoLastAction、clearHistory；保留纯文本常量 REMOVE_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、RESTORED_MESSAGE 供兼容
+[POS]: ui/history 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将历史条目、索引与统计派生到 historyBase（仅在历史或文件夹流变化时重算并去重缓存）并对 historyBase/uiState 派生链应用 flowOn(computationDispatcher)，再与筛选选项及标签上下文合并输出筛选结果，标签流变化不再重建历史列表与统计，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；合并观察播放历史 Flow、导入文件夹、筛选、已选标签、repository.tags 观察的标签摘要与媒体标签关联对，标签删除时自动把 selectedTagId 回落 null；提供 setFilter、setTagFilter、clearTagFilter、clearFilters、toggleFavorite（同媒体防重复提交，写库失败发资源化 LocalizedInfo 消息）与单次消息流 messages；markWatched / resetProgress 经 repository 仅写 positionMs（不改 lastPlayedAt 与 isFavorite）并用进行中集合防重复提交，按结果显示资源化成功、时长未知或失败消息，Room Flow 自动刷新筛选与统计；clearHistory 单飞防重复并捕获异常，成功后清 lastPlayedAt 并重置筛选、标签筛选与撤销快照，失败发清空失败资源消息且保留原状态；removeEntry 经 repository.removeHistoryEntry 清空单条最近播放、按媒体 id 写入 HistoryUndoSlot 并发出携带目标 undoMediaId 的资源化可撤销消息；undoRemove(mediaId) 只恢复指定媒体原时间戳并移除对应快照；hideEntry 经 repository.setHidden(mediaId, true) 隐藏条目、按媒体 id 保存隐藏快照并发出携带目标 undoMediaId 的资源化「撤销」消息；undoHide(mediaId) 只写回指定媒体的 isHidden=false 并提示恢复结果；undoLastAction(mediaId) 按目标媒体 id 分派隐藏或移除撤销，null 时回退最近快照；历史数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；消息文案由 HistoryRoute 按当前语言资源解析。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,10 +36,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -57,6 +61,7 @@ data class HistoryEntry(
 
 sealed interface HistoryUiState {
     data object Loading : HistoryUiState
+    data object Error : HistoryUiState
     data class Ready(
         val entries: List<HistoryEntry>,
         val allEntryCount: Int = entries.size,
@@ -97,6 +102,13 @@ private data class HistoryBaseState(
     val stats: HistoryStats,
 )
 
+private sealed interface HistoryLoad {
+    data object Loading : HistoryLoad
+    data object Error : HistoryLoad
+    data class Base(val state: HistoryBaseState) : HistoryLoad
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val repository: MediaRepository,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -114,11 +126,30 @@ class HistoryViewModel(
     private val pendingHides = LinkedHashMap<Long, HiddenHistoryMedia>()
     private val inFlightUndoMedia = mutableSetOf<Long>()
     private data class HiddenHistoryMedia(val mediaId: Long, val title: String)
-    private val historySource = combine(
-        repository.observeHistory(),
-        repository.observeFolders(),
-    ) { items, folders ->
-        HistorySource(items = items, folders = folders)
+    private val retryTrigger = MutableStateFlow(0)
+    private val historySource = retryTrigger.flatMapLatest {
+        combine(
+            repository.observeHistory(),
+            repository.observeFolders(),
+        ) { items, folders ->
+            HistorySource(items = items, folders = folders)
+        }.map<HistorySource, HistoryLoad> { source ->
+            val allEntries = buildEntries(source.items, source.folders)
+            val entriesById = allEntries.associateBy { it.item.id }
+            val records = allEntries.map { it.toRecord() }
+            HistoryLoad.Base(
+                HistoryBaseState(
+                    allEntries = allEntries,
+                    entriesById = entriesById,
+                    records = records,
+                    stats = historyStats(records),
+                ),
+            )
+        }.onStart { emit(HistoryLoad.Loading) }
+            .catch { error ->
+                AppLog.failure("HistoryViewModel", "observeHistory", error)
+                emit(HistoryLoad.Error)
+            }
     }
     private val filterOptions = combine(
         filter,
@@ -127,7 +158,10 @@ class HistoryViewModel(
         HistoryFilterOptions(filter = currentFilter, selectedTagId = currentTagId)
     }
     private val tagContext = combine(
-        repository.tags.observeMediaTagPairs(),
+        repository.tags.observeMediaTagPairs().catch { error ->
+            AppLog.failure("HistoryViewModel", "observeMediaTagPairs", error)
+            emit(emptyList())
+        },
         tagSummaries,
     ) { pairs, tags ->
         HistoryTagContext(tags = tags, pairs = pairs)
@@ -135,12 +169,18 @@ class HistoryViewModel(
 
     init {
         viewModelScope.launch {
-            repository.tags.observeSummaries().collect { summaries ->
-                tagSummaries.value = summaries
-                val currentTagId = selectedTagId.value
-                if (currentTagId != null && summaries.none { tag -> tag.id == currentTagId }) {
-                    selectedTagId.compareAndSet(currentTagId, null)
+            try {
+                repository.tags.observeSummaries().collect { summaries ->
+                    tagSummaries.value = summaries
+                    val currentTagId = selectedTagId.value
+                    if (currentTagId != null && summaries.none { tag -> tag.id == currentTagId }) {
+                        selectedTagId.compareAndSet(currentTagId, null)
+                    }
                 }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("HistoryViewModel", "observeTags", error)
             }
         }
     }
@@ -148,21 +188,11 @@ class HistoryViewModel(
     /** 一次性提示消息；页面单一收集循环展示，单次消费不重播。 */
     val messages: SharedFlow<HistoryMessage> = _messages.asSharedFlow()
 
-    private val historyBase: StateFlow<HistoryBaseState?> =
-        historySource.map { source ->
-            val allEntries = buildEntries(source.items, source.folders)
-            val entriesById = allEntries.associateBy { it.item.id }
-            val records = allEntries.map { it.toRecord() }
-            HistoryBaseState(
-                allEntries = allEntries,
-                entriesById = entriesById,
-                records = records,
-                stats = historyStats(records),
-            )
-        }.flowOn(computationDispatcher).distinctUntilChanged().stateIn(
+    private val historyBase: StateFlow<HistoryLoad> =
+        historySource.flowOn(computationDispatcher).distinctUntilChanged().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
-            initialValue = null,
+            initialValue = HistoryLoad.Loading,
         )
 
     val uiState: StateFlow<HistoryUiState> =
@@ -170,28 +200,39 @@ class HistoryViewModel(
             historyBase,
             filterOptions,
             tagContext,
-        ) { base, options, tagContextValue ->
-            if (base == null) return@combine HistoryUiState.Loading
-            val effectiveTagId = effectiveHistoryTagId(options.selectedTagId, tagContextValue.tags)
-            val filteredEntries = filterHistoryRecords(
-                records = base.records,
-                filter = options.filter,
-                selectedTagId = effectiveTagId,
-                pairs = tagContextValue.pairs,
-            ).mapNotNull { record -> base.entriesById[record.id] }
-            HistoryUiState.Ready(
-                entries = filteredEntries,
-                allEntryCount = base.allEntries.size,
-                stats = base.stats,
-                filter = options.filter,
-                selectedTagId = effectiveTagId,
-                tags = tagContextValue.tags,
-            )
+        ) { load, options, tagContextValue ->
+            when (load) {
+                HistoryLoad.Loading -> HistoryUiState.Loading
+                HistoryLoad.Error -> HistoryUiState.Error
+                is HistoryLoad.Base -> {
+                    val base = load.state
+                    val effectiveTagId = effectiveHistoryTagId(options.selectedTagId, tagContextValue.tags)
+                    val filteredEntries = filterHistoryRecords(
+                        records = base.records,
+                        filter = options.filter,
+                        selectedTagId = effectiveTagId,
+                        pairs = tagContextValue.pairs,
+                    ).mapNotNull { record -> base.entriesById[record.id] }
+                    HistoryUiState.Ready(
+                        entries = filteredEntries,
+                        allEntryCount = base.allEntries.size,
+                        stats = base.stats,
+                        filter = options.filter,
+                        selectedTagId = effectiveTagId,
+                        tags = tagContextValue.tags,
+                    )
+                }
+            }
         }.flowOn(computationDispatcher).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HistoryUiState.Loading,
         )
+
+    /** 重新订阅历史、文件夹与标签流；加载失败后由页面重试调用。 */
+    fun retryLoad() {
+        retryTrigger.update { it + 1 }
+    }
 
     fun setFilter(next: HistoryFilter) {
         filter.value = next

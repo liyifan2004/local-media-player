@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.home.NetworkMediaEntry、NetworkMediaHistoryPolicy、NetworkMediaHistoryCodec；依赖 domain.MediaType
 [OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则与编解码测试）
-[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
+[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则、再次播放复用已保存标题/类型、删除撤销快照恢复，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -336,5 +336,49 @@ class NetworkMediaHistoryTest {
                 newTitle = "一",
             ),
         )
+    }
+
+    @Test
+    fun savedMetadataFor_reuses_custom_title_and_media_type_for_existing_url() {
+        val custom = entry(
+            url = "https://example.com/movie.mp4",
+            title = "我的自定义标题",
+            type = MediaType.AUDIO,
+            favorite = true,
+            lastUsedAt = 50L,
+        )
+        val other = entry(url = "https://example.com/other.mp4", title = "其它", lastUsedAt = 80L)
+        val entries = listOf(custom, other)
+
+        val found = NetworkMediaHistoryPolicy.savedMetadataFor(entries, "https://EXAMPLE.COM/movie.mp4")
+        assertEquals("我的自定义标题", found?.title)
+        assertEquals(MediaType.AUDIO, found?.mediaType)
+        assertNull(NetworkMediaHistoryPolicy.savedMetadataFor(entries, "https://example.com/new.mp4"))
+    }
+
+    @Test
+    fun removalSnapshot_restores_previous_entries_including_favorite_and_custom_title() {
+        val recent = entry(
+            url = "https://example.com/recent.mp4",
+            title = "最近",
+            lastUsedAt = 200L,
+        )
+        val favorite = entry(
+            url = "https://example.com/fav.mp4",
+            title = "自定义收藏",
+            favorite = true,
+            lastUsedAt = 100L,
+        )
+        val entries = listOf(recent, favorite)
+
+        val snapshot = NetworkMediaHistoryPolicy.removalSnapshot(entries, favorite.url)
+        assertEquals("自定义收藏", snapshot?.removed?.title)
+        assertEquals(true, snapshot?.removed?.isFavorite)
+        assertEquals(1, snapshot?.index)
+
+        val afterRemove = NetworkMediaHistoryPolicy.removeEntry(entries, favorite.url)
+        assertEquals(listOf("https://example.com/recent.mp4"), afterRemove.map { it.url })
+        assertEquals(entries, NetworkMediaHistoryPolicy.restoreRemoval(snapshot!!))
+        assertNull(NetworkMediaHistoryPolicy.removalSnapshot(entries, "https://example.com/missing.mp4"))
     }
 }

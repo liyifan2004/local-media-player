@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryMessage、data（MediaRepository/ImportedFolderEntity/MediaItemEntity/MediaTagCrossRef/TagEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
+[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
 [POS]: ui/history ViewModel 的 JVM 单元测试，用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.ui.history
 
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -27,7 +28,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -126,17 +129,37 @@ class HistoryViewModelTest {
         }
     }
 
+    private class FailureToggle(var fail: Boolean = false)
+
+    private class FailingFolderDao(
+        private val delegate: ImportedFolderDao,
+        private val toggle: FailureToggle,
+    ) : ImportedFolderDao by delegate {
+        override fun observeAll(): Flow<List<ImportedFolderEntity>> =
+            if (toggle.fail) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeAll()
+            }
+    }
+
     private fun withFixture(
         computationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+        folderFailure: FailureToggle? = null,
         block: suspend (Fixture) -> Unit,
     ) = runBlocking {
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
-        val folderDao = FakeImportedFolderDao(
+        val baseFolderDao = FakeImportedFolderDao(
             initial = listOf(
                 ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
             ),
             mediaDao = mediaDao,
         )
+        val folderDao: ImportedFolderDao = if (folderFailure != null) {
+            FailingFolderDao(baseFolderDao, folderFailure)
+        } else {
+            baseFolderDao
+        }
         val tagDao = FakeTagDao(
             initialTags = listOf(TagEntity(id = 5L, name = "Action", createdAt = 1L)),
             initialRefs = listOf(
@@ -525,5 +548,21 @@ class HistoryViewModelTest {
         viewModel.undoRemove()
         assertTrue(fixture.messages.isEmpty())
         assertFalse(viewModel.uiState.value is HistoryUiState.Loading)
+    }
+
+    @Test
+    fun folder_stream_failure_maps_to_error_and_retry_resubscribes() {
+        val toggle = FailureToggle(fail = true)
+        withFixture(folderFailure = toggle) { fixture ->
+            val viewModel = fixture.viewModel
+            withTimeout(5_000L) {
+                viewModel.uiState.first { state -> state is HistoryUiState.Error }
+            }
+            assertEquals(HistoryUiState.Error, viewModel.uiState.value)
+            toggle.fail = false
+            viewModel.retryLoad()
+            val ready = viewModel.awaitReady()
+            assertEquals(listOf(1L, 2L, 6L, 3L), ready.entryIds())
+        }
     }
 }

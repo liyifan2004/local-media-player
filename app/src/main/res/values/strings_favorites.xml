@@ -91,4 +91,7 @@
     <string name="favorites_hide_media_format">隐藏「%1$s」</string>
     <string name="favorites_remove_favorite_format">取消收藏「%1$s」</string>
     <string name="favorites_row_actions_format">「%1$s」的更多操作</string>
+    <string name="favorites_load_failed_title">加载收藏失败</string>
+    <string name="favorites_load_failed_description">无法读取收藏列表，请重试。</string>
+    <string name="favorites_retry">重试</string>
 </resources>

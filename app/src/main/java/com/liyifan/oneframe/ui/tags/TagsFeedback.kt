@@ -39,7 +39,7 @@ sealed interface TagsMessage {
 
     data object DeleteFailed : TagsMessage
 
-    data class Merged(val targetName: String) : TagsMessage
+    data class Merged(val targetName: String, val mergeId: Long) : TagsMessage
 
     data class MergeUndone(val sourceName: String) : TagsMessage
 

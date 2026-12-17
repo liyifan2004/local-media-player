@@ -79,6 +79,9 @@
     <string name="home_network_favorite_entry_format">收藏「%1$s」</string>
     <string name="home_network_unfavorite_entry_format">取消收藏「%1$s」</string>
     <string name="home_network_remove_entry_format">从最近中移除「%1$s」</string>
+    <string name="home_network_remove_favorite_entry_format">删除收藏「%1$s」</string>
+    <string name="home_network_entry_removed_format">已删除「%1$s」</string>
+    <string name="home_network_undo">撤销</string>
     <string name="home_network_clear_recent">清空最近</string>
     <string name="home_network_empty_hint">播放过的网络地址会显示在这里，可收藏常用地址。</string>
 

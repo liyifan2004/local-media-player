@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines（CoroutineDispatcher、Dispatchers）与 kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、flowOn、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Error / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。注入 computationDispatcher（默认 Dispatchers.Default），将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）与 uiState 链经 flowOn(computationDispatcher) 移出主线程，并与一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功按媒体 id 保存可撤销快照并提示带目标的结果/失败）、undoRemoveFavorite(mediaId)/undoHideFavorite(mediaId) 按目标恢复收藏或显示（失败保留快照并提示）、undoLastAction 兼容最近快照回退、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏数据流异常捕获为 Error 状态并支持 retryLoad 重订阅（参考 Home/Hidden）；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,11 +29,16 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -77,6 +82,7 @@ sealed interface FavoritesMessage {
 
 sealed interface FavoritesUiState {
     data object Loading : FavoritesUiState
+    data object Error : FavoritesUiState
     data class Ready(
         val groups: List<FavoriteGroup>,
         val stats: FavoritesStats = FavoritesStats(0, 0, 0),
@@ -114,6 +120,19 @@ private data class FavoritesTagContext(
     val tags: List<TagSummary>,
 )
 
+private sealed interface FavoritesLoad {
+    data object Loading : FavoritesLoad
+    data object Error : FavoritesLoad
+    data class Data(val source: FavoritesSource) : FavoritesLoad
+}
+
+private sealed interface FavoritesContent {
+    data object Loading : FavoritesContent
+    data object Error : FavoritesContent
+    data class Ready(val state: FavoritesUiState.Ready) : FavoritesContent
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class FavoritesViewModel(
     private val repository: MediaRepository,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -129,14 +148,25 @@ class FavoritesViewModel(
     private val hiddenSnapshots = LinkedHashMap<Long, UndoSnapshot>()
 
     private data class UndoSnapshot(val mediaId: Long, val title: String)
-    private val source = combine(
-        repository.observeFavorites(),
-        repository.observeFolders(),
-    ) { favorites, folders ->
-        FavoritesSource(favorites = favorites, folders = folders)
+    private val retryTrigger = MutableStateFlow(0)
+    private val source = retryTrigger.flatMapLatest {
+        combine(
+            repository.observeFavorites(),
+            repository.observeFolders(),
+        ) { favorites, folders ->
+            FavoritesSource(favorites = favorites, folders = folders)
+        }.map<FavoritesSource, FavoritesLoad> { FavoritesLoad.Data(it) }
+            .onStart { emit(FavoritesLoad.Loading) }
+            .catch { error ->
+                AppLog.failure("FavoritesViewModel", "observeFavorites", error)
+                emit(FavoritesLoad.Error)
+            }
     }
     private val tagContext = combine(
-        repository.tags.observeMediaTagPairs(),
+        repository.tags.observeMediaTagPairs().catch { error ->
+            AppLog.failure("FavoritesViewModel", "observeMediaTagPairs", error)
+            emit(emptyList())
+        },
         tagSummaries,
     ) { pairs, tags ->
         FavoritesTagContext(pairs = pairs, tags = tags)
@@ -144,23 +174,35 @@ class FavoritesViewModel(
 
     init {
         viewModelScope.launch {
-            repository.observeFavorites().collect { favorites ->
-                allFavoriteIds = favorites.map { item -> item.id }
+            try {
+                repository.observeFavorites().collect { favorites ->
+                    allFavoriteIds = favorites.map { item -> item.id }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "trackFavoriteIds", error)
             }
         }
         viewModelScope.launch {
-            repository.tags.observeSummaries().collect { summaries ->
-                tagSummaries.value = summaries
-                val selectedTagId = browseOptions.value.selectedTagId
-                if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
-                    browseOptions.update { options ->
-                        if (options.selectedTagId == selectedTagId) {
-                            options.copy(selectedTagId = null)
-                        } else {
-                            options
+            try {
+                repository.tags.observeSummaries().collect { summaries ->
+                    tagSummaries.value = summaries
+                    val selectedTagId = browseOptions.value.selectedTagId
+                    if (selectedTagId != null && summaries.none { tag -> tag.id == selectedTagId }) {
+                        browseOptions.update { options ->
+                            if (options.selectedTagId == selectedTagId) {
+                                options.copy(selectedTagId = null)
+                            } else {
+                                options
+                            }
                         }
                     }
                 }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "observeTags", error)
             }
         }
     }
@@ -169,30 +211,47 @@ class FavoritesViewModel(
         source,
         browseOptions,
         tagContext,
-    ) { sourceValue, options, tagContextValue ->
-        val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
-            tagContextValue.tags.any { tag -> tag.id == tagId }
+    ) { load, options, tagContextValue ->
+        when (load) {
+            FavoritesLoad.Loading -> FavoritesContent.Loading
+            FavoritesLoad.Error -> FavoritesContent.Error
+            is FavoritesLoad.Data -> {
+                val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
+                    tagContextValue.tags.any { tag -> tag.id == tagId }
+                }
+                FavoritesContent.Ready(
+                    buildReadyState(
+                        favorites = load.source.favorites,
+                        folders = load.source.folders,
+                        options = options,
+                        effectiveTagId = effectiveTagId,
+                        tagContext = tagContextValue,
+                    ),
+                )
+            }
         }
-        buildReadyState(
-            favorites = sourceValue.favorites,
-            folders = sourceValue.folders,
-            options = options,
-            effectiveTagId = effectiveTagId,
-            tagContext = tagContextValue,
-        )
     }.flowOn(computationDispatcher)
 
     val uiState: StateFlow<FavoritesUiState> =
         combine(
             contentState,
             message,
-        ) { ready, currentMessage ->
-            ready.copy(message = currentMessage)
+        ) { content, currentMessage ->
+            when (content) {
+                FavoritesContent.Loading -> FavoritesUiState.Loading
+                FavoritesContent.Error -> FavoritesUiState.Error
+                is FavoritesContent.Ready -> content.state.copy(message = currentMessage)
+            }
         }.flowOn(computationDispatcher).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = FavoritesUiState.Loading,
         )
+
+    /** 重新订阅收藏、文件夹与标签流；加载失败后由页面重试调用。 */
+    fun retryLoad() {
+        retryTrigger.update { it + 1 }
+    }
 
     fun setFilter(next: FavoritesFilter) {
         browseOptions.update { options ->

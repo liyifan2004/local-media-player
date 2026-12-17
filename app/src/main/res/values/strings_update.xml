@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_new_version_ready">新版本 v%1$s 已就绪</string>
-    <string name="update_prompt_needs_permission">新版本已下载完成。首次更新需要允许本应用安装应用，点击「立即更新」前往开启后会自动继续安装。</string>
+    <string name="update_prompt_needs_permission">新版本已下载完成。首次更新需要允许本应用安装应用，点击「去开启安装权限」前往开启后会自动继续安装。</string>
     <string name="update_prompt_ready">新版本已下载完成，点击「立即更新」即可安装。</string>
     <string name="update_install_permission_state">前往开启安装权限后自动继续安装</string>
     <string name="update_install_version_state">安装新版本 v%1$s</string>

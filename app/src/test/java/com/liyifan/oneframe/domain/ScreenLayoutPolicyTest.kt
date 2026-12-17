@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、宽屏内容限宽、横向卡片宽度随字号、横竖屏判断、扣除内边距与间距的自适应网格列数、音频封面尺寸测试）
+[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数与大字体倍率降单列、宽屏内容限宽、横向卡片宽度随字号、横竖屏判断、扣除内边距与间距的自适应网格列数、音频封面尺寸测试）
 [POS]: domain 层屏幕布局规则的单元测试。锁定横竖屏阈值、最小两列与横屏紧凑封面尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -64,6 +64,15 @@ class ScreenLayoutPolicyTest {
         assertEquals(2, ScreenLayoutPolicy.themeGridColumns(720f))
         assertEquals(4, ScreenLayoutPolicy.themeGridColumns(840f))
         assertEquals(4, ScreenLayoutPolicy.themeGridColumns(1280f))
+    }
+
+    @Test
+    fun theme_grid_collapses_to_single_column_at_large_font_scale() {
+        assertEquals(1, ScreenLayoutPolicy.themeGridColumns(411f, fontScale = 1.5f))
+        assertEquals(1, ScreenLayoutPolicy.themeGridColumns(411f, fontScale = 2.0f))
+        assertEquals(1, ScreenLayoutPolicy.themeGridColumns(1280f, fontScale = 2.0f))
+        assertEquals(2, ScreenLayoutPolicy.themeGridColumns(411f, fontScale = 1.3f))
+        assertEquals(4, ScreenLayoutPolicy.themeGridColumns(1280f, fontScale = 1.0f))
     }
 
     @Test

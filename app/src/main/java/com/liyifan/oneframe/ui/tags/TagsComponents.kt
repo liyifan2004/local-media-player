@@ -113,7 +113,7 @@ internal fun TagsSearchEmptyState(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(bottom = bottomInset)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(

@@ -3,7 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   ImportScrollPolicyTest.kt: 导入滚动恢复纯规则与源码门禁（仅 currentPath 变化时滚到首项、rememberSaveable 保留上次路径，2 个用例）
-  ImportScreenSemanticsTest.kt: 导入页文件夹行无障碍状态描述映射测试（未选中/已选中/已包含在上级文件夹中 3 个用例）
+  ImportScreenSemanticsTest.kt: 导入页文件夹行无障碍状态描述映射测试（未选中/已选中/已包含在上级文件夹中 3 个用例）与 PermissionContent safeDrawing/受限空态补授权入口源码门禁（2 个用例）
   ImportBrowseStateCodecTest.kt: 导入浏览状态编解码测试：round-trip、根路径与勾选、特殊字符转义、坏数据回退、500 条/64KB 截断与去重（10 个用例）
   ImportBrowseRestorePolicyTest.kt: 导入浏览状态恢复纯规则测试：路径缺失回落根、部分失效丢弃、父子归一化、根目录选择与 restoreWithReport 失效计数（8 个用例）
   ImportViewModelTest.kt: 导入状态模型单测：当前节点解析、搜索激活、嵌套选中归一化计数、选中媒体数与预计占用大小、空树/失效路径回退、错误模型、强制重扫启动决策与导入完成终态归约（7 个用例；ImportViewModel 依赖 Application/MediaStoreScanner 无法在纯 JVM 实例化）

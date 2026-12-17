@@ -26,5 +26,5 @@
     <string name="hidden_load_failed_title">Failed to load hidden media</string>
     <string name="hidden_load_failed">Could not read the hidden media list. Try again.</string>
     <string name="hidden_retry">Retry</string>
-    <string name="hidden_back_to_library">Back to library</string>
+    <string name="hidden_back_to_settings">Back to settings</string>
 </resources>

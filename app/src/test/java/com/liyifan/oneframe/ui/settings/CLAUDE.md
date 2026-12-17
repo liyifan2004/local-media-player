@@ -6,4 +6,5 @@ members:
   PlayerOrientationVisibilityTest.kt: 播放器屏幕方向设置显示判定测试（紧凑手机/横屏紧凑显示，平板/宽屏/多窗口/TV 隐藏，最短边 600dp 边界，6 个用例）
   SettingsPendingImportCodecTest.kt: 待确认备份导入 rememberSaveable 轻量编解码测试（空值、设置导入仅 URI 往返、媒体库导入摘要往返且不含完整 JSON、URI 特殊字符转义、损坏文本回退 null）与媒体库导出 UTF-8 512KB 上限判定（6 个用例）
   SettingsSwitchRowStructureTest.kt: SwitchRow 整行热区位于垂直 padding 之前与 52dp 最小高度门禁（1 个用例）
+  SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射测试，以及读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射的源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

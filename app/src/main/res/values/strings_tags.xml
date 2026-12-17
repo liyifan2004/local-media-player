@@ -59,4 +59,7 @@
     <string name="tags_message_merge_undone_format">已撤销合并，已恢复标签「%1$s」</string>
     <string name="tags_message_merge_undo_failed">撤销合并失败，请重试</string>
     <string name="tags_undo">撤销</string>
+    <string name="tags_load_failed_title">加载标签失败</string>
+    <string name="tags_load_failed_description">无法读取标签列表，请重试。</string>
+    <string name="tags_retry">重试</string>
 </resources>

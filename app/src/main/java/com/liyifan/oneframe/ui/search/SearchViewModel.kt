@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
 [OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden(title, mediaId) / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
-[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults 并保留当前筛选排序重新构建结果；失败提示隐藏失败。
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；隐藏结果按媒体 id 保存可撤销快照并供 undoHide(mediaId) 只恢复对应条目，删除历史按查询保存快照并供 undoRemoveHistory(query) 只恢复对应历史；仅在 uiState 有订阅者时订阅感知地观察 observeAllItems() 将播放返回后的进度与观看状态同步回 rawResults（离开搜索页即停止全表观察，非 Results 阶段 early-return 不重建结果）；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,7 +36,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -263,7 +265,7 @@ class SearchViewModel(
         val favoritesOnly: Boolean,
         val selectedTagId: Long?,
     )
-    private data class HistorySnapshot(val query: String, val previous: List<String>)
+    private data class HistorySnapshot(val query: String, val index: Int)
     private val hiddenSnapshots = LinkedHashMap<Long, HiddenSnapshot>()
     private val inFlightHides = mutableSetOf<Long>()
     private val inFlightFavorites = mutableSetOf<Long>()
@@ -278,9 +280,15 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            repository.observeAllItems().collect { items ->
-                syncRawResultsWithLibrary(items)
-            }
+            _uiState.subscriptionCount
+                .map { subscribers -> subscribers > 0 }
+                .distinctUntilChanged()
+                .collectLatest { subscribed ->
+                    if (!subscribed) return@collectLatest
+                    repository.observeAllItems().collect { items ->
+                        syncRawResultsWithLibrary(items)
+                    }
+                }
         }
         viewModelScope.launch {
             repository.observeFolders().collect { folders ->
@@ -417,21 +425,37 @@ class SearchViewModel(
     }
 
     fun removeHistoryItem(query: String) {
-        val updated = MediaSearchPolicy.removeHistory(history, query)
+        val normalized = MediaSearchPolicy.normalizeQuery(query)
+        if (normalized.isEmpty()) return
+        val index = history.indexOfFirst { it.equals(normalized, ignoreCase = true) }
+        if (index < 0) return
+        val removedQuery = history[index]
+        val updated = MediaSearchPolicy.removeHistory(history, removedQuery)
         if (updated == history) return
-        removedHistorySnapshots[query] = HistorySnapshot(query = query, previous = history)
+        // 后续删除、新增或清空都会使既有撤销失效，避免用旧快照覆盖新历史。
+        removedHistorySnapshots.clear()
+        removedHistorySnapshots[removedQuery] = HistorySnapshot(query = removedQuery, index = index)
         persistHistory(updated)
-        _uiState.update { it.copy(message = SearchMessage.HistoryRemoved(query)) }
+        _uiState.update { it.copy(message = SearchMessage.HistoryRemoved(removedQuery)) }
     }
 
-    /** 撤销指定查询的搜索历史删除；未指定时撤销最近一次删除，按删除前顺序恢复列表。 */
+    /**
+     * 撤销指定查询的搜索历史删除：仅把被删查询重插回原位置，不恢复整份旧快照，
+     * 不会丢失后续记录或复活已清空/再次删除的条目；快照失效时静默忽略。
+     */
     fun undoRemoveHistory(query: String? = null) {
-        val targetQuery = query ?: removedHistorySnapshots.keys.lastOrNull() ?: return
-        val snapshot = removedHistorySnapshots.remove(targetQuery) ?: return
-        persistHistory(snapshot.previous)
+        val targetKey = query?.trim()?.takeIf { it.isNotEmpty() }?.let { target ->
+            removedHistorySnapshots.keys.firstOrNull { it.equals(target, ignoreCase = true) }
+        } ?: removedHistorySnapshots.keys.lastOrNull() ?: return
+        val snapshot = removedHistorySnapshots.remove(targetKey) ?: return
+        if (history.any { it.equals(snapshot.query, ignoreCase = true) }) return
+        val insertIndex = snapshot.index.coerceIn(0, history.size)
+        val restored = history.toMutableList().apply { add(insertIndex, snapshot.query) }
+        persistHistory(restored.take(MediaSearchPolicy.DEFAULT_HISTORY_LIMIT))
     }
 
     fun clearHistory() {
+        removedHistorySnapshots.clear()
         if (history.isEmpty()) return
         persistHistory(emptyList())
     }
@@ -732,6 +756,7 @@ class SearchViewModel(
     private fun recordHistory(query: String) {
         val updated = MediaSearchPolicy.updateHistory(history, query)
         if (updated == history) return
+        removedHistorySnapshots.clear()
         persistHistory(updated)
     }
 

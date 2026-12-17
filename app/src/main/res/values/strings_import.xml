@@ -21,6 +21,7 @@
     <string name="import_retry">重试</string>
     <string name="import_no_media_title">没有找到音视频文件</string>
     <string name="import_no_media_description">把视频或音频放到手机的 Movies、Music、Download 等文件夹后，重新扫描。</string>
+    <string name="import_no_media_limited_description">当前只能读取已授权的媒体，没有找到可导入的文件。可选择更多视频，或去系统设置开启完整访问权限。</string>
     <string name="import_subfolders_title">子文件夹</string>
     <string name="import_direct_media_title">当前文件夹的媒体</string>
     <string name="import_estimated_size_format">预计占用 %1$s</string>

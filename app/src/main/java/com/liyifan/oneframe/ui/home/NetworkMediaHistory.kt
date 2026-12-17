@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.util.Locale；依赖 domain（MediaType、NaturalOrder、NetworkMediaPolicy）
-[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
+[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaRemovalSnapshot 与 NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries/savedMetadataFor/removalSnapshot/restoreRemoval 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
 [POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,6 +19,13 @@ data class NetworkMediaEntry(
     val mediaType: MediaType? = null,
     val isFavorite: Boolean = false,
     val lastUsedAt: Long = 0L,
+)
+
+/** 删除前快照：保存规范化排序后的完整列表与原条目位置，供撤销 Snackbar 恢复。 */
+data class NetworkMediaRemovalSnapshot(
+    val entries: List<NetworkMediaEntry>,
+    val removed: NetworkMediaEntry,
+    val index: Int,
 )
 
 object NetworkMediaHistoryPolicy {
@@ -211,6 +218,29 @@ object NetworkMediaHistoryPolicy {
             fallbackTitle,
         )
     }
+
+    /** 主输入框提交时查找已保存 URL 的条目，用于复用自定义标题与媒体类型，避免再次播放覆盖标题。 */
+    fun savedMetadataFor(entries: List<NetworkMediaEntry>, url: String): NetworkMediaEntry? {
+        val normalized = normalizeUrl(url) ?: return null
+        val key = urlKey(normalized)
+        return sortEntries(entries).firstOrNull { urlKey(it.url) == key }
+    }
+
+    /** 生成删除前可撤销快照（保持传入列表顺序）；目标不存在时返回 null。 */
+    fun removalSnapshot(entries: List<NetworkMediaEntry>, url: String): NetworkMediaRemovalSnapshot? {
+        val normalized = normalizeUrl(url) ?: url.trim()
+        val key = urlKey(normalized)
+        val index = entries.indexOfFirst { urlKey(it.url) == key }
+        if (index < 0) return null
+        return NetworkMediaRemovalSnapshot(
+            entries = entries,
+            removed = entries[index],
+            index = index,
+        )
+    }
+
+    /** 撤销删除：恢复删除前快照列表（保留收藏标记、标题、媒体类型与顺序）。 */
+    fun restoreRemoval(snapshot: NetworkMediaRemovalSnapshot): List<NetworkMediaEntry> = snapshot.entries
 
     /** 按规范化 URL 去重键移除单条记录。 */
     fun removeEntry(entries: List<NetworkMediaEntry>, url: String): List<NetworkMediaEntry> {

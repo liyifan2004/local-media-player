@@ -146,6 +146,7 @@ fun HistoryRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        onRetryLoad = viewModel::retryLoad,
         onPlayItem = { mediaId ->
             val visibleIds = (uiState as? HistoryUiState.Ready)
                 ?.entries
@@ -224,6 +225,7 @@ private fun HistoryScreen(
     uiState: HistoryUiState,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onRetryLoad: () -> Unit,
     onPlayItem: (Long) -> Unit,
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (HistoryFilter) -> Unit,
@@ -242,6 +244,7 @@ private fun HistoryScreen(
     val ready = uiState as? HistoryUiState.Ready
     val hasEntries = ready != null && ready.allEntryCount > 0
     val initialFocusKey: String? = when {
+        uiState is HistoryUiState.Error -> "error"
         ready == null -> null
         ready.allEntryCount == 0 -> "empty"
         ready.entries.isEmpty() -> "filtered-empty"
@@ -319,6 +322,32 @@ private fun HistoryScreen(
                 DelayedLoadingIndicator()
             }
 
+            HistoryUiState.Error -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = AppSpacing.screenHorizontal),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyState(
+                    icon = AppIcons.ErrorOutline,
+                    title = stringResource(R.string.history_load_failed_title),
+                    description = stringResource(R.string.history_load_failed_description),
+                    iconTint = appColors.error,
+                    iconContainer = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    action = {
+                        AppPrimaryButton(
+                            text = stringResource(R.string.history_retry),
+                            onClick = onRetryLoad,
+                            modifier = Modifier.focusRequester(initialFocusRequester),
+                        )
+                    },
+                )
+            }
+
             is HistoryUiState.Ready -> if (state.allEntryCount == 0) {
                 Box(
                     modifier = Modifier
@@ -330,7 +359,7 @@ private fun HistoryScreen(
                         icon = AppIcons.History,
                         title = stringResource(R.string.history_empty_title),
                         description = stringResource(R.string.history_empty_description),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.history_back_to_library),
@@ -412,7 +441,7 @@ private fun HistoryScreen(
                                     icon = AppIcons.History,
                                     title = stringResource(R.string.history_filtered_empty_title),
                                     description = emptyDescription,
-                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                                     action = {
                                         AppPrimaryButton(
                                             text = stringResource(R.string.history_view_all),
@@ -803,9 +832,10 @@ private fun rememberFirstEntryFocusRequester(
     val enabled = rememberTelevisionOrKeyboardInput()
     val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        val targetKey = key?.toString() ?: return@LaunchedEffect
+        if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
         var focused = runCatching { requester.requestFocus() }.isSuccess
         if (!focused) {
@@ -815,7 +845,7 @@ private fun rememberFirstEntryFocusRequester(
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
         }
-        if (focused) consumed = true
+        if (focused) lastRequestedKey = targetKey
     }
     return requester
 }

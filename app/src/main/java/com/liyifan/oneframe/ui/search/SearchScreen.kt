@@ -851,7 +851,7 @@ private fun StateMessage(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = Spacing.s8, end = Spacing.s8, bottom = bottomInset)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(

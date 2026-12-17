@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 ui.importflow.folderSelectionStateDescription
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射的 3 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口源码门禁 2 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与受限访问空态提供选择更多视频/去设置入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
 
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportScreenSemanticsTest {
@@ -27,5 +30,49 @@ class ImportScreenSemanticsTest {
             "已包含在上级文件夹中",
             folderSelectionStateDescription(selected = true, coveredByAncestor = true),
         )
+    }
+
+    private val mainJavaDir: File by lazy {
+        KotlinSourceScanner.resolveMainJavaDir(File(System.getProperty("user.dir") ?: ".").absoluteFile)
+    }
+
+    private fun importScreenCode(): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    @Test
+    fun permission_content_scaffold_consumes_safe_drawing_insets() {
+        val code = importScreenCode()
+        val start = code.indexOf("private fun PermissionContent(")
+        val end = code.indexOf("private fun ImportContent(", start)
+        assertTrue("应找到 PermissionContent 函数", start >= 0 && end > start)
+        val permissionCode = code.substring(start, end)
+        assertTrue(
+            "PermissionContent Scaffold 必须设置 contentWindowInsets = WindowInsets.safeDrawing",
+            permissionCode.contains("contentWindowInsets = WindowInsets.safeDrawing"),
+        )
+        assertTrue(
+            "PermissionContent 内容必须消费 Scaffold 内边距",
+            permissionCode.contains("consumeWindowInsets(padding)"),
+        )
+    }
+
+    @Test
+    fun limited_access_empty_state_offers_request_more_and_settings_actions() {
+        val code = importScreenCode()
+        val branchStart = code.indexOf("root == null || !hasMedia ->")
+        assertTrue("应找到无媒体空态分支", branchStart >= 0)
+        val branch = code.substring(branchStart, (branchStart + 4000).coerceAtMost(code.length))
+        assertTrue("受限访问空态需判断 limitedAccess", branch.contains("if (limitedAccess)"))
+        assertTrue(
+            "受限访问空态需提供选择更多视频入口",
+            branch.contains("R.string.import_select_more_videos"),
+        )
+        assertTrue(
+            "受限访问空态需提供去系统设置入口",
+            branch.contains("R.string.import_go_to_settings") && branch.contains("onOpenSettings"),
+        )
+        assertTrue("受限空态文案使用专门说明", branch.contains("R.string.import_no_media_limited_description"))
     }
 }

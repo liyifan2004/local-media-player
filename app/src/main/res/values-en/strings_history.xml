@@ -85,4 +85,7 @@
     <string name="history_favorite_add_format">Add %1$s to favorites</string>
     <string name="history_favorite_remove_format">Remove %1$s from favorites</string>
     <string name="history_more_actions_format">More actions for %1$s</string>
+    <string name="history_load_failed_title">Failed to load history</string>
+    <string name="history_load_failed_description">Could not read playback history. Try again.</string>
+    <string name="history_retry">Retry</string>
 </resources>

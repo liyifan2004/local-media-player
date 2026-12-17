@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后与提醒规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -64,6 +64,14 @@ fun shouldNotifyAvailable(
     return skippedVersion != latestVersion
 }
 
+/** 离线模式仅在内存状态或持久化设置与目标不一致时才需要同步，避免进入设置页重复调用重置前台检查节流。 */
+fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean): Boolean =
+    current != requested || stored != requested
+
+/** 重试下载在要求不计费网络且当前为计费网络时进入等待 Wi-Fi，而非直接使用移动网络。 */
+fun shouldWaitForWifiOnRetry(requireUnmetered: Boolean, onUnmeteredNetwork: Boolean): Boolean =
+    requireUnmetered && !onUnmeteredNetwork
+
 /** 全局更新提示条类型。 */
 enum class UpdateGlobalBannerKind {
     FOUND,
@@ -75,12 +83,13 @@ enum class UpdateGlobalBannerKind {
 
 /**
  * 解析应用根层全局提示条应展示的类型：
- * 离线或版本被忽略时隐藏；就绪版本仅在播放页暂缓模态弹窗时显示安装条；其余展示发现、下载、等待 Wi-Fi 或错误。
+ * 离线或版本被忽略时隐藏；就绪版本存在安装错误时优先展示错误条，否则仅在播放页暂缓模态弹窗时显示安装条；其余展示发现、下载、等待 Wi-Fi 或错误。
  */
 fun resolveGlobalUpdateBanner(state: UpdateUiState): UpdateGlobalBannerKind? {
     if (state.offlineMode) return null
     val readyVersion = state.readyVersionName
     if (readyVersion != null) {
+        if (state.hasError) return UpdateGlobalBannerKind.ERROR
         if (state.promptSuspended && !state.promptDismissed && state.skippedVersion != readyVersion) {
             return UpdateGlobalBannerKind.READY_SUSPENDED
         }

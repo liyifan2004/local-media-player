@@ -59,4 +59,7 @@
     <string name="tags_message_merge_undone_format">Merge undone; restored tag “%1$s”</string>
     <string name="tags_message_merge_undo_failed">Failed to undo merge. Try again.</string>
     <string name="tags_undo">Undo</string>
+    <string name="tags_load_failed_title">Failed to load tags</string>
+    <string name="tags_load_failed_description">Could not read the tag list. Try again.</string>
+    <string name="tags_retry">Retry</string>
 </resources>

@@ -62,7 +62,7 @@ members:
   PlayerLockPolicy.kt: 播放页触控锁定拦截与解锁规则
   QueuePlaybackPolicy.kt: 目录可见列表播放顺序、洗牌与起始媒体解析
   RelativeFolderTree.kt: 相对目录树索引与计数
-  ScreenLayoutPolicy.kt: 屏幕宽度断点、扣除 32dp 水平内边距与 12dp 列间距的自适应列数与音频封面尺寸规则
+  ScreenLayoutPolicy.kt: 横竖屏与宽度分级纯规则（ScreenWidthClass COMPACT<600/MEDIUM 600–840/EXPANDED≥840；contentMaxWidthDp 宽屏 840dp；recentCardWidthDp 随字体倍率放大；themeGridColumns(widthDp, fontScale) 默认 2 列/expanded 4 列、字体倍率 ≥ THEME_GRID_LARGE_FONT_SCALE(1.5f) 降为单列避免英文标题截断；gridColumns 自适应网格列数；audioArtworkSizeDp）
   SeekPreviewPolicy.kt: 进度条缩略图时间桶与预加载采样规则
   SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则
   SpeedScopePolicy.kt: 倍速作用域与持久化规则

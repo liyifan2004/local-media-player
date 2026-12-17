@@ -85,4 +85,7 @@
     <string name="history_favorite_add_format">收藏「%1$s」</string>
     <string name="history_favorite_remove_format">取消收藏「%1$s」</string>
     <string name="history_more_actions_format">「%1$s」的更多操作</string>
+    <string name="history_load_failed_title">加载播放历史失败</string>
+    <string name="history_load_failed_description">无法读取播放历史列表，请重试。</string>
+    <string name="history_retry">重试</string>
 </resources>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_new_version_ready">New version v%1$s is ready</string>
-    <string name="update_prompt_needs_permission">The new version has been downloaded. The first update requires allowing this app to install apps; tap “Update now” to enable it, and installation will continue automatically.</string>
+    <string name="update_prompt_needs_permission">The new version has been downloaded. The first update requires allowing this app to install apps; tap “Open install permission” to enable it, and installation will continue automatically.</string>
     <string name="update_prompt_ready">The new version has been downloaded. Tap “Update now” to install.</string>
     <string name="update_install_permission_state">Open install permission settings; installation continues automatically</string>
     <string name="update_install_version_state">Install new version v%1$s</string>

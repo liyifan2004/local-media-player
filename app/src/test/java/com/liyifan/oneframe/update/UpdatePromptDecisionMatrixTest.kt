@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
-[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、新版本覆盖忽略）
+[INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
+[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定、离线模式同步条件、新版本覆盖忽略）
 [POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -177,5 +177,46 @@ class UpdatePromptDecisionMatrixTest {
         assertEquals(UpdateGlobalBannerKind.FOUND, resolveGlobalUpdateBanner(newer))
         assertTrue(shouldShowPrompt("1.3.0", dismissedVersion = null, skippedVersion = "1.2.0", suspended = false))
         assertTrue(shouldNotifyAvailable(latestVersion = "1.3.0", skippedVersion = "1.2.0"))
+    }
+
+    @Test
+    fun banner_prefers_error_over_ready_state_and_ready_error_uses_install_action_data() {
+        val ready = UpdateUiState(
+            currentVersionName = "1.0.0",
+            availableVersionName = "1.2.0",
+            readyVersionName = "1.2.0",
+            readyApkPath = "/data/updates/update-1.2.0.apk",
+        )
+        val failed = ready.withUpdateError(
+            UpdateErrorKind.LAUNCH_INSTALLER_FAILED,
+            "无法启动安装器",
+            detail = "activity not found",
+        )
+        assertEquals(UpdateGlobalBannerKind.ERROR, resolveGlobalUpdateBanner(failed))
+        assertEquals(
+            UpdateGlobalBannerKind.ERROR,
+            resolveGlobalUpdateBanner(failed.copy(promptSuspended = true)),
+        )
+        assertEquals(UpdateGlobalBannerKind.ERROR, resolveGlobalUpdateBanner(failed.copy(promptDismissed = true)))
+        assertTrue(failed.hasError)
+        assertEquals("1.2.0", failed.readyVersionName)
+    }
+
+    @Test
+    fun retry_download_waits_for_wifi_when_unmetered_is_required_and_network_is_metered() {
+        assertTrue(shouldWaitForWifiOnRetry(requireUnmetered = true, onUnmeteredNetwork = false))
+        assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = true, onUnmeteredNetwork = true))
+        assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = false, onUnmeteredNetwork = false))
+        assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = false, onUnmeteredNetwork = true))
+    }
+
+    @Test
+    fun offline_mode_sync_runs_only_when_state_or_stored_value_differs() {
+        assertEquals(false, shouldApplyOfflineMode(current = false, stored = false, requested = false))
+        assertEquals(false, shouldApplyOfflineMode(current = true, stored = true, requested = true))
+        assertTrue(shouldApplyOfflineMode(current = false, stored = false, requested = true))
+        assertTrue(shouldApplyOfflineMode(current = true, stored = true, requested = false))
+        assertTrue(shouldApplyOfflineMode(current = false, stored = true, requested = true))
+        assertTrue(shouldApplyOfflineMode(current = true, stored = false, requested = false))
     }
 }

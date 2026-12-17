@@ -1,0 +1,95 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/folder/FolderControls.kt、FolderScreen.kt、FolderContent.kt
+[OUTPUT]: 导出 FolderControlsStructureTest（筛选分组的 selectableGroup 带分组标题 contentDescription、面包屑与筛选行移入 Lazy 列表 header 首项而非 topBar 的源码门禁）
+[POS]: test/ui/folder 的目录筛选与顶栏布局结构门禁。锁定 PlaybackFilter/MediaTypeFilter 分组语义可区分，并锁定横屏/IME 下顶栏不再堆叠面包屑与筛选行而由列表首项承载。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderControlsStructureTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun codeOf(relativePath: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
+        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+
+    private fun blockStartingAt(source: String, openBraceIndex: Int): String {
+        var depth = 0
+        var index = openBraceIndex
+        while (index < source.length) {
+            when (source[index]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return source.substring(openBraceIndex, index + 1)
+                }
+            }
+            index++
+        }
+        return source.substring(openBraceIndex)
+    }
+
+    @Test
+    fun filter_groups_expose_distinct_group_titles_as_content_description() {
+        val code = codeOf("ui/folder/FolderControls.kt")
+        val start = code.indexOf("internal fun FilterChipsRow(")
+        assertTrue("应找到 FilterChipsRow", start >= 0)
+        val functionBody = code.substring(start, code.indexOf("internal fun ActiveFiltersSummaryRow(", start))
+        assertTrue(
+            "播放状态分组 selectableGroup 必须带播放分组标题 contentDescription",
+            functionBody.contains(".selectableGroup()\n                .semantics { contentDescription = playbackGroupLabel }"),
+        )
+        assertTrue(
+            "媒体类型分组 selectableGroup 必须带类型分组标题 contentDescription",
+            functionBody.contains(".selectableGroup()\n                .semantics { contentDescription = mediaTypeGroupLabel }"),
+        )
+        assertTrue(
+            "分组标题取自 folder_filter_group_playback 与 folder_filter_group_type 资源",
+            functionBody.contains("R.string.folder_filter_group_playback") &&
+                functionBody.contains("R.string.folder_filter_group_type"),
+        )
+    }
+
+    @Test
+    fun breadcrumb_and_filter_rows_move_into_lazy_list_header_instead_of_top_bar() {
+        val screen = codeOf("ui/folder/FolderScreen.kt")
+        val topBarIndex = screen.indexOf("topBar = {")
+        assertTrue("应找到 topBar", topBarIndex >= 0)
+        val topBarBody = blockStartingAt(screen, topBarIndex + "topBar = ".length)
+        assertFalse("topBar 不得再包含 BreadcrumbBar", topBarBody.contains("BreadcrumbBar("))
+        assertFalse("topBar 不得再包含 ActiveFiltersSummaryRow", topBarBody.contains("ActiveFiltersSummaryRow("))
+        assertFalse("topBar 不得再包含 FilterChipsRow", topBarBody.contains("FilterChipsRow("))
+
+        val headerIndex = screen.indexOf("val listHeader:")
+        assertTrue("FolderScreen 应构建 listHeader 首项内容", headerIndex >= 0)
+        val headerSlice = screen.substring(headerIndex, screen.indexOf("Scaffold(", headerIndex))
+        assertTrue(headerSlice.contains("BreadcrumbBar("))
+        assertTrue(headerSlice.contains("ActiveFiltersSummaryRow("))
+        assertTrue(headerSlice.contains("FilterChipsRow("))
+        assertTrue(
+            "网格与列表内容都必须接收 header 槽位",
+            Regex("""header\s*=\s*listHeader""").findAll(screen).count() >= 2,
+        )
+
+        val content = codeOf("ui/folder/FolderContent.kt")
+        assertTrue(
+            "网格内容把 header 作为 Lazy 首项渲染",
+            content.contains("key = \"folder-header\"") &&
+                content.contains("span = { GridItemSpan(maxLineSpan) }") &&
+                content.contains("headerContent()"),
+        )
+        assertTrue(
+            "列表内容把 header 作为 Lazy 首项渲染",
+            Regex("""item\(key = "folder-header", contentType = "header"\)""").containsMatchIn(content),
+        )
+    }
+}

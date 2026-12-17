@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、SnackbarHostState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage、AppSnackbarHost）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
+[POS]: ui/home 的网络媒体入口底部弹层。以 visible + rendered 宿主模式在显式关闭时先 sheetState.hide() 再移出组合，主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏、带撤销 Snackbar 的删除（快照恢复）与清空最近确认；收藏行删除入口文案为「删除收藏」并保留原行为；主输入框再次播放已保存 URL 时复用原标题与媒体类型（仅新条目推导）；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog；弹层底部叠加 SnackbarHost 展示删除撤销。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -42,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +74,7 @@ import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.NetworkUrlError
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
@@ -77,6 +83,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun networkUrlErrorMessage(error: NetworkUrlError): String =
@@ -141,6 +148,32 @@ internal fun NetworkMediaDialog(
         entries = updated
         runCatching { historyStore.save(updated) }
     }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+    val removedNoticeFormat = stringResource(R.string.home_network_entry_removed_format)
+    val undoLabel = stringResource(R.string.home_network_undo)
+    val removeEntry: (NetworkMediaEntry) -> Unit = { entry ->
+        val snapshot = NetworkMediaHistoryPolicy.removalSnapshot(entries, entry.url)
+        if (snapshot != null) {
+            persistHistory(NetworkMediaHistoryPolicy.removeEntry(entries, entry.url))
+            limitNotice = null
+            val displayName = entry.title.ifBlank {
+                NetworkMediaPolicy.titleFromUrl(entry.url, networkFallbackTitle)
+            }
+            val message = removedNoticeFormat.format(displayName)
+            snackbarScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    persistHistory(NetworkMediaHistoryPolicy.restoreRemoval(snapshot))
+                }
+            }
+        }
+    }
     val playUrl: (String, String?, MediaType?) -> Unit = { targetUrl, existingTitle, existingType ->
         val checked = NetworkMediaPolicy.validateNetworkUrl(targetUrl)
         if (checked == null) {
@@ -173,7 +206,9 @@ internal fun NetworkMediaDialog(
     val submit = {
         val checked = NetworkMediaPolicy.validateNetworkUrl(url)
         if (checked == null) {
-            playUrl(url.trim(), null, null)
+            val normalized = url.trim()
+            val saved = NetworkMediaHistoryPolicy.savedMetadataFor(entries, normalized)
+            playUrl(normalized, saved?.title, saved?.mediaType)
         }
     }
     val hasRecent = entries.any { !it.isFavorite }
@@ -200,6 +235,7 @@ internal fun NetworkMediaDialog(
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -351,15 +387,18 @@ internal fun NetworkMediaDialog(
                                 }
                             },
                             onEdit = { editingEntryUrl = entry.url },
-                            onRemove = {
-                                persistHistory(
-                                    NetworkMediaHistoryPolicy.removeEntry(entries, entry.url),
-                                )
-                            },
+                            onRemove = { removeEntry(entry) },
                         )
                     }
                 }
             }
+        }
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s12),
+        )
         }
     }
     if (showClearRecentConfirm) {
@@ -580,14 +619,14 @@ private fun NetworkMediaHistoryRow(
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (entry.isFavorite) appColors.accent else appColors.textTertiary,
-                    fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = FontWeight.Medium,
                 )
                 Spacer(Modifier.width(Spacing.s4))
                 Text(
                     text = displayTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textPrimary,
-                    fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (entry.isFavorite) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -638,7 +677,11 @@ private fun NetworkMediaHistoryRow(
             Icon(
                 imageVector = AppIcons.DeleteOutline,
                 contentDescription = stringResource(
-                    R.string.home_network_remove_entry_format,
+                    if (entry.isFavorite) {
+                        R.string.home_network_remove_favorite_entry_format
+                    } else {
+                        R.string.home_network_remove_entry_format
+                    },
                     displayTitle,
                 ),
                 tint = appColors.textSecondary,

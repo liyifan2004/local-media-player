@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史增删清空、会话恢复与清空、可见结果播放队列顺序）
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、多隐藏按媒体 id 定向撤销、订阅感知库观察同步播放进度并保留筛选排序、查询变化后撤销隐藏不注入旧结果、搜索历史位置重插撤销与新增/清空/再删除失效、会话恢复与清空、可见结果播放队列顺序）
 [POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -373,6 +373,9 @@ class SearchViewModelTest {
     fun library_updates_after_playback_refresh_progress_and_keep_current_filter_and_sort() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
         advanceUntilIdle()
         viewModel.onHistorySelect("a")
         runCurrent()
@@ -493,6 +496,78 @@ class SearchViewModelTest {
         viewModel.clearHistory()
         assertEquals(emptyList<String>(), viewModel.uiState.value.history)
         assertEquals(emptyList<String>(), fixture.historyStore.stored)
+    }
+
+    @Test
+    fun search_history_undo_reinserts_only_removed_query_at_original_position() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope, history = listOf("one", "two", "three"))
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        assertEquals(listOf("one", "two", "three"), viewModel.uiState.value.history)
+
+        viewModel.removeHistoryItem("two")
+        assertEquals(listOf("one", "three"), fixture.historyStore.stored)
+        viewModel.undoRemoveHistory("two")
+        assertEquals(listOf("one", "two", "three"), fixture.historyStore.stored)
+        assertEquals(listOf("one", "two", "three"), viewModel.uiState.value.history)
+    }
+
+    @Test
+    fun search_history_undo_is_invalidated_by_new_record_clear_or_next_delete() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope, history = listOf("old", "older"))
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.removeHistoryItem("old")
+        assertEquals(listOf("older"), fixture.historyStore.stored)
+        viewModel.onQueryChange("alpha")
+        viewModel.submitQuery()
+        runCurrent()
+        assertEquals(listOf("alpha", "older"), fixture.historyStore.stored)
+        viewModel.undoRemoveHistory("old")
+        assertEquals(listOf("alpha", "older"), fixture.historyStore.stored)
+
+        viewModel.removeHistoryItem("older")
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+        viewModel.removeHistoryItem("alpha")
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+        viewModel.undoRemoveHistory("older")
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+
+        viewModel.onQueryChange("beta")
+        viewModel.submitQuery()
+        runCurrent()
+        assertEquals(listOf("beta"), fixture.historyStore.stored)
+        viewModel.removeHistoryItem("beta")
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+        viewModel.clearHistory()
+        viewModel.undoRemoveHistory("beta")
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+    }
+
+    @Test
+    fun library_sync_is_subscription_aware_and_stops_without_ui_collector() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        viewModel.onHistorySelect("a")
+        runCurrent()
+        advanceUntilIdle()
+
+        fixture.mediaDao.updateProgress(id = 1L, positionMs = 30_000L, playedAt = 900L)
+        advanceUntilIdle()
+        val whileUnsubscribed = (viewModel.uiState.value.phase as SearchPhase.Results)
+            .items.first { it.item.id == 1L }.item
+        assertEquals(0L, whileUnsubscribed.positionMs)
+
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val afterSubscribe = (viewModel.uiState.value.phase as SearchPhase.Results)
+            .items.first { it.item.id == 1L }.item
+        assertEquals(30_000L, afterSubscribe.positionMs)
+        collector.cancel()
     }
 
     @Test

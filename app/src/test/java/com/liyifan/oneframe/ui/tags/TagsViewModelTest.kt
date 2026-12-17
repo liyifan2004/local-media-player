@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 TagsViewModel/TagsError/TagsMessage、data.MediaRepository/TagEntity/MediaTagCrossRef 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、合并成功与校验失败）
+[OUTPUT]: 导出 TagsViewModelTest（标签观察与搜索过滤、加载失败转 Error 与 retryLoad 重订阅、创建校验/成功/重名/异常、busy 防重复提交、重命名与删除消息、合并成功与校验失败、连续合并按 mergeId 定向撤销）
 [POS]: ui/tags ViewModel 的 JVM 单元测试，使用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android 或网络。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,12 +9,16 @@ package com.liyifan.oneframe.ui.tags
 
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagDao
 import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,7 +35,7 @@ class TagsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun createRepository(tagDao: FakeTagDao, scope: kotlinx.coroutines.CoroutineScope): MediaRepository {
+    private fun createRepository(tagDao: TagDao, scope: kotlinx.coroutines.CoroutineScope): MediaRepository {
         val mediaDao = FakeMediaItemDao()
         return MediaRepository(
             folderDao = FakeImportedFolderDao(mediaDao = mediaDao),
@@ -167,8 +171,94 @@ class TagsViewModelTest {
         viewModel.mergeTags(sourceId = 1L, targetId = 2L, targetName = "Beta") { mergeError = it }
         advanceUntilIdle()
         assertNull(mergeError)
-        assertEquals(TagsMessage.Merged("Beta"), viewModel.message.value)
+        assertEquals(TagsMessage.Merged("Beta", 1L), viewModel.message.value)
         assertEquals(listOf("Beta"), tagDao.currentTags().map { it.name })
         assertFalse(viewModel.busy.value)
+    }
+
+    private class FailingSummariesTagDao(
+        private val delegate: FakeTagDao,
+        var failSummaries: Boolean,
+    ) : TagDao by delegate {
+        override fun observeSummaries(): Flow<List<TagSummary>> =
+            if (failSummaries) {
+                flow { throw IllegalStateException("db closed") }
+            } else {
+                delegate.observeSummaries()
+            }
+    }
+
+    @Test
+    fun tags_observe_failure_maps_to_error_and_retry_resubscribes() = runTest(mainDispatcherRule.testDispatcher) {
+        val delegate = FakeTagDao(initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)))
+        val failingDao = FailingSummariesTagDao(delegate = delegate, failSummaries = true)
+        val viewModel = TagsViewModel(createRepository(failingDao, backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertEquals(TagsLoadStatus.LOADING, viewModel.uiState.value.loadStatus)
+
+        advanceUntilIdle()
+        assertEquals(TagsLoadStatus.ERROR, viewModel.uiState.value.loadStatus)
+        assertTrue(viewModel.uiState.value.hasError)
+
+        failingDao.failSummaries = false
+        viewModel.retryLoad()
+        advanceUntilIdle()
+        assertEquals(TagsLoadStatus.READY, viewModel.uiState.value.loadStatus)
+        assertEquals(listOf("Alpha"), viewModel.uiState.value.tags.map { tag -> tag.name })
+    }
+
+    @Test
+    fun consecutive_merges_are_undone_by_targeted_merge_id() = runTest(mainDispatcherRule.testDispatcher) {
+        val tagDao = FakeTagDao(
+            initialTags = listOf(
+                TagEntity(id = 1L, name = "Alpha", createdAt = 1L),
+                TagEntity(id = 2L, name = "Beta", createdAt = 2L),
+                TagEntity(id = 3L, name = "Gamma", createdAt = 3L),
+            ),
+            initialRefs = listOf(
+                MediaTagCrossRef(mediaId = 10L, tagId = 1L),
+                MediaTagCrossRef(mediaId = 20L, tagId = 2L),
+            ),
+        )
+        val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        var firstError: TagsError? = TagsError.MERGE_FAILED
+        viewModel.mergeTags(sourceId = 1L, targetId = 2L, targetName = "Beta") { firstError = it }
+        advanceUntilIdle()
+        assertNull(firstError)
+        assertEquals(TagsMessage.Merged("Beta", 1L), viewModel.message.value)
+        viewModel.consumeMessage()
+
+        var secondError: TagsError? = TagsError.MERGE_FAILED
+        viewModel.mergeTags(sourceId = 2L, targetId = 3L, targetName = "Gamma") { secondError = it }
+        advanceUntilIdle()
+        assertNull(secondError)
+        assertEquals(TagsMessage.Merged("Gamma", 2L), viewModel.message.value)
+        viewModel.consumeMessage()
+
+        viewModel.undoMerge(1L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.MergeUndone("Alpha"), viewModel.message.value)
+        assertTrue(tagDao.currentTags().map { it.name }.contains("Alpha"))
+        assertFalse(tagDao.currentTags().map { it.name }.contains("Beta"))
+        assertTrue(tagDao.currentTags().map { it.name }.contains("Gamma"))
+        viewModel.consumeMessage()
+
+        // 同一 mergeId 已消费，重复撤销静默忽略。
+        viewModel.undoMerge(1L)
+        advanceUntilIdle()
+        assertNull(viewModel.message.value)
+
+        viewModel.undoMerge(2L)
+        advanceUntilIdle()
+        assertEquals(TagsMessage.MergeUndone("Beta"), viewModel.message.value)
+        assertTrue(tagDao.currentTags().map { it.name }.contains("Beta"))
     }
 }

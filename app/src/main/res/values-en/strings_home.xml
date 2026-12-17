@@ -79,6 +79,9 @@
     <string name="home_network_favorite_entry_format">Favorite %1$s</string>
     <string name="home_network_unfavorite_entry_format">Remove %1$s from favorites</string>
     <string name="home_network_remove_entry_format">Remove %1$s from recent</string>
+    <string name="home_network_remove_favorite_entry_format">Delete favorite %1$s</string>
+    <string name="home_network_entry_removed_format">Deleted “%1$s”</string>
+    <string name="home_network_undo">Undo</string>
     <string name="home_network_clear_recent">Clear recent</string>
     <string name="home_network_empty_hint">Played network addresses appear here so you can reuse or favorite them.</string>
 

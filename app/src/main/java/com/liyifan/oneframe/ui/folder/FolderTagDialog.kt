@@ -299,7 +299,7 @@ internal fun FolderTagDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(Spacing.s96)
-                            .semantics {
+                            .semantics(mergeDescendants = true) {
                                 contentDescription = loadingLabel
                                 liveRegion = LiveRegionMode.Polite
                             },
@@ -452,7 +452,7 @@ private fun TagPresetChip(
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = FontWeight.Medium,
             color = contentColor,
             textAlign = TextAlign.Center,
             maxLines = 2,

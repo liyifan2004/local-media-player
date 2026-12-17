@@ -91,4 +91,7 @@
     <string name="favorites_hide_media_format">Hide %1$s</string>
     <string name="favorites_remove_favorite_format">Remove %1$s from favorites</string>
     <string name="favorites_row_actions_format">More actions for %1$s</string>
+    <string name="favorites_load_failed_title">Failed to load favorites</string>
+    <string name="favorites_load_failed_description">Could not read the favorites list. Try again.</string>
+    <string name="favorites_retry">Retry</string>
 </resources>
