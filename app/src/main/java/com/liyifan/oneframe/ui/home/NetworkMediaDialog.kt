@@ -74,6 +74,7 @@ import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
 internal fun networkUrlErrorMessage(error: NetworkUrlError): String =

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库、java.util.Locale 与同包 MediaType
-[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 规范化分享/打开 MIME 并在空白、`*/*`、`application/octet-stream` 时按媒体类型回退、shareSubject（接受可选本地化 fallbackTitle）生成主题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME、SHARE_CHOOSER_TITLE、OPEN_CHOOSER_TITLE）
+[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 规范化分享/打开 MIME 并在空白、通配 MIME、`application/octet-stream` 时按媒体类型回退、shareSubject（接受可选本地化 fallbackTitle）生成主题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME、SHARE_CHOOSER_TITLE、OPEN_CHOOSER_TITLE）
 [POS]: domain 层的媒体文件分享与外部打开文案及 MIME 规则唯一入口。供播放页在队列弹层点击「分享文件」与「用其他应用打开」时构造 ACTION_SEND / ACTION_VIEW；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,9 +18,9 @@ object MediaFileSharePolicy {
     const val OPEN_CHOOSER_TITLE = "用其他应用打开"
 
     /**
-     * 解析媒体 MIME：ContentResolver 检测值去首尾空白与参数后，若为空白、`*/*` 或
+     * 解析媒体 MIME：ContentResolver 检测值去首尾空白与参数后，若为空白、通配 MIME 或
      * `application/octet-stream` 这类通用 MIME，则视为未识别并按媒体类型回退
-     * video/* 或 audio/*；其余具体 MIME 保留小写规范形式。
+     * video 或 audio 通配 MIME；其余具体 MIME 保留小写规范形式。
      */
     fun resolveMimeType(detectedMime: String?, mediaType: MediaType): String {
         val normalized = detectedMime
