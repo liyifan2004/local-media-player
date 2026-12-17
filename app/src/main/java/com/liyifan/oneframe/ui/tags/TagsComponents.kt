@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）
-[OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（标签输入框配色）
+[OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（标签输入框配色，含 focused/unfocused/error label 配色）
 [POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；全部可见文案经 tags_* 中英资源渲染；tagFieldColors 同时供新建输入框与编辑弹窗复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -202,6 +202,9 @@ internal fun tagFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.color
     errorBorderColor = appColors.error,
     cursorColor = appColors.accent,
     errorCursorColor = appColors.error,
+    focusedLabelColor = appColors.textSecondary,
+    unfocusedLabelColor = appColors.textTertiary,
+    errorLabelColor = appColors.error,
     focusedPlaceholderColor = appColors.textTertiary,
     unfocusedPlaceholderColor = appColors.textTertiary,
 )

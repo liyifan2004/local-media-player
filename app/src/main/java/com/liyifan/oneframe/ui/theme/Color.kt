@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色）、AppColors.overlayAccent/overlayWarning（暗底提亮）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、HeroScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
+import kotlin.math.pow
 
 data class AppColors(
     val isLight: Boolean,
@@ -48,7 +49,7 @@ val ZincLightPalette = AppColors(
     onAccent = Color(0xFFFAFAFA),
     accentContainer = Color(0xFFF4F4F5),
     onAccentContainer = Color(0xFF18181B),
-    warning = Color(0xFFB45309),
+    warning = Color(0xFFA34B08),
     error = Color(0xFFB91C1C),
     textPrimary = Color(0xFF09090B),
     textSecondary = Color(0xFF3F3F46),
@@ -84,15 +85,15 @@ val PaperCinnabarPalette = AppColors(
     surfaceHigh = Color(0xFFDDD4C3),
     outline = Color(0xFFCFC4B1),
     borderSubtle = Color(0xFFDDD3C2),
-    accent = Color(0xFFAD3622),
+    accent = Color(0xFFA43320),
     onAccent = Color(0xFFFFF7F0),
     accentContainer = Color(0xFFF2D8CC),
     onAccentContainer = Color(0xFF5C1D12),
-    warning = Color(0xFF8A5A00),
-    error = Color(0xFFB3261E),
+    warning = Color(0xFF7D5200),
+    error = Color(0xFFAC251D),
     textPrimary = Color(0xFF221F1A),
     textSecondary = Color(0xFF575045),
-    textTertiary = Color(0xFF675E50),
+    textTertiary = Color(0xFF635A4D),
 )
 
 /** 墨夜鎏金：暖墨黑底与黄铜强调，适合影院场景。 */
@@ -124,7 +125,7 @@ val PinePersimmonPalette = AppColors(
     surfaceHigh = Color(0xFF2C3C33),
     outline = Color(0xFF384A3F),
     borderSubtle = Color(0xFF29382E),
-    accent = Color(0xFFDF7444),
+    accent = Color(0xFFE98C60),
     onAccent = Color(0xFF2B1308),
     accentContainer = Color(0xFF3B2217),
     onAccentContainer = Color(0xFFF7D8C4),
@@ -132,7 +133,7 @@ val PinePersimmonPalette = AppColors(
     error = Color(0xFFEF8F82),
     textPrimary = Color(0xFFF2EFE4),
     textSecondary = Color(0xFFC7CEC3),
-    textTertiary = Color(0xFF97A398),
+    textTertiary = Color(0xFF9BA79C),
 )
 
 /** 月白竹青：月白底与深竹青强调。 */
@@ -148,11 +149,11 @@ val MoonBambooPalette = AppColors(
     onAccent = Color(0xFFF4FAF4),
     accentContainer = Color(0xFFD3E4D8),
     onAccentContainer = Color(0xFF143424),
-    warning = Color(0xFF8A5A00),
+    warning = Color(0xFF7D5200),
     error = Color(0xFFB3261E),
     textPrimary = Color(0xFF1D2420),
     textSecondary = Color(0xFF4E5A52),
-    textTertiary = Color(0xFF5F6C63),
+    textTertiary = Color(0xFF556159),
 )
 
 /** 藕粉梅子：灰粉纸底与梅子紫红强调。 */
@@ -168,11 +169,11 @@ val RosePlumPalette = AppColors(
     onAccent = Color(0xFFFFF5F8),
     accentContainer = Color(0xFFF0D6DF),
     onAccentContainer = Color(0xFF4A1529),
-    warning = Color(0xFF8A5A00),
+    warning = Color(0xFF7D5200),
     error = Color(0xFFB3261E),
     textPrimary = Color(0xFF241B1E),
     textSecondary = Color(0xFF5A4A50),
-    textTertiary = Color(0xFF74636A),
+    textTertiary = Color(0xFF66575D),
 )
 
 /** 夜莓酒红：近黑紫底与莓果玫瑰强调。 */
@@ -199,6 +200,78 @@ val NightBerryPalette = AppColors(
 object MediaOverlayTokens {
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
+
+    /** 媒体缩略图上的进度条底轨：55% 黑，在纯白缩略图上与白填充对比约 4.74:1。 */
+    val ProgressTrack = Color.Black.copy(alpha = 0.55f)
+
+    /** 媒体缩略图上的进度条填充：固定白，与深色底轨对比不低于 3:1。 */
+    val ProgressFill = Color.White
+
+    /** 媒体暗遮罩上的主按钮底色与内容色：全主题固定白底 + 深墨内容，边界与文字 ≥4.5:1。 */
+    val OverlayPrimaryBackground = Color.White
+    val OverlayPrimaryContent = PlayIconInk
+
+    /** 视频画面透明覆盖层上的 72dp 主播放键底色：82% 白覆盖层，配合 PlayIconInk 图标。 */
+    val OverlayPlayButtonBackground = Color.White.copy(alpha = 0.82f)
+
+    /**
+     * 首页继续观看 Hero 的四段黑遮罩色标（位置 0..1 → alpha）。
+     * 顶部 ≥0.65、正文区 ≥0.75 且自顶向下单调加深；在纯白/中灰/纯黑缩略图合成后，
+     * 白字与 overlayAccent/overlayWarning 仍保持 ≥4.5:1。
+     */
+    val HeroScrimStops: List<Pair<Float, Float>> = listOf(
+        0f to 0.70f,
+        0.30f to 0.76f,
+        0.60f to 0.86f,
+        1f to 0.94f,
+    )
+}
+
+private const val OverlayTextMinimumContrast = 4.55
+
+private fun relativeLuminance(color: Color): Double {
+    fun channel(value: Float): Double {
+        val linear = value.toDouble()
+        return if (linear <= 0.04045) linear / 12.92 else ((linear + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
+}
+
+private fun contrastRatio(first: Color, second: Color): Double {
+    val firstLuminance = relativeLuminance(first)
+    val secondLuminance = relativeLuminance(second)
+    return (maxOf(firstLuminance, secondLuminance) + 0.05) /
+        (minOf(firstLuminance, secondLuminance) + 0.05)
+}
+
+private fun lighten(color: Color, fraction: Float): Color = Color(
+    red = color.red + (1f - color.red) * fraction,
+    green = color.green + (1f - color.green) * fraction,
+    blue = color.blue + (1f - color.blue) * fraction,
+    alpha = color.alpha,
+)
+
+/** 以 Hero 遮罩最低 alpha 叠在纯白缩略图上的最亮合成底作为暗底前景的最坏情况。 */
+private fun overlayWorstBackdrop(): Color {
+    val minAlpha = MediaOverlayTokens.HeroScrimStops.minOf { it.second }
+    val channel = 1f - minAlpha
+    return Color(red = channel, green = channel, blue = channel, alpha = 1f)
+}
+
+private fun ensureOverlayContrast(color: Color, minimumRatio: Double): Color {
+    val backdrop = overlayWorstBackdrop()
+    if (contrastRatio(color, backdrop) >= minimumRatio) return color
+    var low = 0f
+    var high = 1f
+    repeat(20) {
+        val middle = (low + high) / 2f
+        if (contrastRatio(lighten(color, middle), backdrop) >= minimumRatio) {
+            high = middle
+        } else {
+            low = middle
+        }
+    }
+    return lighten(color, high)
 }
 
 /** 系统高对比度文字模式下的配色增强：淡化色并入主文字，边框提升到可感知对比度。 */
@@ -209,8 +282,8 @@ fun AppColors.withHighContrast(enabled: Boolean): AppColors =
         copy(
             textSecondary = textPrimary,
             textTertiary = textPrimary,
-            outline = textTertiary,
-            borderSubtle = textTertiary,
+            outline = textPrimary,
+            borderSubtle = textPrimary,
             accentContainer = surfaceHigh,
             onAccentContainer = textPrimary,
         )
@@ -220,13 +293,21 @@ fun AppColors.withHighContrast(enabled: Boolean): AppColors =
 val AppColors.controlBorder: Color
     get() = textTertiary
 
-/** 媒体遮罩上的强调色：浅色主题在暗底上改用白色确保 ≥4.5:1，深色主题保留 accent。 */
+/** 媒体遮罩上的强调色：浅色主题用白，深色主题保留色相并在最坏遮罩合成底上提亮至 ≥4.5:1。 */
 fun AppColors.overlayAccent(darkBackground: Boolean): Color =
-    if (darkBackground && isLight) Color.White else accent
+    if (!darkBackground) {
+        accent
+    } else {
+        ensureOverlayContrast(if (isLight) Color.White else accent, OverlayTextMinimumContrast)
+    }
 
-/** 媒体遮罩上的警告/定时激活色：浅色主题在暗底上改用白色，深色主题保留 warning。 */
+/** 媒体遮罩上的警告/定时激活色：浅色主题用白，深色主题保留色相并在最坏遮罩合成底上提亮至 ≥4.5:1。 */
 fun AppColors.overlayWarning(darkBackground: Boolean): Color =
-    if (darkBackground && isLight) Color.White else warning
+    if (!darkBackground) {
+        warning
+    } else {
+        ensureOverlayContrast(if (isLight) Color.White else warning, OverlayTextMinimumContrast)
+    }
 
 /** 纯黑 OLED：纯黑背景与高对比浅色强调，适合夜间省电场景。 */
 val AmoledBlackPalette = AppColors(

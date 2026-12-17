@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 ui.theme（AppSpacing/Search 样式色板 appColors）
-[OUTPUT]: 导出内部 ImportSearchInput（自动聚焦搜索框、前置搜索图标、48dp 清除按钮、IME 搜索动作）
+[OUTPUT]: 导出内部 ImportSearchInput（自动聚焦搜索框、持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
 [POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载它，仅传递查询值与回调，不持有业务状态；占位与清除无障碍文案取自字符串资源（values 默认中文、values-en 英文）；视觉与 ui/folder 的 FolderSearchInput 保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -63,6 +63,12 @@ internal fun ImportSearchInput(
                 bottom = Spacing.s8,
             )
             .focusRequester(focusRequester),
+        label = {
+            Text(
+                text = stringResource(R.string.import_search_input_label),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
         placeholder = {
             Text(
                 text = stringResource(R.string.import_search_folders),
@@ -114,6 +120,8 @@ internal fun ImportSearchInput(
             focusedBorderColor = appColors.accent,
             unfocusedBorderColor = appColors.controlBorder,
             cursorColor = appColors.accent,
+            focusedLabelColor = appColors.textSecondary,
+            unfocusedLabelColor = appColors.textTertiary,
             focusedPlaceholderColor = appColors.textTertiary,
             unfocusedPlaceholderColor = appColors.textTertiary,
             focusedLeadingIconColor = appColors.textTertiary,

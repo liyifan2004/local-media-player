@@ -75,6 +75,7 @@ import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.mediaPrimaryButtonColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.overlayWarning
 import com.liyifan.oneframe.ui.theme.tabular
@@ -212,7 +213,7 @@ fun TopBarOverlay(
         }
         Column(
             modifier = titleModifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = Spacing.s48)
                 .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
             verticalArrangement = Arrangement.Center,
         ) {
@@ -394,7 +395,8 @@ fun PlayerCenterControls(
 ) {
     val stepSeconds = stepMs / 1000L
     val buttonBackground = if (transparentBackground) Color.Transparent else controlBackground
-    val primaryBackground = if (transparentBackground) Color.White.copy(alpha = 0.82f) else Color.White
+    val primaryColors = appColors.mediaPrimaryButtonColors(onMediaOverlay = transparentBackground)
+    val primaryBackground = primaryColors.background
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -424,7 +426,7 @@ fun PlayerCenterControls(
                 .size(72.dp)
                 .clip(CircleShape)
                 .background(primaryBackground)
-                .border(1.dp, if (appColors.isLight && !transparentBackground) appColors.outline else Color.Transparent, CircleShape)
+                .border(1.dp, primaryColors.border, CircleShape)
                 .then(primaryButtonModifier),
             focusCornerRadius = 36.dp,
             tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
@@ -437,7 +439,7 @@ fun PlayerCenterControls(
                 } else {
                     stringResource(R.string.player_play)
                 },
-                tint = MediaOverlayTokens.PlayIconInk,
+                tint = primaryColors.foreground,
                 modifier = Modifier.size(AppIconSize.s36),
             )
         }

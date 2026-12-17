@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation（indication、interaction.MutableInteractionSource、Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、rememberAppFocusIndication、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome（均可接收外部焦点 modifier）
-[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
+[POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；继续观看 Hero 使用 MediaOverlayTokens.HeroScrimStops 单调深遮罩、暗底 overlayAccent 圆点与白底深字主按钮（焦点环围绕白底清晰可见）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,8 @@ package com.liyifan.oneframe.ui.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +49,12 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -64,8 +68,11 @@ import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.overlayAccent
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.roundToInt
 
@@ -135,12 +142,9 @@ internal fun ContinueHeroCard(
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0f to Color.Black.copy(alpha = 0.52f),
-                            0.3f to Color.Black.copy(alpha = 0.16f),
-                            0.58f to Color.Black.copy(alpha = 0.36f),
-                            1f to Color.Black.copy(alpha = 0.9f),
-                        ),
+                        colorStops = MediaOverlayTokens.HeroScrimStops
+                            .map { (position, alpha) -> position to Color.Black.copy(alpha = alpha) }
+                            .toTypedArray(),
                     ),
                 ),
         )
@@ -155,7 +159,7 @@ internal fun ContinueHeroCard(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(appColors.accent),
+                        .background(appColors.overlayAccent(darkBackground = true)),
                 )
                 Spacer(Modifier.width(AppSpacing.inlineGap))
                 Text(
@@ -168,7 +172,7 @@ internal fun ContinueHeroCard(
                     Text(
                         text = watchedPercent,
                         style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = Color.White.copy(alpha = 0.88f),
+                        color = Color.White,
                     )
                     Spacer(Modifier.width(Spacing.s4))
                 }
@@ -202,13 +206,13 @@ internal fun ContinueHeroCard(
                         Text(
                             text = watchedProgress,
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = Color.White.copy(alpha = 0.86f),
+                            color = Color.White,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = remainingLabel,
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = Color.White.copy(alpha = 0.86f),
+                            color = Color.White,
                         )
                     }
                     Spacer(Modifier.height(AppSpacing.inlineGap))
@@ -217,7 +221,7 @@ internal fun ContinueHeroCard(
                     Text(
                         text = nextUpDescription,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.86f),
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -227,7 +231,7 @@ internal fun ContinueHeroCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 ) {
-                    AppPrimaryButton(
+                    HeroPrimaryButton(
                         text = primaryLabel,
                         onClick = { onPlayItem(primary.id) },
                         leadingIcon = AppIcons.PlayArrow,
@@ -259,6 +263,49 @@ internal fun ContinueHeroCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeroPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    leadingIcon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndication(
+        cornerRadius = AppComponentTokens.ButtonCornerRadius,
+        drawPressOverlay = false,
+    )
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = MediaOverlayTokens.OverlayPrimaryBackground,
+        contentColor = MediaOverlayTokens.OverlayPrimaryContent,
+        interactionSource = interactionSource,
+        modifier = modifier
+            .indication(interactionSource, focusIndication)
+            .heightIn(min = AppComponentTokens.ButtonHeight),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = MediaOverlayTokens.OverlayPrimaryContent,
+                modifier = Modifier.size(AppIconSize.s18),
+            )
+            Spacer(Modifier.width(Spacing.s8))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = MediaOverlayTokens.OverlayPrimaryContent,
+            )
         }
     }
 }

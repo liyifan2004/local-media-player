@@ -3,6 +3,7 @@
     <string name="tags_title">标签管理</string>
     <string name="tags_count_subtitle_format">共 %1$d 个标签</string>
     <string name="tags_new_placeholder">输入新标签名称</string>
+    <string name="tags_new_label">新建标签</string>
     <string name="tags_create">新建</string>
     <string name="tags_empty_title">还没有标签</string>
     <string name="tags_empty_description">在上方输入名称创建标签，之后可在目录多选中为媒体添加或移除标签。</string>

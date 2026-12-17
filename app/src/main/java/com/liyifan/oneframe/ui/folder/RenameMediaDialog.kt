@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗）
 [POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射为当前语言内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗并显示资源化服务端错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -78,6 +78,7 @@ internal fun RenameMediaDialog(
         runCatching { focusRequester.requestFocus() }
     }
     val dialogTitle = stringResource(R.string.folder_rename_dialog_title)
+    val labelText = stringResource(R.string.folder_rename_label)
     val placeholderText = stringResource(R.string.folder_rename_placeholder)
     val hintText = stringResource(R.string.folder_rename_hint)
     val saveStateDescription = stringResource(R.string.folder_rename_save_state_description)
@@ -114,6 +115,12 @@ internal fun RenameMediaDialog(
                     enabled = !state.busy,
                     singleLine = true,
                     isError = errorMessage != null,
+                    label = {
+                        Text(
+                            text = labelText,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
                     placeholder = {
                         Text(
                             text = placeholderText,
@@ -137,6 +144,9 @@ internal fun RenameMediaDialog(
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,
+                        focusedLabelColor = appColors.textSecondary,
+                        unfocusedLabelColor = appColors.textTertiary,
+                        errorLabelColor = appColors.error,
                         focusedPlaceholderColor = appColors.textTertiary,
                         unfocusedPlaceholderColor = appColors.textTertiary,
                     ),

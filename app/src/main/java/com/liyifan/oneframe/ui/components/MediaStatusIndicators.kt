@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme）、语义 Role、runtime Composable、ui.res.stringResource、R.string 的 media_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（AppColors、AppIconSize、Spacing、appColors）
+[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义 Role、runtime Composable、ui.res.stringResource、R.string 的 media_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（AppColors、AppIconSize、Spacing、appColors）
 [OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusText 可组合/纯函数
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它显示「未看/观看中 N%/已看完」徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层。
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它显示「未看/观看中 N%/已看完」徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签与添加入口保持小胶囊视觉，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -118,38 +120,37 @@ fun MediaTagChips(
     val moreCount = (tags.size - visibleTags.size).coerceAtLeast(0)
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (onEditTags != null) Spacing.s8 else Spacing.s4,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         visibleTags.forEach { tag ->
-            Surface(
-                shape = MaterialTheme.shapes.extraSmall,
-                color = appColors.accentContainer,
-                contentColor = appColors.onAccentContainer,
-                modifier = if (onEditTags != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onEditTags)
-                } else {
-                    Modifier
-                },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 96.dp)
-                        .padding(horizontal = Spacing.s4, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            TagChipHitTarget(onClick = onEditTags) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = appColors.accentContainer,
+                    contentColor = appColors.onAccentContainer,
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Sell,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s12),
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Text(
-                        text = tag.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 96.dp)
+                            .padding(horizontal = Spacing.s4, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Sell,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppIconSize.s12),
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = tag.name,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -161,45 +162,70 @@ fun MediaTagChips(
             )
         }
         if (onEditTags != null && tags.isEmpty()) {
-            Surface(
-                shape = MaterialTheme.shapes.extraSmall,
-                color = appColors.surfaceElevated,
-                contentColor = appColors.textSecondary,
-                border = BorderStroke(1.dp, appColors.controlBorder),
-                modifier = Modifier.clickable(role = Role.Button, onClick = onEditTags),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            TagChipHitTarget(onClick = onEditTags) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraSmall,
+                    color = appColors.surfaceElevated,
+                    contentColor = appColors.textSecondary,
+                    border = BorderStroke(1.dp, appColors.controlBorder),
                 ) {
-                    Icon(
-                        imageVector = AppIcons.Sell,
-                        contentDescription = null,
-                        modifier = Modifier.size(AppIconSize.s12),
-                    )
-                    Spacer(Modifier.width(2.dp))
-                    Text(
-                        text = stringResource(R.string.media_tags_add),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Sell,
+                            contentDescription = null,
+                            modifier = Modifier.size(AppIconSize.s12),
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = stringResource(R.string.media_tags_add),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         } else if (onEditTags != null) {
-            Surface(
-                shape = CircleShape,
-                color = appColors.surfaceElevated,
-                contentColor = appColors.textSecondary,
-                border = BorderStroke(1.dp, appColors.controlBorder),
-                modifier = Modifier.clickable(role = Role.Button, onClick = onEditTags),
-            ) {
-                Text(
-                    text = "+",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
-                )
+            TagChipHitTarget(onClick = onEditTags) {
+                Surface(
+                    shape = CircleShape,
+                    color = appColors.surfaceElevated,
+                    contentColor = appColors.textSecondary,
+                    border = BorderStroke(1.dp, appColors.controlBorder),
+                ) {
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * 小胶囊标签的可点击热区槽：视觉内容保持原尺寸居中，外层保证至少 48dp 触控热区。
+ * 不可点击时直接渲染视觉内容，不改变非交互标签的布局密度。
+ */
+@Composable
+private fun TagChipHitTarget(
+    onClick: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    if (onClick == null) {
+        content()
+        return
+    }
+    Box(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
     }
 }
 

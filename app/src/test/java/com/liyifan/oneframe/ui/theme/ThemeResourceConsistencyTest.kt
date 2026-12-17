@@ -1,0 +1,178 @@
+/*
+[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言）
+[POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import com.liyifan.oneframe.domain.AppThemeId
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeResourceConsistencyTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+
+    private fun resolveResDir(): File {
+        val candidates = buildList {
+            add(File(workingDir, "app/src/main/res"))
+            add(File(workingDir, "src/main/res"))
+            var cursor: File? = workingDir
+            while (cursor != null) {
+                add(File(cursor, "app/src/main/res"))
+                add(File(cursor, "src/main/res"))
+                cursor = cursor.parentFile
+            }
+        }.distinct()
+        return candidates.firstOrNull { it.isDirectory } ?: throw AssertionError(
+            "找不到 Android 资源目录。当前工作目录：${workingDir.absolutePath}",
+        )
+    }
+
+    private fun styleSuffix(themeId: AppThemeId): String = when (themeId) {
+        AppThemeId.ZINC_LIGHT -> "ZincLight"
+        AppThemeId.ZINC_DARK -> "ZincDark"
+        AppThemeId.PAPER_CINNABAR -> "PaperCinnabar"
+        AppThemeId.INK_GILT -> "InkGilt"
+        AppThemeId.PINE_PERSIMMON -> "PinePersimmon"
+        AppThemeId.MOON_BAMBOO -> "MoonBamboo"
+        AppThemeId.ROSE_PLUM -> "RosePlum"
+        AppThemeId.NIGHT_BERRY -> "NightBerry"
+        AppThemeId.AMOLED_BLACK -> "AmoledBlack"
+    }
+
+    private fun styleBody(xml: String, styleName: String): String? {
+        val pattern = Regex(
+            """<style\s+name="${Regex.escape(styleName)}"[^>]*>(.*?)</style>""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        return pattern.find(xml)?.groupValues?.get(1)
+    }
+
+    private fun parseColors(xml: String): Map<String, Color> {
+        val pattern = Regex("""<color\s+name="([^"]+)">(#?[0-9A-Fa-f]+)</color>""")
+        return pattern.findAll(xml).associate { match ->
+            val name = match.groupValues[1]
+            val raw = match.groupValues[2].removePrefix("#")
+            val argb = when (raw.length) {
+                6 -> "FF$raw"
+                8 -> raw
+                else -> throw AssertionError("无法解析颜色资源 $name=$raw")
+            }
+            name to Color(argb.toLong(16))
+        }
+    }
+
+    private fun assertColorEquals(label: String, expected: Color, actual: Color) {
+        val tolerance = 1f / 255f
+        assertEquals("$label red", expected.red, actual.red, tolerance)
+        assertEquals("$label green", expected.green, actual.green, tolerance)
+        assertEquals("$label blue", expected.blue, actual.blue, tolerance)
+        assertEquals("$label alpha", expected.alpha, actual.alpha, tolerance)
+    }
+
+    private fun readResFile(path: String): String {
+        val file = File(resolveResDir(), path)
+        assertTrue("资源文件不存在：${file.absolutePath}", file.isFile)
+        return file.readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun every_theme_has_base_splash_style_and_color_resources() {
+        val themesXml = readResFile("values/themes.xml")
+        val colors = parseColors(readResFile("values/colors.xml"))
+        AppThemeId.entries.forEach { themeId ->
+            val suffix = styleSuffix(themeId)
+            val palette = themeId.toPalette()
+            val baseStyle = styleBody(themesXml, "Theme.OneFrame.$suffix")
+            assertNotNull("values/themes.xml 缺少 Theme.OneFrame.$suffix", baseStyle)
+            val splashStyle = styleBody(themesXml, "Theme.OneFrame.Splash.$suffix")
+            assertNotNull("values/themes.xml 缺少 Theme.OneFrame.Splash.$suffix", splashStyle)
+            assertTrue(
+                "Theme.OneFrame.Splash.$suffix 的 postSplashScreenTheme 未指向 Theme.OneFrame.$suffix",
+                splashStyle!!.contains("postSplashScreenTheme\">@style/Theme.OneFrame.$suffix<"),
+            )
+            val startup = colors["startup_${themeId.storageKey}"]
+            assertNotNull("values/colors.xml 缺少 startup_${themeId.storageKey}", startup)
+            val accent = colors["theme_accent_${themeId.storageKey}"]
+            assertNotNull("values/colors.xml 缺少 theme_accent_${themeId.storageKey}", accent)
+            assertColorEquals("startup_${themeId.storageKey}", palette.background, startup!!)
+            assertColorEquals("theme_accent_${themeId.storageKey}", palette.accent, accent!!)
+        }
+        assertColorEquals(
+            "startup_amoled_black",
+            Color.Black,
+            colors.getValue("startup_amoled_black"),
+        )
+    }
+
+    @Test
+    fun every_theme_style_is_overridden_in_values_v27_and_v31() {
+        val themesV27 = readResFile("values-v27/themes.xml")
+        val themesV31 = readResFile("values-v31/themes.xml")
+        AppThemeId.entries.forEach { themeId ->
+            val suffix = styleSuffix(themeId)
+            val palette = themeId.toPalette()
+            val key = themeId.storageKey
+            val lightNavBar = palette.isLight.toString()
+            val styleName = "Theme.OneFrame.$suffix"
+
+            val bodyV27 = styleBody(themesV27, styleName)
+            assertNotNull("values-v27/themes.xml 缺少 $styleName", bodyV27)
+            assertTrue(
+                "values-v27 $styleName windowBackground 必须指向 @color/startup_$key",
+                bodyV27!!.contains("android:windowBackground\">@color/startup_$key<"),
+            )
+            assertTrue(
+                "values-v27 $styleName windowLightNavigationBar 必须为 $lightNavBar",
+                bodyV27.contains("android:windowLightNavigationBar\">$lightNavBar<"),
+            )
+            assertTrue(
+                "values-v27 $styleName colorEdgeEffect 必须指向 @color/theme_accent_$key",
+                bodyV27.contains("android:colorEdgeEffect\">@color/theme_accent_$key<"),
+            )
+
+            val bodyV31 = styleBody(themesV31, styleName)
+            assertNotNull("values-v31/themes.xml 缺少 $styleName", bodyV31)
+            assertTrue(
+                "values-v31 $styleName windowBackground 必须指向 @color/startup_$key",
+                bodyV31!!.contains("android:windowBackground\">@color/startup_$key<"),
+            )
+            assertTrue(
+                "values-v31 $styleName windowSplashScreenBackground 必须指向 @color/startup_$key",
+                bodyV31.contains("android:windowSplashScreenBackground\">@color/startup_$key<"),
+            )
+            assertTrue(
+                "values-v31 $styleName windowLightNavigationBar 必须为 $lightNavBar",
+                bodyV31.contains("android:windowLightNavigationBar\">$lightNavBar<"),
+            )
+            assertTrue(
+                "values-v31 $styleName colorEdgeEffect 必须指向 @color/theme_accent_$key",
+                bodyV31.contains("android:colorEdgeEffect\">@color/theme_accent_$key<"),
+            )
+        }
+    }
+
+    @Test
+    fun amoled_black_startup_and_navigation_bar_never_fall_back_to_light() {
+        val themesV27 = readResFile("values-v27/themes.xml")
+        val themesV31 = readResFile("values-v31/themes.xml")
+        val bodyV27 = styleBody(themesV27, "Theme.OneFrame.AmoledBlack")
+        val bodyV31 = styleBody(themesV31, "Theme.OneFrame.AmoledBlack")
+        assertNotNull("values-v27 缺少纯黑 OLED 主题", bodyV27)
+        assertNotNull("values-v31 缺少纯黑 OLED 主题", bodyV31)
+        assertTrue(
+            "API 27+ 纯黑 OLED 必须关闭浅色导航栏",
+            bodyV27!!.contains("android:windowLightNavigationBar\">false<"),
+        )
+        assertTrue(
+            "API 31+ 纯黑 OLED 启动画面必须使用纯黑背景",
+            bodyV31!!.contains("android:windowSplashScreenBackground\">@color/startup_amoled_black<"),
+        )
+    }
+}

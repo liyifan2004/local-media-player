@@ -39,6 +39,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -218,6 +220,7 @@ fun SettingsRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsScreen(
     settings: AppSettings,
@@ -580,15 +583,16 @@ private fun SettingsScreen(
                                             subtitle = stringResource(R.string.settings_double_tap_subtitle),
                                         )
                                         Spacer(Modifier.height(Spacing.s8))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        ) {
                                             SettingsCodec.DOUBLE_TAP_STEPS_MS.forEach { stepMs ->
                                                 ChoiceChip(
                                                     text = stringResource(R.string.settings_seconds_format, (stepMs / 1000).toInt()),
                                                     selected = settings.doubleTapSeekStepMs == stepMs,
                                                     onClick = { onDoubleTapStepSelect(stepMs) },
                                                     shape = MaterialTheme.shapes.small,
-                                                    expand = true,
-                                                    modifier = Modifier.weight(1f),
                                                 )
                                             }
                                         }
@@ -622,15 +626,16 @@ private fun SettingsScreen(
                                         subtitle = stringResource(R.string.settings_subtitle_size_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                    FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        ) {
                                         SubtitleSize.entries.forEach { size ->
                                             ChoiceChip(
                                                 text = stringResource(subtitleSizeLabelRes(size)),
                                                 selected = settings.subtitleSize == size,
                                                 onClick = { onSubtitleSizeSelect(size) },
                                                 shape = MaterialTheme.shapes.small,
-                                                expand = true,
-                                                modifier = Modifier.weight(1f),
                                             )
                                         }
                                     }
@@ -645,15 +650,16 @@ private fun SettingsScreen(
                                         subtitle = stringResource(R.string.settings_subtitle_background_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                    FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        ) {
                                         SubtitleBackground.entries.forEach { background ->
                                             ChoiceChip(
                                                 text = stringResource(subtitleBackgroundLabelRes(background)),
                                                 selected = settings.subtitleBackground == background,
                                                 onClick = { onSubtitleBackgroundSelect(background) },
                                                 shape = MaterialTheme.shapes.small,
-                                                expand = true,
-                                                modifier = Modifier.weight(1f),
                                             )
                                         }
                                     }
@@ -774,15 +780,16 @@ private fun SettingsScreen(
                                         subtitle = stringResource(R.string.settings_resume_rewind_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+                                    FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        ) {
                                         SettingsCodec.RESUME_REWIND_OPTIONS.forEach { seconds ->
                                             ChoiceChip(
                                                 text = if (seconds == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_seconds_format, seconds),
                                                 selected = settings.resumeRewindSeconds == seconds,
                                                 onClick = { onResumeRewindSecondsSelect(seconds) },
                                                 shape = MaterialTheme.shapes.small,
-                                                expand = true,
-                                                modifier = Modifier.weight(1f),
                                             )
                                         }
                                     }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing/Spacing/appColors/tabular）
-[OUTPUT]: 导出内部 FolderSearchInput（自动聚焦搜索框、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
+[OUTPUT]: 导出内部 FolderSearchInput（自动聚焦搜索框、持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
 [POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅传递查询值、递归开关与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -73,6 +73,12 @@ internal fun FolderSearchInput(
                 bottom = Spacing.s8,
             )
             .focusRequester(focusRequester),
+        label = {
+            Text(
+                text = stringResource(R.string.folder_search_input_label),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
         placeholder = {
             Text(
                 text = stringResource(R.string.folder_search_placeholder),
@@ -124,6 +130,8 @@ internal fun FolderSearchInput(
             focusedBorderColor = appColors.accent,
             unfocusedBorderColor = appColors.controlBorder,
             cursorColor = appColors.accent,
+            focusedLabelColor = appColors.textSecondary,
+            unfocusedLabelColor = appColors.textTertiary,
             focusedPlaceholderColor = appColors.textTertiary,
             unfocusedPlaceholderColor = appColors.textTertiary,
             focusedLeadingIconColor = appColors.textTertiary,

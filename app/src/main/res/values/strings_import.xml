@@ -11,6 +11,7 @@
     <string name="import_back_to_library">返回媒体库</string>
     <string name="import_back_to_parent">返回上一级</string>
     <string name="import_search_folders">搜索文件夹</string>
+    <string name="import_search_input_label">搜索要导入的文件夹</string>
     <string name="import_rescan">重新扫描</string>
     <string name="import_scanning">正在扫描本机媒体…</string>
     <string name="import_scan_failed_title">扫描失败</string>

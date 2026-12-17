@@ -5,6 +5,6 @@
     <color name="widget_title">#FF18181B</color>
     <color name="widget_subtitle">#FF52525B</color>
     <color name="widget_updated">#FF71717A</color>
-    <color name="widget_progress_track">#FFE4E4E7</color>
-    <color name="widget_progress">#FFAD3622</color>
+    <color name="widget_progress_track">#FF71717A</color>
+    <color name="widget_progress">#FF18181B</color>
 </resources>

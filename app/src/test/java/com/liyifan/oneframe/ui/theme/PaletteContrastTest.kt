@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度、图形色 3:1 非文本对比度与浅深色标记断言）
-[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1，或图形色对任一表面层跌破 3:1 即失败。
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度、Hero 遮罩单调与不透明度、高对比模式全配对、焦点环颜色与浅深色标记断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,25 +28,44 @@ class PaletteContrastTest {
         return (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
     }
 
+    private fun blackScrimOver(base: Color, alpha: Float): Color = Color(
+        red = base.red * (1f - alpha),
+        green = base.green * (1f - alpha),
+        blue = base.blue * (1f - alpha),
+        alpha = 1f,
+    )
+
     private fun pairs(palette: AppColors): List<Triple<String, Color, Color>> = listOf(
         Triple("textPrimary / background", palette.textPrimary, palette.background),
         Triple("textPrimary / surface", palette.textPrimary, palette.surface),
         Triple("textSecondary / background", palette.textSecondary, palette.background),
         Triple("textSecondary / surface", palette.textSecondary, palette.surface),
         Triple("textSecondary / surfaceElevated", palette.textSecondary, palette.surfaceElevated),
+        Triple("textSecondary / surfaceHigh", palette.textSecondary, palette.surfaceHigh),
         Triple("textTertiary / background", palette.textTertiary, palette.background),
         Triple("textTertiary / surface", palette.textTertiary, palette.surface),
         Triple("textTertiary / surfaceElevated", palette.textTertiary, palette.surfaceElevated),
+        Triple("textTertiary / surfaceHigh", palette.textTertiary, palette.surfaceHigh),
         Triple("accent / background", palette.accent, palette.background),
         Triple("accent / surface", palette.accent, palette.surface),
         Triple("accent / surfaceElevated", palette.accent, palette.surfaceElevated),
+        Triple("accent / surfaceHigh", palette.accent, palette.surfaceHigh),
         Triple("onAccent / accent", palette.onAccent, palette.accent),
         Triple("accent / accentContainer", palette.accent, palette.accentContainer),
         Triple("onAccentContainer / accentContainer", palette.onAccentContainer, palette.accentContainer),
         Triple("warning / background", palette.warning, palette.background),
         Triple("warning / surface", palette.warning, palette.surface),
+        Triple("warning / surfaceElevated", palette.warning, palette.surfaceElevated),
+        Triple("warning / surfaceHigh", palette.warning, palette.surfaceHigh),
         Triple("error / background", palette.error, palette.background),
         Triple("error / surface", palette.error, palette.surface),
+        Triple("error / surfaceElevated", palette.error, palette.surfaceElevated),
+        Triple("error / surfaceHigh", palette.error, palette.surfaceHigh),
+        Triple(
+            "onError / error",
+            if (palette.isLight) palette.onAccent else palette.background,
+            palette.error,
+        ),
     )
 
     @Test
@@ -69,8 +88,18 @@ class PaletteContrastTest {
             val palette = themeId.toPalette()
             val onBackground = contrast(palette.textPrimary, palette.background)
             val onSurface = contrast(palette.textPrimary, palette.surface)
+            val onSurfaceElevated = contrast(palette.textPrimary, palette.surfaceElevated)
+            val onSurfaceHigh = contrast(palette.textPrimary, palette.surfaceHigh)
             assertTrue("${themeId.name} textPrimary/background $onBackground < 7", onBackground >= 7.0)
             assertTrue("${themeId.name} textPrimary/surface $onSurface < 7", onSurface >= 7.0)
+            assertTrue(
+                "${themeId.name} textPrimary/surfaceElevated $onSurfaceElevated < 7",
+                onSurfaceElevated >= 7.0,
+            )
+            assertTrue(
+                "${themeId.name} textPrimary/surfaceHigh $onSurfaceHigh < 7",
+                onSurfaceHigh >= 7.0,
+            )
         }
     }
 
@@ -371,4 +400,144 @@ class PaletteContrastTest {
             )
         }
     }
+
+    @Test
+    fun hero_scrim_stops_are_monotonic_and_meet_minimum_opacity() {
+        val stops = MediaOverlayTokens.HeroScrimStops
+        assertTrue("Hero 遮罩至少需要三段色标", stops.size >= 3)
+        assertTrue("Hero 遮罩首段位置必须为 0", stops.first().first == 0f)
+        assertTrue("Hero 遮罩末段位置必须为 1", stops.last().first == 1f)
+        assertTrue(
+            "Hero 顶部遮罩 alpha ${stops.first().second} < 0.65",
+            stops.first().second >= 0.65f,
+        )
+        assertTrue(
+            "Hero 正文区遮罩 alpha 必须 ≥0.75：${stops.drop(1)}",
+            stops.drop(1).all { it.second >= 0.75f },
+        )
+        assertTrue(
+            "Hero 遮罩 alpha 必须在 0..1 且自顶向下单调不降：$stops",
+            stops.all { it.second in 0f..1f } &&
+                stops.zipWithNext().all { (upper, lower) -> upper.second <= lower.second },
+        )
+    }
+
+    @Test
+    fun media_overlay_scrim_composites_meet_text_and_graphic_contrast() {
+        val bases = listOf(
+            "white" to Color.White,
+            "gray" to Color(0xFF808080),
+            "black" to Color.Black,
+        )
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val accent = palette.overlayAccent(darkBackground = true)
+            val warning = palette.overlayWarning(darkBackground = true)
+            MediaOverlayTokens.HeroScrimStops.forEach { (position, alpha) ->
+                bases.forEach { (baseName, base) ->
+                    val backdrop = blackScrimOver(base, alpha)
+                    val context = "${themeId.name} @$position over $baseName (alpha=$alpha)"
+                    val whiteRatio = contrast(Color.White, backdrop)
+                    val accentRatio = contrast(accent, backdrop)
+                    val warningRatio = contrast(warning, backdrop)
+                    assertTrue("$context 白字对比 $whiteRatio < 4.5", whiteRatio >= 4.5)
+                    assertTrue("$context overlayAccent 对比 $accentRatio < 4.5", accentRatio >= 4.5)
+                    assertTrue("$context overlayWarning 对比 $warningRatio < 4.5", warningRatio >= 4.5)
+                    val primaryBoundary = contrast(
+                        MediaOverlayTokens.OverlayPrimaryBackground,
+                        backdrop,
+                    )
+                    assertTrue(
+                        "$context Hero 主按钮边界对比 $primaryBoundary < 3",
+                        primaryBoundary >= 3.0,
+                    )
+                }
+            }
+            val primaryTextRatio = contrast(
+                MediaOverlayTokens.OverlayPrimaryContent,
+                MediaOverlayTokens.OverlayPrimaryBackground,
+            )
+            assertTrue(
+                "${themeId.name} Hero 主按钮文字对比 $primaryTextRatio < 4.5",
+                primaryTextRatio >= 4.5,
+            )
+        }
+    }
+
+    @Test
+    fun media_progress_bar_fill_and_track_remain_distinguishable() {
+        val trackOverWhite = blackScrimOver(Color.White, 0.55f)
+        val fillRatio = contrast(MediaOverlayTokens.ProgressFill, trackOverWhite)
+        assertTrue("进度条白填充/55%黑底轨对比 $fillRatio < 3", fillRatio >= 3.0)
+    }
+
+    @Test
+    fun focus_ring_colors_remain_visible_on_surfaces_and_accent_fills() {
+        val surfaces = listOf("background", "surface", "surfaceElevated", "surfaceHigh")
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val layerColors = listOf(
+                palette.background,
+                palette.surface,
+                palette.surfaceElevated,
+                palette.surfaceHigh,
+            )
+            layerColors.forEachIndexed { index, surface ->
+                val accentRatio = contrast(palette.accent, surface)
+                val onAccentRatio = contrast(palette.onAccent, surface)
+                assertTrue(
+                    "${themeId.name} 焦点环在 ${surfaces[index]} 上 accent/onAccent 均低于 3:1",
+                    maxOf(accentRatio, onAccentRatio) >= 3.0,
+                )
+            }
+            val onAccentFill = contrast(palette.onAccent, palette.accent)
+            assertTrue(
+                "${themeId.name} 实色 accent 焦点环内圈 onAccent 对比 $onAccentFill < 3",
+                onAccentFill >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} 非实底控件焦点环外圈 accent/surface 对比 < 3",
+                contrast(palette.accent, palette.surface) >= 3.0,
+            )
+        }
+        assertTrue(
+            "焦点环外圈 accent 宽度必须 ≥2dp",
+            AppFocusDefaults.StrokeWidth.value >= 2f,
+        )
+        assertTrue(
+            "焦点环内圈 onAccent 宽度必须 ≥2dp（实色 accent 按钮/芯片可见）",
+            AppFocusDefaults.InnerStrokeWidth.value >= 2f,
+        )
+    }
+
+    @Test
+    fun high_contrast_text_mode_satisfies_all_pairs_and_surface_high_containers() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette().withHighContrast(enabled = true)
+            assertTrue(
+                "${themeId.name} 高对比 accentContainer 必须映射 surfaceHigh",
+                palette.accentContainer == palette.surfaceHigh,
+            )
+            assertTrue(
+                "${themeId.name} 高对比 onAccentContainer 必须映射 textPrimary",
+                palette.onAccentContainer == palette.textPrimary,
+            )
+            assertTrue(
+                "${themeId.name} 高对比 outline 必须并入 textPrimary",
+                palette.outline == palette.textPrimary,
+            )
+            assertTrue(
+                "${themeId.name} 高对比 borderSubtle 必须并入 textPrimary",
+                palette.borderSubtle == palette.textPrimary,
+            )
+            pairs(palette).forEach { (label, foreground, background) ->
+                val ratio = contrast(foreground, background)
+                assertTrue(
+                    "${themeId.name} 高对比 $label contrast $ratio < 4.5",
+                    ratio >= 4.5,
+                )
+            }
+        }
+    }
+
 }

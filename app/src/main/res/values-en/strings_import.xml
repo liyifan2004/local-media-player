@@ -11,6 +11,7 @@
     <string name="import_back_to_library">Back to Library</string>
     <string name="import_back_to_parent">Back to Parent Folder</string>
     <string name="import_search_folders">Search Folders</string>
+    <string name="import_search_input_label">Search folders to import</string>
     <string name="import_rescan">Rescan</string>
     <string name="import_scanning">Scanning local media…</string>
     <string name="import_scan_failed_title">Scan Failed</string>

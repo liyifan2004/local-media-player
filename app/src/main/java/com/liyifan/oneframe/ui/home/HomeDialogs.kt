@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog 与 homeMessageText
 [POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并经 ui.folder.folderAliasErrorMessage 资源映射展示内联错误，结果错误以 HomeMessage 传入并由 homeMessageText 按当前语言资源解析，确认时经回调提交并由页面关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -210,6 +210,12 @@ internal fun RenameFolderDialog(
                     enabled = !busy,
                     singleLine = true,
                     isError = errorMessage != null,
+                    label = {
+                        Text(
+                            text = stringResource(R.string.home_rename_label),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
                     placeholder = {
                         Text(
                             text = stringResource(R.string.home_rename_placeholder),
@@ -240,6 +246,9 @@ internal fun RenameFolderDialog(
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,
+                        focusedLabelColor = appColors.textSecondary,
+                        unfocusedLabelColor = appColors.textTertiary,
+                        errorLabelColor = appColors.error,
                         focusedPlaceholderColor = appColors.textTertiary,
                         unfocusedPlaceholderColor = appColors.textTertiary,
                     ),

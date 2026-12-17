@@ -87,6 +87,8 @@
 - 现状与影响：白底缩略图在顶部约 24dp 处遮罩仅约 0.36，合成背景约 `#A3A3A3`；白字对比约 2.5:1（<4.5:1），浅色主题 `accent` 圆点在 Paper/Moon/Rose 上约 2.5–2.8:1（<3:1 非文本）。亮色画面时「继续观看」标签、已看百分比与状态圆点几乎不可读，浅色四套主题均触发。
 - 优化建议：加深并重排遮罩色标（顶部 ≥0.65、正文区 ≥0.75，且保持单调）；圆点、激活进度、标题区文字统一改用 `overlayAccent(darkBackground = true)` 与白色 token；把浅色主题在纯白/中灰缩略图上的合成对比度加入自动测试。
 - 技能依据：material-3 SKILL「MD3 Compliance Audit」Accessibility（verifies contrast 4.5:1/3:1）；accessibility-audit Pass 1 Contrast and color（含背景合成后的对比度）；WCAG 2.2 1.4.3、1.4.11。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-02] 播放器视频顶栏与常驻标题在亮画面上对比度不足
 - 合并记录：已合并去重重复条目 A11Y-48, A11Y-49
@@ -107,6 +109,8 @@
 - 优化建议：在 `values-v27/themes.xml` 与 `values-v31/themes.xml` 同步补齐 `Theme.OneFrame.AmoledBlack`（含 `windowBackground`、`windowSplashScreenBackground=@color/startup_amoled_black`、`windowLightNavigationBar=false`、`colorEdgeEffect`）；增加资源测试校验 `AppThemeId.entries` 每个主题在 v27/v31 限定目录均有定义。
 - 技能依据：material-3 SKILL「Theming」light/dark 与平台资源一致性；references/theming-and-dynamic-color.md；design-system-extract Phase 2 dark-mode values。
 - 复核修订（R1F/R3）：colorEdgeEffect 已在 values/themes.xml:102 的 AmoledBlack 定义可解析；真实缺口为 v27 缺 windowLightNavigationBar=false 与 v31 缺 windowSplashScreenBackground=@color/startup_amoled_black（冷启动白屏）。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-04] 媒体遮罩对比度测试只对纯黑校验，未覆盖真实半透明合成
 - 合并记录：已合并去重重复条目 A11Y-53
@@ -117,6 +121,8 @@
 - 优化建议：在 `PaletteContrastTest` 增加遮罩合成矩阵：以 `#FFFFFF`、`#808080`、`#000000` 为底，按代码中每个 scrim/gradient stop alpha 合成后断言白字、`overlayAccent`、`overlayWarning` 对合成背景 ≥4.5:1（大号文字与图形 ≥3:1）；把遮罩色标提取为 token 供代码与测试共用。
 - 技能依据：accessibility-audit Pass 1「Compute ratios from resolved token values, including dark mode and hover or disabled states」；shackles_constitution「可机械判定的约束下沉为测试门禁」。
 - 复核补回（R2A）：来源 A11Y-53——遮罩合成矩阵需同时覆盖 Widget 进度条与播放器进度条。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-05] 对比度门禁漏测 surfaceElevated/surfaceHigh 等配对，多主题已不达标
 - 合并记录：已合并去重重复条目 DS-05
@@ -126,6 +132,8 @@
 - 现状与影响：按现色板计算，`warning/surfaceHigh` 在 ZincLight 3.96、Paper 4.03、Moon 4.33、Rose 4.08；`error/surfaceHigh` 在 Paper 4.44；`textTertiary/surfaceHigh` 在 Paper 4.34、Moon 4.02、Rose 3.87、Pine 4.45；高对比模式 `accent/accentContainer`（surfaceHigh）在 Paper 4.29、Pine 3.73。一旦 warning/error/强调文字用于 `surfaceHigh` 容器或高对比页面，即跌破 4.5:1 且门禁放行。
 - 优化建议：将 `warning`、`error`、`textTertiary`、`accent` 对 `surfaceElevated`/`surfaceHigh` 以及 `onError/error`、高对比模式全量配对加入 `PaletteContrastTest`；修复未达标配色（表面容器改用可读前景或调整色阶）。
 - 技能依据：material-3 references/color-system.md（tonal pairing）；accessibility-audit Pass 1；WCAG 2.2 1.4.3。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-06] 40+ 处裸 Material3 IconButton 未叠加统一焦点环
 - 合并记录：已合并去重重复条目 A11Y-06, CP-47, SLOP-12, TV-07
@@ -154,6 +162,8 @@
 - 优化建议：给 `MediaTagChips` 增加至少 48dp 的可点击外框（视觉保持小芯片，热区通过 `minimumInteractiveComponentSize`/`clickable` 外层 padding 扩展，且与卡片点击分离）；「+」改为带 `contentDescription` 的 48dp `IconButton` 或把整块标签区收敛为单一 48dp 入口。
 - 技能依据：accessibility-audit Pass 4「Targets at least 24 × 24 CSS px; aim for 44 × 44 on touch」；WCAG 2.2 2.5.8；material-3 SKILL Accessibility「touch targets ~48dp」。
 - 复核修订（R3）：删去「TalkBack 把『+』读作无名称符号」；实际『+』读作「加号」但不表达添加标签动作（见 R1F-04）。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-09] 继续观看 Hero 固定 184/168dp 高度，大字号下内容溢出
 - 优先级：P1
@@ -182,6 +192,8 @@
 - 现状与影响：在 accent 填充的按钮/选中芯片上，2dp accent 焦点环与背景同色完全消失，只剩 1dp `onAccent` 细线（且焦点环半径与 10dp 形状不匹配）；TV/键盘用户难以判断焦点位置，设计文档要求的 2dp+1dp 双色焦点环只兑现一半。
 - 优化建议：给 `AppFocusIndication` 增加 `isFilled` 模式（如反转为 `onAccent` 2dp 外环 + `accent`/透明内衬或在外侧留 2dp offset 绘制对比色环）；按组件形状传入 `cornerRadius`；补充聚焦态截图的视觉基线。
 - 技能依据：accessibility-audit Pass 3「A visible focus indicator」；material-3 SKILL Accessibility focus order；WCAG 2.2 2.4.7 / 2.4.11。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-13] 播放器顶栏标题点击区最小高度 40dp，低于 48dp 触控基线
 - 合并记录：已合并去重重复条目 A11Y-04, TV-37
@@ -191,6 +203,8 @@
 - 现状与影响：视频/音频页顶栏的文件名与路径可点击跳转目录，但单行场景下点击区域仅 12dp padding + 40dp 下限；手指或遥控器容易点空，且与同栏 48dp 返回按钮不一致。
 - 优化建议：将 `heightIn(min = 48.dp)` 或把可点击范围扩展到整行/整块 48dp 区域；`clip` 与焦点环圆角改为与 `shapes.extraSmall` 一致；保留 `semantics` 点击标签。
 - 技能依据：accessibility-audit Pass 4「Targets at least 24 × 24, aim 44 × 44」；material-3 SKILL Accessibility「touch targets ~48dp」；design-system.md §4.3「触控目标 48dp」。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-14] 浅色主题 Hero 主 CTA 在暗遮罩上使用深色 accent，按钮边界消失
 - 优先级：P1
@@ -200,6 +214,8 @@
 - 优化建议：为媒体遮罩上的主按钮提供 `overlayPrimary` 变体（浅色主题用白色底 + `PlayIconInk` 文字，深色主题保持 accent）或整体用白色主按钮；把 `overlayAccent/overlayOnAccent/overlaySurface` 补入 `MediaOverlayTokens`。
 - 技能依据：material-3 references/color-system.md（on-accent 配对与对比度）；accessibility-audit Pass 1 非文本 3:1；WCAG 2.2 1.4.11。
 - 复核修订（R1F/R3）：按钮区遮罩 alpha≈0.55 时对比约 1.32–1.51:1（0.9 底边才 2.45–2.80:1），浅色四套全部失败。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-15] `MediaOverlayTokens` 只有 1 个 token，40+ 处遮罩透明度裸写
 - 合并记录：已合并去重重复条目 DSAD-01, SLOP-08
@@ -367,6 +383,8 @@
 - 现状与影响：同一种芯片在不同页面高度 44 或 48dp；44dp 不满足项目自定的 48dp 最小触控目标（也低于 M3 48dp 建议），仅满足 44dp 触摸建议下限；视觉密度与点击容错不一致。
 - 优化建议：把 `ChipMinHeight` 提到 48dp（或 `ChoiceChip` 外层加 `minimumInteractiveComponentSize()` 保持视觉 44dp 但热区 48dp）；删除各页零散的 `heightIn(min=48.dp)`；同步更新设计文档例外说明。
 - 技能依据：material-3 SKILL Accessibility「touch targets (~48dp)」；accessibility-audit Pass 4「aim 44×44 on touch」；design-system.md §4.3。
+- 状态：已修复（v0.9.1）
+
 
 ## [DS-36] 导航仅覆盖 ≥840dp 首页，MEDIUM 宽度与其它顶层页无自适应导航
 - 合并记录：已合并去重重复条目 AND-02
@@ -2087,6 +2105,8 @@
 - 现状与影响：播放器设置弹层「保存画面 / 上一帧 / 下一帧 / 录屏 / 分享 / 外部打开」工具芯片使用 `heightIn(min = 44.dp)`，在大屏或触屏设备上连续误触率高，不符合 48dp 最小触摸目标。
 - 优化建议：改为 `heightIn(min = 48.dp)`，并复用统一组件 token；可顺带检查内部图标+文字垂直居中在大字号下不裁切。
 - 技能依据：aldefy accessibility.md Touch Target Sizing；Material 3 Accessibility 48dp；impeccable audit.native.md 第 1 维「Touch targets below 48dp」；WCAG 2.5.5。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-07] FolderTagDialog 多选标签芯片使用 RadioButton 角色
 - 优先级：P1
@@ -2095,6 +2115,8 @@
 - 现状与影响：预设标签可以同时选多个（点击调用 `onToggleTag`），但渲染为 `ChoiceChip`，语义为 `selectable(role = Role.RadioButton)`。TalkBack 会播报为「单选按钮」，用户误以为只能选一个；且与真实单选芯片混用会误导操作。
 - 优化建议：多选标签入口改为 `toggleable`/`triStateToggleable(role = Role.Checkbox)` 或增加 `ChoiceChip` 的 `role` 参数（默认 RadioButton，多选传 Checkbox），与下方标签行的三态复选框语义保持一致。
 - 技能依据：accessibility-audit Pass 2「Custom widgets follow ARIA patterns / native roles」；aldefy accessibility.md State Descriptions；WCAG 4.1.2。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-08] 独立开关型 ChoiceChip 使用 RadioButton 角色且组缺少语义
 - 优先级：P2
@@ -2193,6 +2215,8 @@
 - 现状与影响：`OutlinedTextField` 只有 `placeholder`，没有 `label` 或 `semantics { contentDescription }`；placeholder 在输入后消失，TalkBack 聚焦时无法稳定知道这是「媒体标题」字段，属于无标签输入框。
 - 优化建议：补充 `label = { Text(stringResource(R.string.folder_rename_dialog_title)) }` 或 `semantics { contentDescription = ... }`，并复用 `supportingText` 展示错误与提示。
 - 技能依据：accessibility-audit Pass 4「Every input has a programmatic label (placeholder is not a label)」；WCAG 3.3.2、1.3.1、4.1.2。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-22] RenameFolderDialog 输入框无标签/可访问名称
 - 优先级：P1
@@ -2201,6 +2225,8 @@
 - 现状与影响：文件夹重命名弹窗的 `OutlinedTextField` 仅有 placeholder，输入后 TalkBack 不再给出字段名称；读屏用户只能靠弹窗标题猜测。
 - 优化建议：添加 `label`/`semantics contentDescription`（如「文件夹显示名称」），同时用 `supportingText` 承载错误与帮助文案。
 - 技能依据：accessibility-audit Pass 4；WCAG 3.3.2、1.3.1、4.1.2。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-23] FolderTagDialog 新建标签输入框无标签/可访问名称
 - 优先级：P1
@@ -2209,6 +2235,8 @@
 - 现状与影响：底部标签弹层的新建输入框只靠 placeholder 提示；输入中或读屏聚焦时无字段名称，用户难以确认正在输入新标签名称。
 - 优化建议：加 `label` 或 `semantics { contentDescription = 新建标签名称 }`，并把 `createError` 通过 `supportingText` 关联到输入框。
 - 技能依据：accessibility-audit Pass 4；WCAG 3.3.2、4.1.2。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-24] TagsScreen 新建与编辑标签输入框无标签/可访问名称
 - 优先级：P1
@@ -2217,6 +2245,8 @@
 - 现状与影响：标签管理页顶部新建输入框与编辑标签弹窗输入框均只有 placeholder，TalkBack 无法获知输入用途；编辑弹窗内字段名完全依赖弹窗标题。
 - 优化建议：两处补充 `label` 或语义 `contentDescription`（「新标签名称」「标签名称」），`isError` 时通过 `supportingText` 或 `semantics { error(...) }` 关联错误文案。
 - 技能依据：accessibility-audit Pass 4；WCAG 3.3.2、4.1.2。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-25] FolderSearchInput 与 ImportSearchInput 只有 placeholder，无标签/可访问名称
 - 合并记录：已合并去重重复条目 RT-03
@@ -2227,6 +2257,8 @@
 - 优化建议：参照 `SearchInput` 为两个 `OutlinedTextField` 增加 `semantics { contentDescription = ... }` 或 `label`，与 `clean` 文案资源对齐。
 - 技能依据：accessibility-audit Pass 4；WCAG 3.3.2、4.1.2。
 - 复核修订（R1A/R1D）：搜索页/网络弹窗输入框代码已设 `contentDescription` 但运行时仍报 missing-name（见 RT-01/RT-02）；本条聚焦未加名称的 FolderSearchInput / ImportSearchInput 等字段。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-26] TagsSearchField 只有 placeholder，无可访问名称
 - 优先级：P2
@@ -2299,6 +2331,8 @@
 - 现状与影响：`Density(fontScale = baseDensity.fontScale * effectiveFontScale)` 把系统字体倍率与应用倍率直接相乘（UI 四档最大 1.3×，clamp 兜底 0.8–1.4）；系统 2.0× + 应用最大档 1.3× 实际达到 2.6×（兜底 1.4 时为 2.8×）；只放大 sp 文本而 dp 布局不变，固定高度组件（按钮、顶栏、卡片）会裁切/溢出。WCAG 1.4.4 要求的 200% 文本可读性在极端组合下无法保证。
 - 优化建议：给叠加后的总字体倍率设置上限（如 `coerceAtMost(2.0f)`），或让应用倍率在系统倍率较高时自动收窄；增加系统 2.0× + 应用 1.4× 的大字号截图/UI 回归覆盖核心页面。
 - 技能依据：accessibility-audit Pass 1「Text resized to 200% and reflow without loss of content」；impeccable audit.native.md「Text scaling: fixed point sizes / layouts that clip or overlap at large sizes」；WCAG 1.4.4。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-39] AppPrimaryButton 与 AppSecondaryButton 固定 height(48dp) 大字号裁切文字
 - 优先级：P1
@@ -2307,6 +2341,8 @@
 - 现状与影响：两个主按钮统一 `.height(height)`（默认 48dp）而非 `heightIn(min = ...)`。`labelLarge` 14sp 在 2.6× 下约 39sp，行高约 50dp，超出 48dp 容器，文字上下被裁切。
 - 优化建议：改为 `heightIn(min = height)` 并允许随内容增长（或用 `defaultMinSize(minHeight = height)`），同时保持整行可点与居中对齐；补大字号 UI 测试断言按钮内文字完整显示。
 - 技能依据：accessibility-audit Pass 1 字体缩放；impeccable audit.native.md「Text scaling」；WCAG 1.4.4。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-40] AppTopBar 标题/副标题单行省略，大字号截断
 - 合并记录：已合并去重重复条目 RT-11
@@ -2358,6 +2394,8 @@
 - 优化建议：浅色主题也使用深色底轨 + 高对比强调色（如 accent 或黑底白填充），或给进度条加 1dp 深色描边/阴影；同时补语义进度值（见 A11Y-54）。
 - 技能依据：accessibility-audit Pass 1「Icons, indicators at least 3:1」「No information carried by color alone」；WCAG 1.4.11、1.4.1。
 - 复核修订（R1F/R3）：九套主题在纯白缩略图上全部 <3:1（深色 accent 填充同样失败；轨道 White 24% 叠白 1.34:1）；修复需覆盖 appColors.accent 分支。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-52] Widget 进度条轨道对比度仅 1.22:1 / 1.27:1
 - 优先级：P1
@@ -2366,6 +2404,8 @@
 - 现状与影响：进度条轨道 `#E4E4E7` 对浅色背景 `#FAFAFA` 对比度 1.22:1，深色 `#27272A` 对 `#111113` 对比度 1.27:1，均远低于 3:1，进度条未完成部分在桌面挂件上几乎看不出边界。
 - 优化建议：加深/提亮 `widget_progress_track` 至对背景 ≥3:1（如浅色 `#71717A`、深色 `#52525B` 以上），或给进度条加可见描边。
 - 技能依据：accessibility-audit Pass 1「UI components 3:1」；WCAG 1.4.11。
+- 状态：已修复（v0.9.1）
+
 
 ## [A11Y-54] 进度条无语义进度值，FavoriteCard 仅以颜色条表达续播进度
 - 优先级：P2
@@ -3380,6 +3420,8 @@
 - 现状与影响：音频页以 `transparentBackground = false` 调用中心控制组，`primaryBackground` 固定为纯白，浅色主题（如锌白 `#FAFAFA`、宣纸 `#F2EDE2`）上白色圆与背景对比约 1.0–1.1:1，唯一描边是低对比 `appColors.outline`（约 1.4:1）。设计文档把「72dp 白色主播放键」当作全屏最亮的锚点，但在浅色音频页它几乎不可见，主操作失去焦点。
 - 优化建议：非媒体暗底场景改用语义主色（`appColors.accent` + `onAccent`）或给白色按钮配 `controlBorder`/阴影；把「白圆主键」只限定在媒体覆盖层（`transparentBackground = true` 或视频暗底），由 token 决定而非场景硬编码。
 - 技能依据：unslop-anything `reference/android.md`（Color roles，不用硬编码白；主操作权重）；nudge 第 9 条 Affordance、第 15 条 Accessibility（主按钮非文本对比 ≥3:1）；impeccable `reference/android.md`（Material color roles）。
+- 状态：已修复（v0.9.1）
+
 
 ## [SLOP-02] 手机端缺少主导航栏，历史 / 收藏等目的地被藏在轨道和顶栏里
 - 合并记录：已合并去重重复条目 RT-18, UX-05
@@ -3747,6 +3789,8 @@
 - 优化建议：分段控件在文字放大时自动换行（`FlowRow` / 2 列网格）或垂直列表，禁止依赖固定等分宽度裁切；补充 font_scale 2.0 截图回归。
 - 技能依据：`agent-device`（accessibility large text）/ `android-emulator`
 - 复核修订（R1D）：1.3 字号已开始截断（Stan.../Extra.../Tran...），1.5/2.0 更严重；问题集中在固定四等分/三等分行。
+- 状态：已修复（v0.9.1）
+
 
 ## [RT-14] 文件夹搜索结果面包屑层级错位堆叠、第二组缺根节点
 - 优先级：P2
@@ -3772,6 +3816,8 @@
 - 优化建议：Rail 在高度不足时支持垂直滚动或自动压缩间距/改图标模式；或高度不足时退回 bottom bar / compact 顶栏布局。
 - 技能依据：`agent-device`（audit）/ `android-emulator`
 - 复核修订（R1D）：横屏 2400×1080 仍裁掉 Import Folder（标签高 3px）且 Rail 不可滚动，顶栏 expanded 仅剩 Play Network Media。
+- 状态：已修复（v0.9.1）
+
 
 ## [RT-17] 横屏下 Network Media 弹窗第二条最近记录被压成 1px 高
 - 优先级：P2

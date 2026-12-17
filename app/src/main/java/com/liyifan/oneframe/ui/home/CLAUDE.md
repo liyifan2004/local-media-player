@@ -7,7 +7,7 @@ members:
   HomeNavigationRail.kt: 展开宽度 NavigationRail 快捷导航（搜索/播放历史/收藏/设置/导入；NavigationRailItem 资源化标签与主题色），HomeScreen 在 expanded 宽度挂载于网格左侧
   HomeComponents.kt: 首页独立展示卡片（FolderTile 菜单新增按子文件夹展开与归入父级文件夹；FolderGroupHeader 展示分组标题与合并到父级按钮）；继续观看 Hero（高度收紧至 184dp/横屏 168dp，缩略图 + 四段黑遮罩 + 进度 + 已看/还剩 + 主按钮与下一个按钮 + 进入所在目录 FolderOpen 按钮）、自适应文件夹卡（封面比例收紧至 1.9f/宽卡 2.8f、紧凑内边距与 titleSmall，封面拼图或 FolderOpen 占位、borderSubtle 描边、更多菜单 DropdownMenu「重命名」、48dp「重新扫描更新」与移除，扫描中禁用并显示进度；文件夹标题经 FolderAliasPolicy.displayName）、FolderRescan 扫描状态、FolderCoverMosaic 四格拼图、空态 EmptyHome（ContinueHeroCard、FolderTile、EmptyHome 支持外部焦点 modifier）
   HomeRails.kt: 横向轨道与卡片；最近播放轨道（SectionHeader trailing「查看全部」与清空文本按钮、48dp 触控高度、贴屏幕边缘 horizontalBleed 滚动、168dp RecentCard）、我的收藏轨道（SectionHeader 标题计数与「查看全部」48dp 入口、目录与类型元信息、FavoriteCard 时长角标与进度条）
-  HomeDialogs.kt: 二次确认与输入弹窗；清空最近播放记录 AlertDialog、移除导入文件夹 AlertDialog（显示文件夹名与媒体条目数）与 RenameFolderDialog（预填名称、自动聚焦、校验错误经 ui.folder.folderAliasErrorMessage 资源化内联展示/liveRegion、IME 提交、保存中禁用、48dp 按钮），标题与按钮文案及错误色遵循主题
+  HomeDialogs.kt: 二次确认与输入弹窗；清空最近播放记录 AlertDialog、移除导入文件夹 AlertDialog（显示文件夹名与媒体条目数）与 RenameFolderDialog（输入框持久 label「文件夹显示名称」与 label 配色、预填名称、自动聚焦、校验错误经 ui.folder.folderAliasErrorMessage 资源化内联展示/liveRegion、IME 提交、保存中禁用、48dp 按钮），标题与按钮文案及错误色遵循主题
   NetworkMediaDialog.kt: 网络媒体地址输入弹窗（含最近/收藏列表区：点击直接播放、48dp 星标收藏/删除、清空最近保留收藏；（必填单行 URI、自动聚焦/IME Done/实时 NetworkMediaPolicy 校验内联错误 liveRegion、取消/播放 48dp，合法后写入 ExternalMediaHandoff 回调导航）
   NetworkMediaHistory.kt: 网络媒体最近与书签纯规则/编解码（NetworkMediaEntry、NetworkMediaHistoryPolicy 置顶去重/收藏不占 10 条最近/总计 20 条/清空最近保留收藏、NetworkMediaHistoryCodec 单行转义编解码 v1|… 上限 32KB 与坏数据回退）
   NetworkMediaHistoryStore.kt: SharedPreferencesNetworkMediaHistoryStore（network_media_history/entries，runCatching 安全读写）

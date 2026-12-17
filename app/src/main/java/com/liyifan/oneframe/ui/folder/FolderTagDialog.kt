@@ -1,12 +1,14 @@
 /*
 [INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
-[OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签芯片（不存在时一键创建并关联）、快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
+[OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
+[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，预设芯片以 toggleable(Role.Checkbox) 表达多选，标签行通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -52,6 +55,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -62,9 +67,9 @@ import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
-import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -149,11 +154,11 @@ internal fun FolderTagDialog(
                         tagIdsByMedia = state.tagIdsByMedia,
                         tagId = existing.id,
                     ) != TagSelection.NONE
-                    ChoiceChip(
+                    TagPresetChip(
                         text = presetName,
                         selected = selected,
+                        enabled = interactionEnabled,
                         onClick = {
-                            if (!interactionEnabled) return@ChoiceChip
                             if (existing != null) {
                                 onToggleTag(existing.id)
                             } else {
@@ -188,6 +193,12 @@ internal fun FolderTagDialog(
                         )
                     },
                     isError = createError != null,
+                    label = {
+                        Text(
+                            text = stringResource(R.string.folder_tag_new_label),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    },
                     shape = MaterialTheme.shapes.small,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -202,6 +213,9 @@ internal fun FolderTagDialog(
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,
+                        focusedLabelColor = appColors.textSecondary,
+                        unfocusedLabelColor = appColors.textTertiary,
+                        errorLabelColor = appColors.error,
                         focusedPlaceholderColor = appColors.textTertiary,
                         unfocusedPlaceholderColor = appColors.textTertiary,
                     ),
@@ -361,5 +375,41 @@ private fun FolderTagRow(
                 color = appColors.textTertiary,
             )
         }
+    }
+}
+
+@Composable
+private fun TagPresetChip(
+    text: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.small
+    val contentColor = if (selected) appColors.onAccent else appColors.textSecondary
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) appColors.accent else appColors.surfaceElevated)
+            .then(if (selected) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
+            .toggleable(
+                value = selected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onValueChange = { onClick() },
+            )
+            .heightIn(min = AppComponentTokens.ChipMinHeight)
+            .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow）、Material3（Icon、IconButton、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、AppFocusIconButton）、ui.theme（AppIcons、AppIconSize、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState
 [OUTPUT]: 导出 PlayerSettingsSheetContent 与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环）
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明。
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明；工具芯片最小高度引用 AppComponentTokens.ChipMinHeight（48dp）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -404,7 +404,7 @@ private fun PlayerToolChip(
             color = appColors.surfaceElevated,
             contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary,
             border = BorderStroke(1.dp, appColors.controlBorder),
-            modifier = Modifier.heightIn(min = 44.dp),
+            modifier = Modifier.heightIn(min = AppComponentTokens.ChipMinHeight),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),

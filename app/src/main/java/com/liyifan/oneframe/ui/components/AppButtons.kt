@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Surface、CircularProgressIndicator、Icon、Text、MaterialTheme，foundation（BorderStroke、indication、interaction.MutableInteractionSource）、布局与 semantics（stateDescription、liveRegion）、runtime（Composable、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（Spacing、appColors、rememberAppFocusIndication）
 [OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态、前置图标与「正在处理」无障碍播报）与 AppSecondaryButton（描边次按钮）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一 48dp 高度、10dp 圆角与禁用/加载态配色；加载中保持强调色底与 onAccent 转圈以保证对比度。两者保留 Material3 Surface 内置 ripple，并通过共享 MutableInteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点描边（圆角 10dp，与 shapes.small 一致）。
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一最小高度 48dp（heightIn(min = height)，大字号随内容撑高不裁切文字，垂直内边距 8dp、内容居中对齐）、10dp 圆角与禁用/加载态配色；加载中保持强调色底与 onAccent 转圈以保证对比度。两者保留 Material3 Surface 内置 ripple，并通过共享 MutableInteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点描边（圆角 10dp，与 shapes.small 一致）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,7 +71,7 @@ fun AppPrimaryButton(
         interactionSource = interactionSource,
         modifier = modifier
             .indication(interactionSource, focusIndication)
-            .height(height)
+            .heightIn(min = height)
             .then(
                 if (loading) {
                     Modifier.semantics {
@@ -84,7 +84,7 @@ fun AppPrimaryButton(
             ),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.s20),
+            modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -135,10 +135,10 @@ fun AppSecondaryButton(
         interactionSource = interactionSource,
         modifier = modifier
             .indication(interactionSource, focusIndication)
-            .height(height),
+            .heightIn(min = height),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.s20),
+            modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

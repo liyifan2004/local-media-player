@@ -49,6 +49,7 @@
     <string name="home_remove_confirm">Remove</string>
     <string name="home_rename_dialog_title">Rename Folder</string>
     <string name="home_rename_placeholder">Display Name</string>
+    <string name="home_rename_label">Folder display name</string>
     <string name="home_rename_helper">Only changes the display name in your media library. The original folder location and contents are not changed.</string>
     <string name="home_rename_saving">Saving…</string>
     <string name="home_rename_save">Save</string>

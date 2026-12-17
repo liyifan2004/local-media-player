@@ -574,6 +574,7 @@ internal fun SettingLabel(title: String, subtitle: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LongPressInfoRow(
     longPressSpeed: Float,
@@ -612,15 +613,16 @@ internal fun LongPressInfoRow(
                 }
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+            FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
                 SettingsCodec.LONG_PRESS_SPEED_OPTIONS.forEach { speed ->
                     ChoiceChip(
                         text = PlaybackSpeedPolicy.format(speed),
                         selected = longPressSpeed == speed,
                         onClick = { onLongPressSpeedChange(speed) },
                         shape = MaterialTheme.shapes.small,
-                        expand = true,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -760,6 +762,7 @@ internal fun FontScaleSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LanguagePreferenceSection(
     title: String,
@@ -769,15 +772,16 @@ internal fun LanguagePreferenceSection(
 ) {
     SettingLabel(title = title, subtitle = subtitle)
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
+    FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        ) {
         SettingsCodec.PREFERRED_LANGUAGE_CODES.forEach { code ->
             ChoiceChip(
                 text = stringResource(preferredLanguageLabelRes(code)),
                 selected = selectedCode == code,
                 onClick = { onSelect(code) },
                 shape = MaterialTheme.shapes.small,
-                expand = true,
-                modifier = Modifier.weight(1f),
             )
         }
     }

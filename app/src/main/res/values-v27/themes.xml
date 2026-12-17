@@ -63,4 +63,10 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorEdgeEffect">@color/theme_accent_night_berry</item>
     </style>
+    <style name="Theme.OneFrame.AmoledBlack" parent="Theme.OneFrame">
+        <item name="android:windowBackground">@color/startup_amoled_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorEdgeEffect">@color/theme_accent_amoled_black</item>
+    </style>
 </resources>
