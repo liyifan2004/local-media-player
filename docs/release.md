@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.8.6 已发布：修正「黑框白芯」图标外围填充：改为在完整画布透明边距上执行洪水填充，确保最外圈线框以外的区域全部涂黑、线框内部保持白色，解决此前因裁切边界导致白色泄漏到外框外的问题；releases/latest 重定向指向 v0.8.6。
 - v0.8.5 已发布：允许用户在设置 → 外观 → 应用图标自由切换三款图标：浅色原版、深色反色（黑底白线）、黑框白芯（外围涂黑、中间保持白色）；通过三个 LAUNCHER activity-alias 与 AppIconManager 免重启切换，持久化 app_icon_style 并在启动/切换/恢复默认时同步；新增图标选择预览卡片、3 个单元测试与别名切换仪器测试；releases/latest 重定向指向 v0.8.5。
 - v0.8.4 已发布：临时将应用图标替换为手绘文件夹+播放三角图形，裁切透明边界后居中放入自适应图标安全区（432×432 前景与单色 PNG，背景 #FAFAFA），同步用于启动图标、Android 13+ 主题图标与关于页品牌标记；releases/latest 重定向指向 v0.8.4。
 - v0.8.3 已发布：修复息屏/后台无法自动播放下一条：新增 PlayerAutoAdvanceController 读取 ViewModel 与设置实时状态，播完直接同步调用 PlaybackEngine.prepareAndPlay 准备下一媒体，不再依赖界面收集与 LaunchedEffect 重组；支持连续多集链式自动推进与单曲循环重播；新增后台已准备标记，解锁/回前台时跳过重复准备并同步实时位置；后台已播完最后一项时保留结束态；准备下一条前清空旧外挂字幕配置；新增 5 个后台自动连播决策单元测试；releases/latest 重定向指向 v0.8.3。
@@ -221,4 +222,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=171 / versionName=0.8.5`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=172 / versionName=0.8.6`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
