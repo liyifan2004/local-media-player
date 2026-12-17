@@ -17,10 +17,13 @@ class FolderControlsStructureTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun codeOf(relativePath: String): String =
+    private fun rawCodeOf(relativePath: String): String =
         KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == relativePath
-        }.let { KotlinSourceScanner.maskNonCode(it.readText(Charsets.UTF_8)) }
+        }.readText(Charsets.UTF_8)
+
+    private fun codeOf(relativePath: String): String =
+        KotlinSourceScanner.maskNonCode(rawCodeOf(relativePath))
 
     private fun blockStartingAt(source: String, openBraceIndex: Int): String {
         var depth = 0
@@ -80,7 +83,7 @@ class FolderControlsStructureTest {
             Regex("""header\s*=\s*listHeader""").findAll(screen).count() >= 2,
         )
 
-        val content = codeOf("ui/folder/FolderContent.kt")
+        val content = rawCodeOf("ui/folder/FolderContent.kt")
         assertTrue(
             "网格内容把 header 作为 Lazy 首项渲染",
             content.contains("key = \"folder-header\"") &&

@@ -61,9 +61,9 @@ class ImportScreenSemanticsTest {
     @Test
     fun limited_access_empty_state_offers_request_more_and_settings_actions() {
         val code = importScreenCode()
-        val branchStart = code.indexOf("root == null || !hasMedia ->")
+        val branchStart = code.indexOf("root == null || !hasMedia -> {")
         assertTrue("应找到无媒体空态分支", branchStart >= 0)
-        val branch = code.substring(branchStart, (branchStart + 4000).coerceAtMost(code.length))
+        val branch = code.substring(branchStart, (branchStart + 6000).coerceAtMost(code.length))
         assertTrue("受限访问空态需判断 limitedAccess", branch.contains("if (limitedAccess)"))
         assertTrue(
             "受限访问空态需提供选择更多视频入口",

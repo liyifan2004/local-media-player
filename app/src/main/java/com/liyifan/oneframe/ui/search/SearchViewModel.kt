@@ -444,9 +444,12 @@ class SearchViewModel(
      * 不会丢失后续记录或复活已清空/再次删除的条目；快照失效时静默忽略。
      */
     fun undoRemoveHistory(query: String? = null) {
-        val targetKey = query?.trim()?.takeIf { it.isNotEmpty() }?.let { target ->
-            removedHistorySnapshots.keys.firstOrNull { it.equals(target, ignoreCase = true) }
-        } ?: removedHistorySnapshots.keys.lastOrNull() ?: return
+        val requested = query?.trim()?.takeIf { it.isNotEmpty() }
+        val targetKey = if (requested != null) {
+            removedHistorySnapshots.keys.firstOrNull { it.equals(requested, ignoreCase = true) } ?: return
+        } else {
+            removedHistorySnapshots.keys.lastOrNull() ?: return
+        }
         val snapshot = removedHistorySnapshots.remove(targetKey) ?: return
         if (history.any { it.equals(snapshot.query, ignoreCase = true) }) return
         val insertIndex = snapshot.index.coerceIn(0, history.size)
