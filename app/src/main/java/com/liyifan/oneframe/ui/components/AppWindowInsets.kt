@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ internal fun appSheetWindowInsets(): WindowInsets =
  * 普通字号与 AppTopBar 一致取 TopAppBarExpandedHeight；大字号按标题两行与副标题两行行高加间距预留，
  * 与 AppTopBar 的 expandedHeight 计算同源，确保横幅不遮挡顶栏标题与操作按钮。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun appTopBarHeight(): Dp {
     val density = LocalDensity.current

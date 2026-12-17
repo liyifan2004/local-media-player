@@ -72,8 +72,8 @@ class PlayerEighthRoundStructureTest {
         )
         val zh = strings("values")
         val en = strings("values-en")
-        assertTrue(zh.contains("""<string name="player_now_playing_format">正在播放：%1$s</string>"""))
-        assertTrue(en.contains("""<string name="player_now_playing_format">Now playing: %1$s</string>"""))
+        assertTrue(zh.contains("""<string name="player_now_playing_format">正在播放：%1${'$'}s</string>"""))
+        assertTrue(en.contains("""<string name="player_now_playing_format">Now playing: %1${'$'}s</string>"""))
     }
 
     @Test
