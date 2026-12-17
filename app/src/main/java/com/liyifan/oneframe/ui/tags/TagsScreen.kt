@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，空态与搜索无匹配空态可纵向滚动，避免双倍留白），组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -138,6 +141,7 @@ private fun TagsScreen(
 
     Scaffold(
         containerColor = appColors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.tags_title),
@@ -155,6 +159,7 @@ private fun TagsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .padding(horizontal = AppSpacing.screenHorizontal),
         ) {
             Spacer(Modifier.height(AppSpacing.screenTop))
@@ -227,7 +232,8 @@ private fun TagsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
@@ -263,6 +269,7 @@ private fun TagsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .verticalScroll(rememberScrollState())
                             .then(
                                 if (initialFocusKey == "list") {
                                     Modifier.initialFocusGroup(initialFocusRequester)

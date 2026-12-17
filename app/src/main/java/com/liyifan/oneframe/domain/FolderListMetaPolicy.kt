@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
+[INPUT]: 依赖同包的 MediaSortField、MediaBrowsePolicy.playbackProgress、MediaWatchStatusPolicy 与 ImportSelectionPreviewPolicy.formatSelectionSize；依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone
 [OUTPUT]: 导出 FolderListMetaPolicy（formatAddedDate、progressPercent、nameMeta、listMetaText），按目录排序字段生成列表行的元信息文本
-[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径，名称排序直接复用公开的 nameMeta；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
+[POS]: domain 层的目录列表元信息纯规则。FolderMediaItems 的 MediaListRow 按当前排序字段调用 listMetaText 展示大小、添加日期、观看进度或目录路径，名称排序直接复用公开的 nameMeta；观看进度按可选 lastPlayedAt 委托 MediaWatchStatusPolicy（零进度自然播完显示已看 100%）；时长排序返回空串，因徽标与副标题已展示时长。不依赖 Android，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,8 +33,15 @@ object FolderListMetaPolicy {
      * 播放进度百分比：时长非正返回 null；位置经 [MediaBrowsePolicy.playbackProgress] 夹取到 0..1，
      * 乘 100 四舍五入后再夹取到 0..100。
      */
-    fun progressPercent(positionMs: Long, durationMs: Long): Int? {
+    fun progressPercent(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+    ): Int? {
         if (durationMs <= 0L) return null
+        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
+            return 100
+        }
         val fraction = MediaBrowsePolicy.playbackProgress(positionMs, durationMs)
         return (fraction * 100.0).roundToInt().coerceIn(0, 100)
     }
@@ -56,6 +63,7 @@ object FolderListMetaPolicy {
         relativePath: String,
         fileName: String,
         timeZone: TimeZone = TimeZone.getDefault(),
+        lastPlayedAt: Long? = null,
     ): String = when (sortField) {
         MediaSortField.NAME -> nameMeta(relativePath = relativePath, fileName = fileName)
 
@@ -70,7 +78,11 @@ object FolderListMetaPolicy {
         MediaSortField.SIZE ->
             "大小 ${ImportSelectionPreviewPolicy.formatSelectionSize(sizeBytes)}"
 
-        MediaSortField.PROGRESS -> progressMeta(positionMs = positionMs, durationMs = durationMs)
+        MediaSortField.PROGRESS -> progressMeta(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            lastPlayedAt = lastPlayedAt,
+        )
     }
 
     /**
@@ -89,10 +101,17 @@ object FolderListMetaPolicy {
         return fileName.trim()
     }
 
-    private fun progressMeta(positionMs: Long, durationMs: Long): String {
+    private fun progressMeta(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+    ): String {
         if (durationMs <= 0L) return ""
+        if (MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)) {
+            return "已看 100%"
+        }
         if (positionMs <= 0L) return UNWATCHED_LABEL
-        val percent = progressPercent(positionMs, durationMs) ?: return ""
+        val percent = progressPercent(positionMs, durationMs, lastPlayedAt) ?: return ""
         return "已看 $percent%"
     }
 }

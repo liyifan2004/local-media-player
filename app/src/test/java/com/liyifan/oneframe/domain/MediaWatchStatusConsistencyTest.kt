@@ -1,0 +1,110 @@
+/*
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain（MediaWatchStatus、MediaWatchStatusPolicy、MediaBrowsePolicy、PlaybackFilter、HistoryPolicy、HistoryProgressKind、MediaSearchPolicy、FolderListMetaPolicy）
+[OUTPUT]: 导出 MediaWatchStatusConsistencyTest（自然播完归零后目录筛选、搜索未看完、历史分组与列表进度跨策略一致性测试）
+[POS]: domain 层观看状态权威规则的跨策略一致性测试。锁定零进度但存在播放时间与有效时长时，徽标策略、目录筛选、搜索未看完、历史分组与目录列表进度统一判定为已看完。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MediaWatchStatusConsistencyTest {
+    @Test
+    fun zero_progress_with_play_time_and_duration_is_watched_everywhere() {
+        val position = 0L
+        val duration = 60_000L
+        val playedAt = 1_700_000_000_000L
+
+        assertEquals(
+            MediaWatchStatus.WATCHED,
+            MediaWatchStatusPolicy.status(position, duration, playedAt),
+        )
+        assertTrue(MediaWatchStatusPolicy.isWatched(position, duration, playedAt))
+        assertFalse(MediaWatchStatusPolicy.isUnfinished(position, duration, playedAt))
+
+        assertTrue(
+            MediaBrowsePolicy.matchesPlaybackFilter(
+                position,
+                duration,
+                PlaybackFilter.WATCHED,
+                playedAt,
+            ),
+        )
+        assertFalse(
+            MediaBrowsePolicy.matchesPlaybackFilter(
+                position,
+                duration,
+                PlaybackFilter.UNWATCHED,
+                playedAt,
+            ),
+        )
+        assertFalse(
+            MediaBrowsePolicy.matchesPlaybackFilter(
+                position,
+                duration,
+                PlaybackFilter.IN_PROGRESS,
+                playedAt,
+            ),
+        )
+
+        assertFalse(MediaSearchPolicy.isUnfinished(position, duration, playedAt))
+        assertEquals(
+            HistoryProgressKind.FINISHED,
+            HistoryPolicy.progressKind(position, duration, playedAt),
+        )
+        assertEquals(100, FolderListMetaPolicy.progressPercent(position, duration, playedAt))
+        assertEquals(
+            "已看 100%",
+            FolderListMetaPolicy.listMetaText(
+                sortField = MediaSortField.PROGRESS,
+                sizeBytes = 0L,
+                addedAtMs = 0L,
+                positionMs = position,
+                durationMs = duration,
+                relativePath = "a.mp4",
+                fileName = "a.mp4",
+                lastPlayedAt = playedAt,
+            ),
+        )
+    }
+
+    @Test
+    fun zero_progress_without_play_time_stays_unwatched_everywhere() {
+        val position = 0L
+        val duration = 60_000L
+
+        assertEquals(MediaWatchStatus.UNWATCHED, MediaWatchStatusPolicy.status(position, duration))
+        assertTrue(
+            MediaBrowsePolicy.matchesPlaybackFilter(position, duration, PlaybackFilter.UNWATCHED),
+        )
+        assertFalse(MediaSearchPolicy.isUnfinished(position, duration))
+        assertEquals(
+            HistoryProgressKind.PLAYED,
+            HistoryPolicy.progressKind(position, duration, lastPlayedAt = 0L),
+        )
+        assertEquals("未观看", FolderListMetaPolicy.listMetaText(
+            sortField = MediaSortField.PROGRESS,
+            sizeBytes = 0L,
+            addedAtMs = 0L,
+            positionMs = position,
+            durationMs = duration,
+            relativePath = "a.mp4",
+            fileName = "a.mp4",
+            lastPlayedAt = 0L,
+        ))
+    }
+
+    @Test
+    fun in_progress_and_unknown_duration_semantics_stay_consistent() {
+        assertEquals(MediaWatchStatus.IN_PROGRESS, MediaWatchStatusPolicy.status(10_000L, 60_000L))
+        assertTrue(MediaSearchPolicy.isUnfinished(10_000L, 60_000L))
+        assertEquals(HistoryProgressKind.IN_PROGRESS, HistoryPolicy.progressKind(10_000L, 60_000L))
+        assertEquals(MediaWatchStatus.IN_PROGRESS, MediaWatchStatusPolicy.status(5_000L, 0L))
+        assertTrue(MediaSearchPolicy.isUnfinished(5_000L, 0L))
+        assertEquals(HistoryProgressKind.IN_PROGRESS, HistoryPolicy.progressKind(5_000L, 0L))
+    }
+}

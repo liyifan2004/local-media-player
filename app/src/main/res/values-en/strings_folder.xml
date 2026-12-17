@@ -95,6 +95,8 @@
     <string name="folder_subfolder_grid_media_count_format">%1$d media</string>
     <string name="folder_subfolder_list_media_count_format">%1$d media files</string>
     <string name="folder_subfolder_children_suffix"> · %1$d subfolders</string>
+    <string name="folder_enter_selection">Select</string>
+    <string name="folder_enter_selection_state">Enter multi-select mode for batch favorites, tags, watched state, or removal</string>
     <string name="folder_action_select">Select</string>
     <string name="folder_action_play">Play</string>
     <string name="folder_action_enter_selection">Enter multi-select</string>

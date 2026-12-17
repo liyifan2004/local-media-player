@@ -7,6 +7,6 @@ members:
   ScreenRecordingDevice.kt: 录屏设备/输出 helper（显示尺寸密度、MediaStore/应用目录输出目标创建提交丢弃、MediaRecorder 视频可选 MIC AAC 音频配置与失败降级仅视频重启）
   RecordingLibraryImportPolicy.kt: 录屏入库纯规则（RecordingSavedSegment 与 buildPlan 生成 sourcePath=Movies/OneFrame、本地化文件夹名的 PlannedImportFolder，过滤非法 URI/去重保序/标题与元数据映射）
   RecordingLibraryImporter.kt: 进程级 IO 作用域静默入库执行器（runCatching repository.importFolders，不阻塞录屏结果与资源释放）
-  ScreenRecordingNotifications.kt: 录屏前台通知构建器（渠道/标题/含麦克风提示/停止 Action，从 Service 抽出保持行数）
-  ScreenRecordingService.kt: MediaProjection 前台服务（FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION 可选叠加 MICROPHONE、按实际权限校验录音频、通知渠道与停止 Action、VirtualDisplay + MediaRecorder H264 MP4 6Mbps/30fps；DisplayListener 与 API34 onCapturedContentResize 监听旋转，尺寸变化时停止当前段并保留 MediaProjection 用 resize/setSurface 重绑新 Recorder 自动分段，API 29+ 写入 Movies/OneFrame MediaStore，旧版应用专属目录，异常安全清理与失败删除）；单一串行后台命令队列执行状态机与 MediaRecorder/MediaStore 阻塞 I/O，主线程仅处理 Service 生命周期、前台通知、MediaProjection/VirtualDisplay 调用与 Handler 回调
+  ScreenRecordingNotifications.kt: 录屏前台通知构建器（渠道/标题/含麦克风提示/停止 Action）与 areRecordingNotificationsVisible（Android 13+ 运行时权限、通知总开关与渠道重要性判定）
+  ScreenRecordingService.kt: MediaProjection 前台服务（前台通知不可见时 Toast 提示离开播放器后可能无法从通知栏停止录屏）（FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION 可选叠加 MICROPHONE、按实际权限校验录音频、通知渠道与停止 Action、VirtualDisplay + MediaRecorder H264 MP4 6Mbps/30fps；DisplayListener 与 API34 onCapturedContentResize 监听旋转，尺寸变化时停止当前段并保留 MediaProjection 用 resize/setSurface 重绑新 Recorder 自动分段，API 29+ 写入 Movies/OneFrame MediaStore，旧版应用专属目录，异常安全清理与失败删除）；单一串行后台命令队列执行状态机与 MediaRecorder/MediaStore 阻塞 I/O，主线程仅处理 Service 生命周期、前台通知、MediaProjection/VirtualDisplay 调用与 Handler 回调
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

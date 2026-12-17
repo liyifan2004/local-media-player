@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 kotlinx.coroutines（Dispatchers.IO、launch、withContext）
 [OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3uPlaylistExportResult、M3uPlaylistExportPayload、M3uPlaylistExportController、rememberM3uPlaylistExport 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、createM3uPlaylistExportPayload
-[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。rememberM3uPlaylistExport 持有 CreateDocument 文件选择器、待写入条目快照与导出中状态；调用方按来源名或给定文件名启动导出，回调 Uri 后在 IO 线程写 UTF-8 M3U 文本并经 onResult 回传成功条目数或失败；取消选择不回调。不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
+[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。导出时经字符串资源传入本地化回退标题与文件名主干。rememberM3uPlaylistExport 持有 CreateDocument 文件选择器、待写入条目快照与导出中状态；调用方按来源名或给定文件名启动导出，回调 Uri 后在 IO 线程写 UTF-8 M3U 文本并经 onResult 回传成功条目数或失败；取消选择不回调。不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,10 +45,12 @@ internal fun suggestedM3uPlaylistExportFileName(
     sourceName: String,
     nowMs: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault(),
+    fallbackStem: String = M3uPlaylistPolicy.FALLBACK_FILE_NAME_STEM,
 ): String = M3uPlaylistPolicy.suggestedFileName(
     folderName = sourceName,
     nowMs = nowMs,
     timeZone = timeZone,
+    fallbackStem = fallbackStem,
 )
 
 internal fun createM3uPlaylistExportPayload(
@@ -82,6 +84,8 @@ internal fun rememberM3uPlaylistExport(
     onResult: (M3uPlaylistExportResult) -> Unit,
 ): M3uPlaylistExportController {
     val context = LocalContext.current.applicationContext
+    val fallbackTitle = context.getString(com.liyifan.oneframe.R.string.media_fallback_untitled)
+    val fallbackStem = context.getString(com.liyifan.oneframe.R.string.playlist_fallback_file_stem)
     val scope = rememberCoroutineScope()
     val latestOnResult by rememberUpdatedState(onResult)
     var isExporting by remember { mutableStateOf(false) }
@@ -98,7 +102,9 @@ internal fun rememberM3uPlaylistExport(
         }
         scope.launch {
             val writeSucceeded = withContext(Dispatchers.IO) {
-                runCatching { writeM3uPlaylistText(context, uri, pending.entries) }.isSuccess
+                runCatching {
+                    writeM3uPlaylistText(context, uri, pending.entries, fallbackTitle)
+                }.isSuccess
             }
             isExporting = false
             latestOnResult(
@@ -130,7 +136,10 @@ internal fun rememberM3uPlaylistExport(
             startExport {
                 createM3uPlaylistExportPayload(
                     entries = entries,
-                    suggestedFileName = suggestedM3uPlaylistExportFileName(sourceName),
+                    suggestedFileName = suggestedM3uPlaylistExportFileName(
+                        sourceName = sourceName,
+                        fallbackStem = fallbackStem,
+                    ),
                 )
             }
         },
@@ -149,8 +158,9 @@ private fun writeM3uPlaylistText(
     context: Context,
     uri: Uri,
     entries: List<M3uEntry>,
+    fallbackTitle: String,
 ) {
-    val text = M3uPlaylistPolicy.buildM3u(entries)
+    val text = M3uPlaylistPolicy.buildM3u(entries, fallbackTitle)
     val stream = context.contentResolver.openOutputStream(uri, "wt")
         ?: throw IllegalStateException("无法打开所选文件")
     stream.use { output ->

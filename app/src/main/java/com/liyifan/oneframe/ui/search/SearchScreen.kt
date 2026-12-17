@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索页。Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，状态与空态 Box 可纵向滚动到全部内容，避免双倍留白）；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,12 +14,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -165,6 +170,7 @@ private fun SearchScreen(
 
     Scaffold(
         containerColor = appColors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column {
@@ -201,7 +207,8 @@ private fun SearchScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .consumeWindowInsets(padding),
         ) {
             if (normalizedQuery.isNotEmpty()) {
                 FilterChips(
@@ -614,6 +621,7 @@ private fun StateMessage(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.s8),
         contentAlignment = Alignment.Center,
     ) {

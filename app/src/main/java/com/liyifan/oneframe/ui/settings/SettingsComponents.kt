@@ -404,27 +404,24 @@ private fun ThemeCard(
                 }
             }
             Spacer(Modifier.height(AppSpacing.tightGap))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(
-                        if (palette.isLight) R.string.settings_theme_light else R.string.settings_theme_dark,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = appColors.textTertiary,
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+            )
+            Text(
+                text = stringResource(
+                    if (palette.isLight) R.string.settings_theme_light else R.string.settings_theme_dark,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = appColors.textTertiary,
+            )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }

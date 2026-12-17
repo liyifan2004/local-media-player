@@ -167,9 +167,9 @@ class FolderListMetaPolicyTest {
     @Test
     fun progress_meta_rounds_percentage_and_clamps_to_hundred() {
         assertEquals("已看 25%", meta(MediaSortField.PROGRESS, positionMs = 2_500L, durationMs = 10_000L))
-        assertEquals("已看 33%", meta(MediaSortField.PROGRESS, positionMs = 1L, durationMs = 3L))
-        assertEquals("已看 67%", meta(MediaSortField.PROGRESS, positionMs = 2L, durationMs = 3L))
-        assertEquals("已看 1%", meta(MediaSortField.PROGRESS, positionMs = 5L, durationMs = 1_000L))
+        assertEquals("已看 33%", meta(MediaSortField.PROGRESS, positionMs = 10_000L, durationMs = 30_000L))
+        assertEquals("已看 67%", meta(MediaSortField.PROGRESS, positionMs = 20_000L, durationMs = 30_000L))
+        assertEquals("已看 1%", meta(MediaSortField.PROGRESS, positionMs = 100L, durationMs = 10_000L))
         assertEquals("已看 100%", meta(MediaSortField.PROGRESS, positionMs = 12_000L, durationMs = 10_000L))
     }
 

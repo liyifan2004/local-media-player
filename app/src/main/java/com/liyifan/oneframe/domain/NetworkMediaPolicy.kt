@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI 与同包 MediaTitlePolicy、MediaType
-[OUTPUT]: 导出 NetworkUrlError、NetworkMediaPolicy（validateNetworkUrl、titleFromUrl、mediaTypeFromUrl、errorMessage、MAX_URL_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE）
+[OUTPUT]: 导出 NetworkUrlError、NetworkMediaPolicy（validateNetworkUrl、titleFromUrl（接受可选本地化 fallbackTitle）、mediaTypeFromUrl、errorMessage、MAX_URL_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE）
 [POS]: domain 层的网络媒体直链纯规则。首页网络媒体对话框实时校验并映射错误文案；播放器用标题与类型构造临时外部媒体条目。仅允许 HTTPS 直链，不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,8 +82,8 @@ object NetworkMediaPolicy {
         return null
     }
 
-    /** 从解码后的路径末段生成展示标题；去除查询与片段，清理控制字符并截断到 80 码点。 */
-    fun titleFromUrl(url: String): String {
+    /** 从解码后的路径末段生成展示标题；去除查询与片段，清理控制字符并截断到 80 码点。fallbackTitle 供调用层传入当前语言回退标题。 */
+    fun titleFromUrl(url: String, fallbackTitle: String = FALLBACK_TITLE): String {
         val trimmed = url.trim()
         val path = parsePathOrFallback(trimmed)
         val segment = path.substringAfterLast('/')
@@ -93,7 +93,7 @@ object NetworkMediaPolicy {
             }
         }
         val normalized = MediaTitlePolicy.normalizeTitle(sanitized)
-        if (normalized.isEmpty()) return FALLBACK_TITLE
+        if (normalized.isEmpty()) return fallbackTitle.ifBlank { FALLBACK_TITLE }
         return truncateCodePoints(normalized, MAX_TITLE_CODE_POINTS)
     }
 

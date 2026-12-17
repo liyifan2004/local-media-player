@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.util.Locale；依赖 domain（MediaType、NaturalOrder、NetworkMediaPolicy）
 [OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/clearRecentKeepFavorites/sortEntries 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
-[POS]: ui/home 的网络媒体历史纯规则与编解码层。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本 v1|数量|url|标题|类型|收藏|时间戳... 写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
+[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本 v1|数量|url|标题|类型|收藏|时间戳... 写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,11 +63,14 @@ object NetworkMediaHistoryPolicy {
         }
     }
 
-    /** 过滤非法 URL、补全空标题并裁剪标题长度；无效条目返回 null。 */
-    fun sanitizeEntry(entry: NetworkMediaEntry): NetworkMediaEntry? {
+    /** 过滤非法 URL、补全空标题并裁剪标题长度；无效条目返回 null。fallbackTitle 供调用层本地化传入。 */
+    fun sanitizeEntry(
+        entry: NetworkMediaEntry,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
+    ): NetworkMediaEntry? {
         val normalizedUrl = normalizeUrl(entry.url) ?: return null
         val trimmedTitle = entry.title.trim()
-        val title = trimmedTitle.ifEmpty { NetworkMediaPolicy.titleFromUrl(normalizedUrl) }
+        val title = trimmedTitle.ifEmpty { NetworkMediaPolicy.titleFromUrl(normalizedUrl, fallbackTitle) }
         val safeTitle = if (title.length <= MAX_TITLE_LENGTH) title else title.take(MAX_TITLE_LENGTH)
         return entry.copy(
             url = normalizedUrl,
@@ -77,10 +80,13 @@ object NetworkMediaHistoryPolicy {
     }
 
     /** 按 URL 去重键合并重复条目：收藏标记取或、使用时间取最大、标题与类型取较新非空值。 */
-    private fun dedupe(entries: List<NetworkMediaEntry>): List<NetworkMediaEntry> {
+    private fun dedupe(
+        entries: List<NetworkMediaEntry>,
+        fallbackTitle: String,
+    ): List<NetworkMediaEntry> {
         val merged = LinkedHashMap<String, NetworkMediaEntry>()
         for (raw in entries) {
-            val entry = sanitizeEntry(raw) ?: continue
+            val entry = sanitizeEntry(raw, fallbackTitle) ?: continue
             val key = urlKey(entry.url)
             val existing = merged[key]
             merged[key] = if (existing == null) {
@@ -100,8 +106,11 @@ object NetworkMediaHistoryPolicy {
     }
 
     /** 收藏在前，其余最近使用倒序；同时间按标题自然序与 URL 兜底。 */
-    fun sortEntries(entries: List<NetworkMediaEntry>): List<NetworkMediaEntry> =
-        dedupe(entries).sortedWith { first, second ->
+    fun sortEntries(
+        entries: List<NetworkMediaEntry>,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
+    ): List<NetworkMediaEntry> =
+        dedupe(entries, fallbackTitle).sortedWith { first, second ->
             if (first.isFavorite != second.isFavorite) {
                 if (first.isFavorite) -1 else 1
             } else {
@@ -120,9 +129,10 @@ object NetworkMediaHistoryPolicy {
         entries: List<NetworkMediaEntry>,
         entry: NetworkMediaEntry,
         limit: Int = MAX_RECENT,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
     ): List<NetworkMediaEntry> {
-        val cleaned = dedupe(entries)
-        val normalized = sanitizeEntry(entry)
+        val cleaned = dedupe(entries, fallbackTitle)
+        val normalized = sanitizeEntry(entry, fallbackTitle)
         val combined = if (normalized == null) {
             cleaned
         } else {
@@ -138,8 +148,12 @@ object NetworkMediaHistoryPolicy {
     }
 
     /** 切换指定 URL 的收藏状态；不存在时按合法 URL 新建收藏条目。 */
-    fun toggleFavorite(entries: List<NetworkMediaEntry>, url: String): List<NetworkMediaEntry> {
-        val cleaned = dedupe(entries)
+    fun toggleFavorite(
+        entries: List<NetworkMediaEntry>,
+        url: String,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
+    ): List<NetworkMediaEntry> {
+        val cleaned = dedupe(entries, fallbackTitle)
         val normalized = normalizeUrl(url) ?: return prune(cleaned, MAX_RECENT)
         val key = urlKey(normalized)
         val existing = cleaned.firstOrNull { urlKey(it.url) == key }
@@ -151,7 +165,7 @@ object NetworkMediaHistoryPolicy {
         }
         val created = NetworkMediaEntry(
             url = normalized,
-            title = NetworkMediaPolicy.titleFromUrl(normalized),
+            title = NetworkMediaPolicy.titleFromUrl(normalized, fallbackTitle),
             mediaType = NetworkMediaPolicy.mediaTypeFromUrl(normalized),
             isFavorite = true,
             lastUsedAt = 0L,
@@ -196,7 +210,7 @@ object NetworkMediaHistoryCodec {
     /** 编码为单行文本：v1|数量|转义 url|转义标题|类型|收藏|时间戳|...；过滤非法 URL 并裁剪条目与总长。 */
     fun encode(entries: List<NetworkMediaEntry>): String {
         var sanitized = entries
-            .mapNotNull(NetworkMediaHistoryPolicy::sanitizeEntry)
+            .mapNotNull { entry -> NetworkMediaHistoryPolicy.sanitizeEntry(entry) }
             .take(MAX_ENTRIES)
         while (true) {
             val encoded = buildEncoded(sanitized)

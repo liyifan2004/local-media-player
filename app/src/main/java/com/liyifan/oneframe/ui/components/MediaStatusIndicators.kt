@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义 Role、runtime Composable、ui.res.stringResource、R.string 的 media_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（AppColors、AppIconSize、Spacing、appColors）
-[OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusText 可组合/纯函数
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它显示「未看/观看中 N%/已看完」徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签与添加入口保持小胶囊视觉，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签与添加入口保持小胶囊视觉，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,8 +41,12 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
 @Composable
-fun watchStatusLabel(positionMs: Long, durationMs: Long): String {
-    return when (MediaWatchStatusPolicy.status(positionMs, durationMs)) {
+fun watchStatusLabel(
+    positionMs: Long,
+    durationMs: Long,
+    lastPlayedAt: Long? = null,
+): String {
+    return when (MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)) {
         MediaWatchStatus.WATCHED -> stringResource(R.string.media_status_watched)
         MediaWatchStatus.UNWATCHED -> stringResource(R.string.media_status_unwatched)
         MediaWatchStatus.IN_PROGRESS -> {
@@ -57,9 +61,10 @@ fun WatchStatusBadge(
     positionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
+    lastPlayedAt: Long? = null,
 ) {
-    val status = MediaWatchStatusPolicy.status(positionMs, durationMs)
-    val label = watchStatusLabel(positionMs, durationMs)
+    val status = MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)
+    val label = watchStatusLabel(positionMs, durationMs, lastPlayedAt)
     val container = when (status) {
         MediaWatchStatus.WATCHED -> appColors.accent
         MediaWatchStatus.IN_PROGRESS -> appColors.surfaceElevated

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines.flow、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy、FolderAliasError、ImportSummary
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow.flowOn 与其余 flow 操作符）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain.MediaType、ContinueWatchingPolicy、RelativeFolderTree、NaturalOrder、HomeLibraryPolicy、HomePlayedKey、FolderRescanPolicy、FolderAliasPolicy、FolderAliasError、ImportSummary
 [OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、HomeMessage.resolveText 与兼容纯文本映射 folderRenameErrorMessage
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，计算文件夹汇总与封面、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与资源化结果消息；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误以 HomeMessage 复用 RescanUiState.message 供 Snackbar 展示，页面按当前语言解析文案。
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，并通过 flowOn(Dispatchers.Default) 在后台线程计算文件夹汇总与封面、分组、最近播放列表（HomeLibraryPolicy 排序截断）、收藏列表和首页继续观看卡片，处理移除文件夹、重命名文件夹显示名、清空最近播放记录与单文件夹重新扫描；重新扫描在 IO 协程扫描 MediaStore、按 sourcePath 构建 FolderRescanPolicy 计划并调用 MediaRepository.importFolders 增量落库，经 RescanUiState 反馈进行中 folderId 与资源化结果消息；renameFolder 调用 repository.renameFolder，成功后文件夹 Flow 自动刷新，结果或错误以 HomeMessage 复用 RescanUiState.message 供 Snackbar 展示，页面按当前语言解析文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,12 +35,14 @@ import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -110,7 +112,7 @@ class HomeViewModel(
             repository.observeFavorites(),
         ) { folders, items, favorites ->
             buildReadyState(folders, items, favorites)
-        }.stateIn(
+        }.flowOn(Dispatchers.Default).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HomeUiState.Loading,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、Media3 Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState
+[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.util.Log、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState、playback.PlaybackService
 [OUTPUT]: 导出 PlaybackTileService（快速设置磁贴：展示播放/暂停/无媒体状态，点击控制应用级 PlaybackEngine player 播放或暂停，无媒体时打开 MainActivity 选择媒体）
-[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 读取应用级 ExoPlayer 的 isPlaying 与 mediaItemCount 经 TileStatePolicy 解析状态并刷新磁贴，同时挂载短暂 Player.Listener 响应面板打开期间的播放变化，onStopListening/onDestroy 解除监听；点击后刷新状态，API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版。
+[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 读取应用级 ExoPlayer 的 isPlaying 与 mediaItemCount 经 TileStatePolicy 解析状态并刷新磁贴，同时挂载短暂 Player.Listener 响应面板打开期间的播放变化，onStopListening/onDestroy 解除监听；点击后刷新状态：继续播放前经 PlaybackService.ensureRunning 尝试拉起前台播放服务，后台启动被系统拒绝时改为打开 MainActivity，暂停直接作用于应用级播放器；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.liyifan.oneframe.MainActivity
@@ -21,6 +22,7 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TilePlaybackState
 import com.liyifan.oneframe.domain.TileStatePolicy
+import com.liyifan.oneframe.playback.PlaybackService
 
 class PlaybackTileService : TileService() {
     private var listenedPlayer: Player? = null
@@ -63,8 +65,32 @@ class PlaybackTileService : TileService() {
     override fun onClick() {
         super.onClick()
         when (currentState()) {
-            TilePlaybackState.PAUSE -> runCatching { enginePlayer()?.pause() }
-            TilePlaybackState.PLAY -> runCatching { enginePlayer()?.play() }
+            TilePlaybackState.PAUSE -> {
+                val player = enginePlayer()
+                if (player != null) {
+                    try {
+                        player.pause()
+                    } catch (error: RuntimeException) {
+                        Log.w(TAG, "磁贴暂停播放失败", error)
+                    }
+                }
+            }
+
+            TilePlaybackState.PLAY -> {
+                val player = enginePlayer()
+                if (player == null) {
+                    openMainActivity()
+                } else if (PlaybackService.ensureRunning(this)) {
+                    try {
+                        player.play()
+                    } catch (error: RuntimeException) {
+                        Log.w(TAG, "磁贴继续播放失败", error)
+                    }
+                } else {
+                    openMainActivity()
+                }
+            }
+
             TilePlaybackState.OPEN_APP -> openMainActivity()
         }
         refreshTile()
@@ -127,7 +153,7 @@ class PlaybackTileService : TileService() {
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        runCatching {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val pendingIntent = PendingIntent.getActivity(
                     this,
@@ -140,6 +166,8 @@ class PlaybackTileService : TileService() {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             }
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "磁贴打开应用失败", error)
         }
     }
 
@@ -158,6 +186,7 @@ class PlaybackTileService : TileService() {
     }
 
     companion object {
+        private const val TAG = "PlaybackTileService"
         private const val REQUEST_OPEN_APP = 2
     }
 }

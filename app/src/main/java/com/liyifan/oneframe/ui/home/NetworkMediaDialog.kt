@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（AppIcons.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口弹窗。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」。
+[POS]: ui/home 的网络媒体入口弹窗。标题回退经字符串资源 media_fallback_network 本地化。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -91,11 +91,17 @@ internal fun NetworkMediaDialog(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
+    val networkFallbackTitle = stringResource(R.string.media_fallback_network)
     val historyStore = remember(context) {
         SharedPreferencesNetworkMediaHistoryStore(context.applicationContext)
     }
-    var entries by remember(historyStore) {
-        mutableStateOf(NetworkMediaHistoryPolicy.sortEntries(historyStore.load()))
+    var entries by remember(historyStore, networkFallbackTitle) {
+        mutableStateOf(
+            NetworkMediaHistoryPolicy.sortEntries(
+                historyStore.load(),
+                fallbackTitle = networkFallbackTitle,
+            ),
+        )
     }
     val persistHistory: (List<NetworkMediaEntry>) -> Unit = { updated ->
         entries = updated
@@ -109,11 +115,17 @@ internal fun NetworkMediaDialog(
             val entry = NetworkMediaEntry(
                 url = normalized,
                 title = existingTitle?.takeIf { it.isNotBlank() }
-                    ?: NetworkMediaPolicy.titleFromUrl(normalized),
+                    ?: NetworkMediaPolicy.titleFromUrl(normalized, networkFallbackTitle),
                 mediaType = existingType ?: NetworkMediaPolicy.mediaTypeFromUrl(normalized),
                 lastUsedAt = now,
             )
-            persistHistory(NetworkMediaHistoryPolicy.updateRecent(entries, entry))
+            persistHistory(
+                NetworkMediaHistoryPolicy.updateRecent(
+                    entries,
+                    entry,
+                    fallbackTitle = networkFallbackTitle,
+                ),
+            )
             onPlay(normalized)
             onDismiss()
         }
@@ -259,7 +271,11 @@ internal fun NetworkMediaDialog(
                                 onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
                                 onToggleFavorite = {
                                     persistHistory(
-                                        NetworkMediaHistoryPolicy.toggleFavorite(entries, entry.url),
+                                        NetworkMediaHistoryPolicy.toggleFavorite(
+                                            entries,
+                                            entry.url,
+                                            fallbackTitle = networkFallbackTitle,
+                                        ),
                                     )
                                 },
                                 onRemove = {
@@ -307,6 +323,7 @@ private fun NetworkMediaHistoryRow(
     onToggleFavorite: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val fallbackTitle = stringResource(R.string.media_fallback_network)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -332,7 +349,9 @@ private fun NetworkMediaHistoryRow(
                 )
                 Spacer(Modifier.width(Spacing.s4))
                 Text(
-                    text = entry.title.ifBlank { NetworkMediaPolicy.titleFromUrl(entry.url) },
+                    text = entry.title.ifBlank {
+                        NetworkMediaPolicy.titleFromUrl(entry.url, fallbackTitle)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textPrimary,
                     fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，名称排序复用 FolderListMetaPolicy.nameMeta，其余标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent 与 ImportSelectionPreviewPolicy.formatSelectionSize（非空且不与副标题重复时展示）；网格卡不展示排序依据。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，名称排序复用 FolderListMetaPolicy.nameMeta，其余标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent（传入 lastPlayedAt 识别自然播完归零为已看 100%）与 ImportSelectionPreviewPolicy.formatSelectionSize，观看状态徽标与列表进度元信息均按 MediaWatchStatusPolicy 与 lastPlayedAt 判定（非空且不与副标题重复时展示）；网格卡不展示排序依据。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,6 +51,7 @@ import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderListMetaPolicy
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.DurationBadge
@@ -188,6 +189,7 @@ internal fun MediaGridTile(
                 WatchStatusBadge(
                     positionMs = item.positionMs,
                     durationMs = item.durationMs,
+                    lastPlayedAt = item.lastPlayedAt,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(Spacing.s4),
@@ -332,6 +334,7 @@ internal fun MediaListRow(
         durationMs = item.durationMs,
         relativePath = item.relativePath,
         fileName = item.fileName,
+        lastPlayedAt = item.lastPlayedAt,
     )
     val shape = MaterialTheme.shapes.small
     val clickLabel = stringResource(
@@ -420,7 +423,11 @@ internal fun MediaListRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
-                WatchStatusBadge(positionMs = item.positionMs, durationMs = item.durationMs)
+                WatchStatusBadge(
+                    positionMs = item.positionMs,
+                    durationMs = item.durationMs,
+                    lastPlayedAt = item.lastPlayedAt,
+                )
                 if (!isSelectionMode) {
                     MediaTagChips(tags = tags, onEditTags = onEditTags)
                 }
@@ -515,6 +522,7 @@ private fun folderListMetaText(
     durationMs: Long,
     relativePath: String,
     fileName: String,
+    lastPlayedAt: Long?,
 ): String = when (sortField) {
     MediaSortField.NAME -> FolderListMetaPolicy.nameMeta(relativePath = relativePath, fileName = fileName)
 
@@ -536,9 +544,11 @@ private fun folderListMetaText(
 
     MediaSortField.PROGRESS -> when {
         durationMs <= 0L -> ""
+        MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt) ->
+            stringResource(R.string.folder_list_meta_progress_format, 100)
         positionMs <= 0L -> stringResource(R.string.folder_list_meta_unwatched)
         else -> {
-            val percent = FolderListMetaPolicy.progressPercent(positionMs, durationMs)
+            val percent = FolderListMetaPolicy.progressPercent(positionMs, durationMs, lastPlayedAt)
             if (percent == null) {
                 ""
             } else {

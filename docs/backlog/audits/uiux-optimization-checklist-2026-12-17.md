@@ -99,6 +99,8 @@
 - 优化建议：将顶部与底部遮罩改为移动端可读的固定深色底（顶栏区 ≥0.65、底部工具区 ≥0.75）或给文字加统一的文字阴影/描边 token；禁止白色 0.78 路径文字直接压在透明渐变上；补充白帧合成测试。
 - 技能依据：material-3 references/color-system.md（surface 与内容配对需维持对比度）；accessibility-audit Pass 1；WCAG 2.2 1.4.3。
 - 复核补回（R2A）：来源 A11Y-49——PlayerSeekBar 白色 thumb/active 位于底部透明渐变上沿时对比仅约 1.47:1，轨道 1.08:1。
+- 状态：已修复（v0.9.2）
+
 
 ## [DS-03] 纯黑 OLED 样式缺失于 values-v27/v31，API 27+ 启动与导航栏回落父主题
 - 合并记录：已合并去重重复条目 DSAD-18
@@ -184,6 +186,8 @@
 - 优化建议：标题加 `maxLines=1 + TextOverflow.Ellipsis` 或让「浅色/深色」标签换行到下一行；在 `ScreenLayoutPolicy.themeGridColumns` 结合字体倍率回退单列/增加卡高；补充 1.4×/2.0× 主题网格截图测试。
 - 技能依据：accessibility-audit Pass 1 200% reflow；material-3 references/typography-and-shape.md。
 - 复核补回（R2A）：来源 RT-12——主题描述文字在 1.3× 字号已始终截断且无全文查看入口。
+- 状态：已修复（v0.9.2）
+
 
 ## [DS-12] 实色主按钮与选中芯片的焦点环外圈同色不可见
 - 优先级：P1
@@ -646,6 +650,8 @@
 - 现状与影响：`PlaybackProgressEffect` 每 200ms 写 `currentPositionMs/bufferedPositionMs/isPlaying` 等快照状态；`PlayerScreenLayout` 在组合中读取 `displayedPositionMs` 并传给 `rememberSeekFramePreview`、`AudioPlayerLayout`，`PlayerSheetsBinding` 在组合中读取 `ui.currentPositionMs/durationMs`，导致播放中每秒约 5 次重算整页布局与弹层参数。
 - 优化建议：把位置/缓冲读取下沉到绘制阶段（`Modifier.drawBehind` 或 `graphicsLayer`、`Text` 的 `text = { ... }` 延迟 lambda），弹层只在可见时读取位置；`rememberSeekFramePreview` 改为内部收集位置而不把位置当作组合输入。
 - 技能依据：compose-performance（deferred reads / 跨相位回写）、compose-state-and-effects（最低责任所有者）
+- 状态：已修复（v0.9.2）
+
 
 ## [CP-02] PlayerScreenActions 每次重组重建并跨层传递
 - 合并记录：已合并去重重复条目 CP-02/CP-07, CP-02
@@ -655,6 +661,8 @@
 - 现状与影响：`PlayerScreenActions` 未 `remember`，每次 `PlayerScreen` 重组都 new 一个含约 40 个闭包与 3 个子动作委托的对象，作为参数传给 Layout、GestureHost、SheetsBinding 与多个弹层；进度或睡眠定时刷新时整条子树被迫重组。
 - 优化建议：用 `remember` 固定动作对象（对可变输入改为读取 `settingsRepository.settings.value` 或 `rememberUpdatedState`），或将动作拆分为稳定的小接口/状态持有者方法引用。
 - 技能依据：compose-performance（stability/skipping）、compose-state-and-effects
+- 状态：已修复（v0.9.2）
+
 
 ## [CP-03] PlayerSheetsBinding 在弹层关闭时仍读取进度与大量状态
 - 优先级：P1
@@ -663,6 +671,8 @@
 - 现状与影响：绑定层在组合中无条件读取 `ui.currentPositionMs`、`ui.durationMs`、`itemUi.abRepeatState`、`settings` 等，并每次重建 `settingsSheetContent` lambda；播放进度每秒 5 次变化时连同 8 个弹层宿主参数列表一起重算。
 - 优化建议：各弹层内容改为只在可见时组合并各自读取所需状态；`settingsSheetContent` 用 `remember` 或直接内联在设置弹层分支；删除已死的队列弹层参数透传。
 - 技能依据：compose-performance（最小重组范围）、compose-component-design（槽位与参数形状）
+- 状态：已修复（v0.9.2）
+
 
 ## [CP-05] PlayerScreenState 的 Long/Int 状态使用装箱 mutableStateOf
 - 优先级：P2
@@ -704,6 +714,8 @@
 - 现状与影响：`targetState` 是字符串 `contentKey`，但内容 lambda 直接读取外层 `state`、`loadErrorMessage`、`fallbackErrorMessage`；转场期间旧内容可能渲染新状态（例如错误文案/加载态错位），且字符串 key 无编译期穷尽校验。
 - 优化建议：用 sealed 的页面阶段类型作为 `AnimatedContent` target，并在内容 lambda 中只依据 `target` 渲染（错误文案与 loading 状态随 target 携带），避免捕获外层状态。
 - 技能依据：compose-animations（AnimatedContent 渲染从 lambda target 取值）、kotlin-control-flow（闭合域穷尽）
+- 状态：已修复（v0.9.2）
+
 
 ## [CP-10] PlayerSystemBarsEffect 的主题依赖不在 DisposableEffect key 中
 - 合并记录：已合并去重重复条目 PL-65
@@ -1328,6 +1340,8 @@
 - 现状与影响：应用已 `enableEdgeToEdge()` 且 targetSdk 35；清单未声明 `adjustResize`。`edge-to-edge` 技能要求所有使用软键盘的 Activity 显式设置 `adjustResize`，否则 IME insets 的分发/动画在部分系统版本与主题下不稳定，输入框被键盘遮挡或出现跳动。
 - 优化建议：在 `MainActivity` 增加 `android:windowSoftInputMode="adjustResize"`（不要用已弃用的 `SOFT_INPUT_ADJUST_RESIZE` 代码设置）；随后按 AND-14 在 Compose 层消费 IME insets。
 - 技能依据：`edge-to-edge`（Step 2、IME）
+- 状态：已修复（v0.9.2）
+
 
 ## [AND-14] 所有含输入框的页面缺少 IME insets 消费
 - 合并记录：已合并去重重复条目 SLOP-15
@@ -1338,6 +1352,8 @@
 - 优化建议：按 `edge-to-edge` IME 模式二选一：`Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` 并把 `innerPadding` 通过 `consumeWindowInsets` + `contentPadding` 传给列表；或在内容容器使用 `Modifier.fitInside(WindowInsetsRulers.Ime.current)`（优先）或 `imePadding()` 置于 `verticalScroll` 之前，严禁同时用 `contentWindowInsets=safeDrawing` 和 `imePadding()` 造成双倍留白。
 - 技能依据：`edge-to-edge`（Step 1、IME）
 - 运行时实锤（R1D）：Gboard 弹出时搜索空态最后一行被遮挡且页面不可滚动（本条已并入原 SLOP-15）。
+- 状态：已修复（v0.9.2）
+
 
 ## [AND-15] Scaffold 内边距直接 padding 到父容器导致列表不能滚到系统栏后
 - 优先级：P2
@@ -1498,6 +1514,8 @@
 - 优化建议：不要在 `AppWidgetProvider` 广播回调里直接 `startService`；使用 Media3 `MediaController` 连接/绑定 `MediaSessionService`（系统可在前台服务允许时自动提升）或把播放入口通过 `PendingIntent.getActivity` 交给前台 Activity 再播放；若必须后台起服务，遵循 Glance 技能：改用 `WorkManager` 调度或仅在应用前台/媒体会话已存活时调用；移除未使用 `EXTRA_TITLE`，把标题交给 `MediaItem.MediaMetadata`（已有）。
 - 技能依据：`glance-appwidget-updates-and-memory`（ForegroundServiceStartNotAllowedException、ClassicWidget 更新模式）、`leanback-to-compose-tv-migration`（Media3 播放）
 - 合并补回（R3A）：原 PL-46 的 title 参数未使用与切集重复 startService 子项并入；移除未使用参数后合并重复服务调度。
+- 状态：已修复（v0.9.2）
+
 
 ## [AND-42] 自动画中画基于已弃用 onUserLeaveHint + enterPictureInPictureMode，缺少 AutoEnter 与 PiP 操作
 - 优先级：P2
@@ -1585,6 +1603,8 @@
 - 现状与影响：`HomeViewModel.uiState` 用 `combine(observeFolders, observeAllItems, observeFavorites) { ... buildReadyState(...) }.stateIn(viewModelScope, ...)`，`stateIn` 的默认收集上下文是 `viewModelScope`（`Dispatchers.Main.immediate`）；`buildReadyState` 对全库做 `groupBy`、`map`、自然序排序封面、`RelativeFolderTree.allDirectoryPaths`、`ContinueWatchingPolicy.suggest`、`recentlyPlayedIds`、分组归并，全部在主线程执行；`FolderViewModel` 同样在 Main 上 `combine` 文件夹内全部条目、过滤/排序/标签映射（`allItems.map { it.parentPath }` 每次生成）。媒体库达到万级条目时，每次 Room 发射（播放进度保存、导入、收藏切换）都会触发主线程长任务，造成掉帧甚至输入事件 ANR（导入/大批量操作时直接 5s+ 阻塞风险）。
 - 优化建议：对重计算流加 `.flowOn(Dispatchers.Default)`（或 `mapLatest { withContext(Dispatchers.Default) { ... } }`）把组合/排序移出主线程；为 `observeXxx` 在 Room 侧做必要投影/过滤（避免全字段实体加载）；减少重复的 combine 次数与重复映射（`itemsById`、`folderItems` 缓存）；为 `HomeViewModel`/`FolderViewModel` 用 `Dispatchers.Default` + `StateFlow` 并写单元测试验证大列表耗时（可用 `kotlinx-coroutines-test`）。
 - 技能依据：`anr-audit-and-fix`（主线程耗时计算）、`jetpack-compose-performance`（Effects and threading）
+- 状态：已修复（v0.9.2）
+
 
 ## [AND-55] SettingsScreen 根级 BoxWithConstraints 与 ThemeCard 子组合开销
 - 优先级：P3
@@ -1810,6 +1830,8 @@
 - 现状与影响：`<uses-permission android:name="android.permission.RECORD_AUDIO" />` 隐含要求 `android.hardware.microphone` 特性。许多 Android TV 盒子/电视没有麦克风，Google Play 可据此把设备从可安装列表过滤掉，与「Android / Android TV 通用」定位冲突；清单里只声明了 leanback 与 touchscreen 两个 `uses-feature`。
 - 优化建议：增加 `<uses-feature android:name="android.hardware.microphone" android:required="false" />`（以及若用到 PiP 则声明 `android.software.picture_in_picture` / 或按特征判断）；用 `play` 的 Device Catalog 校验 TV 设备兼容性。
 - 技能依据：aldefy tv-compose「AndroidManifest：TV 特性声明」；leanback-to-compose-tv-migration「TV setup / manifest」。
+- 状态：已修复（v0.9.2）
+
 
 ## [TV-06] AppTooltip 仅长按触发，遥控器无法看到按钮说明
 - 优先级：P1
@@ -1818,6 +1840,8 @@
 - 现状与影响：`AppTooltip` 用 `TooltipBox` + `rememberTooltipState(isPersistent = false)`，只能靠触摸长按触发，D-pad 聚焦不会显示提示。播放器顶栏图标、中心控制组、底部工具按钮、播放器设置行和 `PlayerSettingsSheet` 的全部「名称 + 白话说明」在 TV 上对明眼用户不可见，只能看图标猜功能。
 - 优化建议：在 TV/键盘输入模式下把 tooltip 与焦点绑定：用 `onFocusChanged` 或 `TooltipBox` 配合焦点状态显示 `PlainTooltip`（焦点停留超过阈值或首次聚焦显示），或把关键按钮的说明文字直接渲染在按钮下方/侧边；至少为纯图标按钮提供 TV 可见文本标签。
 - 技能依据：aldefy tv-compose「Missing content descriptions / 10-foot UI：图标卡片需明确标签」；compose-focus-navigation「onFocusChanged 观察焦点并驱动 UI 状态」。
+- 状态：已修复（v0.9.2）
+
 
 ## [TV-08] 焦点环仅 2dp 内描边，缺少 TV 焦点缩放/辉光/外扩
 - 优先级：P1
@@ -2423,6 +2447,8 @@
 - 现状与影响：自定义 Lucide `ImageVector` 未设置 `autoMirror = true`；部分位置手动 `scaleX` 镜像了 ChevronRight（BreadcrumbBar/列表/设置行），但 AppTopBar 返回箭头、播放器返回箭头、PlayerSettingsSheet 的 ChevronRight 未镜像。RTL 语言下箭头仍指向 LTR 方向，违反方向一致的视觉语义。
 - 优化建议：可镜像图标（ArrowBack、ChevronRight、SkipNext/SkipPrevious 视规范）在 `AppIcons` 中提供 `AutoMirrored` 版本或统一 `Modifier.rtlMirror()`；在 RTL 下做截图回归测试。
 - 技能依据：mobile-app-ux-auditor「adaptive layout / RTL」；WCAG 1.3.4 方向性；impeccable audit.native.md 平台一致性。
+- 状态：已修复（v0.9.2）
+
 
 ## [A11Y-56] 页面转场方向不随 RTL 镜像
 - 优先级：P3
@@ -2432,6 +2458,8 @@
 - 优化建议：转场动画读取 `LocalLayoutDirection`，RTL 时取反符号；动画缩放交给系统 animator_duration_scale 自动适配。
 - 技能依据：WCAG 1.3.4；mobile-app-ux-auditor 平台适配。
 - 复核修订（R3）：已删除原 A11Y-46 的减少动效统一封装建议（该条已判误报撤销）；Compose 自动适配系统 animator_duration_scale，转场方向读取 LocalLayoutDirection。
+- 状态：已修复（v0.9.2）
+
 
 ## [A11Y-57] 视频字幕由 PlayerView.SubtitleView 绘制，读屏无法获取
 - 优先级：P2
@@ -2572,6 +2600,8 @@
 - 现状与影响：批量收藏、标记、隐藏、移除、打标签、改标题全部依赖长按进入多选；屏幕无「选择」按钮或首次提示，仅 TalkBack 的 `onLongClickLabel` 提到「进入多选」。普通用户基本发现不了。
 - 优化建议：顶栏增加「选择」文本/勾选图标入口；首次进入目录页显示一次轻量提示（可关闭）；或在排序/视图切换旁提供多选入口。
 - 技能依据：mobile-app-ux-auditor（隐藏主要入口）、ux-review（发现性）
+- 状态：已修复（v0.9.2）
+
 
 ## [UX-07] 修改单个媒体显示标题路径过长（长按→多选→铅笔）
 - 优先级：P2
@@ -2785,6 +2815,8 @@
 - 现状与影响：网络媒体弹窗明确说明「不记录播放进度」；但从系统文件管理器/相册分享进来的本地视频同样使用负 id 临时条目、不写入库也不保存进度，界面只少了「打开目录/标签」，无任何说明。用户看完关掉后进度丢失。
 - 优化建议：播放外部/分享媒体时在顶栏或设置弹层展示「临时播放 · 不保存进度」提示；或为外部 URI 记录临时进度（同一 URI 可续播）。
 - 技能依据：unhappy-paths（数据丢失风险与告知）、mobile-app-ux-auditor（Resume behavior）
+- 状态：已修复（v0.9.2）
+
 
 ## [UX-34] 播放器顶栏显示原始文件名，不显示用户改过的显示标题
 - 优先级：P2
@@ -3166,6 +3198,8 @@
 - 现状与影响：URL 末段为空、分享 URI 无 displayName 时，标题回退为「网络媒体」「未命名媒体」「共享媒体」常量；英文系统下播放器标题、队列、分享文本仍是中文，且与已本地化的 `player_untitled_media`（「Untitled Media」）不一致。
 - 优化建议：domain 返回语义枚举/空串，由 UI 层按资源本地化；或复用现有 `player_untitled_media` 等字符串资源。
 - 技能依据：ux-writing（Clear / 本地化）、mobile-app-ux-auditor
+- 状态：已修复（v0.9.2）
+
 
 ## [COPY-02] 关于页隐私说明称网络仅用于「未来」在线能力，未提已上线的网络媒体
 - 优先级：P1
@@ -4380,6 +4414,8 @@
 - 现状与影响：`hasPermission` 在 API 34+ 要求 `READ_MEDIA_AUDIO` 且（`READ_MEDIA_VIDEO` 或 `READ_MEDIA_VISUAL_USER_SELECTED`）；用户只允许视频或只允许部分视频时进入导入页仍看到权限拦截页，无法使用已获授权的视频目录。
 - 优化建议：按媒体类型分别判定权限，允许「仅有视频权限」进入只展示视频的目录树，并在目录树中解释音频未授权；`scan` 对单个集合 SecurityException 已能容错，应配合 UI 区分。
 - 技能依据：mobile-app-ux-auditor（权限拒绝/部分授权状态）、unhappy-paths（Permission denied）
+- 状态：已修复（v0.9.2）
+
 
 ## [FT-03] 扫描过程中可重复点击「重新扫描」，并发覆盖状态
 - 优先级：P2
@@ -4453,6 +4489,8 @@
 - 优化建议：抽取单一 `WatchStatus` 规则供历史、目录筛选、搜索筛选、卡片徽标复用（用「上次观看时间/已完标记」或统一 0+时长约定），补跨模块一致性单元测试。
 - 技能依据：mobile-app-ux-auditor（状态含义一致）、ux-review（跨页语义漂移）
 - 合并记录：已合并 PL-12（跨页观看状态口径冲突；原 PL-12 事实描述有误）及 FT-17。
+- 状态：已修复（v0.9.2）
+
 
 ## [FT-14] 首页移除文件夹无撤销，且确认文案与「重新导入可恢复进度」的账本行为不一致
 - 优先级：P2
@@ -4817,6 +4855,8 @@
 - 现状与影响：「忽略此版本」文案承诺「可在设置中手动更新」，但 `manualCheck` 传入 `forceDownload=false`，`checkInternal` 遇到 `skippedForLatest != null` 直接 return，不下载也不呈现 `availableVersionName` 的可下载操作；随后 `updateStatusText` 在 `lastCheckedAtMs != null` 时显示「已是最新版本」，用户无法从设置页手动更新被忽略版本。
 - 优化建议：`manual=true` 时忽略 skipped 提前返回并允许下载/提供「下载被忽略版本」按钮；状态文案优先判断 `availableVersionName` 显示「发现 vX（已忽略）」，而非「已是最新」。补对应状态机测试。
 - 技能依据：unhappy-paths（用户按提示走却无法完成，Dead end）、ux-writing（文案与行为一致）
+- 状态：已修复（v0.9.2）
+
 
 ## [FT-80] 「忽略此版本」无确认且设置页无解除忽略入口
 - 优先级：P2
@@ -4899,6 +4939,8 @@
 - 现状与影响：录屏服务依赖不可取消的前台通知提供「停止录制」Action 与返回入口；Android 13+ 用户点过「稍后/拒绝」通知权限后，该通知不进入通知栏，用户点返回离开播放器或切到桌面后没有任何可见停止入口，录屏会持续到系统/服务结束，产生隐私与存储风险。
 - 优化建议：开始录屏前检查 `POST_NOTIFICATIONS`，未授权时先解释并请求（或明确提示无通知时请在播放器内停止）；同时在应用内全局提供录制状态悬浮条/入口；把通知权限引导与录屏入口联动。
 - 技能依据：mobile-app-ux-auditor（权限与隐私、生命周期）、unhappy-paths（Permission denied 的后果）
+- 状态：已修复（v0.9.2）
+
 
 ## [FT-96] 录屏保存后静默导入媒体库，HUD 未说明且导入失败无提示
 - 优先级：P2
@@ -5143,6 +5185,8 @@
 - 现状与影响：约 800 行安全敏感（导入外部文件）的解析代码存在两份，修一处漏洞（如 Unicode 代理对、深度限制、数字溢出）必须同步两处；两份行为差异会造成备份导入不一致。
 - 优化建议：抽出 `domain/JsonCodec.kt`（或引入 `kotlinx.serialization` 仅用于备份模型），共享解析/编码；为公共解析器补充畸形输入、超长字符串、代理对和深度测试。
 - 技能依据：chrisbanes `simplify-changes`（复用已有 helper、消除重复逻辑）；honest-engineering DRY；`kotlin-api-design`（共享代码保持语义化）。
+- 状态：已修复（v0.9.2）
+
 
 ## [ENG-10] 合并缩略图与进度预览两套帧提取/缓存实现
 - 优先级：P2
@@ -5200,6 +5244,8 @@
 - 现状与影响：任何文案微调（标点、措辞、翻译）都会让错误映射失效并退回通用提示或原样中文；中英用户都受影响，且该耦合没有编译器保护。
 - 优化建议：只以 `UpdateErrorKind`（+结构化 detailKind/detailCode）作为跨层协议，删除对中文 `message`/前缀的匹配；`UpdateDownloadException` 不再把展示文案作为主键，兼容旧状态只在迁移层做一次转换。
 - 技能依据：`kotlin-api-design`（sealed result 显式表达结果，避免字符串协议）；`kotlin-control-flow`（闭域枚举显式分支）；honest-engineering 错误处理。
+- 状态：已修复（v0.9.2）
+
 
 ## [ENG-18] 49 处 `catch (_: Exception)` 静默吞异常且无日志
 - 优先级：P1
@@ -5233,6 +5279,8 @@
 - 现状与影响：用户点击「清除缩略图缓存」后，进度预览缓存仍占用磁盘且统计为 0；长期浏览大量视频会持续堆积（每个视频最多 20 张 JPEG），且没有容量或过期策略。
 - 优化建议：将 `seek_previews` 纳入统一缓存目录管理器（统计、清理、容量上限/最近最少使用淘汰）；在清除缓存时同时清理；为缓存大小与清理补充单元测试。
 - 技能依据：android-profiler（磁盘/内存占用与缓存治理）；honest-engineering 缓存边界；`kotlin-api-design`（统一拥有者）。
+- 状态：已修复（v0.9.2）
+
 
 ## [ENG-22] ThumbnailStore 磁盘缓存无容量上限与淘汰策略
 - 优先级：P2
@@ -5305,6 +5353,8 @@
 - 现状与影响：8 个 ViewModel、仓储协程逻辑只能放到仪器测试或完全裸测纯函数；缺少协程测试调度器导致 `viewModelScope`/Dispatchers.IO 不可控；Robolectric 不在 JVM 跑 Android 逻辑，单测反馈慢且覆盖面窄。
 - 优化建议：补充 `kotlinx-coroutines-test`、Robolectric（或 Compose UI test 的 Robolectric 支持）、`androidx.test:core-ktx`、必要时的 MockK/ fake 基础设施；统一 `MainDispatcherRule` 与内存仓库 fake，让 ViewModel/Repository 在 JVM 覆盖。
 - 技能依据：`testing-setup`（分析测试栈、安装缺失框架、为平台类做 fake）；`kotlin-concurrency-and-flow`（可测调度器）。
+- 状态：已修复（v0.9.2）
+
 
 ## [ENG-39] CI 只跑 Debug 变体且 Release 用 Debug 签名兜底掩盖问题
 - 优先级：P2
@@ -5337,6 +5387,8 @@
 - 现状与影响：构建机器缺少对应 build-tools 或路径异常时，未经签名校验的 APK 会被直接推送到 GitHub Release，用户自动更新才拦截（版本不匹配/签名不一致），发布事故影响所有用户。
 - 优化建议：找不到 `apksigner` 或校验失败时立即 `exit 1`；校验输出证书指纹与预期 release 证书（或至少 packageName/versionName）并打印；把校验结果写入发布记录。
 - 技能依据：`release-kotlin-library`/`gradle-run`（发布验证前置）；`to-plan`（fail closed）。
+- 状态：已修复（v0.9.2）
+
 
 ## [ENG-43] release.sh 先改版本号后构建，失败无回滚
 - 优先级：P2
@@ -5744,6 +5796,8 @@
 - 现状与影响：设置页允许 4 种文字色 × 4 种背景自由组合，无任何对比度约束或提示。按 sRGB alpha 合成计算：默认 SEMI 背景叠纯白视频帧为 #666666，WHITE 5.74:1、YELLOW 4.70:1 通过，但 CYAN 仅 3.71:1、GREEN 仅 3.49:1（均 <4.5:1）；NONE/OUTLINE 无实底，四色叠白帧分别为 1.00 / 1.22 / 1.55 / 1.64:1，叠中灰 #808080 帧时白色也仅 3.95:1（OUTLINE 只有黑色描边，文字填充本身仍无对比保证）；只有 SOLID 黑底全组合通过（12.78–21:1）。此外 CYAN (#80DEEA) 命中设计规范 frontmatter `forbidden_hues: [blue, sky, cyan, teal]`。亮色影视内容下用户选青色/绿色或「无背景」时字幕几乎不可读，`PaletteContrastTest` 也未覆盖字幕组合。
 - 优化建议：默认 SEMI 底色加深到 ≥70% 黑，或对非 SOLID 背景限制/自动切换文字色；把 CYAN/GREEN 换成暖色或纯白高对比色；设置页对低对比组合标注风险或禁用；在 `PaletteContrastTest` 增加「4 色 × 4 背景 × 白/中灰/黑帧合成」断言（文本 ≥4.5:1，大字号 ≥3:1）。
 - 技能依据：accessibility-audit Pass 1 Contrast and color（含背景合成）；WCAG 2.2 1.4.3；material-3 references/color-system.md（intended pairs）；docs/design-system.md frontmatter forbidden_hues。
+- 状态：已修复（v0.9.2）
+
 
 ## [R1F-02] 播放器横向滑动 seek 与双击快进/快退方向未随 RTL 镜像
 - 优先级：P2

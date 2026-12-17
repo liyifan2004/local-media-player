@@ -30,7 +30,7 @@
     <string name="import_estimated_size_format">Estimated size: %1$s</string>
     <string name="import_importing">Importing…</string>
     <string name="import_import_to_library">Import to Library</string>
-    <string name="import_limited_access_message">Only the videos you allowed can be read right now. To import more videos, turn on full access.</string>
+    <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). To import more, turn on full access.</string>
     <string name="import_go_to_settings">Open Settings</string>
     <string name="import_state_covered_by_ancestor">Included in parent folder</string>
     <string name="import_state_selected">Selected</string>

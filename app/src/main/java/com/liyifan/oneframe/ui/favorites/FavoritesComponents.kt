@@ -271,7 +271,11 @@ private fun FavoriteRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
                 ) {
-                    WatchStatusBadge(positionMs = item.positionMs, durationMs = durationMs)
+                    WatchStatusBadge(
+                        positionMs = item.positionMs,
+                        durationMs = durationMs,
+                        lastPlayedAt = item.lastPlayedAt,
+                    )
                     MediaTagChips(tags = entry.tags, onEditTags = null)
                 }
             }

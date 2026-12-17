@@ -1,6 +1,6 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库与同包 MediaType
-[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 解析分享/打开 MIME、shareSubject 生成主题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME、SHARE_CHOOSER_TITLE、OPEN_CHOOSER_TITLE）
+[OUTPUT]: 导出 MediaFileSharePolicy（媒体文件分享纯规则：resolveMimeType 解析分享/打开 MIME、shareSubject（接受可选本地化 fallbackTitle）生成主题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、VIDEO_FALLBACK_MIME、AUDIO_FALLBACK_MIME、SHARE_CHOOSER_TITLE、OPEN_CHOOSER_TITLE）
 [POS]: domain 层的媒体文件分享与外部打开文案及 MIME 规则唯一入口。供播放页在队列弹层点击「分享文件」与「用其他应用打开」时构造 ACTION_SEND / ACTION_VIEW；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,14 +28,18 @@ object MediaFileSharePolicy {
         }
     }
 
-    /** 生成 Intent EXTRA_SUBJECT 主题文本：标题优先，空白回退文件名，再回退「未命名媒体」；折叠空白并按码点截断。 */
-    fun shareSubject(title: String, fileName: String): String =
-        "分享《${resolveTitle(title, fileName)}》"
+    /** 生成 Intent EXTRA_SUBJECT 主题文本：标题优先，空白回退文件名，再回退 fallbackTitle（默认「未命名媒体」）；折叠空白并按码点截断。 */
+    fun shareSubject(
+        title: String,
+        fileName: String,
+        fallbackTitle: String = FALLBACK_TITLE,
+    ): String = "分享《${resolveTitle(title, fileName, fallbackTitle)}》"
 
-    private fun resolveTitle(title: String, fileName: String): String {
+    private fun resolveTitle(title: String, fileName: String, fallbackTitle: String): String {
         val primary = collapseWhitespace(title)
         val fallback = collapseWhitespace(fileName)
-        val chosen = primary.ifEmpty { fallback }.ifEmpty { FALLBACK_TITLE }
+        val chosen = primary.ifEmpty { fallback }
+            .ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
         return truncateByCodePoints(chosen, MAX_TITLE_CODE_POINTS)
     }
 

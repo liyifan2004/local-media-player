@@ -1,0 +1,212 @@
+/*
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、取消收藏与隐藏成功/失败消息）
+[POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.favorites
+
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.FavoritesFilter
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FavoritesViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private data class Fixture(
+        val viewModel: FavoritesViewModel,
+        val mediaDao: FakeMediaItemDao,
+        val tagDao: FakeTagDao,
+    )
+
+    private fun createFixture(scope: kotlinx.coroutines.CoroutineScope): Fixture {
+        val mediaDao = FakeMediaItemDao(
+            initial = listOf(
+                makeMediaItem(
+                    id = 1L,
+                    folderId = 1L,
+                    title = "Alpha",
+                    fileName = "alpha.mp4",
+                    mediaType = MediaType.VIDEO,
+                    sizeBytes = 1_000L,
+                    addedAt = 100L,
+                    isFavorite = true,
+                ),
+                makeMediaItem(
+                    id = 2L,
+                    folderId = 1L,
+                    title = "Beta",
+                    fileName = "beta.mp3",
+                    mediaType = MediaType.AUDIO,
+                    sizeBytes = 3_000L,
+                    addedAt = 200L,
+                    isFavorite = true,
+                ),
+                makeMediaItem(
+                    id = 3L,
+                    folderId = 1L,
+                    title = "Not Favorite",
+                    fileName = "gamma.mp4",
+                    mediaType = MediaType.VIDEO,
+                    addedAt = 300L,
+                ),
+            ),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val tagDao = FakeTagDao(
+            initialTags = listOf(TagEntity(id = 5L, name = "Action", createdAt = 1L)),
+            initialRefs = listOf(
+                MediaTagCrossRef(mediaId = 1L, tagId = 5L),
+                MediaTagCrossRef(mediaId = 2L, tagId = 5L),
+            ),
+        )
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDao,
+            externalScope = scope,
+            tagDao = tagDao,
+        )
+        return Fixture(
+            viewModel = FavoritesViewModel(repository),
+            mediaDao = mediaDao,
+            tagDao = tagDao,
+        )
+    }
+
+    private fun FavoritesUiState.Ready.entryIds(): List<Long> =
+        groups.flatMap { group -> group.entries.map { it.item.id } }
+
+    @Test
+    fun aggregates_favorites_stats_and_supports_type_tag_and_sort_changes() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        val ready = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(2, ready.stats.totalCount)
+        assertEquals(1, ready.stats.videoCount)
+        assertEquals(1, ready.stats.audioCount)
+        assertEquals(listOf(1L, 2L), ready.entryIds())
+        assertEquals("Movies", ready.groups.single().locationLabel)
+        assertEquals(listOf(5L), ready.tags.map { it.id })
+
+        viewModel.setFilter(FavoritesFilter.VIDEO)
+        advanceUntilIdle()
+        assertEquals(listOf(1L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.setFilter(FavoritesFilter.AUDIO)
+        advanceUntilIdle()
+        assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.setFilter(FavoritesFilter.ALL)
+        advanceUntilIdle()
+
+        viewModel.setTagFilter(5L)
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        assertEquals(5L, (viewModel.uiState.value as FavoritesUiState.Ready).selectedTagId)
+
+        fixture.tagDao.deleteTag(5L)
+        advanceUntilIdle()
+        assertNull((viewModel.uiState.value as FavoritesUiState.Ready).selectedTagId)
+
+        viewModel.setSortField(MediaSortField.SIZE)
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.toggleSortDirection()
+        advanceUntilIdle()
+        assertEquals(listOf(2L, 1L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.clearFilters()
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesFilter.ALL,
+            (viewModel.uiState.value as FavoritesUiState.Ready).filter,
+        )
+    }
+
+    @Test
+    fun remove_favorite_reports_success_or_failure_message() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+
+        viewModel.removeFavorite(alpha)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Removed, (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.consumeMessage()
+        advanceUntilIdle()
+        assertNull((viewModel.uiState.value as FavoritesUiState.Ready).message)
+
+        val beta = fixture.mediaDao.currentItems().first { it.id == 2L }
+        fixture.mediaDao.favoriteFailure = IllegalStateException("write failed")
+        viewModel.removeFavorite(beta)
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.RemoveFailed,
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+    }
+
+    @Test
+    fun hide_favorite_removes_entry_on_success_and_keeps_on_failure() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+
+        fixture.mediaDao.hiddenFailure = IllegalStateException("write failed")
+        viewModel.hideFavorite(alpha)
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.HideFailed,
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+
+        viewModel.consumeMessage()
+        fixture.mediaDao.hiddenFailure = null
+        viewModel.hideFavorite(alpha)
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.Hidden("Alpha"),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+    }
+}

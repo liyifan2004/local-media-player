@@ -26,6 +26,7 @@
     <string name="update_status_ready">New version v%1$s downloaded and ready to install</string>
     <string name="update_status_downloading">Downloading new version v%1$s…</string>
     <string name="update_status_waiting_for_wifi">New version v%1$s found; it will download automatically when connected to Wi-Fi</string>
+    <string name="update_status_skipped">New version v%1$s found; this version is skipped. Tap “Check for Updates” to download it again.</string>
     <string name="update_status_up_to_date">You are on the latest version</string>
     <string name="update_status_auto_check_hint">Updates are checked automatically at launch and when online</string>
     <string name="update_error_network_unavailable">Network unavailable. Unable to check for updates.</string>

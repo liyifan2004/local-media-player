@@ -162,9 +162,9 @@ class SearchSortPolicyTest {
     @Test
     fun filter_then_sort_keeps_only_matching_items_in_sort_order() {
         val items = listOf(
-            key(id = 1L, fileName = "c.mp4", durationMs = 300L, positionMs = 0L),
-            key(id = 2L, fileName = "b.mp4", durationMs = 100L, positionMs = 60L),
-            key(id = 3L, fileName = "a.mp4", durationMs = 200L, positionMs = 50L),
+            key(id = 1L, fileName = "c.mp4", durationMs = 30_000L, positionMs = 0L),
+            key(id = 2L, fileName = "b.mp4", durationMs = 10_000L, positionMs = 6_000L),
+            key(id = 3L, fileName = "a.mp4", durationMs = 20_000L, positionMs = 5_000L),
         )
         val filtered = items.filter { item ->
             MediaSearchPolicy.matchesFilter(

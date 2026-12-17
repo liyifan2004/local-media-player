@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation（focusable、layout）、Material3 CircularProgressIndicator、runtime（Composable、LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、ui.res.stringResource、ui（Alignment、Modifier、Brush、Color、LocalConfiguration、LocalInputModeManager、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input.InputMode、ui.input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（LrcLine、ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors）、R.string.player_timer_end_of_current_short 与 R.string.player_error_* 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes
-[OUTPUT]: 导出 PlayerScreenLayout 可组合函数（带默认空实现的 onShowControlsByKey 回调）
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、三个播放手势开关与 hapticsEnabled 触觉开关；根 Box 可聚焦并经 onPreviewKeyEvent 在控制层隐藏时捕获方向键/确认键（KeyDown）调用 onShowControlsByKey 并消费事件，控制层可见时放行事件给焦点按钮；视频时顶栏/中心/底部控制层容器汇总 onFocusChanged 写入 ui.controlsHaveFocus（控制层隐藏或音频时清零），电视/非触控/键盘输入下控制层显示或音频页进入/恢复时经 FocusRequester 在下一帧把焦点落到主播放/暂停键（runCatching 保护），触屏手机不主动请求焦点避免焦点环；在视频时挂载 PlayerView（开启 keepContentOnPlayerReset 防黑屏）并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、位置、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数与底部安全比例）向 subtitleView 写入 CaptionStyleCompat 样式、字号与 setBottomPaddingFraction（为空跳过）、渲染 30% 遮罩，叠放手势宿主（透传手势开关与触觉开关）、音频布局（透传外挂歌词行与当前显示位置）、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口并透传触觉开关给进度条）、HUD、播完弹层与错误遮罩（错误遮罩按错误类别映射字符串资源主文案，并传入重试、存在下一项时的播放下一个、返回媒体库与原始错误详情），防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调；定时「播完停止」标签取自字符串资源。
+[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation（focusable、layout）、Material3 CircularProgressIndicator、runtime（Composable、LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalInputModeManager、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input.InputMode、ui.input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（LrcLine、ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.theme（Spacing、appColors、MediaOverlayTokens）、R.string.player_timer_end_of_current_short 与 R.string.player_error_* 资源；依赖同包 PlayerUiState、PlayerScreenState（含 displayedPositionMs）、PlayerItemState、PlayerSleepTimerState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls（含 PlayerBottomControlsLive、overlayScrimBrush）、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes
+[OUTPUT]: 导出 PlayerScreenLayout 可组合函数（带默认空实现的 onShowControlsByKey 回调；进度/缓冲/时长与定时剩余文案经 lambda 下沉到叶子组件读取）
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时状态容器、三个播放手势开关与 hapticsEnabled 触觉开关；组合期不读取 currentPositionMs/dragSeekPositionMs/bufferedPositionMs 或 remainingText，底部控制栏经 PlayerBottomControlsLive、进度预览经位置 lambda、音频歌词经位置 lambda、常驻标题与 2dp 进度条拆为独立叶子组件；根 Box 可聚焦并经 onPreviewKeyEvent 在控制层隐藏时捕获方向键/确认键（KeyDown）调用 onShowControlsByKey 并消费事件，控制层可见时放行事件给焦点按钮；视频时顶栏/中心/底部控制层容器汇总 onFocusChanged 写入 ui.controlsHaveFocus（控制层隐藏或音频时清零），电视/非触控/键盘输入下控制层显示或音频页进入/恢复时经 FocusRequester 在下一帧把焦点落到主播放/暂停键（runCatching 保护），触屏手机不主动请求焦点避免焦点环；在视频时挂载 PlayerView（开启 keepContentOnPlayerReset 防黑屏）并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、位置、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数与底部安全比例）向 subtitleView 写入 CaptionStyleCompat 样式、字号与 setBottomPaddingFraction（为空跳过）、渲染 30% 遮罩，叠放手势宿主（透传手势开关与触觉开关）、音频布局（透传外挂歌词行与延迟读取位置 lambda）、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口并透传触觉开关给进度条）、HUD、播完弹层与错误遮罩（错误遮罩按错误类别映射字符串资源主文案，并传入重试、存在下一项时的播放下一个、返回媒体库与原始错误详情），防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调；定时「播完停止」标签取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -43,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.InputMode
@@ -77,6 +77,7 @@ import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -89,7 +90,7 @@ internal fun PlayerScreenLayout(
     ui: PlayerScreenState,
     itemUi: PlayerItemState,
     sleepTimerState: SleepTimerState,
-    sleepRemainingText: String?,
+    sleepTimer: PlayerSleepTimerState,
     actions: PlayerScreenActions,
     player: Player,
     subtitleStyle: ResolvedSubtitleStyle,
@@ -168,12 +169,11 @@ internal fun PlayerScreenLayout(
         !anySheetVisible &&
         ui.verticalMode == VerticalMode.NONE &&
         !ui.longPressHolding
-    val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
     val context = LocalContext.current
     val seekPreview = rememberSeekFramePreview(
         context = context,
         uri = item.uri,
-        positionMs = displayedPositionMs,
+        positionMs = { ui.displayedPositionMs() },
         active = ui.isDraggingSeek && isVideo,
         durationMs = ui.durationMs.takeIf { it > 0L } ?: item.durationMs,
     )
@@ -198,13 +198,19 @@ internal fun PlayerScreenLayout(
         )
     }
     val bottomControlsContent: @Composable (Modifier, Boolean) -> Unit = { controlModifier, darkOverlay ->
-        PlayerBottomControls(
-            displayedPositionMs = displayedPositionMs,
-            bufferedPositionMs = ui.bufferedPositionMs,
-            durationMs = ui.durationMs,
+        PlayerBottomControlsLive(
+            positionMs = { ui.displayedPositionMs() },
+            bufferedPositionMs = { ui.bufferedPositionMs },
+            durationMs = { ui.durationMs },
+            timerLabel = {
+                sleepTimer.remainingText ?: if (SleepTimerPolicy.isEndOfCurrent(sleepTimerState)) {
+                    timerEndOfCurrentLabel
+                } else {
+                    null
+                }
+            },
             speed = itemUi.speed,
             volumeLevel = ui.volumeLevel,
-            timerLabel = sleepRemainingText ?: if (SleepTimerPolicy.isEndOfCurrent(sleepTimerState)) timerEndOfCurrentLabel else null,
             isScrubbing = ui.isDraggingSeek,
             onScrubStart = { fraction ->
                 ui.isDraggingSeek = true
@@ -231,8 +237,6 @@ internal fun PlayerScreenLayout(
             onSpeedClick = actions.openSpeedSheet,
             onVolumeClick = actions.openVolumeSheet,
             onTimerClick = actions.openTimerSheet,
-            brightnessValue = ui.brightnessValue,
-            onBrightnessClick = actions.openBrightnessSheet,
             onLockClick = actions.toggleControlsLock,
             modifier = controlModifier,
             darkOverlay = darkOverlay,
@@ -360,7 +364,7 @@ internal fun PlayerScreenLayout(
                 centerControls = { centerControlsContent(appColors.surfaceElevated, appColors.textPrimary) },
                 bottomControls = { bottomControlsContent(Modifier, false) },
                 lyricsLines = lyricsLines,
-                lyricsPositionMs = displayedPositionMs,
+                lyricsPositionProvider = { ui.displayedPositionMs() },
             )
         }
 
@@ -443,15 +447,7 @@ internal fun PlayerScreenLayout(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.32f),
-                                    Color.Black.copy(alpha = 0.68f),
-                                ),
-                            ),
-                        )
+                        .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
                         .navigationBarsPadding(),
                 ) {
                     bottomControlsContent(controlsFocusModifier, true)
@@ -462,61 +458,8 @@ internal fun PlayerScreenLayout(
         if (isVideo && persistentChrome && !isInPip && !ui.isControlsLocked &&
             !ui.isEnded && ui.playbackErrorCategory == null
         ) {
-            val persistentFraction = if (ui.durationMs > 0L) {
-                (displayedPositionMs.toFloat() / ui.durationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                0f
-            }
-            if (!ui.controlsVisible) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
-                            ),
-                        )
-                        .windowInsetsPadding(appTopSafeInsets())
-                        .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s8),
-                ) {
-                    Column {
-                        Text(
-                            text = item.fileName.ifBlank { item.title },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val path = item.relativePath.ifBlank { item.displayDirectory() }
-                        if (path.isNotEmpty()) {
-                            Spacer(Modifier.height(Spacing.s4))
-                            Text(
-                                text = path,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.78f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.24f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(persistentFraction)
-                        .height(2.dp)
-                        .background(Color.White),
-                )
-            }
+            PersistentTitleOverlay(item = item, ui = ui)
+            PersistentProgressBar(ui = ui)
         }
 
         PlayerHudOverlay(
@@ -558,6 +501,68 @@ internal fun PlayerScreenLayout(
             onTapLockedScreen = actions.showLockUnlockOverlay,
             onHideUnlockOverlay = actions.hideLockUnlockOverlay,
             onUnlock = { actions.unlockControls() },
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.PersistentTitleOverlay(
+    item: MediaItemEntity,
+    ui: PlayerScreenState,
+) {
+    if (ui.controlsVisible) return
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .background(overlayScrimBrush(MediaOverlayTokens.PersistentTitleScrimStops))
+            .windowInsetsPadding(appTopSafeInsets())
+            .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s8),
+    ) {
+        Column {
+            Text(
+                text = item.fileName.ifBlank { item.title },
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val path = item.relativePath.ifBlank { item.displayDirectory() }
+            if (path.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    text = path,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.PersistentProgressBar(ui: PlayerScreenState) {
+    val durationMs = ui.durationMs
+    val fraction = if (durationMs > 0L) {
+        (ui.displayedPositionMs().toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(2.dp)
+            .background(MediaOverlayTokens.ProgressTrack),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(2.dp)
+                .background(MediaOverlayTokens.ProgressFill),
         )
     }
 }

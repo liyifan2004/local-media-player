@@ -13,7 +13,7 @@ members:
   SubtitleColorSection.kt: 字幕文字颜色四选一 ChoiceChip 组件（FlowRow/selectableGroup/stateDescription/48dp）
   PlayerGestureSettingsSection.kt: 播放手势设置卡片（三个 SwitchRow 实时写回设置并附说明）
   PlayerOrientationSection.kt: 播放器屏幕方向设置项（SettingLabel + FlowRow 三档 ChoiceChip，selectableGroup/Role/stateDescription 与 48dp 触达，调用 setPlayerOrientation）
-  SettingsCacheSection.kt: 缩略图缓存管理卡片与 rememberThumbnailCacheControls（加载统计、清除缓存并刷新、禁用/结果文案状态）以及纯格式化 formatCacheSize
+  SettingsCacheSection.kt: 缩略图与进度预览缓存管理卡片与 rememberThumbnailCacheControls（合并统计 ThumbnailStore 与 seek_previews 占用、清除时同时清理两处缓存并刷新、禁用/结果文案状态）以及纯格式化 formatCacheSize
   SettingsCacheFormat.kt: 缩略图缓存大小格式化纯函数（B/KB/MB/GB）
   SettingsBackupSection.kt: 设置与媒体库备份文件读写与确认层（settingsBackupErrorMessage/libraryBackupErrorMessage 按 BackupDecodeError 映射 settings_backup_error_* 中英资源，未知回退原 message）：rememberSettingsBackupControls 封装 CreateDocument/OpenDocument 文件选择器、SettingsBackupControls 回调与文案状态、写 JSON、读 JSON 限 64KB/512KB，设置导出 oneframe-settings.json、媒体库导出 oneframe-library-backup.json（进度/收藏/标签/隐藏）；设置与媒体库导入解码成功后分别写入 PendingBackupImport.SettingsImport/LibraryImport 待确认状态并弹窗确认（媒体库以现有可见与隐藏媒体 URI 经 LibraryBackup.mergeIntoExisting 预览覆盖/跳过/含标签条数），确认后经导入中禁用防重复再调用 applyBackup 或 importLibraryBackup 并回传已导出或恢复/跳过/标签关联恢复/失败条数，取消仅清空待确认状态；BackupImportConfirmDialog 共用确认弹窗（标题/后果与不可撤销说明、取消/错误色确认按钮、导入中禁用与 48dp 高度、liveRegion 与 stateDescription 语义）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

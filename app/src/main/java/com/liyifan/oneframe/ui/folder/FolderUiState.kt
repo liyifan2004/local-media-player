@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
-[OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable）、FolderUiState 与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable）、FolderUiState（含显式 selectionMode 标志，可零选中进入多选）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
 [POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源与参数供FolderMessages按当前语言渲染；FolderScreen 据 FolderUiState 渲染，FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -117,11 +117,9 @@ data class FolderUiState(
     val mediaInDirectoryCount: Int = 0,
     /** 当前可见媒体中被选中的条目 id 集合；只包含当前可见项。 */
     val selectedIds: Set<Long> = emptySet(),
+    /** 显式多选模式标志；可由顶栏「选择」入口在零选中时进入，返回键或清空选择退出。 */
+    val selectionMode: Boolean = false,
 ) {
-    /** 有选中项即处于多选模式。 */
-    val selectionMode: Boolean
-        get() = selectedIds.isNotEmpty()
-
     /** 搜索词去除首尾空白后非空即处于搜索态；空白回退正常目录浏览。 */
     val isSearchActive: Boolean
         get() = FolderSearchPolicy.isSearchActive(searchQuery)

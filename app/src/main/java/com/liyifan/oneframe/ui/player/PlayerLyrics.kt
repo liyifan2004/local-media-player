@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、Stable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext 与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_* 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择 / 移除 .lrc 文件（OpenDocument、takePersistableUriPermission、IO 读取上限 512KB、按 LyricsPolicy.parseLrc 解析、空/超大/不可读弹 HUD）；控制器以 LyricsAssociationStore 按媒体 URI 持久化 LRC URI，按 itemId 切集清理并仅自动恢复一次（恢复失败静默删关联）；AudioLyricsView 在音频页以当前播放位置经 LyricsPolicy 二分查找显示当前行与下一行。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择 / 移除 .lrc 文件（OpenDocument、takePersistableUriPermission、IO 读取上限 512KB、按 LyricsPolicy.parseLrc 解析、空/超大/不可读弹 HUD）；控制器以 LyricsAssociationStore 按媒体 URI 持久化 LRC URI，按 itemId 切集清理并仅自动恢复一次（恢复失败静默删关联）；AudioLyricsView 在音频页以延迟读取的当前播放位置经 LyricsPolicy 二分查找显示当前行与下一行，位置状态只在歌词叶子组件内读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -227,12 +227,13 @@ internal fun rememberPlayerLyrics(
 @Composable
 internal fun AudioLyricsView(
     lines: List<LrcLine>,
-    positionMs: Long,
+    positionMs: () -> Long,
     modifier: Modifier = Modifier,
 ) {
     if (lines.isEmpty()) return
-    val currentIndex = remember(lines, positionMs) {
-        LyricsPolicy.currentLineIndex(lines, positionMs)
+    val currentPositionMs = positionMs()
+    val currentIndex = remember(lines, currentPositionMs) {
+        LyricsPolicy.currentLineIndex(lines, currentPositionMs)
     }
     val currentLine = if (currentIndex >= 0) lines[currentIndex] else null
     val upcomingLine = remember(lines, currentIndex) {

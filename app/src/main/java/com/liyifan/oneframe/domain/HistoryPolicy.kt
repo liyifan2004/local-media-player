@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包 MediaType 与 MediaSearchPolicy.isUnfinished；仅使用 Kotlin 标准库
+[INPUT]: 依赖同包 MediaType、MediaSearchPolicy.isUnfinished 与 MediaWatchStatusPolicy；仅使用 Kotlin 标准库
 [OUTPUT]: 导出 HistoryKey、HistoryProgressKind、HistoryFilter、HistoryRecord、HistoryStats 与 HistoryPolicy（播放历史条目过滤/去重/倒序、空状态判断、进度分组与进度比例、筛选匹配、累计观看时长与统计汇总）
-[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，用 matchesFilter 筛选、stats 汇总统计；HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条；无 Android 依赖，可直接单元测试。
+[POS]: domain 层的播放历史纯规则。HistoryViewModel 用 isEmpty 与 orderIds 生成全部历史顺序，用 matchesFilter 筛选、stats 汇总统计；HistoryScreen 用 progressKind 与 progressFraction 展示观看进度文案与续播进度条，progressKind 委托 MediaWatchStatusPolicy 并接受可选 lastPlayedAt；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,20 +80,29 @@ object HistoryPolicy {
     }
 
     /**
-     * 播放进度分组：进度落在片尾 3 秒阈值内或到达全长为已看完；
-     * 其余正进度为进行中；零进度且有全长（自然播完归零约定）为已看完；其余为已播放。
+     * 播放进度分组统一委托 MediaWatchStatusPolicy：
+     * 观看中映射为进行中，已看完映射为已看完，未看映射为已播放。
+     * 历史记录本身即带播放时间，零进度且有全长按自然播完归零约定视为已看完；
+     * 显式传入非正 lastPlayedAt 时按未播放处理。
      */
-    fun progressKind(positionMs: Long, durationMs: Long): HistoryProgressKind = when {
-        positionMs > 0L -> {
-            if (durationMs > 0L && positionMs >= durationMs - PlaybackResumePolicy.END_THRESHOLD_MS) {
-                HistoryProgressKind.FINISHED
-            } else {
-                HistoryProgressKind.IN_PROGRESS
-            }
+    fun progressKind(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+    ): HistoryProgressKind {
+        val effectivePlayedAt = lastPlayedAt ?: if (positionMs <= 0L && durationMs > 0L) {
+            HISTORY_ENTRY_PLAYED_AT
+        } else {
+            null
         }
-        durationMs > 0L -> HistoryProgressKind.FINISHED
-        else -> HistoryProgressKind.PLAYED
+        return when (MediaWatchStatusPolicy.status(positionMs, durationMs, effectivePlayedAt)) {
+            MediaWatchStatus.WATCHED -> HistoryProgressKind.FINISHED
+            MediaWatchStatus.IN_PROGRESS -> HistoryProgressKind.IN_PROGRESS
+            MediaWatchStatus.UNWATCHED -> HistoryProgressKind.PLAYED
+        }
     }
+
+    private const val HISTORY_ENTRY_PLAYED_AT: Long = 1L
 
     /** 续播进度比例（0..1）；进度或时长非正时返回 0。 */
     fun progressFraction(positionMs: Long, durationMs: Long): Float {

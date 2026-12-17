@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、HeroScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -224,6 +224,34 @@ object MediaOverlayTokens {
         0.30f to 0.76f,
         0.60f to 0.86f,
         1f to 0.94f,
+    )
+
+    /**
+     * 视频顶栏遮罩色标（位置 0..1 → alpha）：操作行与竖排标题区最低 0.66 黑，
+     * 纯白标题/路径在白帧上仍保持 ≥4.5:1 对比度。
+     */
+    val TopBarScrimStops: List<Pair<Float, Float>> = listOf(
+        0f to 0.86f,
+        0.80f to 0.78f,
+        1f to 0.66f,
+    )
+
+    /**
+     * 视频底部控制栏遮罩色标：上沿 8% 内快速过渡到 0.80 黑，
+     * 进度条/时间/工具按钮所在区域保持 ≥0.80 黑，白字与白填充均达标。
+     */
+    val BottomBarScrimStops: List<Pair<Float, Float>> = listOf(
+        0f to 0.0f,
+        0.08f to 0.80f,
+        0.40f to 0.88f,
+        1f to 0.92f,
+    )
+
+    /** 常驻标题遮罩色标：文件名与路径区最低 0.68 黑。 */
+    val PersistentTitleScrimStops: List<Pair<Float, Float>> = listOf(
+        0f to 0.86f,
+        0.80f to 0.78f,
+        1f to 0.68f,
     )
 }
 

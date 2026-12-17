@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.layout、material3.Text/MaterialTheme、ui.components.MediaThumbnail、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme 颜色/间距
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行与当前播放位置）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView（无歌词时布局与节点完全不变）。
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行与延迟读取的当前播放位置 lambda）
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView（无歌词时布局与节点完全不变）；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,7 @@ fun AudioPlayerLayout(
     centerControls: @Composable () -> Unit,
     bottomControls: @Composable () -> Unit,
     lyricsLines: List<LrcLine> = emptyList(),
-    lyricsPositionMs: Long = 0L,
+    lyricsPositionProvider: () -> Long = { 0L },
 ) {
     if (isLandscape) {
         Column(
@@ -83,7 +83,7 @@ fun AudioPlayerLayout(
                             Spacer(Modifier.height(Spacing.s12))
                             AudioLyricsView(
                                 lines = lyricsLines,
-                                positionMs = lyricsPositionMs,
+                                positionMs = lyricsPositionProvider,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -134,7 +134,7 @@ fun AudioPlayerLayout(
                         Spacer(Modifier.height(Spacing.s16))
                         AudioLyricsView(
                             lines = lyricsLines,
-                            positionMs = lyricsPositionMs,
+                            positionMs = lyricsPositionProvider,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = AppPlayerLayout.contentHorizontal),

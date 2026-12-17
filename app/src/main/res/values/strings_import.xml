@@ -30,7 +30,7 @@
     <string name="import_estimated_size_format">预计占用 %1$s</string>
     <string name="import_importing">正在导入…</string>
     <string name="import_import_to_library">导入到媒体库</string>
-    <string name="import_limited_access_message">当前仅能读取你允许的部分视频。如需导入更多视频，请开启全部访问权限。</string>
+    <string name="import_limited_access_message">当前只能读取已授权的媒体（例如仅视频、部分视频或音频）。如需导入更多内容，请开启全部访问权限。</string>
     <string name="import_go_to_settings">去设置</string>
     <string name="import_state_covered_by_ancestor">已包含在上级文件夹中</string>
     <string name="import_state_selected">已选中</string>

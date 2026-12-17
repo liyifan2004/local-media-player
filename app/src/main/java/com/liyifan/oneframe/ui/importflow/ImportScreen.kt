@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、ui.focus.focusRequester、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes）、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数（内部含 importErrorMessageText）
-[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 的 ImportError 经 importErrorMessageText 按当前语言模板渲染原始 detail 或未知错误；TV/键盘输入下权限页与错误/空态聚焦主按钮、正常浏览聚焦内容首项（焦点组落到首个条目），搜索展开时不抢焦点，触屏手机不主动请求。
+[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（视频/音频分类判断，兼容 Android 14 部分授权：视频或音频任一获授权即可进入，未完整授权时展示限制提示横幅）与请求/永久拒绝/限制访问状态；授权后 Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距，底部汇总栏外层使用 imePadding 随软键盘上移且内容区同步收缩（避免双倍留白），装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 的 ImportError 经 importErrorMessageText 按当前语言模板渲染原始 detail 或未知错误；TV/键盘输入下权限页与错误/空态聚焦主按钮、正常浏览聚焦内容首项（焦点组落到首个条目），搜索展开时不抢焦点，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,10 +18,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -80,7 +84,7 @@ fun ImportRoute(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var hasPermission by remember { mutableStateOf(MediaPermissions.hasPermission(context)) }
-    var limitedAccess by remember { mutableStateOf(MediaPermissions.hasLimitedVisualAccess(context)) }
+    var limitedAccess by remember { mutableStateOf(MediaPermissions.hasLimitedAccess(context)) }
     var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -89,7 +93,7 @@ fun ImportRoute(
     ) {
         val granted = MediaPermissions.hasPermission(context)
         hasPermission = granted
-        limitedAccess = MediaPermissions.hasLimitedVisualAccess(context)
+        limitedAccess = MediaPermissions.hasLimitedAccess(context)
         if (granted) {
             permanentlyDenied = false
         } else {
@@ -103,7 +107,7 @@ fun ImportRoute(
 
     LifecycleResumeEffect(Unit) {
         hasPermission = MediaPermissions.hasPermission(context)
-        limitedAccess = MediaPermissions.hasLimitedVisualAccess(context)
+        limitedAccess = MediaPermissions.hasLimitedAccess(context)
         onPauseOrDispose { }
     }
 
@@ -271,6 +275,7 @@ private fun ImportContent(
 
     Scaffold(
         containerColor = appColors.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.import_title),
@@ -314,14 +319,16 @@ private fun ImportContent(
         },
         bottomBar = {
             if (hasMedia && folderCount > 0) {
-                ImportBottomBar(
-                    folderCount = folderCount,
-                    mediaCount = uiState.selectedMediaCount,
-                    totalSizeBytes = uiState.selectedTotalSizeBytes,
-                    isImporting = uiState.isImporting,
-                    errorMessage = errorMessageText,
-                    onImportClick = onImportClick,
-                )
+                Box(modifier = Modifier.fillMaxWidth().imePadding()) {
+                    ImportBottomBar(
+                        folderCount = folderCount,
+                        mediaCount = uiState.selectedMediaCount,
+                        totalSizeBytes = uiState.selectedTotalSizeBytes,
+                        isImporting = uiState.isImporting,
+                        errorMessage = errorMessageText,
+                        onImportClick = onImportClick,
+                    )
+                }
             }
         },
     ) { padding ->
@@ -396,7 +403,8 @@ private fun ImportContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding),
+                        .padding(padding)
+                        .consumeWindowInsets(padding),
                 ) {
                     if (searchExpanded || searchActive) {
                         ImportSearchInput(

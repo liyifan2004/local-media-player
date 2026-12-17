@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion/SettingsCodec、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException）
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 同时写入结构化 errorKind/errorDetail/errorDetailKind 与兼容 errorMessage，清除错误时经 withoutUpdateError 同步清空。
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 同时写入结构化 errorKind/errorDetail/errorDetailKind 与兼容 errorMessage，清除错误时经 withoutUpdateError 同步清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -319,9 +319,16 @@ class UpdateManager private constructor(context: Context) {
             val readyVersion = _state.value.readyVersionName ?: preferences.getString(KEY_READY_VERSION, null)
             val storedSkippedVersion = _state.value.skippedVersion
                 ?: preferences.getString(KEY_SKIPPED_VERSION, null)
-            val skippedForLatest = storedSkippedVersion?.takeIf { it == latest.versionName }
+            val skippedForLatest = resolveSkippedVersionForCheck(
+                storedSkippedVersion = storedSkippedVersion,
+                latestVersion = latest.versionName,
+                manual = manual,
+            )
             if (storedSkippedVersion != null && skippedForLatest == null) {
                 preferences.edit().remove(KEY_SKIPPED_VERSION).apply()
+                if (_state.value.skippedVersion != null) {
+                    _state.update { it.copy(skippedVersion = null) }
+                }
             }
             if (readyVersion == latest.versionName &&
                 readyPath != null &&

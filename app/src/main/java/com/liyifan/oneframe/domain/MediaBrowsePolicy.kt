@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 MediaType、NaturalOrder、PlaybackResumePolicy.END_THRESHOLD_MS 与同包 MediaTagPair，仅使用 Kotlin 标准库
 [OUTPUT]: 导出 MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSortKey 以及过滤判定 matchesPlaybackFilter / matchesMediaTypeFilter / matchesFavorite / mediaIdsForTag、进度归一化 playbackProgress 与比较规则 compareMedia
-[POS]: domain 层的目录浏览排序与筛选纯规则。FolderViewModel 用 compareMedia 生成媒体比较器并用观看状态、媒体类型、仅收藏与标签筛选判定筛选候选媒体；mediaIdsForTag 把 media_tags 关联对收敛为指定标签的媒体 id 集合；无 Android 依赖，可直接单元测试。
+[POS]: domain 层的目录浏览排序与筛选纯规则。观看状态筛选与 isWatched 统一委托 MediaWatchStatusPolicy（接收可选 lastPlayedAt，识别自然播完归零为已看完）。FolderViewModel 用 compareMedia 生成媒体比较器并用观看状态、媒体类型、仅收藏与标签筛选判定筛选候选媒体；mediaIdsForTag 把 media_tags 关联对收敛为指定标签的媒体 id 集合；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,13 +45,22 @@ data class MediaSortKey(
 )
 
 object MediaBrowsePolicy {
-    fun matchesPlaybackFilter(positionMs: Long, durationMs: Long, filter: PlaybackFilter): Boolean =
-        when (filter) {
-            PlaybackFilter.ALL -> true
-            PlaybackFilter.UNWATCHED -> positionMs <= 0L
-            PlaybackFilter.WATCHED -> isWatched(positionMs, durationMs)
-            PlaybackFilter.IN_PROGRESS -> positionMs > 0L && !isWatched(positionMs, durationMs)
-        }
+    /** 观看状态筛选统一委托 MediaWatchStatusPolicy；零进度自然播完条目归入已看完。 */
+    fun matchesPlaybackFilter(
+        positionMs: Long,
+        durationMs: Long,
+        filter: PlaybackFilter,
+        lastPlayedAt: Long? = null,
+    ): Boolean = when (filter) {
+        PlaybackFilter.ALL -> true
+        PlaybackFilter.UNWATCHED ->
+            MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt) ==
+                MediaWatchStatus.UNWATCHED
+        PlaybackFilter.WATCHED -> isWatched(positionMs, durationMs, lastPlayedAt)
+        PlaybackFilter.IN_PROGRESS ->
+            MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt) ==
+                MediaWatchStatus.IN_PROGRESS
+    }
 
     fun matchesMediaTypeFilter(mediaType: MediaType, filter: MediaTypeFilter): Boolean =
         when (filter) {
@@ -80,14 +89,12 @@ object MediaBrowsePolicy {
     fun matchesTag(mediaId: Long, allowedMediaIds: Set<Long>?): Boolean =
         allowedMediaIds == null || mediaId in allowedMediaIds
 
-    /**
-     * 已看完：有播放进度且时长有效，并落在片尾 [PlaybackResumePolicy.END_THRESHOLD_MS] 内。
-     * 时长为 0 或进度为 0 一律不算看完。
-     */
-    fun isWatched(positionMs: Long, durationMs: Long): Boolean =
-        positionMs > 0L &&
-            durationMs > 0L &&
-            positionMs >= durationMs - PlaybackResumePolicy.END_THRESHOLD_MS
+    /** 已看完判定统一委托 MediaWatchStatusPolicy（含零进度自然播完归零语义）。 */
+    fun isWatched(
+        positionMs: Long,
+        durationMs: Long,
+        lastPlayedAt: Long? = null,
+    ): Boolean = MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)
 
     /** 播放进度归一化到 0.0–1.0；时长非正时视为 0.0。 */
     fun playbackProgress(positionMs: Long, durationMs: Long): Double {

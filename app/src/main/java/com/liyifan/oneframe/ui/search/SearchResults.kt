@@ -209,7 +209,11 @@ private fun SearchResultRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
-                WatchStatusBadge(positionMs = item.positionMs, durationMs = durationMs)
+                WatchStatusBadge(
+                    positionMs = item.positionMs,
+                    durationMs = durationMs,
+                    lastPlayedAt = item.lastPlayedAt,
+                )
                 MediaTagChips(tags = result.tags, onEditTags = null)
             }
         }

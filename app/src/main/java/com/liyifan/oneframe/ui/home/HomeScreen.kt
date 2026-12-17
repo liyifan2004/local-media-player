@@ -121,7 +121,10 @@ fun HomeRoute(
                 ExternalMediaHandoff.set(
                     ExternalMediaRequest(
                         uri = rawUrl.trim(),
-                        title = NetworkMediaPolicy.titleFromUrl(rawUrl),
+                        title = NetworkMediaPolicy.titleFromUrl(
+                            rawUrl,
+                            context.getString(R.string.media_fallback_network),
+                        ),
                         mediaType = NetworkMediaPolicy.mediaTypeFromUrl(rawUrl),
                     ),
                 )

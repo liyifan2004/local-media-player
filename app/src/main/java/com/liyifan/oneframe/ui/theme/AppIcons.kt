@@ -17,8 +17,12 @@ import androidx.compose.ui.unit.dp
 
 object AppIcons {
     val Add: ImageVector by lazy { lucide("Add", listOf("M5 12h14", "M12 5v14"), filled = false) }
-    val ArrowBack: ImageVector by lazy { lucide("ArrowBack", listOf("m12 19-7-7 7-7", "M19 12H5"), filled = false) }
-    val ArrowForward: ImageVector by lazy { lucide("ArrowForward", listOf("M5 12h14", "m12 5 7 7-7 7"), filled = false) }
+    val ArrowBack: ImageVector by lazy {
+        lucide("ArrowBack", listOf("m12 19-7-7 7-7", "M19 12H5"), filled = false, autoMirror = true)
+    }
+    val ArrowForward: ImageVector by lazy {
+        lucide("ArrowForward", listOf("M5 12h14", "m12 5 7 7-7 7"), filled = false, autoMirror = true)
+    }
     val AspectRatio: ImageVector by lazy { lucide("AspectRatio", listOf("M8,2 H16 A2,2 0 0 1 18,4 V20 A2,2 0 0 1 16,22 H8 A2,2 0 0 1 6,20 V4 A2,2 0 0 1 8,2 Z", "M4,6 H20 A2,2 0 0 1 22,8 V16 A2,2 0 0 1 20,18 H4 A2,2 0 0 1 2,16 V8 A2,2 0 0 1 4,6 Z"), filled = false) }
     val Check: ImageVector by lazy { lucide("Check", listOf("M20 6 9 17l-5-5"), filled = false) }
     val CheckBox: ImageVector by lazy { lucide("CheckBox", listOf("M5,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z", "m9 12 2 2 4-4"), filled = false) }
@@ -92,6 +96,7 @@ object AppIcons {
         name: String,
         paths: List<String>,
         filled: Boolean = false,
+        autoMirror: Boolean = false,
     ): ImageVector {
         val builder = ImageVector.Builder(
             name = name,
@@ -99,6 +104,7 @@ object AppIcons {
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f,
+            autoMirror = autoMirror,
         )
         paths.forEach { pathData ->
             val nodes = PathParser().parsePathString(pathData).toNodes()

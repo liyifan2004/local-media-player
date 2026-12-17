@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow）、Material3（Icon、IconButton、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、AppFocusIconButton）、ui.theme（AppIcons、AppIconSize、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState
-[OUTPUT]: 导出 PlayerSettingsSheetContent 与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环）
+[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环；位置/时长与定时文案经叶子组件读取）
 [POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明；工具芯片最小高度引用 AppComponentTokens.ChipMinHeight（48dp）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,7 +90,13 @@ fun PlayerSettingsSheetContent(
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
+    positionMsProvider: (() -> Long)? = null,
+    durationMsProvider: (() -> Long)? = null,
+    timerLabelProvider: (() -> String?)? = null,
 ) {
+    val livePositionMs: () -> Long = positionMsProvider ?: { positionMs }
+    val liveDurationMs: () -> Long = durationMsProvider ?: { durationMs }
+    val liveTimerLabel: () -> String? = timerLabelProvider ?: { timerLabel }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -127,11 +133,8 @@ fun PlayerSettingsSheetContent(
                 onClick = onBrightnessClick,
             )
             SettingsDivider()
-            PlayerSettingsRow(
-                icon = AppIcons.Timer,
-                title = stringResource(R.string.player_settings_timer),
-                value = timerLabel ?: stringResource(R.string.player_settings_mode_off),
-                hint = stringResource(R.string.player_settings_timer_hint),
+            SettingsTimerRow(
+                timerLabel = liveTimerLabel,
                 onClick = onTimerClick,
             )
             SettingsDivider()
@@ -270,13 +273,11 @@ fun PlayerSettingsSheetContent(
             if (infoExpanded) {
                 HorizontalDivider(color = appColors.borderSubtle)
                 Spacer(Modifier.height(Spacing.s8))
-                MediaInfoSection(
+                SettingsMediaInfoSection(
                     item = item,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
+                    positionMs = livePositionMs,
+                    durationMs = liveDurationMs,
                     techInfo = techInfo,
-                    showTitle = false,
-                    showActions = false,
                 )
             }
         }
@@ -284,10 +285,10 @@ fun PlayerSettingsSheetContent(
         if (abRepeatEnabled) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
             SettingsCard {
-                AbRepeatSection(
+                SettingsAbRepeatSection(
                     state = abRepeatState,
-                    currentPositionMs = positionMs,
-                    durationMs = durationMs,
+                    positionMs = livePositionMs,
+                    durationMs = liveDurationMs,
                     onSetA = onSetAbA,
                     onSetB = onSetAbB,
                     onClearAb = onClearAb,
@@ -423,4 +424,59 @@ private fun PlayerToolChip(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsTimerRow(
+    timerLabel: () -> String?,
+    onClick: () -> Unit,
+) {
+    val label = timerLabel()
+    PlayerSettingsRow(
+        icon = AppIcons.Timer,
+        title = stringResource(R.string.player_settings_timer),
+        value = label ?: stringResource(R.string.player_settings_mode_off),
+        hint = stringResource(R.string.player_settings_timer_hint),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun SettingsMediaInfoSection(
+    item: MediaItemEntity,
+    positionMs: () -> Long,
+    durationMs: () -> Long,
+    techInfo: PlayerTechInfoState,
+) {
+    val currentPositionMs = positionMs()
+    val totalDurationMs = durationMs()
+    MediaInfoSection(
+        item = item,
+        positionMs = currentPositionMs,
+        durationMs = totalDurationMs,
+        techInfo = techInfo,
+        showTitle = false,
+        showActions = false,
+    )
+}
+
+@Composable
+private fun SettingsAbRepeatSection(
+    state: AbRepeatState,
+    positionMs: () -> Long,
+    durationMs: () -> Long,
+    onSetA: () -> Unit,
+    onSetB: () -> Unit,
+    onClearAb: () -> Unit,
+) {
+    val currentPositionMs = positionMs()
+    val totalDurationMs = durationMs()
+    AbRepeatSection(
+        state = state,
+        currentPositionMs = currentPositionMs,
+        durationMs = totalDurationMs,
+        onSetA = onSetA,
+        onSetB = onSetB,
+        onClearAb = onClearAb,
+    )
 }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[POS]: ui/home 的横向轨道层。最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.MediaWatchStatus
+import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -246,7 +248,12 @@ internal fun RecentCard(
     } else {
         0f
     }
-    val progressLabel = if (item.positionMs > 0L) {
+    val watchStatus = MediaWatchStatusPolicy.status(
+        positionMs = item.positionMs,
+        durationMs = item.durationMs,
+        lastPlayedAt = item.lastPlayedAt,
+    )
+    val progressLabel = if (watchStatus == MediaWatchStatus.IN_PROGRESS) {
         stringResource(
             R.string.home_recent_watched_format,
             formatDuration(item.positionMs),

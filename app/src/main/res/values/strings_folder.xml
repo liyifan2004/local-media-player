@@ -95,6 +95,8 @@
     <string name="folder_subfolder_grid_media_count_format">%1$d 个媒体</string>
     <string name="folder_subfolder_list_media_count_format">%1$d 个媒体文件</string>
     <string name="folder_subfolder_children_suffix"> · %1$d 个子文件夹</string>
+    <string name="folder_enter_selection">选择</string>
+    <string name="folder_enter_selection_state">进入多选模式，可批量收藏、打标签、标记或移除媒体</string>
     <string name="folder_action_select">选择</string>
     <string name="folder_action_play">播放</string>
     <string name="folder_action_enter_selection">进入多选</string>

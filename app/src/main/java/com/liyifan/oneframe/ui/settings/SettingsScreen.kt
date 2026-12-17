@@ -64,6 +64,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -292,6 +294,7 @@ private fun SettingsScreen(
         page = target
     }
     val overviewListState = rememberLazyListState()
+    val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     BackHandler(enabled = page != SettingsPage.OVERVIEW) { page = SettingsPage.OVERVIEW }
     val pageTitle = stringResource(
         when (page) {
@@ -327,7 +330,7 @@ private fun SettingsScreen(
                     .padding(padding),
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
-                    val direction = if (forward) 1 else -1
+                    val direction = (if (forward) 1 else -1) * rtlSign
                     (
                         fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
                             slideInHorizontally(

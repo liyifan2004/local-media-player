@@ -1,6 +1,6 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin），仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlaybackSharePolicy（播放时间点分享纯规则：buildShareText 生成分享正文、shareSubject 生成分享主题、CHOOSER_TITLE 选择器标题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、UNKNOWN_DURATION_LABEL）
+[OUTPUT]: 导出 PlaybackSharePolicy（播放时间点分享纯规则：buildShareText 生成分享正文、shareSubject 生成分享主题（两者接受可选本地化 fallbackTitle）、CHOOSER_TITLE 选择器标题、MAX_TITLE_CODE_POINTS=80、FALLBACK_TITLE、UNKNOWN_DURATION_LABEL）
 [POS]: domain 层的播放时间点分享文案唯一入口。供播放页在队列弹层点击「分享播放时间点」时生成 ACTION_SEND 文本；不依赖 Android，也不接触 data 层实体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,8 +24,9 @@ object PlaybackSharePolicy {
         relativePath: String,
         positionMs: Long,
         durationMs: Long,
+        fallbackTitle: String = FALLBACK_TITLE,
     ): String {
-        val displayTitle = resolveTitle(title, fileName)
+        val displayTitle = resolveTitle(title, fileName, fallbackTitle)
         val position = formatClock(positionMs.coerceAtLeast(0L))
         val durationLabel = if (durationMs > 0L) formatClock(durationMs) else UNKNOWN_DURATION_LABEL
         val location = collapseWhitespace(relativePath)
@@ -38,14 +39,18 @@ object PlaybackSharePolicy {
         }
     }
 
-    /** 生成 Intent EXTRA_SUBJECT 主题文本，标题回退与截断规则与 buildShareText 一致。 */
-    fun shareSubject(title: String, fileName: String): String =
-        "分享《${resolveTitle(title, fileName)}》播放时间点"
+    /** 生成 Intent EXTRA_SUBJECT 主题文本，标题回退与截断规则与 buildShareText 一致；fallbackTitle 可由调用层本地化传入。 */
+    fun shareSubject(
+        title: String,
+        fileName: String,
+        fallbackTitle: String = FALLBACK_TITLE,
+    ): String = "分享《${resolveTitle(title, fileName, fallbackTitle)}》播放时间点"
 
-    private fun resolveTitle(title: String, fileName: String): String {
+    private fun resolveTitle(title: String, fileName: String, fallbackTitle: String): String {
         val primary = collapseWhitespace(title)
         val fallback = collapseWhitespace(fileName)
-        val chosen = primary.ifEmpty { fallback }.ifEmpty { FALLBACK_TITLE }
+        val chosen = primary.ifEmpty { fallback }
+            .ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
         return truncateByCodePoints(chosen, MAX_TITLE_CODE_POINTS)
     }
 

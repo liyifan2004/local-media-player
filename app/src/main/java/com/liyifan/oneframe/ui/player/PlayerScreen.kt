@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope）、ui.res.stringResource、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标（MicOff、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、data.LyricsAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerLyricsController/rememberPlayerLyrics、PlayerScreenActions、PlayerScreenEffects、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture、PlayerMediaFileActions、PlayerScreenSessionEffects（PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect、PlayerEngineEffects）、PlayerScreenMediaCallbacks（capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally）、PlayerScreenRecording（rememberScreenRecordingController、rememberScreenRecordingResultEffect）、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS、showPlaybackError、clearPlaybackError
 [OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口（识别后台已准备/已结束标记避免恢复时重复准备；返回键控制层可见时先收起、切集关闭全部弹层且保留锁定态、返回播放页用会话最近位置恢复起点）。PlayerScreen 持有播放会话状态容器、动作集合、屏幕录制控制器（rememberScreenRecordingController）与仅存在于组合内的 PlayerView 引用，按 settings.subtitleSize/subtitlePosition/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式（含底部安全距离）并随设置变化重组、驱动通知权限（向 NotificationPermissionEffect 传入 isInPip，PiP 中不显示应用内说明弹窗）、亮屏与系统栏、播放页屏幕方向与 PiP 视频状态（见 PlayerScreenSessionEffects）、PiP 进出、手势与进度副作用（读取 settings 中三个播放手势开关与 hapticsEnabled 触觉开关透传给 PlayerScreenLayout 与 PlayerGestureHost，PlayerScreenActions 每次重组持有最新 settings 使触觉开关即时生效）、定时停止倒计时、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕与外挂歌词一次性恢复；准备前经 clearPlaybackError 清除错误遮罩）、经 showPlaybackError 把 PlaybackException 经 PlaybackErrorPolicy 归类为错误类别与截断详情，组合层按资源映射友好文案显示错误遮罩、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调、「录制屏幕/停止录制」回调（屏幕录制控制器在麦克风权限被拒时经 showHud 提示仅录制画面，录制结果经 rememberScreenRecordingResultEffect 以 HUD 提示）、「分享播放时间点」回调、「分享文件」回调以及「用其他应用打开」回调（文件动作实现见 PlayerScreenMediaCallbacks），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染（向 PlayerScreenLayout 传入 onShowControlsByKey 回调在 D-pad 按键时显示控制层并刷新交互计时，队列弹层透传 state.shuffleEnabled 与 viewModel::toggleShuffle、从队列移除条目回调 viewModel::removeQueueIndex、撤销移除回调 viewModel::undoQueueRemoval（由 PlayerSheetsBinding 读取 state.undoQueueRemoval）、录屏状态 isRecording 与 onToggleScreenRecording、视频逐帧步进 onStepFrame = actions.stepFrame）；并向 AutoHideControlsEffect 透传 controlsHaveFocus，控制层内持有焦点时不自动隐藏；视觉、手势、动作、外挂字幕、状态容器、会话副作用、媒体回调与弹层绑定拆在同包独立文件。
+[POS]: ui/player 的播放页编排入口（识别后台已准备/已结束标记避免恢复时重复准备；返回键控制层可见时先收起、切集关闭全部弹层且保留锁定态、返回播放页用会话最近位置恢复起点）。PlayerScreen 持有播放会话状态容器、以稳定键 remember 且不读 settings/state 快照的稳定动作集合、屏幕录制控制器（rememberScreenRecordingController）与仅存在于组合内的 PlayerView 引用，按 settings.subtitleSize/subtitlePosition/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式（含底部安全距离）并随设置变化重组、驱动通知权限（向 NotificationPermissionEffect 传入 isInPip，PiP 中不显示应用内说明弹窗）、亮屏与系统栏、播放页屏幕方向与 PiP 视频状态（见 PlayerScreenSessionEffects）、PiP 进出、手势与进度副作用（读取 settings 中三个播放手势开关与 hapticsEnabled 触觉开关透传给 PlayerScreenLayout 与 PlayerGestureHost，PlayerScreenActions 读取 settingsRepository.settings.value 使触觉/倍速作用域/无痕开关即时生效）、定时停止倒计时（remainingText 不再在 PlayerScreen 组合期读取，交由底部控制栏与设置弹层叶子组件读取）、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕与外挂歌词一次性恢复；准备前经 clearPlaybackError 清除错误遮罩）、经 showPlaybackError 把 PlaybackException 经 PlaybackErrorPolicy 归类为错误类别与截断详情，组合层按资源映射友好文案显示错误遮罩、防误触锁定的系统返回拦截（锁定返回只解锁）、切集与进入 PiP 自动解锁、「保存当前画面」截图回调、「录制屏幕/停止录制」回调（屏幕录制控制器在麦克风权限被拒时经 showHud 提示仅录制画面，录制结果经 rememberScreenRecordingResultEffect 以 HUD 提示）、「分享播放时间点」回调、「分享文件」回调以及「用其他应用打开」回调（文件动作实现见 PlayerScreenMediaCallbacks），并把状态与回调交给 PlayerScreenLayout 与 PlayerSheetsBinding 渲染（向 PlayerScreenLayout 传入 onShowControlsByKey 回调在 D-pad 按键时显示控制层并刷新交互计时，队列弹层透传 state.shuffleEnabled 与 viewModel::toggleShuffle、从队列移除条目回调 viewModel::removeQueueIndex、撤销移除回调 viewModel::undoQueueRemoval（由 PlayerSheetsBinding 读取 state.undoQueueRemoval）、录屏状态 isRecording 与 onToggleScreenRecording、视频逐帧步进 onStepFrame = actions.stepFrame）；并向 AutoHideControlsEffect 透传 controlsHaveFocus，控制层内持有焦点时不自动隐藏；视觉、手势、动作、外挂字幕、状态容器、会话副作用、媒体回调与弹层绑定拆在同包独立文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -92,10 +93,13 @@ internal fun PlayerScreen(
     val engine = LocalPlaybackEngine.current
     val player = engine.player
     val item = state.item ?: return
-    val persistProgress: (Long, Long) -> Unit = { position, duration ->
-        if (IncognitoPolicy.shouldPersistProgress(settings.incognitoPlayback)) {
-            val sourceItemId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: item.id
-            viewModel.recordPositionForItem(sourceItemId, position, duration)
+    val itemId = item.id
+    val persistProgress: (Long, Long) -> Unit = remember(viewModel, player, settingsRepository, itemId) {
+        { position: Long, duration: Long ->
+            if (IncognitoPolicy.shouldPersistProgress(settingsRepository.settings.value.incognitoPlayback)) {
+                val sourceItemId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: itemId
+                viewModel.recordPositionForItem(sourceItemId, position, duration)
+            }
         }
     }
     val incognitoActive = IncognitoPolicy.shouldShowIndicator(settings.incognitoPlayback)
@@ -134,11 +138,13 @@ internal fun PlayerScreen(
     val sleepTimer = rememberPlayerSleepTimerState()
     val sleepTimerState = sleepTimer.state
     val seekStepMs = settings.doubleTapSeekStepMs
-    val showHud: (PlayerHud) -> Unit = showHud@{ newHud ->
-        if (ui.isControlsLocked) return@showHud
-        ui.hud = newHud
-        ui.hudVisible = true
-        ui.hudRevision++
+    val showHud: (PlayerHud) -> Unit = remember(ui) {
+        showHud@{ newHud: PlayerHud ->
+            if (ui.isControlsLocked) return@showHud
+            ui.hud = newHud
+            ui.hudVisible = true
+            ui.hudRevision++
+        }
     }
     val screenRecordingAudioDeniedText = stringResource(R.string.player_record_screen_audio_denied)
     val screenRecording = rememberScreenRecordingController(
@@ -161,28 +167,48 @@ internal fun PlayerScreen(
     )
     var lastPlayedItemId by remember { mutableStateOf(item.id) }
     var hasPreparedOnce by remember { mutableStateOf(false) }
-    val actions = PlayerScreenActions(
-        context = context,
-        activity = activity,
-        engine = engine,
-        player = player,
-        viewModel = viewModel,
-        settings = settings,
-        settingsRepository = settingsRepository,
-        haptic = haptic,
-        state = state,
-        itemUri = item.uri,
-        ui = ui,
-        itemUi = itemUi,
-        sleepTimer = sleepTimer,
-        subtitleState = subtitleState,
-        lyricsState = lyricsState,
-        persistProgress = persistProgress,
-        isVideo = isVideo,
-        isInPip = isInPip,
-        onBack = onBack,
-        onOpenDirectory = onOpenDirectory,
-    )
+    val currentOnBack by rememberUpdatedState(onBack)
+    val currentOnOpenDirectory by rememberUpdatedState(onOpenDirectory)
+    val actions = remember(
+        context,
+        activity,
+        engine,
+        player,
+        viewModel,
+        settingsRepository,
+        haptic,
+        ui,
+        itemUi,
+        sleepTimer,
+        subtitleState,
+        lyricsState,
+        persistProgress,
+        itemId,
+        item.uri,
+        isVideo,
+        isInPip,
+    ) {
+        PlayerScreenActions(
+            context = context,
+            activity = activity,
+            engine = engine,
+            player = player,
+            viewModel = viewModel,
+            settingsRepository = settingsRepository,
+            haptic = haptic,
+            itemUri = item.uri,
+            ui = ui,
+            itemUi = itemUi,
+            sleepTimer = sleepTimer,
+            subtitleState = subtitleState,
+            lyricsState = lyricsState,
+            persistProgress = persistProgress,
+            isVideo = isVideo,
+            isInPip = isInPip,
+            onBack = { currentOnBack() },
+            onOpenDirectory = { folderId, path -> currentOnOpenDirectory(folderId, path) },
+        )
+    }
 
     BackHandler(enabled = ui.isControlsLocked) {
         val action = PlayerLockPolicy.consumeBackWhenLocked(ui.isControlsLocked)
@@ -513,7 +539,7 @@ internal fun PlayerScreen(
         ui = ui,
         itemUi = itemUi,
         sleepTimerState = sleepTimerState,
-        sleepRemainingText = sleepTimer.remainingText,
+        sleepTimer = sleepTimer,
         actions = actions,
         player = player,
         subtitleStyle = subtitleStyle,
@@ -545,6 +571,7 @@ internal fun PlayerScreen(
         itemUi = itemUi,
         sheetStates = sheetStates,
         sleepTimerState = sleepTimerState,
+        sleepTimer = sleepTimer,
         trackUiState = trackUiState,
         subtitleState = subtitleState,
         lyricsState = lyricsState,
@@ -561,7 +588,6 @@ internal fun PlayerScreen(
         onShareMediaFile = onShareMediaFile,
         onOpenMediaExternally = onOpenMediaExternally,
         onSpeedScopeChange = settingsRepository::setSpeedScope,
-        sleepRemainingText = sleepTimer.remainingText,
         onOpenTags = if (tagController != null && item.id > 0L) {
             {
                 actions.closeSettingsSheet()

@@ -11,6 +11,11 @@
     <string name="shortcut_continue_long">继续观看</string>
     <string name="shortcut_continue_disabled">当前设备无法打开继续观看快捷方式</string>
     <string name="shortcut_continue_empty">没有可继续播放的记录</string>
+    <string name="media_fallback_untitled">未命名媒体</string>
+    <string name="media_fallback_network">网络媒体</string>
+    <string name="media_fallback_shared">共享媒体</string>
+    <string name="playlist_fallback_file_stem">播放列表</string>
+    <string name="external_media_no_progress">外部打开的媒体为临时播放，不记录播放进度</string>
     <string name="external_media_unsupported">无法打开：仅支持本地视频或音频文件</string>
     <string name="deep_link_invalid">无法打开链接</string>
     <string name="widget_continue_watching_label">继续观看</string>

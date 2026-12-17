@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines（CoroutineScope、Dispatchers、Job、SupervisorJob、delay、launch、withContext）、domain.SeekPreviewPolicy
-[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs, active, durationMs) 可组合函数
-[POS]: ui/player 的进度条拖动帧预览器。进入视频页即在后台按时间轴预加载最多 20 个采样帧并写入磁盘 JPEG 缓存与内存 LRU（32 帧）；拖动时先同步展示最近缓存帧再以 12ms 防抖精确抽取 400ms 时间桶，保证缩略图快速且连续响应。
+[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs) 可组合函数与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限的最旧文件淘汰）
+[POS]: ui/player 的进度条拖动帧预览器。进入视频页即在后台按时间轴预加载最多 20 个采样帧并写入磁盘 JPEG 缓存与内存 LRU（32 帧）；拖动时先同步展示最近缓存帧再以 12ms 防抖精确抽取 400ms 时间桶，保证缩略图快速且连续响应；磁盘缓存读取时刷新最近访问时间并在每 16 次写入后裁剪最旧文件，设置页清除缓存时经 SeekPreviewDiskCache 一并统计与清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,11 +42,147 @@ import kotlinx.coroutines.withContext
 
 private const val SEEK_PREVIEW_DEBOUNCE_MS = 12L
 
+/** seek_previews 磁盘缓存边界：目录统计、清理与按最近访问时间裁剪最旧文件。 */
+internal object SeekPreviewDiskCache {
+    const val DIRECTORY_NAME: String = "seek_previews"
+    const val MAX_BYTES: Long = 64L * 1024L * 1024L
+    const val MAX_FILES: Int = 2048
+    const val TRIM_EVERY_WRITES: Int = 16
+
+    data class Usage(val bytes: Long, val fileCount: Int)
+
+    data class ClearResult(
+        val clearedBytes: Long,
+        val clearedFiles: Int,
+        val failed: Boolean,
+    ) {
+        val isSuccess: Boolean get() = !failed
+    }
+
+    data class TrimResult(
+        val deletedFiles: Int,
+        val deletedBytes: Long,
+    )
+
+    private val writesSinceTrim = AtomicInteger(0)
+
+    fun rootDirectory(cacheDir: File): File = File(cacheDir, DIRECTORY_NAME)
+
+    /** 每次写入后登记；达到固定间隔返回 true 触发一次裁剪，避免每帧全目录扫描。 */
+    fun recordWriteAndShouldTrim(): Boolean =
+        writesSinceTrim.incrementAndGet() % TRIM_EVERY_WRITES == 0
+
+    fun usage(cacheDir: File): Usage = runCatching {
+        val files = collectFiles(rootDirectory(cacheDir))
+        Usage(bytes = files.sumOf { it.length() }, fileCount = files.size)
+    }.getOrDefault(Usage(bytes = 0L, fileCount = 0))
+
+    /** 清空 seek_previews 下全部文件与子目录，保留根目录本身。 */
+    fun clear(cacheDir: File): ClearResult = runCatching {
+        val root = rootDirectory(cacheDir)
+        if (!root.exists()) ClearResult(clearedBytes = 0L, clearedFiles = 0, failed = false)
+        else clearChildren(root)
+    }.getOrElse { ClearResult(clearedBytes = 0L, clearedFiles = 0, failed = true) }
+
+    /**
+     * 按 lastModified 从旧到新删除文件，直到总字节数不超过 maxBytes 且文件数不超过 maxFiles。
+     * 删除后清理空子目录；根目录保留。供写入后裁剪与纯 JVM 单测直接调用。
+     */
+    fun trim(
+        cacheDir: File,
+        maxBytes: Long = MAX_BYTES,
+        maxFiles: Int = MAX_FILES,
+    ): TrimResult {
+        if (maxBytes < 0L || maxFiles < 0) return TrimResult(deletedFiles = 0, deletedBytes = 0L)
+        return runCatching {
+            val root = rootDirectory(cacheDir)
+            val files = collectFiles(root)
+            if (files.isEmpty()) return TrimResult(deletedFiles = 0, deletedBytes = 0L)
+            var totalBytes = files.sumOf { it.length() }
+            var totalFiles = files.size
+            if (totalBytes <= maxBytes && totalFiles <= maxFiles) {
+                return TrimResult(deletedFiles = 0, deletedBytes = 0L)
+            }
+            val oldestFirst = files.sortedWith(
+                compareBy<File> { file -> file.lastModified() }.thenBy { file -> file.path },
+            )
+            var deletedFiles = 0
+            var deletedBytes = 0L
+            for (file in oldestFirst) {
+                if (totalBytes <= maxBytes && totalFiles <= maxFiles) break
+                val length = file.length()
+                if (file.delete()) {
+                    totalBytes -= length
+                    totalFiles--
+                    deletedFiles++
+                    deletedBytes += length
+                }
+            }
+            pruneEmptyDirectories(root)
+            TrimResult(deletedFiles = deletedFiles, deletedBytes = deletedBytes)
+        }.getOrDefault(TrimResult(deletedFiles = 0, deletedBytes = 0L))
+    }
+
+    private fun clearChildren(directory: File): ClearResult {
+        val children = directory.listFiles()
+            ?: return ClearResult(clearedBytes = 0L, clearedFiles = 0, failed = true)
+        var clearedBytes = 0L
+        var clearedFiles = 0
+        var failed = false
+        for (child in children) {
+            if (child.isDirectory) {
+                val nested = clearChildren(child)
+                clearedBytes += nested.clearedBytes
+                clearedFiles += nested.clearedFiles
+                failed = failed || nested.failed
+                if (child.exists() && !child.delete() && child.exists()) failed = true
+            } else {
+                val length = child.length()
+                if (child.delete()) {
+                    clearedBytes += length
+                    clearedFiles++
+                } else if (child.exists()) {
+                    failed = true
+                }
+            }
+        }
+        return ClearResult(clearedBytes = clearedBytes, clearedFiles = clearedFiles, failed = failed)
+    }
+
+    private fun collectFiles(root: File): List<File> {
+        if (!root.exists()) return emptyList()
+        val result = ArrayList<File>()
+        val stack = ArrayDeque<File>()
+        stack.addLast(root)
+        while (stack.isNotEmpty()) {
+            val directory = stack.removeLast()
+            val children = directory.listFiles() ?: continue
+            for (child in children) {
+                if (child.isDirectory) {
+                    stack.addLast(child)
+                } else if (child.isFile) {
+                    result += child
+                }
+            }
+        }
+        return result
+    }
+
+    private fun pruneEmptyDirectories(directory: File) {
+        val children = directory.listFiles() ?: return
+        for (child in children) {
+            if (!child.isDirectory) continue
+            pruneEmptyDirectories(child)
+            if (child.list()?.isEmpty() == true) runCatching { child.delete() }
+        }
+    }
+}
+
 @Composable
 internal fun rememberSeekFramePreview(
     context: Context,
     uri: String,
-    positionMs: Long,
+    positionMs: () -> Long,
     active: Boolean,
     durationMs: Long = 0L,
 ): ImageBitmap? {
@@ -62,13 +198,13 @@ internal fun rememberSeekFramePreview(
         }
     }
     var preview by remember(loader) { mutableStateOf<ImageBitmap?>(null) }
-    val latestPositionMs by rememberUpdatedState(positionMs)
+    val currentPositionMs by rememberUpdatedState(positionMs)
     LaunchedEffect(loader, active) {
         if (!active || loader == null) {
             preview = null
             return@LaunchedEffect
         }
-        snapshotFlow { latestPositionMs }.collectLatest { targetPositionMs ->
+        snapshotFlow { currentPositionMs() }.collectLatest { targetPositionMs ->
             loader.nearestCached(targetPositionMs)?.let { cached ->
                 preview = cached.asImageBitmap()
             }
@@ -93,7 +229,7 @@ private class SeekFramePreviewLoader(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val demandCount = AtomicInteger(0)
     private val diskDir = File(
-        File(appContext.cacheDir, "seek_previews"),
+        SeekPreviewDiskCache.rootDirectory(appContext.cacheDir),
         uri.hashCode().toUInt().toString(16),
     )
     private var retriever: MediaMetadataRetriever? = null
@@ -155,6 +291,7 @@ private class SeekFramePreviewLoader(
         if (file.isFile) {
             val fromDisk = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
             if (fromDisk != null) {
+                runCatching { file.setLastModified(System.currentTimeMillis()) }
                 memory.put(bucket, fromDisk)
                 return fromDisk
             }
@@ -189,7 +326,7 @@ private class SeekFramePreviewLoader(
     }
 
     private fun writeDiskCache(file: File, bitmap: Bitmap) {
-        runCatching {
+        val written = runCatching {
             diskDir.mkdirs()
             val temp = File(diskDir, "${file.name}.tmp")
             temp.outputStream().use { stream ->
@@ -199,6 +336,10 @@ private class SeekFramePreviewLoader(
                 temp.copyTo(file, overwrite = true)
                 temp.delete()
             }
+            true
+        }.getOrDefault(false)
+        if (written && SeekPreviewDiskCache.recordWriteAndShouldTrim()) {
+            runCatching { SeekPreviewDiskCache.trim(appContext.cacheDir) }
         }
     }
 

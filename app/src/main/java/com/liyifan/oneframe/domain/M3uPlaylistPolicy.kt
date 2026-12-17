@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util.Date、java.util.Locale、java.util.TimeZone 与 Kotlin 标准库
-[OUTPUT]: 导出 M3uEntry、M3uMatchResult 与 M3uPlaylistPolicy（buildM3u、parseM3u、matchEntries、sanitizeTitle、sanitizeUri、durationSeconds、sanitizeFileNameStem、suggestedFileName 与格式/安全上限常量）
+[OUTPUT]: 导出 M3uEntry、M3uMatchResult 与 M3uPlaylistPolicy（buildM3u、parseM3u、matchEntries、sanitizeTitle、sanitizeUri、durationSeconds、sanitizeFileNameStem、suggestedFileName（均接受可选本地化回退标题/文件名主干）与格式/安全上限常量）
 [POS]: domain 层的 M3U8 播放列表纯规则。buildM3u、sanitizeFileNameStem 与 suggestedFileName 供 FolderPlaylistExporter 生成 UTF-8 文本与文件名；parseM3u 与 matchEntries 供 FolderPlaylistImporter 解析导入文件并按 URI 顺序匹配当前文件夹媒体；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,12 +45,12 @@ object M3uPlaylistPolicy {
 
     private val WHITESPACE_PATTERN = Regex("\\s+")
 
-    fun buildM3u(entries: List<M3uEntry>): String {
+    fun buildM3u(entries: List<M3uEntry>, fallbackTitle: String = FALLBACK_TITLE): String {
         val builder = StringBuilder()
         builder.append(HEADER).append('\n')
         for (entry in entries) {
             val uri = sanitizeUri(entry.uri) ?: continue
-            val title = sanitizeTitle(entry.title)
+            val title = sanitizeTitle(entry.title, fallbackTitle)
             val seconds = durationSeconds(entry.durationMs)
             builder.append("#EXTINF:").append(seconds).append(',').append(title).append('\n')
             builder.append(uri).append('\n')
@@ -136,8 +136,8 @@ object M3uPlaylistPolicy {
     fun durationSeconds(durationMs: Long): Long =
         if (durationMs <= 0L) UNKNOWN_DURATION_SECONDS else durationMs / 1_000L
 
-    fun sanitizeTitle(title: String): String =
-        normalizeTitle(title).ifEmpty { FALLBACK_TITLE }
+    fun sanitizeTitle(title: String, fallbackTitle: String = FALLBACK_TITLE): String =
+        normalizeTitle(title).ifEmpty { fallbackTitle.ifBlank { FALLBACK_TITLE } }
 
     private fun normalizeTitle(title: String): String {
         val builder = StringBuilder(title.length)
@@ -179,7 +179,11 @@ object M3uPlaylistPolicy {
         return trimmed
     }
 
-    fun sanitizeFileNameStem(fileName: String): String {
+    fun sanitizeFileNameStem(
+        fileName: String,
+        fallbackStem: String = FALLBACK_FILE_NAME_STEM,
+    ): String {
+        val fallback = fallbackStem.ifBlank { FALLBACK_FILE_NAME_STEM }
         val builder = StringBuilder(fileName.length)
         for (character in fileName) {
             if (character in ILLEGAL_FILE_NAME_CHARACTERS) continue
@@ -189,22 +193,23 @@ object M3uPlaylistPolicy {
         val normalized = builder.toString()
             .replace(WHITESPACE_PATTERN, " ")
             .trim { it.isWhitespace() || it == '.' }
-        if (normalized.isEmpty()) return FALLBACK_FILE_NAME_STEM
+        if (normalized.isEmpty()) return fallback
         return truncateCodePoints(normalized, MAX_FILE_NAME_STEM_CODE_POINTS)
             .trimEnd { it.isWhitespace() || it == '.' }
-            .ifEmpty { FALLBACK_FILE_NAME_STEM }
+            .ifEmpty { fallback }
     }
 
     fun suggestedFileName(
         folderName: String,
         nowMs: Long,
         timeZone: TimeZone,
+        fallbackStem: String = FALLBACK_FILE_NAME_STEM,
     ): String {
         val formatter = SimpleDateFormat(FILE_NAME_TIMESTAMP_PATTERN, Locale.US).apply {
             this.timeZone = timeZone
         }
         val timestamp = formatter.format(Date(nowMs))
-        return "${sanitizeFileNameStem(folderName)}_$timestamp.$FILE_EXTENSION"
+        return "${sanitizeFileNameStem(folderName, fallbackStem)}_$timestamp.$FILE_EXTENSION"
     }
 
     private fun truncateCodePoints(text: String, maxCodePoints: Int): String {

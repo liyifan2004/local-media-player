@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 import_result_*、shortcut_continue_empty、external_media_unsupported、deep_link_invalid 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary、ContinueWatchingPolicy、ResumeHistoryEntry、ExternalFilePolicy、DeepLinkPolicy 与 DeepLinkTarget
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量（search、import、continue_watching）与 AppShortcut 快捷方式枚举（route 仅搜索/导入有值，continue_watching 走播放历史）
-[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut、pendingExternalMedia 与 pendingDeepLink；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十二屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入；continue_watching 读取 repository.observeHistory().first() 经 ContinueWatchingPolicy.latestResumable 选最近未看完媒体并导航到播放器（popUpTo 首页保留首页在栈底），无记录时回到首页并 Toast shortcut_continue_empty，处理结束回调清空；消费 pendingExternalMedia 时按顺序解析全部受支持 URI，在 IO 协程逐个查询 ContentResolver 的 displayName 与 MIME，经 ExternalFilePolicy 生成标题与媒体类型后整队列写入 ExternalMediaHandoff（startIndex=0），全部无效时 Toast external_media_unsupported，再以 popUpTo 首页导航到 Routes.player(EXTERNAL_MEDIA_ID) 重建播放页消费新交接，处理结束回调清空；消费 pendingDeepLink 时经 DeepLinkPolicy.parseDeepLink 解析为 Player/Folder，无效时 Toast deep_link_invalid，有效时若当前已在播放器/目录页先出栈，再以 popUpTo 首页导航到 Routes.player 或 Routes.folder（路径经 encodeFolderPath 编码），处理结束回调清空；创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
+[POS]: ui/navigation 的导航唯一入口。MainActivity 调用它并传入 pendingShortcut、pendingExternalMedia 与 pendingDeepLink；它负责装配首页、搜索、播放历史、收藏聚合页、设置、标签管理、关于、导入文件夹、目录浏览、播放器十二屏与转场（220ms 强 ease-out 进入、140ms 退出），消费 pendingShortcut 导航到搜索/导入；continue_watching 读取 repository.observeHistory().first() 经 ContinueWatchingPolicy.latestResumable 选最近未看完媒体并导航到播放器（popUpTo 首页保留首页在栈底），无记录时回到首页并 Toast shortcut_continue_empty，处理结束回调清空；消费 pendingExternalMedia 时按顺序解析全部受支持 URI，在 IO 协程逐个查询 ContentResolver 的 displayName 与 MIME，经 ExternalFilePolicy（传入本地化回退标题）生成标题与媒体类型后整队列写入 ExternalMediaHandoff（startIndex=0），全部无效时 Toast external_media_unsupported，再以 popUpTo 首页导航到 Routes.player(EXTERNAL_MEDIA_ID) 重建播放页消费新交接，并 Toast external_media_no_progress 告知外部媒体为临时播放不保存进度，处理结束回调清空；消费 pendingDeepLink 时经 DeepLinkPolicy.parseDeepLink 解析为 Player/Folder，无效时 Toast deep_link_invalid，有效时若当前已在播放器/目录页先出栈，再以 popUpTo 首页导航到 Routes.player 或 Routes.folder（路径经 encodeFolderPath 编码），处理结束回调清空；创建各自 ViewModel（播放器工厂读取 settingsRepository 的续播回退秒数并换算为毫秒传入，标签管理工厂注入 MediaRepository），并传递首页历史/收藏/网络媒体入口（网络媒体导航到 Routes.player(EXTERNAL_MEDIA_ID) 即 player/-1）、按当前语言经 Context 资源格式化的导入结果提示、设置与搜索入口、设置到标签管理与关于页、搜索结果/历史/收藏点击播放的跳转及收藏页返回媒体库跳转。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -141,25 +143,26 @@ fun AppNavHost(
     val navController = rememberNavController()
     val context = LocalContext.current
     val application = context.applicationContext as Application
+    val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
 
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
         enterTransition = {
             fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { it / 12 }
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { rtlSign * it / 12 }
         },
         exitTransition = {
             fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { -it / 24 }
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { -rtlSign * it / 24 }
         },
         popEnterTransition = {
             fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { -it / 12 }
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { -rtlSign * it / 12 }
         },
         popExitTransition = {
             fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { it / 24 }
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { rtlSign * it / 24 }
         },
     ) {
         composable(Routes.HOME) { backStackEntry ->
@@ -465,6 +468,7 @@ private suspend fun openIncomingExternalMedia(
     navController.navigate(Routes.player(EXTERNAL_MEDIA_ID)) {
         popUpTo(Routes.HOME) { inclusive = false }
     }
+    Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
 }
 
 private fun resolveExternalMediaItem(
@@ -487,6 +491,8 @@ private fun resolveExternalMediaItem(
         uriString = uriString,
         displayName = displayName,
         fallbackType = mediaType,
+        fallbackTitle = context.getString(R.string.media_fallback_untitled),
+        sharedFallbackTitle = context.getString(R.string.media_fallback_shared),
     )
     return ExternalMediaItem(
         uri = uriString,

@@ -52,9 +52,25 @@ if [ ! -f "$APK" ]; then
   echo "未找到 Release APK: $APK"
   exit 1
 fi
-APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
-if [ -n "$APKSIGNER" ]; then
-  PATH="$JAVA_HOME/bin:$PATH" "$APKSIGNER" verify "$APK"
+if [ ! -d "$ANDROID_HOME/build-tools" ]; then
+  echo "未找到 Android SDK build-tools 目录：$ANDROID_HOME/build-tools；已中止发布，APK 保留在 $APK" >&2
+  exit 1
+fi
+APKSIGNER=""
+while IFS= read -r build_tools_version; do
+  candidate="$ANDROID_HOME/build-tools/$build_tools_version/apksigner"
+  if [ -x "$candidate" ]; then
+    APKSIGNER="$candidate"
+  fi
+done < <(ls -1 "$ANDROID_HOME/build-tools" 2>/dev/null | sort -t. -k1,1n -k2,2n -k3,3n)
+if [ -z "$APKSIGNER" ]; then
+  echo "未找到可执行的 apksigner（$ANDROID_HOME/build-tools）；已中止发布，APK 保留在 $APK" >&2
+  exit 1
+fi
+echo "使用 $APKSIGNER 校验 APK 签名"
+if ! PATH="$JAVA_HOME/bin:$PATH" "$APKSIGNER" verify --verbose --print-certs "$APK"; then
+  echo "APK 签名校验失败；已中止发布，APK 保留在 $APK" >&2
+  exit 1
 fi
 
 git add app/build.gradle.kts

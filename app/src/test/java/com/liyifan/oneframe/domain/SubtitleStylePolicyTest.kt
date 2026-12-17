@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、SubtitleEdgeType、SubtitleStylePolicy
-[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、字幕位置三档底部安全比例、背景与边线参数、字幕文字颜色 ARGB 与前景映射、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试）
-[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、三档字幕位置底部安全比例（0.02/0.08/0.18 且标准与 Media3 默认 0.08 一致）、四种背景 ARGB 颜色与描边参数、四种字幕文字颜色 ARGB 前景映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE 及显示标签。
+[OUTPUT]: 导出 SubtitleStylePolicyTest（字号档位倍率、字幕位置三档底部安全比例、背景与边线参数、字幕文字颜色 ARGB 与前景映射、resolve 组合、解析与未知值回退默认、默认值、中文标签与档位顺序测试，以及 4 色 × 4 背景 × 白/中灰/黑帧合成对比度 ≥4.5:1 门禁与预设不透明度递进断言）
+[POS]: domain 层字幕样式纯规则的单元测试。锁定四档字号倍率、三档字幕位置底部安全比例（0.02/0.08/0.18 且标准与 Media3 默认 0.08 一致）、四种背景 ARGB 颜色（70% 轻量底 / 85% 半透明底 / 实底）与描边参数、四种字幕文字颜色 ARGB 前景映射、resolve 组合、未知存储键回落 STANDARD/SEMI/WHITE、显示标签及全组合合成对比度门禁。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,18 +25,18 @@ class SubtitleStylePolicyTest {
     }
 
     @Test
-    fun background_none_has_transparent_background_and_no_edge() {
+    fun background_none_has_readable_dark_backing_and_no_edge() {
         val style = SubtitleStylePolicy.captionStyle(SubtitleBackground.NONE)
-        assertEquals(0x00000000, style.backgroundColor)
+        assertEquals(0xB3000000.toInt(), style.backgroundColor)
         assertEquals(0xFFFFFFFF.toInt(), style.foregroundColor)
         assertEquals(SubtitleEdgeType.NONE, style.edgeType)
         assertEquals(0x00000000, style.windowColor)
     }
 
     @Test
-    fun background_outline_keeps_transparent_background_and_black_outline() {
+    fun background_outline_keeps_readable_dark_backing_and_black_outline() {
         val style = SubtitleStylePolicy.captionStyle(SubtitleBackground.OUTLINE)
-        assertEquals(0x00000000, style.backgroundColor)
+        assertEquals(0xB3000000.toInt(), style.backgroundColor)
         assertEquals(SubtitleEdgeType.OUTLINE, style.edgeType)
         assertEquals(0xFF000000.toInt(), style.edgeColor)
         assertEquals(0xFFFFFFFF.toInt(), style.foregroundColor)
@@ -45,7 +45,7 @@ class SubtitleStylePolicyTest {
     @Test
     fun background_semi_and_solid_set_black_background_without_edge() {
         val semi = SubtitleStylePolicy.captionStyle(SubtitleBackground.SEMI)
-        assertEquals(0x99000000.toInt(), semi.backgroundColor)
+        assertEquals(0xD9000000.toInt(), semi.backgroundColor)
         assertEquals(SubtitleEdgeType.NONE, semi.edgeType)
 
         val solid = SubtitleStylePolicy.captionStyle(SubtitleBackground.SOLID)
@@ -59,7 +59,7 @@ class SubtitleStylePolicyTest {
         val resolved = SubtitleStylePolicy.resolve(SubtitleSize.XLARGE, SubtitleBackground.OUTLINE)
         assertEquals(1.5f, resolved.fractionalTextSize, 0.0001f)
         assertEquals(SubtitleEdgeType.OUTLINE, resolved.captionStyle.edgeType)
-        assertEquals(0x00000000, resolved.captionStyle.backgroundColor)
+        assertEquals(0xB3000000.toInt(), resolved.captionStyle.backgroundColor)
     }
 
     @Test
@@ -107,17 +107,18 @@ class SubtitleStylePolicyTest {
         SubtitleTextColor.entries.forEach { color ->
             val none = SubtitleStylePolicy.captionStyle(SubtitleBackground.NONE, color)
             assertEquals(color.argb, none.foregroundColor)
-            assertEquals(0x00000000, none.backgroundColor)
+            assertEquals(0xB3000000.toInt(), none.backgroundColor)
             assertEquals(SubtitleEdgeType.NONE, none.edgeType)
 
             val outline = SubtitleStylePolicy.captionStyle(SubtitleBackground.OUTLINE, color)
             assertEquals(color.argb, outline.foregroundColor)
+            assertEquals(0xB3000000.toInt(), outline.backgroundColor)
             assertEquals(SubtitleEdgeType.OUTLINE, outline.edgeType)
             assertEquals(0xFF000000.toInt(), outline.edgeColor)
 
             val semi = SubtitleStylePolicy.captionStyle(SubtitleBackground.SEMI, color)
             assertEquals(color.argb, semi.foregroundColor)
-            assertEquals(0x99000000.toInt(), semi.backgroundColor)
+            assertEquals(0xD9000000.toInt(), semi.backgroundColor)
             assertEquals(SubtitleEdgeType.NONE, semi.edgeType)
 
             val solid = SubtitleStylePolicy.captionStyle(SubtitleBackground.SOLID, color)
@@ -225,5 +226,71 @@ class SubtitleStylePolicyTest {
         assertEquals("半透明", SubtitleStylePolicy.displayLabel(SubtitleBackground.SEMI))
         assertEquals("实底", SubtitleStylePolicy.displayLabel(SubtitleBackground.SOLID))
         assertTrue(SubtitleStylePolicy.CAPTION_BACKGROUNDS.containsAll(SubtitleBackground.entries))
+    }
+    @Test
+    fun every_text_color_and_background_combo_meets_contrast_on_video_frames() {
+        val frames = listOf(
+            "white" to 0xFFFFFFFF.toInt(),
+            "gray" to 0xFF808080.toInt(),
+            "black" to 0xFF000000.toInt(),
+        )
+        SubtitleBackground.entries.forEach { background ->
+            SubtitleTextColor.entries.forEach { textColor ->
+                val style = SubtitleStylePolicy.captionStyle(background, textColor)
+                frames.forEach { (frameName, frameArgb) ->
+                    val backdrop = compositeOverFrame(style.backgroundColor, frameArgb)
+                    val ratio = contrastRatio(style.foregroundColor, backdrop)
+                    assertTrue(
+                        "$background/$textColor over $frameName contrast=$ratio < 4.5",
+                        ratio >= 4.5,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun background_presets_keep_distinct_opacity_progression() {
+        val alphaNone = (SubtitleBackground.NONE.backgroundColor ushr 24) and 0xFF
+        val alphaOutline = (SubtitleBackground.OUTLINE.backgroundColor ushr 24) and 0xFF
+        val alphaSemi = (SubtitleBackground.SEMI.backgroundColor ushr 24) and 0xFF
+        val alphaSolid = (SubtitleBackground.SOLID.backgroundColor ushr 24) and 0xFF
+        assertEquals(alphaNone, alphaOutline)
+        assertTrue(alphaNone in 1..alphaSemi)
+        assertTrue(alphaSemi < alphaSolid)
+        assertEquals(0xFF, alphaSolid)
+        assertEquals(SubtitleEdgeType.OUTLINE, SubtitleBackground.OUTLINE.edgeType)
+        assertEquals(SubtitleEdgeType.NONE, SubtitleBackground.NONE.edgeType)
+    }
+
+    private fun compositeOverFrame(backgroundColor: Int, frameArgb: Int): Int {
+        val alpha = ((backgroundColor ushr 24) and 0xFF) / 255.0
+        fun channel(shift: Int): Int {
+            val bg = ((backgroundColor ushr shift) and 0xFF) * alpha
+            val frame = ((frameArgb ushr shift) and 0xFF) * (1.0 - alpha)
+            return (bg + frame).toInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+
+    private fun contrastRatio(firstArgb: Int, secondArgb: Int): Double {
+        val first = relativeLuminance(firstArgb)
+        val second = relativeLuminance(secondArgb)
+        return (maxOf(first, second) + 0.05) / (minOf(first, second) + 0.05)
+    }
+
+    private fun relativeLuminance(argb: Int): Double {
+        fun linearize(channel: Int): Double {
+            val normalized = channel / 255.0
+            return if (normalized <= 0.04045) {
+                normalized / 12.92
+            } else {
+                Math.pow((normalized + 0.055) / 1.055, 2.4)
+            }
+        }
+        val red = linearize((argb ushr 16) and 0xFF)
+        val green = linearize((argb ushr 8) and 0xFF)
+        val blue = linearize(argb and 0xFF)
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
     }
 }

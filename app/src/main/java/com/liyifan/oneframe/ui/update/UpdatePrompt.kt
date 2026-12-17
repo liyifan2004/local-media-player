@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（AlertDialog、LinearProgressIndicator、Surface、Text、TextButton、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components.AppButtons、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme、同包 localizedUpdateError 与 R.string.update_* 资源
 [OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供「立即更新」「稍后」「忽略此版本」操作，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、下载进度条与百分比文字、忙碌按钮 stateDescription）
-[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源并兼容旧 errorMessage；全部文案取自 strings_update 资源。
+[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案；被忽略版本显示「已忽略此版本，点按检查更新重新下载」而不再误报已是最新；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源并兼容旧 errorMessage；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -468,6 +468,9 @@ private fun updateStatusText(state: UpdateUiState): String = when {
             state.availableVersionName.orEmpty(),
         )
     state.hasError -> localizedUpdateError(state).orEmpty()
+    state.skippedVersion != null &&
+        state.availableVersionName == state.skippedVersion ->
+        stringResource(R.string.update_status_skipped, state.skippedVersion.orEmpty())
     state.lastCheckedAtMs != null -> stringResource(R.string.update_status_up_to_date)
     else -> stringResource(R.string.update_status_auto_check_hint)
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、Compose foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found、player_error_external_missing）
-[OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 分发加载态、媒体加载失败态 PlayerErrorContent 与主体 PlayerScreen；PlayerRoute 先把 state.loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed。
+[INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found、player_error_external_missing）
+[OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,51 +44,67 @@ fun PlayerRoute(
     } else {
         stringResource(playerLoadErrorMessageRes(loadError))
     }
-    val contentKey = when {
-        state.isLoading -> "loading"
-        loadError != null || state.errorMessage != null || state.item == null -> "error"
-        else -> "player"
+    val stage: PlayerRouteStage = when {
+        state.isLoading -> PlayerRouteStage.Loading
+        loadError != null || state.errorMessage != null || state.item == null -> PlayerRouteStage.Error(
+            message = loadErrorMessage ?: state.errorMessage ?: fallbackErrorMessage,
+        )
+        else -> PlayerRouteStage.Player(state)
     }
     AnimatedContent(
-        targetState = contentKey,
+        targetState = stage,
         transitionSpec = {
             fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
                 .togetherWith(
                     fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
                 )
         },
+        contentKey = { target ->
+            when (target) {
+                PlayerRouteStage.Loading -> "loading"
+                is PlayerRouteStage.Error -> "error:${target.message}"
+                is PlayerRouteStage.Player -> "player"
+            }
+        },
         label = "player-route-transition",
-    ) { targetKey ->
-    when (targetKey) {
-        "loading" -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(appColors.background),
-                contentAlignment = Alignment.Center,
-            ) {
-                DelayedLoadingIndicator()
+    ) { target ->
+        when (target) {
+            PlayerRouteStage.Loading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(appColors.background),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DelayedLoadingIndicator()
+                }
+            }
+
+            is PlayerRouteStage.Error -> {
+                PlayerErrorContent(
+                    message = target.message,
+                    onBack = onBack,
+                )
+            }
+
+            is PlayerRouteStage.Player -> {
+                PlayerScreen(
+                    state = target.state,
+                    viewModel = viewModel,
+                    onBack = onBack,
+                    onOpenDirectory = onOpenDirectory,
+                    onOpenSettings = onOpenSettings,
+                )
             }
         }
-
-        "error" -> {
-            PlayerErrorContent(
-                message = loadErrorMessage ?: state.errorMessage ?: fallbackErrorMessage,
-                onBack = onBack,
-            )
-        }
-
-        else -> {
-            PlayerScreen(
-                state = state,
-                viewModel = viewModel,
-                onBack = onBack,
-                onOpenDirectory = onOpenDirectory,
-                onOpenSettings = onOpenSettings,
-            )
-        }
     }
-    }
+}
+
+/** 播放页路由阶段：错误文案与非空条目随阶段携带，转场退出内容保留各自快照。 */
+private sealed interface PlayerRouteStage {
+    data object Loading : PlayerRouteStage
+    data class Error(val message: String) : PlayerRouteStage
+    data class Player(val state: PlayerUiState) : PlayerRouteStage
 }
 
 @StringRes

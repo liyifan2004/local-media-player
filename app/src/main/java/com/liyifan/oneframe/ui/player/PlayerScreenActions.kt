@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored ArrowBack/ArrowForward/VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、R.string.player_* 资源、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、resolveVideoFrameRate、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored ArrowBack/ArrowForward、VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、R.string.player_* 资源、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、resolveVideoFrameRate、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
 [OUTPUT]: 导出 PlayerScreenActions（播放页回调集合，含视频逐帧步进 stepFrame(direction)）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage(context, error)（经字符串资源返回错误文案）
-[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎，不依赖界面重组）。PlayerScreen 构造它并传给手势宿主、布局与弹层绑定；集中承载播放/暂停与受 settings.hapticsEnabled 控制的轻触觉反馈（经 performPlayerHaptic）、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态（定时停止结束优先显示结束态）、外挂字幕移除、外挂歌词移除、防误触锁定/解锁（锁定时收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏 HUD 与纵向模式，解锁时恢复控制层并重置自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）、视频逐帧步进（播放中先暂停并同步暂停态，读取视频轨帧率经 FrameStepPolicy 换算目标位置并 seek，更新进度与 HUD）；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions，保持原成员名与回调时机，HUD 与错误文案经 Context 取自字符串资源。
+[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎，不依赖界面重组）。PlayerScreen 以稳定键 remember 构造它并传给手势宿主、布局与弹层绑定；构造后不持有 settings/state 快照，倍速作用域、无痕与触觉开关按 settingsRepository.settings.value 实时读取，队列当前下标按 viewModel.uiState.value 实时读取；集中承载播放/暂停与受 settings.hapticsEnabled 控制的轻触觉反馈（经 performPlayerHaptic）、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态（定时停止结束优先显示结束态）、外挂字幕移除、外挂歌词移除、防误触锁定/解锁（锁定时收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏 HUD 与纵向模式，解锁时恢复控制层并重置自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）、视频逐帧步进（播放中先暂停并同步暂停态，读取视频轨帧率经 FrameStepPolicy 换算目标位置并 seek，更新进度与 HUD）；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions，保持原成员名与回调时机，HUD 与错误文案经 Context 取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,10 +53,8 @@ internal class PlayerScreenActions(
     private val engine: PlaybackEngine,
     private val player: Player,
     private val viewModel: PlayerViewModel,
-    private val settings: AppSettings,
     private val settingsRepository: AppSettingsRepository,
     private val haptic: HapticFeedback,
-    private val state: PlayerUiState,
     private val itemUri: String,
     private val ui: PlayerScreenState,
     private val itemUi: PlayerItemState,
@@ -172,7 +170,7 @@ internal class PlayerScreenActions(
         if (!ui.longPressHolding) {
             player.setPlaybackSpeed(clamped)
         }
-        if (persist && SpeedScopePolicy.shouldPersistSelectedSpeed(settings.speedScope)) {
+        if (persist && SpeedScopePolicy.shouldPersistSelectedSpeed(settingsRepository.settings.value.speedScope)) {
             settingsRepository.setRememberedSpeed(clamped)
         }
     }
@@ -261,20 +259,30 @@ internal class PlayerScreenActions(
     }
 
     val replayCurrent: () -> Unit = {
-        viewModel.replayCurrent(IncognitoPolicy.shouldPersistProgress(settings.incognitoPlayback))
+        viewModel.replayCurrent(
+            IncognitoPolicy.shouldPersistProgress(settingsRepository.settings.value.incognitoPlayback),
+        )
     }
 
     val retryCurrent: () -> Unit = { viewModel.retryCurrent() }
 
     val togglePlayPause: () -> Unit = {
         if (ui.isEnded) {
-            performPlayerHaptic(haptic, settings.hapticsEnabled, HapticFeedbackType.TextHandleMove)
+            performPlayerHaptic(
+                haptic,
+                settingsRepository.settings.value.hapticsEnabled,
+                HapticFeedbackType.TextHandleMove,
+            )
             replayCurrent()
             ui.isEnded = false
             ui.playWhenReady = true
             ui.isPlaying = true
         } else {
-            performPlayerHaptic(haptic, settings.hapticsEnabled, HapticFeedbackType.TextHandleMove)
+            performPlayerHaptic(
+                haptic,
+                settingsRepository.settings.value.hapticsEnabled,
+                HapticFeedbackType.TextHandleMove,
+            )
             if (player.playWhenReady) player.pause() else player.play()
             // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
             ui.playWhenReady = player.playWhenReady
@@ -575,7 +583,7 @@ internal class PlayerScreenActions(
     }
 
     val onSelectQueueIndex: (Int) -> Unit = { index ->
-        if (index != state.currentIndex) {
+        if (index != viewModel.uiState.value.currentIndex) {
             unlockForUserMediaChange()
             persistProgress(player.currentPosition, player.duration)
             viewModel.playIndex(index)

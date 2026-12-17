@@ -1,0 +1,276 @@
+/*
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖与立即提交、筛选排序标签、搜索失败、乐观收藏回滚、隐藏成功/失败、搜索历史增删清空）
+[POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖取消、内存重排、写库回滚与历史持久化关键路径。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.search
+
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaTagCrossRef
+import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.MediaSearchFilter
+import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private class FakeHistoryStore(initial: List<String> = emptyList()) : SearchHistoryStore {
+        var stored: List<String> = initial
+        var saveCalls: Int = 0
+
+        override fun load(): List<String> = stored
+
+        override fun save(history: List<String>) {
+            stored = history
+            saveCalls++
+        }
+    }
+
+    private data class Fixture(
+        val viewModel: SearchViewModel,
+        val mediaDao: FakeMediaItemDao,
+        val historyStore: FakeHistoryStore,
+    )
+
+    private fun createFixture(
+        scope: kotlinx.coroutines.CoroutineScope,
+        history: List<String> = emptyList(),
+    ): Fixture {
+        val mediaDao = FakeMediaItemDao(
+            initial = listOf(
+                makeMediaItem(
+                    id = 1L,
+                    folderId = 1L,
+                    title = "Alpha Clip",
+                    fileName = "alpha_clip.mp4",
+                    mediaType = MediaType.VIDEO,
+                    parentPath = "",
+                    isFavorite = true,
+                ),
+                makeMediaItem(
+                    id = 2L,
+                    folderId = 1L,
+                    title = "Beta Song",
+                    fileName = "beta_song.mp3",
+                    mediaType = MediaType.AUDIO,
+                    parentPath = "",
+                    durationMs = 60_000L,
+                    positionMs = 10_000L,
+                ),
+                makeMediaItem(
+                    id = 3L,
+                    folderId = 1L,
+                    title = "Alpha Part 2",
+                    fileName = "alpha_part_2.mp4",
+                    mediaType = MediaType.VIDEO,
+                    parentPath = "",
+                    positionMs = 60_000L,
+                ),
+            ),
+        )
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                com.liyifan.oneframe.data.ImportedFolderEntity(
+                    id = 1L,
+                    name = "Movies",
+                    sourcePath = "Movies",
+                    importedAt = 1L,
+                ),
+            ),
+            mediaDao = mediaDao,
+        )
+        val tagDao = FakeTagDao(
+            initialTags = listOf(TagEntity(id = 5L, name = "Action", createdAt = 1L)),
+            initialRefs = listOf(
+                MediaTagCrossRef(mediaId = 1L, tagId = 5L),
+                MediaTagCrossRef(mediaId = 3L, tagId = 5L),
+            ),
+        )
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDao,
+            externalScope = scope,
+            tagDao = tagDao,
+        )
+        val historyStore = FakeHistoryStore(history)
+        return Fixture(
+            viewModel = SearchViewModel(repository, historyStore),
+            mediaDao = mediaDao,
+            historyStore = historyStore,
+        )
+    }
+
+    private fun SearchPhase.Results.ids(): List<Long> = items.map { it.item.id }
+
+    @Test
+    fun debounce_waits_200ms_before_searching_and_records_history() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("alpha")
+        advanceTimeBy(199)
+        runCurrent()
+        assertEquals(SearchPhase.Idle, viewModel.uiState.value.phase)
+
+        advanceTimeBy(1)
+        runCurrent()
+        val results = viewModel.uiState.value.phase as SearchPhase.Results
+        assertEquals(2, results.unfilteredCount)
+        assertEquals(listOf(1L, 3L), results.ids())
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+        assertEquals(listOf("alpha"), viewModel.uiState.value.history)
+    }
+
+    @Test
+    fun submit_query_skips_debounce_and_blank_query_returns_to_idle() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("alpha")
+        viewModel.submitQuery()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.phase is SearchPhase.Results)
+
+        viewModel.clearQuery()
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals(SearchPhase.Idle, viewModel.uiState.value.phase)
+    }
+
+    @Test
+    fun filters_sorting_and_tag_filter_rebuild_results_in_memory() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        viewModel.onQueryChange("a")
+        viewModel.submitQuery()
+        advanceUntilIdle()
+
+        viewModel.onFilterSelect(MediaSearchFilter.VIDEO)
+        assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+
+        viewModel.setFavoritesOnly(true)
+        assertEquals(listOf(1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+
+        viewModel.clearFilters()
+        assertEquals(3, (viewModel.uiState.value.phase as SearchPhase.Results).items.size)
+
+        viewModel.setTagFilter(5L)
+        assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+
+        viewModel.setTagFilter(null)
+        viewModel.setSortField(MediaSortField.SIZE)
+        viewModel.toggleSortDirection()
+        // 默认名称升序，切换降序后结果按大小降序：id 3 (3000) 在首位。
+        assertEquals(listOf(3L, 2L, 1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+        assertEquals(SortDirection.DESC, viewModel.uiState.value.sortDirection)
+    }
+
+    @Test
+    fun search_failure_sets_error_phase_with_raw_detail() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        fixture.mediaDao.searchFailure = IllegalStateException("database closed")
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("alpha")
+        advanceTimeBy(200)
+        runCurrent()
+
+        assertEquals(
+            SearchPhase.Error(SearchError.Failed("database closed")),
+            viewModel.uiState.value.phase,
+        )
+    }
+
+    @Test
+    fun toggle_favorite_rolls_back_and_reports_failure() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        viewModel.onHistorySelect("a")
+        runCurrent()
+        val item = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 2L }.item
+
+        fixture.mediaDao.favoriteFailure = IllegalStateException("write failed")
+        viewModel.toggleFavorite(item)
+        advanceUntilIdle()
+
+        val afterFailure = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 2L }.item
+        assertEquals(false, afterFailure.isFavorite)
+        assertEquals(SearchMessage.FavoriteUpdateFailed, viewModel.uiState.value.message)
+        viewModel.consumeMessage()
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun hide_result_removes_item_on_success_and_keeps_on_failure() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        viewModel.onHistorySelect("a")
+        runCurrent()
+        val resultItem = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 1L }.item
+
+        fixture.mediaDao.hiddenFailure = IllegalStateException("write failed")
+        viewModel.hideResult(resultItem)
+        advanceUntilIdle()
+        assertEquals(SearchMessage.HideFailed, viewModel.uiState.value.message)
+        assertEquals(3, (viewModel.uiState.value.phase as SearchPhase.Results).items.size)
+
+        viewModel.consumeMessage()
+        fixture.mediaDao.hiddenFailure = null
+        viewModel.hideResult(resultItem)
+        advanceUntilIdle()
+        assertEquals(SearchMessage.Hidden("Alpha Clip"), viewModel.uiState.value.message)
+        assertEquals(listOf(3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+    }
+
+    @Test
+    fun search_history_supports_select_remove_and_clear() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope, history = listOf("old", "older"))
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        assertEquals(listOf("old", "older"), viewModel.uiState.value.history)
+
+        viewModel.onHistorySelect("alpha")
+        runCurrent()
+        assertEquals("alpha", viewModel.uiState.value.query)
+        assertEquals(listOf("alpha", "old", "older"), viewModel.uiState.value.history)
+
+        viewModel.removeHistoryItem("OLD")
+        assertEquals(listOf("alpha", "older"), fixture.historyStore.stored)
+        assertTrue(fixture.historyStore.saveCalls >= 2)
+
+        viewModel.clearHistory()
+        assertEquals(emptyList<String>(), viewModel.uiState.value.history)
+        assertEquals(emptyList<String>(), fixture.historyStore.stored)
+    }
+}

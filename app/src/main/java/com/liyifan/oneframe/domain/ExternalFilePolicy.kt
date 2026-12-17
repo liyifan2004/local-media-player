@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net.URI、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
-[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、firstSupportedIncomingUri、displayTitleFromUri、mediaTypeFromMime）
+[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
 [POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -65,11 +65,13 @@ object ExternalFilePolicy {
     fun firstSupportedIncomingUri(candidates: List<String?>): String? =
         supportedIncomingUris(candidates).firstOrNull()
 
-    /** 生成展示标题：优先 displayName，其次 URI 路径末段，均无有效文本时按来源回退。 */
+    /** 生成展示标题：优先 displayName，其次 URI 路径末段，均无有效文本时按来源回退；回退文案可由调用层本地化传入。 */
     fun displayTitleFromUri(
         uriString: String,
         displayName: String?,
         fallbackType: MediaType,
+        fallbackTitle: String = FALLBACK_TITLE,
+        sharedFallbackTitle: String = SHARED_FALLBACK_TITLE,
     ): String {
         val fromDisplayName = cleanTitle(displayName)
         if (fromDisplayName.isNotEmpty()) {
@@ -80,9 +82,9 @@ object ExternalFilePolicy {
             return truncateCodePoints(fromPath, MAX_TITLE_CODE_POINTS)
         }
         return if (uriString.trim().startsWith(CONTENT_PREFIX, ignoreCase = true)) {
-            SHARED_FALLBACK_TITLE
+            sharedFallbackTitle.ifBlank { SHARED_FALLBACK_TITLE }
         } else {
-            FALLBACK_TITLE
+            fallbackTitle.ifBlank { FALLBACK_TITLE }
         }
     }
 

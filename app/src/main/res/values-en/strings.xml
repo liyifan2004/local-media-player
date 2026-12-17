@@ -11,6 +11,11 @@
     <string name="shortcut_continue_long">Continue Watching</string>
     <string name="shortcut_continue_disabled">This device cannot open the Continue Watching shortcut</string>
     <string name="shortcut_continue_empty">No unfinished media to continue</string>
+    <string name="media_fallback_untitled">Untitled Media</string>
+    <string name="media_fallback_network">Network Media</string>
+    <string name="media_fallback_shared">Shared Media</string>
+    <string name="playlist_fallback_file_stem">Playlist</string>
+    <string name="external_media_no_progress">Media opened from another app plays temporarily and does not save playback progress</string>
     <string name="external_media_unsupported">Unable to open: only local video or audio files are supported</string>
     <string name="deep_link_invalid">Unable to open link</string>
     <string name="widget_continue_watching_label">Continue Watching</string>
