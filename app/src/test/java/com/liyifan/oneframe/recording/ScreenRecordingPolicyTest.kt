@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingDimensions、ScreenRecordingError、ScreenRecordingForegroundMode、ScreenRecordingOutcome、ScreenRecordingPolicy、toOutcome）
-[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定、音频编码参数与服务类型模式判定、错误到结果映射的单元测试）
+[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定、音频编码参数与服务类型模式判定、错误到结果映射、遗留 IS_PENDING 条目处置判定的单元测试）
 [POS]: recording 包纯规则的单元测试。锁定屏幕录制输出文件名、分辨率约束、音频录制参数与前台服务类型判定契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -317,6 +317,42 @@ class ScreenRecordingPolicyTest {
         assertEquals(
             ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE,
             ScreenRecordingPolicy.foregroundMode(recordAudio = true, sdkInt = 35),
+        )
+    }
+
+    @Test
+    fun pending_media_disposition_keeps_on_query_failure_forgets_missing_or_committed_and_deletes_pending() {
+        assertEquals(
+            PendingMediaDisposition.KEEP,
+            ScreenRecordingPolicy.pendingMediaDisposition(
+                queryFailed = true,
+                entryFound = false,
+                isPending = false,
+            ),
+        )
+        assertEquals(
+            PendingMediaDisposition.FORGET,
+            ScreenRecordingPolicy.pendingMediaDisposition(
+                queryFailed = false,
+                entryFound = false,
+                isPending = false,
+            ),
+        )
+        assertEquals(
+            PendingMediaDisposition.DELETE,
+            ScreenRecordingPolicy.pendingMediaDisposition(
+                queryFailed = false,
+                entryFound = true,
+                isPending = true,
+            ),
+        )
+        assertEquals(
+            PendingMediaDisposition.FORGET,
+            ScreenRecordingPolicy.pendingMediaDisposition(
+                queryFailed = false,
+                entryFound = true,
+                isPending = false,
+            ),
         )
     }
 

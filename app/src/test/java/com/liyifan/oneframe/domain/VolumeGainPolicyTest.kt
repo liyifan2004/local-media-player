@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.VolumeGainPolicy
-[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸与 PCM16/PCM Float 增益削波测试）
-[POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益、关键档位磁吸与削波保护。
+[OUTPUT]: 导出 VolumeGainPolicyTest（应用内音量 0–200% 映射、拖拽调节、关键档位磁吸、PCM16/PCM Float 软限幅与非有限值保护测试）
+[POS]: domain 层音量增益规则的单元测试。锁定低音量衰减、超 100% 软件增益、关键档位磁吸、软限幅防失真与非有限值保护。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.domain
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeGainPolicyTest {
@@ -40,14 +41,18 @@ class VolumeGainPolicyTest {
     }
 
     @Test
-    fun pcm_gain_scales_samples_and_clips_without_wrapping() {
+    fun pcm_gain_scales_samples_with_soft_limit_without_wrapping() {
         assertEquals(1000.toShort(), VolumeGainPolicy.applyGainPcm16(500.toShort(), 2f))
         assertEquals((-1000).toShort(), VolumeGainPolicy.applyGainPcm16((-500).toShort(), 2f))
-        assertEquals(Short.MAX_VALUE, VolumeGainPolicy.applyGainPcm16(30000.toShort(), 2f))
-        assertEquals(Short.MIN_VALUE, VolumeGainPolicy.applyGainPcm16((-30000).toShort(), 2f))
+        val loudPositive = VolumeGainPolicy.applyGainPcm16(30000.toShort(), 2f)
+        val loudNegative = VolumeGainPolicy.applyGainPcm16((-30000).toShort(), 2f)
+        assertTrue(loudPositive in 30001..Short.MAX_VALUE.toInt())
+        assertTrue(loudNegative in Short.MIN_VALUE.toInt()..(-30001))
+        assertTrue(kotlin.math.abs(loudPositive + loudNegative) <= 1)
+        assertTrue(loudPositive < Short.MAX_VALUE)
         assertEquals(0.toShort(), VolumeGainPolicy.applyGainPcm16(0.toShort(), 2f))
         assertArrayEquals(
-            shortArrayOf(100, -200, Short.MAX_VALUE),
+            shortArrayOf(100, -200, loudPositive),
             VolumeGainPolicy.applyGain(shortArrayOf(50, -100, 30000), 2f),
         )
     }
@@ -63,12 +68,28 @@ class VolumeGainPolicyTest {
     }
 
     @Test
-    fun pcm_float_gain_scales_and_clips_to_unit_range() {
+    fun pcm_float_gain_scales_linearly_below_knee_and_soft_limits_above_knee() {
         assertEquals(0.5f, VolumeGainPolicy.applyGainPcmFloat(0.25f, 2f), 0.0001f)
         assertEquals(-0.5f, VolumeGainPolicy.applyGainPcmFloat(-0.25f, 2f), 0.0001f)
-        assertEquals(1f, VolumeGainPolicy.applyGainPcmFloat(0.75f, 2f), 0.0001f)
-        assertEquals(-1f, VolumeGainPolicy.applyGainPcmFloat(-0.75f, 2f), 0.0001f)
+        val positive = VolumeGainPolicy.applyGainPcmFloat(0.75f, 2f)
+        val negative = VolumeGainPolicy.applyGainPcmFloat(-0.75f, 2f)
+        assertEquals(0.5f + 0.5f * kotlin.math.tanh(2f), positive, 0.0005f)
+        assertEquals(-positive, negative, 0.0001f)
+        assertTrue(positive in 0.5f..1f)
+        assertTrue(positive < 1f)
         assertEquals(0f, VolumeGainPolicy.applyGainPcmFloat(0f, 2f), 0.0001f)
+    }
+
+    @Test
+    fun soft_limit_is_monotonic_and_never_hard_clips() {
+        val samples = listOf(0.4f, 0.5f, 0.75f, 0.9f, 1.5f, 2f, 5f)
+        val limited = samples.map(VolumeGainPolicy::softLimit)
+        for (index in 1 until limited.size) {
+            assertTrue(limited[index] > limited[index - 1])
+        }
+        assertTrue(limited.all { it > 0f && it < 1f })
+        assertEquals(0.4f, VolumeGainPolicy.softLimit(0.4f), 0.0001f)
+        assertTrue(VolumeGainPolicy.applyGainPcmFloat(0.9f, 2f) > 0.9f)
     }
 
     @Test

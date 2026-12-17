@@ -4,7 +4,8 @@ parent: ../../../../../../../../CLAUDE.md
 members:
   AbRepeatPolicyTest.kt: A-B 循环片段规则测试：空状态与清除、A 点 0 与正位置、A 点负位置与超出已知时长、未知时长允许设置、重设 A 清空 B、B 点缺 A 拒绝、最小间隔 1 秒与早于 A 拒绝、已知时长越界与未知时长允许、替换既有 B 点、到达 B 触发与 B 前不触发、仅单点或倒序范围不激活、格式占位回退（13 个用例）
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
-  PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）与进度落盘规则测试（15 个用例）
+  PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）、进度落盘规则与 shouldPersistImmediately 暂停/seek 准入（正 mediaId、时长已知、非无痕）测试（16 个用例）
+  PlaybackTransportPolicyTest.kt: 播放传输纯规则测试：HTTP/HTTPS 判定网络传输、content/file/android.resource/裸路径/ftp/null/空白判定本地、超时/重试/缓冲阈值正数与顺序约束（3 个用例）
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）
   QueuePlaybackPolicyTest.kt: 整目录播放队列纯规则测试：过滤非法/去重保序、空输入、顺序不调用随机源、Fisher-Yates 注入随机源确定性/越界/完整置换/首项可变、起始媒体解析与下标（17 个用例）
   PlaybackQueuePolicyTest.kt: 播放队列顺序规则测试：手动下一首、播放结束自动前进、OFF/ALL/ONE 循环、单条目、空队列、越界索引与中文标签；resolveEndAction 与 autoPlayNext 组合；removeQueueItem 移除当前项/前后项/单条目/越界/下标调整与 restoreQueueItem 撤销恢复（36 个用例）
@@ -43,7 +44,7 @@ members:
   TagPolicyTest.kt: 媒体标签纯规则测试：名称空白折叠与空串、空名拒绝、按码点限制与 emoji 代理对不切坏、首尾空白不计长度、控制字符/换行/制表符/斜杠拒绝、超长校验、错误文案可读性、查询空白与大小写不敏感匹配、自然序排序与 id 兜底、三态 ALL/SOME/NONE 判定、缺失媒体条目与重复 id、空媒体集合返回 NONE、applyToggle 全选移除与部分/未选添加、全选状态逐媒体切换后归零、标签合并校验 SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、合并目标过滤与说明文案、TagMergeStats 统计、filterSummaries 过滤保序与空白/大小写/无匹配（25 个用例）
   PlayerControlMathTest.kt: 双击区域、长按连续跳转阈值/边界/步数、手势进度、进度边缘磁吸、亮度与音量计算规则测试（9 个用例）
   PlaybackSpeedPolicyTest.kt: 倍速范围、步进、预设、预设磁吸、长按 2x 与格式化测试（6 个用例）
-  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸与 PCM16/PCM Float 增益削波及非有限值保护测试（7 个用例）
+  VolumeGainPolicyTest.kt: 应用内音量 0–200% 映射、拖拽、关键档位磁吸、PCM16/PCM Float 线性区与软限幅、softLimit 单调不硬削波与非有限值保护测试（8 个用例）
   AudioEqualizerPolicyTest.kt: 音频均衡器纯规则测试：六种预设固定 5 段增益表与范围、5 个中心频率升序、增益格式化、默认与自定义边界夹取及上下界颠倒、归一化越界夹取与错长度/null 回退、5 段范围校验、预设解析大小写与非法回退 FLAT、中文标签、可选项不含 CUSTOM、默认常量、5→3/1/10 段与非法段数映射、resetCustom/normalizeBandValues/updateBand 编辑夹取与非法长度回退、assignedPresetAfterManualEdit 归属识别为预设或 CUSTOM、frequencyLabel/customLabel 频段标签（20 个用例）
   SleepTimerPolicyTest.kt: 定时停止截止、到期判断、倒计时格式、播完停止、自定义分钟夹取上下界/0/负数/超大值、startCustom 截止时间与 customMinutes、CUSTOM 不触发播完停止与渐弱因子线性/越界夹取/单调性/暂停判定/常量一致性测试（12 个用例）
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）

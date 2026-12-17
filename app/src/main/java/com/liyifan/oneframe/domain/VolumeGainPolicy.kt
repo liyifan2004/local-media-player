@@ -1,13 +1,15 @@
 /*
-[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math.roundToInt
-[OUTPUT]: 导出 VolumeGainPolicy（0–200% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与削波）
-[POS]: domain 层的应用内音量规则。低于 100% 用播放器音量衰减以突破系统最小音量限制；高于 100% 用软件增益突破系统最大音量限制。
+[INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 kotlin.math（abs、roundToInt、tanh）
+[OUTPUT]: 导出 VolumeGainPolicy（0–200% 应用内音量、拖拽调节、关键档位磁吸、播放器音量与软件增益拆分、PCM16 与 PCM Float 增益与软限幅）
+[POS]: domain 层的应用内音量规则。低于 100% 用播放器音量衰减以突破系统最小音量限制；高于 100% 用软件增益突破系统最大音量限制，超过膝点的采样经 tanh 软限幅平滑压缩到 [-1, 1] 避免硬削波失真。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.tanh
 
 object VolumeGainPolicy {
     const val MIN_LEVEL: Float = 0f
@@ -44,9 +46,14 @@ object VolumeGainPolicy {
     fun percentLabel(level: Float): String =
         "${(clampLevel(level) * 100f).roundToInt()}%"
 
+    /** 软限幅膝点：归一化幅度低于该值时保持线性，超过后经 tanh 平滑压缩到 1 以内。 */
+    private const val SOFT_CLIP_KNEE: Float = 0.5f
+
     fun applyGainPcm16(sample: Short, gain: Float): Short {
         val safeGain = if (gain.isNaN()) 1f else gain.coerceAtLeast(0f)
-        return (sample * safeGain).roundToInt()
+        val normalized = sample.toFloat() / Short.MAX_VALUE.toFloat()
+        val limited = softLimit(normalized * safeGain)
+        return (limited * Short.MAX_VALUE.toFloat()).roundToInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
     }
@@ -54,11 +61,21 @@ object VolumeGainPolicy {
     fun applyGain(samples: ShortArray, gain: Float): ShortArray =
         ShortArray(samples.size) { index -> applyGainPcm16(samples[index], gain) }
 
-    /** PCM Float 采样放大并削波到 [-1, 1]；非有限采样归零，非有限增益回退为 1，负增益归零。 */
+    /** PCM Float 采样放大并软限幅到 [-1, 1]；非有限采样归零，非有限增益回退为 1，负增益归零。 */
     fun applyGainPcmFloat(sample: Float, gain: Float): Float {
         if (!sample.isFinite()) return 0f
         val safeGain = if (gain.isFinite()) gain.coerceAtLeast(0f) else 1f
         if (safeGain == 0f) return 0f
-        return (sample * safeGain).coerceIn(-1f, 1f)
+        return softLimit(sample * safeGain)
+    }
+
+    /** 线性区保持不变，超过膝点后按 tanh 渐近压缩到 [-1, 1]，单调且无硬削波。 */
+    fun softLimit(sample: Float): Float {
+        if (!sample.isFinite()) return if (sample > 0f) 1f else if (sample < 0f) -1f else 0f
+        val magnitude = abs(sample)
+        if (magnitude <= SOFT_CLIP_KNEE) return sample
+        val headroom = 1f - SOFT_CLIP_KNEE
+        val compressed = SOFT_CLIP_KNEE + headroom * tanh((magnitude - SOFT_CLIP_KNEE) / headroom)
+        return if (sample < 0f) -compressed else compressed
     }
 }

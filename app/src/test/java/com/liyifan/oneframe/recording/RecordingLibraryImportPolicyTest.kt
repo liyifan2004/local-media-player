@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingLibraryImportPolicy、RecordingSavedSegment）与 domain（MediaType、PlannedImportFolder）
-[OUTPUT]: 导出 RecordingLibraryImportPolicyTest（sourcePath 归一化、空列表返回 null、非法 URI 过滤与去重、多分段保序、title 去扩展名与空白回退、duration/size/date 映射、relativePath/parentPath/fileName 与文件夹名回退的单元测试）
+[OUTPUT]: 导出 RecordingLibraryImportPolicyTest（sourcePath 归一化、空列表返回 null、非法 URI 过滤与去重、多分段保序、title 去扩展名与空白回退、duration/size/date 映射、relativePath/parentPath/fileName、文件夹名回退与分段载荷编解码往返/坏数据过滤的单元测试）
 [POS]: recording 包录屏入库纯规则的单元测试。锁定分段数据到 PlannedImportFolder 的转换契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -197,5 +197,46 @@ class RecordingLibraryImportPolicyTest {
         val plan = RecordingLibraryImportPolicy.buildPlan(listOf(segment()), folderName = "   ")
         assertNotNull(plan)
         assertEquals("OneFrame", plan!!.name)
+    }
+
+    @Test
+    fun segment_payload_round_trips_arbitrary_characters() {
+        val original = listOf(
+            segment(
+                uri = "content://media/external/video/media/1?x=1:2|3",
+                fileName = "OneFrame: 测试\n名字.mp4",
+                sizeBytes = Long.MAX_VALUE,
+                durationMs = 0L,
+                dateAddedMs = -123L,
+            ),
+            segment(uri = "content://media/external/video/media/2"),
+        )
+        val encoded = RecordingLibraryImportPolicy.encodeSegments(original)
+        assertEquals(2, encoded.size)
+        assertEquals(original, RecordingLibraryImportPolicy.decodeSegments(encoded))
+    }
+
+    @Test
+    fun malformed_segment_payloads_are_dropped() {
+        assertEquals(
+            emptyList<RecordingSavedSegment>(),
+            RecordingLibraryImportPolicy.decodeSegments(
+                listOf(
+                    "",
+                    "5",
+                    "5:abc",
+                    "10:hello",
+                    "1:a1:b1:c1:d1:extra",
+                    "1:a1:b1:x1:d1:e",
+                    "1:a1:b1:c1:d1:",
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(segment()),
+            RecordingLibraryImportPolicy.decodeSegments(
+                listOf(RecordingLibraryImportPolicy.encodeSegment(segment()), "bad", "3:abc"),
+            ),
+        )
     }
 }

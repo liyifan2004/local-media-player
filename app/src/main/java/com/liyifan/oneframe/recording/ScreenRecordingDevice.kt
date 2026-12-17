@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
-[OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、createRecorder、configureRecorder）
-[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
+[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 PendingMediaDisposition、RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
+[OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、cleanupStalePendingOutputs、createRecorder、configureRecorder）
+[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；MediaStore 待提交条目的 URI 记入 SharedPreferences，提交或删除成功后移除，服务启动时经 cleanupStalePendingOutputs 按 ScreenRecordingPolicy.pendingMediaDisposition 清理进程被杀遗留的 IS_PENDING 条目；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -103,6 +103,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
                 context.contentResolver.update(uri, completed, null, null)
             }.onFailure { AppLog.e(TAG, "提交录屏 MediaStore 输出失败 uri=$uri", it) }
                 .getOrDefault(0)
+            if (updated > 0) clearPendingUri(uri)
             return updated > 0
         }
         val file = target.file ?: return false
@@ -113,6 +114,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
         val uri = target.mediaStoreUri
         if (target.savedToMediaStore && uri != null) {
             runCatching { context.contentResolver.delete(uri, null, null) }
+                .onSuccess { clearPendingUri(uri) }
                 .onFailure { AppLog.w(TAG, "删除录屏 MediaStore 条目失败 uri=$uri", it) }
         }
         val file = target.file
@@ -121,6 +123,60 @@ internal class ScreenRecordingDevice(private val context: Context) {
                 .onFailure { AppLog.w(TAG, "删除录屏本地文件失败 file=${file.name}", it) }
         }
     }
+
+    /** 清理上次进程异常退出遗留的 IS_PENDING MediaStore 条目，避免永久不可见占用存储。 */
+    fun cleanupStalePendingOutputs() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val pending = synchronized(pendingLock) { pendingUris() }
+        if (pending.isEmpty()) return
+        val remaining = mutableSetOf<String>()
+        for (uriValue in pending) {
+            val uri = runCatching { Uri.parse(uriValue) }.getOrNull() ?: continue
+            val queryResult = queryPendingState(uri)
+            when (
+                ScreenRecordingPolicy.pendingMediaDisposition(
+                    queryFailed = queryResult == null,
+                    entryFound = queryResult?.entryFound == true,
+                    isPending = queryResult?.isPending == true,
+                )
+            ) {
+                PendingMediaDisposition.KEEP -> remaining.add(uriValue)
+                PendingMediaDisposition.FORGET -> Unit
+                PendingMediaDisposition.DELETE -> {
+                    val deleteFailed = runCatching {
+                        context.contentResolver.delete(uri, null, null)
+                    }.onFailure {
+                        AppLog.w(TAG, "删除遗留 IS_PENDING 录屏条目失败 uri=$uri", it)
+                    }.isFailure
+                    if (deleteFailed) remaining.add(uriValue)
+                }
+            }
+        }
+        synchronized(pendingLock) {
+            pendingPreferences().edit().putStringSet(KEY_PENDING_URIS, remaining).commit()
+        }
+    }
+
+    private data class PendingQueryResult(val entryFound: Boolean, val isPending: Boolean)
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun queryPendingState(uri: Uri): PendingQueryResult? = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(MediaStore.Video.Media.IS_PENDING),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) {
+                return@use PendingQueryResult(entryFound = false, isPending = false)
+            }
+            val pendingIndex = cursor.getColumnIndex(MediaStore.Video.Media.IS_PENDING)
+            val isPending = pendingIndex >= 0 && !cursor.isNull(pendingIndex) &&
+                cursor.getInt(pendingIndex) != 0
+            PendingQueryResult(entryFound = true, isPending = isPending)
+        } ?: PendingQueryResult(entryFound = false, isPending = false)
+    }.onFailure { AppLog.w(TAG, "查询遗留录屏条目失败 uri=$uri", it) }.getOrNull()
 
     fun readSavedSegment(target: ScreenRecordingOutputTarget): RecordingSavedSegment? {
         if (!target.savedToMediaStore || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
@@ -204,11 +260,13 @@ internal class ScreenRecordingDevice(private val context: Context) {
             context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
         }.onFailure { AppLog.e(TAG, "创建 MediaStore 录屏输出失败 fileName=$fileName", it) }
             .getOrNull() ?: return null
+        recordPendingUri(uri)
         val descriptor = runCatching { context.contentResolver.openFileDescriptor(uri, "w") }
             .onFailure { AppLog.e(TAG, "打开录屏输出描述符失败 uri=$uri", it) }
             .getOrNull()
         if (descriptor == null) {
             runCatching { context.contentResolver.delete(uri, null, null) }
+                .onSuccess { clearPendingUri(uri) }
                 .onFailure { AppLog.w(TAG, "回滚录屏 MediaStore 条目失败 uri=$uri", it) }
             return null
         }
@@ -251,7 +309,32 @@ internal class ScreenRecordingDevice(private val context: Context) {
         )
     }
 
+    private fun pendingPreferences() =
+        context.applicationContext.getSharedPreferences(PENDING_PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    private fun pendingUris(): Set<String> =
+        pendingPreferences().getStringSet(KEY_PENDING_URIS, emptySet())?.toSet().orEmpty()
+
+    private fun recordPendingUri(uri: Uri) {
+        synchronized(pendingLock) {
+            val updated = pendingUris() + uri.toString()
+            pendingPreferences().edit().putStringSet(KEY_PENDING_URIS, updated).commit()
+        }
+    }
+
+    private fun clearPendingUri(uri: Uri) {
+        synchronized(pendingLock) {
+            val current = pendingUris()
+            val updated = current - uri.toString()
+            if (updated == current) return
+            pendingPreferences().edit().putStringSet(KEY_PENDING_URIS, updated).commit()
+        }
+    }
+
     private companion object {
         const val TAG = "ScreenRecordingDevice"
+        const val PENDING_PREFERENCES_NAME = "screen_recording_pending"
+        const val KEY_PENDING_URIS = "pending_uris"
+        val pendingLock = Any()
     }
 }

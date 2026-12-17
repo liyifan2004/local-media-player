@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Media3 BaseAudioProcessor、AudioProcessor、C.ENCODING_PCM_16BIT 与 C.ENCODING_PCM_FLOAT、java.nio.ByteBuffer/ByteOrder 与 domain.VolumeGainPolicy
 [OUTPUT]: 导出 GainAudioProcessor（可在线调整软件增益的 PCM16 与 PCM Float 音频处理器）
-[POS]: playback 层的音频增益处理器，接入 ExoPlayer 的 DefaultAudioSink 处理器链。音量超过 100% 时放大 PCM16 采样或 PCM Float 采样并削波到 [-1, 1]，其它编码格式自动旁路。
+[POS]: playback 层的音频增益处理器，接入 ExoPlayer 的 DefaultAudioSink 处理器链。音量超过 100% 时放大 PCM16 采样或 PCM Float 采样并经 VolumeGainPolicy 软限幅平滑压缩到 [-1, 1]，其它编码格式自动旁路。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

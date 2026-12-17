@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
-[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射）
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、PendingMediaDisposition、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射、遗留 IS_PENDING 条目处置判定）
 [POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名与分段文件名、计算安全偶数分辨率与按旋转后方向尺寸、选择前台服务类型模式与判断是否录制麦克风、映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -37,6 +37,12 @@ enum class ScreenRecordingForegroundMode {
 fun ScreenRecordingError.toOutcome(): ScreenRecordingOutcome = when (this) {
     ScreenRecordingError.PERMISSION_DENIED -> ScreenRecordingOutcome.PERMISSION_DENIED
     else -> ScreenRecordingOutcome.FAILED
+}
+
+enum class PendingMediaDisposition {
+    DELETE,
+    FORGET,
+    KEEP,
 }
 
 data class RecordingDimensions(val width: Int, val height: Int) {
@@ -154,6 +160,18 @@ object ScreenRecordingPolicy {
         sdkInt < FOREGROUND_SERVICE_TYPE_MIN_SDK -> ScreenRecordingForegroundMode.NONE
         recordAudio -> ScreenRecordingForegroundMode.MEDIA_PROJECTION_AND_MICROPHONE
         else -> ScreenRecordingForegroundMode.MEDIA_PROJECTION
+    }
+
+    /** 遗留待清理 MediaStore 条目处置：查询失败保留待下次重试，条目已不存在则遗忘记录，仍处于 pending 则删除。 */
+    fun pendingMediaDisposition(
+        queryFailed: Boolean,
+        entryFound: Boolean,
+        isPending: Boolean,
+    ): PendingMediaDisposition = when {
+        queryFailed -> PendingMediaDisposition.KEEP
+        !entryFound -> PendingMediaDisposition.FORGET
+        isPending -> PendingMediaDisposition.DELETE
+        else -> PendingMediaDisposition.FORGET
     }
 
     private fun Int.toEvenAtLeastTwo(): Int = (this and 1.inv()).coerceAtLeast(MIN_EDGE_PX)

@@ -1,0 +1,101 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、java.net（ConnectException、SocketTimeoutException、UnknownHostException）、暂时目录；依赖主源码 update（UpdateInstallPolicy、ApkValidation、UpdateErrorPolicy、UpdateErrorKind）
+[OUTPUT]: 导出 UpdateInstallPolicyTest（APK 路径校验、检查异常归类与可重试判定测试）
+[POS]: update 层安装校验与错误归类纯规则的单元测试。锁定缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试，以及结构化错误文案与详情字段。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.update
+
+import java.io.File
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UpdateInstallPolicyTest {
+    private fun tempDirectory(): File = Files.createTempDirectory("update-policy-test").toFile()
+
+    @Test
+    fun missing_apk_path_or_file_is_reported_as_missing_package() {
+        val directory = tempDirectory()
+        try {
+            assertEquals(ApkValidation.MissingPackage, UpdateInstallPolicy.validateApk(directory, null))
+            assertEquals(
+                ApkValidation.MissingPackage,
+                UpdateInstallPolicy.validateApk(directory, File(directory, "absent.apk").absolutePath),
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun existing_apk_outside_updates_directory_is_invalid_path() {
+        val directory = tempDirectory()
+        val outside = Files.createTempFile("outside-update", ".apk").toFile()
+        try {
+            assertEquals(
+                ApkValidation.InvalidPath,
+                UpdateInstallPolicy.validateApk(directory, outside.absolutePath),
+            )
+        } finally {
+            outside.delete()
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun existing_apk_inside_updates_directory_is_ready() {
+        val directory = tempDirectory()
+        val apk = File(directory, "update-1.2.3.apk").apply { writeText("apk") }
+        try {
+            val validation = UpdateInstallPolicy.validateApk(directory, apk.absolutePath)
+            assertTrue(validation is ApkValidation.Ready)
+            assertEquals(apk.canonicalFile, (validation as ApkValidation.Ready).apkFile.canonicalFile)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun network_check_failures_are_classified_and_retryable() {
+        val unreachable = UpdateErrorPolicy.classifyCheckFailure(UnknownHostException("no dns"))
+        assertEquals(UpdateErrorKind.NETWORK_UNAVAILABLE, unreachable.kind)
+        assertTrue(unreachable.retryable)
+        assertNull(unreachable.detail)
+
+        val timeout = UpdateErrorPolicy.classifyCheckFailure(SocketTimeoutException("timeout"))
+        assertEquals(UpdateErrorKind.CHECK_TIMEOUT, timeout.kind)
+        assertTrue(timeout.retryable)
+
+        val refused = UpdateErrorPolicy.classifyCheckFailure(ConnectException("refused"))
+        assertEquals(UpdateErrorKind.CONNECT_SERVER_FAILED, refused.kind)
+        assertTrue(refused.retryable)
+    }
+
+    @Test
+    fun unknown_check_failure_keeps_detail_and_is_not_retried() {
+        val failure = UpdateErrorPolicy.classifyCheckFailure(IOException("GitHub 返回 HTTP 500"))
+        assertEquals(UpdateErrorKind.CHECK_FAILED, failure.kind)
+        assertFalse(failure.retryable)
+        assertEquals("GitHub 返回 HTTP 500", failure.detail)
+        assertNull(failure.detailKind)
+        assertTrue(failure.message.contains("HTTP 500"))
+    }
+
+    @Test
+    fun check_failure_without_message_maps_detail_kind_to_retry_later() {
+        val failure = UpdateErrorPolicy.classifyCheckFailure(IOException())
+        assertEquals(UpdateErrorKind.CHECK_FAILED, failure.kind)
+        assertFalse(failure.retryable)
+        assertNull(failure.detail)
+        assertEquals(UpdateErrorKind.RETRY_LATER, failure.detailKind)
+    }
+}

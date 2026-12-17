@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest、android.app.Service、android.content（Context、Intent）、android.content.pm.PackageManager、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、util.AppLog、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.ContextCompat、kotlinx.coroutines（CancellationException、Channel、CoroutineScope、Dispatchers、SupervisorJob、launch、withContext）；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications
 [OUTPUT]: 导出 ScreenRecordingService（ACTION_START 授权结果启动前台录屏、ACTION_STOP 停止并保存；companion startIntent/stopIntent）
-[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 在后台命令队列执行状态机，主线程仅处理 Service 生命周期、前台通知 startForeground/stopForeground/stopSelf、MediaProjection 与 VirtualDisplay 调用及 Handler 回调编排。单一串行后台队列按入队顺序执行 MediaRecorder 创建/配置/prepare/start/stop/reset/release、MediaStore insert/update/query/delete 与输出描述符关闭等阻塞 I/O，命令之间可经 Main.immediate 回主线程完成投影与虚拟屏操作。onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案；通知不可见时经 Toast 提示离开播放器后可能无法从通知栏停止录屏），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃并记录日志；onDestroy 入队收尾清理后关闭命令通道并取消协程作用域，不泄漏线程。
+[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 在后台命令队列执行状态机，主线程仅处理 Service 生命周期、前台通知 startForeground/stopForeground/stopSelf、MediaProjection 与 VirtualDisplay 调用及 Handler 回调编排。单一串行后台队列按入队顺序执行 MediaRecorder 创建/配置/prepare/start/stop/reset/release、MediaStore insert/update/query/delete 与输出描述符关闭等阻塞 I/O，命令之间可经 Main.immediate 回主线程完成投影与虚拟屏操作。onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案；通知不可见时经 Toast 提示离开播放器后可能无法从通知栏停止录屏），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃并记录日志；onCreate 在后台命令队列首项调用 ScreenRecordingDevice.cleanupStalePendingOutputs 清理上次异常退出遗留的 IS_PENDING 条目；onDestroy 入队收尾清理后关闭命令通道并取消协程作用域，不泄漏线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -120,6 +120,10 @@ class ScreenRecordingService : Service() {
             } finally {
                 workerScope.cancel()
             }
+        }
+        enqueue {
+            runCatching { device.cleanupStalePendingOutputs() }
+                .onFailure { AppLog.w(TAG, "清理遗留 IS_PENDING 录屏条目失败", it) }
         }
     }
 

@@ -99,4 +99,15 @@ class PlaybackResumePolicyTest {
         assertEquals(false, PlaybackResumePolicy.shouldPersist(60_000L, 0L, isPlaying = false))
         assertEquals(5_000L, PlaybackResumePolicy.SAVE_INTERVAL_MS)
     }
+
+    @Test
+    fun shouldPersistImmediately_requires_internal_media_known_duration_and_visible_mode() {
+        assertEquals(true, PlaybackResumePolicy.shouldPersistImmediately(42L, 120_000L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(null, 120_000L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(0L, 120_000L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(-1L, 120_000L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(42L, 0L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(42L, -1L, isIncognito = false))
+        assertEquals(false, PlaybackResumePolicy.shouldPersistImmediately(42L, 120_000L, isIncognito = true))
+    }
 }

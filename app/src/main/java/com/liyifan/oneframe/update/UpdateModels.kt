@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.io.IOException
-[OUTPUT]: 导出 ReleaseInfo（GitHub Release 更新信息）、UpdateErrorKind（27 种用户可见更新错误类型）、UpdateDownloadException（携带错误类型与详情参数的 IOException）、UpdateUiState（含兼容字段 errorMessage、结构化 errorKind/errorDetail/errorDetailKind 与 hasError）及错误写入/清除扩展 withUpdateError/withoutUpdateError
+[OUTPUT]: 导出 ReleaseInfo（GitHub Release 更新信息）、UpdateErrorKind（27 种用户可见更新错误类型）、BackgroundCheckOutcome（后台检查 SUCCESS/RETRY/FAILURE）、UpdateDownloadException（携带错误类型与详情参数的 IOException）、UpdateUiState（含兼容字段 errorMessage、结构化 errorKind/errorDetail/errorDetailKind 与 hasError）及错误写入/清除扩展 withUpdateError/withoutUpdateError
 [POS]: update 包的数据模型。GitHubReleaseSource 产出 ReleaseInfo；UpdateManager 暴露 UpdateUiState 给提示弹窗与设置页，downloadProgress 表示 0..1 下载进度（未知总长为 null），skippedVersion 记录被忽略版本，promptSuspended 标记播放页期间暂缓弹窗，offlineMode 标记仅离线模式已开启；errorKind 映射 update_error_* 资源，errorDetail 保存原始异常详情或结构化错误参数，errorDetailKind 标记带模板参数的内层错误类型。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,6 +45,13 @@ enum class UpdateErrorKind {
     READ_PACKAGE_SIGNATURE_FAILED,
     READ_INSTALLED_SIGNATURE_FAILED,
     SIGNATURE_MISMATCH,
+}
+
+/** 后台检查结果：成功、可重试的临时失败与不应重试的永久失败。 */
+enum class BackgroundCheckOutcome {
+    SUCCESS,
+    RETRY,
+    FAILURE,
 }
 
 /** 下载校验与重定向错误的结构化异常：message 保留原中文文案，kind/detail 供 UI 按类型映射资源。 */

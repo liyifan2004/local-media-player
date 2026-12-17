@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出 PlaybackResumePolicy（续播起点含可选向前回退 rewindMs、进度落盘规则与 5 秒落盘节流判定）和 END_THRESHOLD_MS / SAVE_INTERVAL_MS 常量
-[POS]: domain 层的纯业务规则。PlayerViewModel 用 startPositionMs 计算续播起点（已保存进度未到片尾时向前回退 rewindMs 且不低于 0，首次播放与已看完仍从头），用 persistablePositionMs 处理落盘；PlaybackProgressEffect 用 shouldPersist 将数据库写入节流到 5 秒一次。无 Android 依赖，可直接单元测试。
+[OUTPUT]: 导出 PlaybackResumePolicy（续播起点含可选向前回退 rewindMs、进度落盘规则、5 秒落盘节流判定与暂停/seek 立即落盘准入 shouldPersistImmediately）和 END_THRESHOLD_MS / SAVE_INTERVAL_MS 常量
+[POS]: domain 层的纯业务规则。PlayerViewModel 用 startPositionMs 计算续播起点（已保存进度未到片尾时向前回退 rewindMs 且不低于 0，首次播放与已看完仍从头），用 persistablePositionMs 处理落盘；PlaybackProgressEffect 用 shouldPersist 将数据库写入节流到 5 秒一次；PlaybackService 在播放转暂停与用户 seek 时用 shouldPersistImmediately 判定是否立即落盘。无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,17 @@ object PlaybackResumePolicy {
     /** 播放中进度落盘节流：每次写入至少间隔 [SAVE_INTERVAL_MS]，暂停/退出/切后台另行落盘。 */
     fun shouldPersist(nowElapsedMs: Long, lastSavedElapsedMs: Long, isPlaying: Boolean): Boolean =
         isPlaying && nowElapsedMs - lastSavedElapsedMs >= SAVE_INTERVAL_MS
+
+    /** 暂停与 seek 立即落盘的准入条件：内部媒体（正 mediaId）、时长已知且非无痕。 */
+    fun shouldPersistImmediately(
+        mediaId: Long?,
+        durationMs: Long,
+        isIncognito: Boolean,
+    ): Boolean {
+        if (mediaId == null || mediaId <= 0L) return false
+        if (durationMs <= 0L) return false
+        return IncognitoPolicy.shouldPersistProgress(isIncognito)
+    }
 
     /**
      * 计算进入播放器时的起始位置。

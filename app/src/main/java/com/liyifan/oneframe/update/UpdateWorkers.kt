@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.work（CoroutineWorker、Constraints、NetworkType、PeriodicWorkRequestBuilder、OneTimeWorkRequestBuilder、ExistingPeriodicWorkPolicy、ExistingWorkPolicy、BackoffPolicy、WorkManager、WorkerParameters）、domain.SettingsCodec、util.AppLog 与同包 UpdateManager
+[INPUT]: 依赖 androidx.work（CoroutineWorker、Constraints、NetworkType、PeriodicWorkRequestBuilder、OneTimeWorkRequestBuilder、ExistingPeriodicWorkPolicy、ExistingWorkPolicy、BackoffPolicy、WorkManager、WorkerParameters）、domain.SettingsCodec、util.AppLog 与同包 UpdateManager/BackgroundCheckOutcome
 [OUTPUT]: 导出 UpdateScheduler（schedulePeriodic、enqueueDownload(requireUnmetered)、cancelDownload）、UpdateCheckWorker 与 UpdateDownloadWorker
-[POS]: update 包的后台调度与 Worker。Periodic 检查约每 15 分钟执行一次（联网约束）；发现新版本但不计费网络不可用时，默认以 UNMETERED 约束排队下载（手动移动网络下载传 requireUnmetered=false 使用 CONNECTED 约束，后台/进程重启仍由 WorkManager 维持）；Worker 复用进程内 UpdateManager 单例更新状态流；仅离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，避免无限重试；检查/下载失败与重试记录 AppLog。
+[POS]: update 包的后台调度与 Worker。Periodic 检查每 6 小时执行一次（首次延迟 15 分钟、联网约束、ExistingPeriodicWorkPolicy.UPDATE 使周期变更生效），前台由 onHostResumed 节流即时检查；UpdateCheckWorker 按 UpdateManager.backgroundCheck 返回的 BackgroundCheckOutcome 决定成功、仅临时网络失败 Result.retry 或永久失败 Result.failure，避免失败重试风暴；发现新版本但不计费网络不可用时，默认以 UNMETERED 约束排队下载（手动移动网络下载传 requireUnmetered=false 使用 CONNECTED 约束，后台/进程重启仍由 WorkManager 维持）；Worker 复用进程内 UpdateManager 单例更新状态流；仅离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，避免无限重试；检查/下载失败与重试记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,17 +25,23 @@ import java.util.concurrent.TimeUnit
 object UpdateScheduler {
     private const val PERIODIC_CHECK_NAME = "update_periodic_check"
     private const val DOWNLOAD_NAME = "update_pending_download"
+    private const val PERIODIC_CHECK_INTERVAL_HOURS = 6L
+    private const val PERIODIC_CHECK_INITIAL_DELAY_MINUTES = 15L
 
     fun schedulePeriodic(context: Context) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(15, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(
+            PERIODIC_CHECK_INTERVAL_HOURS,
+            TimeUnit.HOURS,
+        )
             .setConstraints(constraints)
+            .setInitialDelay(PERIODIC_CHECK_INITIAL_DELAY_MINUTES, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             PERIODIC_CHECK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request,
         )
     }
@@ -73,11 +79,17 @@ class UpdateCheckWorker(
     override suspend fun doWork(): Result {
         val manager = UpdateManager.getInstance(applicationContext)
         if (manager.isOfflineModeEnabled()) return Result.success()
-        val succeeded = manager.backgroundCheck()
-        if (!succeeded) {
-            AppLog.w(TAG, "后台检查更新未成功，安排重试 attempt=$runAttemptCount")
+        return when (manager.backgroundCheck()) {
+            BackgroundCheckOutcome.SUCCESS -> Result.success()
+            BackgroundCheckOutcome.RETRY -> {
+                AppLog.w(TAG, "后台检查更新临时失败，安排重试 attempt=$runAttemptCount")
+                Result.retry()
+            }
+            BackgroundCheckOutcome.FAILURE -> {
+                AppLog.w(TAG, "后台检查更新永久失败，不重试 attempt=$runAttemptCount")
+                Result.failure()
+            }
         }
-        return if (succeeded) Result.success() else Result.retry()
     }
 }
 
