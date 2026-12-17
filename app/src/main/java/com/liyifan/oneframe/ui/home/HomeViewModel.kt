@@ -170,6 +170,7 @@ class HomeViewModel(
 
     private var folderOperationJob: Job? = null
     private var rescanJob: Job? = null
+    private var rescanGeneration: Long = 0L
     private val deletingFolderIds = mutableSetOf<Long>()
     private var clearRecentInFlight = false
     private var clearRecentUndoEntries: List<RemovedHistoryEntry> = emptyList()
@@ -404,27 +405,27 @@ class HomeViewModel(
             _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_permission_required)) }
             return
         }
+        val generation = ++rescanGeneration
         _rescanState.update { it.copy(scanningFolderId = folderId, message = null) }
         rescanJob = viewModelScope.launch {
-            val self = coroutineContext[Job]
             var message = HomeMessage(R.string.home_rescan_failed)
             try {
                 message = performRescan(folderId, resolver)
-                if (rescanJob == self) {
+                if (rescanGeneration == generation) {
                     _rescanState.update { it.copy(scanningFolderId = null) }
                 }
             } catch (error: CancellationException) {
-                if (rescanJob == self) {
+                if (rescanGeneration == generation) {
                     _rescanState.update { it.copy(scanningFolderId = null) }
                 }
                 throw error
             } catch (_: Exception) {
                 message = HomeMessage(R.string.home_rescan_failed)
-                if (rescanJob == self) {
+                if (rescanGeneration == generation) {
                     _rescanState.update { it.copy(scanningFolderId = null) }
                 }
             }
-            if (rescanJob == self) {
+            if (rescanGeneration == generation) {
                 _rescanState.update { it.copy(message = message) }
             }
         }
@@ -434,6 +435,7 @@ class HomeViewModel(
     fun cancelRescan() {
         val active = rescanJob?.isActive == true || _rescanState.value.scanningFolderId != null
         if (!active) return
+        rescanGeneration++
         rescanJob?.cancel()
         rescanJob = null
         _rescanState.update {

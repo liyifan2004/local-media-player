@@ -24,6 +24,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -111,8 +113,8 @@ class HomeViewModelTest {
                 hasMediaPermission = { true },
                 hasMediaTypeAccess = hasMediaTypeAccess,
                 scanMediaStore = scanMediaStore,
-                computationDispatcher = mainDispatcherRule.testDispatcher,
-                ioDispatcher = mainDispatcherRule.testDispatcher,
+                computationDispatcher = Dispatchers.Unconfined,
+                ioDispatcher = Dispatchers.Unconfined,
             ),
             folderDao = folderDao,
             mediaDao = mediaDao,
@@ -164,21 +166,20 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runBlocking {
+    fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(
             hasMediaTypeAccess = { mediaType -> mediaType != MediaType.AUDIO },
             scanMediaStore = { error("permission check must run before scanning") },
         )
         fixture.viewModel.rescanFolder(1L)
-        val state = withTimeout(5_000L) {
-            fixture.viewModel.rescanState.first { it.message != null }
-        }
+        advanceUntilIdle()
+        val state = fixture.viewModel.rescanState.value
         assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
         assertNull(state.scanningFolderId)
     }
 
     @Test
-    fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runBlocking {
+    fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(
             scanMediaStore = {
                 MediaStoreScanResult(
@@ -188,9 +189,8 @@ class HomeViewModelTest {
             },
         )
         fixture.viewModel.rescanFolder(1L)
-        val state = withTimeout(5_000L) {
-            fixture.viewModel.rescanState.first { it.message != null }
-        }
+        advanceUntilIdle()
+        val state = fixture.viewModel.rescanState.value
         assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
         assertNull(state.scanningFolderId)
     }

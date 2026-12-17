@@ -130,9 +130,13 @@ class ChipFocusGateTest {
             "ui/folder/FolderSearchBar.kt" to listOf("FilterToggleChip("),
             "ui/player/QueueSheet.kt" to listOf("FilterToggleChip(", "ChoiceChip("),
         )
-        val missingUsage = expectedSharedChipUsage.flatMap { (path, symbols) ->
-            val code = codeOnly(path)
-            symbols.filterNot { symbol -> code.contains(symbol) }.map { "$path 缺少 $symbol" }
+        val missingUsage = buildList {
+            for ((path, symbols) in expectedSharedChipUsage) {
+                val code = codeOnly(path)
+                for (symbol in symbols) {
+                    if (!code.contains(symbol)) add("${path} 缺少 ${symbol}")
+                }
+            }
         }
         assertTrue(
             "筛选页迁移必须继续复用共享芯片组件：\n${missingUsage.joinToString("\n")}",

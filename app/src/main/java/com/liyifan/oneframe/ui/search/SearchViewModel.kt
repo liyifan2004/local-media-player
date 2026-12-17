@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 data class SearchResultItem(
     val item: MediaItemEntity,
@@ -227,7 +228,8 @@ internal fun snapshotMatchesSearchContext(
     currentFilter: MediaSearchFilter,
     currentFavoritesOnly: Boolean,
     currentTagId: Long?,
-): Boolean = snapshotQuery == MediaSearchPolicy.normalizeQuery(currentQuery) &&
+): Boolean = MediaSearchPolicy.normalizeQuery(snapshotQuery).lowercase(Locale.ROOT) ==
+    MediaSearchPolicy.normalizeQuery(currentQuery).lowercase(Locale.ROOT) &&
     snapshotFilter == currentFilter &&
     snapshotFavoritesOnly == currentFavoritesOnly &&
     snapshotTagId == currentTagId
