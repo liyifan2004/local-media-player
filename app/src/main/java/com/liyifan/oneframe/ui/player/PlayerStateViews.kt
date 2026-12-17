@@ -20,10 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -107,7 +104,7 @@ fun EndedOverlay(
                     AppPrimaryButton(
                         text = stringResource(R.string.player_play_next),
                         onClick = onNext,
-                        leadingIcon = Icons.Rounded.SkipNext,
+                        leadingIcon = AppIcons.SkipNext,
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(primaryButtonFocus),
@@ -126,7 +123,7 @@ fun EndedOverlay(
                 AppSecondaryButton(
                     text = stringResource(R.string.player_replay),
                     onClick = onReplay,
-                    leadingIcon = Icons.Rounded.Replay,
+                    leadingIcon = AppIcons.Replay,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -200,7 +197,7 @@ fun ErrorOverlay(
                 AppPrimaryButton(
                     text = stringResource(R.string.player_retry_playback),
                     onClick = onRetry,
-                    leadingIcon = Icons.Rounded.Replay,
+                    leadingIcon = AppIcons.Replay,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(primaryButtonFocus),
@@ -210,7 +207,7 @@ fun ErrorOverlay(
                     AppSecondaryButton(
                         text = stringResource(R.string.player_play_next),
                         onClick = onNext,
-                        leadingIcon = Icons.Rounded.SkipNext,
+                        leadingIcon = AppIcons.SkipNext,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -242,7 +239,7 @@ fun PlayerErrorContent(
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
-            icon = Icons.Rounded.Info,
+            icon = AppIcons.Info,
             title = stringResource(R.string.player_media_load_failed),
             description = message,
             iconTint = appColors.error,

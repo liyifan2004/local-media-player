@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -139,7 +138,7 @@ internal fun HiddenMediaScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
-                    icon = Icons.Rounded.VisibilityOff,
+                    icon = AppIcons.VisibilityOff,
                     title = stringResource(R.string.hidden_empty_title),
                     description = stringResource(R.string.hidden_empty_description),
                 )

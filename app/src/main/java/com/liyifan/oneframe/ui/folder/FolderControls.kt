@@ -20,19 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Sell
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +44,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -144,7 +132,7 @@ internal fun SortMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),
@@ -195,7 +183,7 @@ private fun TagFilterMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.folder_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),
@@ -394,7 +382,7 @@ internal fun PlayQueueMenu(
                 },
         ) {
             Icon(
-                imageVector = Icons.Rounded.PlayArrow,
+                imageVector = AppIcons.PlayArrow,
                 contentDescription = queueContentDescription,
                 tint = appColors.accent,
             )
@@ -416,7 +404,7 @@ internal fun PlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        imageVector = AppIcons.PlaylistPlay,
                         contentDescription = null,
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -440,7 +428,7 @@ internal fun PlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        imageVector = AppIcons.Shuffle,
                         contentDescription = null,
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -465,7 +453,7 @@ internal fun PlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.FileDownload,
+                        imageVector = AppIcons.FileDownload,
                         contentDescription = null,
                         tint = if (exportInProgress) appColors.textTertiary else appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -490,7 +478,7 @@ internal fun PlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.FileUpload,
+                        imageVector = AppIcons.FileUpload,
                         contentDescription = null,
                         tint = if (importInProgress) appColors.textTertiary else appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -513,6 +501,8 @@ internal fun SelectionActionBar(
     onSetFavorite: (Boolean) -> Unit,
     onRequestRename: () -> Unit,
     onRequestTags: () -> Unit,
+    onRequestMarkWatched: () -> Unit,
+    onRequestMarkUnwatched: () -> Unit,
     onRequestHide: () -> Unit,
     onRequestRemove: () -> Unit,
 ) {
@@ -524,6 +514,16 @@ internal fun SelectionActionBar(
         summary.selectedCount,
     )
     val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
+    val watchedStateDescription = stringResource(
+        R.string.folder_mark_watched_selected_state_description,
+        summary.selectedCount,
+    )
+    val watchedContentDescription = stringResource(R.string.folder_mark_watched_content_description)
+    val unwatchedStateDescription = stringResource(
+        R.string.folder_mark_unwatched_selected_state_description,
+        summary.selectedCount,
+    )
+    val unwatchedContentDescription = stringResource(R.string.folder_mark_unwatched_content_description)
     val hideStateDescription = stringResource(
         R.string.folder_hide_selected_state_description,
         summary.selectedCount,
@@ -574,7 +574,7 @@ internal fun SelectionActionBar(
                     } else {
                         stringResource(R.string.folder_unfavorite_selected)
                     },
-                    leadingIcon = if (desiredFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    leadingIcon = if (desiredFavorite) AppIcons.Star else AppIcons.StarBorder,
                     onClick = { onSetFavorite(desiredFavorite) },
                 )
             }
@@ -588,7 +588,7 @@ internal fun SelectionActionBar(
                         },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Edit,
+                        imageVector = AppIcons.Edit,
                         contentDescription = renameContentDescription,
                         tint = appColors.textPrimary,
                     )
@@ -602,8 +602,34 @@ internal fun SelectionActionBar(
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Sell,
+                    imageVector = AppIcons.Sell,
                     contentDescription = tagsContentDescription,
+                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
+                )
+            }
+            IconButton(
+                onClick = onRequestMarkWatched,
+                enabled = summary.selectedCount > 0,
+                modifier = Modifier.semantics {
+                    stateDescription = watchedStateDescription
+                },
+            ) {
+                Icon(
+                    imageVector = AppIcons.CheckCircle,
+                    contentDescription = watchedContentDescription,
+                    tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
+                )
+            }
+            IconButton(
+                onClick = onRequestMarkUnwatched,
+                enabled = summary.selectedCount > 0,
+                modifier = Modifier.semantics {
+                    stateDescription = unwatchedStateDescription
+                },
+            ) {
+                Icon(
+                    imageVector = AppIcons.Replay,
+                    contentDescription = unwatchedContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
                 )
             }
@@ -615,7 +641,7 @@ internal fun SelectionActionBar(
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.VisibilityOff,
+                    imageVector = AppIcons.VisibilityOff,
                     contentDescription = hideContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.textPrimary else appColors.textTertiary,
                 )
@@ -628,7 +654,7 @@ internal fun SelectionActionBar(
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    imageVector = AppIcons.DeleteOutline,
                     contentDescription = removeContentDescription,
                     tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
                 )

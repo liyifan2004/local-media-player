@@ -22,10 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -207,7 +204,7 @@ private fun SearchResultRow(
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.VisibilityOff,
+                imageVector = AppIcons.VisibilityOff,
                 contentDescription = hideContentDescription,
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s24),
@@ -218,7 +215,7 @@ private fun SearchResultRow(
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
-                imageVector = if (item.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,
                 contentDescription = favoriteContentDescription,
                 tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s24),

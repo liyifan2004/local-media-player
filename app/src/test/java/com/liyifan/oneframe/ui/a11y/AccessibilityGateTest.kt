@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源码
-[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，图标导入仅允许 Material Rounded 集）
+[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，界面不再引用 Material 图标库，统一使用 Lucide AppIcons）
 [POS]: test/ui/a11y 的无障碍源码门禁。用机器扫描守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -123,19 +123,16 @@ class AccessibilityGateTest {
     }
 
     @Test
-    fun material_icon_imports_use_rounded_whitelist() {
-        val iconImport = Regex("""import\s+(androidx\.compose\.material\.icons\.[A-Za-z0-9_.]+)""")
-        val allowed = Regex("""androidx\.compose\.material\.icons\.(Icons|rounded\.[A-Za-z0-9_]+|automirrored\.rounded\.[A-Za-z0-9_]+)""")
+    fun ui_uses_app_icons_instead_of_material_icon_library() {
+        val materialImport = Regex("""import\s+androidx\.compose\.material\.icons\.([A-Za-z0-9_.]+)""")
         val violations = kotlinSources().flatMap { file ->
             val content = stripComments(file.readText(Charsets.UTF_8))
-            iconImport.findAll(content).mapNotNull { match ->
-                val import = match.groupValues[1]
-                if (allowed.matches(import)) null
-                else "${relativePath(file)}: 禁止的图标集导入 $import"
+            materialImport.findAll(content).mapNotNull { match ->
+                "${relativePath(file)}: 仍引用 Material 图标库 ${match.groupValues[1]}，请改用 AppIcons"
             }.toList()
         }
         assertTrue(
-            "图标导入必须使用 Material Rounded 白名单：\n${violations.joinToString("\n")}",
+            "图标必须统一使用 AppIcons（Lucide）：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

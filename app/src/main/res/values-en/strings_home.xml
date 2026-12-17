@@ -6,6 +6,7 @@
     <string name="home_import_folder">Import Folder</string>
     <string name="home_folders_section_title">Imported Folders</string>
     <string name="home_folders_meta_format">%1$d folders · %2$d media files</string>
+    <string name="home_open_containing_folder">Open containing folder</string>
     <string name="home_continue_play">Resume</string>
     <string name="home_play_next">Play Next</string>
     <string name="home_continue_watching">Continue Watching</string>

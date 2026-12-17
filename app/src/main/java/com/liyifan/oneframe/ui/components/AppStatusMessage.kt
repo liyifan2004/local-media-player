@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +21,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -44,8 +42,8 @@ fun AppStatusMessage(
         AppMessageSeverity.WARNING -> appColors.warning
     }
     val icon = when (severity) {
-        AppMessageSeverity.ERROR -> Icons.Rounded.ErrorOutline
-        AppMessageSeverity.WARNING -> Icons.Rounded.WarningAmber
+        AppMessageSeverity.ERROR -> AppIcons.ErrorOutline
+        AppMessageSeverity.WARNING -> AppIcons.WarningAmber
     }
     Row(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },

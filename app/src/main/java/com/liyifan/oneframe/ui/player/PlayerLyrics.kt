@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.domain.LrcLine
@@ -114,7 +113,7 @@ internal class PlayerLyricsController internal constructor(
                     if (currentGeneration != generation) return@launch
                     showHud(
                         PlayerHud(
-                            Icons.Rounded.MusicNote,
+                            AppIcons.MusicNote,
                             context.getString(R.string.player_hud_lyrics_added, displayName),
                         ),
                     )
@@ -122,21 +121,21 @@ internal class PlayerLyricsController internal constructor(
 
                 LyricsReadResult.TooLarge -> showHud(
                     PlayerHud(
-                        Icons.Rounded.MusicNote,
+                        AppIcons.MusicNote,
                         context.getString(R.string.player_hud_lyrics_too_large),
                     ),
                 )
 
                 LyricsReadResult.EmptyOrUnsupported -> showHud(
                     PlayerHud(
-                        Icons.Rounded.MusicNote,
+                        AppIcons.MusicNote,
                         context.getString(R.string.player_hud_lyrics_empty),
                     ),
                 )
 
                 LyricsReadResult.Unreadable -> showHud(
                     PlayerHud(
-                        Icons.Rounded.MusicNote,
+                        AppIcons.MusicNote,
                         context.getString(R.string.player_hud_lyrics_unreadable),
                     ),
                 )
@@ -155,7 +154,7 @@ internal class PlayerLyricsController internal constructor(
         }
         showHud(
             PlayerHud(
-                Icons.Rounded.MusicNote,
+                AppIcons.MusicNote,
                 context.getString(R.string.player_hud_lyrics_removed),
             ),
         )

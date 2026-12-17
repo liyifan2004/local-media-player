@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +37,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -84,7 +82,7 @@ internal fun FolderSearchInput(
         },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s20),
@@ -100,7 +98,7 @@ internal fun FolderSearchInput(
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.folder_search_clear),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、getValue、mutableStateOf、remember、LaunchedEffect、ui.res.stringResource）与图标（Icons.Rounded.Videocam/VideocamOff）；依赖 R.string.player_record_screen_* 资源；依赖 recording 包（ScreenRecordingOutcome、ScreenRecordingService、ScreenRecordingState）与同包 PlayerHud
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、getValue、mutableStateOf、remember、LaunchedEffect、ui.res.stringResource）与图标（AppIcons.Videocam/VideocamOff）；依赖 R.string.player_record_screen_* 资源；依赖 recording 包（ScreenRecordingOutcome、ScreenRecordingService、ScreenRecordingState）与同包 PlayerHud
 [OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
 [POS]: ui/player 的屏幕录制入口。点击录制时先检查 RECORD_AUDIO：已授权直接走 MediaProjection 授权并传 recordAudio=true；未授权先用 RequestPermission launcher 请求麦克风，回调后无论允许（recordAudio=true）或拒绝（先回调 onAudioPermissionDenied 提示仅录画面，再传 recordAudio=false）都链式启动 MediaProjection 授权（createScreenCaptureIntent），consentPending 覆盖整条链路防重复且任一启动失败及时复位；授权成功且回调时 Activity 可见再经 ContextCompat.startForegroundService 启动 ScreenRecordingService（携带 recordAudio），录制中点击则向服务发送 ACTION_STOP；暴露收集自 ScreenRecordingState 的 isRecording；结果副作用把服务发布的 STARTED/SAVED/SAVED_APP_STORAGE/FAILED/PERMISSION_DENIED 转为 HUD 文案（多段分段保存按 segmentCount 提示段数）且不重放进入页面前的历史结果。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -15,9 +15,6 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -29,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.recording.ScreenRecordingOutcome
 import com.liyifan.oneframe.recording.ScreenRecordingService
@@ -139,8 +137,8 @@ internal fun rememberScreenRecordingController(
 @Composable
 internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
     val result by ScreenRecordingState.result.collectAsStateWithLifecycle()
-    val successIcon = Icons.Rounded.Videocam
-    val failureIcon = Icons.Rounded.VideocamOff
+    val successIcon = AppIcons.Videocam
+    val failureIcon = AppIcons.VideocamOff
     val startedText = stringResource(R.string.player_record_screen_started)
     val savedText = stringResource(R.string.player_record_screen_saved)
     val savedAppStorageText = stringResource(R.string.player_record_screen_saved_app_storage)

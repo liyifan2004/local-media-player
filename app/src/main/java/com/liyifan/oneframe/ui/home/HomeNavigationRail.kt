@@ -7,12 +7,6 @@
 
 package com.liyifan.oneframe.ui.home
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -20,6 +14,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -35,7 +30,7 @@ internal fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onSearchClick,
-            icon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            icon = { Icon(AppIcons.Search, contentDescription = null) },
             label = { Text(stringResource(R.string.home_search_media)) },
             colors = NavigationRailItemDefaults.colors(
                 selectedIconColor = appColors.accent,
@@ -48,7 +43,7 @@ internal fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onHistoryClick,
-            icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+            icon = { Icon(AppIcons.History, contentDescription = null) },
             label = { Text(stringResource(R.string.history_title)) },
             colors = NavigationRailItemDefaults.colors(
                 unselectedIconColor = appColors.textSecondary,
@@ -58,7 +53,7 @@ internal fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onFavoritesClick,
-            icon = { Icon(Icons.Rounded.Star, contentDescription = null) },
+            icon = { Icon(AppIcons.Star, contentDescription = null) },
             label = { Text(stringResource(R.string.home_favorites)) },
             colors = NavigationRailItemDefaults.colors(
                 unselectedIconColor = appColors.textSecondary,
@@ -68,7 +63,7 @@ internal fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onSettingsClick,
-            icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+            icon = { Icon(AppIcons.Settings, contentDescription = null) },
             label = { Text(stringResource(R.string.home_settings)) },
             colors = NavigationRailItemDefaults.colors(
                 unselectedIconColor = appColors.textSecondary,
@@ -78,7 +73,7 @@ internal fun HomeNavigationRail(
         NavigationRailItem(
             selected = false,
             onClick = onImportClick,
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            icon = { Icon(AppIcons.Add, contentDescription = null) },
             label = { Text(stringResource(R.string.home_import_folder)) },
             colors = NavigationRailItemDefaults.colors(
                 unselectedIconColor = appColors.accent,

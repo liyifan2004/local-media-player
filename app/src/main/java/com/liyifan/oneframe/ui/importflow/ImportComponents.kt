@@ -24,12 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +48,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
@@ -151,7 +146,7 @@ internal fun LimitedAccessBanner(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.WarningAmber,
+                imageVector = AppIcons.WarningAmber,
                 contentDescription = null,
                 tint = appColors.warning,
                 modifier = Modifier.size(AppIconSize.s20),
@@ -452,7 +447,7 @@ internal fun FolderNodeRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.FolderOpen,
+                    imageVector = AppIcons.FolderOpen,
                     contentDescription = null,
                     tint = appColors.accent,
                     modifier = Modifier.size(AppIconSize.s22),
@@ -481,7 +476,7 @@ internal fun FolderNodeRow(
                 }
             }
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
                 tint = if (checked) appColors.onAccentContainer else appColors.textTertiary,
                 modifier = Modifier
@@ -510,9 +505,9 @@ internal fun DirectMediaRow(candidate: MediaCandidate) {
         ) {
             Icon(
                 imageVector = if (candidate.mediaType == MediaType.VIDEO) {
-                    Icons.Rounded.Movie
+                    AppIcons.Movie
                 } else {
-                    Icons.Rounded.MusicNote
+                    AppIcons.MusicNote
                 },
                 contentDescription = if (candidate.mediaType == MediaType.VIDEO) {
                     stringResource(R.string.import_media_type_video)

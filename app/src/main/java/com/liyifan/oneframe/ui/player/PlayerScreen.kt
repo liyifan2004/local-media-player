@@ -9,11 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.SubtitleAssociationStore
@@ -129,7 +125,7 @@ internal fun PlayerScreen(
     val screenRecording = rememberScreenRecordingController(
         context = context,
         onAudioPermissionDenied = {
-            showHud(PlayerHud(Icons.Rounded.MicOff, screenRecordingAudioDeniedText))
+            showHud(PlayerHud(AppIcons.MicOff, screenRecordingAudioDeniedText))
         },
     )
     val subtitleState = rememberPlayerExternalSubtitle(
@@ -227,7 +223,7 @@ internal fun PlayerScreen(
 
     LaunchedEffect(incognitoActive) {
         if (incognitoActive) {
-            showHud(PlayerHud(Icons.Rounded.VisibilityOff, incognitoHudText))
+            showHud(PlayerHud(AppIcons.VisibilityOff, incognitoHudText))
         }
     }
 
@@ -317,7 +313,7 @@ internal fun PlayerScreen(
         onRemainingText = { sleepTimer.remainingText = it },
         onTimerFinished = {
             sleepTimer.clear()
-            showHud(PlayerHud(Icons.Rounded.Timer, timerFinishedHudText))
+            showHud(PlayerHud(AppIcons.Timer, timerFinishedHudText))
         },
     )
 
@@ -329,7 +325,7 @@ internal fun PlayerScreen(
         onSleepTimerEndOfCurrent = {
             sleepTimer.clear()
             ui.endedBySleepTimer = true
-            showHud(PlayerHud(Icons.Rounded.Timer, timerEndOfCurrentHudText))
+            showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
         },
         onRecordPosition = { position, duration -> persistProgress(position, duration) },
         onPlaybackEnded = { actions.handlePlaybackEnded() },
@@ -370,7 +366,7 @@ internal fun PlayerScreen(
                     ui.currentPositionMs = loopTarget
                     if (!itemUi.abLoopHintShown) {
                         itemUi.abLoopHintShown = true
-                        showHud(PlayerHud(Icons.Rounded.Repeat, abLoopHudText))
+                        showHud(PlayerHud(AppIcons.Repeat, abLoopHudText))
                     }
                 }
             }
@@ -448,6 +444,7 @@ internal fun PlayerScreen(
             ui.controlsVisible = true
             actions.touchControls()
         },
+        persistentChrome = settings.persistentPlayerChrome,
     )
 
     PlayerSheetsBinding(
@@ -472,5 +469,6 @@ internal fun PlayerScreen(
         onSharePlaybackPosition = onSharePlaybackPosition,
         onShareMediaFile = onShareMediaFile,
         onOpenMediaExternally = onOpenMediaExternally,
+        onSpeedScopeChange = settingsRepository::setSpeedScope,
     )
 }

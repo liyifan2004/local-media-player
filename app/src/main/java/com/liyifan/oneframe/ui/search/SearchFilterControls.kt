@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -37,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -211,7 +210,7 @@ private fun TagFilterMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.search_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),

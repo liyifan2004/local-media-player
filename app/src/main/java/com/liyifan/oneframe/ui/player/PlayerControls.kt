@@ -22,26 +22,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,7 +41,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -98,6 +87,7 @@ data class PlayerHud(
 fun MediaItemEntity.displayDirectory(): String =
     relativePath.substringBeforeLast('/', missingDelimiterValue = "")
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopBarOverlay(
     item: MediaItemEntity,
@@ -114,6 +104,8 @@ fun TopBarOverlay(
     showQueue: Boolean = true,
     onQueueClick: () -> Unit = {},
     showDirectory: Boolean = true,
+    showFullscreenButton: Boolean = false,
+    onFullscreenClick: () -> Unit = {},
 ) {
     val directory = item.displayDirectory()
     val foreground = if (withScrim) Color.White else appColors.textPrimary
@@ -124,8 +116,8 @@ fun TopBarOverlay(
         Modifier.background(
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.68f),
-                    Color.Black.copy(alpha = 0.28f),
+                    Color.Black.copy(alpha = 0.46f),
+                    Color.Black.copy(alpha = 0.14f),
                     Color.Transparent,
                 ),
             ),
@@ -133,65 +125,14 @@ fun TopBarOverlay(
     } else {
         Modifier
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(scrimModifier)
-            .statusBarsPadding()
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppFocusIconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.player_back),
-                tint = foreground,
-            )
-        }
-        if (showTitle) {
-            val titleModifier = if (showDirectory) {
-                Modifier
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = stringResource(R.string.player_open_directory),
-                        onClick = onOpenDirectory,
-                    )
-            } else {
-                Modifier
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .then(titleModifier)
-                    .padding(horizontal = Spacing.s4),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (directory.isNotEmpty()) {
-                    Spacer(Modifier.height(Spacing.s4))
-                    Text(
-                        text = directory,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondaryForeground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        } else {
-            Spacer(Modifier.weight(1f))
-        }
+    val configuration = LocalConfiguration.current
+    val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
+    val stackTitleBelow = showTitle && isPortrait
+
+    fun actionButtons(): @Composable () -> Unit = {
         AppFocusIconButton(onClick = onTimerClick) {
             Icon(
-                imageVector = Icons.Rounded.Timer,
+                imageVector = AppIcons.Timer,
                 contentDescription = if (hasActiveTimer) {
                     stringResource(R.string.player_timer_active)
                 } else {
@@ -205,7 +146,7 @@ fun TopBarOverlay(
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Subtitles,
+                imageVector = AppIcons.Subtitles,
                 contentDescription = stringResource(R.string.player_tracks_and_subtitles),
                 tint = actionTint,
             )
@@ -216,16 +157,28 @@ fun TopBarOverlay(
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    imageVector = AppIcons.QueueMusic,
                     contentDescription = stringResource(R.string.player_playback_queue),
                     tint = actionTint,
                 )
             }
         }
         if (item.mediaType == MediaType.VIDEO) {
+            if (showFullscreenButton) {
+                AppFocusIconButton(
+                    onClick = onFullscreenClick,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Fullscreen,
+                        contentDescription = stringResource(R.string.player_force_landscape),
+                        tint = actionTint,
+                    )
+                }
+            }
             AppFocusIconButton(onClick = onCycleResize) {
                 Icon(
-                    imageVector = Icons.Rounded.AspectRatio,
+                    imageVector = AppIcons.AspectRatio,
                     contentDescription = stringResource(R.string.player_cycle_aspect_ratio),
                     tint = actionTint,
                 )
@@ -236,7 +189,7 @@ fun TopBarOverlay(
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PictureInPictureAlt,
+                        imageVector = AppIcons.PictureInPictureAlt,
                         contentDescription = stringResource(R.string.player_picture_in_picture),
                         tint = actionTint,
                     )
@@ -246,11 +199,99 @@ fun TopBarOverlay(
         if (!showTitle && showDirectory) {
             AppFocusIconButton(onClick = onOpenDirectory) {
                 Icon(
-                    imageVector = Icons.Rounded.FolderOpen,
+                    imageVector = AppIcons.FolderOpen,
                     contentDescription = stringResource(R.string.player_open_directory),
                     tint = actionTint,
                 )
             }
+        }
+    }
+
+    @Composable
+    fun titleBlock(modifier: Modifier) {
+        val titleModifier = if (showDirectory) {
+            modifier
+                .clip(MaterialTheme.shapes.extraSmall)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.player_open_directory),
+                    onClick = onOpenDirectory,
+                )
+        } else {
+            modifier
+        }
+        Column(
+            modifier = titleModifier
+                .heightIn(min = 40.dp)
+                .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = foreground,
+                maxLines = if (stackTitleBelow) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (directory.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = directory,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = secondaryForeground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+
+    if (stackTitleBelow) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(scrimModifier)
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppFocusIconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = AppIcons.ArrowBack,
+                        contentDescription = stringResource(R.string.player_back),
+                        tint = foreground,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                actionButtons()()
+            }
+            titleBlock(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(scrimModifier)
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppFocusIconButton(onClick = onBack) {
+                Icon(
+                    imageVector = AppIcons.ArrowBack,
+                    contentDescription = stringResource(R.string.player_back),
+                    tint = foreground,
+                )
+            }
+            if (showTitle) {
+                titleBlock(Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            actionButtons()()
         }
     }
 }
@@ -350,7 +391,7 @@ fun PlayerCenterControls(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
     ) {
         PlayerIconButton(
-            icon = Icons.Rounded.SkipPrevious,
+            icon = AppIcons.SkipPrevious,
             contentDescription = stringResource(R.string.player_previous),
             onClick = onPrevious,
             enabled = hasPrevious,
@@ -358,7 +399,7 @@ fun PlayerCenterControls(
             tint = foreground,
         )
         SeekStepButton(
-            icon = Icons.Rounded.FastRewind,
+            icon = AppIcons.FastRewind,
             seconds = stepSeconds,
             contentDescription = stringResource(R.string.player_rewind_seconds, stepSeconds.toInt()),
             background = controlBackground,
@@ -375,7 +416,7 @@ fun PlayerCenterControls(
             focusCornerRadius = 36.dp,
         ) {
             Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                 contentDescription = if (isPlaying) {
                     stringResource(R.string.player_pause)
                 } else {
@@ -386,7 +427,7 @@ fun PlayerCenterControls(
             )
         }
         SeekStepButton(
-            icon = Icons.Rounded.FastForward,
+            icon = AppIcons.FastForward,
             seconds = stepSeconds,
             contentDescription = stringResource(R.string.player_forward_seconds, stepSeconds.toInt()),
             background = controlBackground,
@@ -394,7 +435,7 @@ fun PlayerCenterControls(
             onClick = onForward,
         )
         PlayerIconButton(
-            icon = Icons.Rounded.SkipNext,
+            icon = AppIcons.SkipNext,
             contentDescription = stringResource(R.string.player_next),
             onClick = onNext,
             enabled = hasNext,
@@ -427,6 +468,7 @@ fun PlayerBottomControls(
     darkOverlay: Boolean = true,
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
     hapticsEnabled: Boolean = true,
+    scrubPreview: ImageBitmap? = null,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
@@ -455,7 +497,7 @@ fun PlayerBottomControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Timer,
+                    imageVector = AppIcons.Timer,
                     contentDescription = null,
                     tint = overlayAccent,
                     modifier = Modifier.size(AppIconSize.s16),
@@ -480,6 +522,7 @@ fun PlayerBottomControls(
                 darkBackground = darkOverlay,
                 onScrubCancel = onScrubCancel,
                 onAccessibilitySeek = onAccessibilitySeek,
+                scrubPreview = scrubPreview,
             )
         }
         Row(
@@ -507,7 +550,7 @@ fun PlayerBottomControls(
                 )
             }
             PlayerUtilityButton(
-                icon = Icons.Rounded.WbSunny,
+                icon = AppIcons.WbSunny,
                 label = formatBrightnessPercent(brightnessValue),
                 contentDescription = stringResource(R.string.player_playback_brightness),
                 active = false,
@@ -518,7 +561,7 @@ fun PlayerBottomControls(
             )
             Spacer(Modifier.width(Spacing.s4))
             PlayerUtilityButton(
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                icon = AppIcons.VolumeUp,
                 label = VolumeGainPolicy.percentLabel(volumeLevel),
                 contentDescription = stringResource(R.string.player_playback_volume),
                 active = volumeLevel > 1f,
@@ -529,7 +572,7 @@ fun PlayerBottomControls(
             )
             Spacer(Modifier.width(Spacing.s4))
             PlayerUtilityButton(
-                icon = Icons.Rounded.Speed,
+                icon = AppIcons.Speed,
                 label = formatPlaybackSpeed(speed),
                 contentDescription = stringResource(R.string.player_playback_speed),
                 active = abs(speed - 1f) > 0.005f,
@@ -647,7 +690,7 @@ fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.FastForward,
+                imageVector = AppIcons.FastForward,
                 contentDescription = null,
                 tint = if (appColors.isLight) Color.White else appColors.accent,
                 modifier = Modifier.size(AppIconSize.s18),

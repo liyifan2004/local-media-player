@@ -8,6 +8,8 @@
     <string name="settings_state_unselected">Not selected</string>
 
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_section_gestures">Gestures &amp; touch</string>
     <string name="settings_section_playback_gestures">Playback &amp; Gestures</string>
     <string name="settings_section_subtitles">Subtitles</string>
     <string name="settings_section_screen_background">Screen &amp; Background</string>
@@ -16,7 +18,7 @@
     <string name="settings_section_about_data">About &amp; Data</string>
 
     <string name="settings_follow_system_title">Follow System Theme</string>
-    <string name="settings_follow_system_subtitle">Switch between paired light and dark themes based on system dark mode; the selected theme card sets the base theme</string>
+    <string name="settings_follow_system_subtitle">Automatically follows system light/dark; choosing a theme matches the current system brightness and switches between its light/dark pair when the system changes</string>
     <string name="settings_font_size_title">Font Size</string>
     <string name="settings_font_size_subtitle">Extra scaling on top of the system font scale; takes effect immediately</string>
     <string name="settings_font_size_small">Small</string>
@@ -80,6 +82,8 @@
 
     <string name="settings_incognito_title">Incognito Playback</string>
     <string name="settings_incognito_subtitle">When enabled, playback does not save playback progress or recently played entries</string>
+    <string name="settings_persistent_chrome_title">Always Show Title &amp; Progress</string>
+    <string name="settings_persistent_chrome_subtitle">Keep the video title visible and show a thin progress line at the bottom while playing</string>
     <string name="settings_auto_play_next_title">Auto-Play Next</string>
     <string name="settings_auto_play_next_subtitle">Automatically play the next item in the queue; when off, playback stops on the end screen after the current item</string>
 

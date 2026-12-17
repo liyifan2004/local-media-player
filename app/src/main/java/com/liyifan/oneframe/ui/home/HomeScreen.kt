@@ -19,11 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -42,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
@@ -68,7 +64,7 @@ fun HomeRoute(
     onSearchClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onFavoritesClick: () -> Unit,
-    onFolderClick: (Long) -> Unit,
+    onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onOpenNetworkMedia: () -> Unit,
 ) {
@@ -172,7 +168,7 @@ private fun HomeScreen(
     onSearchClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onFavoritesClick: () -> Unit,
-    onFolderClick: (Long) -> Unit,
+    onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
     onRenameFolderRequest: (FolderSummary) -> Unit,
@@ -192,7 +188,7 @@ private fun HomeScreen(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Search,
+                            imageVector = AppIcons.Search,
                             contentDescription = stringResource(R.string.home_search_media),
                             tint = appColors.textSecondary,
                         )
@@ -202,21 +198,21 @@ private fun HomeScreen(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Link,
+                            imageVector = AppIcons.Link,
                             contentDescription = stringResource(R.string.home_network_media),
                             tint = appColors.textSecondary,
                         )
                     }
                     IconButton(onClick = onSettingsClick) {
                         Icon(
-                            imageVector = Icons.Rounded.Settings,
+                            imageVector = AppIcons.Settings,
                             contentDescription = stringResource(R.string.home_settings),
                             tint = appColors.textSecondary,
                         )
                     }
                     IconButton(onClick = onImportClick) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
+                            imageVector = AppIcons.Add,
                             contentDescription = stringResource(R.string.home_import_folder),
                             tint = appColors.accent,
                         )
@@ -303,7 +299,16 @@ private fun HomeScreen(
                                             key = "continue-hero",
                                             span = { GridItemSpan(maxLineSpan) },
                                         ) {
-                                            ContinueHeroCard(card = card, onPlayItem = onPlayItem)
+                                            ContinueHeroCard(
+                                                card = card,
+                                                onPlayItem = onPlayItem,
+                                                onOpenDirectory = {
+                                                    onFolderClick(
+                                                        card.primaryItem.folderId,
+                                                        card.primaryItem.parentPath,
+                                                    )
+                                                },
+                                            )
                                         }
                                     }
                                 }
@@ -366,7 +371,7 @@ private fun HomeScreen(
                                             wide = singleFolder,
                                             isScanning = scanningFolderId == summary.folder.id,
                                             rescanEnabled = scanningFolderId == null,
-                                            onClick = { onFolderClick(summary.folder.id) },
+                                            onClick = { onFolderClick(summary.folder.id, "") },
                                             onRescanRequest = {
                                                 onRescanFolderRequest(summary.folder.id)
                                             },

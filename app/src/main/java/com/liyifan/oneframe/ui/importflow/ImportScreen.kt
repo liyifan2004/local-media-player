@@ -25,13 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
@@ -193,7 +187,7 @@ private fun PermissionContent(
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
-                icon = Icons.Rounded.Lock,
+                icon = AppIcons.Lock,
                 title = stringResource(R.string.import_permission_title),
                 description = stringResource(R.string.import_permission_description),
                 modifier = Modifier.widthIn(max = 420.dp),
@@ -280,7 +274,7 @@ private fun ImportContent(
                     if (hasMedia) {
                         IconButton(onClick = { if (searchExpanded) onCloseSearch() else onOpenSearch() }) {
                             Icon(
-                                imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                                imageVector = if (searchExpanded) AppIcons.Close else AppIcons.Search,
                                 contentDescription = if (searchExpanded) {
                                     stringResource(R.string.import_close_search)
                                 } else {
@@ -292,7 +286,7 @@ private fun ImportContent(
                     }
                     IconButton(onClick = onRefresh, enabled = !uiState.isImporting) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = AppIcons.Refresh,
                             contentDescription = stringResource(R.string.import_rescan),
                             tint = appColors.textSecondary,
                         )
@@ -341,7 +335,7 @@ private fun ImportContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
-                        icon = Icons.Rounded.Info,
+                        icon = AppIcons.Info,
                         title = stringResource(R.string.import_scan_failed_title),
                         description = errorMessageText.orEmpty(),
                         iconTint = appColors.error,
@@ -364,7 +358,7 @@ private fun ImportContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
-                        icon = Icons.Rounded.FolderOpen,
+                        icon = AppIcons.FolderOpen,
                         title = stringResource(R.string.import_no_media_title),
                         description = stringResource(R.string.import_no_media_description),
                         action = {

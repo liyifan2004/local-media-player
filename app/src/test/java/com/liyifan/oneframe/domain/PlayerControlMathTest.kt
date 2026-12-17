@@ -67,8 +67,12 @@ class PlayerControlMathTest {
     @Test
     fun resolveDoubleTapAction_splits_screen_into_rewind_center_forward_zones() {
         assertEquals(DoubleTapAction.REWIND, PlayerControlMath.resolveDoubleTapAction(100f, 1000f))
+        assertEquals(DoubleTapAction.REWIND, PlayerControlMath.resolveDoubleTapAction(249f, 1000f))
+        assertEquals(DoubleTapAction.TOGGLE_PLAY, PlayerControlMath.resolveDoubleTapAction(250f, 1000f))
         assertEquals(DoubleTapAction.TOGGLE_PLAY, PlayerControlMath.resolveDoubleTapAction(500f, 1000f))
-        assertEquals(DoubleTapAction.FORWARD, PlayerControlMath.resolveDoubleTapAction(800f, 1000f))
+        assertEquals(DoubleTapAction.TOGGLE_PLAY, PlayerControlMath.resolveDoubleTapAction(750f, 1000f))
+        assertEquals(DoubleTapAction.FORWARD, PlayerControlMath.resolveDoubleTapAction(751f, 1000f))
+        assertEquals(DoubleTapAction.FORWARD, PlayerControlMath.resolveDoubleTapAction(900f, 1000f))
     }
 
     @Test

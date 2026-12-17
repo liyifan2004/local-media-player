@@ -24,12 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -87,7 +82,7 @@ internal fun SubfolderGridTile(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.FolderOpen,
+                    imageVector = AppIcons.FolderOpen,
                     contentDescription = null,
                     tint = appColors.accent,
                     modifier = Modifier.size(AppIconSize.s22),
@@ -247,7 +242,7 @@ internal fun SubfolderListRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.FolderOpen,
+                imageVector = AppIcons.FolderOpen,
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s22),
@@ -278,7 +273,7 @@ internal fun SubfolderListRow(
             )
         }
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier
@@ -433,7 +428,7 @@ private fun SelectionMarker(
     ) {
         if (isSelected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = null,
                 tint = appColors.onAccent,
                 modifier = Modifier.size(AppIconSize.s16),
@@ -456,7 +451,7 @@ private fun FavoriteToggleButton(
         modifier = modifier.semantics { selected = isFavorite },
     ) {
         Icon(
-            imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            imageVector = if (isFavorite) AppIcons.Star else AppIcons.StarBorder,
             contentDescription = favoriteDescription,
             tint = if (isFavorite) appColors.accent else appColors.textTertiary,
         )

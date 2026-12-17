@@ -11,12 +11,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Share
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaFileSharePolicy
@@ -36,7 +33,7 @@ internal fun capturePlayerFrame(
     if (playerView == null) {
         showHud(
             PlayerHud(
-                Icons.Rounded.PhotoCamera,
+                AppIcons.PhotoCamera,
                 context.getString(R.string.player_capture_unavailable),
             ),
         )
@@ -54,7 +51,7 @@ internal fun capturePlayerFrame(
                 is CaptureResult.Success -> result.message
                 is CaptureResult.Failure -> result.message
             }
-            showHud(PlayerHud(Icons.Rounded.PhotoCamera, message))
+            showHud(PlayerHud(AppIcons.PhotoCamera, message))
         },
     )
 }
@@ -98,7 +95,7 @@ internal fun sharePlaybackPosition(
     if (result.isFailure) {
         showHud(
             PlayerHud(
-                Icons.Rounded.Share,
+                AppIcons.Share,
                 context.getString(R.string.player_hud_share_failed_open),
             ),
         )
@@ -118,7 +115,7 @@ internal fun shareMediaFile(
     if (outcome == MediaFileActionOutcome.FAILED) {
         showHud(
             PlayerHud(
-                Icons.Rounded.Share,
+                AppIcons.Share,
                 context.getString(R.string.player_hud_share_file_failed),
             ),
         )
@@ -137,13 +134,13 @@ internal fun openMediaExternally(
         MediaFileActionOutcome.STARTED -> Unit
         MediaFileActionOutcome.NO_HANDLER -> showHud(
             PlayerHud(
-                Icons.AutoMirrored.Rounded.OpenInNew,
+                AppIcons.OpenInNew,
                 context.getString(R.string.player_hud_no_app_open),
             ),
         )
         MediaFileActionOutcome.FAILED -> showHud(
             PlayerHud(
-                Icons.AutoMirrored.Rounded.OpenInNew,
+                AppIcons.OpenInNew,
                 context.getString(R.string.player_hud_open_failed),
             ),
         )

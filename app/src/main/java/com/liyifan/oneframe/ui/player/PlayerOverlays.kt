@@ -43,6 +43,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
     isInPip: Boolean,
     actions: PlayerScreenActions,
     isLocked: Boolean = false,
+    isLandscape: Boolean = true,
 ) {
     val topBarVisible = !isInPip &&
         !isLocked &&
@@ -75,6 +76,8 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 showQueue = true,
                 onQueueClick = actions.openQueueSheet,
                 showDirectory = showDirectory,
+                showFullscreenButton = isVideo && !isLandscape,
+                onFullscreenClick = { actions.forceLandscape() },
             )
             if (incognitoActive) {
                 Surface(

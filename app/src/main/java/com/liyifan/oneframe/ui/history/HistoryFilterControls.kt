@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text/MaterialTheme）、图标 Icons.Rounded.Check、semantics.stateDescription、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）、domain（HistoryFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics.stateDescription、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）、domain（HistoryFilter、TagSummary）
 [OUTPUT]: 导出内部可组合 HistoryFilterChips、historyFilterLabel 与文件内私有 HistoryTagFilterChip、HistoryTagMenuOption
 [POS]: ui/history 的筛选控件层。HistoryFilterChips 渲染横向滚动的类型单选芯片（全部/视频/音频/收藏/未看完，selectableGroup 语义）与标签下拉入口；标签芯片显示「标签」或「标签：名称」并含 48dp 触达与语义描述，菜单含全部标签与各标签媒体数、Check 高亮、48dp 项高，无标签且未选中标签时隐藏入口；全部用户可见文案取自 strings_history 中英资源，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -37,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -193,7 +192,7 @@ private fun HistoryTagMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.history_tag_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),

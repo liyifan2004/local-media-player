@@ -25,15 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -57,6 +50,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -78,6 +72,7 @@ import kotlin.math.roundToInt
 internal fun ContinueHeroCard(
     card: ContinueCardState,
     onPlayItem: (Long) -> Unit,
+    onOpenDirectory: () -> Unit = {},
 ) {
     val primary = card.primaryItem
     val lastPlayed = card.lastPlayedItem
@@ -117,6 +112,7 @@ internal fun ContinueHeroCard(
         lastPlayed.title,
     )
     val nextLabel = stringResource(R.string.home_action_next)
+    val openFolderLabel = stringResource(R.string.home_open_containing_folder)
 
     Box(
         modifier = Modifier
@@ -172,6 +168,22 @@ internal fun ContinueHeroCard(
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = Color.White.copy(alpha = 0.88f),
                     )
+                    Spacer(Modifier.width(Spacing.s4))
+                }
+                IconButton(
+                    onClick = onOpenDirectory,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .semantics {
+                            contentDescription = openFolderLabel
+                        },
+                ) {
+                    Icon(
+                        imageVector = AppIcons.FolderOpen,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(AppIconSize.s24),
+                    )
                 }
             }
             Column {
@@ -216,7 +228,7 @@ internal fun ContinueHeroCard(
                     AppPrimaryButton(
                         text = primaryLabel,
                         onClick = { onPlayItem(primary.id) },
-                        leadingIcon = Icons.Rounded.PlayArrow,
+                        leadingIcon = AppIcons.PlayArrow,
                     )
                     card.nextItem?.let { next ->
                         Surface(
@@ -231,7 +243,7 @@ internal fun ContinueHeroCard(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
+                                    imageVector = AppIcons.SkipNext,
                                     contentDescription = null,
                                     modifier = Modifier.size(AppIconSize.s18),
                                 )
@@ -311,7 +323,7 @@ internal fun FolderTile(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.FolderOpen,
+                            imageVector = AppIcons.FolderOpen,
                             contentDescription = null,
                             tint = appColors.accent,
                             modifier = Modifier.size(AppIconSize.s32),
@@ -337,7 +349,7 @@ internal fun FolderTile(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.MoreVert,
+                                imageVector = AppIcons.MoreVert,
                                 contentDescription = folderActionsLabel,
                                 tint = Color.White,
                                 modifier = Modifier.size(AppIconSize.s18),
@@ -370,7 +382,7 @@ internal fun FolderTile(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Refresh,
+                                        imageVector = AppIcons.Refresh,
                                         contentDescription = null,
                                         tint = if (rescanEnabled) {
                                             appColors.textSecondary
@@ -396,7 +408,7 @@ internal fun FolderTile(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Rounded.Edit,
+                                    imageVector = AppIcons.Edit,
                                     contentDescription = null,
                                     tint = appColors.textSecondary,
                                     modifier = Modifier.size(AppIconSize.s20),
@@ -418,7 +430,7 @@ internal fun FolderTile(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Rounded.Delete,
+                                    imageVector = AppIcons.Delete,
                                     contentDescription = null,
                                     tint = appColors.error,
                                     modifier = Modifier.size(AppIconSize.s20),
@@ -527,14 +539,14 @@ internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
 @Composable
 internal fun EmptyHome(onImportClick: () -> Unit) {
     EmptyState(
-        icon = Icons.Rounded.FolderOpen,
+        icon = AppIcons.FolderOpen,
         title = stringResource(R.string.home_empty_title),
         description = stringResource(R.string.home_empty_description),
         action = {
             AppPrimaryButton(
                 text = stringResource(R.string.home_import_folder),
                 onClick = onImportClick,
-                leadingIcon = Icons.Rounded.Add,
+                leadingIcon = AppIcons.Add,
             )
         },
     )

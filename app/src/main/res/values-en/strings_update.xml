@@ -16,6 +16,7 @@
     <string name="update_offline_mode_on">Offline Mode Only</string>
     <string name="update_checking">Checking for Updates…</string>
     <string name="update_downloading">Downloading Update…</string>
+    <string name="update_download_on_mobile">Download over Mobile Data</string>
     <string name="update_waiting_for_wifi">Waiting for Wi-Fi to Download…</string>
     <string name="update_check_for_updates">Check for Updates</string>
     <string name="update_offline_state_description">Offline mode is on; update checks and downloads are stopped</string>

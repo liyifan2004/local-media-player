@@ -20,14 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.StopCircle
-import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +34,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -221,7 +214,7 @@ private fun ScreenRecordingAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (isRecording) Icons.Rounded.StopCircle else Icons.Rounded.Videocam,
+            imageVector = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(AppIconSize.s20),
@@ -269,7 +262,7 @@ private fun CaptureFrameAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.PhotoCamera,
+            imageVector = AppIcons.PhotoCamera,
             contentDescription = null,
             tint = if (isCapturing) appColors.textTertiary else appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),
@@ -308,9 +301,9 @@ private fun FrameStepAction(
     ) {
         Icon(
             imageVector = if (forward) {
-                Icons.AutoMirrored.Rounded.ArrowForward
+                AppIcons.ArrowForward
             } else {
-                Icons.AutoMirrored.Rounded.ArrowBack
+                AppIcons.ArrowBack
             },
             contentDescription = null,
             tint = appColors.accent,
@@ -346,7 +339,7 @@ private fun SharePositionAction(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Share,
+            imageVector = AppIcons.Share,
             contentDescription = null,
             tint = appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),
@@ -382,7 +375,7 @@ private fun ShareFileAction(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Share,
+            imageVector = AppIcons.Share,
             contentDescription = null,
             tint = appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),
@@ -417,7 +410,7 @@ private fun OpenExternallyAction(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            imageVector = AppIcons.OpenInNew,
             contentDescription = null,
             tint = appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),

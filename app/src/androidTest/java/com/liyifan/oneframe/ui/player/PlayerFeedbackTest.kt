@@ -9,8 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Speed
+import com.liyifan.oneframe.ui.theme.AppIcons
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +57,7 @@ class PlayerFeedbackTest {
                             onLongPressEnd = {
                                 holding = false
                                 hud = PlayerHud(
-                                    icon = Icons.Rounded.Speed,
+                                    icon = AppIcons.Speed,
                                     text = restoreHudText,
                                 )
                             },

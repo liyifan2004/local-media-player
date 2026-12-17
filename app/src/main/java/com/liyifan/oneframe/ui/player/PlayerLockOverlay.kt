@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
@@ -88,7 +86,7 @@ internal fun PlayerLockEntryButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Lock,
+            imageVector = AppIcons.Lock,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(AppIconSize.s20),
@@ -174,7 +172,7 @@ internal fun BoxScope.PlayerLockOverlay(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.LockOpen,
+                    imageVector = AppIcons.LockOpen,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(AppIconSize.s28),
@@ -225,7 +223,7 @@ internal fun BoxScope.PlayerLockOverlay(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Lock,
+                imageVector = AppIcons.Lock,
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.78f),
                 modifier = Modifier.size(AppIconSize.s20),

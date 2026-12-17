@@ -8,6 +8,8 @@
     <string name="settings_state_unselected">未选中</string>
 
     <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_playback">播放</string>
+    <string name="settings_section_gestures">手势与触控</string>
     <string name="settings_section_playback_gestures">播放与手势</string>
     <string name="settings_section_subtitles">字幕</string>
     <string name="settings_section_screen_background">屏幕与后台</string>
@@ -16,7 +18,7 @@
     <string name="settings_section_about_data">关于与数据</string>
 
     <string name="settings_follow_system_title">跟随系统深浅</string>
-    <string name="settings_follow_system_subtitle">开启后按系统深浅模式切换浅色/深色配对主题，主题卡选中基础主题</string>
+    <string name="settings_follow_system_subtitle">开启后自动跟随系统明暗；在主题网格选择任一主题会匹配当前系统明暗，并在系统切换时使用其浅/深配对主题</string>
     <string name="settings_font_size_title">字体大小</string>
     <string name="settings_font_size_subtitle">按系统字体比例额外缩放，即时生效</string>
     <string name="settings_font_size_small">小</string>
@@ -80,6 +82,8 @@
 
     <string name="settings_incognito_title">无痕播放</string>
     <string name="settings_incognito_subtitle">开启后播放不写入播放进度与最近播放记录</string>
+    <string name="settings_persistent_chrome_title">常驻显示标题与进度条</string>
+    <string name="settings_persistent_chrome_subtitle">播放时始终显示视频标题，并在屏幕底部显示细进度条</string>
     <string name="settings_auto_play_next_title">播完自动下一集</string>
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
 

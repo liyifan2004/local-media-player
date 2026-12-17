@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 Icons.Rounded.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
 [POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；外挂歌词节展示当前歌词标签、记住提示、移除歌词与选择/更换 .lrc 歌词文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TrackChoice
@@ -289,7 +288,7 @@ private fun TrackOptionRow(
         )
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s20),

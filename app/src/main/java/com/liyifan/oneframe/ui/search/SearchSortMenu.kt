@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -83,7 +81,7 @@ internal fun SearchSortMenu(
                 .semantics { stateDescription = description },
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                imageVector = AppIcons.Sort,
                 contentDescription = stringResource(R.string.search_sort_content_description),
                 tint = appColors.textSecondary,
             )
@@ -149,7 +147,7 @@ private fun SearchSortMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.search_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),

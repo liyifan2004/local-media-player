@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -188,6 +182,8 @@ fun FolderRoute(
         onSetSelectedFavorite = viewModel::setSelectedFavorite,
         onRequestRenameTitle = viewModel::openTitleEditor,
         onRequestTags = viewModel::openTagDialog,
+        onMarkSelectedWatched = viewModel::markSelectedWatched,
+        onMarkSelectedUnwatched = viewModel::resetSelectedWatched,
         onHideSelected = viewModel::hideSelectedMedia,
         onRemoveSelected = viewModel::removeSelectedMedia,
         onBack = onBack,
@@ -251,6 +247,8 @@ private fun FolderScreen(
     onSetSelectedFavorite: (Boolean) -> Unit,
     onRequestRenameTitle: () -> Unit,
     onRequestTags: () -> Unit,
+    onMarkSelectedWatched: () -> Unit,
+    onMarkSelectedUnwatched: () -> Unit,
     onHideSelected: () -> Unit,
     onRemoveSelected: () -> Unit,
     onBack: () -> Unit,
@@ -312,7 +310,7 @@ private fun FolderScreen(
                         actions = {
                             IconButton(onClick = onClearSelection) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    imageVector = AppIcons.Close,
                                     contentDescription = stringResource(R.string.folder_exit_selection),
                                     tint = appColors.textPrimary,
                                 )
@@ -328,6 +326,8 @@ private fun FolderScreen(
                         onSetFavorite = onSetSelectedFavorite,
                         onRequestRename = onRequestRenameTitle,
                         onRequestTags = onRequestTags,
+                        onRequestMarkWatched = onMarkSelectedWatched,
+                        onRequestMarkUnwatched = onMarkSelectedUnwatched,
                         onRequestHide = onHideSelected,
                         onRequestRemove = {
                             if (selectedMediaIds.isNotEmpty()) showRemoveDialog = true
@@ -368,9 +368,9 @@ private fun FolderScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (searchExpanded) {
-                                            Icons.Rounded.Close
+                                            AppIcons.Close
                                         } else {
-                                            Icons.Rounded.Search
+                                            AppIcons.Search
                                         },
                                         contentDescription = if (searchExpanded) {
                                             stringResource(R.string.folder_close_search)
@@ -388,7 +388,7 @@ private fun FolderScreen(
                             Box {
                                 IconButton(onClick = { sortMenuExpanded = true }) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                                        imageVector = AppIcons.Sort,
                                         contentDescription = stringResource(R.string.folder_sort_content_description),
                                         tint = appColors.textSecondary,
                                     )
@@ -434,7 +434,7 @@ private fun FolderScreen(
                             }
                             IconButton(onClick = onToggleViewMode) {
                                 Icon(
-                                    imageVector = if (uiState.gridMode) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                                    imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
                                     contentDescription = if (uiState.gridMode) {
                                         stringResource(R.string.folder_switch_to_list)
                                     } else {
@@ -508,7 +508,7 @@ private fun FolderScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
-                        icon = Icons.Rounded.FolderOpen,
+                        icon = AppIcons.FolderOpen,
                         title = stringResource(R.string.folder_not_found_title),
                         description = stringResource(R.string.folder_not_found_description),
                         action = {
@@ -537,7 +537,7 @@ private fun FolderScreen(
                         stringResource(R.string.folder_empty_description_nested)
                     }
                     EmptyState(
-                        icon = Icons.Rounded.FolderOpen,
+                        icon = AppIcons.FolderOpen,
                         title = stringResource(R.string.folder_empty_title),
                         description = emptyDescription,
                         action = if (uiState.currentPath.isNotEmpty()) {

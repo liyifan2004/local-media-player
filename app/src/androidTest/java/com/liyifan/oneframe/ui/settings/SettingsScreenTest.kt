@@ -27,6 +27,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -134,12 +136,12 @@ class SettingsScreenTest {
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val lightGroup = context.getString(R.string.settings_theme_group_light)
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
-        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+        composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
 
         composeRule.runOnUiThread { scale.value = 2.0f }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
-        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+        composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -160,7 +162,7 @@ class SettingsScreenTest {
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val lightGroup = context.getString(R.string.settings_theme_group_light)
-        composeRule.onNodeWithText(appearanceTitle).assertIsDisplayed()
+        composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
     }
 

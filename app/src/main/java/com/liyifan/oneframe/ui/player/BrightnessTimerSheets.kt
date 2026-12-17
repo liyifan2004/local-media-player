@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 Icons.Rounded.Check/Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
 [POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、25/50/75/100% 预设与跟随系统/完成；定时弹层渲染可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮用 24dp 圆角焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -27,10 +27,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -52,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
@@ -301,7 +298,7 @@ private fun CustomDurationSection(
             )
             if (active && activeLabel != null) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
+                    imageVector = AppIcons.Check,
                     contentDescription = null,
                     tint = appColors.accent,
                     modifier = Modifier.size(AppIconSize.s16),
@@ -320,7 +317,7 @@ private fun CustomDurationSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CustomStepButton(
-                icon = Icons.Rounded.Remove,
+                icon = AppIcons.Remove,
                 contentDescription = stringResource(
                     R.string.player_timer_custom_decrease,
                     CUSTOM_STEP_MINUTES,
@@ -338,7 +335,7 @@ private fun CustomDurationSection(
                 modifier = Modifier.weight(1f),
             )
             CustomStepButton(
-                icon = Icons.Rounded.Add,
+                icon = AppIcons.Add,
                 contentDescription = stringResource(
                     R.string.player_timer_custom_increase,
                     CUSTOM_STEP_MINUTES,
@@ -438,7 +435,7 @@ private fun TimerOptionRow(
         )
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                imageVector = AppIcons.Check,
                 contentDescription = stringResource(R.string.player_selected),
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s20),

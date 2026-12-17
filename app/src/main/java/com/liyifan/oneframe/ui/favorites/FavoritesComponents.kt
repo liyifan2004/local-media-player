@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 Icons.Rounded.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary、HomeLibraryPolicy）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary、HomeLibraryPolicy）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
 [POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签把 HomeLibraryPolicy.favoriteLocationLabel 的「媒体库」回退映射为资源并保留目录路径；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -25,9 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -269,7 +267,7 @@ private fun FavoriteRow(
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.VisibilityOff,
+                imageVector = AppIcons.VisibilityOff,
                 contentDescription = stringResource(R.string.favorites_hide_media),
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s24),
@@ -280,7 +278,7 @@ private fun FavoriteRow(
             modifier = Modifier.size(48.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.Star,
+                imageVector = AppIcons.Star,
                 contentDescription = stringResource(R.string.favorites_remove_favorite),
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s24),

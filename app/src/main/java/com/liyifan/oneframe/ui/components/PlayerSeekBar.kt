@@ -8,17 +8,21 @@
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,12 +32,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -107,6 +114,7 @@ fun PlayerSeekBar(
     darkBackground: Boolean = true,
     onScrubCancel: () -> Unit = {},
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
+    scrubPreview: ImageBitmap? = null,
 ) {
     val accent = appColors.overlayAccent(darkBackground)
     val trackColor = if (darkBackground) Color.White.copy(alpha = 0.20f) else appColors.surfaceHigh
@@ -289,27 +297,44 @@ fun PlayerSeekBar(
         }
 
         if (isScrubbing) {
-            val bubbleWidthPx = with(density) { ScrubBubbleWidth.toPx() }
+            val hasPreview = scrubPreview != null
+            val bubbleWidth = if (hasPreview) 112.dp else ScrubBubbleWidth
+            val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
             val maxOffset = (barWidthPx - bubbleWidthPx).coerceAtLeast(0f)
             val xOffset = (barWidthPx * fraction - bubbleWidthPx / 2f).coerceIn(0f, maxOffset)
+            val yOffset = if (hasPreview) -with(density) { 84.dp.toPx() }.roundToInt() else 0
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset { IntOffset(xOffset.roundToInt(), 0) }
-                    .width(ScrubBubbleWidth)
+                    .offset { IntOffset(xOffset.roundToInt(), yOffset) }
+                    .width(bubbleWidth)
                     .background(
                         color = appColors.surfaceElevated,
                         shape = RoundedCornerShape(8.dp),
                     )
-                    .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+                    .padding(horizontal = if (hasPreview) Spacing.s4 else Spacing.s8, vertical = Spacing.s4),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = formatPlaybackTime(positionMs),
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = appColors.textPrimary,
-                    maxLines = 1,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (scrubPreview != null) {
+                        Image(
+                            bitmap = scrubPreview,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .width(104.dp)
+                                .height(58.dp)
+                                .clip(RoundedCornerShape(6.dp)),
+                        )
+                        Spacer(Modifier.height(Spacing.s4))
+                    }
+                    Text(
+                        text = formatPlaybackTime(positionMs),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = appColors.textPrimary,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

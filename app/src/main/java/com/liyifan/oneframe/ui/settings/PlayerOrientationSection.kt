@@ -56,7 +56,6 @@ internal fun PlayerOrientationSection(
                 onClick = { onOrientationSelect(option) },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
                     .semantics {
                         stateDescription = if (selected) selectedDescription else unselectedDescription
                     },

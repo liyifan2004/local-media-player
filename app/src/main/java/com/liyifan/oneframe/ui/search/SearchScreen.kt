@@ -24,11 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -226,7 +222,7 @@ private fun SearchScreen(
                         )
                     } else {
                         StateMessage(
-                            icon = Icons.Rounded.Search,
+                            icon = AppIcons.Search,
                             title = stringResource(R.string.search_idle_title),
                             description = stringResource(R.string.search_idle_description),
                         )
@@ -240,14 +236,14 @@ private fun SearchScreen(
                     }
 
                     is SearchPhase.Error -> StateMessage(
-                        icon = Icons.Rounded.SearchOff,
+                        icon = AppIcons.SearchOff,
                         title = stringResource(R.string.search_error_title),
                         description = searchErrorMessage(phase.error),
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.search_retry),
                                 onClick = onRetry,
-                                leadingIcon = Icons.Rounded.Refresh,
+                                leadingIcon = AppIcons.Refresh,
                             )
                         },
                     )
@@ -367,7 +363,7 @@ private fun RecentSearches(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Search,
+                    imageVector = AppIcons.Search,
                     contentDescription = null,
                     tint = appColors.textTertiary,
                     modifier = Modifier.size(AppIconSize.s18),
@@ -386,7 +382,7 @@ private fun RecentSearches(
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.search_history_delete_format, query),
                         tint = appColors.textTertiary,
                         modifier = Modifier.size(AppIconSize.s18),
@@ -445,7 +441,7 @@ private fun SearchInput(
         },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s20),
@@ -461,7 +457,7 @@ private fun SearchInput(
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.search_clear_query),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -531,7 +527,7 @@ private fun EmptySearchResults(
     }
     if (unfilteredCount > 0 && activeFilterLabels.isNotEmpty()) {
         StateMessage(
-            icon = Icons.Rounded.SearchOff,
+            icon = AppIcons.SearchOff,
             title = stringResource(R.string.search_no_results_filtered_title),
             description = stringResource(
                 R.string.search_no_results_filtered_description,
@@ -555,14 +551,14 @@ private fun EmptySearchResults(
         )
     } else {
         StateMessage(
-            icon = Icons.Rounded.SearchOff,
+            icon = AppIcons.SearchOff,
             title = stringResource(R.string.search_no_results_title),
             description = stringResource(R.string.search_no_results_description, query),
             action = {
                 AppPrimaryButton(
                     text = stringResource(R.string.search_clear_query),
                     onClick = clearAndFocus,
-                    leadingIcon = Icons.Rounded.Close,
+                    leadingIcon = AppIcons.Close,
                 )
             },
         )

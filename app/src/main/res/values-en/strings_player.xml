@@ -6,6 +6,7 @@
     <string name="player_timer_active">Sleep Timer (Active)</string>
     <string name="player_tracks_and_subtitles">Audio &amp; Subtitles</string>
     <string name="player_playback_queue">Playback Queue</string>
+    <string name="player_force_landscape">Force landscape</string>
     <string name="player_cycle_aspect_ratio">Switch Aspect Ratio</string>
     <string name="player_picture_in_picture">Picture-in-Picture</string>
     <string name="player_previous">Previous</string>

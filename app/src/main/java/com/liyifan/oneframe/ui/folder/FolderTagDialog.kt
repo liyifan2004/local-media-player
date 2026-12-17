@@ -21,10 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.triStateToggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
-import androidx.compose.material.icons.rounded.IndeterminateCheckBox
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
@@ -268,9 +265,9 @@ private fun FolderTagRow(
         TagSelection.NONE -> ToggleableState.Off
     }
     val icon = when (selection) {
-        TagSelection.ALL -> Icons.Rounded.CheckBox
-        TagSelection.SOME -> Icons.Rounded.IndeterminateCheckBox
-        TagSelection.NONE -> Icons.Rounded.CheckBoxOutlineBlank
+        TagSelection.ALL -> AppIcons.CheckBox
+        TagSelection.SOME -> AppIcons.IndeterminateCheckBox
+        TagSelection.NONE -> AppIcons.CheckBoxOutlineBlank
     }
     val iconTint = when (selection) {
         TagSelection.ALL, TagSelection.SOME -> appColors.accent

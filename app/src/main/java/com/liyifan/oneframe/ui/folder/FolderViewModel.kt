@@ -458,6 +458,64 @@ class FolderViewModel(
         }
     }
 
+    /** 把当前可见选中项批量标记为未观看：进度归零并移出历史，清空选择并提示结果。 */
+    fun resetSelectedWatched() {
+        val state = uiState.value
+        val targets = state.items.map { it.toSelectionTarget() }
+        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
+        if (mediaIds.isEmpty()) return
+        if (batchJob?.isActive == true) return
+        batchJob = viewModelScope.launch {
+            try {
+                val affected = repository.resetWatchedBatch(mediaIds)
+                if (affected > 0) {
+                    clearSelection()
+                    _messages.tryEmit(
+                        FolderMessage.LocalizedInfo(
+                            R.string.folder_mark_unwatched_success_format,
+                            listOf(affected),
+                        ),
+                    )
+                } else {
+                    _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
+            }
+        }
+    }
+
+    /** 把当前可见选中项批量标记为已看完：写 positionMs=durationMs 并清空选择，失败提示重试。 */
+    fun markSelectedWatched() {
+        val state = uiState.value
+        val targets = state.items.map { it.toSelectionTarget() }
+        val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
+        if (mediaIds.isEmpty()) return
+        if (batchJob?.isActive == true) return
+        batchJob = viewModelScope.launch {
+            try {
+                val affected = repository.setWatchedBatch(mediaIds)
+                if (affected > 0) {
+                    clearSelection()
+                    _messages.tryEmit(
+                        FolderMessage.LocalizedInfo(
+                            R.string.folder_mark_watched_success_format,
+                            listOf(affected),
+                        ),
+                    )
+                } else {
+                    _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed))
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed))
+            }
+        }
+    }
+
     /**
      * 把当前可见选中项批量设为隐藏（仅改 isHidden，不删库与原始文件）。
      * 成功后清空选择并发出隐藏数量消息；写库失败保留选择并提示重试。

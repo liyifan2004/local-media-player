@@ -65,6 +65,7 @@ class AppSettingsRepository(context: Context) {
             incognitoPlayback = settings.incognitoPlayback,
             autoPipEnabled = settings.autoPipEnabled,
             autoPlayNext = settings.autoPlayNext,
+            persistentPlayerChrome = settings.persistentPlayerChrome,
             subtitleSize = settings.subtitleSize,
             subtitlePosition = settings.subtitlePosition,
             subtitleBackground = settings.subtitleBackground,
@@ -154,6 +155,9 @@ class AppSettingsRepository(context: Context) {
     fun setAutoPipEnabled(enabled: Boolean) = update { it.copy(autoPipEnabled = enabled) }
 
     fun setAutoPlayNext(enabled: Boolean) = update { it.copy(autoPlayNext = enabled) }
+
+    fun setPersistentPlayerChrome(enabled: Boolean) =
+        update { it.copy(persistentPlayerChrome = enabled) }
 
     fun setSubtitleSize(size: SubtitleSize) = update { it.copy(subtitleSize = size) }
 
@@ -310,6 +314,13 @@ class AppSettingsRepository(context: Context) {
                     SettingsCodec.DEFAULT_AUTO_PLAY_NEXT,
                 ),
             ),
+            persistentPlayerChrome = SettingsCodec.parsePersistentPlayerChrome(
+                if (preferences.contains(SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME)) {
+                    preferences.getBoolean(SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME, false)
+                } else {
+                    null
+                },
+            ),
             subtitleSize = SettingsCodec.parseSubtitleSize(
                 preferences.getString(SettingsCodec.KEY_SUBTITLE_SIZE, null),
             ),
@@ -386,6 +397,7 @@ class AppSettingsRepository(context: Context) {
             .putBoolean(SettingsCodec.KEY_INCOGNITO_PLAYBACK, next.incognitoPlayback)
             .putBoolean(SettingsCodec.KEY_AUTO_PIP_ENABLED, next.autoPipEnabled)
             .putBoolean(SettingsCodec.KEY_AUTO_PLAY_NEXT, next.autoPlayNext)
+            .putBoolean(SettingsCodec.KEY_PERSISTENT_PLAYER_CHROME, next.persistentPlayerChrome)
             .putString(SettingsCodec.KEY_SUBTITLE_SIZE, next.subtitleSize.storageKey)
             .putString(
                 SettingsCodec.KEY_SUBTITLE_POSITION,

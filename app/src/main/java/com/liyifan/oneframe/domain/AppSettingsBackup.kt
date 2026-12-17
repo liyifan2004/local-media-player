@@ -60,6 +60,7 @@ object AppSettingsBackup {
         append(",\"incognitoPlayback\":").append(settings.incognitoPlayback)
         append(",\"autoPipEnabled\":").append(settings.autoPipEnabled)
         append(",\"autoPlayNext\":").append(settings.autoPlayNext)
+        append(",\"persistentPlayerChrome\":").append(settings.persistentPlayerChrome)
         append(",\"subtitleSize\":").append(quote(settings.subtitleSize.storageKey))
         append(",\"subtitlePosition\":").append(quote(settings.subtitlePosition.storageKey))
         append(",\"subtitleBackground\":").append(quote(settings.subtitleBackground.storageKey))
@@ -186,6 +187,9 @@ object AppSettingsBackup {
         val autoPlayNext = SettingsCodec.parseAutoPlayNext(
             root.optionalBoolean("autoPlayNext"),
         )
+        val persistentPlayerChrome = SettingsCodec.parsePersistentPlayerChrome(
+            root.optionalBoolean("persistentPlayerChrome"),
+        )
         val subtitleSize = SettingsCodec.parseSubtitleSize(
             root.optionalString("subtitleSize"),
         )
@@ -235,6 +239,7 @@ object AppSettingsBackup {
                 incognitoPlayback = incognitoPlayback,
                 autoPipEnabled = autoPipEnabled,
                 autoPlayNext = autoPlayNext,
+                persistentPlayerChrome = persistentPlayerChrome,
                 subtitleSize = subtitleSize,
                 subtitlePosition = subtitlePosition,
                 subtitleBackground = subtitleBackground,

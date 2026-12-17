@@ -16,6 +16,7 @@
     <string name="update_offline_mode_on">仅离线模式已开启</string>
     <string name="update_checking">正在检查更新…</string>
     <string name="update_downloading">正在下载更新…</string>
+    <string name="update_download_on_mobile">使用移动网络下载</string>
     <string name="update_waiting_for_wifi">等待 Wi-Fi 自动下载…</string>
     <string name="update_check_for_updates">检查更新</string>
     <string name="update_offline_state_description">仅离线模式已开启，已停止检查更新与下载</string>

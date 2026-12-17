@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
@@ -64,7 +62,7 @@ internal fun FolderSearchResults(
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
-                icon = Icons.Rounded.Search,
+                icon = AppIcons.Search,
                 title = stringResource(R.string.import_search_no_results_title),
                 description = stringResource(R.string.import_search_no_results_description),
                 action = {
@@ -145,7 +143,7 @@ internal fun FolderSearchContextRow(node: ImportFolderTreeNode) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.FolderOpen,
+            imageVector = AppIcons.FolderOpen,
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier.size(AppIconSize.s18),

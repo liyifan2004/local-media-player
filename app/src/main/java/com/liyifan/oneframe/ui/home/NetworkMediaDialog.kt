@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（Icons.Rounded.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（AppIcons.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
 [POS]: ui/home 的网络媒体入口弹窗。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -23,10 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
@@ -347,7 +344,7 @@ private fun NetworkMediaHistoryRow(
             modifier = Modifier.size(Spacing.s48),
         ) {
             Icon(
-                imageVector = if (entry.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                imageVector = if (entry.isFavorite) AppIcons.Star else AppIcons.StarBorder,
                 contentDescription = stringResource(
                     if (entry.isFavorite) R.string.home_network_unfavorite else R.string.home_network_favorite,
                 ),
@@ -359,7 +356,7 @@ private fun NetworkMediaHistoryRow(
             modifier = Modifier.size(Spacing.s48),
         ) {
             Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
+                imageVector = AppIcons.DeleteOutline,
                 contentDescription = stringResource(R.string.home_network_remove_entry),
                 tint = appColors.textSecondary,
             )

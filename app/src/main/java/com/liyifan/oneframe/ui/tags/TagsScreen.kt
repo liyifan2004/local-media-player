@@ -25,9 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Merge
-import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
@@ -214,7 +212,7 @@ private fun TagsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     EmptyState(
-                        icon = Icons.Rounded.Sell,
+                        icon = AppIcons.Sell,
                         title = stringResource(R.string.tags_empty_title),
                         description = stringResource(R.string.tags_empty_description),
                     )
@@ -370,7 +368,7 @@ private fun EditTagDialog(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Merge,
+                        imageVector = AppIcons.Merge,
                         contentDescription = null,
                         tint = if (busy) appColors.textTertiary else appColors.accent,
                     )

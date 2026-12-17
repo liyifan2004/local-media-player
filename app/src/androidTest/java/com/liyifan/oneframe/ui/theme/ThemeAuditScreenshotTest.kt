@@ -225,7 +225,7 @@ class ThemeAuditScreenshotTest {
                         onSearchClick = {},
                         onHistoryClick = {},
                         onFavoritesClick = {},
-                        onFolderClick = {},
+                        onFolderClick = { _, _ -> },
                         onPlayItem = {},
                         onOpenNetworkMedia = {},
                     )

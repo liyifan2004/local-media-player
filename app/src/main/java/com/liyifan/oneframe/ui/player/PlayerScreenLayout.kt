@@ -15,13 +15,19 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +47,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -59,10 +67,12 @@ import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
 @androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerScreenLayout(
     item: MediaItemEntity,
@@ -88,6 +98,7 @@ internal fun PlayerScreenLayout(
     onPlayerViewAvailable: (PlayerView?) -> Unit = {},
     onShowControlsByKey: () -> Unit = {},
     lyricsLines: List<LrcLine> = emptyList(),
+    persistentChrome: Boolean = false,
 ) {
     val currentOnPlayerViewAvailable by rememberUpdatedState(onPlayerViewAvailable)
     val rootFocusRequester = remember { FocusRequester() }
@@ -120,8 +131,15 @@ internal fun PlayerScreenLayout(
         !isInPip
     val videoControlsVisible = controlsShown && ui.controlsVisible
     val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
+    val context = LocalContext.current
+    val seekPreview = rememberSeekFramePreview(
+        context = context,
+        uri = item.uri,
+        positionMs = displayedPositionMs,
+        active = ui.isDraggingSeek && isVideo,
+    )
     val timerEndOfCurrentLabel = stringResource(R.string.player_timer_end_of_current_short)
-    val videoControlBackground = Color.Black.copy(alpha = 0.56f)
+    val videoControlBackground = Color.Black.copy(alpha = 0.38f)
 
     val centerControlsContent: @Composable (Color, Color) -> Unit = { controlBackground, foreground ->
         PlayerCenterControls(
@@ -186,6 +204,7 @@ internal fun PlayerScreenLayout(
                     actions.touchControls()
                 }
             },
+            scrubPreview = seekPreview,
         )
     }
 
@@ -329,12 +348,20 @@ internal fun PlayerScreenLayout(
             isInPip = isInPip,
             actions = actions,
             isLocked = ui.isControlsLocked,
+            isLandscape = isLandscape,
         )
 
         if (isVideo) {
             AnimatedVisibility(
                 visible = videoControlsVisible,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = if (isLandscape) {
+                    Modifier.align(Alignment.Center)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 148.dp)
+                },
                 enter = fadeIn(tween(MotionDuration.Standard)) + scaleIn(tween(MotionDuration.Comfortable), initialScale = 0.92f),
                 exit = fadeOut(tween(MotionDuration.Fast)) + scaleOut(tween(MotionDuration.Fast), targetScale = 0.94f),
             ) {
@@ -354,8 +381,8 @@ internal fun PlayerScreenLayout(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.55f),
-                                    Color.Black.copy(alpha = 0.9f),
+                                    Color.Black.copy(alpha = 0.32f),
+                                    Color.Black.copy(alpha = 0.68f),
                                 ),
                             ),
                         )
@@ -363,6 +390,53 @@ internal fun PlayerScreenLayout(
                 ) {
                     bottomControlsContent(Modifier, true)
                 }
+            }
+        }
+
+        if (isVideo && persistentChrome && !isInPip && !ui.isControlsLocked &&
+            !ui.isEnded && ui.playbackErrorCategory == null
+        ) {
+            val persistentFraction = if (ui.durationMs > 0L) {
+                (displayedPositionMs.toFloat() / ui.durationMs.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            if (!ui.controlsVisible) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
+                            ),
+                        )
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                        .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s8),
+                ) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(2.dp)
+                    .background(Color.White.copy(alpha = 0.24f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(persistentFraction)
+                        .height(2.dp)
+                        .background(Color.White),
+                )
             }
         }
 

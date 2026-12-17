@@ -7,12 +7,6 @@
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -21,6 +15,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.domain.DoubleTapAction
@@ -114,7 +109,7 @@ internal fun PlayerGestureHost(
                         performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                         actions.showHud(
                             PlayerHud(
-                                Icons.Rounded.Speed,
+                                AppIcons.Speed,
                                 restoreSpeedHudText,
                             ),
                         )
@@ -143,9 +138,9 @@ internal fun PlayerGestureHost(
                     actions.showHud(
                         PlayerHud(
                             icon = if (target >= ui.horizontalDragStartPositionMs) {
-                                Icons.Rounded.FastForward
+                                AppIcons.FastForward
                             } else {
-                                Icons.Rounded.FastRewind
+                                AppIcons.FastRewind
                             },
                             text = "${formatPlaybackTime(target)} / ${formatPlaybackTime(ui.durationMs)}",
                         ),
@@ -177,7 +172,7 @@ internal fun PlayerGestureHost(
                     ui.verticalStartBrightness = ui.brightnessValue
                     actions.showHud(
                         PlayerHud(
-                            icon = Icons.Rounded.WbSunny,
+                            icon = AppIcons.WbSunny,
                             text = "${(ui.brightnessValue * 100f).roundToInt()}%",
                             levelFraction = ui.brightnessValue,
                         ),
@@ -187,7 +182,7 @@ internal fun PlayerGestureHost(
                     ui.verticalStartVolumeLevel = ui.volumeLevel
                     actions.showHud(
                         PlayerHud(
-                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            icon = AppIcons.VolumeUp,
                             text = volumeHudText,
                             levelFraction = ui.volumeLevel / VolumeGainPolicy.MAX_LEVEL,
                         ),
@@ -203,7 +198,7 @@ internal fun PlayerGestureHost(
                         actions.applyBrightness(newValue)
                         actions.showHud(
                             PlayerHud(
-                                icon = Icons.Rounded.WbSunny,
+                                icon = AppIcons.WbSunny,
                                 text = "${(newValue * 100f).roundToInt()}%",
                                 levelFraction = newValue,
                             ),
@@ -215,7 +210,7 @@ internal fun PlayerGestureHost(
                         actions.applyVolumeLevel(newLevel)
                         actions.showHud(
                             PlayerHud(
-                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                icon = AppIcons.VolumeUp,
                                 text = context.getString(
                                     R.string.player_hud_volume,
                                     VolumeGainPolicy.percentLabel(newLevel),

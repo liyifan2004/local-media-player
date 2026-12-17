@@ -19,6 +19,7 @@ import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.theme.appColors
@@ -30,6 +31,8 @@ fun PlayerSheetsHost(
     speedSheetState: SheetState,
     speedScopeLabel: String,
     currentSpeed: Float,
+    speedScope: SpeedApplyScope = SpeedApplyScope.REMEMBER_GLOBALLY,
+    onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
     onSpeedPreview: (Float) -> Unit,
     onSpeedCommit: (Float) -> Unit,
     onSpeedClose: () -> Unit,
@@ -117,6 +120,8 @@ fun PlayerSheetsHost(
             SpeedSheetContent(
                 currentSpeed = currentSpeed,
                 speedScopeLabel = speedScopeLabel,
+                speedScope = speedScope,
+                onSpeedScopeChange = onSpeedScopeChange,
                 onPreview = onSpeedPreview,
                 onCommit = onSpeedCommit,
                 onClose = onSpeedClose,

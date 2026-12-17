@@ -13,8 +13,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -25,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
@@ -79,7 +78,7 @@ internal class PlayerExternalSubtitleController internal constructor(
         if (mimeType == null) {
             showHud(
                 PlayerHud(
-                    Icons.Rounded.Subtitles,
+                    AppIcons.Subtitles,
                     context.getString(R.string.player_hud_subtitle_unsupported),
                 ),
             )
@@ -107,7 +106,7 @@ internal class PlayerExternalSubtitleController internal constructor(
             if (!readable) {
                 showHud(
                     PlayerHud(
-                        Icons.Rounded.Subtitles,
+                        AppIcons.Subtitles,
                         context.getString(R.string.player_hud_subtitle_unreadable),
                     ),
                 )
@@ -140,7 +139,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                     }
                     showHud(
                         PlayerHud(
-                            Icons.Rounded.Subtitles,
+                            AppIcons.Subtitles,
                             context.getString(
                                 R.string.player_hud_subtitle_added,
                                 subtitleLabel,
@@ -151,7 +150,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                 onFailure = {
                     showHud(
                         PlayerHud(
-                            Icons.Rounded.Subtitles,
+                            AppIcons.Subtitles,
                             context.getString(R.string.player_hud_subtitle_add_failed),
                         ),
                     )
@@ -171,14 +170,14 @@ internal class PlayerExternalSubtitleController internal constructor(
             }
             showHud(
                 PlayerHud(
-                    Icons.Rounded.Subtitles,
+                    AppIcons.Subtitles,
                     context.getString(R.string.player_hud_subtitle_removed),
                 ),
             )
         } else {
             showHud(
                 PlayerHud(
-                    Icons.Rounded.Subtitles,
+                    AppIcons.Subtitles,
                     context.getString(R.string.player_hud_subtitle_remove_failed),
                 ),
             )

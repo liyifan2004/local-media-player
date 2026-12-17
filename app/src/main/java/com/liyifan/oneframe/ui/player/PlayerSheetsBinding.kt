@@ -14,6 +14,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +43,7 @@ internal fun PlayerSheetsBinding(
     onSharePlaybackPosition: (() -> Unit)? = null,
     onShareMediaFile: (() -> Unit)? = null,
     onOpenMediaExternally: (() -> Unit)? = null,
+    onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
 ) {
     PlayerSheetsHost(
         speedSheetVisible = ui.speedSheetVisible,
@@ -52,6 +54,8 @@ internal fun PlayerSheetsBinding(
             stringResource(R.string.player_speed_scope_current)
         },
         currentSpeed = itemUi.speed,
+        speedScope = settings.speedScope,
+        onSpeedScopeChange = onSpeedScopeChange,
         onSpeedPreview = actions.onSpeedPreview,
         onSpeedCommit = actions.onSpeedCommit,
         onSpeedClose = actions.closeSpeedSheet,

@@ -31,12 +31,12 @@ object PlayerControlMath {
         return 1L + (heldMs - PRESS_REPEAT_DELAY_MS) / PRESS_REPEAT_INTERVAL_MS
     }
 
-    /** 双击位置判定：左侧 38% 快退、右侧 38% 快进、中间切换播放暂停。 */
+    /** 双击位置判定：左侧 25% 快退、右侧 25% 快进、中间 50% 切换播放暂停。 */
     fun resolveDoubleTapAction(positionX: Float, width: Float): DoubleTapAction {
         if (width <= 0f) return DoubleTapAction.TOGGLE_PLAY
         return when {
-            positionX < width * 0.38f -> DoubleTapAction.REWIND
-            positionX > width * 0.62f -> DoubleTapAction.FORWARD
+            positionX < width * 0.25f -> DoubleTapAction.REWIND
+            positionX > width * 0.75f -> DoubleTapAction.FORWARD
             else -> DoubleTapAction.TOGGLE_PLAY
         }
     }

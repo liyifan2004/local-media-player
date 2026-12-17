@@ -32,12 +32,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.Sell
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
@@ -94,7 +89,7 @@ internal fun TagsEntryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Sell,
+            imageVector = AppIcons.Sell,
             contentDescription = null,
             tint = appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),
@@ -123,7 +118,7 @@ internal fun TagsEntryRow(
         }
         Spacer(Modifier.width(Spacing.s4))
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
@@ -147,7 +142,7 @@ internal fun HiddenMediaEntryRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.VisibilityOff,
+            imageVector = AppIcons.VisibilityOff,
             contentDescription = null,
             tint = appColors.accent,
             modifier = Modifier.size(AppIconSize.s20),
@@ -176,7 +171,7 @@ internal fun HiddenMediaEntryRow(
         }
         Spacer(Modifier.width(Spacing.s4))
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
@@ -192,7 +187,7 @@ internal fun AboutEntryRow(onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.s12),
+            .padding(vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -210,7 +205,7 @@ internal fun AboutEntryRow(onClick: () -> Unit) {
         }
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
@@ -344,11 +339,11 @@ private fun ThemeCard(
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(Spacing.s12)) {
+        Column(modifier = Modifier.padding(Spacing.s8)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
+                    .height(48.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(palette.background)
                     .border(1.dp, palette.borderSubtle, MaterialTheme.shapes.extraSmall),
@@ -365,7 +360,7 @@ private fun ThemeCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            imageVector = AppIcons.Check,
                             contentDescription = stringResource(R.string.settings_theme_current_description),
                             tint = appColors.onAccent,
                             modifier = Modifier.size(AppIconSize.s14),
@@ -373,7 +368,7 @@ private fun ThemeCard(
                     }
                 }
             }
-            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Spacer(Modifier.height(AppSpacing.tightGap))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
@@ -394,7 +389,8 @@ private fun ThemeCard(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
-                minLines = 2,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
@@ -475,7 +471,7 @@ private fun ThemeMiniPreview(palette: com.liyifan.oneframe.ui.theme.AppColors) {
 
 @Composable
 internal fun SettingsCard(
-    contentPadding: PaddingValues = PaddingValues(Spacing.s16),
+    contentPadding: PaddingValues = PaddingValues(Spacing.s12),
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -518,10 +514,10 @@ internal fun LongPressInfoRow(
         border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s12)) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.s8, vertical = Spacing.s8)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Rounded.FastForward,
+                    imageVector = AppIcons.FastForward,
                     contentDescription = null,
                     tint = appColors.accent,
                     modifier = Modifier.size(AppIconSize.s20),
@@ -586,7 +582,6 @@ internal fun FontScaleSection(
                 selected = selectedOption == option,
                 onClick = { onFontScaleSelect(option.scale) },
                 shape = MaterialTheme.shapes.small,
-                modifier = Modifier.heightIn(min = 48.dp),
             )
         }
     }

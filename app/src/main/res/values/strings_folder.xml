@@ -57,6 +57,14 @@
     <string name="folder_rename_title_content_description">编辑标题</string>
     <string name="folder_tags_selected_state_description">为所选 %1$d 项管理标签</string>
     <string name="folder_tags_content_description">标签</string>
+    <string name="folder_mark_unwatched_selected_state_description">将所选 %1$d 项标记为未观看</string>
+    <string name="folder_mark_unwatched_content_description">标记为未观看</string>
+    <string name="folder_mark_unwatched_success_format">已将 %1$d 项标记为未观看</string>
+    <string name="folder_mark_unwatched_failed">重置观看状态失败，请重试</string>
+    <string name="folder_mark_watched_selected_state_description">将所选 %1$d 项标记为已看完</string>
+    <string name="folder_mark_watched_content_description">标记为已看完</string>
+    <string name="folder_mark_watched_success_format">已将 %1$d 项标记为已看完</string>
+    <string name="folder_mark_watched_failed">标记观看状态失败，请重试</string>
     <string name="folder_hide_selected_state_description">隐藏所选 %1$d 项</string>
     <string name="folder_hide_content_description">隐藏</string>
     <string name="folder_hide_success_format">已隐藏 %1$d 项</string>

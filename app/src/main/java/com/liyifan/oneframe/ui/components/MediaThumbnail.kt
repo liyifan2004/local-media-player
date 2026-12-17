@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.components
 
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -19,9 +20,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,9 +71,9 @@ fun MediaThumbnail(
     ) {
         Icon(
             imageVector = if (mediaType == MediaType.VIDEO) {
-                Icons.Rounded.Movie
+                AppIcons.Movie
             } else {
-                Icons.Rounded.MusicNote
+                AppIcons.MusicNote
             },
             contentDescription = null,
             tint = appColors.textTertiary.copy(alpha = 0.55f),

@@ -263,6 +263,20 @@ class MediaRepository(
         mediaItemDao.setFavoriteBatch(ids = ids.distinct(), favorite = favorite)
     }
 
+    /** 批量标记为未观看：进度归零并移出历史，去重后单次 UPDATE。 */
+    suspend fun resetWatchedBatch(ids: Collection<Long>): Int {
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return 0
+        return runCatching { mediaItemDao.resetWatchedBatch(distinct) }.getOrDefault(0)
+    }
+
+    /** 批量标记为已看完，去重后单次 UPDATE，返回受影响行数（时长未知条目跳过）。 */
+    suspend fun setWatchedBatch(ids: Collection<Long>): Int {
+        val distinct = ids.distinct()
+        if (distinct.isEmpty()) return 0
+        return runCatching { mediaItemDao.setWatchedBatch(distinct) }.getOrDefault(0)
+    }
+
     /** 批量设置隐藏标记，去重后单次 UPDATE，返回受影响行数。 */
     suspend fun setHiddenBatch(ids: Collection<Long>, hidden: Boolean): Int {
         val distinct = ids.distinct()

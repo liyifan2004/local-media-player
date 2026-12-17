@@ -18,12 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
@@ -74,7 +69,7 @@ internal fun TagsSearchField(
         },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = AppIcons.Search,
                 contentDescription = null,
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s20),
@@ -84,7 +79,7 @@ internal fun TagsSearchField(
             if (query.isNotEmpty()) {
                 IconButton(onClick = onClearQuery) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.tags_clear_search),
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -117,7 +112,7 @@ internal fun TagsSearchEmptyState(
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
-            icon = Icons.Rounded.SearchOff,
+            icon = AppIcons.SearchOff,
             title = stringResource(R.string.tags_search_empty_title),
             description = stringResource(
                 R.string.tags_search_empty_description_format,
@@ -172,7 +167,7 @@ internal fun TagRow(
             }
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
-                    imageVector = Icons.Rounded.Edit,
+                    imageVector = AppIcons.Edit,
                     contentDescription = stringResource(
                         R.string.tags_edit_content_description_format,
                         tag.name,
@@ -182,7 +177,7 @@ internal fun TagRow(
             }
             IconButton(onClick = onDelete, enabled = enabled) {
                 Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
+                    imageVector = AppIcons.DeleteOutline,
                     contentDescription = stringResource(
                         R.string.tags_delete_content_description_format,
                         tag.name,

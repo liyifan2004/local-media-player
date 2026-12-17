@@ -6,6 +6,7 @@
     <string name="player_timer_active">定时停止（进行中）</string>
     <string name="player_tracks_and_subtitles">音轨与字幕</string>
     <string name="player_playback_queue">播放队列</string>
+    <string name="player_force_landscape">横屏放大</string>
     <string name="player_cycle_aspect_ratio">切换画面比例</string>
     <string name="player_picture_in_picture">画中画</string>
     <string name="player_previous">上一个</string>

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/interaction.MutableInteractionSource 与 CircleShape、图标 Icons.Rounded.Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
 [POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作；标题、说明与无障碍文案取自字符串资源。滑杆与步进按钮各自共享 InteractionSource 经 appFocusRing 绘制焦点环，步进按钮用 24dp 圆角与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -44,9 +41,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -60,6 +59,8 @@ import kotlin.math.abs
 fun SpeedSheetContent(
     currentSpeed: Float,
     speedScopeLabel: String,
+    speedScope: SpeedApplyScope = SpeedApplyScope.REMEMBER_GLOBALLY,
+    onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
     onPreview: (Float) -> Unit,
     onCommit: (Float) -> Unit,
     onClose: () -> Unit,
@@ -107,6 +108,32 @@ fun SpeedSheetContent(
             style = MaterialTheme.typography.bodySmall,
             color = appColors.textTertiary,
         )
+        Spacer(Modifier.height(Spacing.s12))
+        Text(
+            text = stringResource(R.string.settings_speed_scope_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = appColors.textSecondary,
+        )
+        Spacer(Modifier.height(Spacing.s8))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+        ) {
+            ChoiceChip(
+                text = stringResource(R.string.settings_speed_scope_current),
+                selected = speedScope == SpeedApplyScope.CURRENT_MEDIA,
+                onClick = { onSpeedScopeChange(SpeedApplyScope.CURRENT_MEDIA) },
+                expand = true,
+                modifier = Modifier.weight(1f),
+            )
+            ChoiceChip(
+                text = stringResource(R.string.settings_speed_scope_global),
+                selected = speedScope == SpeedApplyScope.REMEMBER_GLOBALLY,
+                onClick = { onSpeedScopeChange(SpeedApplyScope.REMEMBER_GLOBALLY) },
+                expand = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -114,7 +141,7 @@ fun SpeedSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             RoundStepButton(
-                icon = Icons.Rounded.Remove,
+                icon = AppIcons.Remove,
                 contentDescription = stringResource(R.string.player_speed_decrease),
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
@@ -128,7 +155,7 @@ fun SpeedSheetContent(
                 color = appColors.textPrimary,
             )
             RoundStepButton(
-                icon = Icons.Rounded.Add,
+                icon = AppIcons.Add,
                 contentDescription = stringResource(R.string.player_speed_increase),
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepUp(draftSpeed)

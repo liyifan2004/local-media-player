@@ -15,13 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -187,7 +181,7 @@ private fun FavoritesTagMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.favorites_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),
@@ -220,7 +214,7 @@ internal fun FavoritesSortMenu(
                 .semantics { stateDescription = description },
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                imageVector = AppIcons.Sort,
                 contentDescription = stringResource(R.string.favorites_sort_content_description),
                 tint = appColors.textSecondary,
             )
@@ -286,7 +280,7 @@ private fun FavoritesSortMenuOption(
             ) {
                 if (selected) {
                     Icon(
-                        imageVector = Icons.Rounded.Check,
+                        imageVector = AppIcons.Check,
                         contentDescription = stringResource(R.string.favorites_selected),
                         tint = appColors.accent,
                         modifier = Modifier.size(AppIconSize.s18),
@@ -335,7 +329,7 @@ internal fun FavoritesPlayQueueMenu(
                 },
         ) {
             Icon(
-                imageVector = Icons.Rounded.PlayArrow,
+                imageVector = AppIcons.PlayArrow,
                 contentDescription = stringResource(
                     R.string.favorites_play_queue_content_description,
                 ),
@@ -359,7 +353,7 @@ internal fun FavoritesPlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        imageVector = AppIcons.PlaylistPlay,
                         contentDescription = null,
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -383,7 +377,7 @@ internal fun FavoritesPlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        imageVector = AppIcons.Shuffle,
                         contentDescription = null,
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
@@ -412,7 +406,7 @@ internal fun FavoritesPlayQueueMenu(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.FileDownload,
+                        imageVector = AppIcons.FileDownload,
                         contentDescription = null,
                         tint = if (exportInProgress) {
                             appColors.textTertiary

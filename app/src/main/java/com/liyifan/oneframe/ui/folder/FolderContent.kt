@@ -20,9 +20,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderSearchPolicy
@@ -54,7 +52,7 @@ private fun FilterEmptyState(
         stringResource(R.string.folder_filter_empty_description)
     }
     EmptyState(
-        icon = Icons.Rounded.FilterList,
+        icon = AppIcons.FilterList,
         title = stringResource(R.string.folder_filter_empty_title),
         description = description,
         modifier = modifier,
@@ -80,7 +78,7 @@ private fun SearchEmptyState(
         stringResource(R.string.folder_search_empty_description, normalizedQuery)
     }
     EmptyState(
-        icon = Icons.Rounded.SearchOff,
+        icon = AppIcons.SearchOff,
         title = stringResource(R.string.folder_search_empty_title),
         description = description,
         modifier = modifier,

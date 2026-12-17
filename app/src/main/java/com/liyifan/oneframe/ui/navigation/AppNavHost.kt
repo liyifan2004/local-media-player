@@ -171,8 +171,8 @@ fun AppNavHost(
                 onSearchClick = { navController.navigate(Routes.SEARCH) },
                 onHistoryClick = { navController.navigate(Routes.HISTORY) },
                 onFavoritesClick = { navController.navigate(Routes.FAVORITES) },
-                onFolderClick = { folderId ->
-                    navController.navigate(Routes.folder(folderId, ""))
+                onFolderClick = { folderId, path ->
+                    navController.navigate(Routes.folder(folderId, path))
                 },
                 onPlayItem = { mediaId ->
                     navController.navigate(Routes.player(mediaId))

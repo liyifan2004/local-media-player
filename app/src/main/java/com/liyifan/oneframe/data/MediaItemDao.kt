@@ -73,6 +73,14 @@ interface MediaItemDao {
     )
     suspend fun updateProgress(id: Long, positionMs: Long, playedAt: Long)
 
+    /** 批量标记为未观看：positionMs 归零且清空 lastPlayedAt（移出历史），保持 isFavorite 不变。 */
+    @Query("UPDATE media_items SET positionMs = 0, lastPlayedAt = NULL WHERE id IN (:ids)")
+    suspend fun resetWatchedBatch(ids: List<Long>): Int
+
+    /** 批量标记为已看完：positionMs 设为 durationMs（仅对已知时长的条目），保持 lastPlayedAt/isFavorite 不变。 */
+    @Query("UPDATE media_items SET positionMs = durationMs WHERE id IN (:ids) AND durationMs > 0")
+    suspend fun setWatchedBatch(ids: List<Long>): Int
+
     /** 按 id 仅写入观看进度，保持 lastPlayedAt 与 isFavorite 不变，返回受影响行数。 */
     @Query("UPDATE media_items SET positionMs = :positionMs WHERE id = :id")
     suspend fun updatePosition(id: Long, positionMs: Long): Int

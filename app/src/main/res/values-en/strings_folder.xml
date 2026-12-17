@@ -57,6 +57,14 @@
     <string name="folder_rename_title_content_description">Edit Title</string>
     <string name="folder_tags_selected_state_description">Manage tags for %1$d selected items</string>
     <string name="folder_tags_content_description">Tags</string>
+    <string name="folder_mark_unwatched_selected_state_description">Mark %1$d selected items as unwatched</string>
+    <string name="folder_mark_unwatched_content_description">Mark unwatched</string>
+    <string name="folder_mark_unwatched_success_format">Marked %1$d items as unwatched</string>
+    <string name="folder_mark_unwatched_failed">Failed to update watched state. Try again.</string>
+    <string name="folder_mark_watched_selected_state_description">Mark %1$d selected items as watched</string>
+    <string name="folder_mark_watched_content_description">Mark watched</string>
+    <string name="folder_mark_watched_success_format">Marked %1$d items as watched</string>
+    <string name="folder_mark_watched_failed">Failed to mark watched. Try again.</string>
     <string name="folder_hide_selected_state_description">Hide %1$d selected items</string>
     <string name="folder_hide_content_description">Hide</string>
     <string name="folder_hide_success_format">Hid %1$d items</string>

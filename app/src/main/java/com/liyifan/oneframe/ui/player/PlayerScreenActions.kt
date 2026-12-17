@@ -8,21 +8,14 @@
 package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.util.Rational
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.media3.common.Player
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.AppSettingsRepository
@@ -91,6 +84,12 @@ internal class PlayerScreenActions(
             ui.longPressHolding = false
             player.setPlaybackSpeed(itemUi.speed)
         }
+    }
+
+    /** 竖屏视频强制横屏放大：直接锁定横屏，不受系统自动旋转设置影响，离开播放页恢复原方向。 */
+    fun forceLandscape() {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        touchControls()
     }
 
     fun lockControls() {
@@ -177,7 +176,7 @@ internal class PlayerScreenActions(
             if (!entered) {
                 showHud(
                     PlayerHud(
-                        Icons.Rounded.PictureInPictureAlt,
+                        AppIcons.PictureInPictureAlt,
                         context.getString(R.string.player_hud_pip_failed),
                     ),
                 )
@@ -200,7 +199,7 @@ internal class PlayerScreenActions(
             }
             showHud(
                 PlayerHud(
-                    icon = if (deltaForHud < 0L) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
+                    icon = if (deltaForHud < 0L) AppIcons.FastRewind else AppIcons.FastForward,
                     text = label,
                 ),
             )
@@ -229,9 +228,9 @@ internal class PlayerScreenActions(
         showHud(
             PlayerHud(
                 icon = if (isForward) {
-                    Icons.AutoMirrored.Rounded.ArrowForward
+                    AppIcons.ArrowForward
                 } else {
-                    Icons.AutoMirrored.Rounded.ArrowBack
+                    AppIcons.ArrowBack
                 },
                 text = context.getString(
                     if (isForward) {
@@ -382,7 +381,7 @@ internal class PlayerScreenActions(
         ui.resizeIndex = (ui.resizeIndex + 1) % PlayerResizeModes.size
         showHud(
             PlayerHud(
-                icon = Icons.Rounded.AspectRatio,
+                icon = AppIcons.AspectRatio,
                 text = context.getString(
                     R.string.player_hud_resize,
                     context.getString(PlayerResizeModes[ui.resizeIndex].second),
@@ -430,7 +429,7 @@ internal class PlayerScreenActions(
         applySpeed(option, true)
         showHud(
             PlayerHud(
-                icon = Icons.Rounded.Speed,
+                icon = AppIcons.Speed,
                 text = context.getString(
                     R.string.player_hud_speed,
                     PlaybackSpeedPolicy.format(option),
@@ -444,7 +443,7 @@ internal class PlayerScreenActions(
         applyVolumeLevel(level)
         showHud(
             PlayerHud(
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                icon = AppIcons.VolumeUp,
                 text = context.getString(
                     R.string.player_hud_volume,
                     VolumeGainPolicy.percentLabel(level),

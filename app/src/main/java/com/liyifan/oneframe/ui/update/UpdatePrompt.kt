@@ -203,6 +203,22 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     onClick = updateManager::startInstall,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            } else if (state.waitingForWifi && !state.offlineMode) {
+                val mobileStateDescription = stringResource(R.string.update_download_on_mobile)
+                AppSecondaryButton(
+                    text = stringResource(R.string.update_waiting_for_wifi),
+                    onClick = {},
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                AppPrimaryButton(
+                    text = stringResource(R.string.update_download_on_mobile),
+                    onClick = updateManager::downloadOnCurrentNetwork,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { stateDescription = mobileStateDescription },
+                )
             } else {
                 val busy = state.checking || state.downloading || state.waitingForWifi
                 val buttonText = when {
