@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -138,6 +138,7 @@ fun TopBarOverlay(
     isLandscape: Boolean = false,
     showSettingsButton: Boolean = false,
     onSettingsClick: () -> Unit = {},
+    settingsTriggerModifier: Modifier = Modifier,
     downFocusRequester: FocusRequester? = null,
 ) {
     val titleText = item.title.ifBlank { item.fileName }
@@ -189,6 +190,7 @@ fun TopBarOverlay(
         onPipClick = onPipClick,
         showSettingsButton = showSettingsButton,
         onSettingsClick = onSettingsClick,
+        settingsTriggerModifier = settingsTriggerModifier,
         downFocusModifier = downFocusModifier,
     )
     val containerModifier = Modifier
@@ -276,6 +278,7 @@ private data class TopBarActionParams(
     val onPipClick: () -> Unit,
     val showSettingsButton: Boolean,
     val onSettingsClick: () -> Unit,
+    val settingsTriggerModifier: Modifier,
     val downFocusModifier: Modifier,
 )
 
@@ -330,7 +333,10 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
         val settingsLabel = stringResource(R.string.player_player_settings)
         AppFocusIconButton(
             onClick = params.onSettingsClick,
-            modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
+            modifier = Modifier
+                .size(AppComponentTokens.IconButtonSize)
+                .then(params.downFocusModifier)
+                .then(params.settingsTriggerModifier),
             tooltip = settingsLabel,
         ) {
             Icon(
@@ -671,6 +677,10 @@ internal fun PlayerBottomControlsLive(
     abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
     abRepeatEnabled: Boolean = false,
     onAbClick: (() -> Unit)? = null,
+    speedTriggerModifier: Modifier = Modifier,
+    volumeTriggerModifier: Modifier = Modifier,
+    timerTriggerModifier: Modifier = Modifier,
+    abTriggerModifier: Modifier = Modifier,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
@@ -697,6 +707,8 @@ internal fun PlayerBottomControlsLive(
             primaryText = primaryText,
             abLoopActive = abLoopActive,
             onAbClick = onAbClick,
+            timerTriggerModifier = timerTriggerModifier,
+            abTriggerModifier = abTriggerModifier,
         )
         CompositionLocalProvider(LocalHapticFeedback provides seekBarHaptic) {
             LivePlayerSeekBar(
@@ -738,6 +750,7 @@ internal fun PlayerBottomControlsLive(
                 normalText = primaryText,
                 tooltipDescription = stringResource(R.string.player_volume_hint),
                 upFocusRequester = upFocusRequester,
+                triggerModifier = volumeTriggerModifier,
                 onClick = onVolumeClick,
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -751,6 +764,7 @@ internal fun PlayerBottomControlsLive(
                 normalText = primaryText,
                 tooltipDescription = stringResource(R.string.player_speed_hint),
                 upFocusRequester = upFocusRequester,
+                triggerModifier = speedTriggerModifier,
                 onClick = onSpeedClick,
             )
             if (!televisionUi) {
@@ -773,6 +787,8 @@ private fun BottomTimerLabelRow(
     primaryText: Color,
     abLoopActive: Boolean,
     onAbClick: (() -> Unit)?,
+    timerTriggerModifier: Modifier = Modifier,
+    abTriggerModifier: Modifier = Modifier,
 ) {
     val label = timerLabel()
     if (label == null && !abLoopActive) return
@@ -783,6 +799,7 @@ private fun BottomTimerLabelRow(
         if (label != null) {
             Row(
                 modifier = Modifier
+                    .then(timerTriggerModifier)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .clickable(
                         role = Role.Button,
@@ -810,6 +827,7 @@ private fun BottomTimerLabelRow(
             if (label != null) Spacer(Modifier.width(Spacing.s8))
             Row(
                 modifier = Modifier
+                    .then(abTriggerModifier)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .clickable(
                         role = Role.Button,
@@ -973,6 +991,7 @@ private fun PlayerUtilityButton(
     normalText: Color,
     tooltipDescription: String? = null,
     upFocusRequester: FocusRequester? = null,
+    triggerModifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tint = if (active) activeTint else normalTint
@@ -985,6 +1004,7 @@ private fun PlayerUtilityButton(
     AppTooltip(label = contentDescription, description = tooltipDescription) {
     Row(
         modifier = Modifier
+            .then(triggerModifier)
             .clip(MaterialTheme.shapes.extraSmall)
             .then(upFocusModifier)
             .clickable(

@@ -1,19 +1,22 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval）、PlayerUiState（hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；不持有 ExoPlayer 实例。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId 与 PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
@@ -54,6 +57,7 @@ data class PlayerUiState(
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val shuffleEnabled: Boolean = false,
     val undoQueueRemoval: QueueUndo? = null,
+    val resumePaused: Boolean = false,
 ) {
     val hasPrevious: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         PlaybackQueuePolicy.resolvePreviousIndex(
@@ -83,6 +87,7 @@ class PlayerViewModel(
     private val repository: MediaRepository,
     private val mediaId: Long,
     private val resumeRewindMs: Long = 0L,
+    private val savedStateHandle: SavedStateHandle? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -92,6 +97,9 @@ class PlayerViewModel(
 
     /** 首次加载完成后的原始队列顺序，关闭随机播放时用于恢复。 */
     private var originalSiblings: List<MediaItemEntity> = emptyList()
+
+    /** 最近一次观测到的播放意图，随会话快照保存但不用于自动开播。 */
+    private var lastPlayWhenReady: Boolean = true
 
     init {
         if (isExternalMediaId(mediaId)) {
@@ -104,6 +112,7 @@ class PlayerViewModel(
     /** 媒体加载失败后重新查询媒体库并重建队列；外部媒体交接已消费，无法重试。 */
     fun retryLoad() {
         if (isExternalMediaId(mediaId)) return
+        clearSavedSession()
         _uiState.value = PlayerUiState(isLoading = true)
         loadInternalMedia()
     }
@@ -128,49 +137,243 @@ class PlayerViewModel(
                     ),
                     playRequestId = 0,
                 )
+                persistSessionSnapshot()
+            } else if (restoreInternalMedia()) {
+                // 进程重建恢复了会话快照，保持暂停态由界面按 resumePaused 准备。
             } else {
                 loadSiblingQueue()
             }
         }
     }
 
+    /** 进程重建且无队列交接时按 SavedStateHandle 会话快照恢复内部队列；快照缺失或失效返回 false。 */
+    private suspend fun restoreInternalMedia(): Boolean {
+        val snapshot = loadSavedSession() ?: return false
+        if (snapshot.external || snapshot.internalIds.isEmpty()) return false
+        val itemsById = LinkedHashMap<Long, MediaItemEntity>()
+        for (id in snapshot.internalIds) {
+            val item = findItem(id) ?: continue
+            itemsById[id] = item
+        }
+        val siblings = snapshot.internalIds.mapNotNull { itemsById[it] }
+        if (siblings.isEmpty()) return false
+        val currentSnapshotId = snapshot.internalIds.getOrNull(snapshot.currentIndex) ?: return false
+        val restoredIndex = siblings.indexOfFirst { it.id == currentSnapshotId }
+        if (restoredIndex < 0) return false
+        val loadedOriginals = ArrayList<MediaItemEntity>(snapshot.originalInternalIds.size)
+        for (id in snapshot.originalInternalIds) {
+            val item = itemsById[id] ?: findItem(id) ?: continue
+            loadedOriginals += item
+        }
+        originalSiblings = if (loadedOriginals.size == snapshot.originalInternalIds.size) {
+            loadedOriginals
+        } else {
+            siblings
+        }
+        _uiState.value = restoredUiState(siblings, restoredIndex, snapshot)
+        return true
+    }
+
     /** 外部媒体（网络直链或系统打开/分享的本地文件队列）：同步消费一次性交接构造临时状态，不访问媒体库数据库。 */
     private fun loadExternalMedia() {
         PlaybackQueueHandoff.clear()
         val request = ExternalMediaHandoff.consume()
-        if (request == null || request.items.isEmpty()) {
+        val snapshot = if (request == null) {
+            loadSavedSession()?.takeIf { it.external && it.externalItems.isNotEmpty() }
+        } else {
+            null
+        }
+        if (request == null && snapshot == null) {
             _uiState.value = PlayerUiState(
                 isLoading = false,
                 loadError = PlayerLoadError.EXTERNAL_MEDIA_MISSING,
             )
             return
         }
-        val siblings = request.items.mapIndexed { index, external ->
-            MediaItemEntity(
-                id = externalMediaItemId(index),
-                folderId = -1L,
-                uri = external.uri,
-                title = external.title,
-                fileName = external.title,
-                mediaType = external.mediaType,
-                durationMs = 0L,
-                sizeBytes = 0L,
-                relativePath = "",
-                parentPath = "",
-                addedAt = 0L,
+        if (request != null) {
+            val siblings = request.items.mapIndexed { index, external ->
+                externalMediaEntity(
+                    id = externalMediaItemId(index),
+                    uri = external.uri,
+                    title = external.title,
+                    mediaType = external.mediaType,
+                )
+            }
+            val startIndex = request.startIndex.coerceIn(0, siblings.lastIndex)
+            originalSiblings = siblings
+            _uiState.value = PlayerUiState(
+                isLoading = false,
+                item = siblings[startIndex],
+                siblings = siblings,
+                currentIndex = startIndex,
+                startPositionMs = 0L,
+                playRequestId = 0,
             )
+        } else if (snapshot != null) {
+            val siblings = snapshot.externalItems.map { external ->
+                externalMediaEntity(
+                    id = external.id,
+                    uri = external.uri,
+                    title = external.title,
+                    mediaType = external.mediaType,
+                )
+            }
+            val originals = snapshot.originalExternalItems
+                .takeIf { it.isNotEmpty() }
+                ?.map { external ->
+                    externalMediaEntity(
+                        id = external.id,
+                        uri = external.uri,
+                        title = external.title,
+                        mediaType = external.mediaType,
+                    )
+                }
+                ?: siblings
+            originalSiblings = originals
+            val restoredIndex = snapshot.currentIndex.coerceIn(0, siblings.lastIndex)
+            _uiState.value = restoredUiState(siblings, restoredIndex, snapshot)
         }
-        val startIndex = request.startIndex.coerceIn(0, siblings.lastIndex)
-        originalSiblings = siblings
+        persistSessionSnapshot()
+    }
+
+    /** 外部媒体临时条目构造：统一负值 id、空路径与零时长元数据。 */
+    private fun externalMediaEntity(
+        id: Long,
+        uri: String,
+        title: String,
+        mediaType: MediaType,
+    ): MediaItemEntity = MediaItemEntity(
+        id = id,
+        folderId = -1L,
+        uri = uri,
+        title = title,
+        fileName = title,
+        mediaType = mediaType,
+        durationMs = 0L,
+        sizeBytes = 0L,
+        relativePath = "",
+        parentPath = "",
+        addedAt = 0L,
+    )
+
+    /** 进程恢复状态：恢复位置、重复/随机状态并置 resumePaused 由界面准备但不自动播放。 */
+    private fun restoredUiState(
+        siblings: List<MediaItemEntity>,
+        currentIndex: Int,
+        snapshot: PlayerSessionSnapshot,
+    ): PlayerUiState {
+        val current = siblings[currentIndex]
+        val restoredPositionMs = if (current.durationMs > 0L) {
+            snapshot.positionMs.coerceIn(0L, current.durationMs)
+        } else {
+            snapshot.positionMs.coerceAtLeast(0L)
+        }
+        lastPlayWhenReady = snapshot.wasPlaying
+        return PlayerUiState(
+            isLoading = false,
+            item = current,
+            siblings = siblings,
+            currentIndex = currentIndex,
+            startPositionMs = restoredPositionMs,
+            playRequestId = 0,
+            repeatMode = snapshot.repeatMode,
+            shuffleEnabled = snapshot.shuffleEnabled,
+            resumePaused = true,
+        )
+    }
+
+    /** 加载指定网络直链为单条外部队列（外部媒体失效页重新输入后使用）。 */
+    fun loadExternalUrl(uri: String, title: String, mediaType: MediaType) {
+        val item = externalMediaEntity(
+            id = EXTERNAL_MEDIA_ID,
+            uri = uri,
+            title = title,
+            mediaType = mediaType,
+        )
+        originalSiblings = listOf(item)
+        lastPlayWhenReady = true
         _uiState.value = PlayerUiState(
             isLoading = false,
-            item = siblings[startIndex],
-            siblings = siblings,
-            currentIndex = startIndex,
+            item = item,
+            siblings = listOf(item),
+            currentIndex = 0,
             startPositionMs = 0L,
             playRequestId = 0,
         )
+        persistSessionSnapshot()
     }
+
+    private fun loadSavedSession(): PlayerSessionSnapshot? =
+        savedStateHandle?.get<String>(KEY_SESSION_SNAPSHOT)?.let(PlayerSessionSnapshotCodec::decode)
+
+    private fun clearSavedSession() {
+        savedStateHandle?.remove<String>(KEY_SESSION_SNAPSHOT)
+    }
+
+    /** 进程恢复暂停态已被播放页消费后清除标记，后续切集恢复正常自动播放。 */
+    fun consumeResumePaused() {
+        if (_uiState.value.resumePaused) {
+            _uiState.update { it.copy(resumePaused = false) }
+        }
+    }
+
+    /** 记录播放意图变化，随会话快照持久化；同值不重复写。 */
+    fun recordPlaybackState(playWhenReady: Boolean) {
+        if (lastPlayWhenReady == playWhenReady) return
+        lastPlayWhenReady = playWhenReady
+        persistSessionSnapshot()
+    }
+
+    /** 把当前队列、原始队列、索引、位置与播放意图编码写入 SavedStateHandle。 */
+    private fun persistSessionSnapshot() {
+        val handle = savedStateHandle ?: return
+        val state = _uiState.value
+        val current = state.item ?: return
+        if (state.isLoading || state.loadError != null) return
+        val external = isExternalMediaId(current.id)
+        val snapshot = if (external) {
+            val items = state.siblings.mapNotNull { item ->
+                if (!isExternalMediaId(item.id)) return@mapNotNull null
+                ExternalSessionItem(item.id, item.uri, item.title, item.mediaType)
+            }
+            if (items.isEmpty()) return
+            val originals = originalSiblings.mapNotNull { item ->
+                if (!isExternalMediaId(item.id)) return@mapNotNull null
+                ExternalSessionItem(item.id, item.uri, item.title, item.mediaType)
+            }.ifEmpty { items }
+            val currentIndex = items.indexOfFirst { it.id == current.id }
+                .takeIf { it >= 0 }
+                ?: state.currentIndex.coerceIn(0, items.lastIndex)
+            PlayerSessionSnapshot(
+                external = true,
+                externalItems = items,
+                originalExternalItems = originals,
+                currentIndex = currentIndex,
+                positionMs = snapshotPositionMs(current.id),
+                repeatMode = state.repeatMode,
+                shuffleEnabled = state.shuffleEnabled,
+                wasPlaying = lastPlayWhenReady,
+            )
+        } else {
+            val ids = state.siblings.map { it.id }
+            if (ids.isEmpty()) return
+            val originalIds = originalSiblings.map { it.id }.ifEmpty { ids }
+            PlayerSessionSnapshot(
+                external = false,
+                internalIds = ids,
+                originalInternalIds = originalIds,
+                currentIndex = state.currentIndex.coerceIn(0, ids.lastIndex),
+                positionMs = snapshotPositionMs(current.id),
+                repeatMode = state.repeatMode,
+                shuffleEnabled = state.shuffleEnabled,
+                wasPlaying = lastPlayWhenReady,
+            )
+        }
+        handle.set(KEY_SESSION_SNAPSHOT, PlayerSessionSnapshotCodec.encode(snapshot))
+    }
+
+    private fun snapshotPositionMs(itemId: Long): Long =
+        (latestPositions[itemId] ?: _uiState.value.startPositionMs).coerceAtLeast(0L)
 
     /** 按交接队列顺序加载条目；缺失条目跳过，当前媒体不在队列或未成功加载时返回 null 以回退兄弟队列。 */
     private suspend fun loadHandoffQueue(
@@ -226,6 +429,7 @@ class PlayerViewModel(
             ),
             playRequestId = 0,
         )
+        persistSessionSnapshot()
     }
 
     private suspend fun findItem(id: Long): MediaItemEntity? = try {
@@ -254,10 +458,12 @@ class PlayerViewModel(
         if (sourceItemId > 0L) {
             repository.saveProgressInBackground(sourceItemId, persistable)
         }
+        persistSessionSnapshot()
     }
 
     fun setRepeatMode(mode: RepeatMode) {
         _uiState.update { it.copy(repeatMode = mode) }
+        persistSessionSnapshot()
     }
 
     fun toggleShuffle() {
@@ -284,10 +490,12 @@ class PlayerViewModel(
                     shuffleEnabled = true,
                 )
             }
+            persistSessionSnapshot()
         } else {
             val original = originalSiblings
             if (original.isEmpty()) {
                 _uiState.update { it.copy(shuffleEnabled = false) }
+                persistSessionSnapshot()
                 return
             }
             val currentId = state.item?.id
@@ -308,6 +516,7 @@ class PlayerViewModel(
                     shuffleEnabled = false,
                 )
             }
+            persistSessionSnapshot()
         }
     }
 
@@ -375,6 +584,7 @@ class PlayerViewModel(
                 ),
             )
         }
+        persistSessionSnapshot()
     }
 
     /**
@@ -388,6 +598,7 @@ class PlayerViewModel(
         val undo = state.undoQueueRemoval ?: return
         if (state.siblings.any { it.id == undo.item.id }) {
             _uiState.update { it.copy(undoQueueRemoval = null) }
+            persistSessionSnapshot()
             return
         }
         val insertionIndex = if (state.shuffleEnabled) undo.removedIndex else undo.originalIndex
@@ -413,6 +624,7 @@ class PlayerViewModel(
                 undoQueueRemoval = null,
             )
         }
+        persistSessionSnapshot()
     }
 
     fun replayCurrent(persistProgress: Boolean = true) {
@@ -427,6 +639,7 @@ class PlayerViewModel(
                 playRequestId = it.playRequestId + 1,
             )
         }
+        persistSessionSnapshot()
     }
 
     /**
@@ -474,17 +687,21 @@ class PlayerViewModel(
                 playRequestId = it.playRequestId + 1,
                 errorMessage = null,
                 loadError = null,
+                resumePaused = false,
             )
         }
+        persistSessionSnapshot()
     }
 
     companion object {
+        private const val KEY_SESSION_SNAPSHOT = "player_session_snapshot_v1"
+
         fun factory(
             repository: MediaRepository,
             mediaId: Long,
             resumeRewindMs: Long = 0L,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PlayerViewModel(repository, mediaId, resumeRewindMs) }
+            initializer { PlayerViewModel(repository, mediaId, resumeRewindMs, createSavedStateHandle()) }
         }
     }
 }

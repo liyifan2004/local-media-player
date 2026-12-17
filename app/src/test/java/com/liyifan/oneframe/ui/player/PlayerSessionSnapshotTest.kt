@@ -1,0 +1,206 @@
+/*
+[INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播）
+[POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import androidx.lifecycle.SavedStateHandle
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayerSessionSnapshotTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    @Before
+    fun clearBefore() {
+        PlaybackQueueHandoff.clear()
+        ExternalMediaHandoff.clear()
+    }
+
+    @After
+    fun clearAfter() {
+        PlaybackQueueHandoff.clear()
+        ExternalMediaHandoff.clear()
+    }
+
+    private fun internalItems(): List<MediaItemEntity> = listOf(
+        makeMediaItem(id = 1L, folderId = 1L, title = "Ep1", fileName = "ep1.mp4", mediaType = MediaType.VIDEO, relativePath = "ep1.mp4", parentPath = "", durationMs = 60_000L),
+        makeMediaItem(id = 2L, folderId = 1L, title = "Ep2", fileName = "ep2.mp4", mediaType = MediaType.VIDEO, relativePath = "ep2.mp4", parentPath = "", durationMs = 60_000L),
+        makeMediaItem(id = 3L, folderId = 1L, title = "Ep3", fileName = "ep3.mp4", mediaType = MediaType.VIDEO, relativePath = "ep3.mp4", parentPath = "", durationMs = 60_000L),
+    )
+
+    private class RepoFixture(
+        val repository: MediaRepository,
+        val externalScope: CoroutineScope,
+    )
+
+    private fun buildRepository(items: List<MediaItemEntity>): RepoFixture {
+        val mediaDao = FakeMediaItemDao(initial = items)
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        return RepoFixture(
+            repository = MediaRepository(
+                folderDao = folderDao,
+                mediaItemDao = mediaDao,
+                externalScope = externalScope,
+                tagDao = FakeTagDao(),
+            ),
+            externalScope = externalScope,
+        )
+    }
+
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState =
+        withTimeout(5_000L) { uiState.first { !it.isLoading } }
+
+    @Test
+    fun codec_roundtrips_internal_and_external_snapshots_with_arbitrary_text() {
+        val internal = PlayerSessionSnapshot(
+            external = false,
+            internalIds = listOf(1L, 2L, 3L),
+            originalInternalIds = listOf(1L, 2L, 3L),
+            currentIndex = 1,
+            positionMs = 15_000L,
+            repeatMode = RepeatMode.ALL,
+            shuffleEnabled = true,
+            wasPlaying = false,
+        )
+        assertEquals(internal, PlayerSessionSnapshotCodec.decode(PlayerSessionSnapshotCodec.encode(internal)))
+
+        val external = PlayerSessionSnapshot(
+            external = true,
+            externalItems = listOf(
+                ExternalSessionItem(-1L, "https://example.com/a.mp4?sig=1:2|3", "标题:一|二\n换行", MediaType.VIDEO),
+                ExternalSessionItem(-2L, "https://example.com/b.mp3", "Song", MediaType.AUDIO),
+            ),
+            originalExternalItems = listOf(
+                ExternalSessionItem(-1L, "https://example.com/a.mp4?sig=1:2|3", "标题:一|二\n换行", MediaType.VIDEO),
+                ExternalSessionItem(-2L, "https://example.com/b.mp3", "Song", MediaType.AUDIO),
+            ),
+            currentIndex = 1,
+            positionMs = 7_500L,
+            repeatMode = RepeatMode.ONE,
+            shuffleEnabled = false,
+            wasPlaying = true,
+        )
+        assertEquals(external, PlayerSessionSnapshotCodec.decode(PlayerSessionSnapshotCodec.encode(external)))
+    }
+
+    @Test
+    fun codec_rejects_malformed_or_out_of_range_payloads() {
+        assertNull(PlayerSessionSnapshotCodec.decode(""))
+        assertNull(PlayerSessionSnapshotCodec.decode("v2:1:0:0:OFF:0:0:0:0:0:0:0"))
+        val invalidIndex = PlayerSessionSnapshot(
+            external = false,
+            internalIds = listOf(1L, 2L),
+            originalInternalIds = listOf(1L, 2L),
+            currentIndex = 2,
+            positionMs = 0L,
+            repeatMode = RepeatMode.OFF,
+            shuffleEnabled = false,
+            wasPlaying = true,
+        )
+        assertNull(PlayerSessionSnapshotCodec.decode(PlayerSessionSnapshotCodec.encode(invalidIndex)))
+        assertNull(PlayerSessionSnapshotCodec.decode("v1:1:0:0:OFF:0:0:0:99"))
+    }
+
+    @Test
+    fun internal_session_restores_queue_index_position_repeat_shuffle_and_stays_paused() = runBlocking {
+        val fixture = buildRepository(internalItems())
+        try {
+            val handle = SavedStateHandle()
+            val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+            first.awaitLoaded()
+            first.playIndex(1)
+            first.setRepeatMode(RepeatMode.ALL)
+            first.setShuffle(true)
+            val expectedIds = first.uiState.value.siblings.map { it.id }
+            val currentId = first.uiState.value.item?.id
+                ?: error("当前条目缺失")
+            first.recordPositionForItem(currentId, 25_000L, 60_000L)
+
+            val restored = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+            val state = restored.awaitLoaded()
+            assertEquals(expectedIds, state.siblings.map { it.id })
+            assertEquals(currentId, state.item?.id)
+            assertEquals(25_000L, state.startPositionMs)
+            assertEquals(RepeatMode.ALL, state.repeatMode)
+            assertTrue(state.shuffleEnabled)
+            assertTrue(state.resumePaused)
+
+            restored.consumeResumePaused()
+            assertFalse(restored.uiState.value.resumePaused)
+        } finally {
+            fixture.externalScope.cancel()
+        }
+    }
+
+    @Test
+    fun external_session_restores_items_and_position_without_handoff() = runBlocking {
+        val fixture = buildRepository(internalItems())
+        try {
+            val handle = SavedStateHandle()
+            ExternalMediaHandoff.set(
+                ExternalMediaRequest(
+                    items = listOf(
+                        ExternalMediaItem("https://example.com/a.mp4", "A", MediaType.VIDEO),
+                        ExternalMediaItem("https://example.com/b.mp3", "B", MediaType.AUDIO),
+                    ),
+                    startIndex = 0,
+                ),
+            )
+            val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            first.awaitLoaded()
+            first.playIndex(1)
+            first.setRepeatMode(RepeatMode.ONE)
+            first.recordPositionForItem(externalMediaItemId(1), 12_000L, 60_000L)
+
+            ExternalMediaHandoff.clear()
+            val restored = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            val state = restored.awaitLoaded()
+            assertEquals(listOf(-1L, -2L), state.siblings.map { it.id })
+            assertEquals(1, state.currentIndex)
+            assertEquals("B", state.item?.title)
+            assertEquals("https://example.com/b.mp3", state.item?.uri)
+            assertEquals(12_000L, state.startPositionMs)
+            assertEquals(RepeatMode.ONE, state.repeatMode)
+            assertTrue(state.resumePaused)
+        } finally {
+            fixture.externalScope.cancel()
+        }
+    }
+}

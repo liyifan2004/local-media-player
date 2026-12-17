@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、key、remember）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（appTopSafeInsets、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MotionDuration）、R.string.player_incognito_badge、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
-[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester）与 PlayerHudOverlay（带 revision 以重建 liveRegion 语义节点）可组合函数（BoxScope 扩展）
+[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）与 PlayerHudOverlay（带 revision 以重建 liveRegion 语义节点）可组合函数（BoxScope 扩展）
 [POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError 对音视频统一淡入淡出，锁定/PiP 隐藏；无痕播放开启时在顶栏外常驻可点「无痕播放中」徽标（控制层隐藏时仍可见），点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕；HUD 以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -65,6 +65,8 @@ internal fun BoxScope.PlayerTopBarOverlay(
     incognitoActive: Boolean,
     isInPip: Boolean,
     actions: PlayerScreenActions,
+    onSettingsClick: () -> Unit = actions.openSettingsSheet,
+    settingsTriggerModifier: Modifier = Modifier,
     isLocked: Boolean = false,
     isLandscape: Boolean = true,
     modifier: Modifier = Modifier,
@@ -105,7 +107,8 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 onFullscreenClick = { actions.toggleFullscreenOrientation(isLandscape) },
                 isLandscape = isLandscape,
                 showSettingsButton = true,
-                onSettingsClick = actions.openSettingsSheet,
+                onSettingsClick = onSettingsClick,
+                settingsTriggerModifier = settingsTriggerModifier,
                 downFocusRequester = downFocusRequester,
             )
         }

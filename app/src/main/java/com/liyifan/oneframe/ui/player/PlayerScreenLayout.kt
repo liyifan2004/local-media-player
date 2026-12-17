@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
-[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface
-[POS]: ui/player 的播放页视觉主体。音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；PlayerVideoSurface 配置 PlayerView 字幕样式，字幕底部安全区经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测底部控制层高度与弹层可见性计算；监听 Player.onCues 镜像字幕到 polite liveRegion；顶栏/底栏焦点边与弹层关闭后归还主播放键；根布局测量宽高供安全区计算；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；HUD、截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、REC 标识、锁定浮层与表面重建逻辑保持一致。
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoControlsScrim/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay
+[POS]: ui/player 的播放页视觉主体。音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；PlayerVideoSurface 配置 PlayerView 字幕样式，字幕底部安全区经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测底部控制层高度与弹层可见性计算；监听 Player.onCues 镜像字幕到 polite liveRegion；顶栏设置、底部速度/音量/定时/A-B 触发节点配置 FocusRequester，弹层关闭后经 PlayerScreenState.consumeSheetTriggerFocus 归还触发焦点，失败回退主播放键；缓冲指示复用 AppSpinner；抽离 VideoControlsScrim/BufferingOverlay/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost 独立层；根布局测量宽高供安全区计算；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；HUD、截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、REC 标识、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -92,6 +91,7 @@ import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
@@ -155,6 +155,11 @@ internal fun PlayerScreenLayout(
     val rootFocusRequester = remember { FocusRequester() }
     val videoPlayPauseFocusRequester = remember { FocusRequester() }
     val audioPlayPauseFocusRequester = remember { FocusRequester() }
+    val settingsTriggerFocusRequester = remember { FocusRequester() }
+    val speedTriggerFocusRequester = remember { FocusRequester() }
+    val volumeTriggerFocusRequester = remember { FocusRequester() }
+    val timerTriggerFocusRequester = remember { FocusRequester() }
+    val abTriggerFocusRequester = remember { FocusRequester() }
     val keyboardOrTelevisionInput = rememberKeyboardOrTelevisionInput()
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
@@ -216,17 +221,27 @@ internal fun PlayerScreenLayout(
             ui.applyControlsHaveFocus(false)
         }
     }
-    // 弹层关闭后把焦点确定性归还主播放/暂停键（TV/键盘），等待收起动画完成再请求，避免弹层窗口仍持有焦点。
+    // 弹层关闭后把焦点归还最近触发按钮；触发按钮已不在组合时回退主播放/暂停键（TV/键盘）。
     LaunchedEffect(isVideo, videoControlsVisible, keyboardOrTelevisionInput, anySheetVisible) {
         if (isVideo && videoControlsVisible && keyboardOrTelevisionInput && !anySheetVisible) {
             delay(SHEET_FOCUS_RETURN_DELAY_MS)
-            requestFocusWithRetry(videoPlayPauseFocusRequester, "PlayerScreenLayoutVideoPlay")
+            val triggerRequester = ui.consumeSheetTriggerFocus()
+            val focusedTrigger = triggerRequester != null &&
+                requestFocusWithRetry(triggerRequester, "PlayerScreenLayoutVideoTrigger")
+            if (!focusedTrigger) {
+                requestFocusWithRetry(videoPlayPauseFocusRequester, "PlayerScreenLayoutVideoPlay")
+            }
         }
     }
     LaunchedEffect(isVideo, item.id, controlsShown, keyboardOrTelevisionInput, anySheetVisible) {
         if (!isVideo && controlsShown && keyboardOrTelevisionInput && !anySheetVisible) {
             delay(SHEET_FOCUS_RETURN_DELAY_MS)
-            requestFocusWithRetry(audioPlayPauseFocusRequester, "PlayerScreenLayoutAudioPlay")
+            val triggerRequester = ui.consumeSheetTriggerFocus()
+            val focusedTrigger = triggerRequester != null &&
+                requestFocusWithRetry(triggerRequester, "PlayerScreenLayoutAudioTrigger")
+            if (!focusedTrigger) {
+                requestFocusWithRetry(audioPlayPauseFocusRequester, "PlayerScreenLayoutAudioPlay")
+            }
         }
     }
     // 所有弹层关闭后重建视频表面：ModalBottomSheet 独立 Dialog 销毁后 SurfaceView 偶发不上屏，
@@ -364,9 +379,18 @@ internal fun PlayerScreenLayout(
                 ui.cancelSeekDrag()
                 actions.touchControls()
             },
-            onSpeedClick = actions.openSpeedSheet,
-            onVolumeClick = actions.openVolumeSheet,
-            onTimerClick = actions.openTimerSheet,
+            onSpeedClick = {
+                ui.recordSheetTriggerFocus(speedTriggerFocusRequester)
+                actions.openSpeedSheet()
+            },
+            onVolumeClick = {
+                ui.recordSheetTriggerFocus(volumeTriggerFocusRequester)
+                actions.openVolumeSheet()
+            },
+            onTimerClick = {
+                ui.recordSheetTriggerFocus(timerTriggerFocusRequester)
+                actions.openTimerSheet()
+            },
             onLockClick = actions.toggleControlsLock,
             modifier = controlModifier,
             darkOverlay = darkOverlay,
@@ -384,7 +408,14 @@ internal fun PlayerScreenLayout(
             keyboardSeekStepMs = seekStepMs,
             abRepeatState = itemUi.abRepeatState,
             abRepeatEnabled = abRepeatEnabled,
-            onAbClick = actions.openSettingsSheet,
+            onAbClick = {
+                ui.recordSheetTriggerFocus(abTriggerFocusRequester)
+                actions.openSettingsSheet()
+            },
+            speedTriggerModifier = Modifier.focusRequester(speedTriggerFocusRequester),
+            volumeTriggerModifier = Modifier.focusRequester(volumeTriggerFocusRequester),
+            timerTriggerModifier = Modifier.focusRequester(timerTriggerFocusRequester),
+            abTriggerModifier = Modifier.focusRequester(abTriggerFocusRequester),
         )
     }
 
@@ -500,18 +531,7 @@ internal fun PlayerScreenLayout(
                 surfaceHost = surfaceHost,
                 onPlayerViewAvailable = onPlayerViewAvailable,
             )
-            AnimatedVisibility(
-                visible = videoControlsVisible,
-                modifier = Modifier.matchParentSize(),
-                enter = fadeIn(tween(MotionDuration.Comfortable)),
-                exit = fadeOut(tween(MotionDuration.Standard)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.3f)),
-                )
-            }
+            VideoControlsScrim(visible = videoControlsVisible)
         }
 
         PlayerGestureHost(
@@ -557,17 +577,7 @@ internal fun PlayerScreenLayout(
             !ui.isEnded &&
             ui.playbackErrorCategory == null
         ) {
-            val bufferingLabel = stringResource(R.string.player_buffering)
-            CircularProgressIndicator(
-                color = if (isVideo) Color.White else appColors.textPrimary,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(AppPlayerLayout.bufferingIndicatorSize)
-                    .semantics {
-                        contentDescription = bufferingLabel
-                        liveRegion = LiveRegionMode.Polite
-                    },
-            )
+            BufferingOverlay(isVideo = isVideo)
         }
 
         AnimatedVisibility(
@@ -591,6 +601,11 @@ internal fun PlayerScreenLayout(
             incognitoActive = incognitoActive,
             isInPip = isInPip,
             actions = actions,
+            onSettingsClick = {
+                ui.recordSheetTriggerFocus(settingsTriggerFocusRequester)
+                actions.openSettingsSheet()
+            },
+            settingsTriggerModifier = Modifier.focusRequester(settingsTriggerFocusRequester),
             isLocked = ui.isControlsLocked,
             isLandscape = isLandscape,
             modifier = controlsFocusModifier,
@@ -649,20 +664,11 @@ internal fun PlayerScreenLayout(
         if (isVideo && persistentChrome && !isInPip && !ui.isControlsLocked &&
             !ui.isEnded && ui.playbackErrorCategory == null
         ) {
-            PersistentTitleOverlay(item = item, ui = ui)
-            PersistentProgressBar(ui = ui)
+            PersistentChromeHost(item = item, ui = ui)
         }
 
         if (isVideo && !isInPip && subtitleText.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .size(AppComponentTokens.SemanticsAnchorSize)
-                    .semantics {
-                        contentDescription = subtitleText
-                        liveRegion = LiveRegionMode.Polite
-                    },
-            )
+            SubtitleSemanticsNode(subtitleText = subtitleText)
         }
 
         PlayerHudOverlay(
@@ -748,19 +754,77 @@ internal fun PlayerScreenLayout(
             onUnlock = { actions.unlockControls() },
         )
 
-        if (liveAnnouncement.isNotEmpty()) {
-            key(liveAnnouncementRevision) {
-                Box(
-                    modifier = Modifier
-                        .size(AppComponentTokens.SemanticsAnchorSize)
-                        .semantics {
-                            contentDescription = liveAnnouncement
-                            liveRegion = LiveRegionMode.Polite
-                        },
-                )
-            }
-        }
+        LiveAnnouncementNode(
+            message = liveAnnouncement,
+            revision = liveAnnouncementRevision,
+        )
     }
+}
+
+@Composable
+private fun BoxScope.VideoControlsScrim(visible: Boolean) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.matchParentSize(),
+        enter = fadeIn(tween(MotionDuration.Comfortable)),
+        exit = fadeOut(tween(MotionDuration.Standard)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.3f)),
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.SubtitleSemanticsNode(subtitleText: String) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .size(AppComponentTokens.SemanticsAnchorSize)
+            .semantics {
+                contentDescription = subtitleText
+                liveRegion = LiveRegionMode.Polite
+            },
+    )
+}
+
+@Composable
+private fun BoxScope.LiveAnnouncementNode(message: String, revision: Int) {
+    if (message.isEmpty()) return
+    key(revision) {
+        Box(
+            modifier = Modifier
+                .size(AppComponentTokens.SemanticsAnchorSize)
+                .semantics {
+                    contentDescription = message
+                    liveRegion = LiveRegionMode.Polite
+                },
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.PersistentChromeHost(item: MediaItemEntity, ui: PlayerScreenState) {
+    PersistentTitleOverlay(item = item, ui = ui)
+    PersistentProgressBar(ui = ui)
+}
+
+@Composable
+private fun BoxScope.BufferingOverlay(isVideo: Boolean) {
+    val bufferingLabel = stringResource(R.string.player_buffering)
+    AppSpinner(
+        modifier = Modifier
+            .align(Alignment.Center)
+            .semantics {
+                contentDescription = bufferingLabel
+                liveRegion = LiveRegionMode.Polite
+            },
+        size = AppPlayerLayout.bufferingIndicatorSize,
+        strokeWidth = AppComponentTokens.SpinnerLargeStroke,
+        color = if (isVideo) MediaOverlayTokens.OverlayTextPrimary else appColors.textPrimary,
+    )
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_* 与 player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchOpenUriInBrowser
 [OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体走文件分享与外部打开；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -141,6 +141,19 @@ internal fun shareMediaFile(
     showHud: (PlayerHud) -> Unit,
 ) {
     val uri = Uri.parse(item.uri)
+    if (PlayerMediaSharePolicy.isNetworkMediaUri(item.uri)) {
+        val subject = PlayerShareText.buildShareFileSubject(context, item.title, item.fileName)
+        val outcome = launchShareMediaLink(context, activity, uri, subject)
+        if (outcome == MediaFileActionOutcome.FAILED) {
+            showHud(
+                PlayerHud(
+                    AppIcons.Share,
+                    context.getString(R.string.player_hud_share_link_failed),
+                ),
+            )
+        }
+        return
+    }
     val mimeType = resolveMediaMimeType(context, uri, item.mediaType)
     val subject = PlayerShareText.buildShareFileSubject(context, item.title, item.fileName)
     val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
@@ -161,6 +174,24 @@ internal fun openMediaExternally(
     showHud: (PlayerHud) -> Unit,
 ) {
     val uri = Uri.parse(item.uri)
+    if (PlayerMediaSharePolicy.isNetworkMediaUri(item.uri)) {
+        when (launchOpenUriInBrowser(context, activity, uri)) {
+            MediaFileActionOutcome.STARTED -> Unit
+            MediaFileActionOutcome.NO_HANDLER -> showHud(
+                PlayerHud(
+                    AppIcons.OpenInNew,
+                    context.getString(R.string.player_hud_no_browser),
+                ),
+            )
+            MediaFileActionOutcome.FAILED -> showHud(
+                PlayerHud(
+                    AppIcons.OpenInNew,
+                    context.getString(R.string.player_hud_open_browser_failed),
+                ),
+            )
+        }
+        return
+    }
     val mimeType = resolveMediaMimeType(context, uri, item.mediaType)
     when (val outcome = launchOpenMediaExternally(context, activity, uri, mimeType)) {
         MediaFileActionOutcome.STARTED -> Unit

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。使用 rememberInitialPlayerScreenState（一次初始化 + listSaver）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→退出分发；切集通过意图方法重置；挂载亮度/轨道偏好存储，轨道就绪后按媒体 URI 恢复手动轨道选择，亮度手势/面板变更写入持久化；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报并确认成功切换；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。组合期间向 PlaybackQueueCommands 注册队列命令处理器，把 MediaSession 上一首/下一首转发到 PlayerViewModel 队列；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→退出分发；切集通过意图方法重置；挂载亮度/轨道偏好存储，轨道就绪后按媒体 URI 恢复手动轨道选择，亮度手势/面板变更写入持久化；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报并确认成功切换；进程恢复按 state.resumePaused 以 playWhenReady=false 准备且不自动开播；配置重建经 isEngineAlreadyPreparedForItem（含负值外部 id）复用已有引擎不重复准备；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,6 +41,8 @@ import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
+import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
+import com.liyifan.oneframe.playback.PlaybackQueueCommands
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
@@ -109,6 +111,29 @@ internal fun PlayerScreen(
     DisposableEffect(engine) {
         engine.acquireScreenProgressObserver()
         onDispose { engine.releaseScreenProgressObserver() }
+    }
+    val queueCommandHandler = remember(viewModel) {
+        object : PlaybackQueueCommandHandler {
+            override fun canGoNext(): Boolean = viewModel.uiState.value.hasNext
+
+            override fun canGoPrevious(): Boolean = viewModel.uiState.value.hasPrevious
+
+            override fun goNext(): Boolean {
+                if (!viewModel.uiState.value.hasNext) return false
+                viewModel.playNext()
+                return true
+            }
+
+            override fun goPrevious(): Boolean {
+                if (!viewModel.uiState.value.hasPrevious) return false
+                viewModel.playPrevious()
+                return true
+            }
+        }
+    }
+    DisposableEffect(queueCommandHandler) {
+        PlaybackQueueCommands.register(queueCommandHandler)
+        onDispose { PlaybackQueueCommands.unregister(queueCommandHandler) }
     }
     val persistProgress: (Long, Long) -> Unit = remember(viewModel, player, settingsRepository, itemId) {
         { position: Long, duration: Long ->
@@ -462,10 +487,12 @@ internal fun PlayerScreen(
             ui.hideLockOverlay()
         }
         ui.resetPlaybackForItemChange()
-        val engineAlreadyPrepared = !preparedExternally && item.id > 0L &&
-            player.currentMediaItem?.mediaId == item.id.toString() &&
-            player.mediaItemCount > 0 &&
-            player.playbackState != androidx.media3.common.Player.STATE_IDLE
+        val engineAlreadyPrepared = !preparedExternally && isEngineAlreadyPreparedForItem(
+            itemId = item.id,
+            currentMediaId = player.currentMediaItem?.mediaId,
+            mediaItemCount = player.mediaItemCount,
+            isIdle = player.playbackState == androidx.media3.common.Player.STATE_IDLE,
+        )
         val treatAsPrepared = preparedExternally || engineAlreadyPrepared
         if (treatAsPrepared) {
             val resolvedDurationMs = player.duration.takeIf { it > 0L } ?: item.durationMs
@@ -498,6 +525,7 @@ internal fun PlayerScreen(
                 preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
             )
             engine.applyVolumeLevel(ui.volumeLevel)
+            val shouldAutoPlay = !state.resumePaused
             engine.prepareAndPlay(
                 uri = item.uri,
                 startPositionMs = effectiveStartPositionMs,
@@ -505,7 +533,14 @@ internal fun PlayerScreen(
                 title = item.title,
                 displayTitle = item.title,
                 mediaId = item.id,
+                playWhenReady = shouldAutoPlay,
             )
+            if (!shouldAutoPlay) {
+                ui.applyPlayWhenReady(false)
+            }
+        }
+        if (state.resumePaused) {
+            viewModel.consumeResumePaused()
         }
         subtitleState.restoreForItem(item.id, item.uri)
         lyricsState.restoreForItem(item.id, item.uri)
@@ -611,6 +646,7 @@ internal fun PlayerScreen(
         itemId = item.id,
         playRequestId = state.playRequestId,
         onSnapshot = { snapshot ->
+            viewModel.recordPlaybackState(snapshot.playWhenReady)
             ui.applyPlaybackSnapshot(
                 isPlaying = snapshot.isPlaying,
                 playWhenReady = snapshot.playWhenReady,
@@ -731,19 +767,9 @@ internal fun PlayerScreen(
         onDismissCaptureResult = { captureSuccess = null },
     )
 
-    PlayerSheetsBinding(
-        item = item,
-        state = state,
-        ui = ui,
-        itemUi = itemUi,
-        sheetStates = sheetStates,
-        sleepTimerState = sleepTimerState,
-        sleepTimer = sleepTimer,
-        trackUiState = trackUiState,
-        subtitleState = subtitleState,
-        lyricsState = lyricsState,
-        settings = settings, actions = actions,
-        shuffleEnabled = state.shuffleEnabled, onShuffleToggle = viewModel::toggleShuffle,
+    val sheetCallbacks = PlayerSheetsCallbacks(
+        shuffleEnabled = state.shuffleEnabled,
+        onShuffleToggle = viewModel::toggleShuffle,
         onRemoveQueueIndex = viewModel::removeQueueIndex,
         onUndoQueueRemove = viewModel::undoQueueRemoval,
         isRecording = screenRecording.isRecording.value,
@@ -770,6 +796,21 @@ internal fun PlayerScreen(
             actions.closeSettingsSheet()
             onOpenSettings()
         },
+    )
+    PlayerSheetsBinding(
+        item = item,
+        state = state,
+        ui = ui,
+        itemUi = itemUi,
+        sheetStates = sheetStates,
+        sleepTimerState = sleepTimerState,
+        sleepTimer = sleepTimer,
+        trackUiState = trackUiState,
+        subtitleState = subtitleState,
+        lyricsState = lyricsState,
+        settings = settings,
+        actions = actions,
+        callbacks = sheetCallbacks,
     )
     if (tagState.visible) {
         FolderTagDialog(

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicInteger、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、DefaultLoadControl、DefaultMediaSourceFactory、DefaultHttpDataSource、DefaultLoadErrorHandlingPolicy、TrackSelectionOverride、Tracks、C、AudioAttributes、MediaItem、util.AppLog、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 GainAudioProcessor、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset、domain.PlaybackTransportPolicy、domain.SubtitleFilePolicy
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/强制选中/无重建移除、按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer（同状态跳过重复频段写入）、restoreEqualizerState 恢复持久化均衡器状态与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度）与 LocalPlaybackEngine
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/强制选中/无重建移除、按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer（同状态跳过重复频段写入）、restoreEqualizerState 恢复持久化均衡器状态与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，并可按 playWhenReady=false 仅准备不自动开播（进程恢复暂停态），自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度）与 LocalPlaybackEngine
 [POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；PlayerScreen 通过 LocalPlaybackEngine 复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；存在前台播放页进度观察者时 PlaybackService 跳过兜底落盘避免重复写入；外挂字幕在 IO 线程读取并按 BOM/UTF-8/UTF-16/GB18030 解码、校验结构，非 UTF-8 内容写入缓存 UTF-8 副本；以 MediaItem.SubtitleConfiguration（固定 track id）附加并在原位重建当前媒体项，onTracksChanged 确认后强制选中该外挂文本轨，移除外挂字幕只切换轨道选择而不重建媒体项；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，onAudioSessionIdChanged 自动重绑，stopAndClear 时关闭并释放避免残留影响其他应用；挂件刷新、均衡器与字幕等异常路径记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -435,6 +435,7 @@ class PlaybackEngine(context: Context) {
         mediaId: Long? = null,
         artist: String? = null,
         artworkUri: String? = null,
+        playWhenReady: Boolean = true,
     ) {
         val mediaItemBuilder = MediaItem.Builder().setUri(uri)
         if (mediaId != null) {
@@ -470,7 +471,7 @@ class PlaybackEngine(context: Context) {
                 AppLog.w(TAG, "播放前绑定均衡器失败 uri=$uri", error)
             }
         }
-        player.playWhenReady = true
+        player.playWhenReady = playWhenReady
         cleanupStaleSubtitleTempFiles()
     }
 

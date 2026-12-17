@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file 与 player_open_externally 选择器标题资源
-[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile 与 launchOpenMediaExternally
-[POS]: ui/player 的媒体文件外部动作工具。PlayerScreen 在队列弹层点击「分享文件」与「用其他应用打开」时调用它，构造带读取授权的选择器 Intent（标题经字符串资源本地化）并启动；不暂停播放、不触碰播放引擎状态。
+[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源
+[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink 与 launchOpenUriInBrowser
+[POS]: ui/player 的媒体外部动作工具。本地媒体构造带读取授权的文件选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器，不强制媒体 MIME；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,6 +76,59 @@ internal fun launchOpenMediaExternally(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startChooser(context, activity, chooser)
+        MediaFileActionOutcome.STARTED
+    }
+}.getOrElse { error ->
+    if (error is ActivityNotFoundException) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}
+
+/**
+ * 以 ACTION_SEND text/plain 分享网络媒体直链本身：EXTRA_TEXT=uri、EXTRA_SUBJECT=subject，不附带
+ * 文件流与读取授权标志，避免接收方把 HTTPS 地址当作本地文件读取。
+ */
+internal fun launchShareMediaLink(
+    context: Context,
+    activity: Activity?,
+    uri: Uri,
+    subject: String,
+): MediaFileActionOutcome = runCatching {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, uri.toString())
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+    }
+    val chooser = Intent.createChooser(
+        sendIntent,
+        context.getString(R.string.player_share_link),
+    )
+    startChooser(context, activity, chooser)
+}.fold(
+    onSuccess = { MediaFileActionOutcome.STARTED },
+    onFailure = { MediaFileActionOutcome.FAILED },
+)
+
+/**
+ * 以 ACTION_VIEW 仅携带 data URI 打开网络直链（交给系统浏览器），不设置媒体 MIME 与读取授权。
+ * 无可用处理应用返回 NO_HANDLER；启动失败返回 FAILED。
+ */
+internal fun launchOpenUriInBrowser(
+    context: Context,
+    activity: Activity?,
+    uri: Uri,
+): MediaFileActionOutcome = runCatching {
+    val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+    if (viewIntent.resolveActivity(context.packageManager) == null) {
+        MediaFileActionOutcome.NO_HANDLER
+    } else {
+        val launchContext: Context = activity ?: context
+        if (activity == null) {
+            viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        launchContext.startActivity(viewIntent)
         MediaFileActionOutcome.STARTED
     }
 }.getOrElse { error ->

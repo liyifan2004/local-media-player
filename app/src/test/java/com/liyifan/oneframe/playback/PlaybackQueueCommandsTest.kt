@@ -1,0 +1,85 @@
+/*
+[INPUT]: 依赖 JUnit 4 与主源码 playback.PlaybackQueueCommands/PlaybackQueueCommandHandler
+[OUTPUT]: 导出 PlaybackQueueCommandsTest（注册转发、未注册安全返回 false、只解除自身注册）
+[POS]: test/playback 的 MediaSession 队列命令桥纯规则单元测试；锁定 PL-19 上一首/下一首命令有效转发到当前队列处理器。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.playback
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class PlaybackQueueCommandsTest {
+    private class FakeHandler(
+        var nextAvailable: Boolean = true,
+        var previousAvailable: Boolean = true,
+    ) : PlaybackQueueCommandHandler {
+        var nextCalls = 0
+        var previousCalls = 0
+
+        override fun canGoNext(): Boolean = nextAvailable
+
+        override fun canGoPrevious(): Boolean = previousAvailable
+
+        override fun goNext(): Boolean {
+            nextCalls++
+            return nextAvailable
+        }
+
+        override fun goPrevious(): Boolean {
+            previousCalls++
+            return previousAvailable
+        }
+    }
+
+    @Before
+    fun setUp() {
+        PlaybackQueueCommands.clearForTest()
+    }
+
+    @After
+    fun tearDown() {
+        PlaybackQueueCommands.clearForTest()
+    }
+
+    @Test
+    fun calls_are_safe_false_without_registered_handler() {
+        assertFalse(PlaybackQueueCommands.canGoNext())
+        assertFalse(PlaybackQueueCommands.canGoPrevious())
+        assertFalse(PlaybackQueueCommands.goNext())
+        assertFalse(PlaybackQueueCommands.goPrevious())
+    }
+
+    @Test
+    fun forwards_next_and_previous_to_registered_handler() {
+        val handler = FakeHandler()
+        PlaybackQueueCommands.register(handler)
+        assertTrue(PlaybackQueueCommands.canGoNext())
+        assertTrue(PlaybackQueueCommands.canGoPrevious())
+        assertTrue(PlaybackQueueCommands.goNext())
+        assertTrue(PlaybackQueueCommands.goPrevious())
+        assertEquals(1, handler.nextCalls)
+        assertEquals(1, handler.previousCalls)
+
+        handler.nextAvailable = false
+        assertFalse(PlaybackQueueCommands.goNext())
+        assertEquals(2, handler.nextCalls)
+    }
+
+    @Test
+    fun unregister_only_clears_matching_handler() {
+        val first = FakeHandler()
+        val second = FakeHandler()
+        PlaybackQueueCommands.register(first)
+        PlaybackQueueCommands.register(second)
+        PlaybackQueueCommands.unregister(first)
+        assertTrue(PlaybackQueueCommands.canGoNext())
+        PlaybackQueueCommands.unregister(second)
+        assertFalse(PlaybackQueueCommands.canGoNext())
+    }
+}

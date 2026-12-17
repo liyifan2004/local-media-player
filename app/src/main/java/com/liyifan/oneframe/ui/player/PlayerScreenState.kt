@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context 与 android.os.SystemClock；依赖 Compose runtime（Composable、LaunchedEffect、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud、SleepTimerStorage/SharedPreferencesSleepTimerStorage/NoOpSleepTimerStorage 与 SleepTimerPersistence
+[INPUT]: 依赖 android.content.Context 与 android.os.SystemClock；依赖 Compose runtime（Composable、LaunchedEffect、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud、SleepTimerStorage/SharedPreferencesSleepTimerStorage/NoOpSleepTimerStorage 与 SleepTimerPersistence
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、HUD、手势、锁定与错误意图方法；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度与均衡器 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度与均衡器 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
@@ -278,6 +279,20 @@ internal class PlayerScreenState(
 
     fun applyControlsHaveFocus(hasFocus: Boolean) {
         controlsHaveFocus = hasFocus
+    }
+
+    private var sheetTriggerFocusRequester: FocusRequester? = null
+
+    /** 记录触发当前弹层的最近焦点节点，弹层关闭后据此归还焦点（TV/键盘）。 */
+    fun recordSheetTriggerFocus(requester: FocusRequester?) {
+        sheetTriggerFocusRequester = requester
+    }
+
+    /** 取出并清除待归还的弹层触发焦点节点。 */
+    fun consumeSheetTriggerFocus(): FocusRequester? {
+        val requester = sheetTriggerFocusRequester
+        sheetTriggerFocusRequester = null
+        return requester
     }
 
     fun noteInteraction() {

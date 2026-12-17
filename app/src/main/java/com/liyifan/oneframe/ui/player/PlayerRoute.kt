@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found、player_error_external_missing）
-[OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；非外部媒体缺失错误页传入 viewModel.retryLoad 重新加载，外部媒体缺失只保留返回。
+[INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation.layout、foundation.text.KeyboardOptions、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.res.stringResource、ui.text.input.KeyboardType、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
+[OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；非外部媒体缺失错误页传入 viewModel.retryLoad 重新加载，外部媒体缺失页提供「重新输入链接」对话框，经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,17 +15,43 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.NetworkMediaPolicy
+import com.liyifan.oneframe.domain.NetworkUrlError
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
 @Composable
@@ -37,6 +63,8 @@ fun PlayerRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState
+    var showReenterUrlDialog by rememberSaveable { mutableStateOf(false) }
+    val networkFallbackTitle = stringResource(R.string.player_network_media_fallback)
     val fallbackErrorMessage = stringResource(R.string.player_media_load_failed)
     val loadError = state.loadError
     val loadErrorMessage = if (loadError == null) {
@@ -89,6 +117,11 @@ fun PlayerRoute(
                     } else {
                         null
                     },
+                    onReenterExternalUrl = if (loadError == PlayerLoadError.EXTERNAL_MEDIA_MISSING) {
+                        { showReenterUrlDialog = true }
+                    } else {
+                        null
+                    },
                 )
             }
 
@@ -103,6 +136,109 @@ fun PlayerRoute(
             }
         }
     }
+    if (showReenterUrlDialog) {
+        ReenterExternalUrlDialog(
+            onDismiss = { showReenterUrlDialog = false },
+            onConfirm = { normalizedUrl ->
+                showReenterUrlDialog = false
+                viewModel.loadExternalUrl(
+                    uri = normalizedUrl,
+                    title = NetworkMediaPolicy.titleFromUrl(normalizedUrl, networkFallbackTitle),
+                    mediaType = NetworkMediaPolicy.mediaTypeFromUrl(normalizedUrl),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+private fun ReenterExternalUrlDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var url by rememberSaveable { mutableStateOf("") }
+    val trimmed = url.trim()
+    val validation = if (trimmed.isEmpty()) null else NetworkMediaPolicy.validateNetworkUrl(url)
+    val errorMessage = validation?.let { stringResource(playerNetworkUrlErrorMessageRes(it)) }
+    val canConfirm = trimmed.isNotEmpty() && validation == null
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { focusRequester.requestFocus() }
+    }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.NONE,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = stringResource(R.string.player_error_reenter_url_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column {
+                AppOutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                    singleLine = true,
+                    isError = validation != null,
+                    label = stringResource(R.string.player_error_reenter_url_label),
+                    placeholder = stringResource(R.string.player_error_reenter_url_placeholder),
+                    errorMessage = errorMessage,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                Text(
+                    text = stringResource(R.string.player_error_reenter_url_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+            }
+        },
+        confirmButton = {
+            AppTextButton(
+                onClick = {
+                    if (canConfirm) onConfirm(trimmed)
+                },
+                enabled = canConfirm,
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            ) {
+                Text(
+                    text = stringResource(R.string.player_error_reenter_url_confirm),
+                    color = appColors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            AppTextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            ) {
+                Text(
+                    text = stringResource(R.string.player_error_reenter_url_cancel),
+                    color = appColors.textSecondary,
+                )
+            }
+        },
+    )
+}
+
+@StringRes
+private fun playerNetworkUrlErrorMessageRes(error: NetworkUrlError): Int = when (error) {
+    NetworkUrlError.EMPTY -> R.string.player_network_url_error_empty
+    NetworkUrlError.TOO_LONG -> R.string.player_network_url_error_too_long
+    NetworkUrlError.INVALID_FORMAT -> R.string.player_network_url_error_invalid_format
+    NetworkUrlError.INSECURE_SCHEME -> R.string.player_network_url_error_insecure_scheme
+    NetworkUrlError.UNSUPPORTED_SCHEME -> R.string.player_network_url_error_unsupported_scheme
+    NetworkUrlError.MISSING_HOST -> R.string.player_network_url_error_missing_host
 }
 
 /** 播放页路由阶段：错误文案与非空条目随阶段携带，转场退出内容保留各自快照。 */
