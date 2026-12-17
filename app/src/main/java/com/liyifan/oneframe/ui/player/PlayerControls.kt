@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.semantics（Role、LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏页面内可点击标题带 heading 语义与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（speed/volumeLevel 为 provider lambda，位置/缓冲/时长/定时由 lambda 延迟读取，支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏页面内可点击标题带 heading 语义与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -649,8 +649,8 @@ fun PlayerBottomControls(
         bufferedPositionMs = { bufferedPositionMs },
         durationMs = { durationMs },
         timerLabel = { timerLabel },
-        speed = speed,
-        volumeLevel = volumeLevel,
+        speed = { speed },
+        volumeLevel = { volumeLevel },
         isScrubbing = isScrubbing,
         onScrubStart = onScrubStart,
         onScrub = onScrub,
@@ -679,8 +679,8 @@ internal fun PlayerBottomControlsLive(
     bufferedPositionMs: () -> Long,
     durationMs: () -> Long,
     timerLabel: () -> String?,
-    speed: Float,
-    volumeLevel: Float,
+    speed: () -> Float,
+    volumeLevel: () -> Float,
     isScrubbing: Boolean,
     onScrubStart: (Float) -> Unit,
     onScrub: (Float) -> Unit,
@@ -732,29 +732,19 @@ internal fun PlayerBottomControlsLive(
         availableWidthDp = availableWidthDp,
     )
     val utilityButtons: @Composable RowScope.() -> Unit = {
-        PlayerUtilityButton(
-            icon = AppIcons.VolumeUp,
-            label = VolumeGainPolicy.percentLabel(volumeLevel),
-            contentDescription = stringResource(R.string.player_playback_volume),
-            active = volumeLevel > 1f,
-            activeTint = appColors.overlayWarning(darkOverlay),
-            normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-            normalText = primaryText,
-            tooltipDescription = stringResource(R.string.player_volume_hint),
+        PlayerVolumeUtilityButton(
+            volumeLevel = volumeLevel,
+            darkOverlay = darkOverlay,
+            primaryText = primaryText,
             upFocusRequester = upFocusRequester,
             triggerModifier = volumeTriggerModifier,
             onClick = onVolumeClick,
         )
         Spacer(Modifier.width(Spacing.s4))
-        PlayerUtilityButton(
-            icon = AppIcons.Speed,
-            label = formatPlaybackSpeed(speed),
-            contentDescription = stringResource(R.string.player_playback_speed),
-            active = abs(speed - 1f) > 0.005f,
-            activeTint = overlayAccent,
-            normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-            normalText = primaryText,
-            tooltipDescription = stringResource(R.string.player_speed_hint),
+        PlayerSpeedUtilityButton(
+            speed = speed,
+            darkOverlay = darkOverlay,
+            primaryText = primaryText,
             upFocusRequester = upFocusRequester,
             triggerModifier = speedTriggerModifier,
             onClick = onSpeedClick,
@@ -837,6 +827,56 @@ internal fun PlayerBottomControlsLive(
             }
         }
     }
+}
+
+@Composable
+private fun PlayerVolumeUtilityButton(
+    volumeLevel: () -> Float,
+    darkOverlay: Boolean,
+    primaryText: Color,
+    upFocusRequester: FocusRequester?,
+    triggerModifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val level = volumeLevel()
+    PlayerUtilityButton(
+        icon = AppIcons.VolumeUp,
+        label = VolumeGainPolicy.percentLabel(level),
+        contentDescription = stringResource(R.string.player_playback_volume),
+        active = level > 1f,
+        activeTint = appColors.overlayWarning(darkOverlay),
+        normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+        normalText = primaryText,
+        tooltipDescription = stringResource(R.string.player_volume_hint),
+        upFocusRequester = upFocusRequester,
+        triggerModifier = triggerModifier,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun PlayerSpeedUtilityButton(
+    speed: () -> Float,
+    darkOverlay: Boolean,
+    primaryText: Color,
+    upFocusRequester: FocusRequester?,
+    triggerModifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val currentSpeed = speed()
+    PlayerUtilityButton(
+        icon = AppIcons.Speed,
+        label = formatPlaybackSpeed(currentSpeed),
+        contentDescription = stringResource(R.string.player_playback_speed),
+        active = abs(currentSpeed - 1f) > 0.005f,
+        activeTint = appColors.overlayAccent(darkOverlay),
+        normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+        normalText = primaryText,
+        tooltipDescription = stringResource(R.string.player_speed_hint),
+        upFocusRequester = upFocusRequester,
+        triggerModifier = triggerModifier,
+        onClick = onClick,
+    )
 }
 
 @Composable

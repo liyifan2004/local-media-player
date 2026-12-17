@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
-[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情与 polite liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll/imePadding、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
+[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数、internal class FocusRequestTarget（含 FocusRequester、实际 FocusState.hasFocus 状态与 modifier()）与 internal suspend requestFocusWithRetry(target, tag, focusManager) / requestFocusWithRetry(focusRequester, isFocused, tag, focusManager): Boolean
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 FocusRequestTarget 的 onFocusChanged 实际 FocusState.hasFocus 判定成功，requestFocusWithRetry 等待一帧、失败等 80ms 重试一次、仍失败记录 AppLog 并经 FocusManager.moveFocus(Next) 兜底，兜底失败 clearFocus；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情与 polite liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 与 safeDrawing/imePadding 避让，内容区经 BoxWithConstraints + verticalScroll 在高度不足或大字号横屏时可滚动且用 heightIn(min = maxHeight) 保持居中，标题与原因由 EmptyState 内置的单一 mergeDescendants polite liveRegion 播报（不叠加额外 liveRegion 节点），主操作由路由经 playerLoadErrorPrimaryAction 决定：可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、MEDIA_NOT_FOUND 等无主操作回调时主按钮为「返回媒体库」且主按钮挂载焦点请求器，TV/键盘输入自动聚焦该有效主操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,11 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +83,7 @@ import com.liyifan.oneframe.ui.theme.AppLayout
 @Composable
 private fun PlayerOverlayScaffold(
     title: String,
-    focusRequester: FocusRequester,
+    focusTarget: FocusRequestTarget,
     focusKey: Any?,
     scrimAlpha: Float,
     horizontalPadding: Dp,
@@ -89,9 +93,10 @@ private fun PlayerOverlayScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(focusKey, keyboardOrTelevisionInput) {
         if (keyboardOrTelevisionInput) {
-            requestFocusWithRetry(focusRequester, "PlayerStateViews")
+            requestFocusWithRetry(focusTarget, "PlayerStateViews", focusManager)
         }
     }
     Box(
@@ -148,7 +153,7 @@ fun EndedOverlay(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primaryButtonFocus = remember { FocusRequester() }
+    val primaryButtonFocus = remember { FocusRequestTarget() }
     val paneTitleText = stringResource(R.string.player_playback_ended)
     val announcement = stringResource(
         if (hasNext) {
@@ -159,7 +164,7 @@ fun EndedOverlay(
     )
     PlayerOverlayScaffold(
         title = paneTitleText,
-        focusRequester = primaryButtonFocus,
+        focusTarget = primaryButtonFocus,
         focusKey = item.id to hasNext,
         scrimAlpha = 0.7f,
         horizontalPadding = Spacing.s32,
@@ -183,7 +188,7 @@ fun EndedOverlay(
                 leadingIcon = AppIcons.SkipNext,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(primaryButtonFocus),
+                    .then(primaryButtonFocus.modifier()),
             )
             Spacer(Modifier.height(AppSpacing.controlGap))
         } else {
@@ -192,7 +197,7 @@ fun EndedOverlay(
                 onClick = onBack,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(primaryButtonFocus),
+                    .then(primaryButtonFocus.modifier()),
             )
             Spacer(Modifier.height(AppSpacing.controlGap))
         }
@@ -218,7 +223,7 @@ fun ErrorOverlay(
     onOpenDirectory: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
 ) {
-    val primaryButtonFocus = remember { FocusRequester() }
+    val primaryButtonFocus = remember { FocusRequestTarget() }
     val problemTitle = stringResource(R.string.player_playback_problem)
     val retryable = PlaybackErrorPolicy.isRetryable(category)
     val directoryAction = if (retryable) null else onOpenDirectory
@@ -250,7 +255,7 @@ fun ErrorOverlay(
     }
     PlayerOverlayScaffold(
         title = problemTitle,
-        focusRequester = primaryButtonFocus,
+        focusTarget = primaryButtonFocus,
         focusKey = message to category,
         scrimAlpha = 0.84f,
         horizontalPadding = Spacing.s32,
@@ -271,7 +276,7 @@ fun ErrorOverlay(
             leadingIcon = primaryIcon,
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(primaryButtonFocus),
+                .then(primaryButtonFocus.modifier()),
         )
         if (primaryAction != PlayerErrorPrimaryAction.OPEN_DIRECTORY && directoryAction != null) {
             Spacer(Modifier.height(AppSpacing.controlGap))
@@ -427,8 +432,9 @@ fun PlayerErrorContent(
     onRetry: (() -> Unit)? = null,
     onReenterExternalUrl: (() -> Unit)? = null,
 ) {
-    val primaryButtonFocus = remember { FocusRequester() }
+    val primaryButtonFocus = remember { FocusRequestTarget() }
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val title = stringResource(R.string.player_media_load_failed)
     LaunchedEffect(
         keyboardOrTelevisionInput,
@@ -437,7 +443,7 @@ fun PlayerErrorContent(
         onReenterExternalUrl != null,
     ) {
         if (keyboardOrTelevisionInput) {
-            requestFocusWithRetry(primaryButtonFocus, "PlayerErrorContent")
+            requestFocusWithRetry(primaryButtonFocus, "PlayerErrorContent", focusManager)
         }
     }
     BoxWithConstraints(
@@ -471,7 +477,7 @@ fun PlayerErrorContent(
                                 text = stringResource(R.string.player_error_retry_load),
                                 onClick = onRetry,
                                 leadingIcon = AppIcons.Replay,
-                                modifier = Modifier.focusRequester(primaryButtonFocus),
+                                modifier = Modifier.then(primaryButtonFocus.modifier()),
                             )
                             Spacer(Modifier.height(AppSpacing.controlGap))
                             AppSecondaryButton(
@@ -484,7 +490,7 @@ fun PlayerErrorContent(
                                 text = stringResource(R.string.player_error_reenter_url),
                                 onClick = onReenterExternalUrl,
                                 leadingIcon = AppIcons.Link,
-                                modifier = Modifier.focusRequester(primaryButtonFocus),
+                                modifier = Modifier.then(primaryButtonFocus.modifier()),
                             )
                             Spacer(Modifier.height(AppSpacing.controlGap))
                             AppSecondaryButton(
@@ -496,7 +502,7 @@ fun PlayerErrorContent(
                             AppPrimaryButton(
                                 text = stringResource(R.string.player_back_to_library),
                                 onClick = onBack,
-                                modifier = Modifier.focusRequester(primaryButtonFocus),
+                                modifier = Modifier.then(primaryButtonFocus.modifier()),
                             )
                         }
                     }
@@ -506,18 +512,61 @@ fun PlayerErrorContent(
     }
 }
 
+/** 与目标节点 onFocusChanged 绑定的焦点请求目标；聚焦成功以实际 FocusState.hasFocus 判定。 */
+internal class FocusRequestTarget {
+    val requester = FocusRequester()
+    var hasFocus by mutableStateOf(false)
+        private set
+
+    fun modifier(): Modifier = Modifier
+        .focusRequester(requester)
+        .onFocusChanged { state -> hasFocus = state.hasFocus }
+}
+
+/**
+ * 请求焦点并以 onFocusChanged 写入的实际 FocusState.hasFocus 判定成功；
+ * 失败等 80ms 重试一次，仍失败时记录 AppLog，并尝试 moveFocus(Next) 兜底，兜底也失败则 clearFocus。
+ */
+internal suspend fun requestFocusWithRetry(
+    target: FocusRequestTarget,
+    tag: String,
+    focusManager: FocusManager? = null,
+): Boolean = requestFocusWithRetry(
+    focusRequester = target.requester,
+    isFocused = { target.hasFocus },
+    tag = tag,
+    focusManager = focusManager,
+)
+
 internal suspend fun requestFocusWithRetry(
     focusRequester: FocusRequester,
+    isFocused: () -> Boolean,
     tag: String,
+    focusManager: FocusManager? = null,
 ): Boolean {
     withFrameNanos { }
-    var focused = runCatching { focusRequester.requestFocus() }.isSuccess
+    runCatching { focusRequester.requestFocus() }
+    withFrameNanos { }
+    var focused = isFocused()
     if (!focused) {
         delay(80L)
-        focused = runCatching { focusRequester.requestFocus() }.isSuccess
+        runCatching { focusRequester.requestFocus() }
+        withFrameNanos { }
+        focused = isFocused()
     }
     if (!focused) {
-        AppLog.w(tag, "焦点请求失败，目标节点尚未可用")
+        AppLog.w(tag, "焦点请求失败，目标节点未获得焦点")
+        val moved = focusManager?.let { manager ->
+            runCatching { manager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+        } ?: false
+        if (moved) {
+            AppLog.w(tag, "焦点请求失败后已 moveFocus(Next) 兜底")
+        } else {
+            if (focusManager != null) {
+                runCatching { focusManager.clearFocus() }
+            }
+            AppLog.w(tag, "焦点请求与兜底均失败，已清除焦点")
+        }
     }
     return focused
 }

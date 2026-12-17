@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（heightIn、Row、Arrangement）、Material3（MaterialTheme、Text）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.text.font.FontWeight、ui.theme、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、同包 PipModeState、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（heightIn、Row、Arrangement）、Material3（MaterialTheme、Text）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.text.font.FontWeight、ui.theme、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）、同包 PipModeState、AppInitiatedRequestPermissionContract、markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
 [OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）与内部对话框
-[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才经 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗，通知设置 Intent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并在启动前标记抑制、双回退均失败时清除。两个弹窗标题不叠加 liveRegion，仅正文做 polite 播报。
+[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才经 AppInitiatedRequestPermissionContract（叠加 FLAG_ACTIVITY_NO_USER_ACTION）与 launchAppInitiatedExternalActivity 启动系统权限请求并标记抑制自动画中画，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗，通知设置与详情设置 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 启动与标记抑制、双回退均失败时清除。两个弹窗标题不叠加 liveRegion，仅正文做 polite 播报。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -128,7 +127,7 @@ fun PlayerNotificationPermissionEffect(
         store.markPrompted()
     }
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
+        contract = AppInitiatedRequestPermissionContract,
     ) {
         hasPermission = hasNotificationPermission(context)
         markPrompted()
@@ -215,18 +214,19 @@ private fun openNotificationSettings(context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
     PipModeState.markAppInitiatedActivityLaunch()
-    val opened = runCatching { context.startActivity(notificationIntent) }.isSuccess
+    val opened = launchAppInitiatedExternalActivity {
+        context.startActivity(notificationIntent)
+    }
     if (!opened) {
-        val fallbackOpened = runCatching {
-            context.startActivity(
-                markAppInitiatedExternalIntent(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:${context.packageName}"),
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                ),
-            )
-        }.isSuccess
+        val fallbackIntent = markAppInitiatedExternalIntent(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val fallbackOpened = launchAppInitiatedExternalActivity {
+            context.startActivity(fallbackIntent)
+        }
         if (!fallbackOpened) {
             PipModeState.clearAppInitiatedActivityLaunch()
         }

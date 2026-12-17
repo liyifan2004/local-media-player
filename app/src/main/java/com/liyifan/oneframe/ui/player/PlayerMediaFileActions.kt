@@ -1,14 +1,13 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源
-[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink 与 launchOpenUriInBrowser
-[POS]: ui/player 的媒体外部动作工具。本地媒体构造带读取授权的文件选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity），不强制媒体 MIME；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
+[INPUT]: 依赖 android.app.Activity、android.content.ActivityNotFoundException、android.content.ClipData、android.content.Context、android.content.Intent、android.net.Uri；依赖 R.string.player_share_media_file、player_share_link 与 player_open_externally 选择器标题资源；依赖同包 markAppInitiatedExternalIntent 与 launchAppInitiatedExternalActivity
+[OUTPUT]: 导出 internal MediaFileActionOutcome（STARTED/NO_HANDLER/FAILED）、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchShareText 与 launchOpenUriInBrowser
+[POS]: ui/player 的媒体外部动作工具。本地媒体构造带读取授权的文件选择器 Intent；网络直链以 ACTION_SEND text/plain 分享链接，并以仅带 data 的 ACTION_VIEW 交给浏览器（直接启动并捕获 ActivityNotFoundException，不依赖 resolveActivity 定位处理应用），不强制媒体 MIME；全部外部 Intent 经 markAppInitiatedExternalIntent 叠加 FLAG_ACTIVITY_NO_USER_ACTION，并经 launchAppInitiatedExternalActivity 标记应用内主动启动以抑制自动画中画；标题经字符串资源本地化，不暂停播放、不触碰播放引擎状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -32,24 +31,29 @@ internal fun launchShareMediaFile(
     mimeType: String,
     subject: String,
 ): MediaFileActionOutcome = runCatching {
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = mimeType
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, subject)
-        clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val sendIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    val chooser = markAppInitiatedExternalIntent(
+        Intent.createChooser(
+            sendIntent,
+            context.getString(R.string.player_share_media_file),
+        ).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
+    if (startChooser(context, activity, chooser)) {
+        MediaFileActionOutcome.STARTED
+    } else {
+        MediaFileActionOutcome.FAILED
     }
-    val chooser = Intent.createChooser(
-        sendIntent,
-        context.getString(R.string.player_share_media_file),
-    ).apply {
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    startChooser(context, activity, chooser)
-}.fold(
-    onSuccess = { MediaFileActionOutcome.STARTED },
-    onFailure = { MediaFileActionOutcome.FAILED },
-)
+}.getOrElse { MediaFileActionOutcome.FAILED }
 
 /**
  * 以 ACTION_VIEW 用其他应用打开媒体：setDataAndType(uri, mimeType) 并声明读取授权。
@@ -61,22 +65,29 @@ internal fun launchOpenMediaExternally(
     uri: Uri,
     mimeType: String,
 ): MediaFileActionOutcome = runCatching {
-    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mimeType)
-        clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
+    val viewIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            clipData = ClipData.newRawUri(MEDIA_CLIP_LABEL, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        },
+    )
     if (viewIntent.resolveActivity(context.packageManager) == null) {
         MediaFileActionOutcome.NO_HANDLER
     } else {
-        val chooser = Intent.createChooser(
-            viewIntent,
-            context.getString(R.string.player_open_externally),
-        ).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val chooser = markAppInitiatedExternalIntent(
+            Intent.createChooser(
+                viewIntent,
+                context.getString(R.string.player_open_externally),
+            ).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            },
+        )
+        if (startChooser(context, activity, chooser)) {
+            MediaFileActionOutcome.STARTED
+        } else {
+            MediaFileActionOutcome.FAILED
         }
-        startChooser(context, activity, chooser)
-        MediaFileActionOutcome.STARTED
     }
 }.getOrElse { error ->
     if (error is ActivityNotFoundException) {
@@ -96,20 +107,48 @@ internal fun launchShareMediaLink(
     uri: Uri,
     subject: String,
 ): MediaFileActionOutcome = runCatching {
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, uri.toString())
-        putExtra(Intent.EXTRA_SUBJECT, subject)
-    }
-    val chooser = Intent.createChooser(
-        sendIntent,
-        context.getString(R.string.player_share_link),
+    val sendIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, uri.toString())
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+        },
     )
-    startChooser(context, activity, chooser)
-}.fold(
-    onSuccess = { MediaFileActionOutcome.STARTED },
-    onFailure = { MediaFileActionOutcome.FAILED },
-)
+    val chooser = markAppInitiatedExternalIntent(
+        Intent.createChooser(
+            sendIntent,
+            context.getString(R.string.player_share_link),
+        ),
+    )
+    if (startChooser(context, activity, chooser)) {
+        MediaFileActionOutcome.STARTED
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}.getOrElse { MediaFileActionOutcome.FAILED }
+
+/** 以 ACTION_SEND text/plain 分享本地生成的纯文本（如分享时间点），经选择器交给目标应用。 */
+internal fun launchShareText(
+    context: Context,
+    activity: Activity?,
+    text: String,
+    subject: String,
+    chooserTitle: String,
+): MediaFileActionOutcome = runCatching {
+    val sendIntent = markAppInitiatedExternalIntent(
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+        },
+    )
+    val chooser = markAppInitiatedExternalIntent(Intent.createChooser(sendIntent, chooserTitle))
+    if (startChooser(context, activity, chooser)) {
+        MediaFileActionOutcome.STARTED
+    } else {
+        MediaFileActionOutcome.FAILED
+    }
+}.getOrElse { MediaFileActionOutcome.FAILED }
 
 /**
  * 以 ACTION_VIEW 仅携带 data URI 打开网络直链（交给系统浏览器），不设置媒体 MIME 与读取授权。
@@ -119,17 +158,18 @@ internal fun launchOpenUriInBrowser(
     context: Context,
     activity: Activity?,
     uri: Uri,
-): MediaFileActionOutcome = runCatching {
-    val viewIntent = Intent(Intent.ACTION_VIEW, uri)
+): MediaFileActionOutcome {
+    val viewIntent = markAppInitiatedExternalIntent(Intent(Intent.ACTION_VIEW, uri))
     val launchContext: Context = activity ?: context
     if (activity == null) {
         viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    launchContext.startActivity(viewIntent)
-    MediaFileActionOutcome.STARTED
-}.getOrElse { error ->
-    if (error is ActivityNotFoundException) {
-        MediaFileActionOutcome.NO_HANDLER
+    val hasHandler = runCatching {
+        viewIntent.resolveActivity(context.packageManager) != null
+    }.getOrDefault(false)
+    if (!hasHandler) return MediaFileActionOutcome.NO_HANDLER
+    return if (launchAppInitiatedExternalActivity { launchContext.startActivity(viewIntent) }) {
+        MediaFileActionOutcome.STARTED
     } else {
         MediaFileActionOutcome.FAILED
     }
@@ -137,10 +177,11 @@ internal fun launchOpenUriInBrowser(
 
 private const val MEDIA_CLIP_LABEL = "media"
 
-private fun startChooser(context: Context, activity: Activity?, chooser: Intent) {
+private fun startChooser(context: Context, activity: Activity?, chooser: Intent): Boolean {
     val launchContext: Context = activity ?: context
+    val prepared = markAppInitiatedExternalIntent(chooser)
     if (activity == null) {
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        prepared.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    launchContext.startActivity(chooser)
+    return launchAppInitiatedExternalActivity { launchContext.startActivity(prepared) }
 }

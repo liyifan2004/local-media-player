@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchOpenUriInBrowser
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchShareText、launchOpenUriInBrowser
 [OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体的 ContentResolver.getType 查询下沉 Dispatchers.IO 后再回主线程启动分享/打开与 HUD 提示；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；分享时间点经 launchShareText 走统一外部动作守卫；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体的 ContentResolver.getType 查询下沉 Dispatchers.IO 后再回主线程启动分享/打开与 HUD 提示；全部外部 Action 经 PlayerMediaFileActions 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并标记应用内主动启动抑制；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,6 @@ package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
@@ -110,24 +109,14 @@ internal fun sharePlaybackPosition(
         positionMs = positionMs,
         durationMs = shareDurationMs,
     )
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, shareText)
-        putExtra(
-            Intent.EXTRA_SUBJECT,
-            PlayerShareText.buildSharePositionSubject(context, shareTitle, shareFileName),
-        )
-    }
-    val chooser = Intent.createChooser(
-        sendIntent,
-        context.getString(R.string.player_share_position),
+    val outcome = launchShareText(
+        context = context,
+        activity = activity,
+        text = shareText,
+        subject = PlayerShareText.buildSharePositionSubject(context, shareTitle, shareFileName),
+        chooserTitle = context.getString(R.string.player_share_position),
     )
-    val shareContext: Context = activity ?: context
-    if (activity == null) {
-        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    val result = runCatching { shareContext.startActivity(chooser) }
-    if (result.isFailure) {
+    if (outcome == MediaFileActionOutcome.FAILED) {
         showHud(
             PlayerHud(
                 AppIcons.Share,

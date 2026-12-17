@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState、withFrameNanos）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、MediaOverlayTokens、Spacing）、util.AppLog、R.string.player_* 资源、domain.PlayerLockPolicy、kotlinx.coroutines.delay
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusProperties、graphics.Color、platform.LocalFocusManager、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics semantics/stateDescription）、ui.components（AppFocusIconButton、rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、MediaOverlayTokens、Spacing）、R.string.player_* 资源、domain.PlayerLockPolicy、kotlinx.coroutines.delay
 [OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 AppPlayerLayout.unlockButtonSize 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮，支持 focusUpRequester），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；焦点请求先等一帧、失败延迟重试一次并在仍失败时记录 AppLog；解锁浮层可见时聚焦解锁按钮，TV/键盘且解锁浮层隐藏时聚焦可见锁徽标（AppFocusIconButton 焦点环可见），其余情况聚焦全屏捕获层；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple；锁徽标与解锁按钮使用播放器局部 LockOverlayScrim（82% 黑）底色、OverlayTextPrimary 全不透明图标/文字与 OverlayTextSecondary 描边确保亮/暗画面 ≥3:1 可见；全部提示与无障碍文案取自 R.string.player_* 资源。
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay 并对底层内容做语义与指针模态隔离；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏；解锁按钮、锁徽标与全屏捕获层各持 FocusRequestTarget 并经 onFocusChanged 记录实际焦点状态，焦点请求统一交 requestFocusWithRetry（等一帧、失败 80ms 重试、仍失败记录 AppLog 并经 moveFocus(Next)/clearFocus 兜底）；解锁浮层可见时聚焦解锁按钮，TV/键盘且解锁浮层隐藏时聚焦可见锁徽标（AppFocusIconButton 焦点环可见），其余情况聚焦全屏捕获层；锁定入口、解锁按钮与锁徽标统一复用 AppFocusIconButton 圆形焦点环与 ripple；锁徽标与解锁按钮使用播放器局部 LockOverlayScrim（82% 黑）底色、OverlayTextPrimary 全不透明图标/文字与 OverlayTextSecondary 描边确保亮/暗画面 ≥3:1 可见；全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,8 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -56,7 +55,6 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
@@ -125,9 +123,10 @@ internal fun BoxScope.PlayerLockOverlay(
     val showUnlockButton = unlockOverlayVisible || touchExplorationEnabled
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     val currentOnHideUnlockOverlay by rememberUpdatedState(onHideUnlockOverlay)
-    val unlockFocusRequester = remember { FocusRequester() }
-    val lockBadgeFocusRequester = remember { FocusRequester() }
-    val overlayFocusRequester = remember { FocusRequester() }
+    val unlockFocusTarget = remember { FocusRequestTarget() }
+    val lockBadgeFocusTarget = remember { FocusRequestTarget() }
+    val overlayFocusTarget = remember { FocusRequestTarget() }
+    val focusManager = LocalFocusManager.current
     val showLockBadge = PlayerLockPolicy.shouldShowLockBadge(
         locked = locked,
         controlsVisible = showUnlockButton,
@@ -148,23 +147,12 @@ internal fun BoxScope.PlayerLockOverlay(
     // 每次唤出解锁浮层或锁定态变化都重新确认焦点落点：解锁浮层可见聚焦解锁按钮；
     // TV/键盘且浮层隐藏时聚焦可见锁徽标获得焦点环；其余聚焦全屏捕获层。
     LaunchedEffect(showUnlockButton, showLockBadge, lockOverlayRevision, keyboardOrTelevisionInput) {
-        withFrameNanos { }
         val target = when {
-            showUnlockButton -> unlockFocusRequester
-            keyboardOrTelevisionInput && showLockBadge -> lockBadgeFocusRequester
-            else -> overlayFocusRequester
+            showUnlockButton -> unlockFocusTarget
+            keyboardOrTelevisionInput && showLockBadge -> lockBadgeFocusTarget
+            else -> overlayFocusTarget
         }
-        var focused = runCatching { target.requestFocus() }.isSuccess
-        if (!focused) {
-            delay(60L)
-            focused = runCatching { target.requestFocus() }.isSuccess
-        }
-        if (!focused) {
-            AppLog.w(
-                "PlayerLockOverlay",
-                "锁定浮层焦点请求失败 showUnlockButton=$showUnlockButton showLockBadge=$showLockBadge",
-            )
-        }
+        requestFocusWithRetry(target, "PlayerLockOverlay", focusManager)
     }
     Box(
         modifier = Modifier
@@ -177,7 +165,7 @@ internal fun BoxScope.PlayerLockOverlay(
                     false
                 }
             }
-            .focusRequester(overlayFocusRequester)
+            .then(overlayFocusTarget.modifier())
             .focusable(interactionSource = remember { MutableInteractionSource() })
             .pointerInput(locked) {
                 detectTapGestures(onTap = { onTapLockedScreen() })
@@ -202,7 +190,7 @@ internal fun BoxScope.PlayerLockOverlay(
                         MediaOverlayTokens.OverlayTextSecondary,
                         CircleShape,
                     )
-                    .focusRequester(unlockFocusRequester)
+                    .then(unlockFocusTarget.modifier())
                     .semantics { stateDescription = lockedTapUnlockState },
                 focusCornerRadius = AppPlayerLayout.unlockButtonCornerRadius,
             ) {
@@ -248,7 +236,7 @@ internal fun BoxScope.PlayerLockOverlay(
                     MediaOverlayTokens.OverlayTextSecondary,
                     CircleShape,
                 )
-                .focusRequester(lockBadgeFocusRequester)
+                .then(lockBadgeFocusTarget.modifier())
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
                         event.key != Key.DirectionCenter &&

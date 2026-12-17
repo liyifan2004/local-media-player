@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
+[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）与定时播完停止标志 endedBySleepTimer 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误与定时停止 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）与定时播完停止标志 endedBySleepTimer 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误与定时停止 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.FocusRequester
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatPolicy
 import com.liyifan.oneframe.domain.AbRepeatState
@@ -281,32 +280,32 @@ internal class PlayerScreenState(
         controlsHaveFocus = hasFocus
     }
 
-    private var sheetTriggerFocusRequester: FocusRequester? = null
+    private var sheetTriggerFocusTarget: FocusRequestTarget? = null
     private var sheetTriggerOwner: PlayerSheet? = null
 
     /** 记录打开指定弹层的触发焦点节点与对应弹层类型，仅同类型弹层关闭时归还焦点。 */
-    fun recordSheetTriggerFocus(sheet: PlayerSheet, requester: FocusRequester?) {
+    fun recordSheetTriggerFocus(sheet: PlayerSheet, target: FocusRequestTarget?) {
         sheetTriggerOwner = sheet
-        sheetTriggerFocusRequester = requester
+        sheetTriggerFocusTarget = target
     }
 
     /**
      * 取出并清除待归还的弹层触发焦点节点；传入 closedSheet 时仅当记录所有者与关闭弹层一致才返回，
      * 无论是否匹配都会消费清除，避免切集或触屏关闭后残留触发者。
      */
-    fun consumeSheetTriggerFocus(closedSheet: PlayerSheet? = null): FocusRequester? {
+    fun consumeSheetTriggerFocus(closedSheet: PlayerSheet? = null): FocusRequestTarget? {
         val owner = sheetTriggerOwner
-        val requester = sheetTriggerFocusRequester
+        val target = sheetTriggerFocusTarget
         sheetTriggerOwner = null
-        sheetTriggerFocusRequester = null
+        sheetTriggerFocusTarget = null
         if (closedSheet != null && owner != closedSheet) return null
-        return requester
+        return target
     }
 
     /** 丢弃尚未消费的弹层触发焦点记录（切集、关闭全部弹层与条目变化时调用）。 */
     fun clearSheetTriggerFocus() {
         sheetTriggerOwner = null
-        sheetTriggerFocusRequester = null
+        sheetTriggerFocusTarget = null
     }
 
     fun noteInteraction() {

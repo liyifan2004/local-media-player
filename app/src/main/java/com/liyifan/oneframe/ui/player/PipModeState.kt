@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、StateFlow、asStateFlow）、domain.PipAspectPolicy、domain.AutoPipPolicy、domain.PipAspectRatio 与 java.util.concurrent.atomic.AtomicBoolean
-[OUTPUT]: 导出 PipModeState（全局画中画状态单例：isInPip/setInPip；视频播放页活跃状态 videoActive 与最近视频宽高比 videoAspectRatio；setVideoPlayback/setVideoAspectRatio/clearVideoPlayback；应用内主动启动外部 Activity 抑制标记 markAppInitiatedActivityLaunch/clearAppInitiatedActivityLaunch/isAppInitiatedActivityLaunchMarked）
-[POS]: ui/player 的画中画模式唯一状态源。MainActivity.onPictureInPictureModeChanged 写入 isInPip，PlayerScreen 用 collectAsStateWithLifecycle 读取并隐藏控制层与手势层；MainActivity 收集 isInPip 隐藏 PiP 小窗中的全局更新 UI；PlayerScreen 在视频播放页写入 videoActive 与 videoAspectRatio，MainActivity.onUserLeaveHint 据此决定自动进入画中画，并在 maybeEnterAutoPip 读取应用内主动启动外部 Activity 抑制标记（onResume 清除）跳过误触发。
+[OUTPUT]: 导出 PipModeState（全局画中画状态单例：isInPip/setInPip；视频播放页活跃状态 videoActive 与最近视频宽高比 videoAspectRatio；setVideoPlayback/setVideoAspectRatio/clearVideoPlayback；应用内主动启动外部 Activity 抑制标记 markAppInitiatedActivityLaunch/clearAppInitiatedActivityLaunch/isAppInitiatedActivityLaunchMarked 与可观察 StateFlow appInitiatedActivityLaunchMarked）
+[POS]: ui/player 的画中画模式唯一状态源。MainActivity.onPictureInPictureModeChanged 写入 isInPip，PlayerScreen 用 collectAsStateWithLifecycle 读取并隐藏控制层与手势层；MainActivity 收集 isInPip 隐藏 PiP 小窗中的全局更新 UI；PlayerScreen 在视频播放页写入 videoActive 与 videoAspectRatio，MainActivity.onUserLeaveHint 据此决定自动进入画中画，MainActivity 收集 appInitiatedActivityLaunchMarked StateFlow 并在抑制标记变化时刷新 setAutoEnterEnabled，maybeEnterAutoPip 读取原子抑制标记（onResume 清除）跳过误触发。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,21 +25,26 @@ object PipModeState {
     private val _videoAspectRatio = MutableStateFlow(PipAspectPolicy.FALLBACK)
     val videoAspectRatio: StateFlow<PipAspectRatio> = _videoAspectRatio.asStateFlow()
 
-    private val appInitiatedActivityLaunchMarked = AtomicBoolean(false)
+    private val appInitiatedActivityLaunchFlag = AtomicBoolean(false)
+    private val _appInitiatedActivityLaunchMarked = MutableStateFlow(false)
+    val appInitiatedActivityLaunchMarked: StateFlow<Boolean> =
+        _appInitiatedActivityLaunchMarked.asStateFlow()
 
     fun setInPip(inPip: Boolean) {
         _isInPip.value = inPip
     }
 
     fun markAppInitiatedActivityLaunch() {
-        appInitiatedActivityLaunchMarked.set(true)
+        appInitiatedActivityLaunchFlag.set(true)
+        _appInitiatedActivityLaunchMarked.value = true
     }
 
     fun clearAppInitiatedActivityLaunch() {
-        appInitiatedActivityLaunchMarked.set(false)
+        appInitiatedActivityLaunchFlag.set(false)
+        _appInitiatedActivityLaunchMarked.value = false
     }
 
-    fun isAppInitiatedActivityLaunchMarked(): Boolean = appInitiatedActivityLaunchMarked.get()
+    fun isAppInitiatedActivityLaunchMarked(): Boolean = appInitiatedActivityLaunchFlag.get()
 
     fun setVideoPlayback(active: Boolean, videoWidth: Int, videoHeight: Int) {
         _videoActive.value = active
