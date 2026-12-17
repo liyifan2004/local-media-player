@@ -58,7 +58,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -87,6 +86,7 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun HomeRoute(
@@ -348,7 +348,7 @@ internal fun HomeScreen(
                     if (!expandedLayout) {
                         AppFocusIconButton(
                             onClick = onSearchClick,
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                         ) {
                             Icon(
                                 imageVector = AppIcons.Search,
@@ -360,7 +360,7 @@ internal fun HomeScreen(
                     if (expandedLayout) {
                         AppTextButton(
                             onClick = onNetworkMediaClick,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                         ) {
                             Icon(
                                 imageVector = AppIcons.Link,
@@ -379,7 +379,7 @@ internal fun HomeScreen(
                         Box {
                             AppFocusIconButton(
                                 onClick = { moreExpanded = true },
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                             ) {
                                 Icon(
                                     imageVector = AppIcons.MoreVert,

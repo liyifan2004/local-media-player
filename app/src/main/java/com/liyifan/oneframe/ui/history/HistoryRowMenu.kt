@@ -29,12 +29,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun HistoryRowMenu(
@@ -70,7 +70,7 @@ internal fun HistoryRowMenu(
         AppFocusIconButton(
             onClick = { onExpandedChange(true) },
             modifier = Modifier
-                .size(48.dp)
+                .size(AppComponentTokens.IconButtonSize)
                 .focusRequester(triggerFocusRequester)
                 .semantics {
                     contentDescription = moreActionsLabel
@@ -113,7 +113,7 @@ internal fun HistoryRowMenu(
                     )
                 },
                 enabled = markWatchedEnabled,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 onClick = {
                     onExpandedChange(false)
                     onMarkWatched()
@@ -144,7 +144,7 @@ internal fun HistoryRowMenu(
                     )
                 },
                 enabled = resetEnabled,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 onClick = {
                     onExpandedChange(false)
                     onResetProgress()
@@ -166,7 +166,7 @@ internal fun HistoryRowMenu(
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 onClick = {
                     onExpandedChange(false)
                     onHide()
@@ -188,7 +188,7 @@ internal fun HistoryRowMenu(
                         modifier = Modifier.size(AppIconSize.s20),
                     )
                 },
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 onClick = {
                     onExpandedChange(false)
                     onRemove()

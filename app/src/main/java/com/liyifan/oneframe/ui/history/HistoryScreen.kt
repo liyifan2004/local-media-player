@@ -91,6 +91,7 @@ import kotlinx.coroutines.delay
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun HistoryRoute(
@@ -406,7 +407,7 @@ private fun HistorySummaryCard(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(appColors.surfaceElevated)
-            .border(1.dp, appColors.borderSubtle, MaterialTheme.shapes.medium)
+            .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, MaterialTheme.shapes.medium)
             .padding(
                 horizontal = AppSpacing.cardPadding,
                 vertical = AppSpacing.cardPaddingCompact,
@@ -673,7 +674,7 @@ private fun HistoryRow(
         }
         AppFocusIconButton(
             onClick = onToggleFavorite,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
         ) {
             Icon(
                 imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,

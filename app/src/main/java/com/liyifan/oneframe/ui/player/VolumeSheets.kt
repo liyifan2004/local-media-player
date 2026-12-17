@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
@@ -58,6 +57,7 @@ import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -277,7 +277,7 @@ private fun EqualizerSection(
                 modifier = Modifier
                     .appFocusRing(
                         interactionSource = switchInteractionSource,
-                        cornerRadius = 24.dp,
+                        cornerRadius = AppComponentTokens.SwitchFocusCornerRadius,
                     )
                     .semantics {
                         contentDescription = equalizerSwitchDescription
@@ -330,7 +330,7 @@ private fun EqualizerSection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp),
+                            .heightIn(min = AppComponentTokens.TouchTarget),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -338,7 +338,7 @@ private fun EqualizerSection(
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = appColors.textTertiary,
                             maxLines = 1,
-                            modifier = Modifier.width(60.dp),
+                            modifier = Modifier.width(Spacing.s60),
                         )
                         Slider(
                             value = level.toFloat(),
@@ -373,7 +373,7 @@ private fun EqualizerSection(
                             color = appColors.textSecondary,
                             textAlign = TextAlign.End,
                             maxLines = 1,
-                            modifier = Modifier.width(64.dp),
+                            modifier = Modifier.width(Spacing.s64),
                         )
                     }
                 }

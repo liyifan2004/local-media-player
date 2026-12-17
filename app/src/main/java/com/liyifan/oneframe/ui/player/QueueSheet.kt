@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.RepeatMode
@@ -188,7 +187,7 @@ fun QueueSheetContent(
                         TextButton(
                             onClick = onUndoRemove,
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = AppComponentTokens.TouchTarget)
                                 .semantics {
                                     contentDescription = undoLabel
                                     stateDescription = undoStateLabel
@@ -304,7 +303,7 @@ private fun ShuffleToggleChip(
         modifier = Modifier
             .clip(shape)
             .background(if (checked) appColors.accent else appColors.surfaceElevated)
-            .then(if (checked) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
+            .then(if (checked) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
             .toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() })
             .semantics { stateDescription = checkedStateDescription }
             .heightIn(min = AppComponentTokens.ChipMinHeight)

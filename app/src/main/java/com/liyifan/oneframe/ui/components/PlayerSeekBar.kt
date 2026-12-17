@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（颜色、MediaOverlayTokens、AppComponentTokens、tabular()）与同包 appFocusRing
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）
+[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（颜色、MediaOverlayTokens、AppComponentTokens、AppPlayerLayout、tabular()）与同包 appFocusRing
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）
 [POS]: ui/components 的播放器进度条组件。视频使用 MediaOverlayTokens.ScrubTrack/ScrubBufferedTrack 深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值在 SideEffect 中节流写入 snapshot 状态，拖动时实时更新，stateDescription 使用 components_seek_state_format 拼装；气泡宽度取自 BoxWithConstraints 的最大约束宽度，避免布局阶段 onSizeChanged 回写状态。时间气泡与帧预览圆角引用 shapes.small/extraSmall；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -61,7 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
@@ -75,8 +74,9 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
-private val SeekBarHeight = 48.dp
+private val SeekBarHeight = AppComponentTokens.TouchTarget
 private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
 private const val KEYBOARD_SEEK_STEP_MS = 10_000L
 
@@ -259,8 +259,8 @@ fun PlayerSeekBar(
         Canvas(modifier = Modifier.matchParentSize()) {
             val width = size.width
             if (width <= 0f) return@Canvas
-            val centerY = with(density) { 28.dp.toPx() }
-            val trackHeight = with(density) { (if (isScrubbing) 6.dp else 4.dp).toPx() }
+            val centerY = with(density) { AppPlayerLayout.seekBarCenterY.toPx() }
+            val trackHeight = with(density) { (if (isScrubbing) AppPlayerLayout.seekBarScrubTrackHeight else AppComponentTokens.ProgressHeight).toPx() }
             val trackCorner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             val trackTop = centerY - trackHeight / 2f
 
@@ -288,7 +288,7 @@ fun PlayerSeekBar(
                     cornerRadius = trackCorner,
                 )
             }
-            val thumbRadius = with(density) { (if (isScrubbing) 8.dp else 6.dp).toPx() }
+            val thumbRadius = with(density) { (if (isScrubbing) AppPlayerLayout.seekBarScrubThumbRadius else AppPlayerLayout.seekBarThumbRadius).toPx() }
             val thumbProgressX = if (isRtl) width * (1f - fraction) else width * fraction
             val thumbX = thumbProgressX.coerceIn(
                 thumbRadius,

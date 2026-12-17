@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
@@ -52,6 +51,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 const val POST_NOTIFICATIONS_MIN_SDK: Int = 33
 
@@ -252,7 +252,7 @@ private fun RecordingNotificationMissingDialog(
         confirmButton = {
             AppTextButton(
                 onClick = onStop,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.player_recording_notification_stop),
@@ -268,7 +268,7 @@ private fun RecordingNotificationMissingDialog(
             ) {
                 AppTextButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.player_recording_notification_settings),
@@ -277,7 +277,7 @@ private fun RecordingNotificationMissingDialog(
                 }
                 AppTextButton(
                     onClick = onKeepRecording,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.player_recording_notification_keep),
@@ -320,7 +320,7 @@ internal fun PlayerNotificationPermissionDialog(
             AppTextButton(
                 onClick = onAllow,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = allowStateDescription },
             ) {
                 Text(
@@ -334,7 +334,7 @@ internal fun PlayerNotificationPermissionDialog(
             AppTextButton(
                 onClick = onLater,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = laterStateDescription },
             ) {
                 Text(

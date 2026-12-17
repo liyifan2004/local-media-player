@@ -40,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
@@ -54,6 +53,7 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun BoxScope.PlayerTopBarOverlay(
@@ -123,7 +123,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
                     start = Spacing.s12 + tvOverscanHorizontal,
                     top = Spacing.s56 + tvOverscanVertical,
                 )
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .semantics { contentDescription = "$badgeText, $disableLabel" },
             shape = MaterialTheme.shapes.extraSmall,
             color = if (isVideo) {
@@ -169,7 +169,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
                             confirmDisableIncognito = false
                             actions.disableIncognito()
                         },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.player_incognito_disable_confirm),
@@ -181,7 +181,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 dismissButton = {
                     AppTextButton(
                         onClick = { confirmDisableIncognito = false },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.player_incognito_disable_keep),

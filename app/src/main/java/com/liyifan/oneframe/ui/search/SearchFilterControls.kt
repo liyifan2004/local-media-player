@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -51,6 +50,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun mediaSearchFilterLabel(filter: MediaSearchFilter): String = when (filter) {
@@ -104,7 +104,7 @@ internal fun FilterChips(
                         text = mediaSearchFilterLabel(filter),
                         selected = filter == selected,
                         onClick = { onSelect(filter) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                         shape = MaterialTheme.shapes.small,
                     )
                 }
@@ -115,7 +115,7 @@ internal fun FilterChips(
             onClick = onToggleFavoritesOnly,
             role = Role.Switch,
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .semantics {
                     stateDescription = favoritesStateDescription
                 },
@@ -158,7 +158,7 @@ private fun TagFilterChip(
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .focusRequester(triggerFocusRequester)
                 .semantics {
                     stateDescription = stateDescriptionText
@@ -201,7 +201,7 @@ private fun TagFilterMenuOption(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),

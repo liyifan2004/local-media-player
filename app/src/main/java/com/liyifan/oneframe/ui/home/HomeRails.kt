@@ -56,6 +56,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -75,7 +76,7 @@ internal fun RecentRail(
                 ) {
                     AppTextButton(
                         onClick = onHistoryClick,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.home_view_all),
@@ -86,7 +87,7 @@ internal fun RecentRail(
                     if (items.isNotEmpty()) {
                         AppTextButton(
                             onClick = onClearRequest,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                         ) {
                             Text(
                                 text = stringResource(R.string.home_clear),
@@ -137,7 +138,7 @@ internal fun FavoritesRail(
             trailing = {
                 AppTextButton(
                     onClick = onFavoritesClick,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.home_view_all),

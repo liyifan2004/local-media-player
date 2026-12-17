@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose animation（animateColorAsState、animateDpAsState、tween）、foundation（background、border、布局、selectable/selectableGroup、CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
+[INPUT]: 依赖 Compose animation（animateColorAsState、animateDpAsState、tween）、foundation（background、border、布局、selectable/selectableGroup、CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 ThemeGrid 可组合函数；文件内私有 ThemeCard 与 ThemeMiniPreview
 [POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，使用 onSizeChanged 记录实际宽度并交给 ScreenLayoutPolicy.themeGridColumns 计算列数（避免根级 BoxWithConstraints 子组合开销）；ThemeCard 使用 shapes.medium 与选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -58,6 +57,8 @@ import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.toPalette
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppThemePreviewTokens
 
 @Composable
 internal fun ThemeGrid(
@@ -133,7 +134,7 @@ private fun ThemeCard(
         label = "theme-card-border-color",
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (selected) 2.dp else 1.dp,
+        targetValue = if (selected) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
         animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "theme-card-border-width",
     )
@@ -149,10 +150,10 @@ private fun ThemeCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(AppComponentTokens.TouchTarget)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(palette.background)
-                    .border(1.dp, palette.borderSubtle, MaterialTheme.shapes.extraSmall),
+                    .border(AppComponentTokens.CardBorderWidth, palette.borderSubtle, MaterialTheme.shapes.extraSmall),
             ) {
                 ThemeMiniPreview(palette = palette)
                 if (selected) {
@@ -160,7 +161,7 @@ private fun ThemeCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(Spacing.s8)
-                            .size(20.dp)
+                            .size(AppIconSize.s20)
                             .clip(CircleShape)
                             .background(appColors.accent),
                         contentAlignment = Alignment.Center,
@@ -210,8 +211,8 @@ private fun ThemeMiniPreview(palette: AppColors) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .width(30.dp)
-                    .height(20.dp)
+                    .width(AppThemePreviewTokens.swatchWidth)
+                    .height(AppThemePreviewTokens.swatchHeight)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(palette.surfaceElevated),
             )
@@ -223,14 +224,14 @@ private fun ThemeMiniPreview(palette: AppColors) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.72f)
-                        .height(5.dp)
+                        .height(AppThemePreviewTokens.primaryLineHeight)
                         .clip(CircleShape)
                         .background(palette.textPrimary.copy(alpha = 0.9f)),
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.48f)
-                        .height(4.dp)
+                        .height(AppThemePreviewTokens.secondaryLineHeight)
                         .clip(CircleShape)
                         .background(palette.textSecondary.copy(alpha = 0.8f)),
                 )
@@ -239,31 +240,31 @@ private fun ThemeMiniPreview(palette: AppColors) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .width(26.dp)
-                    .height(10.dp)
+                    .width(AppThemePreviewTokens.accentBarWidth)
+                    .height(AppThemePreviewTokens.barHeight)
                     .clip(CircleShape)
                     .background(palette.accent),
             )
             Spacer(Modifier.width(Spacing.s4))
             Box(
                 modifier = Modifier
-                    .width(20.dp)
-                    .height(10.dp)
+                    .width(AppThemePreviewTokens.shortBarWidth)
+                    .height(AppThemePreviewTokens.barHeight)
                     .clip(CircleShape)
                     .background(palette.surfaceHigh),
             )
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(4.dp)
+                    .width(AppThemePreviewTokens.progressTrackWidth)
+                    .height(AppThemePreviewTokens.progressHeight)
                     .clip(CircleShape)
                     .background(palette.surfaceHigh),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.6f)
-                        .height(4.dp)
+                        .height(AppThemePreviewTokens.progressHeight)
                         .clip(CircleShape)
                         .background(palette.accent),
                 )

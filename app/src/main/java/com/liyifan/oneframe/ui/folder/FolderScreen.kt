@@ -38,7 +38,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -75,6 +74,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collectLatest
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun FolderRoute(
@@ -525,7 +525,7 @@ internal fun FolderScreen(
                                 AppTextButton(
                                     onClick = onEnterSelection,
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = AppComponentTokens.TouchTarget)
                                         .semantics { stateDescription = enterSelectionState },
                                 ) {
                                     Text(

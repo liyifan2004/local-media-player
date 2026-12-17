@@ -50,7 +50,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
@@ -74,6 +73,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.roundToInt
+import com.liyifan.oneframe.ui.theme.AppHomeLayout
 
 @Composable
 internal fun ContinueHeroCard(
@@ -121,7 +121,7 @@ internal fun ContinueHeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = if (isLandscape) 168.dp else 184.dp)
+            .heightIn(min = if (isLandscape) AppHomeLayout.heroMinHeightLandscape else AppHomeLayout.heroMinHeightPortrait)
             .clip(shape),
     ) {
         MediaThumbnail(
@@ -129,7 +129,7 @@ internal fun ContinueHeroCard(
             mediaType = primary.mediaType,
             modifier = Modifier.matchParentSize(),
             shape = shape,
-            iconSize = 48.dp,
+            iconSize = AppIconSize.s48,
             showBorder = false,
         )
         Box(
@@ -167,7 +167,7 @@ internal fun ContinueHeroCard(
                 AppFocusIconButton(
                     onClick = onOpenDirectory,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(AppComponentTokens.IconButtonSize)
                         .semantics {
                             contentDescription = openFolderLabel
                         },
@@ -231,7 +231,7 @@ internal fun ContinueHeroCard(
                             color = MediaOverlayTokens.ProgressTrack,
                             contentColor = MediaOverlayTokens.OverlayTextPrimary,
                             focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
-                            modifier = Modifier.height(48.dp),
+                            modifier = Modifier.height(AppComponentTokens.ButtonHeight),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = Spacing.s16),
@@ -347,7 +347,7 @@ internal fun FolderTile(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
@@ -380,11 +380,11 @@ internal fun FolderTile(
                 ) {
                     AppFocusIconButton(
                         onClick = { menuExpanded = true },
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(AppIconSize.s32)
                                 .clip(CircleShape)
                                 .background(MediaOverlayTokens.BadgeScrim),
                             contentAlignment = Alignment.Center,
@@ -612,7 +612,7 @@ internal fun FolderGroupHeader(
     Surface(
         shape = MaterialTheme.shapes.small,
         color = appColors.surfaceElevated,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -641,7 +641,7 @@ internal fun FolderGroupHeader(
             )
             AppTextButton(
                 onClick = onMergeClick,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.home_merge_to_parent_format, mergeTargetName),

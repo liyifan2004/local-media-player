@@ -61,7 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -278,7 +277,7 @@ private fun PermissionContent(
                 icon = AppIcons.Lock,
                 title = stringResource(R.string.import_permission_title),
                 description = stringResource(R.string.import_permission_description),
-                modifier = Modifier.widthIn(max = 420.dp),
+                modifier = Modifier.widthIn(max = AppLayout.singleColumnMaxWidth),
                 action = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (permanentlyDenied) {
@@ -736,7 +735,7 @@ private fun ImportContent(
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 360.dp)
+                        .heightIn(max = AppLayout.dialogMaxHeight)
                         .verticalScroll(rememberScrollState()),
                 ) {
                     selectedFolderEntries.forEach { (path, name) ->

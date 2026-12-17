@@ -92,6 +92,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appRadioButtonColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun TagsRoute(
@@ -506,7 +507,7 @@ private fun EditTagDialog(
                 AppTextButton(
                     onClick = onMerge,
                     enabled = !busy,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 ) {
                     Icon(
                         imageVector = AppIcons.Merge,

@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -55,6 +54,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -248,7 +248,7 @@ private fun SearchResultRow(
         }
         AppFocusIconButton(
             onClick = onHide,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
         ) {
             Icon(
                 imageVector = AppIcons.VisibilityOff,
@@ -259,7 +259,7 @@ private fun SearchResultRow(
         }
         AppFocusIconButton(
             onClick = onToggleFavorite,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
         ) {
             Icon(
                 imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,

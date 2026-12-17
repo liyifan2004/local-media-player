@@ -13,14 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun AppFocusIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    focusCornerRadius: Dp = 24.dp,
+    focusCornerRadius: Dp = AppComponentTokens.IconButtonCornerRadius,
     tooltip: String? = null,
     tooltipDescription: String? = null,
     content: @Composable () -> Unit,

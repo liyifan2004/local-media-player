@@ -21,12 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -55,7 +55,7 @@ internal fun SubtitlePositionSection(
                 onClick = { onPositionSelect(position) },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics {
                         contentDescription = "$sectionTitle：$optionLabel"
                     },

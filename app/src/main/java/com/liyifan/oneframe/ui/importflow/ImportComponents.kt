@@ -49,7 +49,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -70,6 +69,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun ImportBottomBar(
@@ -194,7 +194,7 @@ internal fun LimitedAccessBanner(
     Surface(
         color = appColors.surfaceElevated,
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -242,7 +242,7 @@ internal fun LimitedAccessBanner(
     }
 }
 
-private val GroupedCornerRadius = 12.dp
+private val GroupedCornerRadius = AppComponentTokens.GroupedCardCornerRadius
 
 /**
  * 判定文件夹相对已归一化已导入路径集合的标记状态。
@@ -317,13 +317,13 @@ internal fun GroupedRowContainer(
             .padding(
                 start = Spacing.s8,
                 end = Spacing.s8,
-                top = if (isFirst) AppSpacing.cardGap else 0.dp,
+                top = if (isFirst) AppSpacing.cardGap else Spacing.none,
             ),
     ) {
         Surface(
             color = appColors.surface,
             shape = groupedRowShape(isFirst, isLast),
-            border = BorderStroke(1.dp, appColors.borderSubtle),
+            border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
             modifier = Modifier.fillMaxWidth(),
         ) {
             content()
@@ -392,7 +392,7 @@ internal fun CurrentFolderCard(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = backgroundColor,
-        border = BorderStroke(1.dp, if (checked) appColors.accent.copy(alpha = 0.5f) else appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, if (checked) appColors.accent.copy(alpha = 0.5f) else appColors.borderSubtle),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -508,7 +508,7 @@ internal fun FolderNodeRow(
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(AppComponentTokens.TouchTarget)
                 .toggleable(
                     value = checked,
                     enabled = checkboxEnabled,
@@ -579,7 +579,7 @@ internal fun FolderNodeRow(
                 contentDescription = null,
                 tint = if (checked) appColors.onAccentContainer else appColors.textTertiary,
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(AppIconSize.s20)
                     .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
             )
             Spacer(Modifier.width(Spacing.s12))

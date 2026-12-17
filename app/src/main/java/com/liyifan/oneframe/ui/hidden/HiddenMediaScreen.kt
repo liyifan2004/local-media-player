@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liyifan.oneframe.R
@@ -71,6 +70,8 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collect
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 fun HiddenMediaRoute(onBack: () -> Unit) {
@@ -323,7 +324,7 @@ private fun HiddenMediaRow(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -333,7 +334,7 @@ private fun HiddenMediaRow(
             MediaThumbnail(
                 uri = item.uri,
                 mediaType = item.mediaType,
-                modifier = Modifier.size(width = 84.dp, height = 48.dp),
+                modifier = Modifier.size(width = AppList.compactThumbWidth, height = AppList.compactThumbHeight),
                 shape = MaterialTheme.shapes.small,
                 showBorder = false,
             )

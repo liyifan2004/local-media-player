@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
+[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
 [POS]: ui/player 的播放控制层组件集合。顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -63,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -96,6 +95,8 @@ import com.liyifan.oneframe.ui.theme.overlayWarning
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 
 data class PlayerHud(
     val icon: ImageVector,
@@ -292,7 +293,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
             val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
             AppFocusIconButton(
                 onClick = params.onFullscreenClick,
-                modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+                modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
                 tooltip = fullscreenLabel,
                 tooltipDescription = fullscreenHint,
             ) {
@@ -313,7 +314,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
             val pipHint = stringResource(R.string.player_pip_hint)
             AppFocusIconButton(
                 onClick = params.onPipClick,
-                modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+                modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
                 tooltip = pipLabel,
                 tooltipDescription = pipHint,
             ) {
@@ -329,7 +330,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
         val settingsLabel = stringResource(R.string.player_player_settings)
         AppFocusIconButton(
             onClick = params.onSettingsClick,
-            modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize).then(params.downFocusModifier),
             tooltip = settingsLabel,
         ) {
             Icon(
@@ -403,7 +404,7 @@ private fun TopBarTitleBlock(
             overflow = TextOverflow.Ellipsis,
         )
         if (showFileName) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(AppPlayerLayout.titleLineGap))
             Text(
                 text = item.fileName,
                 style = MaterialTheme.typography.bodySmall,
@@ -413,7 +414,7 @@ private fun TopBarTitleBlock(
             )
         }
         if (relativePath.isNotEmpty()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(AppPlayerLayout.titleLineGap))
             Text(
                 text = relativePath,
                 style = MaterialTheme.typography.bodySmall,
@@ -432,8 +433,8 @@ private fun PlayerIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    size: Dp = 48.dp,
-    iconSize: Dp = 24.dp,
+    size: Dp = AppComponentTokens.IconButtonSize,
+    iconSize: Dp = AppIconSize.s24,
     tint: Color = Color.White,
     background: Color,
     tooltipDescription: String? = null,
@@ -471,13 +472,13 @@ private fun SeekStepButton(
     AppTooltip(label = contentDescription, description = tooltipDescription) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(AppPlayerLayout.stepButtonSize)
                 .clip(CircleShape)
                 .background(background)
                 .seekPressRepeat(
                     enabled = true,
                     onClickLabel = contentDescription,
-                    focusCornerRadius = 26.dp,
+                    focusCornerRadius = AppPlayerLayout.stepButtonCornerRadius,
                     onClick = onClick,
                 ),
             contentAlignment = Alignment.Center,
@@ -547,12 +548,12 @@ fun PlayerCenterControls(
         AppFocusIconButton(
             onClick = onTogglePlayPause,
             modifier = Modifier
-                .size(72.dp)
+                .size(AppPlayerLayout.primaryButtonSize)
                 .clip(CircleShape)
                 .background(primaryBackground)
-                .border(1.dp, primaryColors.border, CircleShape)
+                .border(AppComponentTokens.CardBorderWidth, primaryColors.border, CircleShape)
                 .then(primaryButtonModifier),
-            focusCornerRadius = 36.dp,
+            focusCornerRadius = AppPlayerLayout.primaryButtonCornerRadius,
             tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
             tooltipDescription = stringResource(R.string.player_play_pause_hint),
         ) {
@@ -776,7 +777,7 @@ private fun BottomTimerLabelRow(
     val label = timerLabel()
     if (label == null && !abLoopActive) return
     Row(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (label != null) {
@@ -788,7 +789,7 @@ private fun BottomTimerLabelRow(
                         onClickLabel = stringResource(R.string.player_adjust_timer),
                         onClick = onTimerClick,
                     )
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = AppComponentTokens.TouchTarget),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -815,7 +816,7 @@ private fun BottomTimerLabelRow(
                         onClickLabel = stringResource(R.string.player_ab_repeat_title),
                         onClick = onAbClick,
                     )
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .padding(horizontal = Spacing.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -902,10 +903,10 @@ private fun AbRepeatMarkerOverlay(
         val xB = xFor(bFraction)
         val left = minOf(xA, xB)
         val right = maxOf(xA, xB)
-        val centerY = with(density) { 28.dp.toPx() }
-        val trackHalf = with(density) { 3.dp.toPx() }
-        val markerHalf = with(density) { 8.dp.toPx() }
-        val markerHalfWidth = with(density) { 1.5.dp.toPx() }
+        val centerY = with(density) { AppPlayerLayout.seekBarCenterY.toPx() }
+        val trackHalf = with(density) { AppPlayerLayout.abTrackHalfHeight.toPx() }
+        val markerHalf = with(density) { AppPlayerLayout.abMarkerHalfSize.toPx() }
+        val markerHalfWidth = with(density) { AppPlayerLayout.abMarkerHalfWidth.toPx() }
         drawRect(
             color = markerColor.copy(alpha = 0.35f),
             topLeft = Offset(left, centerY - trackHalf),
@@ -991,8 +992,8 @@ private fun PlayerUtilityButton(
                 onClickLabel = contentDescription,
                 onClick = onClick,
             )
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .heightIn(min = 48.dp)
+            .defaultMinSize(minWidth = AppComponentTokens.TouchTarget, minHeight = AppComponentTokens.TouchTarget)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .padding(horizontal = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1039,15 +1040,15 @@ fun PlayerHudPill(
             hud.levelFraction?.let { fraction ->
                 Box(
                     modifier = Modifier
-                        .width(96.dp)
-                        .height(4.dp)
+                        .width(AppPlayerLayout.hudProgressWidth)
+                        .height(AppComponentTokens.ProgressHeight)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.24f)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .height(4.dp)
+                            .height(AppComponentTokens.ProgressHeight)
                             .clip(CircleShape)
                             .background(if (appColors.isLight) Color.White else appColors.accent),
                     )

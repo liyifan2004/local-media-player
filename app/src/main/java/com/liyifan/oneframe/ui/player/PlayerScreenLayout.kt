@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
+[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface
 [POS]: ui/player 的播放页视觉主体。音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；PlayerVideoSurface 配置 PlayerView 字幕样式，字幕底部安全区经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测底部控制层高度与弹层可见性计算；监听 Player.onCues 镜像字幕到 polite liveRegion；顶栏/底栏焦点边与弹层关闭后归还主播放键；根布局测量宽高供安全区计算；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；HUD、截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、REC 标识、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -74,7 +74,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.text.CueGroup
@@ -105,6 +104,7 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val SHEET_FOCUS_RETURN_DELAY_MS: Long = 240L
 
@@ -562,7 +562,7 @@ internal fun PlayerScreenLayout(
                 color = if (isVideo) Color.White else appColors.textPrimary,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(44.dp)
+                    .size(AppPlayerLayout.bufferingIndicatorSize)
                     .semantics {
                         contentDescription = bufferingLabel
                         liveRegion = LiveRegionMode.Polite
@@ -657,7 +657,7 @@ internal fun PlayerScreenLayout(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .size(1.dp)
+                    .size(AppComponentTokens.SemanticsAnchorSize)
                     .semantics {
                         contentDescription = subtitleText
                         liveRegion = LiveRegionMode.Polite
@@ -712,7 +712,7 @@ internal fun PlayerScreenLayout(
                     .padding(
                         start = AppSpacing.screenHorizontal + tvOverscanHorizontal,
                         end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
-                        bottom = 148.dp + tvOverscanVertical,
+                        bottom = AppPlayerLayout.bottomReserved + tvOverscanVertical,
                     ),
             )
         }
@@ -724,7 +724,7 @@ internal fun PlayerScreenLayout(
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(appTopSafeInsets())
                     .padding(
-                        top = 72.dp + tvOverscanVertical,
+                        top = AppPlayerLayout.recordingIndicatorTop + tvOverscanVertical,
                         end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
                     ),
             )
@@ -735,7 +735,7 @@ internal fun PlayerScreenLayout(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 120.dp + tvOverscanVertical),
+                .padding(bottom = AppPlayerLayout.snackbarBottomClearance + tvOverscanVertical),
         )
 
         PlayerLockOverlay(
@@ -752,7 +752,7 @@ internal fun PlayerScreenLayout(
             key(liveAnnouncementRevision) {
                 Box(
                     modifier = Modifier
-                        .size(1.dp)
+                        .size(AppComponentTokens.SemanticsAnchorSize)
                         .semantics {
                             contentDescription = liveAnnouncement
                             liveRegion = LiveRegionMode.Polite
@@ -894,13 +894,13 @@ private fun BoxScope.PersistentProgressBar(ui: PlayerScreenState) {
             .navigationBarsPadding()
             .padding(horizontal = tvOverscanHorizontal)
             .padding(bottom = tvOverscanVertical)
-            .height(2.dp)
+            .height(AppComponentTokens.ProgressThinHeight)
             .background(MediaOverlayTokens.ProgressTrack),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction)
-                .height(2.dp)
+                .height(AppComponentTokens.ProgressThinHeight)
                 .background(MediaOverlayTokens.ProgressFill),
         )
     }

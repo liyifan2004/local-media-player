@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.PlaybackErrorCategory
@@ -61,6 +60,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.delay
+import com.liyifan.oneframe.ui.theme.AppLayout
 
 @Composable
 private fun PlayerOverlayScaffold(
@@ -89,7 +89,7 @@ private fun PlayerOverlayScaffold(
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = appColors.surfaceElevated,
-            modifier = Modifier.widthIn(max = 360.dp),
+            modifier = Modifier.widthIn(max = AppLayout.dialogMaxWidth),
         ) {
             Column(
                 modifier = Modifier
@@ -128,7 +128,7 @@ fun EndedOverlay(
         focusKey = item.id to hasNext,
         scrimAlpha = 0.7f,
         horizontalPadding = Spacing.s32,
-        verticalPadding = 0.dp,
+        verticalPadding = Spacing.none,
         modifier = modifier,
     ) {
         Text(
@@ -313,7 +313,7 @@ fun PlayerErrorContent(
             description = message,
             iconTint = appColors.error,
             iconContainer = appColors.error.copy(alpha = 0.12f),
-            modifier = Modifier.widthIn(max = 420.dp),
+            modifier = Modifier.widthIn(max = AppLayout.singleColumnMaxWidth),
             action = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (onRetry != null) {

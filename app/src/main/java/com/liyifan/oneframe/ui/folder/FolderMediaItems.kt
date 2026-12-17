@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -76,6 +75,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun SubfolderGridTile(
@@ -88,7 +88,7 @@ internal fun SubfolderGridTile(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f),
@@ -161,7 +161,7 @@ internal fun MediaGridTile(
             .clip(shape)
             .then(
                 if (isSelected) {
-                    Modifier.border(2.dp, appColors.accent, shape)
+                    Modifier.border(AppComponentTokens.SelectionBorderWidth, appColors.accent, shape)
                 } else {
                     Modifier
                 },
@@ -355,7 +355,7 @@ internal fun SubfolderListRow(
             contentDescription = null,
             tint = appColors.textTertiary,
             modifier = Modifier
-                .size(20.dp)
+                .size(AppIconSize.s20)
                 .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
         )
     }
@@ -406,7 +406,7 @@ internal fun MediaListRow(
             .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
             .then(
                 if (isSelected) {
-                    Modifier.border(1.5.dp, appColors.accent, shape)
+                    Modifier.border(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent, shape)
                 } else {
                     Modifier
                 },
@@ -564,13 +564,13 @@ private fun SelectionMarker(
 ) {
     Box(
         modifier = modifier
-            .size(24.dp)
+            .size(AppComponentTokens.CheckboxSize)
             .clip(CircleShape)
             .background(
                 if (isSelected) appColors.accent else appColors.surface.copy(alpha = 0.9f),
             )
             .border(
-                width = 1.5.dp,
+                width = AppComponentTokens.CheckboxBorderWidth,
                 color = if (isSelected) appColors.accent else appColors.textSecondary,
                 shape = CircleShape,
             ),

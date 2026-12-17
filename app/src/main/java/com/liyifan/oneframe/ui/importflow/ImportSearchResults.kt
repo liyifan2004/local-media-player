@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -64,7 +63,7 @@ internal fun FolderSearchResults(
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    bottomInset: Dp = 0.dp,
+    bottomInset: Dp = Spacing.none,
 ) {
     if (rows.isEmpty()) {
         Box(

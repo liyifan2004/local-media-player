@@ -4,8 +4,8 @@ parent: ../CLAUDE.md
 members:
   PaletteContrastTest.kt: 遍历 AppThemeId 全部九套调色板，断言 18 组文字/强调/警告/错误语义配对对比度 ≥4.5:1，断言 accent/warning/error 对全部表面层与功能图标与控件边框对表面 ≥3:1、无蓝紫色相门禁、开关轨道/边框 ≥3:1 与媒体遮罩强调色对黑底 ≥4.5:1 对比度、角标 64% 遮罩白字 ≥4.5:1、ColorScheme outline/outlineVariant 映射与 secondary/tertiary/error 容器独立性和文字对比、Snackbar inverse 配对对比，深色主题 borderSubtle 与 outline/surfaceHigh 区分断言，并核对浅色/深色标记
   AppTypographyTest.kt: AppTypography 全部 15 个 Material3 字体角色均使用 SansSerif 字体族且 displayLarge/displayMedium/headlineLarge 字号定义存在
-  DesignSystemGateTest.kt: 经 KotlinSourceScanner 词法遮蔽注释与字符串，含顶部安全区与页面布局语义门禁（页面布局禁止散落 112/63dp 与 screenHorizontal 减法；设置一级菜单必须引用 AppSettingsLayout/AppLayout token）
-  DesignSystemGateTest.kt 详情: 同时扫描 app/src/main/java 全部 Kotlin 源码，门禁 ui/theme 之外硬编码颜色、数字 tween/曲线/裸 spring、非 token 图标尺寸（含 requiredSize）、模糊效果、顶部安全区与页面布局语义
+  DesignSystemGateTest.kt: 经 KotlinSourceScanner 词法遮蔽注释与字符串，含顶部安全区、裸 dp 与页面布局语义门禁（ui/theme 之外禁止任意裸 dp 字面量，页面布局禁止散落 112/63dp 与 screenHorizontal 减法；设置一级菜单必须引用 AppSettingsLayout/AppLayout token）
+  DesignSystemGateTest.kt 详情: 同时扫描 app/src/main/java 全部 Kotlin 源码，门禁 ui/theme 之外硬编码颜色、数字 tween/曲线/裸 spring、非 token 图标尺寸（含 requiredSize）、裸 dp 字面量、模糊效果、顶部安全区与页面布局语义
   ThemeResourceConsistencyTest.kt: values / values-v27 / values-v31 九套主题样式、导航栏明暗、启动色与强调色一致性，以及 values/widget_colors.xml 与 values-night/widget_colors.xml 对齐 ZincLight/ZincDark 调色板字段断言
   TvTypographyPolicyTest.kt: TV 10-foot 字号策略测试（1.2× 仅 TV 生效、手机倍率不变、应用夹取与总倍率 2.0× 封顶、非法输入回退）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

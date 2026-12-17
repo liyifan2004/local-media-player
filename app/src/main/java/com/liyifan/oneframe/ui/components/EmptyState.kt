@@ -27,11 +27,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun EmptyState(
@@ -51,7 +51,7 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(AppComponentTokens.EmptyStateIconContainerSize)
                 .clip(MaterialTheme.shapes.medium)
                 .background(iconContainer),
             contentAlignment = Alignment.Center,

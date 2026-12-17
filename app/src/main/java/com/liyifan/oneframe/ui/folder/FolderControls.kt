@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -62,6 +61,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun sortFieldLabelText(field: MediaSortField): String = stringResource(
@@ -142,7 +142,7 @@ private fun TagFilterMenuOption(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -211,7 +211,7 @@ private fun TagFilterChip(
             onClick = { menuExpanded = true },
             role = Role.Button,
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .semantics {
                     stateDescription = chipStateDescription
                 },
@@ -281,8 +281,8 @@ internal fun FilterChipsRow(
             Box(
                 modifier = Modifier
                     .padding(horizontal = Spacing.s4)
-                    .width(1.dp)
-                    .height(20.dp)
+                    .width(AppComponentTokens.CardBorderWidth)
+                    .height(Spacing.s20)
                     .background(appColors.borderSubtle),
             )
         }
@@ -307,8 +307,8 @@ internal fun FilterChipsRow(
         Box(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
-                .width(1.dp)
-                .height(20.dp)
+                .width(AppComponentTokens.CardBorderWidth)
+                .height(Spacing.s20)
                 .background(appColors.borderSubtle),
         )
         Text(
@@ -332,8 +332,8 @@ internal fun FilterChipsRow(
         Box(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
-                .width(1.dp)
-                .height(20.dp)
+                .width(AppComponentTokens.CardBorderWidth)
+                .height(Spacing.s20)
                 .background(appColors.borderSubtle),
         )
         ChoiceChip(
@@ -389,7 +389,7 @@ internal fun ActiveFiltersSummaryRow(
         )
         AppTextButton(
             onClick = onClearFilters,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
             Text(
                 text = stringResource(R.string.folder_clear_filters),
@@ -446,7 +446,7 @@ internal fun PlayQueueMenu(
         AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .size(48.dp)
+                .size(AppComponentTokens.IconButtonSize)
                 .semantics {
                     stateDescription = queueStateDescription
                 },
@@ -464,7 +464,7 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 enabled = hasMedia,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = playAllStateDescription },
                 text = {
                     Text(
@@ -489,7 +489,7 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 enabled = hasMedia,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = shuffleAllStateDescription },
                 text = {
                     Text(
@@ -514,7 +514,7 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 enabled = hasMedia && !exportInProgress,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = exportStateDescription },
                 text = {
                     Text(
@@ -543,7 +543,7 @@ internal fun PlayQueueMenu(
             DropdownMenuItem(
                 enabled = !importInProgress,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = importStateDescription },
                 text = {
                     Text(
@@ -625,7 +625,7 @@ internal fun SelectionActionBar(
     ) {
         AppTextButton(
             onClick = onToggleSelectAll,
-            modifier = Modifier.heightIn(min = 48.dp),
+            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         ) {
             Text(
                 text = if (summary.allSelected) {
@@ -660,7 +660,7 @@ internal fun SelectionActionBar(
                 AppFocusIconButton(
                     onClick = onRequestRename,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(AppComponentTokens.IconButtonSize)
                         .semantics {
                             stateDescription = renameStateDescription
                         },
@@ -704,7 +704,7 @@ internal fun SelectionActionBar(
                     DropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = AppComponentTokens.TouchTarget)
                             .semantics { stateDescription = watchedStateDescription },
                         text = {
                             Text(
@@ -729,7 +729,7 @@ internal fun SelectionActionBar(
                     DropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = AppComponentTokens.TouchTarget)
                             .semantics { stateDescription = unwatchedStateDescription },
                         text = {
                             Text(
@@ -754,7 +754,7 @@ internal fun SelectionActionBar(
                     DropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = AppComponentTokens.TouchTarget)
                             .semantics { stateDescription = hideStateDescription },
                         text = {
                             Text(

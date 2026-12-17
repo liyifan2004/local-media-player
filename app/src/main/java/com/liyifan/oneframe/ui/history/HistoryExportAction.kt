@@ -26,13 +26,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 internal class HistoryPlaylistExportAction(
     val isExporting: Boolean,
@@ -76,7 +76,7 @@ internal fun HistoryTopBarActions(
     AppTextButton(
         onClick = onClearRequest,
         modifier = Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .then(
                 if (clearFocusRequester != null) {
                     Modifier.focusRequester(clearFocusRequester)
@@ -101,7 +101,7 @@ internal fun HistoryTopBarActions(
         onClick = onExportPlaylist,
         enabled = exportEnabled,
         modifier = Modifier
-            .size(48.dp)
+            .size(AppComponentTokens.IconButtonSize)
             .semantics { stateDescription = exportStateDescription },
     ) {
         Icon(

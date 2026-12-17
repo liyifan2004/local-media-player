@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -57,6 +56,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import java.util.Locale
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val RECORDING_PREFERENCES_NAME = "player_recording_prefs"
 private const val KEY_RECORD_WITH_MIC = "record_with_mic"
@@ -225,7 +225,7 @@ private fun PlayerRecordingAudioChoiceDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = AppComponentTokens.TouchTarget)
                         .clip(MaterialTheme.shapes.small)
                         .toggleable(
                             value = recordWithMic,
@@ -252,7 +252,7 @@ private fun PlayerRecordingAudioChoiceDialog(
         confirmButton = {
             AppTextButton(
                 onClick = onConfirm,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.player_record_audio_dialog_start),
@@ -264,7 +264,7 @@ private fun PlayerRecordingAudioChoiceDialog(
         dismissButton = {
             AppTextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             ) {
                 Text(
                     text = stringResource(R.string.player_record_audio_dialog_cancel),

@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -46,6 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 internal data class SettingsResetUiState(
     val confirming: Boolean = false,
@@ -126,7 +126,7 @@ internal fun SettingsResetSection(
             enabled = !state.resetting && !state.confirming,
             shape = MaterialTheme.shapes.small,
             border = BorderStroke(
-                1.dp,
+                AppComponentTokens.CardBorderWidth,
                 if (state.resetting) appColors.outline else appColors.error,
             ),
             contentPadding = PaddingValues(
@@ -135,7 +135,7 @@ internal fun SettingsResetSection(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .semantics {
                     if (state.resetting) stateDescription = resettingDescription
                 },

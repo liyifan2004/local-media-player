@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -47,6 +46,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appOutlinedTextFieldColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun TagsSearchField(
@@ -145,7 +145,7 @@ internal fun TagRow(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

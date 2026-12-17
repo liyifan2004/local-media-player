@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AmoledBlackPalette
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.ZincDarkPalette
@@ -408,7 +407,7 @@ private fun AppIconStyleCard(
         label = "app-icon-card-border",
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (selected) 2.dp else 1.dp,
+        targetValue = if (selected) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
         animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
         label = "app-icon-card-border-width",
     )
@@ -430,7 +429,7 @@ private fun AppIconStyleCard(
                     .aspectRatio(1f)
                     .clip(CircleShape)
                     .background(previewBackground)
-                    .border(1.dp, appColors.borderSubtle, CircleShape),
+                    .border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(

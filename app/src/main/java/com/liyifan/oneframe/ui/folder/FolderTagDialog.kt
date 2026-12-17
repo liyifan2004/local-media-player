@@ -68,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -87,6 +86,8 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppList
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -257,7 +258,7 @@ internal fun FolderTagDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(96.dp)
+                            .height(Spacing.s96)
                             .semantics {
                                 contentDescription = loadingLabel
                                 liveRegion = LiveRegionMode.Polite
@@ -286,7 +287,7 @@ internal fun FolderTagDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 360.dp)
+                            .heightIn(max = AppLayout.dialogMaxHeight)
                             .focusRestorer(),
                     ) {
                         items(
@@ -315,7 +316,7 @@ internal fun FolderTagDialog(
             ) {
                 AppTextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 ) {
                     Text(
                         text = stringResource(R.string.folder_tag_close),
@@ -359,7 +360,7 @@ private fun FolderTagRow(
                 enabled = enabled,
                 role = Role.Checkbox,
             )
-            .heightIn(min = 52.dp)
+            .heightIn(min = AppList.rowMinHeight)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -405,7 +406,7 @@ private fun TagPresetChip(
         modifier = Modifier
             .clip(shape)
             .background(if (selected) appColors.accent else appColors.surfaceElevated)
-            .then(if (selected) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
+            .then(if (selected) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
             .toggleable(
                 value = selected,
                 enabled = enabled,

@@ -14,10 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun SheetTextAction(
@@ -33,7 +33,7 @@ internal fun SheetTextAction(
             disabledContentColor = appColors.textTertiary,
         ),
         contentPadding = PaddingValues(horizontal = Spacing.s8),
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
     ) {
         Text(
             text = text,

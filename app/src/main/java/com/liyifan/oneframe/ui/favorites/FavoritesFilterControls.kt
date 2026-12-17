@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -47,6 +46,7 @@ import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 internal fun sortFieldLabel(field: MediaSortField): String = when (field) {
     MediaSortField.NAME -> "名称"
@@ -124,7 +124,7 @@ internal fun FavoritesTagFilterChip(
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .focusRequester(triggerFocusRequester)
                 .semantics {
                     stateDescription = chipStateDescription
@@ -170,7 +170,7 @@ private fun FavoritesTagMenuOption(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -231,7 +231,7 @@ internal fun FavoritesSortMenu(
         AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .size(48.dp)
+                .size(AppComponentTokens.IconButtonSize)
                 .focusRequester(triggerFocusRequester)
                 .semantics { stateDescription = description },
         ) {
@@ -280,7 +280,7 @@ private fun FavoritesSortMenuOption(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -347,7 +347,7 @@ internal fun FavoritesPlayQueueMenu(
         AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .size(48.dp)
+                .size(AppComponentTokens.IconButtonSize)
                 .focusRequester(triggerFocusRequester)
                 .semantics {
                     stateDescription = queueStateDescription
@@ -367,7 +367,7 @@ internal fun FavoritesPlayQueueMenu(
         ) {
             DropdownMenuItem(
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = playAllStateDescription },
                 text = {
                     Text(
@@ -391,7 +391,7 @@ internal fun FavoritesPlayQueueMenu(
             )
             DropdownMenuItem(
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = shuffleAllStateDescription },
                 text = {
                     Text(
@@ -416,7 +416,7 @@ internal fun FavoritesPlayQueueMenu(
             DropdownMenuItem(
                 enabled = !exportInProgress,
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics { stateDescription = exportStateDescription },
                 text = {
                     Text(
@@ -452,7 +452,7 @@ internal fun FavoritesPlayQueueMenu(
                     color = appColors.borderSubtle,
                 )
                 DropdownMenuItem(
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(
                             text = stringResource(R.string.favorites_clear_all_action),

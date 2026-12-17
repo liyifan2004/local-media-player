@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
@@ -77,6 +76,7 @@ import com.liyifan.oneframe.update.UpdateScheduler
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldShowPrompt
 import kotlin.math.roundToInt
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
 
@@ -363,9 +363,9 @@ private fun UpdateStatusBanner(
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surfaceElevated,
-        border = BorderStroke(1.dp, appColors.controlBorder),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
         modifier = Modifier
-            .widthIn(max = 560.dp)
+            .widthIn(max = AppLayout.bannerMaxWidth)
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -391,7 +391,7 @@ private fun UpdateStatusBanner(
                 if (actionLabel != null && action != null) {
                     AppTextButton(
                         onClick = action,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     ) {
                         Text(
                             text = actionLabel,
@@ -406,7 +406,7 @@ private fun UpdateStatusBanner(
                 if (kind == UpdateGlobalBannerKind.WAITING_WIFI) {
                     AppTextButton(
                         onClick = onCancelWaitingForWifi,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     ) {
                         Text(
                             text = stringResource(R.string.update_cancel_download),
@@ -416,7 +416,7 @@ private fun UpdateStatusBanner(
                 }
                 AppFocusIconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
@@ -463,7 +463,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(AppSpacing.cardPadding)) {
@@ -494,7 +494,7 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     trackColor = appColors.surfaceHigh,
                     progressColor = appColors.accent,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
                     text = stringResource(R.string.update_downloaded_percent, percent),
                     style = MaterialTheme.typography.labelSmall.tabular(),

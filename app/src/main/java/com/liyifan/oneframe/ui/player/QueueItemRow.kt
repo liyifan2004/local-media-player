@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -43,6 +42,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun QueueItemRow(
@@ -98,12 +98,12 @@ internal fun QueueItemRow(
             AppFocusIconButton(
                 onClick = onRemove,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(AppComponentTokens.IconButtonSize)
                     .semantics {
                         contentDescription = removeLabel
                         stateDescription = removeStateLabel
                     },
-                focusCornerRadius = 24.dp,
+                focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
                 tooltip = removeLabel,
                 tooltipDescription = removeStateLabel,
             ) {

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -48,6 +47,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -212,7 +212,7 @@ private fun ScreenRecordingAction(
                 onClickLabel = label,
                 onClick = onClick,
             )
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = stateText
@@ -260,7 +260,7 @@ private fun CaptureFrameAction(
                 onClickLabel = saveFrameLabel,
                 onClick = onClick,
             )
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = stateText
@@ -298,7 +298,7 @@ private fun FrameStepAction(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
             .seekPressRepeat(onClickLabel = label, onClick = onClick)
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = stateText
@@ -337,7 +337,7 @@ private fun SharePositionAction(onClick: () -> Unit) {
                 onClickLabel = label,
                 onClick = onClick,
             )
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = stateText
@@ -373,7 +373,7 @@ private fun ShareFileAction(onClick: () -> Unit) {
                 onClickLabel = actionLabel,
                 onClick = onClick,
             )
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = actionLabel
                 stateDescription = stateText
@@ -408,7 +408,7 @@ private fun OpenExternallyAction(onClick: () -> Unit) {
                 onClickLabel = label,
                 onClick = onClick,
             )
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppComponentTokens.TouchTarget)
             .semantics(mergeDescendants = true) {
                 contentDescription = label
                 stateDescription = stateText
@@ -444,7 +444,7 @@ private fun MediaInfoRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
-            modifier = Modifier.width(72.dp),
+            modifier = Modifier.width(Spacing.s72),
         )
         Text(
             text = value,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -74,6 +74,22 @@ class DesignSystemGateTest {
         }
         assertTrue(
             "发现未使用 AppIconSize 的图标尺寸字面量：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun raw_dp_literals_only_allowed_in_theme_package() {
+        val rawDp = Regex("""(?<![\w.])\d+(?:\.\d+)?\.dp\b""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path.startsWith("ui/theme/")) return@flatMap emptyList()
+            codeOnly(file).lineSequence().mapIndexedNotNull { index, line ->
+                if (rawDp.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+            }.toList()
+        }
+        assertTrue(
+            "ui/theme 之外出现裸 dp 字面量，请引用 AppComponentTokens / AppSpacing / Spacing / AppLayout / AppList / AppCard / AppHomeLayout / AppIconSize 等语义 token：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

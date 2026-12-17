@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -35,7 +34,7 @@ fun AppDropdownMenu(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         containerColor = appColors.surfaceElevated,
-        tonalElevation = 0.dp,
+        tonalElevation = AppComponentTokens.NoElevation,
         shadowElevation = AppComponentTokens.MenuShadowElevation,
         content = content,
     )

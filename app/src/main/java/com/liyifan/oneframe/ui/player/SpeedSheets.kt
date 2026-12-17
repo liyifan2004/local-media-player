@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -58,6 +57,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -266,10 +266,10 @@ private fun RoundStepButton(
     AppFocusIconButton(
         onClick = onClick,
         modifier = Modifier
-            .size(48.dp)
+            .size(AppComponentTokens.IconButtonSize)
             .clip(CircleShape)
             .background(appColors.surfaceElevated),
-        focusCornerRadius = 24.dp,
+        focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
     ) {
         Icon(
             imageVector = icon,

@@ -73,6 +73,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
 import kotlinx.coroutines.launch
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
 
@@ -276,7 +277,7 @@ private fun BrandCard() {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -287,7 +288,7 @@ private fun BrandCard() {
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(AppComponentTokens.BrandMarkSize)
                     .clip(CircleShape)
                     .background(appColors.accentContainer),
                 contentAlignment = Alignment.Center,

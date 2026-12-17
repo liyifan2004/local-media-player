@@ -38,7 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -49,6 +48,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun historyFilterLabel(filter: HistoryFilter): String = stringResource(
@@ -94,7 +94,7 @@ internal fun HistoryFilterChips(
                     text = historyFilterLabel(filter),
                     selected = filter == selected,
                     onClick = { onSelect(filter) },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     shape = MaterialTheme.shapes.small,
                 )
             }
@@ -135,7 +135,7 @@ private fun HistoryTagFilterChip(
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = AppComponentTokens.TouchTarget)
                 .focusRequester(triggerFocusRequester)
                 .semantics {
                     stateDescription = stateDescriptionText
@@ -181,7 +181,7 @@ private fun HistoryTagMenuOption(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
@@ -41,6 +40,7 @@ import com.liyifan.oneframe.domain.Breadcrumb
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun BreadcrumbBar(
@@ -63,7 +63,7 @@ fun BreadcrumbBar(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(scrollState)
-            .heightIn(min = 48.dp),
+            .heightIn(min = AppComponentTokens.TouchTarget),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         crumbs.forEachIndexed { index, crumb ->
@@ -71,7 +71,7 @@ fun BreadcrumbBar(
             val openLabel = stringResource(R.string.components_breadcrumb_open_format, crumb.label)
             Box(
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = AppComponentTokens.TouchTarget)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .then(
                         if (isCurrent) {

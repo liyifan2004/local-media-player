@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -63,6 +62,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.random.Random
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun FavoritesFilterRow(
@@ -126,7 +126,7 @@ private fun FavoritesCountChip(
         ),
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         shape = MaterialTheme.shapes.small,
     )
 }
@@ -293,7 +293,7 @@ private fun FavoriteRow(
         }
         AppFocusIconButton(
             onClick = onHide,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
         ) {
             Icon(
                 imageVector = AppIcons.VisibilityOff,
@@ -304,7 +304,7 @@ private fun FavoriteRow(
         }
         AppFocusIconButton(
             onClick = onRemoveFavorite,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
         ) {
             Icon(
                 imageVector = AppIcons.Star,

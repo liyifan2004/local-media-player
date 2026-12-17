@@ -104,6 +104,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appOutlinedTextFieldColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 fun SearchRoute(
@@ -549,7 +550,7 @@ private fun RecentSearches(
                 }
                 AppFocusIconButton(
                     onClick = { onRemove(query) },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(AppComponentTokens.IconButtonSize),
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,

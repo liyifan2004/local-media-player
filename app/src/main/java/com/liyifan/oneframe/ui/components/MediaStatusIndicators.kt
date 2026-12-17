@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaWatchStatus
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
@@ -91,7 +90,7 @@ fun WatchStatusBadge(
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when (status) {
@@ -107,12 +106,12 @@ fun WatchStatusBadge(
                 )
                 MediaWatchStatus.UNWATCHED -> Spacer(
                     modifier = Modifier
-                        .size(6.dp)
-                        .padding(0.dp),
+                        .size(AppComponentTokens.StatusDotSize)
+                        .padding(Spacing.none),
                 )
             }
             if (status != MediaWatchStatus.UNWATCHED) {
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
             }
             Text(
                 text = label,
@@ -149,8 +148,8 @@ fun MediaTagChips(
                 ) {
                     Row(
                         modifier = Modifier
-                            .widthIn(max = 96.dp)
-                            .padding(horizontal = Spacing.s4, vertical = 2.dp),
+                            .widthIn(max = AppComponentTokens.BadgeMaxWidth)
+                            .padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -158,7 +157,7 @@ fun MediaTagChips(
                             contentDescription = null,
                             modifier = Modifier.size(AppIconSize.s12),
                         )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
                         Text(
                             text = tag.name,
                             style = MaterialTheme.typography.labelSmall,
@@ -185,7 +184,7 @@ fun MediaTagChips(
                     border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -193,7 +192,7 @@ fun MediaTagChips(
                             contentDescription = null,
                             modifier = Modifier.size(AppIconSize.s12),
                         )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
                         Text(
                             text = stringResource(R.string.media_tags_add),
                             style = MaterialTheme.typography.labelSmall,
@@ -213,7 +212,7 @@ fun MediaTagChips(
                     Text(
                         text = "+",
                         style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
                     )
                 }
             }
