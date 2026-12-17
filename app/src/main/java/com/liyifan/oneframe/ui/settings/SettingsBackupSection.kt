@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、Dispatchers.IO、combine、first、launch 与 withContext；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen，SettingsScreen 在页面外挂载 BackupImportConfirmDialog；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；解码失败按 BackupDecodeError 与可选 fieldName/position 映射中英资源，未知类型回退原 message；设置与媒体库导入解码成功后均只保存待确认数据（媒体库同时基于现有可见与隐藏媒体 URI 经 LibraryBackup.mergeIntoExisting 计算覆盖与跳过预览），确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库：设置经 AppSettingsRepository.applyBackup，媒体库经 MediaRepository.backup.importLibraryBackup 并回传新增标签关联数与标签失败数；取消或返回键仅清空待确认数据不写库；导出经 MediaRepository.backup.exportLibraryBackupEntries。
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen，SettingsScreen 在页面外挂载 BackupImportConfirmDialog；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源，读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源，未知类型回退通用损坏提示；媒体库备份恢复存在跳过条数时附带「先导入对应文件夹再恢复」说明；设置与媒体库导入解码成功后均只保存待确认数据（媒体库同时基于现有可见与隐藏媒体 URI 经 LibraryBackup.mergeIntoExisting 计算覆盖与跳过预览），确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库：设置经 AppSettingsRepository.applyBackup，媒体库经 MediaRepository.backup.importLibraryBackup 并回传新增标签关联数与标签失败数；取消或返回键仅清空待确认数据不写库；导出经 MediaRepository.backup.exportLibraryBackupEntries。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,7 +124,7 @@ internal fun rememberSettingsBackupControls(
                         onFailure = { error ->
                             context.getString(
                                 R.string.settings_backup_export_failed_format,
-                                error.message ?: context.getString(R.string.settings_backup_error_write_file),
+                                context.getString(R.string.settings_backup_error_write_file),
                             )
                         },
                     ),
@@ -162,11 +162,11 @@ internal fun rememberSettingsBackupControls(
                             }
                         }
                     },
-                    onFailure = { error ->
+                    onFailure = {
                         reportBackupResult(
                             context.getString(
                                 R.string.settings_backup_import_failed_format,
-                                error.message ?: context.getString(R.string.settings_backup_error_read_file),
+                                context.getString(R.string.settings_backup_error_read_file),
                             ),
                         )
                     },
@@ -196,7 +196,7 @@ internal fun rememberSettingsBackupControls(
                         onFailure = { error ->
                             context.getString(
                                 R.string.settings_backup_export_failed_format,
-                                error.message ?: context.getString(R.string.settings_backup_error_write_file),
+                                context.getString(R.string.settings_backup_error_write_file),
                             )
                         },
                     ),
@@ -258,9 +258,7 @@ internal fun rememberSettingsBackupControls(
                                         reportLibraryBackupResult(
                                             context.getString(
                                                 R.string.settings_backup_import_failed_format,
-                                                error.message ?: context.getString(
-                                                    R.string.settings_backup_error_read_file,
-                                                ),
+                                                context.getString(R.string.settings_backup_error_read_file),
                                             ),
                                         )
                                         null
@@ -275,11 +273,11 @@ internal fun rememberSettingsBackupControls(
                             }
                         }
                     },
-                    onFailure = { error ->
+                    onFailure = {
                         reportLibraryBackupResult(
                             context.getString(
                                 R.string.settings_backup_import_failed_format,
-                                error.message ?: context.getString(R.string.settings_backup_error_read_file),
+                                context.getString(R.string.settings_backup_error_read_file),
                             ),
                         )
                     },
@@ -301,7 +299,7 @@ internal fun rememberSettingsBackupControls(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
-                            error.message ?: context.getString(R.string.settings_backup_error_write_file)
+                            context.getString(R.string.settings_backup_error_write_file)
                         }
                         pendingImport = null
                         importInProgress = false
@@ -349,6 +347,9 @@ internal fun rememberSettingsBackupControls(
                                                 ),
                                             )
                                         }
+                                        if (stats.skipped > 0) {
+                                            append(context.getString(R.string.settings_library_backup_skipped_hint))
+                                        }
                                     }
                                     reportLibraryBackupResult(
                                         context.getString(
@@ -359,13 +360,11 @@ internal fun rememberSettingsBackupControls(
                                         ),
                                     )
                                 },
-                                onFailure = { error ->
+                                onFailure = {
                                     reportLibraryBackupResult(
                                         context.getString(
                                             R.string.settings_backup_import_failed_format,
-                                            error.message ?: context.getString(
-                                                R.string.settings_library_backup_error_write_library,
-                                            ),
+                                            context.getString(R.string.settings_library_backup_error_write_library),
                                         ),
                                     )
                                 },
@@ -525,10 +524,8 @@ internal fun settingsBackupErrorMessage(
         R.string.settings_backup_error_settings_version_format,
         AppSettingsBackup.VERSION,
     )
-    BackupDecodeError.FIELD_TYPE_ERROR -> failure.fieldName?.let { field ->
-        context.getString(R.string.settings_backup_error_field_type_format, field)
-    } ?: failure.message
-    else -> failure.message
+    BackupDecodeError.FIELD_TYPE_ERROR -> context.getString(R.string.settings_backup_error_field_type_format)
+    else -> context.getString(R.string.settings_backup_error_invalid_content)
 }
 
 internal fun libraryBackupErrorMessage(
@@ -551,25 +548,21 @@ internal fun libraryBackupErrorMessage(
     BackupDecodeError.MISSING_ITEMS -> context.getString(
         R.string.settings_backup_error_missing_items,
     )
-    BackupDecodeError.FIELD_TYPE_ERROR -> failure.fieldName?.let { field ->
-        context.getString(R.string.settings_backup_error_field_type_format, field)
-    } ?: failure.message
-    BackupDecodeError.FIELD_VALUE_INVALID -> failure.fieldName?.let { field ->
-        context.getString(R.string.settings_backup_error_field_value_format, field)
-    } ?: failure.message
+    BackupDecodeError.FIELD_TYPE_ERROR -> context.getString(R.string.settings_backup_error_field_type_format)
+    BackupDecodeError.FIELD_VALUE_INVALID -> context.getString(R.string.settings_backup_error_field_value_format)
     BackupDecodeError.ENTRY_NOT_OBJECT -> failure.position?.let { position ->
         context.getString(R.string.settings_backup_error_entry_not_object_format, position)
-    } ?: failure.message
+    } ?: context.getString(R.string.settings_backup_error_invalid_content)
     BackupDecodeError.ENTRY_MISSING_URI -> failure.position?.let { position ->
         context.getString(R.string.settings_backup_error_entry_missing_uri_format, position)
-    } ?: failure.message
+    } ?: context.getString(R.string.settings_backup_error_invalid_content)
     BackupDecodeError.ENTRY_EMPTY_URI -> failure.position?.let { position ->
         context.getString(R.string.settings_backup_error_entry_empty_uri_format, position)
-    } ?: failure.message
+    } ?: context.getString(R.string.settings_backup_error_invalid_content)
     BackupDecodeError.ENTRY_STRUCTURE_INVALID -> context.getString(
         R.string.settings_backup_error_entry_structure,
     )
-    else -> failure.message
+    else -> context.getString(R.string.settings_backup_error_invalid_content)
 }
 
 private fun writeBackupText(context: Context, uri: Uri, text: String) {

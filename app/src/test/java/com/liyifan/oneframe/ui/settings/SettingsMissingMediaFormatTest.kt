@@ -80,6 +80,14 @@ class SettingsMissingMediaFormatTest {
     }
 
     @Test
+    fun settings_action_only_required_for_permission_aborts() {
+        assertTrue(missingMediaRequiresSettingsAction(MissingMediaAbortReason.PERMISSION_DENIED))
+        assertTrue(missingMediaRequiresSettingsAction(MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH))
+        assertTrue(missingMediaRequiresSettingsAction(null).not())
+        assertTrue(missingMediaRequiresSettingsAction(MissingMediaAbortReason.UNSUPPORTED).not())
+    }
+
+    @Test
     fun removal_message_summarizes_removed_missing_and_unknown() {
         assertEquals(
             "已清理 3 个失效条目，另有 1 条未找到，2 条无法判断未移除",

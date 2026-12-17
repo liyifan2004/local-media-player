@@ -16,8 +16,8 @@
     <string name="favorites_filter_chip_label_with_count">%1$s %2$d</string>
     <string name="favorites_group_item_count">%1$d 个</string>
     <string name="favorites_location_library">媒体库</string>
-    <string name="favorites_progress_watched_with_duration">已看到 %1$s / %2$s</string>
-    <string name="favorites_progress_watched">已看到 %1$s</string>
+    <string name="favorites_progress_watched_with_duration">已播放 %1$s / %2$s</string>
+    <string name="favorites_progress_watched">已播放 %1$s</string>
     <string name="favorites_play_action">播放</string>
     <string name="favorites_remove_favorite">取消收藏</string>
     <string name="favorites_tag_chip_label">标签</string>
@@ -49,6 +49,10 @@
     <string name="favorites_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
     <string name="favorites_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="favorites_message_removed">已取消收藏</string>
+    <string name="favorites_message_restored_format">已恢复收藏「%1$s」</string>
+    <string name="favorites_message_unhidden_format">已恢复显示「%1$s」</string>
+    <string name="favorites_message_undo_failed">恢复失败，请重试</string>
+    <string name="favorites_undo">撤销</string>
     <string name="favorites_hide_media">隐藏此媒体</string>
     <string name="favorites_message_hidden_format">已隐藏「%1$s」</string>
     <string name="favorites_message_hide_failed">隐藏失败，请重试</string>

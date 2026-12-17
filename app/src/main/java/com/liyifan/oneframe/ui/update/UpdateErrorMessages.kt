@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、androidx.annotation.StringRes、ui.res.stringResource、R.string.update_error_* 与 update.UpdateErrorKind/UpdateUiState
 [OUTPUT]: 导出可组合函数 localizedUpdateError(state)、localizedUpdateError(kind, detail, detailKind)、localizedUpdateErrorMessage(message，兼容旧调用原样返回) 与纯函数 updateErrorResourceId(kind)、resolveUpdateErrorDetail(detail, detailKind)
-[POS]: ui/update 的更新错误本地化映射层。UpdatePrompt 只按 UpdateErrorKind 结构化枚举与 detailKind 选择 update_error_* 中英资源，空白详情映射 RETRY_LATER，其余未知详情原样保留；不再按中文错误文案或固定前缀匹配。
+[POS]: ui/update 的更新错误本地化映射层。UpdatePrompt 只按 UpdateErrorKind 结构化枚举与 detailKind 选择 update_error_* 中英资源，空白与未知原始详情在界面统一回退为「请稍后重试」而不展示技术原文；不再按中文错误文案或固定前缀匹配。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -122,7 +122,7 @@ private fun localizedUpdateErrorDetail(
         detail = resolved.value,
         detailKind = null,
     )
-    is UpdateErrorDetail.Raw -> resolved.text
+    is UpdateErrorDetail.Raw -> stringResource(R.string.update_error_retry_later)
     UpdateErrorDetail.RetryLater -> stringResource(R.string.update_error_retry_later)
 }
 

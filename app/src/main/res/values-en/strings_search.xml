@@ -9,10 +9,14 @@
     <string name="search_error_title">Search Failed</string>
     <string name="search_error_format">Search failed: %1$s</string>
     <string name="search_error_unknown">Unknown error</string>
+    <string name="search_error_failed">Search failed. Check storage access and try again.</string>
     <string name="search_favorite_update_failed">Failed to update favorites. Try again.</string>
     <string name="search_hide_media">Hide this media</string>
     <string name="search_message_hidden_format">Hid “%1$s”</string>
+    <string name="search_message_restored_format">Restored “%1$s”</string>
     <string name="search_message_hide_failed">Failed to hide. Try again.</string>
+    <string name="search_message_undo_failed">Failed to restore. Try again.</string>
+    <string name="search_undo">Undo</string>
     <string name="search_retry">Retry</string>
     <string name="search_clear_history_dialog_title">Clear Search History?</string>
     <string name="search_clear_history_dialog_message">Recent searches will be cleared. Your media library is not affected.</string>
@@ -46,7 +50,7 @@
     <string name="search_sort_direction_desc">Descending</string>
     <string name="search_sort_content_description">Sort Order</string>
     <string name="search_play_action">Play</string>
-    <string name="search_result_meta_progress">%1$s · Watched %2$s / %3$s</string>
+    <string name="search_result_meta_progress">%1$s · Played %2$s / %3$s</string>
     <string name="search_result_meta_duration">%1$s · %2$s</string>
     <string name="search_location_root">Root Folder</string>
     <string name="search_favorite_add">Add to Favorites</string>

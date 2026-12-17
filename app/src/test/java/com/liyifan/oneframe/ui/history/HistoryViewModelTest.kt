@@ -375,10 +375,19 @@ class HistoryViewModelTest {
         viewModel.hideEntry(beta)
         viewModel.awaitReady { it.entryIds() == listOf(1L, 6L, 3L) }
         assertEquals(
-            listOf<HistoryMessage>(HistoryMessage.LocalizedInfo(R.string.history_message_hidden_format, listOf("Beta"))),
+            listOf<HistoryMessage>(HistoryMessage.LocalizedUndoable(R.string.history_message_hidden_format, listOf("Beta"))),
             fixture.messages,
         )
         assertTrue(fixture.mediaDao.currentItems().first { entity -> entity.id == 2L }.isHidden)
+
+        fixture.messages.clear()
+        viewModel.undoLastAction()
+        viewModel.awaitReady { it.entryIds() == listOf(1L, 2L, 6L, 3L) }
+        assertTrue(fixture.mediaDao.currentItems().first { entity -> entity.id == 2L }.isHidden.not())
+        assertEquals(
+            listOf<HistoryMessage>(HistoryMessage.LocalizedInfo(R.string.history_message_unhidden_format, listOf("Beta"))),
+            fixture.messages,
+        )
 
         fixture.mediaDao.hiddenFailure = IllegalStateException("write failed")
         fixture.messages.clear()

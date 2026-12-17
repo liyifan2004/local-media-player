@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、取消收藏与隐藏成功/失败消息）
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、取消收藏与隐藏成功/失败消息、撤销恢复收藏与隐藏）
 [POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -208,5 +208,45 @@ class FavoritesViewModelTest {
             (viewModel.uiState.value as FavoritesUiState.Ready).message,
         )
         assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+    }
+
+    @Test
+    fun undo_restores_removed_favorite_and_hidden_favorite() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+        val alpha = fixture.mediaDao.currentItems().first { it.id == 1L }
+
+        viewModel.removeFavorite(alpha)
+        advanceUntilIdle()
+        assertEquals(FavoritesMessage.Removed, (viewModel.uiState.value as FavoritesUiState.Ready).message)
+        viewModel.consumeMessage()
+        viewModel.undoLastAction()
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.Restored("Alpha"),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+
+        viewModel.consumeMessage()
+        viewModel.hideFavorite(alpha)
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.Hidden("Alpha"),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
+        viewModel.consumeMessage()
+        viewModel.undoLastAction()
+        advanceUntilIdle()
+        assertEquals(
+            FavoritesMessage.Unhidden("Alpha"),
+            (viewModel.uiState.value as FavoritesUiState.Ready).message,
+        )
+        assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
     }
 }

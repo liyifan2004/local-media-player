@@ -19,8 +19,9 @@
     <string name="history_filtered_empty_by_tag">No playback history has the tag “%1$s”.</string>
     <string name="history_filtered_empty_by_filter_and_tag">No playback history matches both “%1$s” and the tag “%2$s”.</string>
     <string name="history_view_all">View All</string>
-    <string name="history_summary_primary">%1$d records · %2$d finished · %3$d in progress</string>
-    <string name="history_summary_secondary">%1$s watched · %2$d favorites</string>
+    <string name="history_stat_total_label">Records</string>
+    <string name="history_stat_finished_label">Finished</string>
+    <string name="history_stat_watched_label">Total played</string>
     <string name="history_filter_all">All</string>
     <string name="history_filter_video">Video</string>
     <string name="history_filter_audio">Audio</string>
@@ -34,8 +35,8 @@
     <string name="history_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
     <string name="history_tag_media_count_format">%1$d items</string>
     <string name="history_tag_selected">Selected</string>
-    <string name="history_progress_watched_with_duration">Watched %1$s / %2$s</string>
-    <string name="history_progress_watched">Watched %1$s</string>
+    <string name="history_progress_watched_with_duration">Played %1$s / %2$s</string>
+    <string name="history_progress_watched">Played %1$s</string>
     <string name="history_progress_finished">Finished · Full length %1$s</string>
     <string name="history_progress_played">Played</string>
     <string name="history_play_action">Play</string>
@@ -45,10 +46,12 @@
     <string name="history_state_finished">Finished</string>
     <string name="history_state_in_progress">In progress</string>
     <string name="history_state_played">Played</string>
-    <string name="history_mark_watched">Mark as Finished</string>
-    <string name="history_reset_progress">Reset Watch Progress</string>
+    <string name="history_mark_watched">Mark as finished</string>
+    <string name="history_reset_progress">Reset progress and remove from history</string>
     <string name="history_hide_media">Hide this media</string>
     <string name="history_message_hidden_format">Hid “%1$s”</string>
+    <string name="history_message_unhidden_format">Restored “%1$s”</string>
+    <string name="history_message_unhide_failed">Failed to restore. Try again.</string>
     <string name="history_message_hide_failed">Failed to hide. Try again.</string>
     <string name="history_remove_from_history">Remove from History</string>
     <string name="history_date_today">Today</string>
@@ -61,7 +64,7 @@
     <string name="history_location_root">Root Folder</string>
     <string name="history_undo">Undo</string>
     <string name="history_message_mark_watched">Marked as finished</string>
-    <string name="history_message_reset_progress">Watch progress reset</string>
+    <string name="history_message_reset_progress">Progress reset and removed from history</string>
     <string name="history_message_action_failed">Action failed. Try again.</string>
     <string name="history_message_duration_unknown">Cannot mark: duration unknown</string>
     <string name="history_message_favorite_failed">Failed to update favorite. Try again.</string>

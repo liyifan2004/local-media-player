@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与纯数据模型 MissingMediaScanResult、MissingMediaAbortReason
-[OUTPUT]: 导出失效媒体扫描/移除结果文案常量与纯函数 formatMissingMediaScanMessage、formatMissingMediaDialogTitle、formatMissingMediaDialogMessage、formatMissingMediaRemovalMessage
-[POS]: ui/settings 的失效媒体清理纯文案层，供 SettingsMissingMediaSection 与 JVM 单元测试直接调用；扫描中止统一引导检查媒体权限，移除结果汇总清理数、未找到数与无法判断数。
+[OUTPUT]: 导出失效媒体扫描/移除结果文案常量与纯函数 formatMissingMediaScanMessage、formatMissingMediaDialogTitle、formatMissingMediaDialogMessage、formatMissingMediaRemovalMessage 与 missingMediaRequiresSettingsAction
+[POS]: ui/settings 的失效媒体清理纯文案层，供 SettingsMissingMediaSection 与 JVM 单元测试直接调用；扫描中止统一引导检查媒体权限，missingMediaRequiresSettingsAction 判定权限类中止需展示系统设置入口，移除结果汇总清理数、未找到数与无法判断数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,13 @@ internal const val MISSING_MEDIA_UNSUPPORTED_MESSAGE = "当前版本不支持检
 internal const val MISSING_MEDIA_SCAN_FAILURE_MESSAGE = "检查失败，请重试"
 internal const val MISSING_MEDIA_REMOVE_FAILURE_MESSAGE = "清理失败，请重试"
 internal const val MISSING_MEDIA_ALL_ACCESSIBLE_MESSAGE = "媒体文件均可访问"
+
+/** 权限不足或无法判断比例过高时，需要引导用户前往系统设置授权。 */
+internal fun missingMediaRequiresSettingsAction(abortReason: MissingMediaAbortReason?): Boolean = when (abortReason) {
+    MissingMediaAbortReason.PERMISSION_DENIED,
+    MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH -> true
+    MissingMediaAbortReason.UNSUPPORTED, null -> false
+}
 
 /** 把扫描结果映射为 Snackbar 与状态文案；存在失效候选时提示数量（实际清理走确认弹窗）。 */
 internal fun formatMissingMediaScanMessage(result: MissingMediaScanResult): String =

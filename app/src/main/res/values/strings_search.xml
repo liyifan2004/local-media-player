@@ -9,10 +9,14 @@
     <string name="search_error_title">搜索出错</string>
     <string name="search_error_format">搜索失败：%1$s</string>
     <string name="search_error_unknown">未知错误</string>
+    <string name="search_error_failed">搜索失败，请检查存储权限或稍后重试</string>
     <string name="search_favorite_update_failed">收藏更新失败，请重试</string>
     <string name="search_hide_media">隐藏此媒体</string>
     <string name="search_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="search_message_restored_format">已恢复显示「%1$s」</string>
     <string name="search_message_hide_failed">隐藏失败，请重试</string>
+    <string name="search_message_undo_failed">恢复失败，请重试</string>
+    <string name="search_undo">撤销</string>
     <string name="search_retry">重试</string>
     <string name="search_clear_history_dialog_title">清空搜索历史？</string>
     <string name="search_clear_history_dialog_message">最近搜索列表将被清空，不影响媒体库。</string>
@@ -46,7 +50,7 @@
     <string name="search_sort_direction_desc">降序</string>
     <string name="search_sort_content_description">排序方式</string>
     <string name="search_play_action">播放</string>
-    <string name="search_result_meta_progress">%1$s · 已看到 %2$s / %3$s</string>
+    <string name="search_result_meta_progress">%1$s · 已播放 %2$s / %3$s</string>
     <string name="search_result_meta_duration">%1$s · %2$s</string>
     <string name="search_location_root">根目录</string>
     <string name="search_favorite_add">收藏</string>

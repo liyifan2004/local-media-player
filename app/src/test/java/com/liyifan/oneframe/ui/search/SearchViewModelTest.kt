@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖与立即提交、筛选排序标签、搜索失败、乐观收藏回滚、隐藏成功/失败、搜索历史增删清空）
-[POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖取消、内存重排、写库回滚与历史持久化关键路径。
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、搜索历史增删清空、会话恢复与清空）
+[POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,15 +49,29 @@ class SearchViewModelTest {
         }
     }
 
+    private class FakeSessionStore(initial: SearchSession? = null) : SearchSessionStore {
+        var session: SearchSession? = initial
+        var saveCalls: Int = 0
+
+        override fun load(): SearchSession? = session
+
+        override fun save(session: SearchSession?) {
+            this.session = session
+            saveCalls++
+        }
+    }
+
     private data class Fixture(
         val viewModel: SearchViewModel,
         val mediaDao: FakeMediaItemDao,
         val historyStore: FakeHistoryStore,
+        val sessionStore: FakeSessionStore,
     )
 
     private fun createFixture(
         scope: kotlinx.coroutines.CoroutineScope,
         history: List<String> = emptyList(),
+        session: SearchSession? = null,
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -116,17 +130,19 @@ class SearchViewModelTest {
             tagDao = tagDao,
         )
         val historyStore = FakeHistoryStore(history)
+        val sessionStore = FakeSessionStore(session)
         return Fixture(
-            viewModel = SearchViewModel(repository, historyStore),
+            viewModel = SearchViewModel(repository, historyStore, sessionStore),
             mediaDao = mediaDao,
             historyStore = historyStore,
+            sessionStore = sessionStore,
         )
     }
 
     private fun SearchPhase.Results.ids(): List<Long> = items.map { it.item.id }
 
     @Test
-    fun debounce_waits_200ms_before_searching_and_records_history() = runTest(mainDispatcherRule.testDispatcher) {
+    fun debounce_shows_loading_for_200ms_and_does_not_record_history_while_typing() = runTest(mainDispatcherRule.testDispatcher) {
         val fixture = createFixture(backgroundScope)
         val viewModel = fixture.viewModel
         advanceUntilIdle()
@@ -134,15 +150,67 @@ class SearchViewModelTest {
         viewModel.onQueryChange("alpha")
         advanceTimeBy(199)
         runCurrent()
-        assertEquals(SearchPhase.Idle, viewModel.uiState.value.phase)
+        assertEquals(SearchPhase.Loading, viewModel.uiState.value.phase)
 
         advanceTimeBy(1)
         runCurrent()
         val results = viewModel.uiState.value.phase as SearchPhase.Results
         assertEquals(2, results.unfilteredCount)
         assertEquals(listOf(1L, 3L), results.ids())
+        assertTrue(fixture.historyStore.stored.isEmpty())
+        assertTrue(viewModel.uiState.value.history.isEmpty())
+
+        viewModel.recordCurrentQueryToHistory()
         assertEquals(listOf("alpha"), fixture.historyStore.stored)
         assertEquals(listOf("alpha"), viewModel.uiState.value.history)
+    }
+
+    @Test
+    fun submit_records_history_and_ignores_queries_shorter_than_two_code_points() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("a")
+        viewModel.submitQuery()
+        runCurrent()
+        assertTrue(fixture.historyStore.stored.isEmpty())
+
+        viewModel.onQueryChange("alpha")
+        viewModel.submitQuery()
+        runCurrent()
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+        viewModel.recordCurrentQueryToHistory()
+        assertEquals(listOf("alpha"), fixture.historyStore.stored)
+    }
+
+    @Test
+    fun restores_saved_session_filters_and_clears_session_on_clear_query() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(
+            backgroundScope,
+            session = SearchSession(
+                query = "a",
+                filter = MediaSearchFilter.VIDEO,
+                favoritesOnly = true,
+                sortField = MediaSortField.SIZE,
+                sortDirection = SortDirection.DESC,
+            ),
+        )
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+
+        assertEquals("a", viewModel.uiState.value.query)
+        assertEquals(MediaSearchFilter.VIDEO, viewModel.uiState.value.filter)
+        assertTrue(viewModel.uiState.value.favoritesOnly)
+        assertEquals(MediaSortField.SIZE, viewModel.uiState.value.sortField)
+        assertEquals(SortDirection.DESC, viewModel.uiState.value.sortDirection)
+        val results = viewModel.uiState.value.phase as SearchPhase.Results
+        assertEquals(listOf(1L), results.ids())
+        assertTrue(fixture.historyStore.stored.isEmpty())
+
+        viewModel.clearQuery()
+        assertEquals(null, fixture.sessionStore.session)
+        assertEquals(SearchPhase.Idle, viewModel.uiState.value.phase)
     }
 
     @Test
@@ -251,6 +319,12 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(SearchMessage.Hidden("Alpha Clip"), viewModel.uiState.value.message)
         assertEquals(listOf(3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+
+        viewModel.consumeMessage()
+        viewModel.undoHide()
+        advanceUntilIdle()
+        assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
+        assertEquals(listOf(3L, 2L, 1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
     }
 
     @Test

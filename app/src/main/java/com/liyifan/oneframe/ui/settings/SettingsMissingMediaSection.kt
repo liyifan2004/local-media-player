@@ -1,16 +1,19 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired 并在 MissingMediaSection 显示「打开系统设置」入口跳转应用详情设置；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
-import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +52,7 @@ internal data class MissingMediaUiState(
     val removing: Boolean = false,
     val pendingMissing: MissingMediaScanResult? = null,
     val statusMessage: String? = null,
+    val permissionRequired: Boolean = false,
 )
 
 internal class MissingMediaControls(
@@ -56,6 +60,7 @@ internal class MissingMediaControls(
     val onScan: () -> Unit,
     val onConfirmRemove: () -> Unit,
     val onDismissDialog: () -> Unit,
+    val onOpenSettings: () -> Unit = {},
 )
 
 @Composable
@@ -67,10 +72,18 @@ internal fun rememberMissingMediaControls(
     val scope = rememberCoroutineScope()
     var state by remember(mediaRepository) { mutableStateOf(MissingMediaUiState()) }
 
+    val onOpenSettings: () -> Unit = {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        )
+        runCatching { context.startActivity(intent) }
+    }
+
     val onScan: () -> Unit = {
         val target = mediaRepository
         if (target != null && !state.scanning && !state.removing) {
-            state = state.copy(scanning = true)
+            state = state.copy(scanning = true, permissionRequired = false)
             scope.launch {
                 val result = try {
                     withContext(Dispatchers.IO) { target.findMissingMediaIds() }
@@ -84,6 +97,7 @@ internal fun rememberMissingMediaControls(
                     state = state.copy(
                         scanning = false,
                         statusMessage = failureMessage,
+                        permissionRequired = false,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(failureMessage)
@@ -92,12 +106,15 @@ internal fun rememberMissingMediaControls(
                         scanning = false,
                         pendingMissing = result,
                         statusMessage = null,
+                        permissionRequired = false,
                     )
                 } else {
                     val message = localizedMissingMediaScanMessage(context, result)
                     state = state.copy(
                         scanning = false,
                         statusMessage = message,
+                        permissionRequired = result.aborted &&
+                            missingMediaRequiresSettingsAction(result.abortReason),
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(message)
@@ -159,6 +176,7 @@ internal fun rememberMissingMediaControls(
         onScan = onScan,
         onConfirmRemove = onConfirmRemove,
         onDismissDialog = onDismissDialog,
+        onOpenSettings = onOpenSettings,
     )
 }
 
@@ -166,6 +184,7 @@ internal fun rememberMissingMediaControls(
 internal fun MissingMediaSection(
     state: MissingMediaUiState,
     onScan: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     Column {
         SettingLabel(
@@ -202,6 +221,15 @@ internal fun MissingMediaSection(
                     }
                 },
         )
+        if (state.permissionRequired) {
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            AppSecondaryButton(
+                text = stringResource(R.string.settings_missing_media_open_settings),
+                onClick = onOpenSettings,
+                enabled = !state.scanning && !state.removing,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

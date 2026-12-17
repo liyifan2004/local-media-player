@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，空态与搜索无匹配空态可纵向滚动，避免双倍留白），组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接经 AppAlertDialog 包装的重命名、合并与删除确认弹窗（合并/删除默认聚焦取消，编辑输入框保留自身焦点）（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，空态与搜索无匹配空态可纵向滚动，避免双倍留白），组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），新建输入框支持 IME 完成键提交、实时校验（非法字符/超长立即显示错误并禁用新建按钮）与字数计数（N/24），创建成功后收起键盘；Scaffold 设置页面 paneTitle；并承接经 AppAlertDialog 包装的重命名、合并与删除确认弹窗（合并/删除默认聚焦取消，编辑输入框保留自身焦点）（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,12 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,18 +142,41 @@ private fun TagsScreen(
     var mergingTag by remember { mutableStateOf<TagSummary?>(null) }
     var deletingTag by remember { mutableStateOf<TagSummary?>(null) }
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val initialFocusKey = if (tags.isEmpty()) "empty" else "list"
     val initialFocusRequester = rememberInitialScreenFocusRequester(
         isReady = true,
         key = initialFocusKey,
     )
+    val liveValidationError = if (newTagName.isBlank()) {
+        null
+    } else {
+        TagPolicy.validateName(newTagName)?.toTagsError()
+    }
+    val displayedError = createError ?: liveValidationError
+    val submitNewTag: () -> Unit = {
+        if (!busy && newTagName.isNotBlank() && liveValidationError == null) {
+            onCreateTag(newTagName) { error ->
+                if (error == null) {
+                    newTagName = ""
+                    createError = null
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                } else {
+                    createError = error
+                }
+            }
+        }
+    }
+    val screenTitle = stringResource(R.string.tags_title)
 
     Scaffold(
+        modifier = Modifier.semantics { paneTitle = screenTitle },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.tags_title),
+                title = screenTitle,
                 subtitle = if (tags.isEmpty()) {
                     null
                 } else {
@@ -194,26 +222,29 @@ private fun TagsScreen(
                             color = appColors.textTertiary,
                         )
                     },
-                    isError = createError != null,
+                    supportingText = {
+                        Text(
+                            text = stringResource(
+                                R.string.tags_name_counter_format,
+                                newTagName.codePointCount(0, newTagName.length),
+                                TagPolicy.MAX_NAME_CODE_POINTS,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                        )
+                    },
+                    isError = displayedError != null,
                     shape = MaterialTheme.shapes.small,
                     textStyle = MaterialTheme.typography.bodyMedium,
                     colors = tagFieldColors(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
                 )
                 AppPrimaryButton(
                     text = stringResource(R.string.tags_create),
-                    onClick = {
-                        onCreateTag(newTagName) { error ->
-                            if (error == null) {
-                                newTagName = ""
-                                createError = null
-                                focusManager.clearFocus()
-                            } else {
-                                createError = error
-                            }
-                        }
-                    },
+                    onClick = submitNewTag,
                     loading = busy,
-                    enabled = !busy,
+                    enabled = !busy && newTagName.isNotBlank() && liveValidationError == null,
                     modifier = if (initialFocusKey == "empty") {
                         Modifier.focusRequester(initialFocusRequester)
                     } else {
@@ -221,7 +252,7 @@ private fun TagsScreen(
                     },
                 )
             }
-            val createErrorText = when (val error = createError) {
+            val createErrorText = when (val error = displayedError) {
                 null -> null
                 else -> tagsErrorMessage(error)
             }

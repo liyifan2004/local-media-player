@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState）、foundation 布局、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、kotlinx.coroutines.flow.receiveAsFlow；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、foundation 布局、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、kotlinx.coroutines.flow.receiveAsFlow；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把 FavoritesMessage 与导出结果消息经同一 SnackbarHostState 串行展示；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，「导出 M3U 播放列表」把当前可见收藏经 favoritePlaylistEntries 快照交给 rememberFavoritesPlaylistExport 启动 CreateDocument 选择器，单项点击前清空旧交接队列；FavoritesScreen 全部可见文案取自字符串资源 res/values/strings_favorites.xml（values-en 提供英文翻译），组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表；TV/键盘输入下就绪后聚焦空态主按钮或首条收藏（焦点组落到首个条目），触屏手机不主动请求。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 收集状态并把 FavoritesMessage 与导出结果消息经同一 SnackbarHostState 串行展示，取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」把当前分组展平的可见收藏经 buildFavoritePlayOrder 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，「导出 M3U 播放列表」把当前可见收藏经 favoritePlaylistEntries 快照交给 rememberFavoritesPlaylistExport 启动 CreateDocument 选择器，单项点击前清空旧交接队列；FavoritesScreen 全部可见文案取自字符串资源 res/values/strings_favorites.xml（values-en 提供英文翻译），组装统一顶栏（返回、标题与 PlayQueue 入口）、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、类型与标签组合筛选无结果空态（清除筛选或查看全部）与按位置分组的收藏列表；TV/键盘输入下就绪后聚焦空态主按钮或首条收藏（焦点组落到首个条目），触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,10 +63,25 @@ fun FavoritesRoute(
         null -> null
         else -> favoritesMessageText(message)
     }
+    val undoLabel = stringResource(R.string.favorites_undo)
     LaunchedEffect(message) {
+        val currentMessage = message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(text)
+        val undoable = currentMessage is FavoritesMessage.Removed ||
+            currentMessage is FavoritesMessage.Hidden
+        val undoRequested = if (undoable) {
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Long,
+            )
+            result == SnackbarResult.ActionPerformed
+        } else {
+            snackbarHostState.showSnackbar(text)
+            false
+        }
         viewModel.consumeMessage()
+        if (undoRequested) viewModel.undoLastAction()
     }
     val exportMessages = remember { Channel<String>(Channel.UNLIMITED) }
     LaunchedEffect(exportMessages) {
@@ -120,10 +137,15 @@ fun FavoritesRoute(
 @Composable
 internal fun favoritesMessageText(message: FavoritesMessage): String = when (message) {
     FavoritesMessage.Removed -> stringResource(R.string.favorites_message_removed)
+    is FavoritesMessage.Restored ->
+        stringResource(R.string.favorites_message_restored_format, message.title)
     FavoritesMessage.RemoveFailed -> stringResource(R.string.favorites_message_remove_failed)
     is FavoritesMessage.Hidden ->
         stringResource(R.string.favorites_message_hidden_format, message.title)
+    is FavoritesMessage.Unhidden ->
+        stringResource(R.string.favorites_message_unhidden_format, message.title)
     FavoritesMessage.HideFailed -> stringResource(R.string.favorites_message_hide_failed)
+    FavoritesMessage.UndoFailed -> stringResource(R.string.favorites_message_undo_failed)
 }
 
 @Composable

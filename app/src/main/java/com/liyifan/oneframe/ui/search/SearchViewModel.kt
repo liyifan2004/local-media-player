@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / HideFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；搜索成功后经 SearchHistoryStore 持久化最近搜索（置顶、去重、最多 10 条）并支持选择/删除/清空；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed 供页面资源化提示；hideResult 写 isHidden 成功即从当前结果移除并提示标题，失败提示隐藏失败。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
+[POS]: ui/search 的状态持有者。接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -53,7 +54,11 @@ sealed interface SearchMessage {
 
     data class Hidden(val title: String) : SearchMessage
 
+    data class Restored(val title: String) : SearchMessage
+
     data object HideFailed : SearchMessage
+
+    data object UndoFailed : SearchMessage
 }
 
 sealed interface SearchPhase {
@@ -71,6 +76,95 @@ sealed interface SearchPhase {
 interface SearchHistoryStore {
     fun load(): List<String>
     fun save(history: List<String>)
+}
+
+/** 搜索会话快照：查询、类型/收藏/标签筛选与排序。 */
+data class SearchSession(
+    val query: String,
+    val filter: MediaSearchFilter = MediaSearchFilter.ALL,
+    val favoritesOnly: Boolean = false,
+    val selectedTagId: Long? = null,
+    val sortField: MediaSortField = MediaSearchPolicy.DEFAULT_SORT_FIELD,
+    val sortDirection: SortDirection = MediaSearchPolicy.DEFAULT_SORT_DIRECTION,
+)
+
+/** 搜索会话持久化边界：空会话 save(null) 表示清除。 */
+interface SearchSessionStore {
+    fun load(): SearchSession?
+    fun save(session: SearchSession?)
+
+    companion object {
+        val None: SearchSessionStore = object : SearchSessionStore {
+            override fun load(): SearchSession? = null
+            override fun save(session: SearchSession?) = Unit
+        }
+    }
+}
+
+/** 基于 SharedPreferences 的搜索会话存储；查询为空时清除所有会话键。 */
+class SharedPreferencesSearchSessionStore(context: Context) : SearchSessionStore {
+    private val preferences = context.applicationContext
+        .getSharedPreferences(SharedPreferencesSearchHistoryStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    override fun load(): SearchSession? {
+        val query = preferences.getString(KEY_QUERY, null)
+        if (query.isNullOrBlank()) return null
+        val filter = MediaSearchFilter.entries.firstOrNull { entry ->
+            entry.name == preferences.getString(KEY_FILTER, null)
+        } ?: MediaSearchFilter.ALL
+        val sortField = MediaSortField.entries.firstOrNull { entry ->
+            entry.name == preferences.getString(KEY_SORT_FIELD, null)
+        } ?: MediaSearchPolicy.DEFAULT_SORT_FIELD
+        val sortDirection = SortDirection.entries.firstOrNull { entry ->
+            entry.name == preferences.getString(KEY_SORT_DIRECTION, null)
+        } ?: MediaSearchPolicy.DEFAULT_SORT_DIRECTION
+        val selectedTagId = if (preferences.contains(KEY_TAG_ID)) {
+            preferences.getLong(KEY_TAG_ID, -1L).takeIf { it >= 0L }
+        } else {
+            null
+        }
+        return SearchSession(
+            query = query,
+            filter = filter,
+            favoritesOnly = preferences.getBoolean(KEY_FAVORITES_ONLY, false),
+            selectedTagId = selectedTagId,
+            sortField = sortField,
+            sortDirection = sortDirection,
+        )
+    }
+
+    override fun save(session: SearchSession?) {
+        val editor = preferences.edit()
+        if (session == null) {
+            editor.remove(KEY_QUERY)
+                .remove(KEY_FILTER)
+                .remove(KEY_FAVORITES_ONLY)
+                .remove(KEY_TAG_ID)
+                .remove(KEY_SORT_FIELD)
+                .remove(KEY_SORT_DIRECTION)
+        } else {
+            editor.putString(KEY_QUERY, session.query)
+                .putString(KEY_FILTER, session.filter.name)
+                .putBoolean(KEY_FAVORITES_ONLY, session.favoritesOnly)
+                .putString(KEY_SORT_FIELD, session.sortField.name)
+                .putString(KEY_SORT_DIRECTION, session.sortDirection.name)
+            if (session.selectedTagId != null) {
+                editor.putLong(KEY_TAG_ID, session.selectedTagId)
+            } else {
+                editor.remove(KEY_TAG_ID)
+            }
+        }
+        editor.apply()
+    }
+
+    private companion object {
+        const val KEY_QUERY = "session_query"
+        const val KEY_FILTER = "session_filter"
+        const val KEY_FAVORITES_ONLY = "session_favorites_only"
+        const val KEY_TAG_ID = "session_tag_id"
+        const val KEY_SORT_FIELD = "session_sort_field"
+        const val KEY_SORT_DIRECTION = "session_sort_direction"
+    }
 }
 
 /** 基于 SharedPreferences 的最近搜索存储，以转义文本写入单个键。 */
@@ -109,6 +203,7 @@ data class SearchUiState(
 class SearchViewModel(
     private val repository: MediaRepository,
     private val historyStore: SearchHistoryStore,
+    private val sessionStore: SearchSessionStore = SearchSessionStore.None,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
@@ -119,10 +214,37 @@ class SearchViewModel(
     private var folderNames: Map<Long, String> = emptyMap()
     private var tagPairs: List<MediaTagPair> = emptyList()
     private var history: List<String> = emptyList()
+    private data class HiddenSnapshot(val item: MediaItemEntity, val index: Int)
+    private var lastHidden: HiddenSnapshot? = null
+    private var undoHideJob: Job? = null
+    private val inFlightHides = mutableSetOf<Long>()
 
     init {
         history = historyStore.load()
-        _uiState.update { it.copy(history = history) }
+        val restored = sessionStore.load()
+        if (restored != null) {
+            val normalized = MediaSearchPolicy.normalizeQuery(restored.query)
+            _uiState.update { state ->
+                state.copy(
+                    query = restored.query,
+                    filter = restored.filter,
+                    favoritesOnly = restored.favoritesOnly,
+                    selectedTagId = restored.selectedTagId,
+                    sortField = restored.sortField,
+                    sortDirection = restored.sortDirection,
+                    phase = if (normalized.isEmpty()) SearchPhase.Idle else SearchPhase.Loading,
+                    history = history,
+                )
+            }
+            if (normalized.isNotEmpty()) {
+                lastRequestedQuery = normalized
+                searchJob = viewModelScope.launch {
+                    runSearch(normalized)
+                }
+            }
+        } else {
+            _uiState.update { it.copy(history = history) }
+        }
         viewModelScope.launch {
             repository.observeFolders().collect { folders ->
                 folderNames = folders.associate { it.id to it.name }
@@ -153,26 +275,35 @@ class SearchViewModel(
         val normalized = MediaSearchPolicy.normalizeQuery(rawQuery)
         if (normalized.isEmpty()) {
             resetToIdle()
+            persistSession()
             return
         }
-        if (normalized == lastRequestedQuery) return
+        if (normalized == lastRequestedQuery) {
+            persistSession()
+            return
+        }
         lastRequestedQuery = normalized
         searchJob?.cancel()
+        _uiState.update { it.copy(phase = SearchPhase.Loading) }
+        persistSession()
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
             runSearch(normalized)
         }
     }
 
-    /** 键盘搜索动作：跳过剩余防抖时间立即查询。 */
+    /** 键盘搜索动作：跳过剩余防抖时间立即查询并记录最近搜索。 */
     fun submitQuery() {
         val normalized = MediaSearchPolicy.normalizeQuery(_uiState.value.query)
         if (normalized.isEmpty()) {
             resetToIdle()
+            persistSession()
             return
         }
         lastRequestedQuery = normalized
         searchJob?.cancel()
+        recordHistoryIfEligible(normalized)
+        persistSession()
         searchJob = viewModelScope.launch {
             runSearch(normalized)
         }
@@ -181,18 +312,28 @@ class SearchViewModel(
     fun clearQuery() {
         _uiState.update { it.copy(query = "") }
         resetToIdle()
+        persistSession()
     }
 
     /** 选择最近搜索条目：填入查询并立即执行，不等待防抖。 */
     fun onHistorySelect(rawQuery: String) {
         val normalized = MediaSearchPolicy.normalizeQuery(rawQuery)
         if (normalized.isEmpty()) return
-        _uiState.update { it.copy(query = normalized) }
+        _uiState.update { it.copy(query = normalized, phase = SearchPhase.Loading) }
         lastRequestedQuery = normalized
         searchJob?.cancel()
+        recordHistoryIfEligible(normalized)
+        persistSession()
         searchJob = viewModelScope.launch {
             runSearch(normalized)
         }
+    }
+
+    /** 打开结果或离开搜索页时记录当前有效查询；短于 2 个码点的查询不写入。 */
+    fun recordCurrentQueryToHistory() {
+        val normalized = MediaSearchPolicy.normalizeQuery(_uiState.value.query)
+        if (normalized.codePointCount(0, normalized.length) < MIN_HISTORY_QUERY_CODE_POINTS) return
+        recordHistory(normalized)
     }
 
     fun removeHistoryItem(query: String) {
@@ -223,13 +364,16 @@ class SearchViewModel(
         }
     }
 
-    /** 隐藏指定搜索结果：写 isHidden 成功即从当前结果与计数移除并提示标题，失败保留结果并提示重试。 */
+    /** 隐藏指定搜索结果：写 isHidden 成功即从当前结果与计数移除、保存可撤销快照并提示标题；同媒体防重复提交。 */
     fun hideResult(item: MediaItemEntity) {
         val current = rawResults.firstOrNull { it.id == item.id } ?: return
+        if (!inFlightHides.add(current.id)) return
         viewModelScope.launch {
             try {
                 val hidden = repository.setHidden(current.id, hidden = true)
                 if (hidden) {
+                    val index = rawResults.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
+                    lastHidden = HiddenSnapshot(item = current, index = index)
                     rawResults = rawResults.filterNot { it.id == current.id }
                     rebuildResultsIfNeeded()
                     _uiState.update { it.copy(message = SearchMessage.Hidden(current.title)) }
@@ -240,6 +384,37 @@ class SearchViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 _uiState.update { it.copy(message = SearchMessage.HideFailed) }
+            } finally {
+                inFlightHides.remove(current.id)
+            }
+        }
+    }
+
+    /** 撤销最近一次隐藏：写回 isHidden=false 并把快照放回原位置；失败保留快照并提示重试。 */
+    fun undoHide() {
+        val snapshot = lastHidden ?: return
+        if (undoHideJob?.isActive == true) return
+        if (!inFlightHides.add(snapshot.item.id)) return
+        undoHideJob = viewModelScope.launch {
+            try {
+                val restored = repository.setHidden(snapshot.item.id, hidden = false)
+                if (restored) {
+                    if (lastHidden == snapshot) lastHidden = null
+                    val restoredItems = rawResults.filterNot { it.id == snapshot.item.id }.toMutableList()
+                    restoredItems.add(snapshot.index.coerceIn(0, restoredItems.size), snapshot.item)
+                    rawResults = restoredItems
+                    rebuildResultsIfNeeded()
+                    _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
+                } else {
+                    _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("SearchViewModel", "undoHide", error)
+                _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
+            } finally {
+                inFlightHides.remove(snapshot.item.id)
             }
         }
     }
@@ -256,6 +431,7 @@ class SearchViewModel(
                 phase = rebuildPhaseIfResults(state, filter = filter),
             )
         }
+        persistSession()
     }
 
     /** 切换排序字段并即时重排当前结果；不重新查库，不改写搜索历史。 */
@@ -267,6 +443,7 @@ class SearchViewModel(
                 phase = rebuildPhaseIfResults(state, sortField = field),
             )
         }
+        persistSession()
     }
 
     /** 切换升序/降序并即时重排当前结果；不重新查库，不改写搜索历史。 */
@@ -278,6 +455,7 @@ class SearchViewModel(
                 phase = rebuildPhaseIfResults(state, sortDirection = direction),
             )
         }
+        persistSession()
     }
 
     fun toggleSortDirection() {
@@ -297,6 +475,7 @@ class SearchViewModel(
         if (_uiState.value.favoritesOnly == enabled) return
         _uiState.update { state -> state.copy(favoritesOnly = enabled) }
         rebuildResultsIfNeeded()
+        persistSession()
     }
 
     /** 选择标签筛选；传入 null 或标签列表中已不存在的 id 时取消标签筛选。 */
@@ -305,6 +484,7 @@ class SearchViewModel(
         if (_uiState.value.selectedTagId == validTagId) return
         _uiState.update { state -> state.copy(selectedTagId = validTagId) }
         rebuildResultsIfNeeded()
+        persistSession()
     }
 
     fun clearTagFilter() {
@@ -321,6 +501,7 @@ class SearchViewModel(
             )
         }
         rebuildResultsIfNeeded()
+        persistSession()
     }
 
     fun retry() {
@@ -362,7 +543,6 @@ class SearchViewModel(
                     ),
                 )
             }
-            recordHistory(normalizedQuery)
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
@@ -380,6 +560,31 @@ class SearchViewModel(
         val updated = MediaSearchPolicy.updateHistory(history, query)
         if (updated == history) return
         persistHistory(updated)
+    }
+
+    private fun recordHistoryIfEligible(query: String) {
+        val normalized = MediaSearchPolicy.normalizeQuery(query)
+        if (normalized.codePointCount(0, normalized.length) < MIN_HISTORY_QUERY_CODE_POINTS) return
+        recordHistory(normalized)
+    }
+
+    private fun persistSession() {
+        val state = _uiState.value
+        val normalized = MediaSearchPolicy.normalizeQuery(state.query)
+        if (normalized.isEmpty()) {
+            sessionStore.save(null)
+        } else {
+            sessionStore.save(
+                SearchSession(
+                    query = state.query,
+                    filter = state.filter,
+                    favoritesOnly = state.favoritesOnly,
+                    selectedTagId = state.selectedTagId,
+                    sortField = state.sortField,
+                    sortDirection = state.sortDirection,
+                ),
+            )
+        }
     }
 
     private fun persistHistory(updated: List<String>) {
@@ -481,12 +686,14 @@ class SearchViewModel(
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 200L
+        private const val MIN_HISTORY_QUERY_CODE_POINTS = 2
 
         fun factory(
             repository: MediaRepository,
             historyStore: SearchHistoryStore,
+            sessionStore: SearchSessionStore = SearchSessionStore.None,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SearchViewModel(repository, historyStore) }
+            initializer { SearchViewModel(repository, historyStore, sessionStore) }
         }
 
         fun factory(
@@ -495,6 +702,7 @@ class SearchViewModel(
         ): ViewModelProvider.Factory = factory(
             repository = repository,
             historyStore = SharedPreferencesSearchHistoryStore(context),
+            sessionStore = SharedPreferencesSearchSessionStore(context),
         )
     }
 }

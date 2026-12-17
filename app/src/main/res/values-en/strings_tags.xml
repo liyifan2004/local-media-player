@@ -4,6 +4,7 @@
     <string name="tags_count_subtitle_format">%1$d tags</string>
     <string name="tags_new_placeholder">Enter new tag name</string>
     <string name="tags_new_label">New tag</string>
+    <string name="tags_name_counter_format">%1$d/%2$d</string>
     <string name="tags_create">Create</string>
     <string name="tags_empty_title">No tags yet</string>
     <string name="tags_empty_description">Enter a name above to create a tag. You can then add or remove tags for media in folder multi-select.</string>

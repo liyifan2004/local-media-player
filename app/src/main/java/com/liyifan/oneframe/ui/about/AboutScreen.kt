@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（SelectionContainer）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader、rememberInitialScreenFocusRequester、initialFocusGroup、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮；LazyColumn 挂 focusRestorer；TV/键盘输入下聚焦顶栏返回按钮，触屏手机不主动请求。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮；Scaffold 设置页面 paneTitle，LazyColumn 挂 focusRestorer；TV/键盘输入下聚焦顶栏返回按钮，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -109,11 +111,13 @@ fun AboutRoute(onBack: () -> Unit) {
 private fun AboutScreen(onBack: () -> Unit) {
     val updateManager = LocalUpdateManager.current
     val initialFocusRequester = rememberInitialScreenFocusRequester(isReady = true)
+    val screenTitle = stringResource(R.string.about_title)
     Scaffold(
+        modifier = Modifier.semantics { paneTitle = screenTitle },
         containerColor = appColors.background,
         topBar = {
             AppTopBar(
-                title = stringResource(R.string.about_title),
+                title = screenTitle,
                 onBack = onBack,
                 modifier = Modifier.initialFocusGroup(initialFocusRequester),
             )

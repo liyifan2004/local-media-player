@@ -19,7 +19,7 @@
     <string name="settings_section_about_data">About &amp; Data</string>
 
     <string name="settings_follow_system_title">Follow System Theme</string>
-    <string name="settings_follow_system_subtitle">Automatically follows system light/dark; choosing a theme matches the current system brightness and switches between its light/dark pair when the system changes</string>
+    <string name="settings_follow_system_subtitle">Follows system light/dark automatically; picking a theme turns this off</string>
     <string name="settings_font_size_title">Font Size</string>
     <string name="settings_font_size_subtitle">Extra scaling on top of the system font scale; takes effect immediately</string>
     <string name="settings_font_size_small">Small</string>
@@ -28,23 +28,23 @@
     <string name="settings_font_size_xlarge">Extra Large</string>
 
     <string name="settings_theme_zinc_light_title">Zinc Light</string>
-    <string name="settings_theme_zinc_light_description">Daytime · Neutral Zinc grays · Near-black primary · Hairline borders</string>
+    <string name="settings_theme_zinc_light_description">Daytime general · Neutral gray tones · Crisp borders</string>
     <string name="settings_theme_zinc_dark_title">Zinc Dark</string>
-    <string name="settings_theme_zinc_dark_description">Nighttime · Deep Zinc grays · Near-white primary · Low-contrast borders</string>
+    <string name="settings_theme_zinc_dark_description">Nighttime general · Deep gray tones · Soft borders</string>
     <string name="settings_theme_paper_cinnabar_title">Paper Cinnabar</string>
     <string name="settings_theme_paper_cinnabar_description">Daytime reading · Warm paper base · Ink text · Cinnabar accent</string>
     <string name="settings_theme_ink_gilt_title">Ink Gilt</string>
-    <string name="settings_theme_ink_gilt_description">Cinema viewing · Warm ink base · Brass accent · Cinematic feel</string>
+    <string name="settings_theme_ink_gilt_description">Cinema viewing · Warm ink base · Brass accent</string>
     <string name="settings_theme_pine_persimmon_title">Pine Persimmon</string>
-    <string name="settings_theme_pine_persimmon_description">Night eye comfort · Pine ink-green base · Persimmon orange accent</string>
+    <string name="settings_theme_pine_persimmon_description">Night eye comfort · Pine green base · Persimmon orange accent</string>
     <string name="settings_theme_moon_bamboo_title">Moon Bamboo</string>
     <string name="settings_theme_moon_bamboo_description">Daytime eye comfort · Moon white base · Deep bamboo-teal accent</string>
     <string name="settings_theme_rose_plum_title">Rose Plum</string>
-    <string name="settings_theme_rose_plum_description">Daytime soft light · Dusty pink paper base · Plum magenta accent</string>
+    <string name="settings_theme_rose_plum_description">Daytime soft light · Dusty pink base · Plum red accent</string>
     <string name="settings_theme_night_berry_title">Night Berry</string>
     <string name="settings_theme_night_berry_description">Night ambience · Near-black purple base · Berry rose accent</string>
     <string name="settings_theme_amoled_black_title">AMOLED Black</string>
-    <string name="settings_theme_amoled_black_description">Night battery saving · Pure black base · High-contrast light accent</string>
+    <string name="settings_theme_amoled_black_description">Night battery saving · Pure black base · Bright accent</string>
     <string name="settings_theme_current_description">Current theme</string>
     <string name="settings_theme_group_light">Light themes</string>
     <string name="settings_theme_group_dark">Dark themes</string>
@@ -73,9 +73,9 @@
     <string name="settings_long_press_speed_subtitle_format">Hold the video to play at %1$s; release to resume normal speed</string>
 
     <string name="settings_preferred_audio_title">Preferred Audio Language</string>
-    <string name="settings_preferred_audio_subtitle">Prefer audio tracks in this language during playback; Follow Default uses the tags embedded in the media</string>
+    <string name="settings_preferred_audio_subtitle">Prefer audio in this language; Follow Default uses the media&apos;s own tags</string>
     <string name="settings_preferred_subtitle_title">Preferred Subtitle Language</string>
-    <string name="settings_preferred_subtitle_subtitle">Prefer embedded subtitles in this language during playback; Follow Default uses the tags embedded in the media</string>
+    <string name="settings_preferred_subtitle_subtitle">Prefer embedded subtitles in this language; Follow Default uses the media&apos;s own tags</string>
     <string name="settings_language_follow_default">Follow Default</string>
     <string name="settings_language_chinese">Chinese</string>
     <string name="settings_language_english">English</string>
@@ -168,6 +168,7 @@
     <string name="settings_missing_media_remove_failed">Cleanup failed. Try again.</string>
     <string name="settings_missing_media_all_accessible">All media files are accessible</string>
     <string name="settings_missing_media_unknown_ratio">Cannot check: too many items could not be determined. Make sure media permission is granted.</string>
+    <string name="settings_missing_media_open_settings">Open system settings</string>
     <string name="settings_missing_media_found_format">%1$d missing media items found</string>
     <string name="settings_missing_media_unknown_none_format">No missing media found; %1$d items could not be determined</string>
     <string name="settings_missing_media_dialog_message">The original files for these items can no longer be accessed. This removes only records from the media library in this app and deletes no files from this device.</string>
@@ -197,10 +198,10 @@
     <string name="settings_backup_settings_subtitle">Export current settings to a JSON file or restore from a backup file; reads and writes only the local file you choose and excludes the media library, playback progress, and favorites</string>
     <string name="settings_backup_export_settings">Export Settings</string>
     <string name="settings_backup_import_settings">Import Settings</string>
-    <string name="settings_backup_library_title">Progress &amp; Favorites Backup</string>
-    <string name="settings_backup_library_subtitle">Export playback progress, last played time, and favorites for each media item to a JSON file or restore from backup; matches the current library by media URI and excludes file names and paths</string>
-    <string name="settings_backup_export_library">Export Progress &amp; Favorites</string>
-    <string name="settings_backup_import_library">Import Progress &amp; Favorites</string>
+    <string name="settings_backup_library_title">Progress, Favorites, Tags &amp; Hidden Backup</string>
+    <string name="settings_backup_library_subtitle">Export playback progress, last played time, favorites, hidden state, and tags for each media item to a JSON file or restore from backup; matches the current library by media URI and excludes file names and paths</string>
+    <string name="settings_backup_export_library">Export progress, favorites &amp; tags</string>
+    <string name="settings_backup_import_library">Import progress, favorites &amp; tags</string>
     <string name="settings_backup_export_success">Settings exported</string>
     <string name="settings_backup_export_failed_format">Export failed: %1$s</string>
     <string name="settings_backup_import_success">Settings imported and applied</string>
@@ -212,8 +213,8 @@
     <string name="settings_backup_error_empty">Backup file is empty</string>
     <string name="settings_backup_error_invalid_json">Backup file is not valid JSON</string>
     <string name="settings_backup_error_invalid_json_root">Backup file is not valid JSON: the root must be an object</string>
-    <string name="settings_backup_error_field_type_format">Backup field type error: %1$s</string>
-    <string name="settings_backup_error_field_value_format">Invalid backup field value: %1$s</string>
+    <string name="settings_backup_error_field_type_format">A field in the backup file has the wrong type</string>
+    <string name="settings_backup_error_field_value_format">A field in the backup file has an invalid value</string>
     <string name="settings_backup_error_settings_version_format">Unsupported backup version; use a settings file exported by v1–v%1$d</string>
     <string name="settings_backup_error_library_version_format">Unsupported backup version; only v1 and v%1$d are supported</string>
     <string name="settings_backup_error_missing_items">Backup file is missing the items list</string>
@@ -221,10 +222,12 @@
     <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
     <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
     <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
-    <string name="settings_library_backup_export_success_format">Exported %1$d media records (progress, favorites, and tags)</string>
+    <string name="settings_library_backup_export_success_format">Exported %1$d media records (progress, favorites, hidden state, and tags)</string>
     <string name="settings_library_backup_tags_added_format">, restored %1$d tag links</string>
     <string name="settings_library_backup_tags_failed_format">, %1$d tags failed to restore</string>
     <string name="settings_library_backup_import_success_format">Restored %1$d, skipped %2$d%3$s</string>
+    <string name="settings_library_backup_skipped_hint">; unmatched items need their folders imported first, then import the backup again</string>
+    <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged</string>
     <string name="settings_library_backup_error_write_library">Cannot write to the media library</string>
     <string name="settings_backup_confirm_title">Import Settings Backup?</string>
     <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>
@@ -240,12 +243,12 @@
     <string name="settings_backup_import_in_progress_description">Importing backup</string>
 
     <string name="settings_reset_title">Reset to Defaults</string>
-    <string name="settings_reset_subtitle">Resets all settings including theme, playback, subtitles, equalizer, and gestures; does not affect the media library or playback progress</string>
+    <string name="settings_reset_subtitle">Resets all settings including theme, playback, subtitles, equalizer, and gestures; does not affect the media library, playback progress, search and network history, or import browse history</string>
     <string name="settings_reset_button">Reset to Defaults</string>
     <string name="settings_reset_in_progress">Resetting…</string>
     <string name="settings_reset_in_progress_description">Resetting to defaults</string>
     <string name="settings_reset_dialog_title">Reset to Defaults?</string>
-    <string name="settings_reset_dialog_message">All settings will be reset to defaults, including theme, font, playback, subtitles, equalizer, gestures, and player orientation.\n\nYour media library, playback progress, favorites, tags, and thumbnail cache will not be affected. This action cannot be undone.</string>
+    <string name="settings_reset_dialog_message">All settings will be reset to defaults, including theme, font, playback, subtitles, equalizer, gestures, and player orientation.\n\nThe following are not affected: media library, playback progress, favorites, tags, thumbnail cache, search history, network media history, import browse history, and folder sort preferences. This action cannot be undone.</string>
     <string name="settings_reset_confirm">Reset</string>
     <string name="settings_reset_success">Settings reset to defaults</string>
     <string name="settings_reset_failure">Failed to reset settings. Try again.</string>
@@ -258,4 +261,27 @@
     <string name="settings_app_icon_default">Light original</string>
     <string name="settings_app_icon_inverted">Dark inverted</string>
     <string name="settings_app_icon_black_frame">Black frame</string>
+
+    <string name="settings_category_summary_format">%1$s · %2$s</string>
+    <string name="settings_summary_on">On</string>
+    <string name="settings_summary_off">Off</string>
+    <string name="settings_summary_follow_system_format">Follow system · %1$s</string>
+    <string name="settings_summary_gestures_format">%1$d/3 gestures · Haptics %2$s</string>
+    <string name="settings_summary_screen_format">Background %1$s · PiP %2$s</string>
+    <string name="settings_library_summary_format">%1$d tags · %2$d hidden</string>
+    <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
+    <string name="settings_summary_advanced_format">Incognito %1$s · Offline %2$s</string>
+    <string name="settings_summary_updates_online">Auto and manual updates</string>
+    <string name="settings_summary_updates_offline">Offline mode is on</string>
+    <string name="settings_summary_about_format">Version v%1$s · Backup &amp; reset</string>
+
+    <string name="settings_notification_title">Playback notifications</string>
+    <string name="settings_notification_subtitle">Allow lock-screen and notification controls for background playback</string>
+    <string name="settings_notification_enabled">Enabled</string>
+    <string name="settings_notification_disabled">Disabled</string>
+    <string name="settings_notification_open">Turn on notifications</string>
+
+    <string name="settings_subtitle_preview_title">Live preview</string>
+    <string name="settings_subtitle_preview_description">Live subtitle style preview</string>
+    <string name="settings_subtitle_preview_sample">Subtitle preview · Changes apply instantly</string>
 </resources>

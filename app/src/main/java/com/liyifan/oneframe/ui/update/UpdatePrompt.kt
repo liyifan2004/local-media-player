@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Compose Material3（LinearProgressIndicator、Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppButtons、AppAlertDialog、AppTextButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供「立即更新」「稍后」「忽略此版本」操作，带 liveRegion 语义）与 UpdateSettingsCard（状态文案 liveRegion、下载进度条与百分比文字、忙碌按钮 stateDescription）
-[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，默认聚焦更新按钮）；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案；被忽略版本显示「已忽略此版本，点按检查更新重新下载」而不再误报已是最新；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源并兼容旧 errorMessage；全部文案取自 strings_update 资源。
+[INPUT]: 依赖 Compose Material3（LinearProgressIndicator、Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、clip、RoundedCornerShape）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription、progressBarRangeInfo）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppButtons、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供「立即更新」「稍后」「忽略此版本」与忽略确认，带 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示）与 UpdateSettingsCard（状态文案 liveRegion、下载进度条与百分比文字、忙碌按钮 stateDescription、已忽略版本取消忽略按钮）
+[POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装，默认聚焦更新按钮）；「忽略此版本」先弹 AppAlertDialog 确认（默认聚焦取消），确认后持久化忽略并提示可在设置中取消忽略。UpdateStatusBannerHost 展示发现/下载/等待 Wi-Fi/失败/就绪提示条，保持到用户手动关闭或状态变化，不自动超时消失，关闭仅隐藏当前状态键，状态推进后重新展示。设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；仅离线模式开启时状态文案显示「仅离线模式已开启」，检查更新按钮禁用并改为提示文案；被忽略版本显示「已忽略此版本」并提供「取消忽略并重新检查」按钮清除忽略并重新检查/下载；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源并兼容旧 errorMessage；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.update
 
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -74,7 +76,6 @@ import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldShowPrompt
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
@@ -90,6 +91,7 @@ fun UpdateLifecycleEffect(updateManager: UpdateManager) {
 @Composable
 fun UpdatePromptHost(updateManager: UpdateManager) {
     val state by updateManager.state.collectAsStateWithLifecycle()
+    var skipConfirmVersion by remember { mutableStateOf<String?>(null) }
     val readyVersion = state.readyVersionName ?: return
     val dismissedVersion = if (state.promptDismissed) readyVersion else null
     if (!shouldShowPrompt(
@@ -149,7 +151,7 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             val laterStateDescription = stringResource(R.string.update_later_state)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppTextButton(
-                    onClick = updateManager::skipCurrentVersion,
+                    onClick = { skipConfirmVersion = readyVersion },
                     modifier = Modifier.semantics {
                         stateDescription = skipStateDescription
                     },
@@ -171,6 +173,50 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             }
         },
     )
+    if (skipConfirmVersion == readyVersion) {
+        AppAlertDialog(
+            onDismissRequest = { skipConfirmVersion = null },
+            initialFocus = AlertDialogInitialFocus.DISMISS,
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = stringResource(R.string.update_skip_confirm_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.update_skip_confirm_message, readyVersion),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                AppTextButton(
+                    onClick = {
+                        skipConfirmVersion = null
+                        updateManager.skipCurrentVersion()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.update_skip_confirm_action),
+                        color = appColors.error,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
+            dismissButton = {
+                AppTextButton(onClick = { skipConfirmVersion = null }) {
+                    Text(
+                        text = stringResource(R.string.update_cancel),
+                        color = appColors.textSecondary,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -179,24 +225,12 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     val state by updateManager.state.collectAsStateWithLifecycle()
     val kind = resolveGlobalUpdateBanner(state)
     val currentKey = kind?.let { bannerKey(it, state) }
-    var activeKind by remember { mutableStateOf<UpdateGlobalBannerKind?>(null) }
-    var activeKey by remember { mutableStateOf<String?>(null) }
+    var dismissedKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(currentKey) {
-        if (currentKey == null || kind == null) {
-            activeKind = null
-            activeKey = null
-            return@LaunchedEffect
-        }
-        activeKind = kind
-        activeKey = currentKey
-        delay(GLOBAL_BANNER_VISIBLE_MS)
-        if (activeKey == currentKey) {
-            activeKind = null
-            activeKey = null
-        }
+        if (currentKey == null) dismissedKey = null
     }
-    val bannerKind = activeKind
-    val visible = bannerKind != null && kind == bannerKind
+    val bannerKind = kind
+    val visible = bannerKind != null && currentKey != null && dismissedKey != currentKey
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -220,6 +254,7 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
                     onRetry = updateManager::retryDownload,
                     onInstall = updateManager::startInstall,
                     onDownloadOnMobile = updateManager::downloadOnCurrentNetwork,
+                    onDismiss = { dismissedKey = currentKey },
                 )
             }
         }
@@ -242,6 +277,7 @@ private fun UpdateStatusBanner(
     onRetry: () -> Unit,
     onInstall: () -> Unit,
     onDownloadOnMobile: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     val progress = state.downloadProgress?.coerceIn(0f, 1f)
@@ -320,6 +356,17 @@ private fun UpdateStatusBanner(
                         )
                     }
                 }
+                AppFocusIconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = stringResource(R.string.update_banner_dismiss),
+                        tint = appColors.textSecondary,
+                        modifier = Modifier.size(AppIconSize.s20),
+                    )
+                }
             }
             if (kind == UpdateGlobalBannerKind.DOWNLOADING) {
                 LinearProgressIndicator(
@@ -336,8 +383,6 @@ private fun UpdateStatusBanner(
         }
     }
 }
-
-private const val GLOBAL_BANNER_VISIBLE_MS = 6_000L
 
 @Composable
 fun UpdateSettingsCard(updateManager: UpdateManager?) {
@@ -390,9 +435,20 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     color = appColors.textTertiary,
                 )
             }
+            val skippedVersion = state.skippedVersion
+            val skippedAvailable = skippedVersion != null &&
+                skippedVersion == state.availableVersionName &&
+                !state.offlineMode &&
+                state.readyVersionName == null
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             val readyVersion = state.readyVersionName
-            if (readyVersion != null) {
+            if (skippedAvailable) {
+                AppSecondaryButton(
+                    text = stringResource(R.string.update_unskip_version),
+                    onClick = updateManager::manualCheck,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (readyVersion != null) {
                 AppPrimaryButton(
                     text = stringResource(R.string.update_now_to_version, readyVersion),
                     onClick = updateManager::startInstall,

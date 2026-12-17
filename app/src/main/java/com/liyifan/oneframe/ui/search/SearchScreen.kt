@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost）、ui.focus.focusRestorer、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，状态与空态 Box 可纵向滚动到全部内容，避免双倍留白）；TV 下顶栏与内容额外叠加 32dp 横向 / 24dp 纵向过扫描安全边距，手机为 0；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
+[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
+[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询到最近搜索（短于 2 个码点不记）；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（持久可见 label「搜索媒体」、清除按钮与 IME 搜索动作），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行，结果列表交由 SearchResultList 高亮；隐藏结果经带「撤销」长时 Snackbar 提供恢复显示；空查询、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,8 +38,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -47,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +61,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,7 +102,10 @@ fun SearchRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SearchScreen(
         uiState = uiState,
-        onBack = onBack,
+        onBack = {
+            viewModel.recordCurrentQueryToHistory()
+            onBack()
+        },
         onQueryChange = viewModel::onQueryChange,
         onSearchAction = viewModel::submitQuery,
         onClearQuery = viewModel::clearQuery,
@@ -107,12 +116,16 @@ fun SearchRoute(
         onSortDirectionChange = viewModel::setSortDirection,
         onClearFilters = viewModel::clearFilters,
         onRetry = viewModel::retry,
-        onPlayItem = onPlayItem,
+        onPlayItem = { mediaId ->
+            viewModel.recordCurrentQueryToHistory()
+            onPlayItem(mediaId)
+        },
         onHistorySelect = viewModel::onHistorySelect,
         onRemoveHistoryItem = viewModel::removeHistoryItem,
         onClearHistory = viewModel::clearHistory,
         onToggleFavorite = viewModel::toggleFavorite,
         onHideItem = viewModel::hideResult,
+        onUndoHide = viewModel::undoHide,
         onMessageShown = viewModel::consumeMessage,
     )
 }
@@ -137,6 +150,7 @@ private fun SearchScreen(
     onClearHistory: () -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
+    onUndoHide: () -> Unit,
     onMessageShown: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -151,8 +165,15 @@ private fun SearchScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     val clearHistoryTriggerRequester = remember { FocusRequester() }
+    var autoFocusHandled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(televisionOrKeyboardInput) {
+        if (autoFocusHandled) return@LaunchedEffect
+        if (uiState.query.isNotEmpty() || uiState.phase !is SearchPhase.Idle) {
+            autoFocusHandled = true
+            return@LaunchedEffect
+        }
         if (!televisionOrKeyboardInput) {
+            autoFocusHandled = true
             runCatching { focusRequester.requestFocus() }
             keyboardController?.show()
         }
@@ -163,24 +184,43 @@ private fun SearchScreen(
             stringResource(R.string.search_favorite_update_failed)
         is SearchMessage.Hidden ->
             stringResource(R.string.search_message_hidden_format, message.title)
+        is SearchMessage.Restored ->
+            stringResource(R.string.search_message_restored_format, message.title)
         SearchMessage.HideFailed ->
             stringResource(R.string.search_message_hide_failed)
+        SearchMessage.UndoFailed ->
+            stringResource(R.string.search_message_undo_failed)
     }
+    val undoLabel = stringResource(R.string.search_undo)
     LaunchedEffect(uiState.message) {
-        val message = messageText ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
+        val message = uiState.message ?: return@LaunchedEffect
+        val text = messageText ?: return@LaunchedEffect
+        val undoRequested = if (message is SearchMessage.Hidden) {
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Long,
+            )
+            result == SnackbarResult.ActionPerformed
+        } else {
+            snackbarHostState.showSnackbar(text)
+            false
+        }
         onMessageShown()
+        if (undoRequested) onUndoHide()
     }
     val normalizedQuery = MediaSearchPolicy.normalizeQuery(uiState.query)
+    val screenTitle = stringResource(R.string.search_title)
 
     Scaffold(
+        modifier = Modifier.semantics { paneTitle = screenTitle },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column {
                 AppTopBar(
-                    title = stringResource(R.string.search_title),
+                    title = screenTitle,
                     onBack = onBack,
                     modifier = if (televisionOrKeyboardInput) {
                         Modifier.initialFocusGroup(topBarFocusRequester)
@@ -390,10 +430,12 @@ private fun RecentSearches(
                 text = stringResource(R.string.search_recent_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
-                modifier = Modifier.padding(
-                    start = Spacing.s8,
-                    bottom = Spacing.s4,
-                ),
+                modifier = Modifier
+                    .padding(
+                        start = Spacing.s8,
+                        bottom = Spacing.s4,
+                    )
+                    .semantics { heading() },
             )
         }
         items(
@@ -638,10 +680,7 @@ private fun EmptySearchResults(
 
 @Composable
 private fun searchErrorMessage(error: SearchError): String = when (error) {
-    is SearchError.Failed -> stringResource(
-        R.string.search_error_format,
-        error.detail ?: stringResource(R.string.search_error_unknown),
-    )
+    is SearchError.Failed -> stringResource(R.string.search_error_failed)
 }
 
 @Composable

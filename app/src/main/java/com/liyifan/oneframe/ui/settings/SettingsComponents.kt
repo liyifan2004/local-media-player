@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、liveRegion）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsCard、SettingLabel、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
-[POS]: ui/settings 的设置页控件层。SettingLabel 与 SwitchRow 的说明默认折叠为圆圈 i 图标点击展开；SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；TagsEntryRow 与 AboutEntryRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像；本文件不持有设置页状态，所有状态经参数与回调传入。
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出 SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow（常显说明、无嵌套信息按钮）、LongPressInfoRow、LanguagePreferenceSection（选项带分组前缀描述）、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
+[POS]: ui/settings 的设置页控件层。SettingLabel 与 SwitchRow 的说明常显在标题下方，标题带 heading 语义，开关行整行 toggleable(role=Switch) 不内嵌可聚焦信息按钮；SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；TagsEntryRow 与 AboutEntryRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -519,54 +520,19 @@ internal fun SettingsCard(
 
 @Composable
 internal fun SettingLabel(title: String, subtitle: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val toggleLabel = stringResource(
-        if (expanded) R.string.components_hide_details_format else R.string.components_show_details_format,
-        title,
-    )
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            AppFocusIconButton(
-                onClick = { expanded = !expanded },
-                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                focusCornerRadius = 24.dp,
-                tooltip = toggleLabel,
-            ) {
-                Icon(
-                    imageVector = AppIcons.Info,
-                    contentDescription = toggleLabel,
-                    tint = if (expanded) appColors.accent else appColors.textTertiary,
-                    modifier = Modifier.size(AppIconSize.s18),
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically(
-                tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
-            ) + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
-            exit = shrinkVertically(
-                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-            ) + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
-        ) {
-            Column {
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
-            }
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
     }
 }
 
@@ -768,15 +734,22 @@ internal fun LanguagePreferenceSection(
     SettingLabel(title = title, subtitle = subtitle)
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
     FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+    ) {
         SettingsCodec.PREFERRED_LANGUAGE_CODES.forEach { code ->
+            val optionLabel = stringResource(preferredLanguageLabelRes(code))
             ChoiceChip(
-                text = stringResource(preferredLanguageLabelRes(code)),
+                text = optionLabel,
                 selected = selectedCode == code,
                 onClick = { onSelect(code) },
                 shape = MaterialTheme.shapes.small,
+                modifier = Modifier.semantics {
+                    contentDescription = "$title：$optionLabel"
+                },
             )
         }
     }
@@ -789,11 +762,6 @@ internal fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val toggleLabel = stringResource(
-        if (expanded) R.string.components_hide_details_format else R.string.components_show_details_format,
-        title,
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -814,36 +782,11 @@ internal fun SwitchRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
-            AnimatedVisibility(
-                visible = expanded,
-                enter = expandVertically(
-                    tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
-                ) + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
-                exit = shrinkVertically(
-                    tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-                ) + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
-            ) {
-                Column {
-                    Spacer(Modifier.height(AppSpacing.tightGap))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
-                    )
-                }
-            }
-        }
-        AppFocusIconButton(
-            onClick = { expanded = !expanded },
-            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-            focusCornerRadius = 24.dp,
-            tooltip = toggleLabel,
-        ) {
-            Icon(
-                imageVector = AppIcons.Info,
-                contentDescription = toggleLabel,
-                tint = if (expanded) appColors.accent else appColors.textTertiary,
-                modifier = Modifier.size(AppIconSize.s18),
+            Spacer(Modifier.height(AppSpacing.tightGap))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
             )
         }
         Spacer(Modifier.width(Spacing.s4))

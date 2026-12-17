@@ -1,32 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="update_new_version_ready">New Version %1$s Is Ready</string>
+    <string name="update_new_version_ready">New version v%1$s is ready</string>
     <string name="update_prompt_needs_permission">The new version has been downloaded. The first update requires allowing this app to install apps; tap “Update Now” to enable it and installation will continue automatically.</string>
     <string name="update_prompt_ready">The new version has been downloaded. Tap “Update Now” to install.</string>
     <string name="update_install_permission_state">Open install permission settings; installation continues automatically</string>
     <string name="update_install_version_state">Install new version v%1$s</string>
-    <string name="update_now">Update Now</string>
+    <string name="update_now">Update now</string>
     <string name="update_skip_version_state">Skip this version; no more automatic prompts, update manually in Settings</string>
-    <string name="update_skip_version">Skip This Version</string>
+    <string name="update_skip_version">Skip this version</string>
     <string name="update_later_state">Update later in Settings</string>
     <string name="update_later">Later</string>
-    <string name="update_current_version">Current Version v%1$s</string>
+    <string name="update_current_version">Current version v%1$s</string>
     <string name="update_downloaded_percent">Downloaded %1$d%%</string>
-    <string name="update_now_to_version">Update Now to v%1$s</string>
-    <string name="update_offline_mode_on">Offline Mode Only</string>
+    <string name="update_now_to_version">Update now to v%1$s</string>
+    <string name="update_offline_mode_on">Offline mode only</string>
     <string name="update_checking">Checking for Updates…</string>
     <string name="update_downloading">Downloading Update…</string>
-    <string name="update_retry_download">Retry Download</string>
-    <string name="update_download_on_mobile">Download over Mobile Data</string>
+    <string name="update_retry_download">Retry download</string>
+    <string name="update_download_on_mobile">Download over mobile data</string>
     <string name="update_waiting_for_wifi">Waiting for Wi-Fi to Download…</string>
-    <string name="update_check_for_updates">Check for Updates</string>
+    <string name="update_check_for_updates">Check for updates</string>
     <string name="update_offline_state_description">Offline mode is on; update checks and downloads are stopped</string>
     <string name="update_busy_state_description">%1$s, please wait</string>
     <string name="update_status_offline">Offline mode is on; updates are not checked or downloaded</string>
     <string name="update_status_ready">New version v%1$s downloaded and ready to install</string>
     <string name="update_status_downloading">Downloading new version v%1$s…</string>
     <string name="update_status_waiting_for_wifi">New version v%1$s found; it will download automatically when connected to Wi-Fi</string>
-    <string name="update_status_skipped">New version v%1$s found; this version is skipped. Tap “Check for Updates” to download it again.</string>
+    <string name="update_status_skipped">New version v%1$s found; this version is skipped. You can unskip it below.</string>
     <string name="update_status_up_to_date">You are on the latest version</string>
     <string name="update_status_auto_check_hint">Updates are checked automatically at launch and when online</string>
     <string name="update_error_network_unavailable">Network unavailable. Unable to check for updates.</string>
@@ -46,15 +46,15 @@
     <string name="update_error_download_redirect_missing">Download server did not return a redirect address.</string>
     <string name="update_error_download_too_many_redirects">Too many download redirects.</string>
     <string name="update_error_download_redirect_invalid">Invalid download redirect address.</string>
-    <string name="update_error_download_http_status">Download server returned HTTP %1$s.</string>
-    <string name="update_error_download_apk_empty">Downloaded update package is empty.</string>
-    <string name="update_error_download_apk_unparseable">Downloaded update package cannot be parsed.</string>
-    <string name="update_error_package_name_mismatch">Update package name does not match the app.</string>
-    <string name="update_error_version_code_not_newer">Update package versionCode is not higher than the current version.</string>
-    <string name="update_error_version_name_mismatch">Update package version name does not match the release tag.</string>
-    <string name="update_error_read_package_signature_failed">Unable to read update package signature.</string>
-    <string name="update_error_read_installed_signature_failed">Unable to read current app signature.</string>
-    <string name="update_error_signature_mismatch">Update package signature does not match the app.</string>
+    <string name="update_error_download_http_status">Update download failed (error %1$s). Try again later.</string>
+    <string name="update_error_download_apk_empty">The downloaded update file is empty. Download it again.</string>
+    <string name="update_error_download_apk_unparseable">The downloaded update file is damaged. Download it again.</string>
+    <string name="update_error_package_name_mismatch">This update package is not for this app. Check for updates again.</string>
+    <string name="update_error_version_code_not_newer">This update is not newer than the current version and does not need to be installed.</string>
+    <string name="update_error_version_name_mismatch">The update version does not match the release info. Check for updates again.</string>
+    <string name="update_error_read_package_signature_failed">Unable to verify the update package. Check for updates again.</string>
+    <string name="update_error_read_installed_signature_failed">Unable to verify the current app. Check for updates again.</string>
+    <string name="update_error_signature_mismatch">The update package is untrusted, so installation stopped. Download from the official GitHub release page.</string>
 
     <string name="update_error_download_timeout">Update download timed out. Check your network and try again.</string>
     <string name="update_banner_found">New version %1$s found, preparing to download…</string>
@@ -62,4 +62,11 @@
     <string name="update_banner_downloading_progress">Downloading v%1$s… %2$d%%</string>
     <string name="update_banner_waiting_wifi">New version %1$s found. It will download automatically on Wi-Fi.</string>
     <string name="update_banner_ready">New version %1$s downloaded</string>
+
+    <string name="update_skip_confirm_title">Skip this version?</string>
+    <string name="update_skip_confirm_message">Version v%1$s will no longer prompt automatically. You can unskip it in Settings → Software Update.</string>
+    <string name="update_skip_confirm_action">Skip</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_unskip_version">Unskip and check again</string>
+    <string name="update_banner_dismiss">Dismiss update notice</string>
 </resources>

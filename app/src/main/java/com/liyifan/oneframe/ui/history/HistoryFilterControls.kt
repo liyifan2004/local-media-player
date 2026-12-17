@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics.stateDescription、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）、domain（HistoryFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics.stateDescription、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）、domain（HistoryFilter、TagSummary）
 [OUTPUT]: 导出内部可组合 HistoryFilterChips、historyFilterLabel 与文件内私有 HistoryTagFilterChip、HistoryTagMenuOption
-[POS]: ui/history 的筛选控件层。HistoryFilterChips 渲染横向滚动的类型单选芯片（全部/视频/音频/收藏/未看完，selectableGroup 语义）与标签下拉入口；标签芯片显示「标签」或「标签：名称」并含 48dp 触达与语义描述，菜单含全部标签与各标签媒体数、Check 高亮、48dp 项高，无标签且未选中标签时隐藏入口；全部用户可见文案取自 strings_history 中英资源，只接受状态与回调，不持有业务状态。
+[POS]: ui/history 的筛选控件层。HistoryFilterChips 渲染横向滚动的类型单选芯片（全部/视频/音频/收藏/未看完，selectableGroup 语义）与标签下拉入口；标签芯片显示「标签」或「标签：名称」并含 48dp 触达与语义描述，菜单含全部标签与各标签媒体数、Check 高亮、48dp 项高，关闭后把焦点归还触发芯片；无标签且未选中标签时隐藏入口；全部用户可见文案取自 strings_history 中英资源，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,12 +24,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -110,6 +113,15 @@ private fun HistoryTagFilterChip(
         stringResource(R.string.history_tag_state_unselected)
     }
     var menuExpanded by remember { mutableStateOf(false) }
+    var openedOnce by remember { mutableStateOf(false) }
+    val triggerFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(menuExpanded) {
+        if (menuExpanded) {
+            openedOnce = true
+        } else if (openedOnce) {
+            runCatching { triggerFocusRequester.requestFocus() }
+        }
+    }
     Box {
         ChoiceChip(
             text = chipText,
@@ -117,6 +129,7 @@ private fun HistoryTagFilterChip(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .heightIn(min = 48.dp)
+                .focusRequester(triggerFocusRequester)
                 .semantics {
                     stateDescription = stateDescriptionText
                 },

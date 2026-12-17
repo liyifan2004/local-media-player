@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态、备份待确认导入状态与备份/缓存回调，主界面为分类入口概览（外观/播放/手势与触控/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），点击进入二级页面并由系统返回键或顶栏返回概览；外观页含主题网格（跟随系统时按当前系统明暗归一化选中与点选）、跟随系统与字体四档；播放页含方向/自动下一集/常驻标题进度条；手势页含双击步长与手势触觉开关；字幕页含大小/位置/背景/颜色；屏幕与后台含亮屏/后台/自动画中画；媒体库页含标签/隐藏/统计/失效媒体/缓存；高级设置页收拢首选音轨字幕语言、续播回退、长按倍速、无痕播放、仅离线模式；关于与数据页含关于、设置/媒体库备份与恢复默认，页面外按待确认导入状态挂载 BackupImportConfirmDialog 并转发确认/取消回调；全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt；LazyColumn 挂 focusRestorer 记忆列表焦点；TV/键盘输入下概览聚焦首个分类行、二级页聚焦首项交互控件、返回概览恢复上次进入的分类行，触屏手机不主动请求。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态、备份待确认导入状态与备份/缓存回调，主界面为分类入口概览（外观/播放/手势与触控/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），每行右侧显示当前值摘要（主题与字号/方向与自动下一集/手势数量与触觉/字幕大小与位置/后台与画中画/标签与隐藏数量/无痕与离线/更新/版本），点击进入二级页面并由系统返回键或顶栏返回概览，Scaffold 设置页面 paneTitle；外观页含主题网格（跟随系统时按当前系统明暗归一化选中与点选）、跟随系统与字体四档；播放页含倍速生效范围（仅当前音视频/全局记住，ChoiceChip 带分组描述）、方向/自动下一集/常驻标题进度条；手势页含双击步长与手势触觉开关；字幕页含实时样式预览卡（按 SubtitleStylePolicy 解析字号/位置/背景/描边）与大小/位置/背景/颜色选项（选项语义带区块名前缀）；屏幕与后台含亮屏/后台/自动画中画与播放通知权限状态/跳转入口；媒体库页含标签/隐藏/统计/失效媒体/缓存；高级设置页收拢首选音轨字幕语言、续播回退、长按倍速、无痕播放、仅离线模式与恢复默认设置；关于与数据页含关于、设置/媒体库备份，页面外按待确认导入状态挂载 BackupImportConfirmDialog 并转发确认/取消回调；全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，字幕实时预览位于 SubtitlePreviewSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt；LazyColumn 挂 focusRestorer 记忆列表焦点；TV/键盘输入下概览聚焦首个分类行、二级页聚焦首项交互控件、返回概览恢复上次进入的分类行，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.ui.components.AppClickableSurface
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.material3.Text
 
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -71,23 +74,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.SettingsCodec
+import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.domain.SubtitleBackground
 import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -157,6 +171,22 @@ fun SettingsRoute(
         repository = repository,
         snackbarHostState = snackbarHostState,
     )
+    val notificationManager = remember(context) {
+        NotificationManagerCompat.from(context.applicationContext)
+    }
+    var notificationsEnabled by remember(notificationManager) {
+        mutableStateOf(notificationManager.areNotificationsEnabled())
+    }
+    LifecycleResumeEffect(notificationManager) {
+        notificationsEnabled = notificationManager.areNotificationsEnabled()
+        onPauseOrDispose {}
+    }
+    val openNotificationSettings: () -> Unit = {
+        val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+        }
+        runCatching { context.startActivity(intent) }
+    }
 
     SettingsScreen(
         settings = settings,
@@ -180,6 +210,7 @@ fun SettingsRoute(
         onHapticsEnabledChange = repository::setHapticsEnabled,
         onResumeRewindSecondsSelect = repository::setResumeRewindSeconds,
         onLongPressSpeedChange = repository::setLongPressSpeed,
+        onSpeedScopeSelect = repository::setSpeedScope,
         onPlayerOrientationSelect = repository::setPlayerOrientation,
         onPreferredAudioLanguageSelect = repository::setPreferredAudioLanguage,
         onPreferredSubtitleLanguageSelect = repository::setPreferredSubtitleLanguage,
@@ -220,6 +251,8 @@ fun SettingsRoute(
         libraryStatsState = libraryStatsState,
         missingMediaControls = missingMediaControls,
         resetControls = resetControls,
+        notificationsEnabled = notificationsEnabled,
+        onOpenNotificationSettings = openNotificationSettings,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -241,6 +274,7 @@ private fun SettingsScreen(
     onHapticsEnabledChange: (Boolean) -> Unit,
     onResumeRewindSecondsSelect: (Int) -> Unit,
     onLongPressSpeedChange: (Float) -> Unit,
+    onSpeedScopeSelect: (SpeedApplyScope) -> Unit,
     onPlayerOrientationSelect: (PlayerOrientationOption) -> Unit,
     onPreferredAudioLanguageSelect: (String) -> Unit,
     onPreferredSubtitleLanguageSelect: (String) -> Unit,
@@ -278,6 +312,8 @@ private fun SettingsScreen(
     libraryStatsState: LibraryStatsUiState?,
     missingMediaControls: MissingMediaControls?,
     resetControls: SettingsResetControls,
+    notificationsEnabled: Boolean,
+    onOpenNotificationSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
@@ -312,8 +348,72 @@ private fun SettingsScreen(
             SettingsPage.ABOUT -> R.string.settings_section_about_data
         },
     )
+    val onText = stringResource(R.string.settings_summary_on)
+    val offText = stringResource(R.string.settings_summary_off)
+    val effectiveTheme = StartupThemePolicy.resolve(
+        storedThemeKey = settings.themeId.storageKey,
+        followSystemTheme = settings.followSystemTheme,
+        systemDark = systemDark,
+    )
+    val fontScaleLabel = stringResource(fontScaleLabelRes(FontScalePolicy.resolve(settings.fontScale)))
+    val appearanceSummary = if (settings.followSystemTheme) {
+        stringResource(R.string.settings_summary_follow_system_format, fontScaleLabel)
+    } else {
+        stringResource(
+            R.string.settings_category_summary_format,
+            stringResource(themeTitleRes(effectiveTheme)),
+            fontScaleLabel,
+        )
+    }
+    val playbackSummary = stringResource(
+        R.string.settings_category_summary_format,
+        stringResource(playerOrientationLabelRes(settings.playerOrientation)),
+        if (settings.autoPlayNext) onText else offText,
+    )
+    val enabledGestureCount = listOf(
+        settings.gestureHorizontalSeekEnabled,
+        settings.gestureDoubleTapSeekEnabled,
+        settings.gestureLongPressSpeedEnabled,
+    ).count { it }
+    val gesturesSummary = stringResource(
+        R.string.settings_summary_gestures_format,
+        enabledGestureCount,
+        if (settings.hapticsEnabled) onText else offText,
+    )
+    val subtitlesSummary = stringResource(
+        R.string.settings_category_summary_format,
+        stringResource(subtitleSizeLabelRes(settings.subtitleSize)),
+        stringResource(subtitlePositionLabelRes(settings.subtitlePosition)),
+    )
+    val screenSummary = stringResource(
+        R.string.settings_summary_screen_format,
+        if (settings.backgroundPlayback) onText else offText,
+        if (settings.autoPipEnabled) onText else offText,
+    )
+    val librarySummary = if (tagCount != null && hiddenCount != null) {
+        stringResource(R.string.settings_library_summary_format, tagCount, hiddenCount)
+    } else {
+        stringResource(R.string.settings_library_summary_unavailable)
+    }
+    val advancedSummary = stringResource(
+        R.string.settings_summary_advanced_format,
+        if (settings.incognitoPlayback) onText else offText,
+        if (settings.offlineMode) onText else offText,
+    )
+    val updatesSummary = stringResource(
+        if (settings.offlineMode) {
+            R.string.settings_summary_updates_offline
+        } else {
+            R.string.settings_summary_updates_online
+        },
+    )
+    val aboutSummary = stringResource(
+        R.string.settings_summary_about_format,
+        BuildConfig.VERSION_NAME,
+    )
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.semantics { paneTitle = pageTitle },
             containerColor = appColors.background,
             topBar = {
                 AppTopBar(
@@ -379,6 +479,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Settings,
                                     title = stringResource(R.string.settings_section_appearance),
+                                    subtitle = appearanceSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.APPEARANCE) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -391,6 +492,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.PlayArrow,
                                     title = stringResource(R.string.settings_section_playback),
+                                    subtitle = playbackSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.PLAYBACK) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -403,6 +505,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.FastForward,
                                     title = stringResource(R.string.settings_section_gestures),
+                                    subtitle = gesturesSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.GESTURES) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -415,6 +518,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Subtitles,
                                     title = stringResource(R.string.settings_section_subtitles),
+                                    subtitle = subtitlesSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.SUBTITLES) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -427,6 +531,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.PictureInPictureAlt,
                                     title = stringResource(R.string.settings_section_screen_background),
+                                    subtitle = screenSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.SCREEN) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -439,6 +544,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.FolderOpen,
                                     title = stringResource(R.string.settings_section_library),
+                                    subtitle = librarySummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.LIBRARY) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -451,6 +557,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Lock,
                                     title = stringResource(R.string.settings_section_advanced),
+                                    subtitle = advancedSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.ADVANCED) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -464,6 +571,7 @@ private fun SettingsScreen(
                                     SettingsCategoryRow(
                                         icon = AppIcons.Refresh,
                                         title = stringResource(R.string.settings_section_updates),
+                                        subtitle = updatesSummary,
                                         modifier = if (overviewFocusTarget == SettingsPage.UPDATES) {
                                             Modifier.focusRequester(overviewFocusRequester)
                                         } else {
@@ -477,6 +585,7 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Info,
                                     title = stringResource(R.string.settings_section_about_data),
+                                    subtitle = aboutSummary,
                                     modifier = if (overviewFocusTarget == SettingsPage.ABOUT) {
                                         Modifier.focusRequester(overviewFocusRequester)
                                     } else {
@@ -550,6 +659,46 @@ private fun SettingsScreen(
                                             selectedOption = settings.playerOrientation,
                                             onOrientationSelect = onPlayerOrientationSelect,
                                         )
+                                    }
+                                }
+                            }
+                            item(key = "speed-scope-card") {
+                                SettingsCard {
+                                    val speedScopeTitle = stringResource(R.string.settings_speed_scope_title)
+                                    val speedScopeOptionSubtitle = stringResource(
+                                        if (settings.speedScope == SpeedApplyScope.CURRENT_MEDIA) {
+                                            R.string.settings_speed_scope_current_subtitle
+                                        } else {
+                                            R.string.settings_speed_scope_global_subtitle
+                                        },
+                                    )
+                                    SettingLabel(
+                                        title = speedScopeTitle,
+                                        subtitle = speedScopeOptionSubtitle,
+                                    )
+                                    Spacer(Modifier.height(Spacing.s8))
+                                    FlowRow(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .selectableGroup(),
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                    ) {
+                                        listOf(
+                                            SpeedApplyScope.CURRENT_MEDIA to R.string.settings_speed_scope_current,
+                                            SpeedApplyScope.REMEMBER_GLOBALLY to R.string.settings_speed_scope_global,
+                                        ).forEach { (scope, labelRes) ->
+                                            val optionLabel = stringResource(labelRes)
+                                            ChoiceChip(
+                                                text = optionLabel,
+                                                selected = settings.speedScope == scope,
+                                                onClick = { onSpeedScopeSelect(scope) },
+                                                shape = MaterialTheme.shapes.small,
+                                                modifier = Modifier.semantics {
+                                                    contentDescription = "$speedScopeTitle：$optionLabel"
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -627,21 +776,36 @@ private fun SettingsScreen(
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard {
+                                    SubtitlePreviewSection(
+                                        size = settings.subtitleSize,
+                                        position = settings.subtitlePosition,
+                                        background = settings.subtitleBackground,
+                                        textColor = settings.subtitleTextColor,
+                                    )
+                                    Spacer(Modifier.height(Spacing.s12))
+                                    val subtitleSizeTitle = stringResource(R.string.settings_subtitle_size_title)
                                     SettingLabel(
-                                        title = stringResource(R.string.settings_subtitle_size_title),
+                                        title = subtitleSizeTitle,
                                         subtitle = stringResource(R.string.settings_subtitle_size_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
                                     FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                        ) {
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .selectableGroup(),
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                    ) {
                                         SubtitleSize.entries.forEach { size ->
+                                            val optionLabel = stringResource(subtitleSizeLabelRes(size))
                                             ChoiceChip(
-                                                text = stringResource(subtitleSizeLabelRes(size)),
+                                                text = optionLabel,
                                                 selected = settings.subtitleSize == size,
                                                 onClick = { onSubtitleSizeSelect(size) },
                                                 shape = MaterialTheme.shapes.small,
+                                                modifier = Modifier.semantics {
+                                                    contentDescription = "$subtitleSizeTitle：$optionLabel"
+                                                },
                                             )
                                         }
                                     }
@@ -651,21 +815,29 @@ private fun SettingsScreen(
                                         onPositionSelect = onSubtitlePositionSelect,
                                     )
                                     Spacer(Modifier.height(Spacing.s12))
+                                    val subtitleBackgroundTitle = stringResource(R.string.settings_subtitle_background_title)
                                     SettingLabel(
-                                        title = stringResource(R.string.settings_subtitle_background_title),
+                                        title = subtitleBackgroundTitle,
                                         subtitle = stringResource(R.string.settings_subtitle_background_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
                                     FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                                        ) {
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .selectableGroup(),
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                        verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                    ) {
                                         SubtitleBackground.entries.forEach { background ->
+                                            val optionLabel = stringResource(subtitleBackgroundLabelRes(background))
                                             ChoiceChip(
-                                                text = stringResource(subtitleBackgroundLabelRes(background)),
+                                                text = optionLabel,
                                                 selected = settings.subtitleBackground == background,
                                                 onClick = { onSubtitleBackgroundSelect(background) },
                                                 shape = MaterialTheme.shapes.small,
+                                                modifier = Modifier.semantics {
+                                                    contentDescription = "$subtitleBackgroundTitle：$optionLabel"
+                                                },
                                             )
                                         }
                                     }
@@ -710,6 +882,45 @@ private fun SettingsScreen(
                                 }
                                 }
                             }
+                            item(key = "notification-permission-card") {
+                                SettingsCard {
+                                    SettingLabel(
+                                        title = stringResource(R.string.settings_notification_title),
+                                        subtitle = stringResource(R.string.settings_notification_subtitle),
+                                    )
+                                    Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                if (notificationsEnabled) {
+                                                    R.string.settings_notification_enabled
+                                                } else {
+                                                    R.string.settings_notification_disabled
+                                                },
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (notificationsEnabled) {
+                                                appColors.textSecondary
+                                            } else {
+                                                appColors.error
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .semantics { liveRegion = LiveRegionMode.Polite },
+                                        )
+                                        if (!notificationsEnabled) {
+                                            AppSecondaryButton(
+                                                text = stringResource(R.string.settings_notification_open),
+                                                onClick = onOpenNotificationSettings,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         SettingsPage.LIBRARY -> {
@@ -741,6 +952,7 @@ private fun SettingsScreen(
                                         MissingMediaSection(
                                             state = controls.state,
                                             onScan = controls.onScan,
+                                            onOpenSettings = controls.onOpenSettings,
                                         )
                                     }
                                 }
@@ -830,6 +1042,14 @@ private fun SettingsScreen(
                                     )
                                 }
                             }
+                            item(key = "reset-card") {
+                                SettingsCard {
+                                    SettingsResetSection(
+                                        state = resetControls.state,
+                                        onRequestReset = resetControls.onRequestReset,
+                                    )
+                                }
+                            }
                         }
 
                         SettingsPage.UPDATES -> {
@@ -880,14 +1100,6 @@ private fun SettingsScreen(
                                         onImport = onImportLibrary,
                                     )
                                 }
-                                }
-                            }
-                            item(key = "reset-card") {
-                                SettingsCard {
-                                    SettingsResetSection(
-                                        state = resetControls.state,
-                                        onRequestReset = resetControls.onRequestReset,
-                                    )
                                 }
                             }
                         }
@@ -941,6 +1153,7 @@ private enum class SettingsPage {
 private fun SettingsCategoryRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
+    subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -972,12 +1185,21 @@ private fun SettingsCategoryRow(
                 modifier = Modifier.size(AppIconSize.s20),
             )
             Spacer(Modifier.width(Spacing.s12))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = appColors.textPrimary,
+                )
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
             Icon(
                 imageVector = AppIcons.ChevronRight,
                 contentDescription = null,
