@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势、runtime 状态、geometry.Offset、kotlinx.coroutines（coroutineScope/launch/delay/CancellationException）与 kotlin.math
-[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（开启双击时单击延迟到 doubleTapTimeout 触发；双击使用第一击坐标并取消待定单击；长按、横纵拖动、取消回滚、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
-[POS]: ui/components 的播放器手势识别层。开启双击时单击延迟到系统 doubleTapTimeout 后触发，确保双击不会误触发单击；双击在窗口内触发 onDoubleTap 并取消待定单击；关闭双击时单击立即触发；并识别、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
+[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（开启双击时单击延迟到 doubleTapTimeout 触发；双击使用第一击坐标并取消待定单击；长按、横纵拖动、取消回滚、多指忽略、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
+[POS]: ui/components 的播放器手势识别层。开启双击时单击延迟到系统 doubleTapTimeout 后触发，确保双击不会误触发单击；双击在窗口内触发 onDoubleTap 并取消待定单击；关闭双击时单击立即触发；并识别、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；检测到第二根手指按下时立即回滚已触发的拖动/长按并进入多指忽略模式直至全部指针抬起，不触发单击；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -97,6 +97,24 @@ fun PlayerGestureLayer(
                         }
                         while (pointerActive) {
                             val event = awaitPointerEvent()
+                            val foreignPointerPressed = event.changes.any { it.id != down.id && it.pressed }
+                            if (foreignPointerPressed || event.changes.count { it.pressed } > 1) {
+                                longPressJob.cancel()
+                                tapState.lastTapUpTimeMs = 0L
+                                tapState.firstTapPosition = null
+                                tapState.firstTapWidth = 0f
+                                when (mode) {
+                                    MODE_HORIZONTAL -> currentHandlers.onHorizontalDragCancel()
+                                    MODE_VERTICAL -> currentHandlers.onVerticalDragCancel()
+                                    MODE_LONG_PRESS -> currentHandlers.onLongPressCancel()
+                                    else -> Unit
+                                }
+                                activeMode = MODE_UNDECIDED
+                                mode = MODE_MULTI_TOUCH
+                                event.changes.forEach { it.consume() }
+                                pointerActive = false
+                                break
+                            }
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null || !change.pressed) {
                                 if (change != null) lastEventTimeMs = change.uptimeMillis
@@ -163,7 +181,7 @@ fun PlayerGestureLayer(
                                 currentHandlers.onLongPressEnd()
                             }
 
-                            MODE_IGNORED -> Unit
+                            MODE_IGNORED, MODE_MULTI_TOUCH -> Unit
 
                             else -> {
                                 val isDoubleTap = doubleTapEnabled &&
@@ -223,3 +241,4 @@ private const val MODE_HORIZONTAL = 1
 private const val MODE_VERTICAL = 2
 private const val MODE_LONG_PRESS = 3
 private const val MODE_IGNORED = 4
+private const val MODE_MULTI_TOUCH = 5

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room 注解；依赖 domain.MediaType 与同包的 ImportedFolderEntity
-[OUTPUT]: 导出 MediaItemEntity（媒体库条目 Room 实体）
-[POS]: data 层的持久化模型，对应 media_items 表。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false；isHidden 记录隐藏标记，默认 false，隐藏条目从常规列表与搜索排除。
+[OUTPUT]: 导出 MediaItemEntity（媒体库条目 Room 实体）与 MediaItemEntity.progressFraction() 续播进度比例扩展
+[POS]: data 层的持久化模型，对应 media_items 表；progressFraction() 委托 domain.HistoryPolicy.progressFraction 统一全应用进度比例定义。relativePath 与 parentPath 是相对所属导入文件夹的路径；positionMs 与 lastPlayedAt 记录续播进度；isFavorite 记录收藏标记，默认 false；isHidden 记录隐藏标记，默认 false，隐藏条目从常规列表与搜索排除。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.MediaType
 
 @Entity(
@@ -49,3 +50,7 @@ data class MediaItemEntity(
     @ColumnInfo(defaultValue = "0")
     val isHidden: Boolean = false,
 )
+
+/** 续播进度比例（0..1），委托 [HistoryPolicy.progressFraction]，页面与组件不再内联进度公式。 */
+fun MediaItemEntity.progressFraction(): Float =
+    HistoryPolicy.progressFraction(positionMs = positionMs, durationMs = durationMs)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务与麦克风前台服务类型、运行时麦克风 RECORD_AUDIO、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries、FileProvider 资源 update_file_paths、TV 横幅 drawable/tv_banner 与磁贴图标/标签资源 ic_tile_playback、tile_playback_label
+[INPUT]: 依赖 Android 清单权限声明（媒体读取、前台播放服务、前台屏幕录制服务与麦克风前台服务类型、运行时麦克风 RECORD_AUDIO、通知、网络、安装更新与均衡器所需的 MODIFY_AUDIO_SETTINGS）、外部打开/分享媒体查询 queries（VIEW/SEND 覆盖 video/*、audio/* 与 mkv/m3u8 三个扩展 MIME）、FileProvider 资源 update_file_paths、TV 横幅 drawable/tv_banner 与磁贴图标/标签资源 ic_tile_playback、tile_playback_label
 [OUTPUT]: 声明应用权限、非必需 leanback、touchscreen 与 microphone 特性并注册 MainActivity（adjustResize 软键盘适配；VIEW/深链/分享/搜索导入入口）与三个 LAUNCHER/LEANBACK_LAUNCHER activity-alias（默认、反色深色、黑框白芯图标）以及 android:banner、PlaybackService（mediaPlayback）、PlaybackTileService（BIND_QUICK_SETTINGS_TILE 快速设置磁贴）、ScreenRecordingService（mediaProjection|microphone）与更新用 FileProvider，通过 localeConfig 声明支持语言（中文、英文）
 [POS]: 应用清单单一真相源。特性声明决定电视与触屏设备均可安装；权限声明供系统安装与运行时请求读取，组件声明供系统启动播放服务、快速设置磁贴、屏幕录制服务与更新安装器（桌面挂件 receiver 不导出，仅接收系统广播与自身显式 PendingIntent，杜绝第三方应用唤醒或伪造播放广播），localeConfig 指向 res/xml/locales_config.xml 供系统语言选择读取。MainActivity 的 VIEW intent-filter 匹配 content/file 协议的常见音视频 MIME（DEFAULT + BROWSABLE），另有独立 VIEW intent-filter 仅匹配 oneframe 协议的 player/folder 主机（DEFAULT + BROWSABLE）；SEND 与 SEND_MULTIPLE intent-filter 仅匹配音视频 MIME（DEFAULT），承载系统「打开方式」与分享入口。ScreenRecordingService 声明 mediaProjection|microphone 前台服务类型与 FOREGROUND_SERVICE_MICROPHONE 权限以支持可选麦克风录音（RECORD_AUDIO 运行时权限由播放页录制入口按需请求）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -18,12 +18,36 @@
             <data android:mimeType="audio/*" />
         </intent>
         <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/x-matroska" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/x-mpegurl" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.apple.mpegurl" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="video/*" />
         </intent>
         <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="audio/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/x-matroska" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/x-mpegurl" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="application/vnd.apple.mpegurl" />
         </intent>
     </queries>
 

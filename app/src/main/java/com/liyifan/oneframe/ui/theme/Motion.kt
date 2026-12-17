@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）
 [OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/LoadingDelay/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Snappy/Smooth 弹簧 token）
-[POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，界面代码不写动画魔法数字。
+[POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，界面代码不写动画魔法数字；按住重复与 HUD/自动隐藏等交互停留时序位于 domain.InteractionTiming。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil）与同包 PlayerGestureLayer/PlayerGestureHandlers；依赖 JUnit4 断言
-[OUTPUT]: 导出 PlayerGestureLayerTest（单击延迟触发、双击不触发单击、点击后拖动取消待定单击、长按起止、横向拖动、左/右半屏纵向拖动、关闭滑动与关闭双击 10 个仪器测试）
+[OUTPUT]: 导出 PlayerGestureLayerTest（单击延迟触发、双击不触发单击、点击后拖动取消待定单击、长按起止、横向拖动、左/右半屏纵向拖动、关闭滑动与关闭双击、第二根手指按下取消拖动 11 个仪器测试）
 [POS]: androidTest 的手势识别层仪器测试。在真实 Compose 手势管线上验证 PlayerGestureLayer 的即时单击、双击窗口、无死区长按释放、位移阈值与横向滑动/双击开关禁用行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,6 +39,9 @@ class PlayerGestureLayerTest {
         var verticalDrags: Int = 0
         var verticalEnds: Int = 0
         var verticalStartLeftHalf: Boolean? = null
+        var horizontalCancels: Int = 0
+        var verticalCancels: Int = 0
+        var longPressCancels: Int = 0
     }
 
     private fun launchLayer(
@@ -70,6 +73,9 @@ class PlayerGestureLayerTest {
                         },
                         onVerticalDrag = { recorder.verticalDrags++ },
                         onVerticalDragEnd = { recorder.verticalEnds++ },
+                        onHorizontalDragCancel = { recorder.horizontalCancels++ },
+                        onVerticalDragCancel = { recorder.verticalCancels++ },
+                        onLongPressCancel = { recorder.longPressCancels++ },
                     ),
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -220,6 +226,26 @@ class PlayerGestureLayerTest {
         composeRule.waitForIdle()
         assertEquals(0, recorder.doubleTaps)
         assertEquals(2, recorder.taps)
+    }
+
+    @Test
+    fun second_pointer_cancels_active_horizontal_drag() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            val y = center.y
+            down(pointerId = 0, position = Offset(width * 0.2f, y))
+            moveTo(pointerId = 0, position = Offset(width * 0.5f, y))
+            down(pointerId = 1, position = Offset(width * 0.7f, y + height * 0.2f))
+            moveTo(pointerId = 0, position = Offset(width * 0.6f, y))
+            up(pointerId = 0)
+            up(pointerId = 1)
+        }
+        composeRule.waitForIdle()
+        assertTrue(recorder.horizontalStarts >= 1)
+        assertEquals(1, recorder.horizontalCancels)
+        assertEquals(0, recorder.horizontalEnds)
+        assertEquals(0, recorder.verticalStarts)
+        assertEquals(0, recorder.taps)
     }
 
     @Test

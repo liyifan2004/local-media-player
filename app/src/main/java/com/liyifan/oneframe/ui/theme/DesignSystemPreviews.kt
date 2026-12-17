@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、padding、height、fillMaxWidth、fillMaxSize、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、SkeletonPlaceholder）
-[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL 与确认对话框预览（共 14 个 @Preview），供 Android Studio 与 android preview render 无设备出图
+[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、padding、height、fillMaxWidth、fillMaxSize、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、PlayerSeekBar、SkeletonPlaceholder）
+[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL、确认对话框与播放器进度条拖动气泡预览（共 15 个 @Preview），供 Android Studio 与 android preview render 无设备出图
 [POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面；组件状态与对话框预览用于评审加载、危险操作、错误输入与弹层焦点态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.SkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.WatchStatusBadge
@@ -316,5 +318,38 @@ fun DesignSystemPreviewConfirmDialog() {
             },
             initialFocus = AlertDialogInitialFocus.DISMISS,
         )
+    }
+}
+
+@Preview(name = "Player Seek Bar Scrub", group = "overlays", widthDp = 360, heightDp = 260, showBackground = true)
+@Composable
+fun DesignSystemPreviewPlayerSeekBar() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_DARK, followSystemTheme = false, fontScale = 1f) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background)
+                .padding(AppLayout.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+        ) {
+            SectionHeader(title = "播放器进度条")
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(Spacing.s96),
+                contentAlignment = Alignment.Center,
+            ) {
+                PlayerSeekBar(
+                    positionMs = 30_000L,
+                    bufferedPositionMs = 45_000L,
+                    durationMs = 60_000L,
+                    isScrubbing = true,
+                    onScrubStart = {},
+                    onScrub = {},
+                    onScrubEnd = {},
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }

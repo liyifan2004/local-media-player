@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.graphics（Color、SolidColor、StrokeCap、StrokeJoin）、androidx.compose.ui.graphics.vector（ImageVector、PathParser）与 androidx.compose.ui.unit.dp
 [OUTPUT]: 导出 AppIcons（68 个 Lucide ISC 图标 ImageVector：导航、媒体控制、列表操作、状态与工具图标）
-[POS]: ui/theme 的图标唯一来源。由 lucide-static v0.468.0 SVG 路径转换生成（24dp 视口、2dp 圆角描边；Star 为实心变体），界面通过 AppIcons.X 引用并接受主题 tint 着色。
+[POS]: ui/theme 的图标唯一来源。以 lucide-static v0.468.0 SVG 路径为基准转换，个别图标为手写等价路径或沿用 Material 风格命名（24dp 视口、2dp 圆角描边；Star 为实心变体），界面通过 AppIcons.X 引用并接受主题 tint 着色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
