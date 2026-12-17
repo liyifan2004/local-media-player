@@ -322,4 +322,7 @@
     <string name="player_next_hint">切换到下一个媒体</string>
     <string name="player_rewind_hint">后退指定秒数，长按连续后退</string>
     <string name="player_forward_hint">前进指定秒数，长按连续前进</string>
+
+    <string name="player_hud_playing">开始播放</string>
+    <string name="player_hud_paused">已暂停</string>
 </resources>

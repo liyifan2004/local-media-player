@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime LaunchedEffect/remember、ui.focus.FocusRequester/focusRequester、ui.semantics.paneTitle 与 ui.res.stringResource；依赖 ui.components.AppPrimaryButton、AppSecondaryButton、EmptyState、data.MediaItemEntity、ui.theme、R.string.player_* 资源与同包 SheetTextAction
 [OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 可组合函数
-[POS]: ui/player 的播放终态与错误视图。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出；播完/错误弹层声明 paneTitle 并在进入时把 TalkBack 焦点移到主按钮。错误弹层以「重试播放」为主按钮，存在下一项时在中层显示「播放下一个」，底部以 48dp 文本操作显示「返回媒体库」，可选第二行展示原始错误详情，弹层内容可纵向滚动以适配窄屏与大字号；文字均取自字符串资源。
+[POS]: ui/player 的播放终态与错误视图（全部通过 WindowInsets.safeDrawing 避让系统栏与开孔，播完弹层可滚动）。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；统一使用圆角弹层、纵向按钮排列与共享 EmptyState，避免窄屏按钮溢出；播完/错误弹层声明 paneTitle 并在进入时把 TalkBack 焦点移到主按钮。错误弹层以「重试播放」为主按钮，存在下一项时在中层显示「播放下一个」，底部以 48dp 文本操作显示「返回媒体库」，可选第二行展示原始错误详情，弹层内容可纵向滚动以适配窄屏与大字号；文字均取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -71,6 +74,7 @@ fun EndedOverlay(
                 indication = null,
                 onClick = {},
             )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = Spacing.s32),
         contentAlignment = Alignment.Center,
     ) {
@@ -82,6 +86,7 @@ fun EndedOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(Spacing.s24),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -155,6 +160,7 @@ fun ErrorOverlay(
                 indication = null,
                 onClick = {},
             )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = Spacing.s32, vertical = Spacing.s24),
         contentAlignment = Alignment.Center,
     ) {
@@ -235,7 +241,8 @@ fun PlayerErrorContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(appColors.background),
+            .background(appColors.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(

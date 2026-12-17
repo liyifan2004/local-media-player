@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +60,7 @@ import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
+import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
@@ -230,7 +229,7 @@ fun TopBarOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(scrimModifier)
-                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .windowInsetsPadding(appTopSafeInsets())
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
         ) {
             Row(
@@ -258,7 +257,7 @@ fun TopBarOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(scrimModifier)
-                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .windowInsetsPadding(appTopSafeInsets())
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -630,11 +629,14 @@ internal fun formatBrightnessPercent(value: Float): String =
     "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%"
 
 @Composable
-fun PlayerHudPill(hud: PlayerHud) {
+fun PlayerHudPill(
+    hud: PlayerHud,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         color = Color.Black.copy(alpha = 0.78f),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),

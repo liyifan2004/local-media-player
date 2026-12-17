@@ -22,6 +22,7 @@ import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.TrackChoice
+import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.theme.appColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,6 +121,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             SpeedSheetContent(
                 currentSpeed = currentSpeed,
@@ -139,6 +141,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             VolumeSheetContent(
                 level = volumeLevel,
@@ -162,6 +165,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             SleepTimerSheetContent(
                 activeOption = activeTimerOption,
@@ -180,6 +184,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             BrightnessSheetContent(
                 brightness = brightnessValue,
@@ -198,6 +203,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             TrackSelectionSheetContent(
                 audioChoices = audioChoices,
@@ -223,6 +229,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             QueueSheetContent(
                 items = queueItems,
@@ -266,6 +273,7 @@ fun PlayerSheetsHost(
             containerColor = appColors.surface,
             shape = sheetShape,
             dragHandle = dragHandle,
+            contentWindowInsets = { appSheetWindowInsets() },
         ) {
             settingsSheetContent()
         }

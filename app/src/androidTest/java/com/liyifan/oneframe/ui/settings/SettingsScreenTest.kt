@@ -199,4 +199,38 @@ class SettingsScreenTest {
         composeRule.onAllNodesWithText(subtitle).onFirst().assertIsDisplayed()
     }
 
+    @Test
+    fun selecting_theme_card_while_following_system_turns_follow_off_and_selects_clicked_theme() {
+        val repository = AppSettingsRepository(context)
+        val thumbnailStore = ThumbnailStore(context)
+        composeRule.setContent {
+            val settings by repository.settings.collectAsState()
+            CompositionLocalProvider(
+                LocalAppSettingsRepository provides repository,
+                LocalThumbnailStore provides thumbnailStore,
+            ) {
+                OneFrameTheme(
+                    themeId = settings.themeId,
+                    followSystemTheme = settings.followSystemTheme,
+                ) {
+                    SettingsRoute(onBack = {})
+                }
+            }
+        }
+        val appearanceTitle = context.getString(R.string.settings_section_appearance)
+        val followTitle = context.getString(R.string.settings_follow_system_title)
+        val inkGiltTitle = context.getString(R.string.settings_theme_ink_gilt_title)
+        composeRule.onNodeWithText(appearanceTitle).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(followTitle).onFirst().performClick()
+        composeRule.waitForIdle()
+        assertEquals(true, repository.settings.value.followSystemTheme)
+
+        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).performClick()
+        composeRule.waitForIdle()
+        assertEquals(false, repository.settings.value.followSystemTheme)
+        assertEquals(AppThemeId.INK_GILT, repository.settings.value.themeId)
+        composeRule.onNode(hasText(inkGiltTitle) and isSelectable()).assertIsSelected()
+    }
+
 }

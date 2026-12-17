@@ -322,4 +322,7 @@
     <string name="player_next_hint">Switch to the next item</string>
     <string name="player_rewind_hint">Rewind, hold to keep rewinding</string>
     <string name="player_forward_hint">Fast forward, hold to keep going</string>
+
+    <string name="player_hud_playing">Playing</string>
+    <string name="player_hud_paused">Paused</string>
 </resources>

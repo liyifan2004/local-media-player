@@ -16,7 +16,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
@@ -68,6 +66,7 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
+import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -139,8 +138,7 @@ internal fun PlayerScreenLayout(
         !ui.isDraggingSeek &&
         !anySheetVisible &&
         ui.verticalMode == VerticalMode.NONE &&
-        !ui.longPressHolding &&
-        !ui.hudVisible
+        !ui.longPressHolding
     val displayedPositionMs = if (ui.isDraggingSeek) ui.dragSeekPositionMs else ui.currentPositionMs
     val context = LocalContext.current
     val seekPreview = rememberSeekFramePreview(
@@ -309,7 +307,10 @@ internal fun PlayerScreenLayout(
             haptic = haptic,
             seekStepMs = seekStepMs,
             isVideo = isVideo,
-            enabled = !ui.touchExplorationEnabled && !isInPip,
+            enabled = !ui.touchExplorationEnabled &&
+                !isInPip &&
+                !ui.isEnded &&
+                ui.playbackErrorCategory == null,
             gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
             gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
             gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
@@ -330,7 +331,11 @@ internal fun PlayerScreenLayout(
             )
         }
 
-        if (ui.isBuffering && !ui.isEnded && !ui.controlsVisible && ui.playbackErrorCategory == null) {
+        if (ui.isBuffering &&
+            !ui.isEnded &&
+            (!isVideo || !ui.controlsVisible) &&
+            ui.playbackErrorCategory == null
+        ) {
             CircularProgressIndicator(
                 color = if (isVideo) Color.White else appColors.textPrimary,
                 modifier = Modifier
@@ -343,7 +348,7 @@ internal fun PlayerScreenLayout(
             visible = !isInPip && !ui.isControlsLocked && ui.longPressHolding,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
+                .windowInsetsPadding(appTopSafeInsets())
                 .padding(top = Spacing.s44),
             enter = fadeIn(tween(MotionDuration.Micro)),
             exit = fadeOut(tween(MotionDuration.Standard)),
@@ -437,7 +442,7 @@ internal fun PlayerScreenLayout(
                                 listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
                             ),
                         )
-                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                        .windowInsetsPadding(appTopSafeInsets())
                         .padding(horizontal = AppSpacing.screenHorizontal, vertical = Spacing.s8),
                 ) {
                     Column {

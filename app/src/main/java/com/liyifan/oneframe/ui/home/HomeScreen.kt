@@ -176,6 +176,10 @@ private fun HomeScreen(
     onClearRecentRequest: () -> Unit,
     onNetworkMediaClick: () -> Unit,
 ) {
+    val configuration = LocalConfiguration.current
+    val expandedLayout = ScreenLayoutPolicy.widthClass(
+        configuration.screenWidthDp.toFloat(),
+    ) == com.liyifan.oneframe.domain.ScreenWidthClass.EXPANDED
     Scaffold(
         containerColor = appColors.background,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
@@ -183,15 +187,17 @@ private fun HomeScreen(
             AppTopBar(
                 title = stringResource(R.string.home_title),
                 actions = {
-                    IconButton(
-                        onClick = onSearchClick,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Search,
-                            contentDescription = stringResource(R.string.home_search_media),
-                            tint = appColors.textSecondary,
-                        )
+                    if (!expandedLayout) {
+                        IconButton(
+                            onClick = onSearchClick,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Search,
+                                contentDescription = stringResource(R.string.home_search_media),
+                                tint = appColors.textSecondary,
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onNetworkMediaClick,
@@ -203,19 +209,21 @@ private fun HomeScreen(
                             tint = appColors.textSecondary,
                         )
                     }
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            imageVector = AppIcons.Settings,
-                            contentDescription = stringResource(R.string.home_settings),
-                            tint = appColors.textSecondary,
-                        )
-                    }
-                    IconButton(onClick = onImportClick) {
-                        Icon(
-                            imageVector = AppIcons.Add,
-                            contentDescription = stringResource(R.string.home_import_folder),
-                            tint = appColors.accent,
-                        )
+                    if (!expandedLayout) {
+                        IconButton(onClick = onSettingsClick) {
+                            Icon(
+                                imageVector = AppIcons.Settings,
+                                contentDescription = stringResource(R.string.home_settings),
+                                tint = appColors.textSecondary,
+                            )
+                        }
+                        IconButton(onClick = onImportClick) {
+                            Icon(
+                                imageVector = AppIcons.Add,
+                                contentDescription = stringResource(R.string.home_import_folder),
+                                tint = appColors.accent,
+                            )
+                        }
                     }
                 },
             )
@@ -247,14 +255,11 @@ private fun HomeScreen(
                         EmptyHome(onImportClick = onImportClick)
                     }
                 } else {
-                    val configuration = LocalConfiguration.current
                     val homeColumns = ScreenLayoutPolicy.gridColumns(
                         configuration.screenWidthDp.toFloat(),
                         180f,
                     )
-                    val expanded = ScreenLayoutPolicy.widthClass(
-                        configuration.screenWidthDp.toFloat(),
-                    ) == com.liyifan.oneframe.domain.ScreenWidthClass.EXPANDED
+                    val expanded = expandedLayout
                     val folderNames = remember(state.folders) {
                         state.folders.associate { summary ->
                             summary.folder.id to FolderAliasPolicy.displayName(

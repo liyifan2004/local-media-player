@@ -259,22 +259,32 @@ internal class PlayerScreenActions(
 
     val togglePlayPause: () -> Unit = {
         if (ui.isEnded) {
+            performPlayerHaptic(haptic, settings.hapticsEnabled, HapticFeedbackType.TextHandleMove)
             replayCurrent()
+            ui.isEnded = false
+            ui.playWhenReady = true
+            ui.isPlaying = true
         } else {
             performPlayerHaptic(haptic, settings.hapticsEnabled, HapticFeedbackType.TextHandleMove)
             if (player.playWhenReady) player.pause() else player.play()
             // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
             ui.playWhenReady = player.playWhenReady
-            touchControls()
         }
+        touchControls()
+    }
+
+    private fun unlockForUserMediaChange() {
+        if (ui.isControlsLocked) unlockControls()
     }
 
     val goPrevious: () -> Unit = {
+        unlockForUserMediaChange()
         persistProgress(player.currentPosition, player.duration)
         viewModel.playPrevious()
     }
 
     val goNext: () -> Unit = {
+        unlockForUserMediaChange()
         persistProgress(player.currentPosition, player.duration)
         viewModel.playNext()
     }
@@ -543,6 +553,7 @@ internal class PlayerScreenActions(
 
     val onSelectQueueIndex: (Int) -> Unit = { index ->
         if (index != state.currentIndex) {
+            unlockForUserMediaChange()
             persistProgress(player.currentPosition, player.duration)
             viewModel.playIndex(index)
         }

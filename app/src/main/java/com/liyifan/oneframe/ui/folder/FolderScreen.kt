@@ -308,16 +308,8 @@ private fun FolderScreen(
                     AppTopBar(
                         title = selectedTitle,
                         subtitle = selectedSubtitle,
-                        onBack = null,
-                        actions = {
-                            IconButton(onClick = onClearSelection) {
-                                Icon(
-                                    imageVector = AppIcons.Close,
-                                    contentDescription = stringResource(R.string.folder_exit_selection),
-                                    tint = appColors.textPrimary,
-                                )
-                            }
-                        },
+                        onBack = onClearSelection,
+                        backContentDescription = stringResource(R.string.folder_exit_selection),
                     )
                     SelectionActionBar(
                         summary = selectionSummary,

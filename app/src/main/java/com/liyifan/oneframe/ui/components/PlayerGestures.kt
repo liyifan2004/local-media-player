@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势、runtime 状态、geometry.Offset、kotlinx.coroutines（coroutineScope/launch/delay/CancellationException）与 kotlin.math
-[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（单击抬起立即响应、双击系统 doubleTapTimeout 窗口、长按、横纵拖动、取消回滚、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
-[POS]: ui/components 的播放器手势识别层。统一识别单击（抬起立即触发，不等待双击超时）、双击（系统 doubleTapTimeout 窗口内第二次点击）、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
+[OUTPUT]: 导出 PlayerGestureHandlers（含横/纵/长按取消回调）与 PlayerGestureLayer 可组合函数（开启双击时单击延迟到 doubleTapTimeout 触发；双击使用第一击坐标并取消待定单击；长按、横纵拖动、取消回滚、可禁用；horizontalSeekEnabled/doubleTapEnabled/longPressEnabled 默认 true 分别关闭对应手势）
+[POS]: ui/components 的播放器手势识别层。开启双击时单击延迟到系统 doubleTapTimeout 后触发，确保双击不会误触发单击；双击在窗口内触发 onDoubleTap 并取消待定单击；关闭双击时单击立即触发；并识别、长按、横向拖动与纵向拖动（按左右半屏区分），并基于指针事件时间戳判定单击/双击；关闭横向滑动时横向拖动进入忽略模式且不锁定为横向，纵向亮度/音量保持可用；关闭双击时每次抬起只回调 onTap；关闭长按时不启动长按计时；指针流取消时调用对应 cancel 回调供上层回滚；pointerInput 以三个手势开关为 key 保证运行时切换立即生效。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -42,6 +43,8 @@ data class PlayerGestureHandlers(
 
 private class TapState {
     var lastTapUpTimeMs: Long = 0L
+    var firstTapPosition: Offset? = null
+    var firstTapWidth: Float = 0f
 }
 
 @Composable
@@ -65,8 +68,11 @@ fun PlayerGestureLayer(
             var gestureInProgress = false
             try {
                 coroutineScope {
+                    var pendingTapJob: Job? = null
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        pendingTapJob?.cancel()
+                        pendingTapJob = null
                         gestureInProgress = true
                         activeMode = MODE_UNDECIDED
                         val downPosition = down.position
@@ -84,6 +90,8 @@ fun PlayerGestureLayer(
                             if (pointerActive && mode == MODE_UNDECIDED) {
                                 mode = MODE_LONG_PRESS
                                 activeMode = MODE_LONG_PRESS
+                                tapState.lastTapUpTimeMs = 0L
+                                tapState.firstTapPosition = null
                                 currentHandlers.onLongPressStart()
                             }
                         }
@@ -104,6 +112,8 @@ fun PlayerGestureLayer(
                                 hypot(totalDx.toDouble(), totalDy.toDouble()) > touchSlop
                             ) {
                                 longPressJob.cancel()
+                                tapState.lastTapUpTimeMs = 0L
+                                tapState.firstTapPosition = null
                                 val isHorizontal = abs(totalDx) > abs(totalDy)
                                 mode = when {
                                     isHorizontal && !horizontalSeekEnabled -> MODE_IGNORED
@@ -160,11 +170,29 @@ fun PlayerGestureLayer(
                                     tapState.lastTapUpTimeMs != 0L &&
                                     down.uptimeMillis - tapState.lastTapUpTimeMs in 0..doubleTapTimeout
                                 if (isDoubleTap) {
+                                    val tapPosition = tapState.firstTapPosition ?: downPosition
+                                    val tapWidth = tapState.firstTapWidth.takeIf { it > 0f } ?: width
                                     tapState.lastTapUpTimeMs = 0L
-                                    currentHandlers.onDoubleTap(downPosition, width)
+                                    tapState.firstTapPosition = null
+                                    tapState.firstTapWidth = 0f
+                                    currentHandlers.onDoubleTap(tapPosition, tapWidth)
+                                } else if (doubleTapEnabled) {
+                                    tapState.lastTapUpTimeMs = lastEventTimeMs
+                                    tapState.firstTapPosition = downPosition
+                                    tapState.firstTapWidth = width
+                                    val expectedTapTime = lastEventTimeMs
+                                    pendingTapJob = launch {
+                                        delay(doubleTapTimeout)
+                                        if (tapState.lastTapUpTimeMs == expectedTapTime) {
+                                            tapState.lastTapUpTimeMs = 0L
+                                            tapState.firstTapPosition = null
+                                            tapState.firstTapWidth = 0f
+                                            currentHandlers.onTap()
+                                        }
+                                    }
                                 } else {
-                                    tapState.lastTapUpTimeMs =
-                                        if (doubleTapEnabled) lastEventTimeMs else 0L
+                                    tapState.lastTapUpTimeMs = 0L
+                                    tapState.firstTapPosition = null
                                     currentHandlers.onTap()
                                 }
                             }

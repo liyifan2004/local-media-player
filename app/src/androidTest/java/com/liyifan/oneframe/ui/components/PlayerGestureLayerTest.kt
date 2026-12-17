@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose UI Test（createComposeRule、performTouchInput、waitUntil）与同包 PlayerGestureLayer/PlayerGestureHandlers；依赖 JUnit4 断言
-[OUTPUT]: 导出 PlayerGestureLayerTest（单击立即响应、双击、无死区长按释放、长按起止、横向拖动、左半屏与右半屏纵向拖动、关闭横向滑动忽略横向拖动、关闭双击只触发单击 9 个仪器测试）
+[OUTPUT]: 导出 PlayerGestureLayerTest（单击延迟触发、双击不触发单击、点击后拖动取消待定单击、长按起止、横向拖动、左/右半屏纵向拖动、关闭滑动与关闭双击 10 个仪器测试）
 [POS]: androidTest 的手势识别层仪器测试。在真实 Compose 手势管线上验证 PlayerGestureLayer 的即时单击、双击窗口、无死区长按释放、位移阈值与横向滑动/双击开关禁用行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,6 +29,7 @@ class PlayerGestureLayerTest {
     private class Recorder {
         var taps: Int = 0
         var doubleTaps: Int = 0
+        var doubleTapX: Float = -1f
         var longPressStarts: Int = 0
         var longPressEnds: Int = 0
         var horizontalStarts: Int = 0
@@ -54,7 +55,10 @@ class PlayerGestureLayerTest {
                     longPressEnabled = longPressEnabled,
                     handlers = PlayerGestureHandlers(
                         onTap = { recorder.taps++ },
-                        onDoubleTap = { _, _ -> recorder.doubleTaps++ },
+                        onDoubleTap = { position, _ ->
+                            recorder.doubleTaps++
+                            recorder.doubleTapX = position.x
+                        },
                         onLongPressStart = { recorder.longPressStarts++ },
                         onLongPressEnd = { recorder.longPressEnds++ },
                         onHorizontalDragStart = { recorder.horizontalStarts++ },
@@ -75,9 +79,10 @@ class PlayerGestureLayerTest {
     }
 
     @Test
-    fun single_tap_fires_immediately_on_release() {
+    fun single_tap_fires_after_double_tap_timeout() {
         val recorder = launchLayer()
         composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.taps == 1 }
         composeRule.waitForIdle()
         assertEquals(1, recorder.taps)
         assertEquals(0, recorder.doubleTaps)
@@ -91,6 +96,7 @@ class PlayerGestureLayerTest {
             advanceEventTime(350L)
             up()
         }
+        composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.taps == 1 }
         composeRule.waitForIdle()
         assertEquals(1, recorder.taps)
         assertEquals(0, recorder.longPressStarts)
@@ -98,13 +104,45 @@ class PlayerGestureLayerTest {
     }
 
     @Test
-    fun double_tap_fires_double_callback_after_first_tap() {
+    fun double_tap_never_fires_single_tap() {
         val recorder = launchLayer()
         composeRule.onRoot().performTouchInput { doubleClick(center) }
         composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.doubleTaps == 1 }
         composeRule.waitForIdle()
         assertEquals(1, recorder.doubleTaps)
-        assertEquals(1, recorder.taps)
+        assertEquals(0, recorder.taps)
+    }
+
+    @Test
+    fun tap_then_drag_does_not_fire_pending_single_tap() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            click(center)
+            val y = center.y
+            swipe(
+                start = Offset(width * 0.15f, y),
+                end = Offset(width * 0.85f, y),
+                durationMillis = 250L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, recorder.taps)
+        assertTrue(recorder.horizontalStarts >= 1)
+    }
+
+    @Test
+    fun double_tap_uses_first_tap_position() {
+        val recorder = launchLayer()
+        composeRule.onRoot().performTouchInput {
+            val left = Offset(width * 0.15f, center.y)
+            val right = Offset(width * 0.85f, center.y)
+            click(left)
+            click(right)
+        }
+        composeRule.waitUntil(timeoutMillis = 1_500L) { recorder.doubleTaps == 1 }
+        composeRule.waitForIdle()
+        assertEquals(1, recorder.doubleTaps)
+        assertTrue(recorder.doubleTapX < 500f)
     }
 
     @Test

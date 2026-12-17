@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +61,7 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
@@ -95,10 +98,12 @@ internal fun FolderTagDialog(
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
+        contentWindowInsets = { appSheetWindowInsets() },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.sheetHorizontal)
                 .padding(bottom = AppSpacing.sheetBottom),
         ) {

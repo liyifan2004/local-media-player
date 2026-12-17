@@ -666,27 +666,11 @@ internal fun SwitchRow(
                     onValueChange = onCheckedChange,
                 ),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                AppFocusIconButton(
-                    onClick = { expanded = !expanded },
-                    modifier = Modifier.size(AppIconSize.s36),
-                    focusCornerRadius = 18.dp,
-                    tooltip = toggleLabel,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Info,
-                        contentDescription = toggleLabel,
-                        tint = if (expanded) appColors.accent else appColors.textTertiary,
-                        modifier = Modifier.size(AppIconSize.s18),
-                    )
-                }
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+            )
             if (expanded) {
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
@@ -696,7 +680,20 @@ internal fun SwitchRow(
                 )
             }
         }
-        Spacer(Modifier.width(Spacing.s8))
+        AppFocusIconButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.size(AppIconSize.s36),
+            focusCornerRadius = 18.dp,
+            tooltip = toggleLabel,
+        ) {
+            Icon(
+                imageVector = AppIcons.Info,
+                contentDescription = toggleLabel,
+                tint = if (expanded) appColors.accent else appColors.textTertiary,
+                modifier = Modifier.size(AppIconSize.s18),
+            )
+        }
+        Spacer(Modifier.width(Spacing.s4))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

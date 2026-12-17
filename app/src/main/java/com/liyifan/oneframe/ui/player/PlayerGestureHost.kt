@@ -65,13 +65,13 @@ internal fun PlayerGestureHost(
     PlayerGestureLayer(
         enabled = enabled && PlayerLockPolicy.canHandleGesture(ui.isControlsLocked),
         horizontalSeekEnabled = gestureHorizontalSeekEnabled,
-        doubleTapEnabled = gestureDoubleTapSeekEnabled,
+        doubleTapEnabled = true,
         longPressEnabled = gestureLongPressSpeedEnabled,
         handlers = PlayerGestureHandlers(
             onTap = {
                 if (isVideo) {
                     ui.controlsVisible = !ui.controlsVisible
-                    ui.interactionTick++
+                    actions.touchControls()
                 }
             },
             onDoubleTap = { position, width ->
@@ -90,7 +90,21 @@ internal fun PlayerGestureHost(
                         actions.seekTo(player.currentPosition + seekStepMs, seekStepMs)
                     }
 
-                    DoubleTapAction.TOGGLE_PLAY -> actions.togglePlayPause()
+                    DoubleTapAction.TOGGLE_PLAY -> {
+                        actions.togglePlayPause()
+                        actions.showHud(
+                            PlayerHud(
+                                icon = if (ui.playWhenReady) AppIcons.PlayArrow else AppIcons.Pause,
+                                text = context.getString(
+                                    if (ui.playWhenReady) {
+                                        R.string.player_hud_playing
+                                    } else {
+                                        R.string.player_hud_paused
+                                    },
+                                ),
+                            ),
+                        )
+                    }
 
                     null -> Unit
                 }

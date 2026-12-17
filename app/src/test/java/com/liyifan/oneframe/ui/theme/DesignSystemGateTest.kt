@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -114,6 +114,28 @@ class DesignSystemGateTest {
         assertTrue(
             "发现禁用模糊/玻璃效果：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun top_insets_use_app_top_safe_insets() {
+        val rawTopInset = Regex("""statusBarsPadding\s*\(|WindowInsets\.statusBars\b""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (!path.startsWith("ui/") || path == "ui/components/AppWindowInsets.kt") return@flatMap emptyList()
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            content.lineSequence().mapIndexedNotNull { index, line ->
+                if (rawTopInset.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
+            }.toList()
+        }
+        assertTrue(
+            "ui/ 下顶部安全区必须统一引用 appTopSafeInsets()（忽略系统栏显隐并包含开孔），禁止裸用 statusBars：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+        val topBar = kotlinSources().first { relativePath(it) == "ui/components/AppTopBar.kt" }
+        assertTrue(
+            "AppTopBar 必须显式使用 appTopSafeInsets()",
+            stripComments(topBar.readText(Charsets.UTF_8)).contains("appTopSafeInsets()"),
         )
     }
 

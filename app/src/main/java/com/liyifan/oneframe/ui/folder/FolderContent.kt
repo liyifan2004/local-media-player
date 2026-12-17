@@ -162,7 +162,9 @@ internal fun FolderGridContent(
             ) { subfolder ->
                 SubfolderGridTile(
                     subfolder = subfolder,
-                    onClick = { onOpenDirectory(subfolder.path) },
+                    onClick = {
+                        if (!uiState.selectionMode) onOpenDirectory(subfolder.path)
+                    },
                 )
             }
         }
@@ -192,9 +194,7 @@ internal fun FolderGridContent(
                     onClick = {
                         if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
                     },
-                    onLongClick = {
-                        if (!uiState.selectionMode) onToggleSelection(item.id)
-                    },
+                    onLongClick = { onToggleSelection(item.id) },
                     onToggleFavorite = { onToggleFavorite(item) },
                     tags = uiState.tagsByMediaId[item.id].orEmpty(),
                     onEditTags = { onEditMediaTags(item.id) },
@@ -285,7 +285,9 @@ internal fun FolderListContent(
             ) { index ->
                 SubfolderListRow(
                     subfolder = uiState.subfolders[index],
-                    onClick = { onOpenDirectory(uiState.subfolders[index].path) },
+                    onClick = {
+                        if (!uiState.selectionMode) onOpenDirectory(uiState.subfolders[index].path)
+                    },
                 )
             }
         }
@@ -313,9 +315,7 @@ internal fun FolderListContent(
                     onClick = {
                         if (uiState.selectionMode) onToggleSelection(item.id) else onItemClick(item.id)
                     },
-                    onLongClick = {
-                        if (!uiState.selectionMode) onToggleSelection(item.id)
-                    },
+                    onLongClick = { onToggleSelection(item.id) },
                     onToggleFavorite = { onToggleFavorite(item) },
                     tags = uiState.tagsByMediaId[item.id].orEmpty(),
                     onEditTags = { onEditMediaTags(item.id) },

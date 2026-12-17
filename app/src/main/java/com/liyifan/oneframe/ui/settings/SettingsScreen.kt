@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -240,6 +241,13 @@ private fun SettingsScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
+    val overviewListState = rememberLazyListState()
+    val pageListState = rememberLazyListState()
+    LaunchedEffect(page) {
+        if (page != SettingsPage.OVERVIEW) {
+            pageListState.scrollToItem(0)
+        }
+    }
     BackHandler(enabled = page != SettingsPage.OVERVIEW) { page = SettingsPage.OVERVIEW }
     val pageTitle = stringResource(
         when (page) {
@@ -276,6 +284,7 @@ private fun SettingsScreen(
             ) {
                 val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
                 LazyColumn(
+                    state = if (page == SettingsPage.OVERVIEW) overviewListState else pageListState,
                     modifier = Modifier
                         .fillMaxHeight()
                         .then(
@@ -372,13 +381,10 @@ private fun SettingsScreen(
                                 ThemeGrid(
                                     selectedTheme = effectiveTheme,
                                     onThemeSelect = { chosen ->
-                                        onThemeSelect(
-                                            StartupThemePolicy.resolve(
-                                                storedThemeKey = chosen.storageKey,
-                                                followSystemTheme = settings.followSystemTheme,
-                                                systemDark = systemDark,
-                                            ),
-                                        )
+                                        if (settings.followSystemTheme) {
+                                            onFollowSystemThemeChange(false)
+                                        }
+                                        onThemeSelect(chosen)
                                     },
                                 )
                             }

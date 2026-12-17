@@ -207,17 +207,19 @@ internal fun MediaGridTile(
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
-            FavoriteToggleButton(
-                isFavorite = item.isFavorite,
-                onClick = onToggleFavorite,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(Spacing.s4)
-                    .background(
-                        color = appColors.surface.copy(alpha = 0.85f),
-                        shape = CircleShape,
-                    ),
-            )
+            if (!isSelectionMode) {
+                FavoriteToggleButton(
+                    isFavorite = item.isFavorite,
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(Spacing.s4)
+                        .background(
+                            color = appColors.surface.copy(alpha = 0.85f),
+                            shape = CircleShape,
+                        ),
+                )
+            }
         }
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         HighlightedText(
@@ -231,8 +233,10 @@ internal fun MediaGridTile(
         )
         Spacer(Modifier.height(Spacing.s4))
         MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
-        Spacer(Modifier.height(Spacing.s4))
-        MediaTagChips(tags = tags, onEditTags = onEditTags)
+        if (!isSelectionMode) {
+            Spacer(Modifier.height(Spacing.s4))
+            MediaTagChips(tags = tags, onEditTags = onEditTags)
+        }
     }
 }
 
@@ -413,7 +417,9 @@ internal fun MediaListRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
                 WatchStatusBadge(positionMs = item.positionMs, durationMs = item.durationMs)
-                MediaTagChips(tags = tags, onEditTags = onEditTags)
+                if (!isSelectionMode) {
+                    MediaTagChips(tags = tags, onEditTags = onEditTags)
+                }
             }
             if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
                 Spacer(Modifier.height(Spacing.s4))
@@ -426,10 +432,12 @@ internal fun MediaListRow(
                 )
             }
         }
-        FavoriteToggleButton(
-            isFavorite = item.isFavorite,
-            onClick = onToggleFavorite,
-        )
+        if (!isSelectionMode) {
+            FavoriteToggleButton(
+                isFavorite = item.isFavorite,
+                onClick = onToggleFavorite,
+            )
+        }
     }
 }
 

@@ -233,6 +233,16 @@ class PlaybackQueueHandoffInstrumentedTest {
         assertFalse(absentCurrent.hasNext)
     }
 
+    @Test
+    fun session_resume_position_remembers_latest_reported_position() {
+        val audioA = item("a_audio.wav")
+        val viewModel = launchPlayer(audioA.id)
+        awaitLoaded(viewModel)
+        assertNull(viewModel.sessionResumePositionMs(audioA.id))
+        viewModel.recordPosition(42_000L, 60_000L)
+        assertEquals(42_000L, viewModel.sessionResumePositionMs(audioA.id))
+    }
+
     private fun plannedItem(
         fileName: String,
         title: String,

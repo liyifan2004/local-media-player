@@ -2,7 +2,8 @@ module: ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppTopBar.kt: AppTopBar 统一顶栏（可选返回、标题/副标题、右侧 48dp 图标操作区，底部 1dp borderSubtle 发丝分隔线）
+  AppWindowInsets.kt: appTopSafeInsets()（忽略系统栏显隐的状态栏+横向系统栏+屏幕开孔安全区）与 appSheetWindowInsets()（弹层顶部/横向 + 底部安全区），所有顶栏、播放器顶部浮层与 ModalBottomSheet 共用
+  AppTopBar.kt: AppTopBar 统一顶栏（显式 windowInsets = appTopSafeInsets()，可选返回、标题/副标题、右侧 48dp 图标操作区，底部 1dp borderSubtle 发丝分隔线）
   AppButtons.kt: AppPrimaryButton（加载中保持 accent 底与 onAccent 转圈、loading 语义 stateDescription/liveRegion）与 AppSecondaryButton（surfaceElevated + outline 1dp），统一 48dp 高与 10dp 圆角
   SectionHeader.kt: SectionHeader 区块标题（titleMedium 且 heading 语义的标题 + 可选 bodySmall 计数 + 可选 trailing 操作槽，无装饰色条）
   BreadcrumbBar.kt: BreadcrumbBar 横向滚动路径（domain.Breadcrumb、当前层级 textPrimary、父级可点并自动滚到末尾、每级 48dp 触控高度）

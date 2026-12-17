@@ -213,6 +213,7 @@ fun AutoHideControlsEffect(
         isDraggingSeek,
         isVerticalAdjusting,
         isLocked,
+        isVideo,
     ) {
         if (controlsVisible &&
             !isLocked &&

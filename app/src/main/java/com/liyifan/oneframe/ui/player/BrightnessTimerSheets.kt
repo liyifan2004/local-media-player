@@ -77,6 +77,7 @@ fun BrightnessSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(
                 start = AppSpacing.sheetHorizontal,

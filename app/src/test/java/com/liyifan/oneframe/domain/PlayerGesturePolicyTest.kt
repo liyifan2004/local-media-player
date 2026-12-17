@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.PlayerGesturePolicy 与 DoubleTapAction
-[OUTPUT]: 导出 PlayerGesturePolicyTest（双击禁用返回 null、横向滑动开关与非法位移判断、长按倍速开关判断测试）
+[OUTPUT]: 导出 PlayerGesturePolicyTest（双击快进/快退关闭时保留中间播放暂停、两侧返回 null、横向滑动开关与非法位移判断、长按倍速开关判断测试）
 [POS]: domain 层播放手势开关纯规则的单元测试。锁定三个手势开关关闭时不触发对应手势，且非法位移不执行横向 seek。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,11 +15,16 @@ import org.junit.Test
 
 class PlayerGesturePolicyTest {
     @Test
-    fun effectiveDoubleTapAction_returns_action_only_when_enabled() {
+    fun effectiveDoubleTapAction_keeps_center_toggle_when_seek_disabled() {
         DoubleTapAction.entries.forEach { action ->
             assertEquals(action, PlayerGesturePolicy.effectiveDoubleTapAction(true, action))
-            assertNull(PlayerGesturePolicy.effectiveDoubleTapAction(false, action))
         }
+        assertNull(PlayerGesturePolicy.effectiveDoubleTapAction(false, DoubleTapAction.REWIND))
+        assertNull(PlayerGesturePolicy.effectiveDoubleTapAction(false, DoubleTapAction.FORWARD))
+        assertEquals(
+            DoubleTapAction.TOGGLE_PLAY,
+            PlayerGesturePolicy.effectiveDoubleTapAction(false, DoubleTapAction.TOGGLE_PLAY),
+        )
     }
 
     @Test
