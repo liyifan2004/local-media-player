@@ -45,13 +45,13 @@ sealed interface FolderMessage {
     data class Undoable(override val text: String) : FolderMessage
 
     data class LocalizedInfo(
-        @StringRes val resId: Int,
+        val resId: Int,
         val args: List<Any> = emptyList(),
         val quantity: Int? = null,
     ) : FolderMessage
 
     data class LocalizedUndoable(
-        @StringRes val resId: Int,
+        val resId: Int,
         val args: List<Any> = emptyList(),
         val quantity: Int? = null,
     ) : FolderMessage

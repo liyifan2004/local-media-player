@@ -95,7 +95,7 @@ sealed interface HomeUiState {
 
 /** 首页一次性提示与重命名错误消息；resId 与 args 交由页面按当前语言解析文案。 */
 data class HomeMessage(
-    @StringRes val resId: Int,
+    val resId: Int,
     val args: List<Any> = emptyList(),
     /** 为 true 时 Snackbar 提供「撤销」操作，回调 HomeViewModel.undoClearRecentlyPlayed。 */
     val undoable: Boolean = false,

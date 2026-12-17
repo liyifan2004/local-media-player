@@ -452,6 +452,7 @@ class PlaybackService : MediaSessionService() {
 }
 
 /** 按队列能力构建 MediaSession 可用播放器命令：可切时补充上一首/下一首，不可切时移除对应命令。 */
+@androidx.annotation.OptIn(UnstableApi::class)
 internal fun buildQueueAwarePlayerCommands(
     baseCommands: Player.Commands,
     canGoNext: Boolean,
@@ -459,10 +460,8 @@ internal fun buildQueueAwarePlayerCommands(
 ): Player.Commands = baseCommands.buildUpon()
     .removeIf(Player.COMMAND_SEEK_TO_NEXT, !canGoNext)
     .removeIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, !canGoNext)
-    .removeIf(Player.COMMAND_SEEK_TO_NEXT_WINDOW, !canGoNext)
     .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS, !canGoPrevious)
     .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, !canGoPrevious)
-    .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW, !canGoPrevious)
     .addIf(Player.COMMAND_SEEK_TO_NEXT, canGoNext)
     .addIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, canGoNext)
     .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, canGoPrevious)

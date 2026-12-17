@@ -36,7 +36,7 @@ enum class HiddenMediaError {
 
 /** 隐藏媒体页一次性提示消息；参数由页面按当前语言资源解析。 */
 data class HiddenMediaMessage(
-    @StringRes val resId: Int,
+    val resId: Int,
     val args: List<Any> = emptyList(),
     val quantity: Int? = null,
 )
