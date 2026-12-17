@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（Hero 聚焦主播放按钮、返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（Hero 聚焦主播放按钮、返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -130,12 +130,24 @@ fun HomeRoute(
     )
 
     val importOpenLabel = stringResource(R.string.home_import_result_open_action)
-    LaunchedEffect(importResultMessage) {
+    val readyFolders = (uiState as? HomeUiState.Ready)?.folders
+    LaunchedEffect(importResultMessage, importResultSourcePaths, readyFolders) {
         val message = importResultMessage ?: return@LaunchedEffect
-        val sourcePaths = importResultSourcePaths
-        val targetFolder = (latestUiState as? HomeUiState.Ready)?.folders
-            ?.firstOrNull { summary -> summary.folder.sourcePath in sourcePaths }
-            ?.folder
+        val ready = latestUiState as? HomeUiState.Ready ?: return@LaunchedEffect
+        val sourcePathKeys = importResultSourcePaths
+            .map { path -> MediaFolderTree.normalizePath(path) }
+            .filter { path -> path.isNotEmpty() }
+            .toSet()
+        val targetFolder = if (sourcePathKeys.isEmpty()) {
+            null
+        } else {
+            ready.folders.firstOrNull { summary ->
+                MediaFolderTree.normalizePath(summary.folder.sourcePath) in sourcePathKeys
+            }?.folder
+        }
+        if (sourcePathKeys.isNotEmpty() && targetFolder == null) {
+            return@LaunchedEffect
+        }
         onImportResultMessageShown()
         snackbarScope.launch {
             val result = if (targetFolder != null) {
@@ -228,15 +240,15 @@ fun HomeRoute(
         )
     }
 
-    val readyFolders = (uiState as? HomeUiState.Ready)?.folders.orEmpty()
+    val readyFolderSummaries = readyFolders.orEmpty()
     val pendingDelete = pendingDeleteId?.let { id ->
-        readyFolders.firstOrNull { summary -> summary.folder.id == id }
+        readyFolderSummaries.firstOrNull { summary -> summary.folder.id == id }
     }
     val pendingRename = pendingRenameId?.let { id ->
-        readyFolders.firstOrNull { summary -> summary.folder.id == id }
+        readyFolderSummaries.firstOrNull { summary -> summary.folder.id == id }
     }
     val pendingExpand = pendingExpandId?.let { id ->
-        readyFolders.firstOrNull { summary -> summary.folder.id == id }
+        readyFolderSummaries.firstOrNull { summary -> summary.folder.id == id }
     }
     pendingDelete?.let { summary ->
         DeleteFolderDialog(
@@ -509,7 +521,26 @@ internal fun HomeScreen(
             }
         },
     ) { padding ->
-        when (val state = uiState) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (expandedLayout) {
+                HomeNavigationRail(
+                    onSearchClick = onSearchClick,
+                    onHistoryClick = onHistoryClick,
+                    onFavoritesClick = onFavoritesClick,
+                    onSettingsClick = onSettingsClick,
+                    modifier = Modifier.padding(
+                        top = padding.calculateTopPadding(),
+                        bottom = padding.calculateBottomPadding(),
+                    ),
+                )
+            }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            ) {
+                val contentWidthDp = maxWidth.value
+                when (val state = uiState) {
             HomeUiState.Loading -> {
                 Box(
                     modifier = Modifier
@@ -548,42 +579,23 @@ internal fun HomeScreen(
             is HomeUiState.Ready -> {
                 val sections = readySections.orEmpty()
                 if (sections.isEmpty()) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (expandedLayout) {
-                            HomeNavigationRail(
-                                onSearchClick = onSearchClick,
-                                onHistoryClick = onHistoryClick,
-                                onFavoritesClick = onFavoritesClick,
-                                onSettingsClick = onSettingsClick,
-                                modifier = Modifier.padding(
-                                    top = padding.calculateTopPadding(),
-                                    bottom = padding.calculateBottomPadding(),
-                                ),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            EmptyHome(
-                                onImportClick = onImportClick,
-                                onNetworkMediaClick = onNetworkMediaClick,
-                                actionModifier = Modifier.focusRequester(initialFocusRequester),
-                            )
-                        }
+                        EmptyHome(
+                            onImportClick = onImportClick,
+                            onNetworkMediaClick = onNetworkMediaClick,
+                            actionModifier = Modifier.focusRequester(initialFocusRequester),
+                        )
                     }
                 } else {
                     val homeColumns = ScreenLayoutPolicy.gridColumns(
-                        widthDp,
+                        contentWidthDp,
                         if (televisionDevice) 280f else 180f,
                     )
-                    val expanded = expandedLayout
                     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
                     val rootFolderName = stringResource(R.string.home_internal_storage)
                     val folderNames = remember(state.folders, unnamedFolderFallback, rootFolderName) {
@@ -605,27 +617,10 @@ internal fun HomeScreen(
                         .firstOrNull()
                         ?.folder
                         ?.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize(),
-                    ) {
-                        if (expanded) {
-                            HomeNavigationRail(
-                                onSearchClick = onSearchClick,
-                                onHistoryClick = onHistoryClick,
-                                onFavoritesClick = onFavoritesClick,
-                                onSettingsClick = onSettingsClick,
-                                modifier = Modifier.padding(
-                                    top = padding.calculateTopPadding(),
-                                    bottom = padding.calculateBottomPadding(),
-                                ),
-                            )
-                        }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(homeColumns),
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxSize()
                             .focusRestorer(),
                         contentPadding = PaddingValues(
                             start = AppSpacing.screenHorizontal,
@@ -808,13 +803,15 @@ internal fun HomeScreen(
                                             )
                                         }
                                     }
-                                }                            }
+                                }
+                            }
                         }
-                    }
                     }
                 }
             }
+            }
         }
+    }
     }
     }
 }

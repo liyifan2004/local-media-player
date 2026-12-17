@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请、pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar 且首次就绪焦点只请求一次；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，首次就绪才请求初始焦点且搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请（主浏览与搜索态均传入），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar 且首次就绪焦点只请求一次；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，首次就绪才请求初始焦点且搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -125,12 +125,15 @@ fun ImportRoute(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         val granted = MediaPermissions.hasPermission(context)
+        val limited = MediaPermissions.hasLimitedAccess(context)
         hasPermission = granted
-        limitedAccess = MediaPermissions.hasLimitedAccess(context)
+        limitedAccess = limited
         if (granted) {
             deniedOnce = false
             permanentlyDenied = false
             permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, false).apply()
+            // 部分授权（limitedAccess 仍为 true）时 permissionLevel 不变，仍需强制重扫以纳入新授权媒体。
+            viewModel.loadCandidates(force = true)
         } else {
             deniedOnce = true
             val activity = context.findActivity()
@@ -147,13 +150,18 @@ fun ImportRoute(
 
     LifecycleResumeEffect(Unit) {
         val granted = MediaPermissions.hasPermission(context)
+        val limited = MediaPermissions.hasLimitedAccess(context)
+        val permissionChanged = granted != hasPermission || limited != limitedAccess
         hasPermission = granted
-        limitedAccess = MediaPermissions.hasLimitedAccess(context)
+        limitedAccess = limited
         if (granted) {
             deniedOnce = false
             if (permanentlyDenied) {
                 permanentlyDenied = false
                 permissionPrefs.edit().putBoolean(KEY_PERMANENTLY_DENIED, false).apply()
+            }
+            if (permissionChanged) {
+                viewModel.loadCandidates(force = true)
             }
         } else if (!permanentlyDenied && deniedOnce) {
             val activity = context.findActivity()
@@ -671,6 +679,7 @@ private fun ImportContent(
                                 item(key = "limited-banner") {
                                     LimitedAccessBanner(
                                         onOpenSettings = onOpenSettings,
+                                        onRequestMoreAccess = onRequestMoreAccess,
                                         modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                                     )
                                 }

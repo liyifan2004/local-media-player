@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、Dispatchers.IO、combine、first、launch 与 withContext；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源，未知类型回退通用损坏提示；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库；取消或返回键仅清空待确认数据不写库。
+[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、encodePendingBackupImport/decodePendingBackupImport、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，设置与媒体库导入统一使用通配 MIME 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源，未知类型回退通用损坏提示；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库，支持 returnFocusRequester 关闭归还；待确认导入与结果文案经 rememberSaveable 保存（编码为可恢复文本，损坏时视为缺失），取消或返回键仅清空待确认数据不写库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,9 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +71,54 @@ internal sealed interface PendingBackupImport {
     ) : PendingBackupImport
 }
 
+private const val PENDING_SETTINGS_PREFIX = "settings:"
+private const val PENDING_LIBRARY_PREFIX = "library:"
+private const val PENDING_LIBRARY_FIELD_COUNT = 6
+
+/** 将待确认导入编码为可随 rememberSaveable 恢复的单行文本；null 表示无待确认导入。 */
+internal fun encodePendingBackupImport(pending: PendingBackupImport?): String? = when (pending) {
+    null -> null
+    is PendingBackupImport.SettingsImport ->
+        PENDING_SETTINGS_PREFIX + AppSettingsBackup.encode(pending.settings)
+    is PendingBackupImport.LibraryImport -> listOf(
+        PENDING_LIBRARY_PREFIX,
+        pending.totalCount.toString(),
+        pending.matchedCount.toString(),
+        pending.skippedCount.toString(),
+        pending.taggedCount.toString(),
+        LibraryBackup.encode(pending.entries),
+    ).joinToString("\n")
+}
+
+/** 从保存文本恢复待确认导入；损坏或无法解码时返回 null 视为恢复缺失。 */
+internal fun decodePendingBackupImport(raw: String?): PendingBackupImport? {
+    if (raw == null) return null
+    if (raw.startsWith(PENDING_SETTINGS_PREFIX)) {
+        val encoded = raw.removePrefix(PENDING_SETTINGS_PREFIX)
+        val decoded = AppSettingsBackup.decode(encoded) as? AppSettingsBackup.DecodeResult.Success
+            ?: return null
+        return PendingBackupImport.SettingsImport(decoded.settings)
+    }
+    if (raw.startsWith(PENDING_LIBRARY_PREFIX)) {
+        val parts = raw.split("\n", limit = PENDING_LIBRARY_FIELD_COUNT)
+        if (parts.size < PENDING_LIBRARY_FIELD_COUNT) return null
+        val totalCount = parts[1].toIntOrNull() ?: return null
+        val matchedCount = parts[2].toIntOrNull() ?: return null
+        val skippedCount = parts[3].toIntOrNull() ?: return null
+        val taggedCount = parts[4].toIntOrNull() ?: return null
+        val entries = (LibraryBackup.decode(parts[5]) as? LibraryBackup.DecodeResult.Success)
+            ?.entries ?: return null
+        return PendingBackupImport.LibraryImport(
+            entries = entries,
+            totalCount = totalCount,
+            matchedCount = matchedCount,
+            skippedCount = skippedCount,
+            taggedCount = taggedCount,
+        )
+    }
+    return null
+}
+
 internal class SettingsBackupControls(
     val backupMessage: String?,
     val libraryBackupMessage: String?,
@@ -93,9 +143,15 @@ internal fun rememberSettingsBackupControls(
 ): SettingsBackupControls {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var backupMessage by remember { mutableStateOf<String?>(null) }
-    var libraryBackupMessage by remember { mutableStateOf<String?>(null) }
-    var pendingImport by remember { mutableStateOf<PendingBackupImport?>(null) }
+    var backupMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var libraryBackupMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImportPayload by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingImport = remember(pendingImportPayload) {
+        decodePendingBackupImport(pendingImportPayload)
+    }
+    val setPendingImport: (PendingBackupImport?) -> Unit = { pending ->
+        pendingImportPayload = encodePendingBackupImport(pending)
+    }
     var importInProgress by remember { mutableStateOf(false) }
     var settingsBusy by remember { mutableStateOf(false) }
     var libraryBusy by remember { mutableStateOf(false) }
@@ -168,7 +224,7 @@ internal fun rememberSettingsBackupControls(
                             when (decoded) {
                                 is AppSettingsBackup.DecodeResult.Success -> {
                                     if (pendingImport == null && !importInProgress) {
-                                        pendingImport = PendingBackupImport.SettingsImport(decoded.settings)
+                                        setPendingImport(PendingBackupImport.SettingsImport(decoded.settings))
                                     }
                                 }
                                 is AppSettingsBackup.DecodeResult.Failure -> {
@@ -294,7 +350,7 @@ internal fun rememberSettingsBackupControls(
                                             null
                                         }
                                         if (preview != null) {
-                                            pendingImport = preview
+                                            setPendingImport(preview)
                                         }
                                     }
                                 }
@@ -334,7 +390,7 @@ internal fun rememberSettingsBackupControls(
                         } catch (error: Exception) {
                             context.getString(R.string.settings_backup_error_write_file)
                         }
-                        pendingImport = null
+                        setPendingImport(null)
                         importInProgress = false
                         reportBackupResult(
                             if (failure == null) {
@@ -347,7 +403,7 @@ internal fun rememberSettingsBackupControls(
                     is PendingBackupImport.LibraryImport -> {
                         val target = mediaRepository
                         if (target == null) {
-                            pendingImport = null
+                            setPendingImport(null)
                             importInProgress = false
                             reportLibraryBackupResult(
                                 context.getString(
@@ -359,7 +415,7 @@ internal fun rememberSettingsBackupControls(
                             val imported = withContext(Dispatchers.IO) {
                                 runCatching { target.backup.importLibraryBackup(pending.entries) }
                             }
-                            pendingImport = null
+                            setPendingImport(null)
                             importInProgress = false
                             imported.fold(
                                 onSuccess = { stats ->
@@ -413,7 +469,7 @@ internal fun rememberSettingsBackupControls(
 
     val onDismissPendingImport: () -> Unit = {
         if (!importInProgress) {
-            pendingImport = null
+            setPendingImport(null)
         }
     }
 
@@ -464,6 +520,7 @@ internal fun BackupImportConfirmDialog(
     importInProgress: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val title: String
     val message: String
@@ -514,6 +571,7 @@ internal fun BackupImportConfirmDialog(
     AppAlertDialog(
         onDismissRequest = { if (!importInProgress) onDismiss() },
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         modifier = Modifier.semantics { paneTitle = title },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,

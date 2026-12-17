@@ -405,7 +405,7 @@ internal fun NetworkMediaDialog(
     editingEntry?.let { original ->
         var editUrl by rememberSaveable(original.url) { mutableStateOf(original.url) }
         var editTitle by rememberSaveable(original.url) { mutableStateOf(original.title) }
-        var editError by remember(original.url) { mutableStateOf<String?>(null) }
+        var editError by rememberSaveable(original.url) { mutableStateOf<String?>(null) }
         val editTitleFocusRequester = remember(original.url) { FocusRequester() }
         val editUrlFocusRequester = remember(original.url) { FocusRequester() }
         LaunchedEffect(original.url) {

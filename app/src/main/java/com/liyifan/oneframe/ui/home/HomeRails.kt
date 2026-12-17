@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus.focusRestorer、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时展示已播放进度文本，卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -260,9 +260,8 @@ internal fun FavoriteCard(
             Spacer(Modifier.height(Spacing.s4))
             Text(
                 text = stringResource(
-                    R.string.home_watched_progress_format,
+                    R.string.home_recent_watched_format,
                     formatDuration(item.positionMs),
-                    formatDuration(item.durationMs),
                 ),
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 color = appColors.textSecondary,

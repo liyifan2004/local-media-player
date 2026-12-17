@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
-[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
-[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
+[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、encodePendingPlaylistImport/decodePendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
+[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态（经 rememberSaveable 编码保存恢复，损坏视为缺失）与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -25,6 +26,8 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +68,58 @@ internal data class PendingPlaylistImport(
     val fileNameMatchedCount: Int = 0,
     val unmatchedTitles: List<String> = emptyList(),
 )
+
+private const val PENDING_PLAYLIST_FIELD_COUNT = 7
+
+/** 将待确认播放列表导入编码为单行可保存文本；标题经 URL 编码避免分隔符冲突。 */
+internal fun encodePendingPlaylistImport(pending: PendingPlaylistImport?): String? {
+    if (pending == null) return null
+    val titles = pending.unmatchedTitles.joinToString(",") { title ->
+        URLEncoder.encode(title, "UTF-8")
+    }
+    return listOf(
+        pending.firstMediaId.toString(),
+        pending.matchedCount.toString(),
+        pending.unmatchedCount.toString(),
+        pending.duplicateCount.toString(),
+        pending.fileNameMatchedCount.toString(),
+        pending.mediaIds.joinToString(","),
+        titles,
+    ).joinToString("|")
+}
+
+/** 从保存文本恢复待确认播放列表导入；损坏时返回 null 视为恢复缺失。 */
+internal fun decodePendingPlaylistImport(raw: String?): PendingPlaylistImport? {
+    if (raw == null) return null
+    val parts = raw.split("|", limit = PENDING_PLAYLIST_FIELD_COUNT)
+    if (parts.size < PENDING_PLAYLIST_FIELD_COUNT) return null
+    val firstMediaId = parts[0].toLongOrNull() ?: return null
+    val matchedCount = parts[1].toIntOrNull() ?: return null
+    val unmatchedCount = parts[2].toIntOrNull() ?: return null
+    val duplicateCount = parts[3].toIntOrNull() ?: return null
+    val fileNameMatchedCount = parts[4].toIntOrNull() ?: return null
+    val mediaIds = if (parts[5].isEmpty()) {
+        emptyList()
+    } else {
+        parts[5].split(",").map { token -> token.toLongOrNull() ?: return null }
+    }
+    val unmatchedTitles = if (parts[6].isEmpty()) {
+        emptyList()
+    } else {
+        runCatching {
+            parts[6].split(",").map { token -> URLDecoder.decode(token, "UTF-8") }
+        }.getOrNull() ?: return null
+    }
+    return PendingPlaylistImport(
+        mediaIds = mediaIds,
+        firstMediaId = firstMediaId,
+        matchedCount = matchedCount,
+        unmatchedCount = unmatchedCount,
+        duplicateCount = duplicateCount,
+        fileNameMatchedCount = fileNameMatchedCount,
+        unmatchedTitles = unmatchedTitles,
+    )
+}
 
 internal fun matchPlaylistToLibrary(
     entries: List<M3uEntry>,
@@ -218,10 +273,16 @@ internal fun rememberFolderPlaylistImport(
     val latestOnPlayQueue by rememberUpdatedState(onPlayQueue)
     val latestOnMessage by rememberUpdatedState(onMessage)
     var isImporting by remember { mutableStateOf(false) }
-    var pendingImport by remember { mutableStateOf<PendingPlaylistImport?>(null) }
+    var pendingImportPayload by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingImport = remember(pendingImportPayload) {
+        decodePendingPlaylistImport(pendingImportPayload)
+    }
+    val setPendingImport: (PendingPlaylistImport?) -> Unit = { pending ->
+        pendingImportPayload = encodePendingPlaylistImport(pending)
+    }
 
     LaunchedEffect(resetKey) {
-        pendingImport = null
+        setPendingImport(null)
     }
 
     val launcher = rememberLauncherForActivityResult(
@@ -253,7 +314,7 @@ internal fun rememberFolderPlaylistImport(
                             context.getString(R.string.folder_playlist_import_no_match),
                         )
                     } else if (shouldConfirmPlaylistImport(queue)) {
-                        pendingImport = pendingPlaylistImportFor(queue)
+                        setPendingImport(pendingPlaylistImportFor(queue))
                     } else {
                         latestOnPlayQueue(queue.mediaIds)
                     }
@@ -278,7 +339,7 @@ internal fun rememberFolderPlaylistImport(
         pendingImport = pendingImport,
         onImportRequested = {
             if (!isImporting && pendingImport == null) {
-                pendingImport = null
+                setPendingImport(null)
                 isImporting = true
                 val launched = runCatching { launcher.launch(PLAYLIST_IMPORT_MIME_TYPES) }
                 if (launched.isFailure) {
@@ -289,11 +350,11 @@ internal fun rememberFolderPlaylistImport(
         },
         onConfirmPendingImport = {
             val pending = pendingImport
-            pendingImport = null
+            setPendingImport(null)
             if (pending != null) latestOnPlayQueue(pending.mediaIds)
         },
         onDismissPendingImport = {
-            pendingImport = null
+            setPendingImport(null)
         },
     )
 }

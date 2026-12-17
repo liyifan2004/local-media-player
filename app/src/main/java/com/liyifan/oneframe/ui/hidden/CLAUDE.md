@@ -3,5 +3,5 @@ level: L2
 parent: ../CLAUDE.md
 members:
   HiddenMediaViewModel.kt: 隐藏媒体状态持有者；注入 MediaRepository 观察 observeHiddenItems 输出 Loading/Error/List，retryLoad 重订阅；unhide 按 id 去重、unhideAll 批量恢复并比较受影响数提示部分失败；异常记录 AppLog 并转为资源化消息，消息经 Channel 一次性交付
-  HiddenMediaScreen.kt: 隐藏媒体页；HiddenMediaRoute 装配 HiddenMediaViewModel 并按复数资源消费消息展示 Snackbar；HiddenMediaScreen 渲染加载/错误重试/空态（含返回媒体库操作）/列表四态，行卡片经 AppCardContainer 渲染，全部恢复确认弹窗可见性经 rememberSaveable 保留，操作忙碌时禁用取消隐藏与全部恢复，首次就绪焦点只请求一次且列表挂 focusRestorer 与 contentType 并通过 contentPadding 消费 Scaffold 内边距，AppTopBar 带 paneTitle，全部恢复经 AppAlertDialog 复数确认，附空态预览
+  HiddenMediaScreen.kt: 隐藏媒体页；HiddenMediaRoute 装配 HiddenMediaViewModel 并按复数资源消费消息展示 Snackbar；HiddenMediaScreen 渲染加载/错误重试/空态（含返回媒体库操作）/列表四态，行卡片经 AppCardContainer 渲染且窄宽（低于约 308dp）或大字号时操作移至正文下方，宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留，操作忙碌时禁用取消隐藏与全部恢复，首次就绪焦点只请求一次且列表挂 focusRestorer 与 contentType 并通过 contentPadding 消费 Scaffold 内边距，AppTopBar 带 paneTitle，全部恢复经 AppAlertDialog 复数确认，附空态预览
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

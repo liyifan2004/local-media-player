@@ -129,8 +129,6 @@
     <string name="folder_action_enter_selection">进入多选</string>
     <string name="folder_favorite_add">收藏</string>
     <string name="folder_favorite_remove">取消收藏</string>
-    <string name="folder_media_meta_progress">已播放 %1$s / %2$s</string>
-    <string name="folder_media_meta_duration">%1$s，时长 %2$s</string>
     <string name="folder_media_type_video">视频</string>
     <string name="folder_media_type_audio">音频</string>
     <string name="folder_list_meta_added_format">添加于 %1$s</string>

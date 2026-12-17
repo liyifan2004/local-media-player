@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、FlowRow、Spacer、fillMaxWidth、height、heightIn）与 selection.selectableGroup；Material3（MaterialTheme）；runtime.Composable；ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（PlayerOrientationOption、PlayerOrientationPolicy）、同包 SettingLabel 与 playerOrientationLabelRes、ui.components.ChoiceChip、ui.theme（AppSpacing）
-[OUTPUT]: 导出 PlayerOrientationSection（播放器屏幕方向三档 ChoiceChip 选择区块）
-[POS]: ui/settings 的播放器屏幕方向选择控件。SettingsScreen 在播放与手势分组中调用；FlowRow 换行避免大字体截断，selectableGroup 带区块描述语义与 RadioButton 内置选中语义，不重复设置 stateDescription，48dp 最小触达；标题、说明与选项标签经 stringResource 读取设置资源，不持有状态，选中经回调传出。
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、FlowRow、Spacer、fillMaxWidth、height、heightIn）与 selection.selectableGroup；Material3（MaterialTheme）；runtime.Composable；ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（PlayerOrientationOption、PlayerOrientationPolicy、ScreenLayoutPolicy、ScreenWidthClass）、同包 SettingLabel 与 playerOrientationLabelRes、ui.components.ChoiceChip、ui.theme（AppSpacing）
+[OUTPUT]: 导出 isPlayerOrientationApplicable 纯规则与 PlayerOrientationSection（播放器屏幕方向三档 ChoiceChip 选择区块）
+[POS]: ui/settings 的播放器屏幕方向选择控件。SettingsScreen 仅在 isPlayerOrientationApplicable 为真时调用；FlowRow 换行避免大字体截断，selectableGroup 带区块描述语义与 RadioButton 内置选中语义，不重复设置 stateDescription，48dp 最小触达；标题、说明与选项标签经 stringResource 读取设置资源，不持有状态，选中经回调传出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,8 +24,21 @@ import androidx.compose.ui.semantics.semantics
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.domain.PlayerOrientationPolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
+
+/** 播放器屏幕方向设置是否生效：仅非 TV、非多窗口且最短边属紧凑手机（与 PlayerOrientationEffects 判定一致）。 */
+internal fun isPlayerOrientationApplicable(
+    televisionDevice: Boolean,
+    windowWidthDp: Float,
+    windowHeightDp: Float,
+    inMultiWindow: Boolean = false,
+): Boolean {
+    if (televisionDevice || inMultiWindow) return false
+    return ScreenLayoutPolicy.widthClass(minOf(windowWidthDp, windowHeightDp)) == ScreenWidthClass.COMPACT
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

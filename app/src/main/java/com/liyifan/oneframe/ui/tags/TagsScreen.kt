@@ -455,7 +455,7 @@ private fun EditTagDialog(
     onMerge: () -> Unit,
 ) {
     var name by rememberSaveable(tag.id) { mutableStateOf(tag.name) }
-    var editError by remember(tag.id) { mutableStateOf<TagsError?>(null) }
+    var editError by rememberSaveable(tag.id) { mutableStateOf<TagsError?>(null) }
     val focusRequester = remember(tag.id) { FocusRequester() }
     val errorText = when (val currentError = editError) {
         null -> null
@@ -561,7 +561,7 @@ private fun MergeTagDialog(
 ) {
     val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
     var selectedTargetId by rememberSaveable(sourceTag.id) { mutableStateOf<Long?>(null) }
-    var error by remember(sourceTag.id) { mutableStateOf<TagsError?>(null) }
+    var error by rememberSaveable(sourceTag.id) { mutableStateOf<TagsError?>(null) }
     var searchQuery by rememberSaveable(sourceTag.id) { mutableStateOf("") }
     val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
     val normalizedSearch = TagPolicy.normalizeName(searchQuery)
@@ -661,7 +661,7 @@ private fun MergeTagDialog(
                                         text = target.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = if (busy) appColors.textTertiary else appColors.textPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(Modifier.height(AppSpacing.tightGap))

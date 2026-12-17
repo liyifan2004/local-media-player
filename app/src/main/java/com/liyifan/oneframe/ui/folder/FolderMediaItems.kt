@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；长按操作菜单关闭后焦点归还行节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；长按操作菜单关闭后焦点归还行节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行与隐藏媒体行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,10 +18,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +49,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -72,7 +76,6 @@ import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
-import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -240,13 +243,13 @@ internal fun MediaGridTile(
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(Spacing.s4))
-        MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+        MediaMetaText(item = item)
         if (!isSelectionMode) {
             Spacer(Modifier.height(Spacing.s4))
             MediaTagChips(tags = tags, onEditTags = null)
         }
     }
-    if (!isSelectionMode) {
+    if (!isSelectionMode && item.isFavorite) {
         FavoriteToggleButton(
             title = item.title,
             isFavorite = item.isFavorite,
@@ -408,169 +411,245 @@ internal fun MediaListRow(
     )
     var menuExpanded by remember { mutableStateOf(false) }
     val menuTriggerRequester = remember { FocusRequester() }
-    Box(modifier = Modifier.fillMaxWidth()) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
-            .then(
-                if (isSelected) {
-                    Modifier.border(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent, shape)
-                } else {
-                    Modifier
-                },
-            )
-            .focusRequester(menuTriggerRequester)
-            .combinedClickable(
-                onClickLabel = clickLabel,
-                onLongClickLabel = longClickLabel,
-                role = Role.Button,
-                onLongClick = {
-                    if (isSelectionMode) onLongClick() else menuExpanded = true
-                },
-                onClick = onClick,
-            )
-            .semantics { if (isSelectionMode) selected = isSelected }
-            .padding(
-                horizontal = AppList.rowPaddingHorizontal,
-                vertical = AppList.rowPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (isSelectionMode) {
-            SelectionMarker(
-                isSelected = isSelected,
-                modifier = Modifier.padding(end = Spacing.s8),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .width(AppList.mediaThumbWidth)
-                .height(AppList.mediaThumbHeight)
-                .clip(MaterialTheme.shapes.small),
-        ) {
-            MediaThumbnail(
-                uri = item.uri,
-                mediaType = item.mediaType,
-                modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
-                iconSize = AppIconSize.s24,
-                showBorder = false,
-            )
-            if (item.durationMs > 0L) {
-                DurationBadge(
-                    durationMs = item.durationMs,
+    val surfaceModifier = Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(if (isSelected) appColors.accentContainer else Color.Transparent, shape)
+        .then(
+            if (isSelected) {
+                Modifier.border(AppComponentTokens.SelectionBorderWidthCompact, appColors.accent, shape)
+            } else {
+                Modifier
+            },
+        )
+    val interactionModifier = Modifier
+        .focusRequester(menuTriggerRequester)
+        .combinedClickable(
+            onClickLabel = clickLabel,
+            onLongClickLabel = longClickLabel,
+            role = Role.Button,
+            onLongClick = {
+                if (isSelectionMode) onLongClick() else menuExpanded = true
+            },
+            onClick = onClick,
+        )
+        .semantics { if (isSelectionMode) selected = isSelected }
+    val rowPadding = Modifier.padding(
+        horizontal = AppList.rowPaddingHorizontal,
+        vertical = AppList.rowPaddingVertical,
+    )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useStackedActions = maxWidth < CompactRowWidthThreshold ||
+            LocalDensity.current.fontScale >= LargeFontScaleThreshold
+        if (useStackedActions) {
+            Column(modifier = surfaceModifier) {
+                Row(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(Spacing.s4),
-                )
-            }
-            if (item.positionMs > 0L && item.durationMs > 0L) {
-                PlaybackProgressBar(
-                    progress = progress,
-                    trackColor = MediaOverlayTokens.ProgressTrack,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
-            }
-        }
-        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-        Column(modifier = Modifier.weight(1f)) {
-            HighlightedText(
-                text = item.title,
-                query = highlightQuery,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-                highlightColor = appColors.accent,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
-            Spacer(Modifier.height(Spacing.s4))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-            ) {
-                WatchStatusBadge(
-                    positionMs = item.positionMs,
-                    durationMs = item.durationMs,
-                    lastPlayedAt = item.lastPlayedAt,
-                )
-                if (!isSelectionMode) {
-                    MediaTagChips(tags = tags, onEditTags = null)
+                        .fillMaxWidth()
+                        .then(interactionModifier)
+                        .then(rowPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MediaListRowBody(
+                        item = item,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = isSelected,
+                        progress = progress,
+                        highlightQuery = highlightQuery,
+                        baseMetaText = baseMetaText,
+                        sortMetaText = sortMetaText,
+                        tags = tags,
+                    )
+                }
+                if (!isSelectionMode && item.isFavorite) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = AppList.rowPaddingHorizontal,
+                                end = AppList.rowPaddingHorizontal,
+                                bottom = Spacing.s4,
+                            ),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        FavoriteToggleButton(
+                            title = item.title,
+                            isFavorite = item.isFavorite,
+                            onClick = onToggleFavorite,
+                        )
+                    }
                 }
             }
-            if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = sortMetaText,
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = appColors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = surfaceModifier
+                        .then(interactionModifier)
+                        .then(rowPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MediaListRowBody(
+                        item = item,
+                        isSelectionMode = isSelectionMode,
+                        isSelected = isSelected,
+                        progress = progress,
+                        highlightQuery = highlightQuery,
+                        baseMetaText = baseMetaText,
+                        sortMetaText = sortMetaText,
+                        tags = tags,
+                    )
+                    if (!isSelectionMode && item.isFavorite) {
+                        Spacer(Modifier.width(Spacing.s48))
+                    }
+                }
+                if (!isSelectionMode && item.isFavorite) {
+                    FavoriteToggleButton(
+                        title = item.title,
+                        isFavorite = item.isFavorite,
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    )
+                }
             }
         }
-        if (!isSelectionMode) {
-            Spacer(Modifier.width(Spacing.s48))
-        }
-    }
-    if (!isSelectionMode) {
-        FavoriteToggleButton(
-            title = item.title,
-            isFavorite = item.isFavorite,
-            onClick = onToggleFavorite,
-            modifier = Modifier.align(Alignment.CenterEnd),
-        )
-    }
-    AppDropdownMenu(
-        expanded = menuExpanded,
-        onDismissRequest = { menuExpanded = false },
-        returnFocusRequester = menuTriggerRequester,
-    ) {
-        if (onRequestRename != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
-                onClick = {
-                    menuExpanded = false
-                    onRequestRename()
-                },
-            )
-        }
-        if (onEditTags != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.folder_tags_content_description)) },
-                onClick = {
-                    menuExpanded = false
-                    onEditTags()
-                },
-            )
-        }
-        DropdownMenuItem(
-            text = {
-                Text(
-                    stringResource(
-                        if (item.isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
-                    ),
+        AppDropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = menuTriggerRequester,
+        ) {
+            if (onRequestRename != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
+                    onClick = {
+                        menuExpanded = false
+                        onRequestRename()
+                    },
                 )
-            },
-            onClick = {
-                menuExpanded = false
-                onToggleFavorite()
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.folder_action_enter_selection)) },
-            onClick = {
-                menuExpanded = false
-                onLongClick()
-            },
-        )
-    }
+            }
+            if (onEditTags != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.folder_tags_content_description)) },
+                    onClick = {
+                        menuExpanded = false
+                        onEditTags()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (item.isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
+                        ),
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onToggleFavorite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_action_enter_selection)) },
+                onClick = {
+                    menuExpanded = false
+                    onLongClick()
+                },
+            )
+        }
     }
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RowScope.MediaListRowBody(
+    item: MediaItemEntity,
+    isSelectionMode: Boolean,
+    isSelected: Boolean,
+    progress: Float,
+    highlightQuery: String,
+    baseMetaText: String,
+    sortMetaText: String,
+    tags: List<TagSummary>,
+) {
+    if (isSelectionMode) {
+        SelectionMarker(
+            isSelected = isSelected,
+            modifier = Modifier.padding(end = Spacing.s8),
+        )
+    }
+    Box(
+        modifier = Modifier
+            .width(AppList.mediaThumbWidth)
+            .height(AppList.mediaThumbHeight)
+            .clip(MaterialTheme.shapes.small),
+    ) {
+        MediaThumbnail(
+            uri = item.uri,
+            mediaType = item.mediaType,
+            modifier = Modifier.matchParentSize(),
+            shape = MaterialTheme.shapes.small,
+            iconSize = AppIconSize.s24,
+            showBorder = false,
+        )
+        if (item.durationMs > 0L) {
+            DurationBadge(
+                durationMs = item.durationMs,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(Spacing.s4),
+            )
+        }
+        if (item.positionMs > 0L && item.durationMs > 0L) {
+            PlaybackProgressBar(
+                progress = progress,
+                trackColor = MediaOverlayTokens.ProgressTrack,
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
+        }
+    }
+    Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+    Column(modifier = Modifier.weight(1f)) {
+        HighlightedText(
+            text = item.title,
+            query = highlightQuery,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            highlightColor = appColors.accent,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        MediaMetaText(item = item)
+        Spacer(Modifier.height(Spacing.s4))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        ) {
+            WatchStatusBadge(
+                positionMs = item.positionMs,
+                durationMs = item.durationMs,
+                lastPlayedAt = item.lastPlayedAt,
+            )
+            if (!isSelectionMode) {
+                MediaTagChips(tags = tags, onEditTags = null)
+            }
+        }
+        if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = sortMetaText,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private val CompactRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
+private const val LargeFontScaleThreshold = 1.3f
 
 @Composable
 private fun SelectionMarker(
@@ -693,40 +772,20 @@ private fun folderListMetaText(
 }
 
 @Composable
-private fun mediaMetaText(item: MediaItemEntity): String {
-    val hasProgress = item.positionMs > 0L && item.durationMs > 0L
-    return if (hasProgress) {
-        stringResource(
-            R.string.folder_media_meta_progress,
-            formatDuration(item.positionMs),
-            formatDuration(item.durationMs),
-        )
+private fun mediaMetaText(item: MediaItemEntity): String = stringResource(
+    if (item.mediaType == MediaType.VIDEO) {
+        R.string.folder_media_type_video
     } else {
-        val mediaTypeText = stringResource(
-            if (item.mediaType == MediaType.VIDEO) {
-                R.string.folder_media_type_video
-            } else {
-                R.string.folder_media_type_audio
-            },
-        )
-        stringResource(
-            R.string.folder_media_meta_duration,
-            mediaTypeText,
-            formatDuration(item.durationMs),
-        )
-    }
-}
+        R.string.folder_media_type_audio
+    },
+)
 
 @Composable
-private fun MediaMetaText(
-    item: MediaItemEntity,
-    progressTextColor: Color,
-) {
-    val hasProgress = item.positionMs > 0L && item.durationMs > 0L
+private fun MediaMetaText(item: MediaItemEntity) {
     Text(
         text = mediaMetaText(item),
-        style = MaterialTheme.typography.bodySmall.tabular(),
-        color = if (hasProgress) progressTextColor else appColors.textTertiary,
+        style = MaterialTheme.typography.bodySmall,
+        color = appColors.textTertiary,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )

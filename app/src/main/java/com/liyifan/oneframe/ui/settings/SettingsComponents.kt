@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,6 +105,7 @@ import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.tabular
 
 /** 设置页通用入口行：可选前置图标、标题/说明、右侧计数与 RTL 镜像箭头。 */
@@ -228,6 +231,7 @@ internal fun BackupSection(
     stackButtons: Boolean,
     onExport: () -> Unit,
     onImport: () -> Unit,
+    importModifier: Modifier = Modifier,
 ) {
     Column(modifier = Modifier.padding(top = Spacing.s12, bottom = Spacing.s8)) {
         SettingLabel(title = title, subtitle = subtitle)
@@ -244,7 +248,7 @@ internal fun BackupSection(
                     text = importLabel,
                     onClick = onImport,
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(importModifier),
                 )
             }
         } else {
@@ -259,7 +263,7 @@ internal fun BackupSection(
                     text = importLabel,
                     onClick = onImport,
                     enabled = enabled,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).then(importModifier),
                 )
             }
         }
@@ -435,12 +439,15 @@ private fun AppIconStyleCard(
         AppIconStyle.INVERTED -> R.string.settings_app_icon_inverted
         AppIconStyle.BLACK_FRAME -> R.string.settings_app_icon_black_frame
     }
+    val shape = MaterialTheme.shapes.medium
+    val focusIndication = rememberAppFocusIndicationForShape(shape)
+    CompositionLocalProvider(LocalIndication provides focusIndication) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         color = appColors.surface,
         border = selectableCardBorder(selected),
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
     ) {
         Column(
@@ -476,6 +483,7 @@ private fun AppIconStyleCard(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
     }
 }
 

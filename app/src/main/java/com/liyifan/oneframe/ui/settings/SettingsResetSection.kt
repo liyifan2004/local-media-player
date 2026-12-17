@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（BorderStroke、PaddingValues、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,10 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -66,17 +68,19 @@ internal fun rememberSettingsResetControls(
 ): SettingsResetControls {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember(repository) { mutableStateOf(SettingsResetUiState()) }
+    var confirming by rememberSaveable(repository) { mutableStateOf(false) }
+    var resetting by remember(repository) { mutableStateOf(false) }
+    val state = SettingsResetUiState(confirming = confirming, resetting = resetting)
 
     val onRequestReset: () -> Unit = {
-        if (!state.resetting) {
-            state = state.copy(confirming = true)
+        if (!resetting) {
+            confirming = true
         }
     }
 
     val onConfirmReset: () -> Unit = {
-        if (!state.resetting) {
-            state = state.copy(resetting = true)
+        if (!resetting) {
+            resetting = true
             scope.launch {
                 val success = try {
                     withContext(Dispatchers.IO) { repository.resetToDefaults() }
@@ -85,7 +89,8 @@ internal fun rememberSettingsResetControls(
                 } catch (_: Exception) {
                     false
                 }
-                state = state.copy(confirming = false, resetting = false)
+                confirming = false
+                resetting = false
                 val message = context.getString(
                     if (success) R.string.settings_reset_success else R.string.settings_reset_failure,
                 )
@@ -96,8 +101,8 @@ internal fun rememberSettingsResetControls(
     }
 
     val onDismissDialog: () -> Unit = {
-        if (!state.resetting) {
-            state = state.copy(confirming = false)
+        if (!resetting) {
+            confirming = false
         }
     }
 
@@ -113,6 +118,7 @@ internal fun rememberSettingsResetControls(
 internal fun SettingsResetSection(
     state: SettingsResetUiState,
     onRequestReset: () -> Unit,
+    triggerModifier: Modifier = Modifier,
 ) {
     Column {
         SettingLabel(
@@ -136,6 +142,7 @@ internal fun SettingsResetSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = AppComponentTokens.TouchTarget)
+                .then(triggerModifier)
                 .semantics {
                     if (state.resetting) stateDescription = resettingDescription
                 },
@@ -158,11 +165,13 @@ internal fun SettingsResetConfirmDialog(
     resetting: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
     AppAlertDialog(
         onDismissRequest = { if (!resetting) onDismiss() },
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

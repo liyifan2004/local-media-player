@@ -51,7 +51,7 @@
     <string name="settings_theme_dark">Dark</string>
 
     <string name="settings_player_orientation_title">Player orientation</string>
-    <string name="settings_player_orientation_subtitle">Applies only on the player screen; restores the system orientation after leaving</string>
+    <string name="settings_player_orientation_subtitle">Applies only on the player screen of compact phones; restores the system orientation after leaving</string>
     <string name="settings_orientation_auto">Follow system</string>
     <string name="settings_orientation_landscape">Lock landscape</string>
     <string name="settings_orientation_portrait">Lock portrait</string>
@@ -318,6 +318,7 @@
     <string name="settings_app_icon_apply_failed">Could not change the app icon. Restored the previous style. Try again later.</string>
 
     <string name="settings_category_summary_format">%1$s, %2$s</string>
+    <string name="settings_summary_playback_auto_play_only_format">Auto play next: %1$s</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>

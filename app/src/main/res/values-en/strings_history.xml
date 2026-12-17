@@ -42,9 +42,8 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="history_tag_selected">Selected</string>
-    <string name="history_progress_watched_with_duration">Played %1$s / %2$s</string>
     <string name="history_progress_watched">Played %1$s</string>
-    <string name="history_progress_finished">Finished (full length %1$s)</string>
+    <string name="history_progress_finished">Finished</string>
     <string name="history_progress_played">Played</string>
     <string name="history_play_action">Play</string>
     <string name="history_favorite_add">Add to favorites</string>
@@ -56,7 +55,7 @@
     <string name="history_mark_watched">Mark as finished</string>
     <string name="history_reset_progress">Reset progress and remove from history</string>
     <string name="history_hide_media">Hide this media</string>
-    <string name="history_message_hidden_format">Hid “%1$s”. Restore it in Settings &gt; Hidden media.</string>
+    <string name="history_message_hidden_format">Hid “%1$s”. Restore it in Settings &gt; Media library &gt; Hidden media.</string>
     <string name="history_message_unhidden_format">Restored “%1$s”</string>
     <string name="history_message_unhide_failed">Failed to restore. Try again.</string>
     <string name="history_message_hide_failed">Failed to hide. Try again.</string>

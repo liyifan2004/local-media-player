@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -93,9 +94,9 @@ fun UpdateLifecycleEffect(updateManager: UpdateManager) {
 @Composable
 fun UpdatePromptHost(updateManager: UpdateManager) {
     val state by updateManager.state.collectAsStateWithLifecycle()
-    var skipConfirmVersion by remember { mutableStateOf<String?>(null) }
-    var permissionRequested by remember { mutableStateOf(false) }
-    var returnedFromPermission by remember { mutableStateOf(false) }
+    var skipConfirmVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var permissionRequested by rememberSaveable { mutableStateOf(false) }
+    var returnedFromPermission by rememberSaveable { mutableStateOf(false) }
     val readyVersion = state.readyVersionName
     LaunchedEffect(readyVersion) {
         permissionRequested = false
@@ -253,13 +254,13 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     val kind = resolveGlobalUpdateBanner(state)
     val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
     val currentKey = kind?.let { bannerKey(it, state) }
-    var dismissedKey by remember { mutableStateOf<String?>(null) }
+    var dismissedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(currentKey) {
         if (currentKey == null) dismissedKey = null
     }
     val bannerKind = kind
     val visible = bannerKind != null && currentKey != null && dismissedKey != currentKey
-    var confirmMobileDownload by remember { mutableStateOf(false) }
+    var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     if (confirmMobileDownload) {
         MobileDownloadConfirmDialog(
             versionName = state.availableVersionName.orEmpty(),
@@ -480,7 +481,7 @@ private fun UpdateStatusBanner(
 fun UpdateSettingsCard(updateManager: UpdateManager?) {
     if (updateManager == null) return
     val state by updateManager.state.collectAsStateWithLifecycle()
-    var confirmMobileDownload by remember { mutableStateOf(false) }
+    var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
     if (confirmMobileDownload) {
         MobileDownloadConfirmDialog(

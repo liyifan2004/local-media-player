@@ -51,7 +51,7 @@
     <string name="settings_theme_dark">深色</string>
 
     <string name="settings_player_orientation_title">播放器屏幕方向</string>
-    <string name="settings_player_orientation_subtitle">仅在播放页生效，离开后恢复系统方向</string>
+    <string name="settings_player_orientation_subtitle">仅在紧凑手机的播放页生效，离开后恢复系统方向</string>
     <string name="settings_orientation_auto">跟随系统</string>
     <string name="settings_orientation_landscape">锁定横屏</string>
     <string name="settings_orientation_portrait">锁定竖屏</string>
@@ -318,6 +318,7 @@
     <string name="settings_app_icon_apply_failed">无法切换应用图标，已恢复原样式，请稍后重试</string>
 
     <string name="settings_category_summary_format">%1$s，%2$s</string>
+    <string name="settings_summary_playback_auto_play_only_format">自动连播：%1$s</string>
     <string name="settings_summary_on">开</string>
     <string name="settings_summary_off">关</string>
     <string name="settings_summary_follow_system_format">跟随系统，%1$s</string>

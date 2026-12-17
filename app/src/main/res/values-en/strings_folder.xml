@@ -129,8 +129,6 @@
     <string name="folder_action_enter_selection">Enter multi-select</string>
     <string name="folder_favorite_add">Add to favorites</string>
     <string name="folder_favorite_remove">Remove from favorites</string>
-    <string name="folder_media_meta_progress">Played %1$s / %2$s</string>
-    <string name="folder_media_meta_duration">%1$s, %2$s long</string>
     <string name="folder_media_type_video">Video</string>
     <string name="folder_media_type_audio">Audio</string>
     <string name="folder_list_meta_added_format">Added %1$s</string>

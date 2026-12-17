@@ -19,8 +19,6 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="favorites_location_library">Media library</string>
-    <string name="favorites_progress_watched_with_duration">Played %1$s / %2$s</string>
-    <string name="favorites_progress_watched">Played %1$s</string>
     <string name="favorites_play_action">Play</string>
     <string name="favorites_remove_favorite">Remove from favorites</string>
     <string name="favorites_tag_chip_label">Tag</string>
@@ -74,7 +72,7 @@
     <string name="favorites_message_undo_failed">Failed to restore. Try again.</string>
     <string name="favorites_undo">Undo</string>
     <string name="favorites_hide_media">Hide this media</string>
-    <string name="favorites_message_hidden_format">Hid “%1$s”. Restore it in Settings &gt; Hidden media.</string>
+    <string name="favorites_message_hidden_format">Hid “%1$s”. Restore it in Settings &gt; Media library &gt; Hidden media.</string>
     <string name="favorites_message_hide_failed">Failed to hide. Try again.</string>
     <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
     <string name="favorites_clear_all_action">Clear all favorites</string>

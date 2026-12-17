@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain.MediaType
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，行卡片经 AppCardContainer 渲染，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图，行卡片经 AppCardContainer 渲染，宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,10 +17,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -46,18 +50,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
@@ -295,35 +303,53 @@ internal fun HiddenMediaScreen(
             }
 
             else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRestorer()
-                        .then(
-                            if (initialFocusKey == "list") {
-                                Modifier.initialFocusGroup(initialFocusRequester)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    contentPadding = PaddingValues(
-                        start = AppSpacing.screenHorizontal,
-                        end = AppSpacing.screenHorizontal,
-                        top = AppSpacing.screenTop + padding.calculateTopPadding(),
-                        bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter,
                 ) {
-                    items(
-                        items = items,
-                        key = { it.id },
-                        contentType = { "hidden-row" },
-                    ) { item ->
-                        HiddenMediaRow(
-                            item = item,
-                            enabled = !operationBusy,
-                            onUnhide = { onUnhide(item) },
-                        )
+                    val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .then(
+                                if (maxContentWidth != null) {
+                                    Modifier.widthIn(max = maxContentWidth.dp)
+                                } else {
+                                    Modifier.fillMaxSize()
+                                },
+                            ),
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .focusRestorer()
+                                .then(
+                                    if (initialFocusKey == "list") {
+                                        Modifier.initialFocusGroup(initialFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentPadding = PaddingValues(
+                                start = AppSpacing.screenHorizontal,
+                                end = AppSpacing.screenHorizontal,
+                                top = AppSpacing.screenTop + padding.calculateTopPadding(),
+                                bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                        ) {
+                            items(
+                                items = items,
+                                key = { it.id },
+                                contentType = { "hidden-row" },
+                            ) { item ->
+                                HiddenMediaRow(
+                                    item = item,
+                                    enabled = !operationBusy,
+                                    onUnhide = { onUnhide(item) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -361,56 +387,108 @@ private fun HiddenMediaRow(
 ) {
     val unhideDescription = stringResource(R.string.hidden_unhide_content_description, item.title)
     AppCardContainer(padding = Spacing.none) {
-        Row(
-            modifier = Modifier.padding(Spacing.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MediaThumbnail(
-                uri = item.uri,
-                mediaType = item.mediaType,
-                modifier = Modifier.size(width = AppList.compactThumbWidth, height = AppList.compactThumbHeight),
-                shape = MaterialTheme.shapes.small,
-                showBorder = false,
-            )
-            Spacer(Modifier.width(AppSpacing.inlineGap))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = if (item.durationMs > 0L) {
-                        formatDuration(item.durationMs)
-                    } else {
-                        item.relativePath
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(AppSpacing.inlineGap))
-            AppTextButton(
-                onClick = onUnhide,
-                enabled = enabled,
-                modifier = Modifier
-                    .heightIn(min = Spacing.s48)
-                    .semantics { contentDescription = unhideDescription },
-            ) {
-                Text(
-                    text = stringResource(R.string.hidden_unhide),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (enabled) appColors.accent else appColors.textTertiary,
-                )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useStackedActions = maxWidth < CompactRowWidthThreshold ||
+                LocalDensity.current.fontScale >= LargeFontScaleThreshold
+            if (useStackedActions) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(Spacing.s12),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HiddenMediaRowInfo(item = item)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = Spacing.s12,
+                                end = Spacing.s12,
+                                bottom = Spacing.s8,
+                            ),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        HiddenMediaUnhideButton(
+                            enabled = enabled,
+                            description = unhideDescription,
+                            onUnhide = onUnhide,
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.padding(Spacing.s12),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HiddenMediaRowInfo(item = item)
+                    Spacer(Modifier.width(AppSpacing.inlineGap))
+                    HiddenMediaUnhideButton(
+                        enabled = enabled,
+                        description = unhideDescription,
+                        onUnhide = onUnhide,
+                    )
+                }
             }
         }
     }
 }
+
+@Composable
+private fun RowScope.HiddenMediaRowInfo(item: MediaItemEntity) {
+    MediaThumbnail(
+        uri = item.uri,
+        mediaType = item.mediaType,
+        modifier = Modifier.size(width = AppList.compactThumbWidth, height = AppList.compactThumbHeight),
+        shape = MaterialTheme.shapes.small,
+        showBorder = false,
+    )
+    Spacer(Modifier.width(AppSpacing.inlineGap))
+    Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = if (item.durationMs > 0L) {
+                formatDuration(item.durationMs)
+            } else {
+                item.relativePath
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HiddenMediaUnhideButton(
+    enabled: Boolean,
+    description: String,
+    onUnhide: () -> Unit,
+) {
+    AppTextButton(
+        onClick = onUnhide,
+        enabled = enabled,
+        modifier = Modifier
+            .heightIn(min = Spacing.s48)
+            .semantics { contentDescription = description },
+    ) {
+        Text(
+            text = stringResource(R.string.hidden_unhide),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (enabled) appColors.accent else appColors.textTertiary,
+        )
+    }
+}
+
+private val CompactRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
+private const val LargeFontScaleThreshold = 1.3f
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable

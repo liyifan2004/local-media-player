@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，显示名支持本地化根名与未命名回退）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
@@ -160,21 +161,31 @@ internal fun ContinueHeroCard(
                 .padding(Spacing.s12),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = heroLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = MediaOverlayTokens.OverlayTextPrimary,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.weight(1f))
                 if (card.isResume) {
+                    Spacer(Modifier.width(Spacing.s4))
                     Text(
                         text = watchedPercent,
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = MediaOverlayTokens.OverlayTextPrimary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.width(Spacing.s4))
                 }
+                Spacer(Modifier.width(Spacing.s4))
                 AppFocusIconButton(
                     onClick = onOpenDirectory,
                     modifier = Modifier
@@ -206,12 +217,17 @@ internal fun ContinueHeroCard(
                             text = watchedProgress,
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = MediaOverlayTokens.OverlayTextPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.width(Spacing.s4))
                         Text(
                             text = remainingLabel,
                             style = MaterialTheme.typography.bodySmall.tabular(),
                             color = MediaOverlayTokens.OverlayTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.height(AppSpacing.inlineGap))
