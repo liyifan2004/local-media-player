@@ -2,73 +2,73 @@ module: domain/
 level: L2
 parent: ../CLAUDE.md
 members:
-  AppVersion.kt: 版本标签规范化（去 v/V 前缀）与语义版本数值比较（isNewer），供 update 包识别 GitHub Release 新版本
-  MediaType.kt: 媒体类型枚举 VIDEO / AUDIO，由 Room 的 MediaTypeConverter 存为字符串
-  MediaCandidate.kt: MediaStore 扫描结果纯值对象 MediaCandidate 与导入汇总 ImportSummary
-  NaturalOrder.kt: 文件名/目录名自然排序比较器（数字段按数值、大小写不敏感），被导入树、目录浏览、续播与播放队列共用
-  TagPolicy.kt: 媒体标签纯规则（TagSummary、MediaTagPair 媒体-标签关联行、TagNameError EMPTY/TOO_LONG/INVALID_CHARACTER、TagSelection ALL/SOME/NONE；normalizeName 去首尾空白并折叠连续空白、validateName 先规范化再拒绝控制字符与斜杠并按码点限制 24、isValidName、nameErrorMessage 中文可读文案、matchesQuery 空白匹配全部其余忽略大小写子串匹配、sortSummaries 按名称自然序并以 id 兜底、filterSummaries 复用 matchesQuery 过滤并保序、tagSelectionState 计算所选媒体集合三态且空集合返回 NONE、applyToggle 全选移除其余添加；TagMergeError SAME_TAG/SOURCE_NOT_FOUND/TARGET_NOT_FOUND、TagMergeStats、validateMerge、mergeErrorMessage、mergeDescription、mergeTargets 供标签合并使用），供 MediaRepository、TagsViewModel、TagDao 合并事务、FolderTagController 与 FolderTagDialog 使用
-  MediaWatchStatusPolicy.kt: 媒体观看状态权威纯规则（UNWATCHED/IN_PROGRESS/WATCHED；片尾 3 秒阈值、零进度且 lastPlayedAt>0 且 duration>0 视为自然播完归零已看完、isWatched/isUnfinished/progressPercent），HistoryPolicy、MediaBrowsePolicy、MediaSearchPolicy、FolderListMetaPolicy 与 WatchStatusBadge 均委托它
-  MediaBrowsePolicy.kt: 目录浏览排序与筛选纯规则（MediaSortField / SortDirection / PlaybackFilter / MediaTypeFilter / MediaSortKey；观看状态筛选与 isWatched 委托 MediaWatchStatusPolicy 并接受可选 lastPlayedAt、媒体类型过滤、仅收藏过滤 matchesFavorite、标签过滤 mediaIdsForTag / matchesTag、五种字段比较与方向、文件名与 id 兜底），供 FolderViewModel 使用
-  MediaSelectionPolicy.kt: 目录页多选批量操作纯规则（MediaSelectionTarget、MediaSelectionSummary；isSelectionMode、toggle 忽略非媒体目标、selectAll 仅选媒体、toggleSelectAll 全选/取消全选切换、retainSelectable 仅保留可见可选、selectedMediaIds 提取去重的选中媒体 id 并忽略文件夹、summary 选中数/全选/部分选择/总时长、desiredFavorite 全部已收藏则取消否则收藏），供 FolderViewModel 与 FolderScreen 使用
-  MediaInfoPolicy.kt: 媒体属性展示纯规则（文件大小 B/KB/MB/GB、时长 mm:ss 与 h:mm:ss 及中文详述、分辨率、码率 kbps/Mbps、采样率 kHz、声道标签、编码 MIME 友好名称与未知回退、音视频流摘要；formatVideoTechLine/formatAudioTechLine/formatTrackSummary 生成画面与声音技术行；MediaTrackKind/TrackFormatCandidate/TrackFormatSelection 与 selectTrackFormat 优先已选且有效轨道否则首个有效轨道并归一负值），供媒体信息展示与播放器技术信息复用
-  MediaSearchPolicy.kt: 搜索纯规则（isUnfinished 委托 MediaWatchStatusPolicy；tokenizeQuery 按空白拆词/大小写不敏感去重/最多 8 词，matchesQuery 多词 AND 跨标题与文件名匹配；MediaSearchFilter 全部/视频/音频/未看完/仅收藏；matchesFilter 兼容重载与组合筛选（单选 filter + favoritesOnly + allowedMediaIds 标签集合）；sortSearchResults 复用 MediaBrowsePolicy.compareMedia 按字段与方向排序（默认名称自然升序、兜底稳定）；matchRanges 多词忽略大小写匹配区间合并用于高亮；MatchRange 半开区间与 matchRanges 将查询按空白拆词、Locale.ROOT 大小写不敏感匹配所有不重叠出现、按 start 排序合并重叠与相邻区间且保持码点边界；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签；搜索历史规则 MAX_QUERY_LENGTH=200/MAX_HISTORY_STORAGE_LENGTH=4096、normalizeQuery 与 normalizeHistoryQuery 截断超长输入、normalizeHistoryQuery 空白返回 null、updateHistory 置顶/大小写不敏感去重/截断默认 10 条、removeHistory 忽略大小写删除、encodeHistory/decodeHistory 转义文本单行编解码），供 SearchViewModel、MediaRepository、HighlightedText 与 FolderMediaItems 使用
-  PlaybackResumePolicy.kt: 续播起点（startPositionMs 可传 rewindMs 向前回退且不低于 0，仅对已保存进度且未到片尾生效）与片尾 3 秒归零规则、播放中进度落盘 5 秒节流判定 shouldPersist，以及暂停/seek 立即落盘准入 shouldPersistImmediately（正 mediaId、时长已知、非无痕）
-  PlaybackTransportPolicy.kt: 播放传输纯规则（isRemoteUri 仅 HTTP/HTTPS 视为网络传输、本地 content/file/android.resource/裸路径返回 false；网络连接超时 15s、读取超时 30s、加载重试 3 次、起播缓冲 2.5s、重缓冲 5s、最小缓冲 15s、最大缓冲 50s 常量），供 PlaybackEngine 切换唤醒模式与配置 HTTP 数据源/缓冲阈值
-  PlaybackShufflePolicy.kt: 播放队列洗牌纯规则（shuffleRemaining 保留当前条目原索引位置并对其余条目 Fisher-Yates 洗牌，空/单/越界不调用随机源且返回副本；originalIndexOf 按 id 查找原始队列下标）
-  QueuePlaybackPolicy.kt: 整目录播放队列纯规则（buildPlayOrder 过滤非正 id、去重保序、顺序保留或可注入随机源的 Fisher-Yates 洗牌；resolveInitialMediaId 优先当前 id 其次 initialMediaId；initialIndexOf）
-  PlaybackQueuePolicy.kt: 播放队列顺序纯规则（RepeatMode OFF/ALL/ONE 与中文标签 labelZh；removeQueueItem/canRemoveQueueItem 校验移除队列条目并调整当前下标，restoreQueueItem 撤销恢复条目夹取插入位置并调整下标，QueueRemovalResult/QueueRestoreResult；resolveNextIndex 区分用户手动下一首与播放结束自动前进的越界/循环语义、resolvePreviousIndex 队首回绕与越界返回 null；PlaybackEndAction ADVANCE/REPLAY_CURRENT/SHOW_ENDED 与 resolveEndAction 综合 repeatMode 与 autoPlayNext 决定播完行为）
-  MediaFolderTree.kt: 系统文件夹树 ImportFolderTreeNode 构建、查找、面包屑、勾选归一化与导入计划 PlannedImportFolder 生成
-  ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记纯规则（ImportedFolderStatus NONE/EXACT/ANCESTOR_IMPORTED；importedStatus 按路径段匹配归一化已导入路径避免相似前缀误判、normalizeImportedPaths、label 中文文案）
-  MediaFileSharePolicy.kt: 媒体文件分享与外部打开纯规则（resolveMimeType 检测 MIME 去空白非空优先否则按 mediaType 回退 video/audio 通配；shareSubject 接受可选本地化 fallbackTitle，标题回退文件名/fallbackTitle、折叠空白与 80 码点截断；picker 标题常量）
-  PlaybackSharePolicy.kt: 播放时间点分享文本纯规则（buildShareText 生成标题/进度/位置文本，标题空白折叠与 80 码点截断、未知时长、位置为空省略；buildShareText/shareSubject 接受可选本地化 fallbackTitle 与常量）
-  FolderListMetaPolicy.kt: 目录列表元信息纯规则（公开 nameMeta 目录/文件名回退供 UI 复用；formatAddedDate 支持可注入时区与非法回退、progressPercent/listMetaText 接受可选 lastPlayedAt 并将已看完零进度显示为已看 100%、夹取四舍五入、listMetaText 按排序字段输出目录/添加日期/大小/已看百分比，时长字段返回空串避免与徽标重复）
-  ImportedFolderOrganizationPolicy.kt: 已导入文件夹整理纯规则（pathKey 稳定路径键、parentGroupKey、groupIndices 按父路径分组、mergeTargetName、mergedItemPaths 合并换算、directChildSubfolderNames 提取与自然序、splitItemPaths 拆分换算），供 MediaRepository 与 HomeViewModel 使用
-  SeekPreviewPolicy.kt: 进度条缩略图时间轴纯规则（BUCKET_MS=400、PRELOAD_FRAMES=20、MAX_WIDTH_PX=640、CACHE_ENTRIES=32、bucketFor/bucketStartMs、timelineBuckets 均匀采样、nearestBucket 最近缓存键），供 ui/player/PlayerSeekPreview 使用
-  AppIconStyle.kt: 应用桌面图标样式枚举（DEFAULT/INVERTED/BLACK_FRAME）与 AppIconStylePolicy.parse/storageKey
-  FileNameEllipsisPolicy.kt: 长文件名中间省略纯规则（超过上限按码点保留前后段 + 省略号 + 扩展名，避免拆分代理对与丢失集数尾部），供媒体信息区展示文件名/相对路径使用
-  MediaTitlePolicy.kt: 媒体显示标题纯规则（normalizeTitle 空白折叠、validateTitle EMPTY/TOO_LONG 80 码点/INVALID_CHARACTER 控制字符、titleErrorMessage、displayTitle 回退 fileName/未命名媒体）
-  FolderAliasPolicy.kt: 导入文件夹显示名称纯规则（normalizeAlias 去空白折叠、validateAlias EMPTY/TOO_LONG 40 码点/INVALID_CHARACTER 控制字符与斜杠反斜杠、aliasErrorMessage、displayName 回退 sourcePath 末段或未命名文件夹、renameSuccessMessage）
+  AbRepeatPolicy.kt: A-B 循环点校验、循环触发与显示格式化纯规则
+  AppIconStyle.kt: 桌面图标样式枚举与解析
+  AppSettings.kt: 应用设置模型、主题枚举、默认值与存储键编解码
+  AppSettingsBackup.kt: 设置备份 JSON 编解码与校验
+  AppVersion.kt: 版本标签规范化与语义版本比较
+  AudioEqualizerPolicy.kt: 均衡器预设表、频段映射与自定义 5 段增益规则
+  AutoPipPolicy.kt: 自动画中画进入判定（含配置重建否决与 API 31+ 旧回调边界）与宽高比换算入口
+  BackupJson.kt: 手写 JSON 解析与转义基础设施
+  ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则
+  DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验
+  DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗与深链生成
+  ExternalFilePolicy.kt: 外部打开/分享 URI 校验、标题回退与媒体类型推断
+  FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
+  FolderAliasPolicy.kt: 文件夹显示名规范化与校验
+  FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比）
+  FolderRescanPolicy.kt: 单文件夹重新扫描计划规则
+  FolderSearchPolicy.kt: 目录内搜索范围与查询匹配规则
+  FolderTreeSearchPolicy.kt: 导入文件夹树搜索与祖先链保留
+  FrameStepPolicy.kt: 逐帧步进帧率清洗与帧时长计算
+  HistoryGroupingPolicy.kt: 播放历史日期分组规则
+  HistoryPolicy.kt: 播放历史过滤、统计与进度比例规则
+  HomeLibraryPolicy.kt: 首页与收藏页区块过滤、排序与分组规则
+  ImportSelectionPreviewPolicy.kt: 导入已选数量/大小预览规则
+  ImportedFolderMarkerPolicy.kt: 导入页已导入文件夹标记与祖先匹配
+  ImportedFolderOrganizationPolicy.kt: 已导入文件夹 pathKey 与分组规则
+  IncognitoPolicy.kt: 无痕播放进度落盘与位置记录禁止规则
+  LibraryBackup.kt: 媒体库备份 v1-v3 编解码与合并规则
   LibraryStatsPolicy.kt: 媒体库统计纯规则（FolderInput/MediaInput/LibraryTotalsInput/FolderTotalsInput/FolderStats/LibraryStats；compute 汇总总数/视频/音频/总大小夹取负值/文件夹数与每文件夹统计，computeAggregated 从 SQL 聚合值组装并复用同一排序与去重规则，未知文件夹条目计入总量不归属文件夹，文件夹按占用/条目数/名称自然序/id 稳定排序；topFolders 取前 N；重复文件夹保留首个）
-  FolderRescanPolicy.kt: 单文件夹重新扫描纯规则（buildPlan 按已有 sourcePath 复用 MediaFolderTree.planImport 生成与首次导入一致的 PlannedImportFolder，无候选返回 null；resultMessage 与提示文案常量）
-  ImportSelectionPreviewPolicy.kt: 导入已选预览纯规则（totalSelectedSizeBytes 归一化选中路径后递归累加子树媒体大小负值按 0；formatSelectionSize B/KB/MB/GB 一位小数去尾零与进位升单位）
-  FolderTreeSearchPolicy.kt: 导入文件夹树搜索纯规则（FolderTreeSearchRow 节点/深度/是否命中；normalizeQuery/isSearchActive；目录名大小写不敏感匹配与含斜杠相对路径匹配 matchesNode；visibleRows 返回前序全量或命中节点加祖先链上下文且共享祖先去重）
-  RelativeFolderTree.kt: 导入文件夹内部相对目录索引，按 parentPaths 计算当前目录直接子文件夹、递归媒体数与子文件夹数
-  FolderSearchPolicy.kt: 目录内搜索纯规则（normalizeQuery 复用 MediaSearchPolicy 去首尾空白、isSearchActive 空白返回 false、matchesKeyword 空白不过滤且标题/文件名不区分大小写匹配、belongsToDirectory 直属匹配规范化 parentPath 相等且递归匹配当前目录与后代目录并用「当前目录/」前缀避免 dir 误匹配 directory2、matches 组合目录归属与关键词），供 FolderViewModel 使用
-  ContinueWatchingPolicy.kt: 首页继续观看建议规则（最近未看完继续 / 已看完给出下一个 / 看完最后一集回退到最近未看完）及 ResumeHistoryEntry/latestResumable（历史去重倒序选最近未看完，3 秒片尾阈值）供继续观看快捷方式使用
-  HomeLibraryPolicy.kt: 首页与收藏页纯规则（HomePlayedKey / HomeFavoriteKey / FavoriteFolderGroup / HomeSection / FavoritesFilter / FavoritesKey / FavoritesStats / FavoriteLocationGroup；区块唯一顺序 sectionOrder、区块可见性与 visibleSections、空态 isHomeEmpty、最近播放过滤倒序截断 recentlyPlayedIds、收藏目录/类型标签 favoriteLocationLabel / favoriteTypeLabel / favoriteMetaLabel、按文件夹分组 groupFavoritesByFolder；收藏页筛选 favoriteMatchesFilter / filterFavorites（支持标签过滤与排序参数）、favoritesForTag、类型计数 favoritesStats、组内按 MediaBrowsePolicy.compareMedia 排序且分组顺序固定的 sortFavorites 与按位置分组 groupFavoritesByLocation）
-  LyricsPolicy.kt: LRC 外挂歌词纯规则（LrcLine；parseLrc 解析 mm:ss 1–3 位小数/多标签/元数据忽略/offset 正提前负延后夹取 0/BOM/坏行忽略/稳定排序；currentLineIndex 二分查找当前行、nextLine）
-  TileStatePolicy.kt: 快速设置磁贴纯规则（TilePlaybackState PLAY/PAUSE/OPEN_APP 与 active/defaultLabel；resolveTileState 根据 isPlaying/hasMedia 判定，activeState/opensApp/label 本地化兜底）
-  FrameStepPolicy.kt: 逐帧步进纯规则（sanitizeFrameRate 1–240fps 否则 30fps、frameDurationMs 四舍五入至少 1ms、stepTargetMs 多帧方向饱和加法并夹取 [0,duration]）
-  DynamicShortcutPolicy.kt: 动态快捷方式纯规则（DynamicShortcutEntry/Target；buildDynamicShortcuts 过滤已看完/零进度/无效条目去重倒序最多 3 条、标题清洗与 12/24 码点截断、deepLinkFor、signature/shouldUpdate）
-  DeepLinkPolicy.kt: 应用内 Deep Link 纯规则（DeepLinkTarget Player/Folder；parseDeepLink 仅 oneframe scheme、player/folder host、正整数 id、folder 可选 path UTF-8 解码/拒绝控制字符与超长，畸形 URI 捕获 URISyntaxException/CharacterCodingException 返回 null；encodeFolderPath 与路由一致）
-  ExternalFilePolicy.kt: 系统共享/打开方式接收纯规则（isSupportedIncomingUri 仅 content/file；firstSupportedIncomingUri 兼容旧调用；supportedIncomingUris 过滤去重保序保留全部有效 URI；displayTitleFromUri 清洗 displayName/URI 末段解码/回退标题支持本地化 fallbackTitle/sharedFallbackTitle/80 码点截断；mediaTypeFromMime 按 MIME 前缀或扩展名推断音视频）
-  NetworkMediaPolicy.kt: 网络媒体直链纯规则（validateNetworkUrl 仅允许 HTTPS/最长 2048/拒绝空白控制字符/非法格式与缺失主机，URI 解析捕获 URISyntaxException 归 INVALID_FORMAT；titleFromUrl 路径末段解码/回退标题可由调用层本地化传入（默认网络媒体）/80 码点截断；mediaTypeFromUrl 按扩展名音频或视频；NetworkUrlError 枚举）
-  M3uPlaylistPolicy.kt: M3U8 播放列表纯规则（M3uEntry 标题/URI/时长；buildM3u 输出 #EXTM3U 与 EXTINF 行，标题清理折叠截断 120 码点、回退标题与文件名主干可由调用层本地化传入、URI 校验跳过、时长秒取整或 -1；parseM3u 容忍 BOM/CRLF/注释/未知指令/无 EXTINF 条目/小数时长/坏行跳过，2000 条与 4096 字符行上限；matchEntries 按 URI 精确去重保序匹配并统计未匹配/重复；suggestedFileName 安全净化 40 码点与 yyyyMMdd_HHmm.m3u8）
-  HistoryGroupingPolicy.kt: 播放历史日期分组纯规则（HistoryGroupKey/HistoryDateGroup；dateKey 本地日期键；HistoryDateLabel 密封结构化标签与 dateLabel(dateKey,nowMs,timeZone) 供 UI 本地化；groupLabel 今天/昨天/M月d日/yyyy年M月d日，非法时间「未知时间」；groupHistoryPages 注入 nowMs 与时区按本地日期倒序分组且组内保序，非法时间归末尾组）
-  HistoryPolicy.kt: 播放历史纯规则（HistoryKey / HistoryProgressKind / HistoryFilter / HistoryRecord / HistoryStats；isHistoryEntry 过滤 lastPlayedAt 必须为正、isEmpty 空状态判断、orderIds 按 id 去重保留最大时间戳并按 lastPlayedAt 与 id 倒序、progressKind 委托 MediaWatchStatusPolicy 并接受可选 lastPlayedAt 分组进行中/已看完/已播放（进度在片尾 3 秒阈值内或全长以及自然播完归零 0+全长为已看完）、progressFraction 进度比例夹取、matchesFilter 与 filter 按全部/视频/音频/收藏/未看完筛选（未看完复用 MediaSearchPolicy.isUnfinished）、watchedDurationMs 累计观看时长（已看完计全长、观看中计进度并夹取到全长）、stats 汇总总条数/已看完/观看中/收藏/累计观看时长）
-  PlayerControlMath.kt: 双击区域判定 DoubleTapAction、长按步进按钮重复延迟与间隔常量（PRESS_REPEAT_DELAY_MS=350/PRESS_REPEAT_INTERVAL_MS=150）与 shouldStartRepeating/stepsAfterHold、横向滑动 seek 目标、进度两端磁吸 snapSeekFraction、亮度与旧版音量档位换算与边界夹取
-  PlaybackSpeedPolicy.kt: 倍速 0.25x–4x 夹取、0.05x 微调、10 档预设、预设磁吸 snapToPreset、长按 2x 临时倍速与格式化
-  VolumeGainPolicy.kt: 应用内音量 0–200% 映射（播放器音量/软件增益拆分）、拖拽换算、关键档位磁吸 snapToKeyLevel、百分比与 PCM16/PCM Float 增益与软限幅 softLimit（膝点以下线性、以上 tanh 平滑压缩到 [-1,1]）
-  AudioEqualizerPolicy.kt: 音频均衡器纯规则（EqualizerPreset 六种预设 FLAT/ROCK/POP/CLASSICAL/BASS_BOOST/CUSTOM 与中文标签；5 段中心频率 60/230/910/3600/14000 Hz；-15..+15 dB 增益范围与夹取 clampBandLevel；预设固定段增益表 valuesFor（FLAT 全 0、ROCK 4/2/-1/2/3、POP -1/2/4/2/-1、CLASSICAL 4/2/-2/2/4、BASS_BOOST 6/4/1/0/0、CUSTOM 回落 FLAT）；parsePreset 忽略大小写解析与非法回退 FLAT；normalizeValues/normalizeBandValues 错长度回退预设表并逐段夹取；isValidBandValues 校验 5 段与范围；formatGain 输出 +4 dB/0 dB/-2 dB；mapValuesToBandCount 按比例映射到设备实际段数；resetCustom、updateBand 单段夹取编辑、assignedPresetAfterManualEdit 手动编辑后归属预设、customLabel/frequencyLabel 频段标签），供 PlaybackEngine、PlayerScreenActions 与 VolumeSheets 使用
-  AbRepeatPolicy.kt: A-B 循环片段纯规则（AbRepeatState / AbRepeatError；start/clear 空状态、validateA/setA 设置 A 点并重置 B 点、validateB/setB 校验已设 A 点与 B 点不早于 A 且间隔至少 MIN_GAP_MS=1000ms 并受已知时长上限约束、未知/非正时长允许按当前位置设置、isActive 判定双点有效且 B>A、shouldLoop 在 positionMs>=bMs 触发、formatPoint 与 displayRange 格式化），供 PlayerScreen 与 QueueSheetContent 使用
-  SleepTimerPolicy.kt: 定时停止选项（FIFTEEN/THIRTY/FORTY_FIVE/SIXTY/END_OF_CURRENT/CUSTOM）、自定义分钟夹取与默认常量（CUSTOM_MIN_MINUTES=1/CUSTOM_MAX_MINUTES=180/CUSTOM_DEFAULT_MINUTES=30、clampCustomMinutes、startCustom 生成 CUSTOM 截止时间与 customMinutes）、SleepTimerState（含 customMinutes）、截止时间、剩余时间、到期判断、倒计时格式化、播完当前停止与到期前渐弱规则（FADE_DURATION_MS/FADE_STEPS/FADE_STEP_INTERVAL_MS、fadeVolumeFactor 线性 1→0 夹取、shouldPauseAfterFade）
-  SpeedScopePolicy.kt: 新媒体初始倍速与是否持久化（仅当前音视频 / 全局记住倍速）
-  ScreenLayoutPolicy.kt: 屏幕断点 ScreenWidthClass（COMPACT <600 / MEDIUM 600–840 / EXPANDED ≥840dp）、widthClass、themeGridColumns（expanded 4 列其余 2 列）、contentMaxWidthDp（expanded 限宽 840dp）、recentCardWidthDp（168/188/208dp 随字号）、横竖屏判断、自适应网格列数与横屏音频封面尺寸
-  PlaybackTrackPolicy.kt: 内嵌音轨/字幕纯规则（TrackDescriptor/TrackChoice/TrackIndex；groupIndex:trackIndex id 生成与解析、normalizeLanguageTag 归一 zh-Hans/chi/zho/eng/jpn 等别名、languageCodesEquivalent 与 matchesLanguagePreference 偏好匹配（空偏好返回 true）、preferredLanguageLabel 偏好中文标签、语言代码中文映射与未知回退、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项与多轨判断）
-  SubtitleFilePolicy.kt: 外挂字幕文件规则（扩展名到 MIME 映射 srt/vtt/webvtt/ssa/ass/ttml/xml、文件名语言标签推断与规范化为 zh-Hans/zh-Hant/zh/en/ja/ko 或小写 2–3 字母代码、跳过 forced/sdh 等后缀词、displayLabel 生成「中文 · 文件名」标签）与 SubtitleAssociation 关联单行编解码（associationKey 转义媒体 URI 生成存储键、encodeAssociation/decodeAssociation 以 v1 管道分隔并转义反斜杠/竖线/换行/回车，拒绝非法版本、字段数、转义、不支持 MIME 与空白必填字段）
-  StartupThemePolicy.kt: 启动主题纯规则（resolve 将 app_settings 存储主题键、followSystemTheme 与系统深浅解析为启动即生效的 AppThemeId，非法键回退 ZINC_LIGHT），供 MainActivity 在 super.onCreate 前设置启动窗口样式
-  AppSettings.kt: AppThemeId 九套主题描述与明暗配对解析（含 AMOLED_BLACK 纯黑 OLED 扩展，默认 ZINC_LIGHT，旧主题键回落默认，darkCounterpart/lightCounterpart/resolveThemeId）、FontScaleOption 四档字体大小（small 0.9 / standard 1.0 / large 1.15 / xlarge 1.3）与 FontScalePolicy（resolve/parse/storageKey/label/clampedThemeScale 0.8–1.4）、PlayerOrientationOption 屏幕方向偏好（auto/landscape/portrait）与 PlayerOrientationPolicy（parse 忽略大小写非法回退 AUTO/storageKey/label/options）、AppSettings 默认模型（含 followSystemTheme、longPressSpeed、appVolumeLevel、preferredAudioLanguage/preferredSubtitleLanguage 默认空串、resumeRewindSeconds 默认 0、offlineMode/incognitoPlayback/autoPipEnabled 默认 false、subtitleSize 默认 STANDARD、subtitleBackground 默认 SEMI、subtitleTextColor 默认 WHITE、subtitlePosition 默认 STANDARD、fontScale 默认 1.0、playerOrientation 默认 AUTO、abRepeatEnabled 默认 false、appIconStyle 默认 DEFAULT、手势开关 gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled 默认均为 true、autoPlayNext 默认 true、hapticsEnabled 默认 true、equalizerEnabled 默认 false、equalizerPreset 默认 FLAT、equalizerBandValues 默认 5 段全 0）与 SettingsCodec 解析回退（follow_system_theme 与 offline/incognito/auto_pip_enabled 默认关闭、长按倍速仅接受 1.5/2/3x、parseLanguagePreference 仅接受 zh/en/ja 规范码其余回落空串、RESUME_REWIND_OPTIONS 0/3/5/10 秒与 parseResumeRewindSeconds 非法回退 0、parseSubtitleSize/parseSubtitleBackground/parseSubtitleTextColor/parseSubtitlePosition 委托 SubtitleStylePolicy、parseFontScale/parseFontScaleKey 非法回退 1.0、player_orientation（小写存储键非法回退 AUTO）/gesture_horizontal_seek_enabled/gesture_double_tap_seek_enabled/gesture_long_press_speed_enabled（布尔默认 true）/auto_play_next（布尔默认 true）/haptics_enabled（布尔默认 true）/equalizer_enabled/equalizer_preset（小写枚举名，非法回退 FLAT）/equalizer_bands（逗号分隔 5 整数夹取，非法回退全 0）编解码、app_settings 存储键常量 PREFERENCES_NAME/KEY_THEME/KEY_FOLLOW_SYSTEM_THEME/KEY_OFFLINE_MODE/KEY_INCOGNITO_PLAYBACK/KEY_AUTO_PIP_ENABLED/KEY_SUBTITLE_SIZE/KEY_SUBTITLE_BACKGROUND/KEY_SUBTITLE_TEXT_COLOR/KEY_SUBTITLE_POSITION/KEY_FONT_SCALE/KEY_PLAYER_ORIENTATION/KEY_GESTURE_HORIZONTAL_SEEK_ENABLED/KEY_GESTURE_DOUBLE_TAP_SEEK_ENABLED/KEY_GESTURE_LONG_PRESS_SPEED_ENABLED/KEY_AUTO_PLAY_NEXT/KEY_HAPTICS_ENABLED/KEY_EQUALIZER_ENABLED/KEY_EQUALIZER_PRESET/KEY_EQUALIZER_BANDS/KEY_PERSISTENT_PLAYER_CHROME/KEY_AB_REPEAT_ENABLED/KEY_APP_ICON_STYLE）
-  BackupJson.kt: 共享手写 JSON 解析/转义基础设施（内部 BackupJsonValue 密封类型、BackupJsonFormatException、BackupJson.parse/parseObject/quote；深度上限 16、严格数字语法、控制字符拒绝与 \uXXXX 解码），被 AppSettingsBackup 与 LibraryBackup 共同复用，不依赖 Android org.json
-  AppSettingsBackup.kt: 纯 Kotlin 设置备份 JSON 编解码（DecodeResult.Failure 增加 BackupDecodeError errorKind/fieldName/position 结构化分类，原 message 保留）；encode 生成 version=2 紧凑 JSON（themeId/followSystemTheme/speedScope/rememberedSpeed/doubleTapSeekStepMs/keepScreenOnVideo/backgroundPlayback/longPressSpeed/appVolumeLevel/preferredAudioLanguage/preferredSubtitleLanguage/resumeRewindSeconds/offlineMode/incognitoPlayback/autoPipEnabled/subtitleSize/subtitleBackground/subtitleTextColor/subtitlePosition/fontScale/playerOrientation/gestureHorizontalSeekEnabled/gestureDoubleTapSeekEnabled/gestureLongPressSpeedEnabled/autoPlayNext/hapticsEnabled/equalizerEnabled/equalizerPreset/equalizerBands/abRepeatEnabled/persistentPlayerChrome/appIconStyle），decode 兼容 version=1 与 2、用共享 BackupJson.parseObject 解析并忽略未知字段、校验版本与字段类型、经 SettingsCodec 夹取/回退默认（旧备份缺失 offlineMode/incognitoPlayback/autoPipEnabled 回落 false，缺失字幕字段回落 STANDARD/SEMI，缺失或非法 fontScale 回落 1.0f，屏幕方向、手势开关与均衡器字段缺失或非法回落默认，方向非字符串报字段类型错误），上限 64KB，不依赖 Android org.json
-  AutoPipPolicy.kt: 自动画中画纯规则（shouldEnterAutoPip 在 autoPipEnabled、videoActive、isPlaying 同时为真且非 isInPip、非 isFinishing 时返回 true；safeAspectRatio 委托 PipAspectPolicy 将视频宽高换算为系统允许宽高比，未知尺寸回退 16:9），供 MainActivity.onUserLeaveHint 使用
-  SubtitleStylePolicy.kt: 字幕样式纯规则（不依赖 Android）；SubtitleSize 四档 SMALL/STANDARD/LARGE/XLARGE 对应 fractionalTextSize 0.75/1.0/1.25/1.5 与中文标签小/标准/大/超大；SubtitleTextColor 四种 WHITE/YELLOW/CYAN/GREEN ARGB 与中文标签、parseTextColor 未知回退 WHITE；SubtitlePosition 三档 LOW/STANDARD/HIGH 对应 bottomPaddingFraction 0.02/0.08/0.18 与 parsePosition 未知回退 STANDARD；SubtitleBackground 四种 NONE/OUTLINE/SEMI/SOLID 对应 70% 黑轻量底 0xB3000000（无描边/黑描边）/85% 半透明黑 0xD9000000/实底黑 0xFF000000 与 SubtitleEdgeType，全部文字色与背景预设叠加白/中灰/黑画面后对比度 ≥4.5:1；SubtitleCaptionStyle 与 ResolvedSubtitleStyle；SubtitleStylePolicy 提供默认值 DEFAULT_SIZE=STANDARD/DEFAULT_BACKGROUND=SEMI、fractionalTextSize、captionStyle、resolve、parseSize/parseBackground 及 displayLabel，未知存储键回落默认
-  IncognitoPolicy.kt: 无痕播放纯规则（shouldPersistProgress、shouldRecordPosition、shouldUpdateRecentPlayed、shouldShowIndicator），供 PlayerScreen 与 PlayerViewModel 在无痕播放开启时跳过进度写入与最近播放更新并显示标识
-  PlayerGesturePolicy.kt: 播放手势开关纯规则（横向滑动/双击快进快退/长按临时倍速开关判定与锁定兼容；关闭双击快进快退时保留中间双击播放暂停），供 PlayerGestureLayer 与 PlayerGestureHost 使用
-  PlaybackErrorPolicy.kt: 播放错误分类与友好文案纯规则（classifyErrorCode 将 errorCodeName/message 归类为文件不可访问/格式解码/IO 网络/未知并生成中文提示与 120 码点截断详情，friendlyErrorMessage 重载）
-  PlayerLockPolicy.kt: 播放页触控锁定纯规则（canHandleGesture 锁定禁用手势、shouldShowLockBadge 锁定徽标、consumeBackWhenLocked 返回键先解锁、shouldUnlockOnPipEnter 进入 PiP 解锁；用户主动切集由 PlayerScreenActions 解锁，自动连播保持锁定）
-  PipAspectPolicy.kt: 画中画宽高比纯规则（PipAspectRatio；未知/非法尺寸回退 16:9，超宽 >2.39 夹取 239:100，超窄 <0.418410 夹取 100:239，其余约分保留，覆盖竖屏视频）
-  WidgetPlaybackPolicy.kt: 桌面小组件播放按钮纯规则（WidgetPlaybackAction OPEN_APP/PLAY_TARGET/PLAY_CURRENT/PAUSE、WidgetPlaybackIcon NONE/PLAY/PAUSE、resolveAction/resolveIcon 与可见性判定）
+  LyricsPolicy.kt: LRC 歌词解析、当前行与下一行规则
+  M3uPlaylistPolicy.kt: M3U 播放列表生成、解析与条目匹配规则
+  MediaBrowsePolicy.kt: 目录浏览筛选、排序与进度归一规则
+  MediaCandidate.kt: 媒体扫描候选与导入汇总值对象
+  MediaCapturePolicy.kt: 视频截图文件名、尺寸缩放与格式规则
+  MediaFileSharePolicy.kt: 媒体分享/外部打开 MIME 与主题文案规则
+  MediaFolderTree.kt: 系统文件夹树构建、面包屑与导入计划
+  MediaInfoPolicy.kt: 媒体大小/时长/编码/声道与技术行展示规则
+  MediaSearchPolicy.kt: 搜索纯规则（isUnfinished 委托 MediaWatchStatusPolicy；tokenizeQuery 按空白拆词/大小写不敏感去重/最多 8 词，matchesQuery 多词 AND 跨标题与文件名匹配；MediaSearchFilter 全部/视频/音频/未看完/仅收藏；matchesFilter 兼容重载与组合筛选（单选 filter + favoritesOnly + allowedMediaIds 标签集合）；sortSearchResults 复用 MediaBrowsePolicy.compareMedia 按字段与方向排序（默认名称自然升序、兜底稳定）；matchRanges 多词忽略大小写匹配区间合并用于高亮；MatchRange 半开区间与 matchRanges 将查询按空白拆词、Locale.ROOT 大小写不敏感匹配所有不重叠出现、按 start 排序合并重叠与相邻区间且保持码点边界；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签；搜索历史规则 MAX_QUERY_LENGTH=200/MAX_HISTORY_STORAGE_LENGTH=4096、normalizeQuery 与 normalizeHistoryQuery 截断超长输入、normalizeHistoryQuery 空白返回 null、updateHistory 置顶/大小写不敏感去重/截断默认 10 条、removeHistory 忽略大小写删除、encodeHistory/decodeHistory 转义文本单行编解码），供 SearchViewModel、MediaRepository、HighlightedText 与 FolderMediaItems 使用
+  MediaSelectionPolicy.kt: 目录页多选、全选与批量操作规则
+  MediaTitlePolicy.kt: 媒体显示标题规范化、校验与回退规则
+  MediaType.kt: 媒体类型枚举 VIDEO/AUDIO
+  MediaWatchStatusPolicy.kt: 媒体观看状态权威判定规则
+  NaturalOrder.kt: 文件名自然排序比较器
+  NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断
+  PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
+  PlaybackErrorPolicy.kt: 播放错误分类、友好文案与详情截断规则
+  PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则
+  PlaybackResumePolicy.kt: 续播起点、进度落盘阈值与立即落盘准入规则
+  PlaybackSharePolicy.kt: 播放时间点分享文本构建规则
+  PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则
+  PlaybackSpeedPolicy.kt: 倍速范围、步进、预设与格式化规则
+  PlaybackTrackPolicy.kt: 轨道标签、语言偏好匹配、排序与 id 解析规则
+  PlaybackTransportPolicy.kt: 网络 URI 判定与播放超时/重试/缓冲阈值常量
+  PlayerControlMath.kt: 双击区域、长按重复、手势进度、磁吸与亮度音量计算
+  PlayerGesturePolicy.kt: 手势开关生效判定
+  PlayerLockPolicy.kt: 播放页触控锁定拦截与解锁规则
+  QueuePlaybackPolicy.kt: 目录可见列表播放顺序、洗牌与起始媒体解析
+  RelativeFolderTree.kt: 相对目录树索引与计数
+  ScreenLayoutPolicy.kt: 屏幕宽度断点、自适应列数与音频封面尺寸规则
+  SeekPreviewPolicy.kt: 进度条缩略图时间桶与预加载采样规则
+  SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则
+  SpeedScopePolicy.kt: 倍速作用域与持久化规则
+  StartupThemePolicy.kt: 启动主题键解析与深浅配对规则
+  SubtitleFilePolicy.kt: 外挂字幕 MIME/语言/标签、关联编解码、BOM/UTF-8/UTF-16/GB18030 内容解码与 SRT/VTT/SSA/TTML 结构校验
+  SubtitleStylePolicy.kt: 字幕字号、背景、文字颜色组合与对比度规则
+  TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则
+  TileStatePolicy.kt: 快速设置磁贴状态与文案规则
+  VolumeGainPolicy.kt: 0–200% 应用音量映射、PCM16/Float 增益与软限幅规则
+  WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已播放 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案（「还没有播放记录」/「点此打开一格」），不依赖 Android
-  LibraryBackup.kt: 纯 Kotlin 媒体库备份 JSON 编解码与合并规则（复用 BackupDecodeError 结构化失败分类，原 message 保留）；LibraryBackupEntry 含 uri/positionMs/lastPlayedAt/isFavorite/tags/isHidden，encode 生成 version=3 的 {"version":3,"items":[...]}（含 tags 数组与 isHidden，不含文件名与路径），decode 兼容 v1/v2（tags 为空或解析，isHidden 缺失默认 false）与 v3（isHidden 必须布尔），用共享 BackupJson.parse 解析并忽略未知字段、校验版本与字段类型/整数范围、上限 512KB、负进度归零与非正 lastPlayedAt 归 null；sanitizeTags 与 shouldExport 纯规则；mergeIntoExisting 按 URI 匹配现有条目、重复 URI 保留最近播放时间并合并标签、跳过未知/空 URI 并返回 MergeStats（updated/skipped/tagsAdded/tagFailures），不依赖 Android org.json
-  MediaCapturePolicy.kt: 视频截图纯规则（CaptureImageFormat PNG/JPEG 扩展名与 MIME、CaptureDimensions 与 isValid；MediaCapturePolicy 的 sanitizeTitle 去除 /\:*?"<>|、将控制字符转为空格、折叠空白并修剪首尾空白与点、空标题回退「截图」、按码点截断至 60；buildFileName 以 yyyyMMdd_HHmmss 与调用方 Locale/TimeZone 生成文件名；isValidDimensions 与 fitDimensions 校验正宽高并按 MAX_EDGE_PX=4096 等比缩放且至少 1 像素；RELATIVE_PATH=Pictures/OneFrame、DIRECTORY_NAME=OneFrame、PNG_MIME_TYPE、JPEG_MIME_TYPE、JPEG_QUALITY=90），不依赖 Android，供 PlayerCapture 使用
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

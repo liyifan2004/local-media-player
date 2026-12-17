@@ -1,11 +1,29 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）
-[POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；策略与持久化分离，便于纯 JVM 测试锁定版本忽略与稍后规则。
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）
+[POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后与提醒规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.update
+
+/** 「稍后」后再次提醒的最小间隔：24 小时后宿主回前台时重新弹出已下载更新提示。 */
+const val DISMISS_REMIND_INTERVAL_MS: Long = 24L * 60L * 60L * 1000L
+
+/**
+ * 判定被「稍后」的版本是否仍处于静默期：
+ * 无时间戳（旧版持久化数据）或间隔非正时视为永久静默；时间戳在未来（时钟回拨）时视为到期重新提醒。
+ */
+fun shouldKeepPromptDismissed(
+    dismissedAtMs: Long?,
+    nowMs: Long,
+    intervalMs: Long = DISMISS_REMIND_INTERVAL_MS,
+): Boolean {
+    if (dismissedAtMs == null || dismissedAtMs <= 0L) return true
+    if (intervalMs <= 0L) return true
+    if (nowMs < dismissedAtMs) return false
+    return nowMs - dismissedAtMs < intervalMs
+}
 
 /**
  * 判定更新提示弹窗是否可见。

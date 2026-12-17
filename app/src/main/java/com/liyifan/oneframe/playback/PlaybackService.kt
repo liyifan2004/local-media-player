@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、android.net.Uri、Media3 MediaSessionService、MediaSession、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.DeepLinkPolicy、domain.IncognitoPolicy、domain.PlaybackResumePolicy、同包 PlaybackEngine 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有指向应用级 ExoPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方，sessionActivity 携带当前媒体的 oneframe://player/{id} 深链并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程；companion 提供 isRunning、sync(context, title) 前台同步启动、ensureRunning(context) 尽力以 startForegroundService 启动、stop(context)）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
-[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程并落盘一次；离开播放页时 stop 停止服务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有指向应用级 ExoPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方，sessionActivity 携带当前媒体的 oneframe://player/{id} 深链并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
+[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程并落盘一次；离开播放页时 stop 停止服务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -254,6 +254,42 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        when (intent?.action) {
+            ACTION_PIP_TOGGLE_PLAYBACK -> togglePlaybackFromPip()
+            ACTION_PIP_REWIND -> seekFromPip(-PIP_SEEK_STEP_MS)
+            ACTION_PIP_FORWARD -> seekFromPip(PIP_SEEK_STEP_MS)
+        }
+        return result
+    }
+
+    private fun togglePlaybackFromPip() {
+        val player = engine.player
+        if (player.isPlaying) {
+            player.pause()
+        } else if (player.mediaItemCount > 0) {
+            if (player.playbackState == Player.STATE_IDLE) {
+                runCatching { player.prepare() }
+                    .onFailure { AppLog.w(TAG, "画中画恢复播放准备失败", it) }
+            }
+            player.play()
+        }
+    }
+
+    private fun seekFromPip(deltaMs: Long) {
+        val player = engine.player
+        val durationMs = player.duration
+        val currentMs = player.currentPosition.coerceAtLeast(0L)
+        val targetMs = if (durationMs > 0L) {
+            (currentMs + deltaMs).coerceIn(0L, durationMs)
+        } else {
+            (currentMs + deltaMs).coerceAtLeast(0L)
+        }
+        runCatching { player.seekTo(targetMs) }
+            .onFailure { AppLog.w(TAG, "画中画跳转失败 targetMs=$targetMs", it) }
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
@@ -287,6 +323,10 @@ class PlaybackService : MediaSessionService() {
         private const val PROGRESS_POLL_INTERVAL_MS = 500L
         private const val SEEK_PERSIST_THROTTLE_MS = 1_000L
         private const val PLAYER_DEEP_LINK_HOST = "player"
+        const val ACTION_PIP_TOGGLE_PLAYBACK = "com.liyifan.oneframe.action.PIP_TOGGLE_PLAYBACK"
+        const val ACTION_PIP_REWIND = "com.liyifan.oneframe.action.PIP_REWIND"
+        const val ACTION_PIP_FORWARD = "com.liyifan.oneframe.action.PIP_FORWARD"
+        const val PIP_SEEK_STEP_MS: Long = 10_000L
 
         @Volatile
         private var running: Boolean = false

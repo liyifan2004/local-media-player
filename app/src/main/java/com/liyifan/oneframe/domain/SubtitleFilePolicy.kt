@@ -1,12 +1,16 @@
 /*
-[INPUT]: 依赖同包 PlaybackTrackPolicy 的语言中文名映射，使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 SubtitleFilePolicy（inferMimeType、inferLanguage、displayLabel、associationKey、encodeAssociation、decodeAssociation）与数据类 SubtitleAssociation（uri、mimeType、language、label）
-[POS]: domain 层的外挂字幕文件规则与关联编解码。PlayerScreen 的文件选择回调据此判定字幕格式、推断语言标签并生成显示标签；SubtitleAssociationStore 用关联键与编解码把每个媒体 URI 的外挂字幕关联写入 SharedPreferences。
+[INPUT]: 依赖同包 PlaybackTrackPolicy 的语言中文名映射，使用 Kotlin 标准库、java.nio（ByteBuffer、charset）与 java.util.Locale
+[OUTPUT]: 导出 SubtitleFilePolicy（inferMimeType、inferLanguage、displayLabel、associationKey、encodeAssociation、decodeAssociation、decodeContent、isValidContent、MAX_SUBTITLE_BYTES）、SubtitleTextEncoding、DecodedSubtitleContent 与数据类 SubtitleAssociation（uri、mimeType、language、label）
+[POS]: domain 层的外挂字幕文件规则与关联编解码。PlayerExternalSubtitle 据此判定字幕格式、推断语言标签并生成显示标签；PlaybackEngine.attachExternalSubtitle 用 decodeContent 做 BOM/UTF-8/UTF-16/GB18030 编码识别与 isValidContent 结构校验，非 UTF-8 内容改写为 UTF-8 临时文件后再交给 Media3；SubtitleAssociationStore 用关联键与编解码保存媒体 URI 关联。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.util.Locale
 
 data class SubtitleAssociation(
@@ -16,6 +20,21 @@ data class SubtitleAssociation(
     val label: String,
 )
 
+enum class SubtitleTextEncoding {
+    UTF_8,
+    UTF_16_LE,
+    UTF_16_BE,
+    GB18030,
+}
+
+data class DecodedSubtitleContent(
+    val text: String,
+    val encoding: SubtitleTextEncoding,
+) {
+    /** 非 UTF-8 字幕交给 Media3 前需改写为 UTF-8 文本，避免中文乱码。 */
+    val requiresUtf8Rewrite: Boolean get() = encoding != SubtitleTextEncoding.UTF_8
+}
+
 object SubtitleFilePolicy {
     private const val LABEL_SEPARATOR = " · "
     private const val FALLBACK_LABEL = "外挂字幕"
@@ -23,6 +42,19 @@ object SubtitleFilePolicy {
     private const val ASSOCIATION_FIELD_SEPARATOR = '|'
     private const val MAX_ASSOCIATION_FIELD_LENGTH = 8192
     private const val ASSOCIATION_KEY_PREFIX = "subtitle:"
+    const val MAX_SUBTITLE_BYTES: Int = 8 * 1024 * 1024
+    private const val UTF8_BOM_0: Byte = 0xEF.toByte()
+    private const val UTF8_BOM_1: Byte = 0xBB.toByte()
+    private const val UTF8_BOM_2: Byte = 0xBF.toByte()
+    private const val UTF16_LE_BOM_0: Byte = 0xFF.toByte()
+    private const val UTF16_LE_BOM_1: Byte = 0xFE.toByte()
+    private const val UTF16_BE_BOM_0: Byte = 0xFE.toByte()
+    private const val UTF16_BE_BOM_1: Byte = 0xFF.toByte()
+    private val CUE_TIMING_LINE = Regex(
+        "(?:^|\\n)\\s*(?:\\d{1,3}:)?\\d{1,2}:\\d{2}[.,]\\d{1,3}\\s*-->\\s*(?:\\d{1,3}:)?\\d{1,2}:\\d{2}[.,]\\d{1,3}",
+    )
+    private val SSA_DIALOGUE_LINE = Regex("(?im)^\\s*dialogue\\s*:")
+    private val TTML_TEXT_ELEMENT = Regex("(?i)<(?:p|span|body|div)[\\s>]")
 
     private val MIME_TYPES: Map<String, String> = mapOf(
         "srt" to "application/x-subrip",
@@ -197,6 +229,79 @@ object SubtitleFilePolicy {
         if (uri.isBlank() || label.isBlank()) return null
         if (mimeType.isBlank() || mimeType !in SUPPORTED_MIME_TYPES) return null
         return SubtitleAssociation(uri = uri, mimeType = mimeType, language = language, label = label)
+    }
+
+    /**
+     * 识别字幕字节流编码并解码为文本：优先 BOM（UTF-8/UTF-16 LE/BE），
+     * 无 BOM 时严格尝试 UTF-8，失败后回退 GB18030 以兼容常见 GBK 中文字幕；全部失败或为空返回 null。
+     */
+    fun decodeContent(bytes: ByteArray): DecodedSubtitleContent? {
+        if (bytes.isEmpty()) return null
+        if (bytes.size >= 3 &&
+            bytes[0] == UTF8_BOM_0 && bytes[1] == UTF8_BOM_1 && bytes[2] == UTF8_BOM_2
+        ) {
+            val text = decodeStrict(bytes, 3, bytes.size - 3, Charsets.UTF_8) ?: return null
+            return DecodedSubtitleContent(text, SubtitleTextEncoding.UTF_8)
+        }
+        if (bytes.size >= 2) {
+            if (bytes[0] == UTF16_LE_BOM_0 && bytes[1] == UTF16_LE_BOM_1) {
+                val text = decodeStrict(bytes, 2, bytes.size - 2, Charset.forName("UTF-16LE"))
+                    ?: return null
+                return DecodedSubtitleContent(text, SubtitleTextEncoding.UTF_16_LE)
+            }
+            if (bytes[0] == UTF16_BE_BOM_0 && bytes[1] == UTF16_BE_BOM_1) {
+                val text = decodeStrict(bytes, 2, bytes.size - 2, Charset.forName("UTF-16BE"))
+                    ?: return null
+                return DecodedSubtitleContent(text, SubtitleTextEncoding.UTF_16_BE)
+            }
+        }
+        decodeStrict(bytes, 0, bytes.size, Charsets.UTF_8)?.let { text ->
+            return DecodedSubtitleContent(text, SubtitleTextEncoding.UTF_8)
+        }
+        decodeStrict(bytes, 0, bytes.size, Charset.forName("GB18030"))?.let { text ->
+            return DecodedSubtitleContent(text, SubtitleTextEncoding.GB18030)
+        }
+        return null
+    }
+
+    /** 校验解码后的字幕文本与声明 MIME 是否匹配：识别 SRT/VTT 时间轴、SSA/ASS 对白行与 TTML 结构。 */
+    fun isValidContent(mimeType: String, text: String): Boolean {
+        val normalizedMime = mimeType.trim().lowercase(Locale.ROOT)
+        val body = text.removePrefix("\uFEFF").trim()
+        if (body.isEmpty()) return false
+        return when (normalizedMime) {
+            "application/x-subrip" -> hasCueTiming(body)
+            "text/vtt" -> body.startsWith("WEBVTT", ignoreCase = true) && hasCueTiming(body)
+            "text/x-ssa" -> body.contains("[events]", ignoreCase = true) &&
+                SSA_DIALOGUE_LINE.containsMatchIn(body)
+            "application/ttml+xml" -> body.startsWith("<") &&
+                body.contains("<tt", ignoreCase = true) &&
+                TTML_TEXT_ELEMENT.containsMatchIn(body)
+            else -> false
+        }
+    }
+
+    private fun decodeStrict(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+        charset: Charset,
+    ): String? {
+        if (length <= 0) return null
+        val decoder = charset.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try {
+            val decoded = decoder.decode(ByteBuffer.wrap(bytes, offset, length)).toString()
+            decoded.removePrefix("\uFEFF")
+        } catch (_: CharacterCodingException) {
+            null
+        }
+    }
+
+    private fun hasCueTiming(text: String): Boolean {
+        if (!text.contains("-->")) return false
+        return CUE_TIMING_LINE.containsMatchIn(text)
     }
 
     private fun escapeAssociationField(value: String): String = buildString(value.length) {

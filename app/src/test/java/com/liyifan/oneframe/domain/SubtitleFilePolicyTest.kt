@@ -1,15 +1,18 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码 domain.SubtitleFilePolicy
-[OUTPUT]: 导出 SubtitleFilePolicyTest（MIME 推断、语言标签推断、显示标签、关联键与关联编解码测试）
-[POS]: domain 层外挂字幕文件规则的单元测试。锁定扩展名到 MIME 映射、语言代码规范化、质量标签跳过、未知文件名回退、标签拼接以及外挂字幕关联的单行转义编解码与非法条目过滤。
+[INPUT]: 依赖 JUnit 4、java.nio.charset.Charset 与主源码 domain.SubtitleFilePolicy、domain.SubtitleTextEncoding
+[OUTPUT]: 导出 SubtitleFilePolicyTest（MIME 推断、语言标签推断、显示标签、关联键与关联编解码测试、字幕字节编码识别与结构校验测试）
+[POS]: domain 层外挂字幕文件规则的单元测试。锁定扩展名到 MIME 映射、语言代码规范化、质量标签跳过、未知文件名回退、标签拼接、外挂字幕关联的单行转义编解码与非法条目过滤，以及 BOM/UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 内容结构校验。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
+import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtitleFilePolicyTest {
@@ -195,5 +198,73 @@ class SubtitleFilePolicyTest {
         assertNull(SubtitleFilePolicy.encodeAssociation("", "text/vtt", "en", "a.vtt"))
         assertNull(SubtitleFilePolicy.encodeAssociation("content://a", "application/pdf", "en", "a.pdf"))
         assertNull(SubtitleFilePolicy.encodeAssociation("content://a", "text/vtt", "en", "   "))
+    }
+
+    @Test
+    fun decode_content_recognizes_utf8_and_strips_bom() {
+        val plain = SubtitleFilePolicy.decodeContent("1\n00:00:01,000 --> 00:00:02,000\n你好\n".toByteArray(Charsets.UTF_8))
+        assertEquals(SubtitleTextEncoding.UTF_8, plain?.encoding)
+        assertFalse(plain?.requiresUtf8Rewrite ?: true)
+        assertTrue(plain?.text?.contains("你好") == true)
+
+        val withBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+            "WEBVTT\n".toByteArray(Charsets.UTF_8)
+        val decodedBom = SubtitleFilePolicy.decodeContent(withBom)
+        assertEquals(SubtitleTextEncoding.UTF_8, decodedBom?.encoding)
+        assertEquals("WEBVTT\n", decodedBom?.text)
+        assertFalse(decodedBom?.text?.startsWith("\uFEFF") ?: true)
+    }
+
+    @Test
+    fun decode_content_falls_back_to_gb18030_for_gbk_subtitles() {
+        val gbkText = "1\n00:00:01,000 --> 00:00:02,000\n中文字幕\n"
+        val bytes = gbkText.toByteArray(Charset.forName("GBK"))
+        val decoded = SubtitleFilePolicy.decodeContent(bytes)
+        assertEquals(SubtitleTextEncoding.GB18030, decoded?.encoding)
+        assertTrue(decoded?.requiresUtf8Rewrite == true)
+        assertEquals(gbkText, decoded?.text)
+        assertTrue(SubtitleFilePolicy.isValidContent("application/x-subrip", decoded!!.text))
+    }
+
+    @Test
+    fun decode_content_recognizes_utf16_bom_variants() {
+        val text = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
+        val le = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) +
+            text.toByteArray(Charset.forName("UTF-16LE"))
+        val be = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) +
+            text.toByteArray(Charset.forName("UTF-16BE"))
+        val decodedLe = SubtitleFilePolicy.decodeContent(le)
+        val decodedBe = SubtitleFilePolicy.decodeContent(be)
+        assertEquals(SubtitleTextEncoding.UTF_16_LE, decodedLe?.encoding)
+        assertEquals(SubtitleTextEncoding.UTF_16_BE, decodedBe?.encoding)
+        assertEquals(text, decodedLe?.text)
+        assertEquals(text, decodedBe?.text)
+        assertTrue(decodedLe?.requiresUtf8Rewrite == true)
+        assertTrue(decodedBe?.requiresUtf8Rewrite == true)
+    }
+
+    @Test
+    fun decode_content_returns_null_for_empty_or_binary_garbage() {
+        assertNull(SubtitleFilePolicy.decodeContent(ByteArray(0)))
+        assertNull(SubtitleFilePolicy.decodeContent(byteArrayOf(0x80.toByte(), 0xFF.toByte(), 0xFE.toByte())))
+    }
+
+    @Test
+    fun validate_content_accepts_supported_formats_and_rejects_invalid_structures() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,500\n字幕\n"
+        val vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\nHello\n"
+        val ssa = "[Script Info]\nTitle: T\n\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hi\n"
+        val ttml = "<?xml version=\"1.0\"?><tt xmlns=\"http://www.w3.org/ns/ttml\"><body><p begin=\"1s\" end=\"2s\">Hi</p></body></tt>"
+        assertTrue(SubtitleFilePolicy.isValidContent("application/x-subrip", srt))
+        assertTrue(SubtitleFilePolicy.isValidContent("text/vtt", vtt))
+        assertTrue(SubtitleFilePolicy.isValidContent("text/x-ssa", ssa))
+        assertTrue(SubtitleFilePolicy.isValidContent("application/ttml+xml", ttml))
+
+        assertFalse(SubtitleFilePolicy.isValidContent("application/x-subrip", "just a text file"))
+        assertFalse(SubtitleFilePolicy.isValidContent("text/vtt", srt))
+        assertFalse(SubtitleFilePolicy.isValidContent("text/x-ssa", "[Script Info]\nTitle: T"))
+        assertFalse(SubtitleFilePolicy.isValidContent("application/ttml+xml", "<html><body>x</body></html>"))
+        assertFalse(SubtitleFilePolicy.isValidContent("application/x-subrip", "   "))
+        assertFalse(SubtitleFilePolicy.isValidContent("application/octet-stream", srt))
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdatePromptPolicy（shouldShowPrompt、shouldNotifyAvailable）、update.UpdateDownloader.shouldReportProgress、update.UpdateErrorKind/UpdateUiState/withUpdateError/withoutUpdateError 与 ui.update.updateErrorResourceId
-[OUTPUT]: 导出 UpdatePromptPolicyTest（更新弹窗可见性、版本忽略与发现新版本提示规则，7 个用例）、UpdateDownloaderProgressTest（下载进度回调节流规则，2 个用例）与 UpdateErrorKindTest（错误类型资源映射与状态字段写入清除规则，2 个用例）
-[POS]: update 层更新体验策略与错误模型纯函数测试。锁定忽略版本永久不自动弹窗、新版本出现后忽略失效、进度回调节流阈值、26 种错误类型一一映射独立资源以及结构化错误字段与兼容文案同步写入清空。
+[INPUT]: 依赖 JUnit 4；依赖主源码 update.UpdatePromptPolicy（shouldShowPrompt、shouldNotifyAvailable、shouldKeepPromptDismissed、DISMISS_REMIND_INTERVAL_MS）、update.UpdateDownloader.shouldReportProgress、update.UpdateErrorKind/UpdateUiState/withUpdateError/withoutUpdateError 与 ui.update.updateErrorResourceId
+[OUTPUT]: 导出 UpdatePromptPolicyTest（更新弹窗可见性、版本忽略与发现新版本提示规则）、UpdateDownloaderProgressTest（下载进度回调节流规则）、UpdateErrorKindTest（错误类型资源映射与状态字段写入清除规则）与 UpdateDismissReminderTest（稍后提醒间隔与边界规则）
+[POS]: update 层更新体验策略与错误模型纯函数测试。锁定忽略版本永久不自动弹窗、新版本出现后忽略失效、稍后 24 小时提醒边界、进度回调节流阈值、27 种错误类型一一映射独立资源以及结构化错误字段与兼容文案同步写入清空。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -230,5 +230,34 @@ class UpdateErrorKindTest {
         assertNull(cleared.errorDetail)
         assertNull(cleared.errorDetailKind)
         assertFalse(cleared.hasError)
+    }
+}
+
+class UpdateDismissReminderTest {
+    @Test
+    fun dismissal_remains_active_within_interval() {
+        val start = 1_000_000L
+        assertTrue(shouldKeepPromptDismissed(start, start))
+        assertTrue(
+            shouldKeepPromptDismissed(
+                dismissedAtMs = start,
+                nowMs = start + DISMISS_REMIND_INTERVAL_MS - 1L,
+            ),
+        )
+    }
+
+    @Test
+    fun dismissal_expires_at_interval_boundary_and_after() {
+        val start = 1_000_000L
+        assertFalse(shouldKeepPromptDismissed(start, start + DISMISS_REMIND_INTERVAL_MS))
+        assertFalse(shouldKeepPromptDismissed(start, start + DISMISS_REMIND_INTERVAL_MS + 5_000L))
+    }
+
+    @Test
+    fun legacy_missing_timestamp_or_clock_rollback_boundary() {
+        assertTrue(shouldKeepPromptDismissed(null, 5_000L))
+        assertTrue(shouldKeepPromptDismissed(0L, 5_000L))
+        assertTrue(shouldKeepPromptDismissed(1_000L, 5_000L, intervalMs = 0L))
+        assertFalse(shouldKeepPromptDismissed(10_000L, 5_000L))
     }
 }

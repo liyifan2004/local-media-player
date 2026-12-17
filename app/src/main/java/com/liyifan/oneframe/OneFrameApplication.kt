@@ -1,20 +1,23 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.util.Log、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、launch）、java.util.concurrent.atomic.AtomicBoolean 与同包的 AppContainer、system.AppIconManager、update.UpdateScheduler
-[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer；onCreate 仅装配容器，并把桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次）
-[POS]: 进程入口。AndroidManifest 的 android:name 指向此文件，负责在进程启动时装配延迟初始化的依赖容器，并在后台线程应用持久化桌面图标样式、向 WorkManager 注册约每 15 分钟一次的更新检查任务（失败记录日志不崩溃）。
+[INPUT]: 依赖 android.app.Application、android.os.StrictMode、BuildConfig、util.AppLog、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、cancel、launch）、java.util.concurrent.atomic.AtomicBoolean 与同包的 AppContainer、system.AppIconManager、update（UpdateScheduler、UpdateManager）
+[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer；onCreate 在 DEBUG 构建启用磁盘/网络/慢调用与泄漏检测的 StrictMode 日志策略，仅装配容器并把桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次；onTerminate 释放更新单例并取消启动作用域）
+[POS]: 进程入口。AndroidManifest 的 android:name 指向此文件，负责在进程启动时装配延迟初始化的依赖容器，并在后台线程应用持久化桌面图标样式、向 WorkManager 注册约每 15 分钟一次的更新检查任务（失败经 AppLog 记录不崩溃）；调试构建的 StrictMode 为主线程 IO/IPC 问题提供可重复日志信号。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe
 
 import android.app.Application
-import android.util.Log
+import android.os.StrictMode
 import com.liyifan.oneframe.system.AppIconManager
+import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateScheduler
+import com.liyifan.oneframe.util.AppLog
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class OneFrameApplication : Application() {
@@ -25,6 +28,7 @@ class OneFrameApplication : Application() {
     private val startupTasksStarted = AtomicBoolean(false)
 
     override fun onCreate() {
+        if (BuildConfig.DEBUG) installDebugStrictMode()
         super.onCreate()
         container = AppContainer(this)
         if (!startupTasksStarted.compareAndSet(false, true)) return
@@ -35,14 +39,41 @@ class OneFrameApplication : Application() {
                     container.settingsRepository.settings.value.appIconStyle,
                 )
             }.onFailure { error ->
-                Log.w(TAG, "应用桌面图标样式失败", error)
+                AppLog.w(TAG, "应用桌面图标样式失败", error)
             }
             runCatching {
                 UpdateScheduler.schedulePeriodic(this@OneFrameApplication)
             }.onFailure { error ->
-                Log.w(TAG, "注册周期更新检查失败", error)
+                AppLog.w(TAG, "注册周期更新检查失败", error)
             }
         }
+    }
+
+    /** DEBUG 构建启用 StrictMode：仅记录日志不崩溃，用于暴露主线程磁盘/网络/慢调用与资源泄漏。 */
+    private fun installDebugStrictMode() {
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectNetwork()
+                .detectCustomSlowCalls()
+                .penaltyLog()
+                .build(),
+        )
+        StrictMode.setVmPolicy(
+            StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectLeakedRegistrationObjects()
+                .detectActivityLeaks()
+                .penaltyLog()
+                .build(),
+        )
+    }
+
+    override fun onTerminate() {
+        UpdateManager.releaseInstance()
+        startupScope.cancel()
+        super.onTerminate()
     }
 
     private companion object {

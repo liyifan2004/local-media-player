@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart）、java.util.concurrent.atomic.AtomicReference
-[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略），并支持播放页期间暂缓弹窗；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；检查、下载、删包与启动安装器失败均记录 AppLog。
+[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/cancel）、java.util.concurrent.atomic.AtomicReference
+[OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、release、companion releaseInstance）
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台时重新提醒），并支持播放页期间暂缓弹窗；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +63,7 @@ class UpdateManager private constructor(context: Context) {
     )
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private var networkCallbackRegistered: Boolean = false
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             onNetworkEnvironmentChanged()
@@ -75,11 +77,29 @@ class UpdateManager private constructor(context: Context) {
     }
 
     init {
-        try {
-            connectivityManager?.registerDefaultNetworkCallback(networkCallback)
-        } catch (error: Exception) {
-            AppLog.w(TAG, "注册网络状态回调失败", error)
+        val manager = connectivityManager
+        if (manager != null) {
+            try {
+                manager.registerDefaultNetworkCallback(networkCallback)
+                networkCallbackRegistered = true
+            } catch (error: Exception) {
+                AppLog.w(TAG, "注册网络状态回调失败", error)
+            }
         }
+    }
+
+    /** 注销网络回调并取消全部协程任务；供应用退出或测试宿主显式释放单例资源。 */
+    fun release() {
+        cancelCheckJob()
+        if (networkCallbackRegistered) {
+            val manager = connectivityManager
+            if (manager != null) {
+                runCatching { manager.unregisterNetworkCallback(networkCallback) }
+                    .onFailure { AppLog.w(TAG, "注销网络状态回调失败", it) }
+            }
+            networkCallbackRegistered = false
+        }
+        scope.cancel()
     }
 
     /** 网络恢复或切换到不计费网络时立即继续等待中的下载，并在尚无下载时自动检查更新。 */
@@ -165,22 +185,31 @@ class UpdateManager private constructor(context: Context) {
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
                 .remove(KEY_DISMISSED_VERSION)
+                .remove(KEY_DISMISSED_AT)
                 .remove(KEY_SKIPPED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
         } else if (validReady) {
             if (storedDismissedVersion != null && storedDismissedVersion != storedReadyVersion) {
-                preferences.edit().remove(KEY_DISMISSED_VERSION).apply()
+                preferences.edit()
+                    .remove(KEY_DISMISSED_VERSION)
+                    .remove(KEY_DISMISSED_AT)
+                    .apply()
             }
             if (storedSkippedVersion != null && storedSkippedVersion != storedReadyVersion) {
                 preferences.edit().remove(KEY_SKIPPED_VERSION).apply()
             }
         }
+        val dismissedStillActive = storedDismissedVersion == storedReadyVersion &&
+            shouldKeepPromptDismissed(
+                dismissedAtMs = preferences.getLong(KEY_DISMISSED_AT, 0L).takeIf { it > 0L },
+                nowMs = System.currentTimeMillis(),
+            )
         return UpdateUiState(
             currentVersionName = currentVersion,
             readyVersionName = if (validReady) storedReadyVersion else null,
             readyApkPath = if (validReady) storedReadyPath else null,
-            promptDismissed = validReady && storedDismissedVersion == storedReadyVersion,
+            promptDismissed = validReady && dismissedStillActive,
             needsInstallPermission = !installCoordinator.canRequestInstall(),
             lastCheckedAtMs = preferences.getLong(KEY_LAST_CHECKED_AT, 0L).takeIf { it > 0L },
             skippedVersion = if (validReady && storedSkippedVersion == storedReadyVersion) {
@@ -234,6 +263,7 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun checkOnForeground() {
+        refreshDismissedReminderIfDue()
         if (isOfflineActive()) {
             applyOfflineState()
             return
@@ -413,6 +443,7 @@ class UpdateManager private constructor(context: Context) {
                         .putString(KEY_READY_PATH, apkFile.absolutePath)
                         .remove(KEY_PENDING_INSTALL)
                         .remove(KEY_DISMISSED_VERSION)
+                        .remove(KEY_DISMISSED_AT)
                     if (skippedOnComplete == null) preferencesEditor.remove(KEY_SKIPPED_VERSION)
                     preferencesEditor.apply()
                     pendingInstallAfterPermission = false
@@ -455,12 +486,7 @@ class UpdateManager private constructor(context: Context) {
                         }
                         return BackgroundCheckOutcome.RETRY
                     }
-                    val detailKind = downloadError?.kind
-                        ?: if (error.message.isNullOrBlank()) {
-                            UpdateErrorKind.RETRY_LATER
-                        } else {
-                            null
-                        }
+                    val detailKind = downloadError?.kind ?: UpdateErrorKind.RETRY_LATER
                     _state.update {
                         it.copy(
                             downloading = false,
@@ -468,7 +494,7 @@ class UpdateManager private constructor(context: Context) {
                             waitingForWifi = false,
                         ).withUpdateError(
                             kind = UpdateErrorKind.DOWNLOAD_FAILED,
-                            message = "下载更新失败：${error.message ?: "请稍后重试"}",
+                            message = "下载更新失败，请检查网络后重试",
                             detail = if (downloadError != null) downloadError.detail else error.message,
                             detailKind = detailKind,
                         )
@@ -538,6 +564,7 @@ class UpdateManager private constructor(context: Context) {
                 .remove(KEY_READY_PATH)
                 .remove(KEY_PENDING_INSTALL)
                 .remove(KEY_DISMISSED_VERSION)
+                .remove(KEY_DISMISSED_AT)
                 .remove(KEY_SKIPPED_VERSION)
                 .apply()
             pendingInstallAfterPermission = false
@@ -562,9 +589,28 @@ class UpdateManager private constructor(context: Context) {
     fun dismissPrompt() {
         val readyVersion = _state.value.readyVersionName
         if (readyVersion != null) {
-            preferences.edit().putString(KEY_DISMISSED_VERSION, readyVersion).apply()
+            preferences.edit()
+                .putString(KEY_DISMISSED_VERSION, readyVersion)
+                .putLong(KEY_DISMISSED_AT, System.currentTimeMillis())
+                .apply()
         }
         _state.update { it.copy(promptDismissed = true) }
+    }
+
+    /** 稍后提醒到期或已切换为其他就绪版本时重新放行弹窗；宿主回前台与手动检查前调用。 */
+    private fun refreshDismissedReminderIfDue() {
+        val state = _state.value
+        val readyVersion = state.readyVersionName ?: return
+        if (!state.promptDismissed) return
+        val storedVersion = preferences.getString(KEY_DISMISSED_VERSION, null)
+        val stillDismissed = storedVersion == readyVersion &&
+            shouldKeepPromptDismissed(
+                dismissedAtMs = preferences.getLong(KEY_DISMISSED_AT, 0L).takeIf { it > 0L },
+                nowMs = System.currentTimeMillis(),
+            )
+        if (!stillDismissed) {
+            _state.update { it.copy(promptDismissed = false) }
+        }
     }
 
     fun skipCurrentVersion() {
@@ -631,6 +677,7 @@ class UpdateManager private constructor(context: Context) {
             .remove(KEY_READY_PATH)
             .remove(KEY_PENDING_INSTALL)
             .remove(KEY_DISMISSED_VERSION)
+            .remove(KEY_DISMISSED_AT)
             .remove(KEY_SKIPPED_VERSION)
             .apply()
         pendingInstallAfterPermission = false
@@ -665,6 +712,7 @@ class UpdateManager private constructor(context: Context) {
         private const val KEY_LAST_CHECKED_AT = "last_checked_at"
         private const val KEY_PENDING_INSTALL = "pending_install"
         private const val KEY_DISMISSED_VERSION = "dismissed_version"
+        private const val KEY_DISMISSED_AT = "dismissed_at"
         private const val KEY_SKIPPED_VERSION = "skipped_version"
         private const val FOREGROUND_CHECK_THROTTLE_MS = 60_000L
 
@@ -675,5 +723,13 @@ class UpdateManager private constructor(context: Context) {
             instance ?: synchronized(this) {
                 instance ?: UpdateManager(context.applicationContext).also { instance = it }
             }
+
+        /** 释放并清空进程内单例；供 Application.onTerminate 与测试宿主收口资源。 */
+        fun releaseInstance() {
+            synchronized(this) {
+                instance?.release()
+                instance = null
+            }
+        }
     }
 }
