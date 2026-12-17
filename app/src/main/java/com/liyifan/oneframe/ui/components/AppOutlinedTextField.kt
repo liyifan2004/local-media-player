@@ -8,7 +8,7 @@
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.Shape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon

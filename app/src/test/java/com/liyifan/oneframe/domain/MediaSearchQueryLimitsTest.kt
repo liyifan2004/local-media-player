@@ -32,7 +32,7 @@ class MediaSearchQueryLimitsTest {
 
     @Test
     fun encodeHistory_caps_total_storage_length_and_keeps_newest_entries() {
-        val history = (0 until 100).map { index -> "第$index条" + "x".repeat(80) }
+        val history = (0 until 100).map { index -> "第${index}条" + "x".repeat(80) }
         val encoded = MediaSearchPolicy.encodeHistory(history)
         assertTrue(encoded.length <= MediaSearchPolicy.MAX_HISTORY_STORAGE_LENGTH)
         assertTrue(encoded.startsWith("第0条"))
