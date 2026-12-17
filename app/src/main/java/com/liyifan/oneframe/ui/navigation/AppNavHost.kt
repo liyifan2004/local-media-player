@@ -372,13 +372,14 @@ fun AppNavHost(
         ) { backStackEntry ->
             val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
             val settingsRepository = dependencies.settingsRepository
+            val initialResumeRewindSeconds = remember(settingsRepository) {
+                settingsRepository.snapshot().resumeRewindSeconds
+            }
             val resumeRewindSeconds by remember(settingsRepository) {
                 settingsRepository.settings
                     .map { it.resumeRewindSeconds }
                     .distinctUntilChanged()
-            }.collectAsStateWithLifecycle(
-                initialValue = settingsRepository.settings.value.resumeRewindSeconds,
-            )
+            }.collectAsStateWithLifecycle(initialValue = initialResumeRewindSeconds)
             PlayerRoute(
                 viewModel = viewModel(
                     key = "player-$mediaId",
