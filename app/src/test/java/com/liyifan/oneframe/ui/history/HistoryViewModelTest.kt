@@ -1,12 +1,13 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HistoryViewModel/HistoryUiState/HistoryEntry/HistoryMessage、data（MediaRepository/ImportedFolderEntity/MediaItemEntity/MediaTagCrossRef/TagEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照）
+[OUTPUT]: 导出 HistoryViewModelTest（初始 Loading 与 Ready 统计、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、类型/收藏/未看完/标签筛选及删除回落、收藏成功与失败及标记看完结果消息、重置进度移出历史、移除撤销与恢复失败保留快照、多隐藏按媒体 id 定向撤销、隐藏条目、清空历史重置筛选与撤销快照、SavedStateHandle 筛选与标签持久化恢复）
 [POS]: ui/history ViewModel 的 JVM 单元测试，用内存 Fake DAO 驱动真实 MediaRepository 与 viewModelScope 状态机，不依赖 Android/网络/真实 SharedPreferences。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.history
 
+import androidx.lifecycle.SavedStateHandle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
@@ -169,6 +170,7 @@ class HistoryViewModelTest {
         computationDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
         folderFailure: FailureToggle? = null,
         tagFailure: FailureToggle? = null,
+        savedStateHandle: SavedStateHandle? = null,
         block: suspend (Fixture) -> Unit,
     ) = runBlocking {
         val mediaDao = FakeMediaItemDao(initial = defaultItems())
@@ -205,6 +207,7 @@ class HistoryViewModelTest {
         val viewModel = HistoryViewModel(
             repository = repository,
             computationDispatcher = computationDispatcher,
+            savedStateHandle = savedStateHandle,
         )
         val messages = mutableListOf<HistoryMessage>()
         val messageScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -224,6 +227,78 @@ class HistoryViewModelTest {
     }
 
     private fun HistoryUiState.Ready.entryIds(): List<Long> = entries.map { entry -> entry.item.id }
+
+    @Test
+    fun saved_state_restores_and_persists_filter_and_tag_selection() {
+        val handle = SavedStateHandle(
+            mapOf(
+                "history_filter" to HistoryFilter.VIDEO.name,
+                "history_tag_id" to 5L,
+            ),
+        )
+        withFixture(savedStateHandle = handle) { fixture ->
+            val viewModel = fixture.viewModel
+            val restored = viewModel.awaitReady { state ->
+                state.filter == HistoryFilter.VIDEO &&
+                    state.selectedTagId == 5L &&
+                    state.entryIds() == listOf(1L)
+            }
+            assertEquals(HistoryFilter.VIDEO, restored.filter)
+
+            viewModel.setFilter(HistoryFilter.AUDIO)
+            assertEquals(HistoryFilter.AUDIO.name, handle.get<String>("history_filter"))
+            viewModel.setTagFilter(null)
+            assertNull(handle.get<Long>("history_tag_id"))
+
+            viewModel.setFilter(HistoryFilter.FAVORITE)
+            viewModel.setTagFilter(5L)
+            assertEquals(HistoryFilter.FAVORITE.name, handle.get<String>("history_filter"))
+            assertEquals(5L, handle.get<Long>("history_tag_id"))
+
+            viewModel.clearFilters()
+            viewModel.awaitReady { it.filter == HistoryFilter.ALL && it.selectedTagId == null }
+            assertEquals(HistoryFilter.ALL.name, handle.get<String>("history_filter"))
+            assertNull(handle.get<Long>("history_tag_id"))
+        }
+    }
+
+    @Test
+    fun favorite_toggle_reports_success_for_add_and_remove() = withFixture { fixture ->
+        val viewModel = fixture.viewModel
+        val ready = viewModel.awaitReady()
+        val gamma = ready.entries.first { entry -> entry.item.id == 3L }
+
+        fixture.messages.clear()
+        viewModel.toggleFavorite(gamma.item)
+        val favorited = viewModel.awaitReady { state ->
+            state.entries.first { entry -> entry.item.id == 3L }.item.isFavorite
+        }
+        assertEquals(
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedInfo(
+                    R.string.history_message_favorited_format,
+                    listOf("Gamma"),
+                ),
+            ),
+            fixture.messages,
+        )
+
+        fixture.messages.clear()
+        val updatedGamma = favorited.entries.first { entry -> entry.item.id == 3L }
+        viewModel.toggleFavorite(updatedGamma.item)
+        viewModel.awaitReady { state ->
+            state.entries.first { entry -> entry.item.id == 3L }.item.isFavorite.not()
+        }
+        assertEquals(
+            listOf<HistoryMessage>(
+                HistoryMessage.LocalizedInfo(
+                    R.string.history_message_unfavorited_format,
+                    listOf("Gamma"),
+                ),
+            ),
+            fixture.messages,
+        )
+    }
 
     @Test
     fun derived_state_uses_injected_computation_dispatcher() {

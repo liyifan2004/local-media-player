@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（BorderStroke、PaddingValues、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗（经 rememberSaveable 旋转保留）与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供标题 heading 语义、不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -181,6 +182,7 @@ internal fun SettingsResetConfirmDialog(
             Text(
                 text = stringResource(R.string.settings_reset_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {

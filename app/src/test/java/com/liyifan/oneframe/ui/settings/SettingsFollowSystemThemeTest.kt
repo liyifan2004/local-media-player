@@ -1,0 +1,98 @@
+/*
+[INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、图标卡禁用外观与三处设置对话框标题 heading 源码门禁）
+[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断与设置对话框标题具备 heading 语义。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsFollowSystemThemeTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun source(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    @Test
+    fun disabling_follow_system_freezes_current_effective_theme() {
+        assertEquals(
+            AppThemeId.INK_GILT,
+            themeToPersistOnFollowSystemChange(
+                currentTheme = AppThemeId.PAPER_CINNABAR,
+                currentlyFollowing = true,
+                nextFollowing = false,
+                systemDark = true,
+            ),
+        )
+        assertEquals(
+            AppThemeId.PAPER_CINNABAR,
+            themeToPersistOnFollowSystemChange(
+                currentTheme = AppThemeId.PAPER_CINNABAR,
+                currentlyFollowing = true,
+                nextFollowing = false,
+                systemDark = false,
+            ),
+        )
+        assertEquals(
+            AppThemeId.ZINC_DARK,
+            themeToPersistOnFollowSystemChange(
+                currentTheme = AppThemeId.ZINC_LIGHT,
+                currentlyFollowing = false,
+                nextFollowing = true,
+                systemDark = true,
+            ),
+        )
+        assertNull(
+            themeToPersistOnFollowSystemChange(
+                currentTheme = AppThemeId.ZINC_LIGHT,
+                currentlyFollowing = false,
+                nextFollowing = false,
+                systemDark = false,
+            ),
+        )
+    }
+
+    @Test
+    fun settings_design_tokens_heading_and_disabled_appearance_are_unified() {
+        val screen = source("ui/settings/SettingsScreen.kt")
+        assertTrue(
+            "概览行 ChevronRight 必须统一使用 AppIconSize token 24dp",
+            Regex("""imageVector = AppIcons\.ChevronRight,[\s\S]*?size\(AppIconSize\.s24\)""")
+                .containsMatchIn(screen),
+        )
+        val stats = source("ui/settings/SettingsLibraryStatsSection.kt")
+        assertTrue(
+            "统计文件夹名允许两行避免 200% 字体截断",
+            stats.contains("text = folderName") && stats.contains("maxLines = 2"),
+        )
+        val components = source("ui/settings/SettingsComponents.kt")
+        assertTrue(
+            "图标样式卡禁用时呈现明显禁用外观",
+            components.contains("alpha(if (enabled) 1f else 0.45f)") &&
+                components.contains("if (enabled) appColors.textPrimary else appColors.textTertiary"),
+        )
+        listOf(
+            "ui/settings/SettingsResetSection.kt",
+            "ui/settings/SettingsMissingMediaSection.kt",
+            "ui/settings/SettingsBackupSection.kt",
+        ).forEach { path ->
+            val code = source(path)
+            assertTrue(
+                "$path 确认对话框标题必须具备 heading 语义",
+                code.contains("Modifier.semantics { heading() }") &&
+                    code.contains("import androidx.compose.ui.semantics.heading"),
+            )
+        }
+    }
+}

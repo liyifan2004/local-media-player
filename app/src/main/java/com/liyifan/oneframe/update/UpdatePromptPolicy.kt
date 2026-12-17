@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldKeepPromptDismissed 与 DISMISS_REMIND_INTERVAL_MS（稍后提醒间隔与到期判定）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、resolveSkippedVersionForCheck（手动检查清除忽略、后台检查尊重忽略）、isSkippedUpdate（就绪或可用目标版本是否已被忽略，离线模式不算）、readyUpdateNeedsInstallPermission（就绪版本是否需先开启安装权限）、canCancelAutoDownload（下载中且非离线时可取消自动下载）、shouldApplyOfflineMode（仅状态/持久化与目标不一致时才同步离线模式）、shouldWaitForWifiOnRetry（重试下载是否须等待不计费网络）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）、shouldAnnounceUpdateStatusInCard（仅全局横幅不可见时设置卡状态播报 liveRegion）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；UpdateManager 用 shouldKeepPromptDismissed 在 24 小时后重新提醒同版本更新；策略与持久化分离，便于纯 JVM 测试锁定版本忽略、稍后与提醒规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -63,6 +63,21 @@ fun shouldNotifyAvailable(
     if (latestVersion == null) return false
     return skippedVersion != latestVersion
 }
+
+/** 当前目标版本（就绪优先，否则可用版本）是否已被用户忽略；离线模式不视为忽略。 */
+fun isSkippedUpdate(state: UpdateUiState): Boolean {
+    if (state.offlineMode) return false
+    val target = state.readyVersionName ?: state.availableVersionName ?: return false
+    return state.skippedVersion == target
+}
+
+/** 就绪版本是否必须先在系统设置开启安装权限。 */
+fun readyUpdateNeedsInstallPermission(state: UpdateUiState): Boolean =
+    state.readyVersionName != null && state.needsInstallPermission
+
+/** 当前是否可取消进行中的自动下载（离线模式下载已停止，不提供取消入口）。 */
+fun canCancelAutoDownload(state: UpdateUiState): Boolean =
+    state.downloading && !state.offlineMode
 
 /** 离线模式仅在内存状态或持久化设置与目标不一致时才需要同步，避免进入设置页重复调用重置前台检查节流。 */
 fun shouldApplyOfflineMode(current: Boolean, stored: Boolean, requested: Boolean): Boolean =

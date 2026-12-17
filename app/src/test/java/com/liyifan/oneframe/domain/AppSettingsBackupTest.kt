@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppSettingsBackup、AppSettings、AppThemeId、SpeedApplyScope、SubtitleSize、SubtitlePosition、SubtitleBackground、SubtitleTextColor、PlayerOrientationOption
-[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试）
+[OUTPUT]: 导出 AppSettingsBackupTest（导出/导入 v2 round-trip、语言偏好/续播回退/仅离线模式/无痕播放/自动画中画/播完自动下一集/播放手势三个开关/触觉反馈/字幕大小与背景/字幕位置/字幕文字颜色/字体大小/均衡器开关预设增益/播放器屏幕方向字段、v1 旧备份兼容导入、未知字段忽略、非法版本与坏 JSON、字段类型错误、旧主题键回退、越界值夹取、缺失字段默认值、转义字符、超长文件与 BackupDecodeError/fieldName 分类测试、字段特征校验拒绝任意 v1/v2 JSON 与媒体库备份）
 [POS]: domain 层设置备份编解码的纯 JVM 单元测试。不依赖 Android org.json，锁定备份 JSON 的 v1/v2 字段契约、版本兼容与经 SettingsCodec 的夹取/回退规则；播放手势三个字段与 hapticsEnabled 缺失回落 true、autoPlayNext 缺失回落 true 且类型错误报字段类型错误；均衡器字段缺失回落关闭/FLAT/全 0，非法值回退默认；屏幕方向字段缺失或非法回退 AUTO，字段类型不符报类型错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -149,11 +149,11 @@ class AppSettingsBackupTest {
         )
         assertEquals(
             PlayerOrientationOption.AUTO,
-            decodeSuccess("""{"version":2}""").playerOrientation,
+            decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").playerOrientation,
         )
         assertEquals(
             PlayerOrientationOption.AUTO,
-            decodeSuccess("""{"version":1}""").playerOrientation,
+            decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").playerOrientation,
         )
         assertEquals(
             PlayerOrientationOption.AUTO,
@@ -184,8 +184,8 @@ class AppSettingsBackupTest {
             val settings = decodeSuccess("""{"version":2,"fontScale":$value}""")
             assertEquals(1.0f, settings.fontScale, 0.0001f)
         }
-        assertEquals(1.0f, decodeSuccess("""{"version":1}""").fontScale, 0.0001f)
-        assertEquals(1.0f, decodeSuccess("""{"version":2}""").fontScale, 0.0001f)
+        assertEquals(1.0f, decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").fontScale, 0.0001f)
+        assertEquals(1.0f, decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").fontScale, 0.0001f)
         assertEquals(1.0f, decodeSuccess("""{"version":2,"offlineMode":true}""").fontScale, 0.0001f)
 
         assertTrue(
@@ -277,7 +277,7 @@ class AppSettingsBackupTest {
         assertEquals(EqualizerPreset.CUSTOM, decoded.equalizerPreset)
         assertEquals(listOf(0, 4, -1, 2, 3), decoded.equalizerBandValues)
 
-        val defaults = decodeSuccess("""{"version":2}""")
+        val defaults = decodeSuccess("""{"version":2,"themeId":"zinc_light"}""")
         assertFalse(defaults.equalizerEnabled)
         assertEquals(EqualizerPreset.FLAT, defaults.equalizerPreset)
         assertEquals(AudioEqualizerPolicy.resetCustom(), defaults.equalizerBandValues)
@@ -339,7 +339,7 @@ class AppSettingsBackupTest {
         )
         assertEquals(
             SubtitleTextColor.WHITE,
-            decodeSuccess("""{"version":1}""").subtitleTextColor,
+            decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").subtitleTextColor,
         )
 
         assertTrue(
@@ -382,7 +382,7 @@ class AppSettingsBackupTest {
         )
         assertEquals(
             SubtitlePosition.STANDARD,
-            decodeSuccess("""{"version":1}""").subtitlePosition,
+            decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").subtitlePosition,
         )
         assertTrue(
             decodeFailure("""{"version":2,"subtitlePosition":1}""")
@@ -402,7 +402,7 @@ class AppSettingsBackupTest {
         assertTrue(enabled.offlineMode)
         assertTrue(enabled.incognitoPlayback)
 
-        val defaults = decodeSuccess("""{"version":2}""")
+        val defaults = decodeSuccess("""{"version":2,"themeId":"zinc_light"}""")
         assertFalse(defaults.offlineMode)
         assertFalse(defaults.incognitoPlayback)
 
@@ -421,7 +421,7 @@ class AppSettingsBackupTest {
         val enabled = decodeSuccess("""{"version":2,"autoPipEnabled":true}""")
         assertTrue(enabled.autoPipEnabled)
 
-        val defaults = decodeSuccess("""{"version":2}""")
+        val defaults = decodeSuccess("""{"version":2,"themeId":"zinc_light"}""")
         assertFalse(defaults.autoPipEnabled)
 
         val oldV2WithoutField = decodeSuccess("""{"version":2,"offlineMode":true}""")
@@ -442,8 +442,8 @@ class AppSettingsBackupTest {
         assertFalse(decodeSuccess("""{"version":2,"hapticsEnabled":false}""").hapticsEnabled)
         assertTrue(decodeSuccess("""{"version":2,"hapticsEnabled":true}""").hapticsEnabled)
 
-        assertTrue(decodeSuccess("""{"version":2}""").hapticsEnabled)
-        assertTrue(decodeSuccess("""{"version":1}""").hapticsEnabled)
+        assertTrue(decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").hapticsEnabled)
+        assertTrue(decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").hapticsEnabled)
         assertTrue(decodeSuccess("""{"version":2,"offlineMode":true}""").hapticsEnabled)
 
         listOf("\"hapticsEnabled\":\"no\"", "\"hapticsEnabled\":1", "\"hapticsEnabled\":[]").forEach { field ->
@@ -458,8 +458,8 @@ class AppSettingsBackupTest {
         assertFalse(decodeSuccess("""{"version":2,"autoPlayNext":false}""").autoPlayNext)
         assertTrue(decodeSuccess("""{"version":2,"autoPlayNext":true}""").autoPlayNext)
 
-        assertTrue(decodeSuccess("""{"version":2}""").autoPlayNext)
-        assertTrue(decodeSuccess("""{"version":1}""").autoPlayNext)
+        assertTrue(decodeSuccess("""{"version":2,"themeId":"zinc_light"}""").autoPlayNext)
+        assertTrue(decodeSuccess("""{"version":1,"themeId":"zinc_light"}""").autoPlayNext)
         assertTrue(decodeSuccess("""{"version":2,"offlineMode":true}""").autoPlayNext)
 
         listOf("\"autoPlayNext\":\"no\"", "\"autoPlayNext\":1", "\"autoPlayNext\":[]").forEach { field ->
@@ -551,6 +551,23 @@ class AppSettingsBackupTest {
     }
 
     @Test
+    fun arbitrary_versioned_json_or_library_backup_is_rejected_as_not_settings_backup() {
+        listOf(
+            """{"version":1,"foo":"bar"}""",
+            """{"version":2,"unknown":true}""",
+            """{"version":1,"items":[]}""",
+            """{"version":3,"items":[{"uri":"content://media/1"}]}""",
+            LibraryBackup.encode(
+                listOf(LibraryBackupEntry(uri = "content://media/video/1", positionMs = 1_000L)),
+            ),
+        ).forEach { raw ->
+            val failure = decodeFailure(raw)
+            assertEquals(BackupDecodeError.NOT_SETTINGS_BACKUP, failure.errorKind)
+            assertTrue(failure.message.contains("备份"))
+        }
+    }
+
+    @Test
     fun malformed_json_fails_with_format_message() {
         val badInputs = listOf(
             "",
@@ -589,8 +606,8 @@ class AppSettingsBackupTest {
 
     @Test
     fun missing_fields_use_documented_defaults() {
-        assertEquals(AppSettings(), decodeSuccess("""{"version":1}"""))
-        assertEquals(AppSettings(), decodeSuccess("""{"version":2}"""))
+        assertEquals(AppSettings(), decodeSuccess("""{"version":1,"themeId":"zinc_light"}"""))
+        assertEquals(AppSettings(), decodeSuccess("""{"version":2,"themeId":"zinc_light"}"""))
     }
 
     @Test

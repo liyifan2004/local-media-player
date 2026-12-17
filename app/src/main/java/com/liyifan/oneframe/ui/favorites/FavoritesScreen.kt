@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
-[OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（FavoritesScreen 支持加载/错误重试/空态/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并支持滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、ui.semantics.heading、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（FavoritesScreen 支持加载/错误重试/空态/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen；清除全部弹窗标题 heading 语义并经 queueMenuTriggerRequester 归还顶栏菜单焦点）
+[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并支持滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，未就绪时重置 lastRequestedKey 使重试回到同一状态仍补焦，经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,6 +53,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -155,6 +156,7 @@ fun FavoritesRoute(
         }
     }
     var showClearAllDialog by rememberSaveable { mutableStateOf(false) }
+    val queueMenuTriggerRequester = remember { FocusRequester() }
     val playlistExport = rememberFavoritesPlaylistExport(
         onMessage = { text -> snackbarQueue.trySend(FavoritesSnackbarEvent.Plain(text)) },
     )
@@ -206,12 +208,14 @@ fun FavoritesRoute(
         onSortDirectionChange = viewModel::setSortDirection,
         onRemoveFavorite = viewModel::removeFavorite,
         onHideItem = viewModel::hideFavorite,
+        queueMenuTriggerRequester = queueMenuTriggerRequester,
     )
     if (showClearAllDialog) {
         val totalCount = (uiState as? FavoritesUiState.Ready)?.allFavoritesCount ?: 0
         AppAlertDialog(
             onDismissRequest = { showClearAllDialog = false },
             initialFocus = AlertDialogInitialFocus.DISMISS,
+            returnFocusRequester = queueMenuTriggerRequester,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
@@ -220,6 +224,7 @@ fun FavoritesRoute(
                 Text(
                     text = stringResource(R.string.favorites_clear_all_dialog_title),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {
@@ -307,6 +312,7 @@ private fun FavoritesScreen(
     onSortDirectionChange: (SortDirection) -> Unit,
     onRemoveFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
+    queueMenuTriggerRequester: FocusRequester,
 ) {
     val readyState = uiState as? FavoritesUiState.Ready
     val visibleFavoriteCount = readyState
@@ -362,6 +368,7 @@ private fun FavoritesScreen(
                         onExportPlaylist = onExportPlaylist,
                         exportInProgress = isExportingPlaylist,
                         onClearAll = onClearAll,
+                        triggerFocusRequester = queueMenuTriggerRequester,
                     )
                 },
             )
@@ -577,8 +584,12 @@ private fun rememberFirstEntryFocusRequester(
     val requester = remember { FocusRequester() }
     var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
+        if (!isReady) {
+            lastRequestedKey = null
+            return@LaunchedEffect
+        }
         val targetKey = key?.toString() ?: return@LaunchedEffect
-        if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
+        if (!enabled || targetKey == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
         runCatching { requester.requestFocus() }
         withFrameNanos { }

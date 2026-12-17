@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus（focusRequester、focusRestorer、onFocusChanged）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.theme 与 system.AppIconManager；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
-[OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。帮助页将 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标仅在样式值变化后应用，AppIconManager.apply 在 Dispatchers.IO 执行并回主线程更新/回滚/Snackbar，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数与 themeToPersistOnFollowSystemChange 纯规则
+[POS]: ui/settings 的设置页面入口与分组编排。帮助页将 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标仅在样式值变化后应用，AppIconManager.apply 在 Dispatchers.IO 执行并回主线程更新/回滚/Snackbar，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；关闭跟随系统前经 themeToPersistOnFollowSystemChange 把当前生效主题保存为显式主题，避免系统换深浅后跳回旧主题；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -240,10 +240,14 @@ fun SettingsRoute(
         onBack = onBack,
         onThemeSelect = repository::setTheme,
         onFollowSystemThemeChange = { enabled ->
-            if (enabled) {
-                repository.setTheme(
-                    StartupThemePolicy.resolve(settings.themeId.storageKey, true, systemDark),
-                )
+            val themeToSave = themeToPersistOnFollowSystemChange(
+                currentTheme = settings.themeId,
+                currentlyFollowing = settings.followSystemTheme,
+                nextFollowing = enabled,
+                systemDark = systemDark,
+            )
+            if (themeToSave != null) {
+                repository.setTheme(themeToSave)
             }
             repository.setFollowSystemTheme(enabled)
         },
@@ -1356,6 +1360,21 @@ private fun SettingsScreen(
     }
 }
 
+/**
+ * 切换「跟随系统深浅」时需保存的主题：开启时把当前解析出的有效主题写为基础主题；
+ * 关闭时把当前生效的浅/深主题冻结为显式主题，避免系统切换深浅后跳回旧主题；未跟随且不开启时返回 null。
+ */
+internal fun themeToPersistOnFollowSystemChange(
+    currentTheme: AppThemeId,
+    currentlyFollowing: Boolean,
+    nextFollowing: Boolean,
+    systemDark: Boolean,
+): AppThemeId? = when {
+    nextFollowing || currentlyFollowing ->
+        StartupThemePolicy.resolve(currentTheme.storageKey, true, systemDark)
+    else -> null
+}
+
 private enum class SettingsPage {
     OVERVIEW,
     APPEARANCE,
@@ -1426,7 +1445,7 @@ private fun SettingsCategoryRow(
                 contentDescription = null,
                 tint = appColors.textTertiary,
                 modifier = Modifier
-                    .size(AppIconSize.s20)
+                    .size(AppIconSize.s24)
                     .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
             )
         }

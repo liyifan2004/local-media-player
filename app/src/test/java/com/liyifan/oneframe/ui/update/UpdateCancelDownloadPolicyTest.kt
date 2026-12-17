@@ -32,6 +32,12 @@ class UpdateCancelDownloadPolicyTest {
         assertFalse("取消自动下载不得再裸调 UpdateScheduler.cancelDownload", "UpdateScheduler.cancelDownload" in source)
         val skipCalls = Regex("""updateManager\.skipCurrentVersion\(\)""").findAll(source).count()
         assertTrue("skipCurrentVersion 只保留忽略版本确认弹窗中的唯一调用", skipCalls == 1)
+        assertTrue(
+            "下载中横幅也必须渲染取消自动下载入口",
+            source.contains("kind == UpdateGlobalBannerKind.DOWNLOADING") &&
+                source.contains("onCancelAutoDownload") &&
+                source.contains("canCancelAutoDownload(state)"),
+        )
     }
 
     @Test

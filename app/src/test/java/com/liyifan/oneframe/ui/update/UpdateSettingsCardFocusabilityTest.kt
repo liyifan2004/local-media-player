@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 update.UpdateUiState、ui.update.updateSettingsCardHasFocusableAction
 [OUTPUT]: 导出 UpdateSettingsCardFocusabilityTest（更新卡可聚焦操作纯规则状态矩阵与 UpdateSettingsCard 焦点状态行/恢复重聚焦源码门禁，2 个用例）
-[POS]: test/ui/update 的第九轮焦点门禁。锁定更新卡在离线/检查/下载禁用态仍有可聚焦状态行，恢复可聚焦时重新请求焦点，并供关于页判定回退目标。
+[POS]: test/ui/update 的焦点门禁。锁定更新卡在离线/检查禁用态仍有可聚焦状态行，下载中取消自动下载与就绪忽略取消忽略均为可聚焦操作，恢复可聚焦时重新请求焦点，并供关于页判定回退目标。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,10 +30,16 @@ class UpdateSettingsCardFocusabilityTest {
             ),
         )
         assertFalse("检查中无可用操作", updateSettingsCardHasFocusableAction(idle.copy(checking = true)))
-        assertFalse(
-            "下载中无可用操作",
+        assertTrue(
+            "下载中提供取消自动下载入口",
             updateSettingsCardHasFocusableAction(
                 idle.copy(availableVersionName = "1.1.0", downloading = true),
+            ),
+        )
+        assertFalse(
+            "离线模式下载中无取消入口",
+            updateSettingsCardHasFocusableAction(
+                idle.copy(availableVersionName = "1.1.0", downloading = true, offlineMode = true),
             ),
         )
         assertTrue(
@@ -64,6 +70,16 @@ class UpdateSettingsCardFocusabilityTest {
             "已忽略版本提供取消忽略并检查按钮",
             updateSettingsCardHasFocusableAction(
                 idle.copy(availableVersionName = "1.1.0", skippedVersion = "1.1.0"),
+            ),
+        )
+        assertTrue(
+            "就绪版本被忽略仍提供取消忽略入口",
+            updateSettingsCardHasFocusableAction(
+                idle.copy(
+                    availableVersionName = "1.1.0",
+                    readyVersionName = "1.1.0",
+                    skippedVersion = "1.1.0",
+                ),
             ),
         )
     }

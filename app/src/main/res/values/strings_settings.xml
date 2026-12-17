@@ -273,6 +273,7 @@
     </plurals>
     <string name="settings_library_backup_import_success_format">已恢复 %1$d 条，跳过 %2$d 条%3$s</string>
     <string name="settings_library_backup_skipped_hint">；未匹配的条目需要先导入对应文件夹，再重新导入备份</string>
+    <string name="settings_backup_error_not_settings">所选文件不是一格设置备份，未导入任何设置</string>
     <string name="settings_backup_error_invalid_content">备份文件内容无效或已损坏</string>
     <string name="settings_library_backup_error_write_library">无法写入媒体库</string>
     <string name="settings_backup_confirm_title">导入设置备份？</string>

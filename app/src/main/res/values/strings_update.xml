@@ -34,6 +34,8 @@
     <string name="update_status_downloading">正在下载新版本 v%1$s…</string>
     <string name="update_status_waiting_for_wifi">发现新版本 v%1$s，连接 Wi-Fi 后自动下载</string>
     <string name="update_status_skipped">发现新版本 v%1$s，已忽略此版本；可在下方取消忽略</string>
+    <string name="update_status_skipped_ready">新版本 v%1$s 已下载，已忽略此版本；可在下方取消忽略</string>
+    <string name="update_settings_install_permission_hint">首次更新需要允许本应用安装应用，点击「去开启安装权限」后返回会自动继续安装。</string>
     <string name="update_status_up_to_date">已是最新版本</string>
     <string name="update_status_auto_check_hint">将在启动时及联网后自动检查更新</string>
     <string name="update_error_network_unavailable">网络不可用，无法检查更新</string>

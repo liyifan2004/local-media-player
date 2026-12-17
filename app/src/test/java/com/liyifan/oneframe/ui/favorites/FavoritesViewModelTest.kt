@@ -1,12 +1,13 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 FavoritesViewModel/FavoritesUiState/FavoritesMessage、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.FavoritesFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
+[OUTPUT]: 导出 FavoritesViewModelTest（收藏聚合与统计、类型/标签筛选与标签删除回落、排序切换、SavedStateHandle 筛选标签与排序持久化恢复、数据流失败转 Error 与 retryLoad 重订阅（含标签摘要/关联流重启）、取消收藏与隐藏成功/失败消息、单条与多条目按媒体 id 定向撤销恢复收藏与隐藏）
 [POS]: ui/favorites ViewModel 的 JVM 单元测试，用内存 Fake DAO 覆盖收藏页筛选排序与写库失败回退状态机。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.favorites
 
+import androidx.lifecycle.SavedStateHandle
 import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaRepository
@@ -17,6 +18,7 @@ import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
@@ -102,6 +104,7 @@ class FavoritesViewModelTest {
         ),
         folderFailure: FailureToggle? = null,
         tagFailure: FailureToggle? = null,
+        savedStateHandle: SavedStateHandle? = null,
     ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
@@ -168,6 +171,7 @@ class FavoritesViewModelTest {
             viewModel = FavoritesViewModel(
                 repository = repository,
                 computationDispatcher = computationDispatcher,
+                savedStateHandle = savedStateHandle,
             ),
             mediaDao = mediaDao,
             tagDao = tagDao,
@@ -415,6 +419,53 @@ class FavoritesViewModelTest {
         assertTrue(filtered.groups.isEmpty())
     }
 
+
+    @Test
+    fun saved_state_restores_and_persists_filter_tag_and_sort_options() = runTest(mainDispatcherRule.testDispatcher) {
+        val handle = SavedStateHandle(
+            mapOf(
+                "favorites_filter" to FavoritesFilter.AUDIO.name,
+                "favorites_tag_id" to 5L,
+                "favorites_sort_field" to MediaSortField.ADDED_AT.name,
+                "favorites_sort_direction" to SortDirection.DESC.name,
+            ),
+        )
+        val fixture = createFixture(backgroundScope, savedStateHandle = handle)
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        val restored = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(FavoritesFilter.AUDIO, restored.filter)
+        assertEquals(5L, restored.selectedTagId)
+        assertEquals(MediaSortField.ADDED_AT, restored.sortField)
+        assertEquals(SortDirection.DESC, restored.sortDirection)
+        assertEquals(listOf(2L), restored.entryIds())
+
+        viewModel.setFilter(FavoritesFilter.VIDEO)
+        viewModel.setSortField(MediaSortField.DURATION)
+        viewModel.setSortDirection(SortDirection.ASC)
+        viewModel.setTagFilter(null)
+        advanceUntilIdle()
+        assertEquals(FavoritesFilter.VIDEO.name, handle.get<String>("favorites_filter"))
+        assertEquals(MediaSortField.DURATION.name, handle.get<String>("favorites_sort_field"))
+        assertEquals(SortDirection.ASC.name, handle.get<String>("favorites_sort_direction"))
+        assertNull(handle.get<Long>("favorites_tag_id"))
+
+        viewModel.toggleSortDirection()
+        advanceUntilIdle()
+        assertEquals(SortDirection.DESC.name, handle.get<String>("favorites_sort_direction"))
+
+        viewModel.setTagFilter(5L)
+        advanceUntilIdle()
+        assertEquals(5L, handle.get<Long>("favorites_tag_id"))
+        viewModel.clearFilters()
+        advanceUntilIdle()
+        assertEquals(FavoritesFilter.ALL.name, handle.get<String>("favorites_filter"))
+        assertNull(handle.get<Long>("favorites_tag_id"))
+    }
 
     @Test
     fun folder_stream_failure_maps_to_error_and_retry_resubscribes() = runTest(mainDispatcherRule.testDispatcher) {

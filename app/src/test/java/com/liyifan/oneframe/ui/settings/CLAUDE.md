@@ -9,4 +9,5 @@ members:
   SettingsBackupReadFailureTest.kt: 备份读取超限异常归类 TOO_LARGE 与普通读取失败 READ_FAILED 映射测试，以及读取阶段抛 BackupFileTooLargeException 且经 backupReadFailureMessage 映射的源码门禁（2 个用例）
   SettingsHelpFocusGateTest.kt: 帮助页条目 focusGroup + 共享 InteractionSource 可见焦点环可聚焦、保留 heading、首条接入 subPageFocusRequester 与初始焦点失败 moveFocus 兜底门禁（1 个用例）
   SettingsFocusGateTest.kt: 设置二级页以 onFocusChanged 实际焦点状态判定与更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点与 LifecycleResume 补焦且不传 statusFocusableWhenDisabled = false、页面禁止 requestFocus().isSuccess 与设置页应用图标 IO 切换/加载/失败提示源码门禁（4 个用例）
+  SettingsFollowSystemThemeTest.kt: 关闭跟随系统保存当前生效主题纯规则、概览行 ChevronRight 使用 AppIconSize.s24、统计文件夹名两行、图标卡禁用外观与设置对话框标题 heading 源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

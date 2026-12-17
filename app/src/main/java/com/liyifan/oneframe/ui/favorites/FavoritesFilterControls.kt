@@ -196,11 +196,13 @@ internal fun FavoritesPlayQueueMenu(
     onExportPlaylist: () -> Unit,
     exportInProgress: Boolean = false,
     onClearAll: (() -> Unit)? = null,
+    triggerFocusRequester: FocusRequester? = null,
 ) {
     if (libraryCount <= 0) return
     val hasVisibleFavorites = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
-    val triggerFocusRequester = remember { FocusRequester() }
+    val localTriggerFocusRequester = remember { FocusRequester() }
+    val resolvedTriggerFocusRequester = triggerFocusRequester ?: localTriggerFocusRequester
     val queueStateDescription = pluralStringResource(
         R.plurals.favorites_play_queue_state_description,
         mediaCount,
@@ -230,7 +232,7 @@ internal fun FavoritesPlayQueueMenu(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .size(AppComponentTokens.IconButtonSize)
-                .focusRequester(triggerFocusRequester)
+                .focusRequester(resolvedTriggerFocusRequester)
                 .semantics {
                     stateDescription = queueStateDescription
                 },
@@ -246,7 +248,7 @@ internal fun FavoritesPlayQueueMenu(
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = triggerFocusRequester,
+            returnFocusRequester = resolvedTriggerFocusRequester,
         ) {
             if (hasVisibleFavorites) {
                 AppDropdownMenuItem(

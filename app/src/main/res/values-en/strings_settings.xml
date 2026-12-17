@@ -273,6 +273,7 @@
     </plurals>
     <string name="settings_library_backup_import_success_format">Restored %1$d, skipped %2$d%3$s</string>
     <string name="settings_library_backup_skipped_hint">; unmatched items need their folders imported first, then import the backup again</string>
+    <string name="settings_backup_error_not_settings">The selected file is not a OneFrame settings backup. No settings were imported.</string>
     <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged</string>
     <string name="settings_library_backup_error_write_library">Cannot write to the media library</string>
     <string name="settings_backup_confirm_title">Import settings backup?</string>

@@ -1,0 +1,96 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryRowMenu.kt 与 strings_history 中英资源
+[OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、重置进度确认弹窗与焦点归还、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、中英资源键完整性源码门禁，2 个用例）
+[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.history
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HistoryUxRegressionTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun source(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun resource(relativePath: String): String {
+        val candidates = listOf(
+            File(workingDir, "src/main/res/$relativePath"),
+            File(workingDir, "app/src/main/res/$relativePath"),
+        )
+        return candidates.first { it.isFile }.readText(Charsets.UTF_8)
+    }
+
+    @Test
+    fun history_headers_scroll_and_reset_clear_confirmations_are_explicit() {
+        val screen = source("ui/history/HistoryScreen.kt")
+        assertTrue(
+            "统计摘要与筛选芯片必须移入 LazyColumn 头部避免 200% 横屏挤占列表",
+            screen.contains("item(key = \"history-header\", contentType = \"history-header\")") &&
+                screen.contains("header = headerContent"),
+        )
+        assertTrue(
+            "清空弹窗按筛选状态复数说明可见条数与全部总数",
+            screen.contains("history_clear_dialog_message_filtered") &&
+                screen.contains("history_clear_dialog_message_all") &&
+                screen.contains("pluralStringResource("),
+        )
+        assertTrue(
+            "重置进度必须经确认弹窗且归还行菜单触发按钮焦点",
+            screen.contains("history_reset_progress_dialog_title") &&
+                screen.contains("returnFocusRequester = rowMenuTriggerRequester") &&
+                screen.contains("showResetConfirm = true") &&
+                screen.contains("history_reset_progress_dialog_message"),
+        )
+        assertTrue(
+            "行标题在收藏时显示星标",
+            screen.contains("imageVector = AppIcons.Star") &&
+                screen.contains("R.string.history_favorite_indicator"),
+        )
+        assertTrue(
+            "清空与重置确认弹窗标题均具备 heading 语义",
+            Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""").findAll(screen).count() >= 2,
+        )
+        val menu = source("ui/history/HistoryRowMenu.kt")
+        assertTrue(
+            "HistoryRowMenu 支持外部传入触发按钮 FocusRequester",
+            menu.contains("triggerFocusRequester: FocusRequester? = null") &&
+                menu.contains("resolvedTriggerFocusRequester"),
+        )
+    }
+
+    @Test
+    fun history_strings_cover_confirmations_feedback_and_scope_in_both_locales() {
+        listOf("values" to "values/strings_history.xml", "values-en" to "values-en/strings_history.xml")
+            .forEach { (locale, path) ->
+                val xml = resource(path)
+                listOf(
+                    "history_clear_dialog_message_all",
+                    "history_clear_dialog_message_filtered",
+                    "history_reset_progress_dialog_title",
+                    "history_reset_progress_dialog_message",
+                    "history_reset_progress_confirm",
+                    "history_favorite_indicator",
+                    "history_message_favorited_format",
+                    "history_message_unfavorited_format",
+                ).forEach { key ->
+                    assertTrue("$locale 缺少 $key", xml.contains("\"$key\""))
+                }
+            }
+        val zh = resource("values/strings_history.xml")
+        assertTrue("中文清空文案需澄清已看完标记会清除", zh.contains("已看完标记"))
+        assertTrue("中文清空文案需说明未播完进度保留", zh.contains("未播完的播放进度仍会保留"))
+        val en = resource("values-en/strings_history.xml")
+        assertTrue("英文清空文案需说明 finished marks", en.contains("Finished marks"))
+        assertFalse("旧清空文案不得再无条件声称进度保留", en.contains("Playback progress will be kept."))
+    }
+}

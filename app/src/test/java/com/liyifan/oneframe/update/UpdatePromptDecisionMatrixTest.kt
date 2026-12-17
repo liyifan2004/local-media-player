@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 update（shouldShowPrompt、resolveSkippedVersionForCheck、shouldNotifyAvailable、shouldApplyOfflineMode、shouldWaitForWifiOnRetry、resolveGlobalUpdateBanner、UpdateGlobalBannerKind、UpdateUiState、UpdateErrorKind、withUpdateError、withoutUpdateError）
-[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定、离线模式同步条件、新版本覆盖忽略）
+[OUTPUT]: 导出 UpdatePromptDecisionMatrixTest（弹窗可见性全矩阵、手动检查清除忽略与自动检查保留/清除矩阵、发现提示矩阵、全局提示条就绪/离线/错误/下载/等待 Wi-Fi/检查中/忽略/权限缺失组合矩阵、就绪+错误优先横幅、重试下载 Wi-Fi 等待判定、离线模式同步条件、新版本覆盖忽略、就绪/可用忽略判定、安装权限与取消自动下载入口判定）
 [POS]: update 层更新提示与全局提示条纯决策的 JVM 单元测试矩阵，锁定忽略版本、稍后、播放页暂缓、等待 Wi-Fi、下载中、错误与就绪挂起的优先级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -208,6 +208,53 @@ class UpdatePromptDecisionMatrixTest {
         assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = true, onUnmeteredNetwork = true))
         assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = false, onUnmeteredNetwork = false))
         assertEquals(false, shouldWaitForWifiOnRetry(requireUnmetered = false, onUnmeteredNetwork = true))
+    }
+
+    @Test
+    fun skipped_install_permission_and_cancel_download_rules_cover_ready_and_available_states() {
+        val base = UpdateUiState(currentVersionName = "1.0.0")
+        val readySkipped = base.copy(
+            availableVersionName = "1.2.0",
+            readyVersionName = "1.2.0",
+            skippedVersion = "1.2.0",
+        )
+        assertTrue(isSkippedUpdate(readySkipped))
+        assertTrue(
+            isSkippedUpdate(
+                base.copy(availableVersionName = "1.2.0", skippedVersion = "1.2.0"),
+            ),
+        )
+        assertFalse(isSkippedUpdate(base.copy(availableVersionName = "1.3.0", skippedVersion = "1.2.0")))
+        assertFalse(isSkippedUpdate(readySkipped.copy(offlineMode = true)))
+        assertFalse(isSkippedUpdate(base))
+
+        assertTrue(
+            readyUpdateNeedsInstallPermission(
+                base.copy(readyVersionName = "1.2.0", needsInstallPermission = true),
+            ),
+        )
+        assertFalse(
+            readyUpdateNeedsInstallPermission(
+                base.copy(availableVersionName = "1.2.0", needsInstallPermission = true),
+            ),
+        )
+        assertFalse(
+            readyUpdateNeedsInstallPermission(
+                base.copy(readyVersionName = "1.2.0", needsInstallPermission = false),
+            ),
+        )
+
+        assertTrue(
+            canCancelAutoDownload(
+                base.copy(availableVersionName = "1.2.0", downloading = true),
+            ),
+        )
+        assertFalse(
+            canCancelAutoDownload(
+                base.copy(availableVersionName = "1.2.0", downloading = true, offlineMode = true),
+            ),
+        )
+        assertFalse(canCancelAutoDownload(base.copy(availableVersionName = "1.2.0")))
     }
 
     @Test
