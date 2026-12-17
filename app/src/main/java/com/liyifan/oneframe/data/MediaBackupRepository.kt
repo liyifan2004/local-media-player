@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖同包的 MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、TAG_QUERY_CHUNK_SIZE、TAG_INSERT_CHUNK_SIZE；依赖 domain 的 LibraryBackup、LibraryBackupEntry、MergeStats；依赖 kotlinx.coroutines.CancellationException
+[INPUT]: 依赖同包的 MediaItemDao、TagDao、TagEntity、MediaTagCrossRef、TAG_QUERY_CHUNK_SIZE、TAG_INSERT_CHUNK_SIZE；依赖 domain 的 LibraryBackup、LibraryBackupEntry、MergeStats；依赖 util.AppLog；依赖 kotlinx.coroutines.CancellationException
 [OUTPUT]: 导出 MediaBackupRepository（exportLibraryBackupEntries 导出有进度/收藏/标签或隐藏的媒体库备份条目、importLibraryBackup 按 uri 匹配现有条目写回进度/时间/收藏并批量恢复标签，返回 MergeStats）
-[POS]: data 层的媒体库备份导入导出边界。由 MediaRepository 持有并暴露为 backup；导出读取全库条目（含隐藏）与标签名按 uri 排序，导入按 LibraryBackup.mergeIntoExisting 计划写回进度/收藏/隐藏并经 TagPolicy 规范化批量新建或复用标签后分块恢复关联；未注入标签 DAO 时标签关联全部计入 tagFailures。
+[POS]: data 层的媒体库备份导入导出边界。由 MediaRepository 持有并暴露为 backup；导出读取全库条目（含隐藏）与标签名按 uri 排序，导入按 LibraryBackup.mergeIntoExisting 计划写回进度/收藏/隐藏并经 TagPolicy 规范化批量新建或复用标签后分块恢复关联；未注入标签 DAO 时标签关联全部计入 tagFailures；标签解析与写入异常记录 AppLog 并按块计入失败数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.data
 import com.liyifan.oneframe.domain.LibraryBackup
 import com.liyifan.oneframe.domain.LibraryBackupEntry
 import com.liyifan.oneframe.domain.MergeStats
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 
 /** 导入标签阶段的统计：tagsAdded 为新增媒体-标签关联数，tagFailures 为未恢复的标签关联数。 */
@@ -97,8 +98,14 @@ class MediaBackupRepository(
         }.toList()
         val tagIdByName = try {
             resolveBackupTagIds(dao, names)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
-            if (error is CancellationException) throw error
+            AppLog.w(
+                TAG,
+                "解析备份标签失败 names=${names.size} plannedAssociations=$plannedAssociations",
+                error,
+            )
             return BackupTagStats(tagsAdded = 0, tagFailures = plannedAssociations)
         }
         val refs = ArrayList<MediaTagCrossRef>(plannedAssociations)
@@ -117,8 +124,10 @@ class MediaBackupRepository(
         for (chunk in refs.chunked(TAG_INSERT_CHUNK_SIZE)) {
             try {
                 added += dao.insertCrossRefs(chunk).count { rowId -> rowId != -1L }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
+                AppLog.w(TAG, "写入备份标签关联失败 count=${chunk.size}", error)
                 failed += chunk.size
             }
         }
@@ -137,17 +146,25 @@ class MediaBackupRepository(
         for (chunk in missing.chunked(TAG_INSERT_CHUNK_SIZE)) {
             try {
                 dao.insertTags(chunk.map { name -> TagEntity(name = name, createdAt = createdAt) })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
+                AppLog.w(TAG, "批量创建备份标签失败 count=${chunk.size}", error)
             }
             val unresolved = chunk.filter { name -> name !in resolved }
             if (unresolved.isEmpty()) continue
             try {
                 for (tag in dao.getByNames(unresolved)) resolved[tag.name] = tag.id
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
-                if (error is CancellationException) throw error
+                AppLog.w(TAG, "回查备份标签失败 count=${unresolved.size}", error)
             }
         }
         return resolved
+    }
+
+    private companion object {
+        const val TAG = "MediaBackupRepository"
     }
 }

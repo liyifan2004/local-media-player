@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、Media3 MediaSessionService、MediaSession、DefaultMediaNotificationProvider；依赖 PendingIntent、Intent、Context、Log、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、同包 PlaybackEngine 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
+[INPUT]: 依赖 android.os.SystemClock、Media3 MediaSessionService、MediaSession、DefaultMediaNotificationProvider；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、同包 PlaybackEngine 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
 [OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有指向应用级 ExoPlayer 的 MediaSession，onCreate 经 addSession 挂入服务并设置媒体通知提供者，并启动服务端兜底进度观察协程；系统自动创建媒体通知、锁屏与系统媒体中心控制，小图标为 ic_notification_oneframe，点通知打开 MainActivity；companion 提供 isRunning、sync(context, title) 前台同步启动、ensureRunning(context) 尽力以 startForegroundService 启动、stop(context)）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
 [POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，onDestroy 取消协程并落盘一次；离开播放页时 stop 停止服务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录日志并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -11,7 +11,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -22,6 +21,7 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -111,7 +111,7 @@ class PlaybackService : MediaSessionService() {
                         wasPlaying = isPlaying
                     }
                 } catch (error: RuntimeException) {
-                    Log.w(TAG, "PlaybackService 读取播放进度失败", error)
+                    AppLog.w(TAG, "PlaybackService 读取播放进度失败", error)
                 }
                 delay(PROGRESS_POLL_INTERVAL_MS)
             }
@@ -142,7 +142,7 @@ class PlaybackService : MediaSessionService() {
             )
             container.repository.saveProgressInBackground(mediaId, persistable)
         } catch (error: RuntimeException) {
-            Log.w(TAG, "PlaybackService 销毁前写入进度失败", error)
+            AppLog.w(TAG, "PlaybackService 销毁前写入进度失败", error)
         }
     }
 
@@ -161,7 +161,7 @@ class PlaybackService : MediaSessionService() {
             try {
                 removeSession(session)
             } catch (error: RuntimeException) {
-                Log.w(TAG, "从 PlaybackService 移除媒体会话失败", error)
+                AppLog.w(TAG, "从 PlaybackService 移除媒体会话失败", error)
             }
             session.release()
         }
@@ -192,10 +192,10 @@ class PlaybackService : MediaSessionService() {
                 context.startService(intent)
                 true
             } catch (error: IllegalStateException) {
-                Log.w(TAG, "无法启动 PlaybackService（应用可能处于后台）", error)
+                AppLog.w(TAG, "无法启动 PlaybackService（应用可能处于后台）", error)
                 false
             } catch (error: SecurityException) {
-                Log.w(TAG, "无权限启动 PlaybackService", error)
+                AppLog.w(TAG, "无权限启动 PlaybackService", error)
                 false
             }
         }
@@ -212,10 +212,10 @@ class PlaybackService : MediaSessionService() {
                 ContextCompat.startForegroundService(context, intent)
                 true
             } catch (error: IllegalStateException) {
-                Log.w(TAG, "无法在后台启动 PlaybackService", error)
+                AppLog.w(TAG, "无法在后台启动 PlaybackService", error)
                 false
             } catch (error: SecurityException) {
-                Log.w(TAG, "无权限启动 PlaybackService", error)
+                AppLog.w(TAG, "无权限启动 PlaybackService", error)
                 false
             }
         }
@@ -224,7 +224,7 @@ class PlaybackService : MediaSessionService() {
             try {
                 context.stopService(Intent(context, PlaybackService::class.java))
             } catch (error: RuntimeException) {
-                Log.w(TAG, "停止 PlaybackService 失败", error)
+                AppLog.w(TAG, "停止 PlaybackService 失败", error)
             }
         }
     }

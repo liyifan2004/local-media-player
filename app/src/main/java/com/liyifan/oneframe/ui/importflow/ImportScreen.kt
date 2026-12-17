@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、ui.focus.focusRequester、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源（import_result_* 与 import_error_*）；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes 与 pendingNotice）、ImportNotice、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、ui.focus.focusRequester、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源（import_result_* 与 import_error_*）；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes 与 pendingNotice）、ImportNotice、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.focus.focusRestorer；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数（内部含 importErrorMessageText 与 formatImportNotice）
 [POS]: ui/importflow 的导入页面主体。处理媒体读取权限（视频/音频分类判断，兼容 Android 14 部分授权：视频或音频任一获授权即可进入，未完整授权时展示限制提示横幅）与请求/永久拒绝/限制访问状态；授权后 Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距，底部汇总栏外层使用 imePadding 随软键盘上移且内容区同步收缩（避免双倍留白），装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/导入中无树时进度/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；通过 Snackbar 展示并消费离开页面后完成的后台导入结果 pendingNotice；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 的 ImportError 经 importErrorMessageText 按当前语言模板渲染原始 detail 或未知错误；TV/键盘输入下权限页与错误/空态聚焦主按钮、正常浏览聚焦内容首项（焦点组落到首个条目），搜索展开时不抢焦点，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -243,6 +245,7 @@ private fun PermissionContent(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ImportContent(
     uiState: ImportUiState,
@@ -457,6 +460,7 @@ private fun ImportContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
+                                .focusRestorer()
                                 .then(
                                     if (initialFocusKey?.startsWith("content") == true) {
                                         Modifier.initialFocusGroup(initialFocusRequester)

@@ -13,6 +13,7 @@ data (MediaRepository → ImportedFolderDao / MediaItemDao → Room)
         │
 playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
 update (GitHubReleaseSource → ReleaseInfo；UpdateDownloader → filesDir/updates APK；UpdateManager → StateFlow/安装引导；UpdateWorkers → WorkManager)
+util (AppLog 统一日志门面，Android 侧捕获异常记录操作名、关键 id 与原始异常)
         │
         ▼
 domain（纯 Kotlin，无 Android 依赖）
@@ -24,6 +25,7 @@ domain（纯 Kotlin，无 Android 依赖）
 - **domain**：全部业务规则与设置模型；TDD 驱动，每个规则文件都有对应 JUnit 测试。
 - **data**：数据库、MediaStore、缩略图与设置持久化。
 - **playback**：应用级 ExoPlayer（含软件增益处理器）与前台播放服务。
+- **util**：`AppLog` 统一日志门面（DEBUG 构建输出 d 级，w/e 始终输出），供 data/playback/update/recording/system/widget 捕获点记录诊断信息；domain 保持纯 Kotlin 不引用。
 - **update**：公开 GitHub Releases 重定向检查（不内置密钥、不使用 REST API）、Wi‑Fi 静默下载与 APK 校验、`UpdateManager` 单例状态流、FileProvider 系统安装器引导与 WorkManager 周期/约束任务。
 - **ui**：ViewModel + Screen + `ui/components` 通用组件（统一顶栏、按钮、区块标题、面包屑、空状态、选项芯片、缩略图、时长/进度徽标、进度条、手势层）；颜色通过 `appColors`（`LocalAppColors`）与 MaterialTheme 取色，时间与数值使用 `TextStyle.tabular()`；间距通过 `ui/theme/Spacing.kt` 的 4dp 阶梯 `Spacing` 与语义 `AppSpacing` 取值；播放页由 `PlayerRoute` 分发、`PlayerScreen` 编排，副作用、音频布局、控件、弹层、终态视图分别位于 `PlayerScreenEffects` / `PlayerAudioLayout` / `PlayerControls` / `PlayerSheets` / `PlayerStateViews`。
 - **依赖注入**：`AppDependencies` 接口暴露 `repository`、`thumbnailStore`、`settingsRepository`、`playbackEngine`；`AppContainer` 实现该接口并装配真实数据层与播放内核；`AppNavHost` 只依赖接口。`MainActivity` 通过 `CompositionLocalProvider` 注入 `LocalThumbnailStore`、`LocalPlaybackEngine`、`LocalAppSettingsRepository`，并订阅设置切换 `OneFrameTheme(themeId)`。

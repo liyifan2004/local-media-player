@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、kotlinx.coroutines（Dispatchers、delay、withContext）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
-[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT）与内部纯函数 shouldReportProgress、parseContentRangeTotal
+[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、util.AppLog、kotlinx.coroutines（Dispatchers、delay、withContext）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
+[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT；重试、失败与重定向解析异常记录 AppLog）与内部纯函数 shouldReportProgress、parseContentRangeTotal
 [POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；网络超时、连接失败与 5xx 自动退避重试并从已下载字节续传，校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import com.liyifan.oneframe.BuildConfig
+import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -50,9 +51,15 @@ class UpdateDownloader(private val context: Context) {
                 lastError = error
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
+                    AppLog.e(TAG, "下载更新失败 version=${release.versionName} attempt=$attempt", error)
                     tempFile.delete()
                     throw normalizeFinalError(error)
                 }
+                AppLog.w(
+                    TAG,
+                    "下载更新暂失败将重试 version=${release.versionName} attempt=$attempt",
+                    error,
+                )
                 delay(RETRY_BASE_DELAY_MS * attempt)
             }
         }
@@ -112,13 +119,19 @@ class UpdateDownloader(private val context: Context) {
                             message = "更新下载重定向次数过多",
                         )
                     }
-                    currentUrl = runCatching { URL(URL(currentUrl), location).toString() }
-                        .getOrElse {
-                            throw UpdateDownloadException(
-                                kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
-                                message = "更新下载跳转地址无效",
-                            )
-                        }
+                    currentUrl = try {
+                        URL(URL(currentUrl), location).toString()
+                    } catch (error: Exception) {
+                        AppLog.w(
+                            TAG,
+                            "解析更新下载重定向地址失败 currentUrl=$currentUrl location=$location",
+                            error,
+                        )
+                        throw UpdateDownloadException(
+                            kind = UpdateErrorKind.DOWNLOAD_REDIRECT_INVALID,
+                            message = "更新下载跳转地址无效",
+                        )
+                    }
                     continue
                 }
                 if (code == 416 && existingBytes > 0L) {
@@ -332,6 +345,7 @@ class UpdateDownloader(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "UpdateDownloader"
         const val UPDATES_DIRECTORY = "updates"
         private const val MAX_REDIRECTS = 5
         private const val MAX_ATTEMPTS = 4

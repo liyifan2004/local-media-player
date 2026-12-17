@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn）、Material3（AlertDialog、Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text、TextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role）、ui.focus.focusRequester、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，空态与搜索无匹配空态可纵向滚动，避免双倍留白），组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接重命名、合并与删除确认弹窗（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar，向下传递搜索词与搜索回调；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，空态与搜索无匹配空态可纵向滚动，避免双倍留白），组装顶栏（副标题保留标签总数）、新建输入（持久 label「新建标签」）与按钮（带 TagsError 内联校验错误）、标签数大于零时的搜索框与搜索命中数提示、空标签空态、搜索无匹配空态或过滤后的标签列表（每行媒体数、48dp 编辑与删除按钮），并承接经 AppAlertDialog 包装的重命名、合并与删除确认弹窗（合并/删除默认聚焦取消，编辑输入框保留自身焦点）（合并弹窗始终使用全部标签）；编辑弹窗输入框带持久 label「标签名称」并提供 48dp「合并到其他标签…」入口，合并弹窗列出排除来源自身的目标标签单选列表（48dp 触达、RadioButton 语义）并说明合并行为；TV/键盘输入下聚焦空态主按钮、首个标签行（焦点组落到首个可聚焦控件）或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.tags
 
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -46,8 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -111,6 +114,7 @@ fun TagsRoute(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TagsScreen(
     tags: List<TagSummary>,
@@ -283,6 +287,7 @@ private fun TagsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .focusRestorer()
                             .then(
                                 if (initialFocusKey == "list") {
                                     Modifier.initialFocusGroup(initialFocusRequester)
@@ -354,8 +359,9 @@ private fun EditTagDialog(
 ) {
     var name by remember(tag.id) { mutableStateOf(tag.name) }
     var error by remember(tag.id) { mutableStateOf<TagsError?>(null) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.NONE,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -460,8 +466,9 @@ private fun MergeTagDialog(
     var error by remember(sourceTag.id) { mutableStateOf<TagsError?>(null) }
     val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -600,8 +607,9 @@ private fun DeleteTagDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

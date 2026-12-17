@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Text、TextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
 [POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,13 +7,14 @@
 
 package com.liyifan.oneframe.ui.settings
 
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -224,8 +225,9 @@ internal fun MissingMediaConfirmDialog(
         baseMessage
     }
     val removingDescription = stringResource(R.string.settings_missing_media_removing_description)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!removing) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

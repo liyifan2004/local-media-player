@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，预设芯片以 toggleable(Role.Checkbox) 表达多选，标签行通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
+[POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，预设芯片以 toggleable(Role.Checkbox) 表达多选，标签行通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染；弹层打开后经 initialFocusGroup 落焦首个可操作控件，标签 LazyColumn 挂 focusRestorer 记忆行焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,8 +48,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,7 +79,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun FolderTagDialog(
     state: FolderTagUiState,
@@ -87,6 +91,10 @@ internal fun FolderTagDialog(
     var newTagName by rememberSaveable { mutableStateOf("") }
     var createError by remember { mutableStateOf<FolderTagError?>(null) }
     val focusManager = LocalFocusManager.current
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = !state.loading,
+        key = state.selectedMediaIds,
+    )
     val interactionEnabled = !state.loading && !state.creating && state.pendingTagIds.isEmpty()
     val createErrorText = when (val error = createError) {
         null -> null
@@ -110,7 +118,8 @@ internal fun FolderTagDialog(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.sheetHorizontal)
-                .padding(bottom = AppSpacing.sheetBottom),
+                .padding(bottom = AppSpacing.sheetBottom)
+                .initialFocusGroup(initialFocusRequester),
         ) {
             Text(
                 text = stringResource(R.string.folder_tag_dialog_title),
@@ -281,7 +290,8 @@ internal fun FolderTagDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 360.dp),
+                            .heightIn(max = 360.dp)
+                            .focusRestorer(),
                     ) {
                         items(items = state.tags, key = { tag -> tag.id }) { tag ->
                             FolderTagRow(

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.ContentResolver、MediaStore、Build、Environment；依赖 domain.MediaCandidate、MediaType
+[INPUT]: 依赖 android.content.ContentResolver、MediaStore、Build、Environment、util.AppLog；依赖 domain.MediaCandidate、MediaType
 [OUTPUT]: 导出 MediaStoreScanner.scan（扫描设备音视频文件，并给出相对存储根的目录路径）
-[POS]: data 层的系统媒体库读取器。ImportViewModel 获得权限后调用它；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
+[POS]: data 层的系统媒体库读取器。ImportViewModel 获得权限后调用它；查询 SecurityException 记录 AppLog 后按空结果降级；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,10 +16,13 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object MediaStoreScanner {
+    private const val TAG = "MediaStoreScanner"
+
     suspend fun scan(contentResolver: ContentResolver): List<MediaCandidate> =
         withContext(Dispatchers.IO) {
             val videos = queryCollection(
@@ -62,7 +65,8 @@ object MediaStoreScanner {
                 null,
                 "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
             )
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            AppLog.w(TAG, "查询系统媒体库失败 type=$mediaType", error)
             null
         }
         cursor?.use {

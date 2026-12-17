@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Kotlin 标准库、java.net.URI 与 java.nio.charset.StandardCharsets
+[INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.net.URISyntaxException 与 java.nio.charset（StandardCharsets、CharacterCodingException）
 [OUTPUT]: 导出 DeepLinkTarget（Player/Folder 密封目标）、DeepLinkPolicy（parseDeepLink、encodeFolderPath、SCHEME、MAX_PATH_LENGTH）
 [POS]: domain 层的应用内 Deep Link 纯规则。MainActivity 转发 oneframe:// 原始 URI 字符串，AppNavHost 调用 parseDeepLink 映射到播放器或目录路由；Routes.folder 复用 encodeFolderPath 生成路径参数。不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,7 +9,9 @@ package com.liyifan.oneframe.domain
 
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.net.URISyntaxException
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -38,7 +40,7 @@ object DeepLinkPolicy {
         if (raw.isNullOrBlank()) return null
         val uri = try {
             URI(raw)
-        } catch (_: Exception) {
+        } catch (_: URISyntaxException) {
             return null
         }
         val scheme = uri.scheme ?: return null
@@ -129,7 +131,7 @@ object DeepLinkPolicy {
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
             decoder.decode(ByteBuffer.wrap(bytes.toByteArray())).toString()
-        } catch (_: Exception) {
+        } catch (_: CharacterCodingException) {
             null
         }
     }

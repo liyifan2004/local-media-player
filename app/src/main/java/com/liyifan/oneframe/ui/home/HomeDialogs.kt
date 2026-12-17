@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text，输入框持久 label 与 label 配色）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并经 ui.folder.folderAliasErrorMessage 资源映射展示内联错误，结果错误以 HomeMessage 传入并由 homeMessageText 按当前语言资源解析，确认时经回调提交并由页面关闭。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并经 ui.folder.folderAliasErrorMessage 资源映射展示内联错误，结果错误以 HomeMessage 传入并由 homeMessageText 按当前语言资源解析，确认时经回调提交并由页面关闭；三个弹窗经 AppAlertDialog 包装，危险二次确认默认聚焦取消、重命名输入弹窗保留输入框焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -60,8 +61,9 @@ internal fun ClearRecentDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -109,8 +111,9 @@ internal fun DeleteFolderDialog(
         summary.folder.name,
         summary.folder.sourcePath,
     )
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -184,8 +187,9 @@ internal fun RenameFolderDialog(
         runCatching { focusRequester.requestFocus() }
     }
 
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.NONE,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

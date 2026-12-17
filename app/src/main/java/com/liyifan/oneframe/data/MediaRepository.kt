@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.domain.MediaTitlePolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -251,7 +252,12 @@ class MediaRepository(
                         restoreTagNames(rowId, state.tagNames, nowMs)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
+                    } catch (error: Exception) {
+                        AppLog.w(
+                            TAG,
+                            "导入恢复进度失败 mediaId=$rowId relativePath=${entity.relativePath}",
+                            error,
+                        )
                     }
                 }
             }
@@ -300,8 +306,15 @@ class MediaRepository(
             folderDao.getById(folderId)?.sourcePath.orEmpty()
         }
         val tagNamesByMedia = tagDao?.let { dao ->
-            runCatching { dao.getAllMediaTagNames() }.getOrDefault(emptyList())
-                .groupBy({ it.mediaId }, { it.name })
+            val tagRows = try {
+                dao.getAllMediaTagNames()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取媒体标签快照失败 count=${items.size}", error)
+                emptyList<MediaTagName>()
+            }
+            tagRows.groupBy({ it.mediaId }, { it.name })
         } ?: emptyMap()
         val states = items.mapNotNull { item ->
             val sourcePath = foldersById[item.folderId].orEmpty()
@@ -318,7 +331,13 @@ class MediaRepository(
             )
         }
         if (states.isEmpty()) return
-        runCatching { dao.upsertAll(states) }
+        try {
+            dao.upsertAll(states)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.e(TAG, "持久化恢复账本失败 count=${states.size}", error)
+        }
     }
 
     /** 立即写入进度，调用方挂起等待结果。 */
@@ -329,12 +348,16 @@ class MediaRepository(
     /** 在应用级作用域写入进度，界面销毁时也能安全调用。 */
     fun saveProgressInBackground(id: Long, positionMs: Long) {
         externalScope.launch {
-            runCatching {
+            try {
                 mediaItemDao.updateProgress(
                     id = id,
                     positionMs = positionMs,
                     playedAt = System.currentTimeMillis(),
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "后台保存播放进度失败 mediaId=$id positionMs=$positionMs", error)
             }
         }
     }
@@ -385,30 +408,55 @@ class MediaRepository(
     suspend fun resetWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
-        return runCatching { mediaItemDao.resetWatchedBatch(distinct) }.getOrDefault(0)
+        return try {
+            mediaItemDao.resetWatchedBatch(distinct)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "批量重置观看进度失败 count=${distinct.size}", error)
+            0
+        }
     }
 
     /** 批量标记为已看完，去重后单次 UPDATE，返回受影响行数（时长未知条目跳过）。 */
     suspend fun setWatchedBatch(ids: Collection<Long>): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
-        return runCatching { mediaItemDao.setWatchedBatch(distinct) }.getOrDefault(0)
+        return try {
+            mediaItemDao.setWatchedBatch(distinct)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "批量标记已看完失败 count=${distinct.size}", error)
+            0
+        }
     }
 
     /** 批量设置隐藏标记，去重后单次 UPDATE，返回受影响行数。 */
     suspend fun setHiddenBatch(ids: Collection<Long>, hidden: Boolean): Int {
         val distinct = ids.distinct()
         if (distinct.isEmpty()) return 0
-        return runCatching {
+        return try {
             mediaItemDao.setHiddenBatch(ids = distinct, hidden = hidden)
-        }.getOrDefault(0)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "批量设置隐藏失败 hidden=$hidden count=${distinct.size}", error)
+            0
+        }
     }
 
     /** 单条设置隐藏标记，返回是否成功写入。 */
     suspend fun setHidden(mediaId: Long, hidden: Boolean): Boolean {
         if (mediaId <= 0L) return false
-        return runCatching { mediaItemDao.setHidden(id = mediaId, hidden = hidden) > 0 }
-            .getOrDefault(false)
+        return try {
+            mediaItemDao.setHidden(id = mediaId, hidden = hidden) > 0
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "设置隐藏失败 mediaId=$mediaId hidden=$hidden", error)
+            false
+        }
     }
 
     /** 清空最近播放记录：只把 lastPlayedAt 置空，观看进度 positionMs 保持不变。 */
@@ -511,7 +559,8 @@ class MediaRepository(
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            AppLog.e(TAG, "合并文件夹失败 parentSourcePath=$parentSourcePath", error)
             FolderOrganizationResult(success = false)
         }
     }
@@ -576,7 +625,8 @@ class MediaRepository(
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            AppLog.e(TAG, "拆分文件夹失败 folderId=$folderId", error)
             FolderOrganizationResult(success = false)
         }
     }
@@ -597,7 +647,8 @@ class MediaRepository(
             else FolderRenameResult.Failure
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            AppLog.w(TAG, "重命名文件夹失败 folderId=$folderId", error)
             FolderRenameResult.Failure
         }
     }
@@ -618,7 +669,8 @@ class MediaRepository(
             else MediaTitleRenameResult.Failure
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            AppLog.w(TAG, "重命名媒体标题失败 mediaId=$mediaId", error)
             MediaTitleRenameResult.Failure
         }
     }
@@ -656,5 +708,9 @@ class MediaRepository(
     suspend fun restoreMediaItems(items: List<MediaItemEntity>) {
         if (items.isEmpty()) return
         mediaItemDao.restoreAll(items)
+    }
+
+    private companion object {
+        const val TAG = "MediaRepository"
     }
 }

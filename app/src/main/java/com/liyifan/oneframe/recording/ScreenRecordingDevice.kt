@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
+[INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
 [OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、createRecorder、configureRecorder）
-[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（查询失败回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
+[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import android.view.Display
 import android.view.Surface
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import com.liyifan.oneframe.util.AppLog
 import java.io.File
 
 internal data class ScreenRecordingDisplayInfo(
@@ -51,7 +52,9 @@ internal class ScreenRecordingDevice(private val context: Context) {
             ?: windowManager?.defaultDisplay
         val rotation = display?.rotation ?: Surface.ROTATION_0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val bounds = runCatching { windowManager?.maximumWindowMetrics?.bounds }.getOrNull()
+            val bounds = runCatching { windowManager?.maximumWindowMetrics?.bounds }
+                .onFailure { AppLog.w(TAG, "读取窗口尺寸失败", it) }
+                .getOrNull()
             if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
                 return ScreenRecordingDisplayInfo(
                     widthPixels = bounds.width(),
@@ -63,6 +66,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
         }
         val legacyMetrics = DisplayMetrics()
         runCatching { display?.getRealMetrics(legacyMetrics) }
+            .onFailure { AppLog.w(TAG, "读取旧版显示指标失败", it) }
         if (legacyMetrics.widthPixels > 0 && legacyMetrics.heightPixels > 0) {
             return ScreenRecordingDisplayInfo(
                 widthPixels = legacyMetrics.widthPixels,
@@ -97,7 +101,8 @@ internal class ScreenRecordingDevice(private val context: Context) {
             }
             val updated = runCatching {
                 context.contentResolver.update(uri, completed, null, null)
-            }.getOrDefault(0)
+            }.onFailure { AppLog.e(TAG, "提交录屏 MediaStore 输出失败 uri=$uri", it) }
+                .getOrDefault(0)
             return updated > 0
         }
         val file = target.file ?: return false
@@ -108,10 +113,12 @@ internal class ScreenRecordingDevice(private val context: Context) {
         val uri = target.mediaStoreUri
         if (target.savedToMediaStore && uri != null) {
             runCatching { context.contentResolver.delete(uri, null, null) }
+                .onFailure { AppLog.w(TAG, "删除录屏 MediaStore 条目失败 uri=$uri", it) }
         }
         val file = target.file
         if (!target.savedToMediaStore && file != null) {
             runCatching { if (file.exists()) file.delete() }
+                .onFailure { AppLog.w(TAG, "删除录屏本地文件失败 file=${file.name}", it) }
         }
     }
 
@@ -142,7 +149,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
                     dateAddedMs = cursor.getLong(dateAddedColumn).coerceAtLeast(0L) * 1_000L
                 }
             }
-        }
+        }.onFailure { AppLog.w(TAG, "读取录屏分段元数据失败 uri=$uri", it) }
         return RecordingSavedSegment(
             uri = uri.toString(),
             fileName = target.fileName,
@@ -195,11 +202,14 @@ internal class ScreenRecordingDevice(private val context: Context) {
         }
         val uri = runCatching {
             context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-        }.getOrNull() ?: return null
+        }.onFailure { AppLog.e(TAG, "创建 MediaStore 录屏输出失败 fileName=$fileName", it) }
+            .getOrNull() ?: return null
         val descriptor = runCatching { context.contentResolver.openFileDescriptor(uri, "w") }
+            .onFailure { AppLog.e(TAG, "打开录屏输出描述符失败 uri=$uri", it) }
             .getOrNull()
         if (descriptor == null) {
             runCatching { context.contentResolver.delete(uri, null, null) }
+                .onFailure { AppLog.w(TAG, "回滚录屏 MediaStore 条目失败 uri=$uri", it) }
             return null
         }
         return ScreenRecordingOutputTarget(
@@ -213,6 +223,7 @@ internal class ScreenRecordingDevice(private val context: Context) {
 
     private fun createAppStorageOutput(fileName: String): ScreenRecordingOutputTarget? {
         val moviesDirectory = runCatching { context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) }
+            .onFailure { AppLog.e(TAG, "获取应用 Movies 目录失败 fileName=$fileName", it) }
             .getOrNull() ?: return null
         val targetDirectory = File(moviesDirectory, ScreenRecordingPolicy.DIRECTORY_NAME)
         if (!targetDirectory.exists() && !targetDirectory.mkdirs()) return null
@@ -224,9 +235,11 @@ internal class ScreenRecordingDevice(private val context: Context) {
                     ParcelFileDescriptor.MODE_CREATE or
                     ParcelFileDescriptor.MODE_TRUNCATE,
             )
-        }.getOrNull()
+        }.onFailure { AppLog.e(TAG, "创建录屏本地输出文件失败 file=${targetFile.name}", it) }
+            .getOrNull()
         if (descriptor == null) {
             runCatching { if (targetFile.exists()) targetFile.delete() }
+                .onFailure { AppLog.w(TAG, "清理录屏本地输出文件失败 file=${targetFile.name}", it) }
             return null
         }
         return ScreenRecordingOutputTarget(
@@ -236,5 +249,9 @@ internal class ScreenRecordingDevice(private val context: Context) {
             file = targetFile,
             savedToMediaStore = false,
         )
+    }
+
+    private companion object {
+        const val TAG = "ScreenRecordingDevice"
     }
 }

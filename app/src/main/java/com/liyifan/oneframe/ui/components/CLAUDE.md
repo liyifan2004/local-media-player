@@ -28,6 +28,7 @@ PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   AppFocusIconButton.kt: 保留 Material3 ripple 的 IconButton 焦点环包装（共享 interactionSource；支持 enabled 启用态与 tooltip/tooltipDescription 长按提示），是 ui/ 下唯一允许的图标按钮实现
   AppTextButton.kt: 保留 Material3 TextButton 文字/颜色/形状/48dp 触控与内置 ripple 的文本按钮焦点环包装（共享 interactionSource，支持 enabled/shape/colors/elevation/border/contentPadding）
   AppClickableSurface.kt: 保留 Material3 Surface 配色/形状/边框/启用态与内置 ripple 的可点击表面焦点环包装（共享 interactionSource，支持 focusCornerRadius），供卡片、Hero 次级按钮与设置分类行复用
+  AppAlertDialog.kt: 统一对话框包装（保留 M3 AlertDialog 全参数与外观，支持自定义 content 重载；AlertDialogInitialFocus CONFIRM/DISMISS/NONE 控制打开后初始焦点、危险操作默认取消、输入弹窗 NONE 保留输入框焦点；DialogProperties 透传；关闭时经 returnFocusRequester 归还触发节点、失败清焦点回退；rememberFocusReturnOnDismiss 提供弹层关闭焦点兜底）
   AppTooltip.kt: AppTooltip 统一长按提示包装（Material3 TooltipBox + PlainTooltip，显示按钮名称与可选简要说明）
   InputDeviceFocus.kt: 统一 TV/非触控/键盘输入判定 isTelevisionUi(context, configuration)、rememberTelevisionDevice() 与 rememberTelevisionOrKeyboardInput()，TV 过扫描边距 32dp 横向 / 24dp 纵向（rememberTelevisionOverscanHorizontal/Vertical，手机 0dp），Modifier.releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 并释放焦点与软键盘，以及 rememberInitialScreenFocusRequester(isReady, key, enabled) 和 Modifier.initialFocusGroup(requester) 确定性初始焦点辅助（触屏手机不请求焦点）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

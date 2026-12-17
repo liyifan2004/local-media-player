@@ -13,4 +13,5 @@ members:
   recording/CLAUDE.md: 屏幕录制子包（MediaProjection 前台服务、MediaRecorder MP4 输出与录制状态/纯规则）
   update/CLAUDE.md: 自动更新子包（GitHub Release 检查、APK 下载校验、更新状态与安装引导、WorkManager 调度）
   widget/CLAUDE.md: 桌面小组件子包（继续观看挂件 Provider、RemoteViews 文案刷新与点按打开 MainActivity）
+  util/CLAUDE.md: 统一日志门面子包（AppLog 分级日志、异常辅助与测试注入，被 data/playback/update/recording/system/widget 捕获点调用）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

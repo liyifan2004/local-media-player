@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion/SettingsCodec、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException）
+[INPUT]: 依赖 android.content.Context/Intent/Uri/Settings、ConnectivityManager/NetworkCapabilities、PackageManager、FileProvider、SystemClock、BuildConfig、androidx.core.content.FileProvider、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException）
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 同时写入结构化 errorKind/errorDetail/errorDetailKind 与兼容 errorMessage，清除错误时经 withoutUpdateError 同步清空。
+[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后写入预置并通知 UI 弹窗，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略），并支持播放页期间暂缓弹窗；安装前校验 APK 路径位于 filesDir/updates 并用 FileProvider 拉起安装器，首次安装引导用户授予「安装未知应用」权限并在授权返回后自动续装；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 同时写入结构化 errorKind/errorDetail/errorDetailKind 与兼容 errorMessage，清除错误时经 withoutUpdateError 同步清空；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.core.content.FileProvider
 import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.AppVersion
 import com.liyifan.oneframe.domain.SettingsCodec
+import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -66,7 +67,11 @@ class UpdateManager private constructor(context: Context) {
     }
 
     init {
-        runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
+        try {
+            connectivityManager?.registerDefaultNetworkCallback(networkCallback)
+        } catch (error: Exception) {
+            AppLog.w(TAG, "注册网络状态回调失败", error)
+        }
     }
 
     /** 网络恢复或切换到不计费网络时立即继续等待中的下载，并在尚无下载时自动检查更新。 */
@@ -130,7 +135,15 @@ class UpdateManager private constructor(context: Context) {
             if (storedReadyFile != null &&
                 UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile)
             ) {
-                runCatching { storedReadyFile.delete() }
+                try {
+                    storedReadyFile.delete()
+                } catch (error: Exception) {
+                    AppLog.w(
+                        TAG,
+                        "删除失效更新包失败 file=${storedReadyFile.name} version=$storedReadyVersion",
+                        error,
+                    )
+                }
             }
             preferences.edit()
                 .remove(KEY_READY_VERSION)
@@ -411,6 +424,7 @@ class UpdateManager private constructor(context: Context) {
                     }
                     throw error
                 } catch (error: Exception) {
+                    AppLog.e(TAG, "下载更新失败 version=${latest.versionName}", error)
                     val downloadError = error as? UpdateDownloadException
                     val isTimeout = downloadError?.kind == UpdateErrorKind.DOWNLOAD_TIMEOUT ||
                         error is java.net.SocketTimeoutException ||
@@ -471,6 +485,7 @@ class UpdateManager private constructor(context: Context) {
             }
             throw error
         } catch (error: Exception) {
+            AppLog.w(TAG, "检查更新失败 manual=$manual forceDownload=$forceDownload", error)
             val kind: UpdateErrorKind
             val detail: String?
             val detailKind: UpdateErrorKind?
@@ -522,7 +537,11 @@ class UpdateManager private constructor(context: Context) {
             if (stalePath != null) {
                 val staleFile = File(stalePath)
                 if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), staleFile)) {
-                    runCatching { staleFile.delete() }
+                    try {
+                        staleFile.delete()
+                    } catch (error: Exception) {
+                        AppLog.w(TAG, "删除过期更新包失败 file=${staleFile.name}", error)
+                    }
                 }
             }
             preferences.edit()
@@ -597,6 +616,7 @@ class UpdateManager private constructor(context: Context) {
                 Uri.parse("package:${appContext.packageName}"),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { appContext.startActivity(intent) }.onFailure { error ->
+                AppLog.w(TAG, "打开安装权限设置失败", error)
                 val detail = error.message
                 setError(
                     kind = UpdateErrorKind.OPEN_PERMISSION_SETTINGS_FAILED,
@@ -682,7 +702,11 @@ class UpdateManager private constructor(context: Context) {
         if (apkPath != null) {
             val apkFile = File(apkPath)
             if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
-                runCatching { apkFile.delete() }
+                try {
+                    apkFile.delete()
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "删除不可用更新包失败 file=${apkFile.name}", error)
+                }
             }
         }
         preferences.edit()
@@ -721,6 +745,7 @@ class UpdateManager private constructor(context: Context) {
                 apkFile,
             )
         }.getOrElse { error ->
+            AppLog.e(TAG, "准备安装文件失败 file=${apkFile.name}", error)
             val detail = error.message
             clearReadyState(
                 kind = UpdateErrorKind.PREPARE_INSTALL_FILE_FAILED,
@@ -739,6 +764,7 @@ class UpdateManager private constructor(context: Context) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             .apply { clipData = ClipData.newRawUri("update", uri) }
         runCatching { appContext.startActivity(intent) }.onFailure { error ->
+            AppLog.w(TAG, "启动安装器失败", error)
             val detail = error.message
             setError(
                 kind = UpdateErrorKind.LAUNCH_INSTALLER_FAILED,
@@ -767,6 +793,7 @@ class UpdateManager private constructor(context: Context) {
     }
 
     companion object {
+        private const val TAG = "UpdateManager"
         private const val PREFERENCES_NAME = "app_update"
         private const val KEY_READY_VERSION = "ready_version"
         private const val KEY_READY_PATH = "ready_apk_path"

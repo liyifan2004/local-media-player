@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net.URI、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
+[INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net（URI、URISyntaxException）、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
 [OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
 [POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.domain
 
 import java.io.ByteArrayOutputStream
 import java.net.URI
+import java.net.URISyntaxException
 import java.util.Locale
 
 object ExternalFilePolicy {
@@ -136,7 +137,11 @@ object ExternalFilePolicy {
 
     private fun extractLastPathSegment(uriString: String): String {
         val trimmed = uriString.trim()
-        val parsedPath = runCatching { URI(trimmed).path }.getOrNull()
+        val parsedPath = try {
+            URI(trimmed).path
+        } catch (_: URISyntaxException) {
+            null
+        }
         if (!parsedPath.isNullOrEmpty()) {
             return parsedPath.substringAfterLast('/')
         }
@@ -173,7 +178,7 @@ object ExternalFilePolicy {
             bytes.write(encoded, 0, encoded.size)
             index += charCount
         }
-        return runCatching { bytes.toByteArray().toString(Charsets.UTF_8) }.getOrDefault(raw)
+        return bytes.toByteArray().toString(Charsets.UTF_8)
     }
 
     private fun truncateCodePoints(text: String, maxCodePoints: Int): String {

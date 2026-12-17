@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Kotlin 标准库、java.net.URI 与同包 MediaTitlePolicy、MediaType
+[INPUT]: 依赖 Kotlin 标准库、java.net（URI、URISyntaxException）与同包 MediaTitlePolicy、MediaType
 [OUTPUT]: 导出 NetworkUrlError、NetworkMediaPolicy（validateNetworkUrl、titleFromUrl（接受可选本地化 fallbackTitle）、mediaTypeFromUrl、errorMessage、MAX_URL_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE）
 [POS]: domain 层的网络媒体直链纯规则。首页网络媒体对话框实时校验并映射错误文案；播放器用标题与类型构造临时外部媒体条目。仅允许 HTTPS 直链，不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,7 @@
 package com.liyifan.oneframe.domain
 
 import java.net.URI
+import java.net.URISyntaxException
 import java.util.Locale
 
 enum class NetworkUrlError {
@@ -69,7 +70,7 @@ object NetworkMediaPolicy {
         if (hostCandidate.isBlank() || hostCandidate == "[") return NetworkUrlError.MISSING_HOST
         val parsed = try {
             URI(trimmed)
-        } catch (_: Exception) {
+        } catch (_: URISyntaxException) {
             return NetworkUrlError.INVALID_FORMAT
         }
         if (!parsed.isAbsolute) return NetworkUrlError.INVALID_FORMAT
@@ -119,7 +120,7 @@ object NetworkMediaPolicy {
     private fun parsePathOrFallback(trimmed: String): String {
         val uriPath = try {
             URI(trimmed).path
-        } catch (_: Exception) {
+        } catch (_: URISyntaxException) {
             null
         }
         return uriPath ?: trimmed.substringBefore('#').substringBefore('?')

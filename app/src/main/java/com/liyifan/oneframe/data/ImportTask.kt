@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines（CancellationException、CoroutineScope、launch 与 Flow/StateFlow）；依赖 domain.PlannedImportFolder、ImportSummary
-[OUTPUT]: 导出 ImportTaskState（Idle / Running / Succeeded(summary, sourcePaths) / Failed(detail)）、ImportTaskTracker（状态机：tryStart/succeed/fail/consume，防重复启动并保留终态供消费）与 ImportTaskRunner（在应用级作用域执行导入并写入终态，不随调用方取消）
+[INPUT]: 依赖 kotlinx.coroutines（CancellationException、CoroutineScope、launch 与 Flow/StateFlow）、util.AppLog；依赖 domain.PlannedImportFolder、ImportSummary
+[OUTPUT]: 导出 ImportTaskState（Idle / Running / Succeeded(summary, sourcePaths) / Failed(detail)）、ImportTaskTracker（状态机：tryStart/succeed/fail/consume，防重复启动并保留终态供消费）与 ImportTaskRunner（在应用级作用域执行导入并写入终态，不随调用方取消；异常写入 Failed 的同时记录 AppLog）
 [POS]: data 层的后台导入任务状态与执行边界。MediaRepository 持有唯一实例并向 ImportViewModel 暴露状态；导入在应用级 externalScope 运行，离开页面不会取消，终态留在内存供下次进入的导入页读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +78,11 @@ class ImportTaskRunner(
                 tracker.fail(detail = null)
                 throw cancelled
             } catch (error: Exception) {
+                AppLog.e(
+                    TAG,
+                    "后台导入失败 sources=${sourcePaths.joinToString(",")}",
+                    error,
+                )
                 tracker.fail(detail = error.message)
             }
         }
@@ -84,4 +90,8 @@ class ImportTaskRunner(
     }
 
     fun consume(expected: ImportTaskState): Boolean = tracker.consume(expected)
+
+    private companion object {
+        const val TAG = "ImportTaskRunner"
+    }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、kotlinx.coroutines（含 CancellationException）与 domain.MediaType
+[INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、util.AppLog、kotlinx.coroutines（含 CancellationException）与 domain.MediaType
 [OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
-[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存。
+[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、释放与清理异常均记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -74,14 +75,25 @@ class ThumbnailStore(context: Context) {
                     return@withLock fromDisk
                 }
                 extractSemaphore.withPermit {
-                    val extracted = runCatching { extractBitmap(uri, mediaType) }.getOrNull()
-                        ?: return@withPermit null
+                    val extracted = try {
+                        extractBitmap(uri, mediaType)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        AppLog.w(TAG, "提取缩略图失败 uri=$uri type=$mediaType", error)
+                        null
+                    }
+                    if (extracted == null) return@withPermit null
                     cacheMutationLock.withLock {
                         if (cacheGeneration == generation) {
-                            runCatching {
+                            try {
                                 cacheFile.outputStream().use { stream ->
                                     extracted.compress(Bitmap.CompressFormat.JPEG, 82, stream)
                                 }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                AppLog.w(TAG, "写入缩略图缓存失败 uri=$uri", error)
                             }
                             memoryCache.put(uri, extracted)
                         }
@@ -99,7 +111,11 @@ class ThumbnailStore(context: Context) {
         withContext(Dispatchers.IO) {
             for (uri in uniqueUris) {
                 memoryCache.remove(uri)
-                runCatching { File(thumbnailDirectory, cacheFileName(uri)).delete() }
+                try {
+                    File(thumbnailDirectory, cacheFileName(uri)).delete()
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "删除缩略图磁盘缓存失败 uri=$uri", error)
+                }
             }
         }
     }
@@ -123,6 +139,7 @@ class ThumbnailStore(context: Context) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            AppLog.w(TAG, "统计缩略图缓存失败", error)
             ThumbnailCacheUsage(bytes = 0L, fileCount = 0)
         }
     }
@@ -165,6 +182,7 @@ class ThumbnailStore(context: Context) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            AppLog.e(TAG, "清理缩略图缓存失败", error)
             ThumbnailCacheClearResult(0L, 0, error.message ?: "无法清理缓存")
         }
     }
@@ -181,7 +199,11 @@ class ThumbnailStore(context: Context) {
             }
             raw?.let { scaleToTarget(it) }
         } finally {
-            runCatching { retriever.release() }
+            try {
+                retriever.release()
+            } catch (error: Exception) {
+                AppLog.w(TAG, "释放 MediaMetadataRetriever 失败 uri=$uri", error)
+            }
         }
     }
 
@@ -211,6 +233,7 @@ class ThumbnailStore(context: Context) {
     }
 
     private companion object {
+        const val TAG = "ThumbnailStore"
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
         const val TARGET_WIDTH = 480
         const val FRAME_TIME_US = 1_000_000L

@@ -1,18 +1,19 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（AlertDialog、MaterialTheme、Text、TextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认弹窗）
-[POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，展示匹配/未匹配/重复跳过数量摘要与顺序播放说明；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列。
+[POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，展示匹配/未匹配/重复跳过数量摘要与顺序播放说明；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列；弹窗经 AppAlertDialog（默认聚焦确认）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,8 +70,9 @@ internal fun PlaylistImportConfirmDialog(
     val confirmText = stringResource(R.string.folder_playlist_import_start)
     val dismissStateDescription = stringResource(R.string.folder_playlist_import_dismiss_state_description)
     val cancelText = stringResource(R.string.folder_cancel)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.CONFIRM,
         modifier = Modifier.semantics { paneTitle = paneTitleText },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,

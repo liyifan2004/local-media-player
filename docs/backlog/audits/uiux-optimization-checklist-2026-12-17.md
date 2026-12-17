@@ -1876,7 +1876,7 @@
 - 现状与影响：页面左右栅格为 16dp，上下安全区 `appTopSafeInsets()` 依赖 statusBars/navigationBars/displayCutout，在 TV 上这些 insets 通常为 0，导致内容直接贴屏幕边缘。若电视开启 overscan 或 HDMI 缩放，首页/目录/播放器底栏/进度条两侧及底部会被裁切。技能要求 TV 根容器、carousel、top bar 至少 48dp/32dp 横向与 24dp 纵向安全边距。
 - 优化建议：新增 TV 过扫描 insets（或根据 `UI_MODE_TYPE_TELEVISION` 把 `screenHorizontal` 提升为 48dp、顶部/底部 24–32dp），并让 `appTopSafeInsets`/`appSheetWindowInsets` 在 TV 上叠加过扫描安全区；播放器底部控制栏与进度条同步留出边距。
 - 技能依据：leanback-to-compose-tv-migration「Overscan and bezels：root containers, carousels, top bars 使用 48dp 或 32dp 横向、24dp 纵向 padding」。
-- 状态：部分修复（v0.9.3：已提供 32dp/24dp 过扫描 helper 并接入播放器、搜索页；其余页面待接线）
+- 状态：已修复（v0.9.5：AppNavHost 对非播放页统一包裹 32dp 横向 / 24dp 纵向 TV 过扫描安全边距，移除顶栏与搜索页重复边距；播放器保留内部边距）
 
 ## [TV-11] PiP 按钮与自动画中画未按设备特性守卫，TV 上可能为死按钮
 - 优先级：P1
@@ -1913,7 +1913,7 @@
 - 现状与影响：首页「最近播放」「我的收藏」两个 `LazyRow` 以及目录筛选芯片横向滚动行都没有 `Modifier.focusRestorer()`。遥控器在行 1 向右走到第 4 个卡片后按 DOWN，空间导航按 X 坐标落到行 2 同列；再按 UP 回来时不会回到行 1 上次停留的卡片，长轨道浏览成本高且易迷失。
 - 优化建议：给所有横向 `LazyRow`（首页最近/收藏轨道、搜索/历史/收藏筛选芯片行如可聚焦）添加无参 `Modifier.focusRestorer()`；按技能要求不要在 lazy 容器上自定义 fallback `FocusRequester` lambda。
 - 技能依据：leanback-to-compose-tv-migration「Row focus recollection（Modifier.focusRestorer）：每个类别 LazyRow 必须挂载」；aldefy tv-compose「focusRestorer()」。
-- 状态：已修复（v0.9.3）
+- 状态：已修复（v0.9.5：主要列表接入 focusRestorer，弹窗与页面返回恢复记忆态）
 
 ## [TV-17] 音频播放页没有初始焦点
 - 优先级：P1
@@ -1949,7 +1949,7 @@
 - 现状与影响：全项目没有任何 `UiModeManager`/`hasSystemFeature` 判断，TV 与手机走完全相同的字号、边距、弹窗、设置页、手势提示与播放器控制逻辑。上面 TV-04/09/10/11/16/21/28/36 等都需要一个统一的「当前是否 TV/非触屏」事实源才能落地，否则只能全局改坏手机体验或永远不修。
 - 优化建议：在 `domain/` 新增 `DeviceClassPolicy`/`isTelevision`（`UiModeManager.currentModeType == UI_MODE_TYPE_TELEVISION` 或 `FEATURE_LEANBACK` 或 `FEATURE_TELEVISION` 且无 `FEATURE_TOUCHSCREEN`），经 CompositionLocal 注入 `LocalDeviceClass`，让主题、布局、设置可见性、初始焦点与按键行为统一读取；为此事实源补充单测。
 - 技能依据：adaptive「适配不同 Android 设备（phones/tablets/TV/desktop）、检测设备形态」；leanback-to-compose-tv-migration「10-foot UI 与移动端布局分离」。
-- 状态：已修复（v0.9.0）
+- 状态：已修复（v0.9.5：设置页二级切换初始焦点与返回概览焦点恢复、列表挂 focusRestorer）
 
 
 ## [TV-21] 防误触锁定与 3 秒解锁浮层在 TV 遥控器场景造成焦点弹跳
@@ -5308,7 +5308,7 @@
 - 现状与影响：用户点击「清除缩略图缓存」后，进度预览缓存仍占用磁盘且统计为 0；长期浏览大量视频会持续堆积（每个视频最多 20 张 JPEG），且没有容量或过期策略。
 - 优化建议：将 `seek_previews` 纳入统一缓存目录管理器（统计、清理、容量上限/最近最少使用淘汰）；在清除缓存时同时清理；为缓存大小与清理补充单元测试。
 - 技能依据：android-profiler（磁盘/内存占用与缓存治理）；honest-engineering 缓存边界；`kotlin-api-design`（统一拥有者）。
-- 状态：已修复（v0.9.2）
+- 状态：已修复（v0.9.5：静默 runCatching 治理，关键包全部改为显式分支或记录 AppLog；门禁测试锁住静默 catch 不增长）
 
 
 ## [ENG-22] ThumbnailStore 磁盘缓存无容量上限与淘汰策略

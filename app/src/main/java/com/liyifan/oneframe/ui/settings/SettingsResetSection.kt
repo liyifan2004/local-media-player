@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、MaterialTheme、SnackbarHostState、Surface、Text、TextButton）、foundation（BorderStroke、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppComponentTokens、AppSpacing、Spacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton、AppClickableSurface
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Surface、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppClickableSurface）、foundation（BorderStroke、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppComponentTokens、AppSpacing、Spacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
 [POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 渲染说明与错误色描边 48dp 按钮，SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.settings
 
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -165,8 +166,9 @@ internal fun SettingsResetConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = { if (!resetting) onDismiss() },
+        initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

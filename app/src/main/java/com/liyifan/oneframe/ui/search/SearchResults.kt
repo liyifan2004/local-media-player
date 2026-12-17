@@ -27,8 +27,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -58,6 +60,7 @@ private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
     parentPath = "",
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SearchResultList(
     items: List<SearchResultItem>,
@@ -67,7 +70,9 @@ internal fun SearchResultList(
     onHideItem: (MediaItemEntity) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRestorer(),
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,

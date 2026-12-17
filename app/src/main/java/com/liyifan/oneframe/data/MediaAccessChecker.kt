@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.net.Uri、android.os.Build、java.io.File/FileNotFoundException/Locale；依赖 kotlinx.coroutines（Dispatchers.IO、withContext）；依赖同包 MediaItemEntity、MediaAccessState
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.net.Uri、android.os.Build、java.io.File/FileNotFoundException/Locale、util.AppLog；依赖 kotlinx.coroutines（Dispatchers.IO、withContext）；依赖同包 MediaItemEntity、MediaAccessState
 [OUTPUT]: 导出 MediaAccessChecker 接口（check 逐条判定可访问性，hasRequiredAccess 权限预检）与默认实现 ContentResolverMediaAccessChecker
-[POS]: data 层的媒体可访问性探测边界。file:// 条目用 File.exists 判定；content:// 条目用 contentResolver.openAssetFileDescriptor(uri, "r") 打开后立即关闭，不读取内容；未知 scheme 与异常保守返回 UNKNOWN，FileNotFoundException 才是 MISSING；SecurityException 返回 UNKNOWN；扫描前要求完整媒体读取权限（Android 14+ 部分授权视为不足），避免权限问题导致批量误判。
+[POS]: data 层的媒体可访问性探测边界。file:// 条目用 File.exists 判定；content:// 条目用 contentResolver.openAssetFileDescriptor(uri, "r") 打开后立即关闭，不读取内容；未知 scheme 与异常保守返回 UNKNOWN（异常记录 AppLog），FileNotFoundException 才是 MISSING；SecurityException 记录 AppLog 后返回 UNKNOWN；扫描前要求完整媒体读取权限（Android 14+ 部分授权视为不足），避免权限问题导致批量误判。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Locale
@@ -39,7 +40,8 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
         withContext(Dispatchers.IO) {
             val uri = try {
                 Uri.parse(item.uri)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.w(TAG, "解析媒体 URI 失败 mediaId=${item.id} uri=${item.uri}", error)
                 return@withContext MediaAccessState.UNKNOWN
             }
             when (uri.scheme?.lowercase(Locale.ROOT)) {
@@ -54,9 +56,11 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
         val path = uri.path ?: return MediaAccessState.UNKNOWN
         return try {
             if (File(path).exists()) MediaAccessState.ACCESSIBLE else MediaAccessState.MISSING
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
+            AppLog.w(TAG, "检查本地媒体文件权限失败 path=$path", error)
             MediaAccessState.UNKNOWN
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            AppLog.w(TAG, "检查本地媒体文件失败 path=$path", error)
             MediaAccessState.UNKNOWN
         }
     }
@@ -71,16 +75,20 @@ class ContentResolverMediaAccessChecker(context: Context) : MediaAccessChecker {
             }
         } catch (_: FileNotFoundException) {
             MediaAccessState.MISSING
-        } catch (_: SecurityException) {
+        } catch (error: SecurityException) {
             // 权限被撤销或条目受保护：无法判断，不计入失效。
+            AppLog.w(TAG, "检查 content URI 权限失败 uri=$uri", error)
             MediaAccessState.UNKNOWN
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             // IllegalArgumentException、IllegalStateException、IOException 等保守跳过。
+            AppLog.w(TAG, "检查 content URI 失败 uri=$uri", error)
             MediaAccessState.UNKNOWN
         }
     }
 
     private companion object {
+        const val TAG = "MediaAccessChecker"
+
         fun hasFullMediaReadPermission(context: Context): Boolean = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                 isGranted(context, android.Manifest.permission.READ_MEDIA_VIDEO) &&

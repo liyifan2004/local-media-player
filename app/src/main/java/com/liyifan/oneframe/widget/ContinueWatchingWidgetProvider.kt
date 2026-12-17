@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.net.Uri、android.os.Handler/Looper、android.util.Log、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService 及 kotlinx.coroutines
+[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.net.Uri、android.os.Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService 及 kotlinx.coroutines
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按卡片打开 MainActivity；按钮状态经 WidgetPlaybackPolicy 结合主线程读取的播放器 isPlaying/mediaItemCount 解析，有可播放媒体时显示播放/暂停 ImageButton 并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（日志记录失败原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询或渲染失败都回退空态文案，不崩溃。挂件配色随系统深色模式在纸白与深色卡片间切换（values-night/widget_colors.xml），根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按卡片打开 MainActivity；按钮状态经 WidgetPlaybackPolicy 结合主线程读取的播放器 isPlaying/mediaItemCount 解析，有可播放媒体时显示播放/暂停 ImageButton 并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色随系统深色模式在纸白与深色卡片间切换（values-night/widget_colors.xml），根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.Player
@@ -33,6 +32,7 @@ import com.liyifan.oneframe.domain.WidgetPlaybackPolicy
 import com.liyifan.oneframe.domain.WidgetPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.playback.PlaybackService
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,14 +55,27 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val snapshot = runCatching { querySnapshot(appContext, playback) }
-                    .getOrElse { emptySnapshot(appContext, playback) }
-                val views = runCatching { buildViews(appContext, snapshot) }.getOrNull()
+                val snapshot = try {
+                    querySnapshot(appContext, playback)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "读取挂件快照失败", error)
+                    emptySnapshot(appContext, playback)
+                }
+                val views = try {
+                    buildViews(appContext, snapshot)
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "构建挂件视图失败", error)
+                    null
+                }
                 if (views != null) {
-                    runCatching {
+                    try {
                         for (appWidgetId in appWidgetIds) {
                             appWidgetManager.updateAppWidget(appWidgetId, views)
                         }
+                    } catch (error: Exception) {
+                        AppLog.w(TAG, "更新挂件实例失败 count=${appWidgetIds.size}", error)
                     }
                 }
             } finally {
@@ -87,10 +100,15 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 performToggle(appContext)
             } catch (cancellation: CancellationException) {
                 throw cancellation
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                AppLog.e(TAG, "处理挂件播放切换失败", error)
                 openApp(appContext)
             } finally {
-                runCatching { updateAll(appContext) }
+                try {
+                    updateAll(appContext)
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "刷新挂件失败", error)
+                }
                 pendingResult.finish()
             }
         }
@@ -102,7 +120,12 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             openApp(context)
             return
         }
-        val engine = runCatching { application.container.playbackEngine }.getOrNull()
+        val engine = try {
+            application.container.playbackEngine
+        } catch (error: Exception) {
+            AppLog.w(TAG, "获取播放引擎失败", error)
+            null
+        }
         if (engine == null) {
             openApp(context)
             return
@@ -119,7 +142,14 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             return
         }
         val target = withContext(Dispatchers.IO) {
-            runCatching { queryResumableTarget(context) }.getOrNull()
+            try {
+                queryResumableTarget(context)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取挂件续播目标失败", error)
+                null
+            }
         }
         val action = WidgetPlaybackPolicy.resolveAction(
             isPlaying = playback.isPlaying,
@@ -163,7 +193,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                         ?.settingsRepository
                         ?.settings
                         ?.value
-                }.getOrNull()
+                }.onFailure { AppLog.w(TAG, "读取播放设置失败", it) }.getOrNull()
                 val rewindMs = (settings?.resumeRewindSeconds ?: 0) * MILLIS_PER_SECOND
                 val speed = settings?.let {
                     SpeedScopePolicy.speedForNewMedia(it.speedScope, it.rememberedSpeed)
@@ -194,7 +224,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             ?.uri
             ?.toString()
             ?.takeIf { uri -> ExternalFilePolicy.isSupportedIncomingUri(uri) }
-    }.getOrNull()
+    }.onFailure { AppLog.w(TAG, "读取当前媒体地址失败", it) }.getOrNull()
 
     private suspend fun querySnapshot(
         context: Context,
@@ -383,7 +413,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         try {
             context.startActivity(intent)
         } catch (error: RuntimeException) {
-            Log.w(TAG, "从桌面挂件打开应用失败", error)
+            AppLog.w(TAG, "从桌面挂件打开应用失败", error)
         }
     }
 
@@ -400,7 +430,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         if (!posted) return WidgetPlaybackState()
         val completed = runCatching {
             latch.await(STATE_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        }.getOrDefault(false)
+        }.onFailure { AppLog.w(TAG, "等待主线程读取播放状态失败", it) }.getOrDefault(false)
         return if (completed) state ?: WidgetPlaybackState() else WidgetPlaybackState()
     }
 
@@ -409,7 +439,8 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             ?: return WidgetPlaybackState()
         return runCatching {
             capturePlaybackState(application.container.playbackEngine.player)
-        }.getOrDefault(WidgetPlaybackState())
+        }.onFailure { AppLog.w(TAG, "读取挂件播放状态失败", it) }
+            .getOrDefault(WidgetPlaybackState())
     }
 
     private fun capturePlaybackState(player: Player): WidgetPlaybackState = runCatching {
@@ -417,7 +448,8 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             isPlaying = player.isPlaying,
             hasLoadedMedia = player.mediaItemCount > 0,
         )
-    }.getOrDefault(WidgetPlaybackState())
+    }.onFailure { AppLog.w(TAG, "捕获播放器状态失败", it) }
+        .getOrDefault(WidgetPlaybackState())
 
     private data class WidgetPlaybackState(
         val isPlaying: Boolean = false,

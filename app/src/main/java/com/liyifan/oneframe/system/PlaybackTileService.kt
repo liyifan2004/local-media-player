@@ -14,7 +14,6 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.liyifan.oneframe.MainActivity
@@ -23,6 +22,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TilePlaybackState
 import com.liyifan.oneframe.domain.TileStatePolicy
 import com.liyifan.oneframe.playback.PlaybackService
+import com.liyifan.oneframe.util.AppLog
 
 class PlaybackTileService : TileService() {
     private var listenedPlayer: Player? = null
@@ -71,7 +71,7 @@ class PlaybackTileService : TileService() {
                     try {
                         player.pause()
                     } catch (error: RuntimeException) {
-                        Log.w(TAG, "磁贴暂停播放失败", error)
+                        AppLog.w(TAG, "磁贴暂停播放失败", error)
                     }
                 }
             }
@@ -84,7 +84,7 @@ class PlaybackTileService : TileService() {
                     try {
                         player.play()
                     } catch (error: RuntimeException) {
-                        Log.w(TAG, "磁贴继续播放失败", error)
+                        AppLog.w(TAG, "磁贴继续播放失败", error)
                     }
                 } else {
                     openMainActivity()
@@ -113,30 +113,38 @@ class PlaybackTileService : TileService() {
                 tile.stateDescription = contentDescriptionFor(state, label)
             }
             tile.updateTile()
-        }
+        }.onFailure { AppLog.w(TAG, "刷新磁贴失败 state=$state", it) }
     }
 
     private fun currentState(): TilePlaybackState {
         val player = enginePlayer()
-        val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
-        val hasMedia = runCatching { (player?.mediaItemCount ?: 0) > 0 }.getOrDefault(false)
+        val isPlaying = runCatching { player?.isPlaying == true }
+            .onFailure { AppLog.w(TAG, "读取播放状态失败", it) }
+            .getOrDefault(false)
+        val hasMedia = runCatching { (player?.mediaItemCount ?: 0) > 0 }
+            .onFailure { AppLog.w(TAG, "读取已加载媒体数量失败", it) }
+            .getOrDefault(false)
         return TileStatePolicy.resolveTileState(isPlaying = isPlaying, hasMedia = hasMedia)
     }
 
     private fun enginePlayer(): Player? {
         val application = application as? OneFrameApplication ?: return null
-        return runCatching { application.container.playbackEngine.player }.getOrNull()
+        return runCatching { application.container.playbackEngine.player }
+            .onFailure { AppLog.w(TAG, "获取播放器失败", it) }
+            .getOrNull()
     }
 
     private fun labelFor(state: TilePlaybackState): String {
-        val localized = runCatching { getString(labelResId(state)) }.getOrNull()
+        val localized = runCatching { getString(labelResId(state)) }
+            .onFailure { AppLog.w(TAG, "读取磁贴本地化文案失败 state=$state", it) }
+            .getOrNull()
         return TileStatePolicy.label(state, localized)
     }
 
     private fun contentDescriptionFor(state: TilePlaybackState, label: String): String = when (state) {
         TilePlaybackState.OPEN_APP -> runCatching {
             getString(R.string.tile_state_open_app_description)
-        }.getOrDefault(label)
+        }.onFailure { AppLog.w(TAG, "读取磁贴描述文案失败", it) }.getOrDefault(label)
         else -> label
     }
 
@@ -167,22 +175,23 @@ class PlaybackTileService : TileService() {
                 startActivityAndCollapse(intent)
             }
         } catch (error: RuntimeException) {
-            Log.w(TAG, "磁贴打开应用失败", error)
+            AppLog.w(TAG, "磁贴打开应用失败", error)
         }
     }
 
     private fun attachPlayerListener() {
         detachPlayerListener()
         val player = enginePlayer() ?: return
-        runCatching { player.addListener(playerListener) }.onSuccess {
-            listenedPlayer = player
-        }
+        runCatching { player.addListener(playerListener) }
+            .onFailure { AppLog.w(TAG, "注册播放状态监听失败", it) }
+            .onSuccess { listenedPlayer = player }
     }
 
     private fun detachPlayerListener() {
         val player = listenedPlayer ?: return
         listenedPlayer = null
         runCatching { player.removeListener(playerListener) }
+            .onFailure { AppLog.w(TAG, "移除播放状态监听失败", it) }
     }
 
     companion object {

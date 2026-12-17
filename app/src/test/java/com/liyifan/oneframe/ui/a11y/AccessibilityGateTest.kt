@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源码
-[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环）
+[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环，对话框必须使用 AppAlertDialog）
 [POS]: test/ui/a11y 的无障碍源码门禁。用机器扫描守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -233,6 +233,23 @@ class AccessibilityGateTest {
         }
         assertTrue(
             "可点击 Surface 必须复用 AppClickableSurface 以获得统一焦点环：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun ui_alert_dialogs_use_app_alert_dialog() {
+        val rawAlertDialog = Regex("""(?<!App)\bAlertDialog\s*\(""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/components/AppAlertDialog.kt") return@flatMap emptyList()
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            rawAlertDialog.findAll(content).map {
+                "$path:${lineOf(content, it.range.first)}: 裸 AlertDialog，请改用 AppAlertDialog（统一初始焦点与关闭归还）"
+            }.toList()
+        }
+        assertTrue(
+            "对话框必须复用 AppAlertDialog：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }
