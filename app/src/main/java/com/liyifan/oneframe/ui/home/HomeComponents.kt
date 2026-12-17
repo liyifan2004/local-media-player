@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（indication、interaction.MutableInteractionSource、Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、rememberAppFocusIndication、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome（均可接收外部焦点 modifier）
 [POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；继续观看 Hero 使用 MediaOverlayTokens.HeroScrimStops 单调深遮罩、暗底 overlayAccent 圆点与白底深字主按钮（焦点环围绕白底清晰可见）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,11 +7,12 @@
 
 package com.liyifan.oneframe.ui.home
 
+import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +32,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +71,6 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.roundToInt
 
@@ -176,7 +174,7 @@ internal fun ContinueHeroCard(
                     )
                     Spacer(Modifier.width(Spacing.s4))
                 }
-                IconButton(
+                AppFocusIconButton(
                     onClick = onOpenDirectory,
                     modifier = Modifier
                         .size(48.dp)
@@ -237,11 +235,12 @@ internal fun ContinueHeroCard(
                         leadingIcon = AppIcons.PlayArrow,
                     )
                     card.nextItem?.let { next ->
-                        Surface(
+                        AppClickableSurface(
                             onClick = { onPlayItem(next.id) },
                             shape = MaterialTheme.shapes.small,
                             color = Color.Black.copy(alpha = 0.45f),
                             contentColor = Color.White,
+                            focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
                             modifier = Modifier.height(48.dp),
                         ) {
                             Row(
@@ -274,20 +273,13 @@ private fun HeroPrimaryButton(
     leadingIcon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndication(
-        cornerRadius = AppComponentTokens.ButtonCornerRadius,
-        drawPressOverlay = false,
-    )
-    Surface(
+    AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.small,
         color = MediaOverlayTokens.OverlayPrimaryBackground,
         contentColor = MediaOverlayTokens.OverlayPrimaryContent,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .indication(interactionSource, focusIndication)
-            .heightIn(min = AppComponentTokens.ButtonHeight),
+        focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
+        modifier = modifier.heightIn(min = AppComponentTokens.ButtonHeight),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
@@ -354,7 +346,7 @@ internal fun FolderTile(
     val internalStorageLabel = stringResource(R.string.home_internal_storage)
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
+    AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
@@ -377,7 +369,7 @@ internal fun FolderTile(
                         Icon(
                             imageVector = AppIcons.FolderOpen,
                             contentDescription = null,
-                            tint = appColors.accent,
+                            tint = appColors.textSecondary,
                             modifier = Modifier.size(AppIconSize.s32),
                         )
                     }
@@ -389,7 +381,7 @@ internal fun FolderTile(
                         .align(Alignment.TopEnd)
                         .padding(Spacing.s4),
                 ) {
-                    IconButton(
+                    AppFocusIconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -623,7 +615,7 @@ internal fun FolderGroupHeader(
             Icon(
                 imageVector = AppIcons.FolderOpen,
                 contentDescription = null,
-                tint = appColors.accent,
+                tint = appColors.textSecondary,
                 modifier = Modifier.size(AppIconSize.s18),
             )
             Spacer(Modifier.width(AppSpacing.inlineGap))
@@ -639,7 +631,7 @@ internal fun FolderGroupHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            TextButton(
+            AppTextButton(
                 onClick = onMergeClick,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {

@@ -86,8 +86,8 @@ internal fun HomeNavigationRail(
             icon = { Icon(AppIcons.Add, contentDescription = null) },
             label = { Text(stringResource(R.string.home_import_folder)) },
             colors = NavigationRailItemDefaults.colors(
-                unselectedIconColor = appColors.accent,
-                unselectedTextColor = appColors.accent,
+                unselectedIconColor = appColors.textSecondary,
+                unselectedTextColor = appColors.textSecondary,
             ),
         )
         }

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（AppIcons.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore
+[INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、键盘选项/动作）、Material3（AlertDialog、Icon、IconButton、OutlinedTextField、Text、TextButton）、图标（AppIcons.Star/StarBorder/DeleteOutline）、runtime、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 首页字符串资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）；依赖 ui.theme（appColors、Spacing）；依赖同包 NetworkMediaHistoryPolicy、SharedPreferencesNetworkMediaHistoryStore；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
 [POS]: ui/home 的网络媒体入口弹窗。标题回退经字符串资源 media_fallback_network 本地化。输入 HTTPS 媒体直链，实时按 NetworkMediaPolicy 校验并内联展示资源化错误；合法提交或点击历史条目时先置顶写入最近记录并持久化，再经回调返回链接并关闭；输入框下方展示收藏置顶、最近倒序的可滚动记录列表，提供 48dp 直接播放行、收藏星标、删除与仅清空非收藏的「清空最近」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.home
 
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +27,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -243,7 +243,7 @@ internal fun NetworkMediaDialog(
                             modifier = Modifier.weight(1f),
                         )
                         if (hasRecent) {
-                            TextButton(
+                            AppTextButton(
                                 onClick = {
                                     persistHistory(
                                         NetworkMediaHistoryPolicy.clearRecentKeepFavorites(entries),
@@ -290,7 +290,7 @@ internal fun NetworkMediaDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 onClick = submit,
                 enabled = canPlay,
                 modifier = Modifier.heightIn(min = Spacing.s48),
@@ -303,7 +303,7 @@ internal fun NetworkMediaDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = Spacing.s48),
             ) {
@@ -368,7 +368,7 @@ private fun NetworkMediaHistoryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(
+        AppFocusIconButton(
             onClick = onToggleFavorite,
             modifier = Modifier.size(Spacing.s48),
         ) {
@@ -380,7 +380,7 @@ private fun NetworkMediaHistoryRow(
                 tint = if (entry.isFavorite) appColors.accent else appColors.textSecondary,
             )
         }
-        IconButton(
+        AppFocusIconButton(
             onClick = onRemove,
             modifier = Modifier.size(Spacing.s48),
         ) {

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 domain.MediaTitlePolicy、ui.theme（appColors、Spacing）；依赖同包 FolderTitleEditState、FolderTitleError、folderTitleErrorMessage；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RenameMediaDialog（编辑媒体库显示标题弹窗）
 [POS]: ui/folder 的标题编辑弹窗层。FolderRoute 在 titleEditState.visible 时挂载，预填当前显示标题，实时校验并经 FolderTitleError 映射为当前语言内联错误，IME 完成或点按「保存」提交；保存中禁用输入与按钮防重复提交，失败保留弹窗并显示资源化服务端错误。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -167,7 +167,7 @@ internal fun RenameMediaDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 onClick = submit,
                 enabled = canSubmit,
                 modifier = Modifier
@@ -182,7 +182,7 @@ internal fun RenameMediaDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 enabled = !state.busy,
                 modifier = Modifier.heightIn(min = Spacing.s48),

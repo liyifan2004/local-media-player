@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults、StateMessage 与 searchErrorMessage）
 [POS]: ui/search 的搜索页。Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，状态与空态 Box 可纵向滚动到全部内容，避免双倍留白）；TV 下顶栏与内容额外叠加 32dp 横向 / 24dp 纵向过扫描安全边距，手机为 0；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.search
 
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +33,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -39,7 +40,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -347,7 +347,7 @@ private fun SearchScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                AppTextButton(
                     onClick = {
                         onClearHistory()
                         showClearHistoryDialog = false
@@ -361,7 +361,7 @@ private fun SearchScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearHistoryDialog = false }) {
+                AppTextButton(onClick = { showClearHistoryDialog = false }) {
                     Text(
                         text = stringResource(R.string.search_cancel),
                         color = appColors.textSecondary,
@@ -427,7 +427,7 @@ private fun RecentSearches(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
+                AppFocusIconButton(
                     onClick = { onRemove(query) },
                     modifier = Modifier.size(48.dp),
                 ) {
@@ -447,7 +447,7 @@ private fun RecentSearches(
                     .padding(top = Spacing.s4),
                 contentAlignment = Alignment.Center,
             ) {
-                TextButton(onClick = onClear) {
+                AppTextButton(onClick = onClear) {
                     Text(
                         text = stringResource(R.string.search_clear_history),
                         style = MaterialTheme.typography.bodyMedium,
@@ -515,7 +515,7 @@ private fun SearchInput(
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(
+                AppFocusIconButton(
                     onClick = {
                         onClearQuery()
                         runCatching { focusRequester.requestFocus() }

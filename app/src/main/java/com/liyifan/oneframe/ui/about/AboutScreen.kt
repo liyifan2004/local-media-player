@@ -306,7 +306,6 @@ private fun AboutCard(content: @Composable () -> Unit) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s16)) {
@@ -323,7 +322,7 @@ private fun BulletLine(text: String) {
                 .padding(top = Spacing.s8)
                 .size(4.dp)
                 .clip(CircleShape)
-                .background(appColors.accent),
+                .background(appColors.textTertiary),
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(

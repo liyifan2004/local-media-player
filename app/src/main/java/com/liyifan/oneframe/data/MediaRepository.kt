@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
+[INPUT]: 依赖 kotlinx.coroutines；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描）
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +88,28 @@ class MediaRepository(
 
     /** 媒体库备份边界：导出备份条目与按 uri 导入恢复进度、收藏与标签。 */
     val backup: MediaBackupRepository = MediaBackupRepository(mediaItemDao, tagDao)
+
+    private val importTaskTracker = ImportTaskTracker()
+
+    private val importTaskRunner = ImportTaskRunner(
+        scope = externalScope,
+        tracker = importTaskTracker,
+        execute = { plans -> importFolders(plans) },
+    )
+
+    /** 后台导入任务状态：进行中、成功汇总与来源路径或失败详情；终态保留到页面消费。 */
+    val importTaskState: StateFlow<ImportTaskState> = importTaskRunner.state
+
+    /**
+     * 在应用级作用域启动批量导入，离开页面后仍继续执行；重复提交或空计划返回 false。
+     * 完成或失败写入 importTaskState，导入页观察状态并在重新进入时消费终态。
+     */
+    fun startImportFolders(plans: List<PlannedImportFolder>): Boolean =
+        importTaskRunner.start(plans)
+
+    /** 仅当状态仍等于 expected 时把终态清回 Idle，返回是否消费成功。 */
+    fun consumeImportTaskState(expected: ImportTaskState): Boolean =
+        importTaskRunner.consume(expected)
 
     /**
      * 扫描媒体库中无法访问的条目，只读不写库。
@@ -166,7 +189,7 @@ class MediaRepository(
     suspend fun importFolders(
         plans: List<PlannedImportFolder>,
         nowMs: Long = System.currentTimeMillis(),
-    ): ImportSummary {
+    ): ImportSummary = folderDao.runImportTransaction {
         var foldersImported = 0
         var foldersReused = 0
         var filesImported = 0
@@ -217,7 +240,7 @@ class MediaRepository(
                     val state = restoredStates[
                         ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath)
                     ] ?: return@forEachIndexed
-                    runCatching {
+                    try {
                         mediaItemDao.applyResumeState(
                             id = rowId,
                             positionMs = state.positionMs,
@@ -226,11 +249,14 @@ class MediaRepository(
                             isHidden = state.isHidden,
                         )
                         restoreTagNames(rowId, state.tagNames, nowMs)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
                     }
                 }
             }
         }
-        return ImportSummary(
+        ImportSummary(
             foldersImported = foldersImported,
             foldersReused = foldersReused,
             filesImported = filesImported,

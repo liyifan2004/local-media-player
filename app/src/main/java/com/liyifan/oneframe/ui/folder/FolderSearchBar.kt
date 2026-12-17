@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Spacing/appColors/tabular）
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Spacing/appColors/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 FolderSearchInput（触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
 [POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅传递查询值、递归开关与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -106,7 +106,7 @@ internal fun FolderSearchInput(
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(
+                AppFocusIconButton(
                     onClick = {
                         onClearQuery()
                         runCatching { focusRequester.requestFocus() }

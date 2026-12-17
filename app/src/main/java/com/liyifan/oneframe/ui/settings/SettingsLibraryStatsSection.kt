@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Surface、Text）、foundation（BorderStroke、布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Surface、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
 [POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,7 +7,6 @@
 
 package com.liyifan.oneframe.ui.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -207,7 +206,6 @@ private fun StatTile(
     Surface(
         color = appColors.surfaceElevated,
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
         modifier = modifier.semantics(mergeDescendants = true) {},
     ) {
         Column(

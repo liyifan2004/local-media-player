@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、Text、TextButton）、foundation LazyColumn/布局、lifecycle-runtime-compose collectAsStateWithLifecycle、rememberCoroutineScope、ui.res.stringResource、LocalContext、R.string.hidden_* 与 settings_hidden_* 资源；依赖 ui.settings.LocalMediaRepository、ui.components（AppTopBar、AppSecondaryButton、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、ui.formatDuration、domain.MediaType
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、Text、TextButton）、foundation LazyColumn/布局、lifecycle-runtime-compose collectAsStateWithLifecycle、rememberCoroutineScope、ui.res.stringResource、LocalContext、R.string.hidden_* 与 settings_hidden_* 资源；依赖 ui.settings.LocalMediaRepository、ui.components（AppTopBar、AppSecondaryButton、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、ui.formatDuration、domain.MediaType；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
 [POS]: ui/hidden 的唯一页面。隐藏管理页观察 MediaRepository.observeHiddenItems 列出全部已隐藏媒体，单条点击「取消隐藏」写回 isHidden=false 并 Snackbar 提示，空态引导回到目录页多选隐藏；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.hidden
 
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -128,7 +128,7 @@ internal fun HiddenMediaScreen(
                 },
                 actions = {
                     if (items.isNotEmpty()) {
-                        TextButton(onClick = onUnhideAll) {
+                        AppTextButton(onClick = onUnhideAll) {
                             Text(
                                 text = stringResource(R.string.hidden_unhide_all),
                                 style = MaterialTheme.typography.labelLarge,
@@ -228,7 +228,7 @@ private fun HiddenMediaRow(
                 )
             }
             Spacer(Modifier.width(AppSpacing.inlineGap))
-            TextButton(
+            AppTextButton(
                 onClick = onUnhide,
                 modifier = Modifier
                     .height(48.dp)

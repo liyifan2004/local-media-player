@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.net.Uri、android.os.Handler/Looper、android.util.Log、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService 及 kotlinx.coroutines
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按卡片打开 MainActivity；按钮状态经 WidgetPlaybackPolicy 结合主线程读取的播放器 isPlaying/mediaItemCount 解析，有可播放媒体时显示播放/暂停 ImageButton 并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（日志记录失败原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询或渲染失败都回退空态文案，不崩溃。挂件配色随系统深色模式在纸白与深色卡片间切换（values-night/widget_colors.xml），根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；使用 goAsync 在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews，点按卡片打开 MainActivity；按钮状态经 WidgetPlaybackPolicy 结合主线程读取的播放器 isPlaying/mediaItemCount 解析，有可播放媒体时显示播放/暂停 ImageButton 并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（日志记录失败原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询或渲染失败都回退空态文案，不崩溃。挂件配色随系统深色模式在纸白与深色卡片间切换（values-night/widget_colors.xml），根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -180,6 +180,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                     speed = speed,
                     title = title,
                     displayTitle = title,
+                    mediaId = item.id,
                 )
             }
 

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
 [POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，预设芯片以 toggleable(Role.Checkbox) 表达多选，标签行通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -303,7 +303,7 @@ internal fun FolderTagDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(
+                AppTextButton(
                     onClick = onDismiss,
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {

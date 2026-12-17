@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 ImportedFolderEntity
-[OUTPUT]: 导出 ImportedFolderDao 接口（导入文件夹的观察、插入去重、重命名显示名、级联删除）
-[POS]: data 层的文件夹表访问边界。仅被 MediaRepository 使用；重命名只更新 name 列，删除文件夹时在同一事务内先删其媒体条目再删根记录。
+[INPUT]: 依赖 androidx.room 注解、协程 Flow；依赖同包的 ImportedFolderEntity；依赖 domain.ImportSummary
+[OUTPUT]: 导出 ImportedFolderDao 接口（导入文件夹的观察、插入去重、重命名显示名、级联删除，runImportTransaction 单事务执行整批导入）
+[POS]: data 层的文件夹表访问边界。仅被 MediaRepository 使用；重命名只更新 name 列，删除文件夹时在同一事务内先删其媒体条目再删根记录；runImportTransaction 在单个 Room 事务内执行整批导入块，抛错或取消时整体回滚。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.liyifan.oneframe.domain.ImportSummary
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -48,4 +49,7 @@ interface ImportedFolderDao {
         deleteFolderItems(folderId)
         deleteFolderRow(folderId)
     }
+
+    @Transaction
+    suspend fun runImportTransaction(block: suspend () -> ImportSummary): ImportSummary = block()
 }

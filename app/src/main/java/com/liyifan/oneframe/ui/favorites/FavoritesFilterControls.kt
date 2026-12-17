@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle/FileDownload）、semantics（stateDescription）、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）
+[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle/FileDownload）、semantics（stateDescription）、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 internal FavoritesTagFilterChip、FavoritesSortMenu、FavoritesPlayQueueMenu（Compose 文案取自 favorites_* 字符串资源），保留非 Composable 排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
 [POS]: ui/favorites 的标签筛选、排序与播放菜单控件层。FavoritesTagFilterChip 是 48dp 标签下拉芯片（选中显示「标签：名称」，菜单含全部标签与各标签媒体数、Check 高亮、无标签时隐藏）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），可见文案与无障碍描述取自 favorites_* 字符串资源；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」「导出 M3U 播放列表」DropdownMenu（导出中禁用并更新 stateDescription，带当前可见数量语义，可见收藏为空时不渲染）；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.favorites
 
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +20,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -207,7 +207,7 @@ internal fun FavoritesSortMenu(
         sortDirectionLabelText(sortDirection),
     )
     Box {
-        IconButton(
+        AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .size(48.dp)
@@ -320,7 +320,7 @@ internal fun FavoritesPlayQueueMenu(
         stringResource(R.string.favorites_export_playlist_state_description, mediaCount)
     }
     Box {
-        IconButton(
+        AppFocusIconButton(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .size(48.dp)

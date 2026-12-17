@@ -1,0 +1,235 @@
+/*
+[INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test 与 kotlinx.coroutines（CompletableDeferred/CancellationException/Job/SupervisorJob/launch）；依赖主源码 data.ImportTaskState/ImportTaskTracker/ImportTaskRunner/MediaRepository 与 testing 的 FakeImportedFolderDao/FakeMediaItemDao
+[OUTPUT]: 导出 ImportTaskTest（任务状态机防重复/终态消费、应用级作用域存活、取消与失败时事务整体回滚、后台导入状态流转）
+[POS]: data 层导入任务与事务语义的 JVM 单元测试，锁定离开页面不取消、原子回滚与结果保留供消费的行为。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.data
+
+import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.MediaCandidate
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.PlannedImportFolder
+import com.liyifan.oneframe.domain.PlannedImportItem
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImportTaskTest {
+    private val summary = ImportSummary(
+        foldersImported = 1,
+        foldersReused = 0,
+        filesImported = 2,
+        filesSkipped = 0,
+    )
+
+    private fun plan(sourcePath: String, uri: String): PlannedImportFolder =
+        PlannedImportFolder(
+            sourcePath = sourcePath,
+            name = sourcePath.substringAfterLast('/'),
+            items = listOf(
+                PlannedImportItem(
+                    candidate = MediaCandidate(
+                        uri = uri,
+                        fileName = "ep.mp4",
+                        title = "ep",
+                        directoryPath = sourcePath,
+                        mediaType = MediaType.VIDEO,
+                        durationMs = 1_000L,
+                        sizeBytes = 1_000L,
+                        dateModifiedMs = 0L,
+                    ),
+                    relativePath = "ep.mp4",
+                    parentPath = "",
+                    fileName = "ep.mp4",
+                ),
+            ),
+        )
+
+    @Test
+    fun tracker_rejects_duplicate_start_and_consumes_terminal_only() {
+        val tracker = ImportTaskTracker()
+        assertEquals(ImportTaskState.Idle, tracker.state.value)
+        assertTrue(tracker.tryStart())
+        assertEquals(ImportTaskState.Running, tracker.state.value)
+        assertFalse(tracker.tryStart())
+
+        tracker.succeed(summary = summary, sourcePaths = setOf("Movies"))
+        val succeeded = tracker.state.value as ImportTaskState.Succeeded
+        assertEquals(summary, succeeded.summary)
+        assertEquals(setOf("Movies"), succeeded.sourcePaths)
+        assertFalse(tracker.consume(ImportTaskState.Running))
+        assertTrue(tracker.consume(succeeded))
+        assertEquals(ImportTaskState.Idle, tracker.state.value)
+        assertFalse(tracker.consume(succeeded))
+
+        assertTrue(tracker.tryStart())
+        tracker.fail(detail = "boom")
+        val failed = tracker.state.value as ImportTaskState.Failed
+        assertEquals("boom", failed.detail)
+        assertFalse(tracker.tryStart())
+        assertTrue(tracker.consume(failed))
+        assertTrue(tracker.tryStart())
+    }
+
+    @Test
+    fun runner_completes_in_application_scope_after_caller_is_cancelled() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val appScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val tracker = ImportTaskTracker()
+        val runner = ImportTaskRunner(appScope, tracker) {
+            gate.await()
+            summary
+        }
+        val callerScope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+        assertTrue(runner.start(listOf(plan("Movies", "content://media/1"))))
+        assertFalse(runner.start(listOf(plan("Music", "content://media/2"))))
+        callerScope.coroutineContext[Job]?.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = tracker.state.value as ImportTaskState.Succeeded
+        assertEquals(summary, state.summary)
+        assertEquals(setOf("Movies"), state.sourcePaths)
+    }
+
+    @Test
+    fun runner_reports_failure_detail_when_execution_throws() = runTest {
+        val appScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val tracker = ImportTaskTracker()
+        val runner = ImportTaskRunner(appScope, tracker) { throw IllegalStateException("disk full") }
+
+        assertTrue(runner.start(listOf(plan("Movies", "content://media/1"))))
+        advanceUntilIdle()
+
+        val failed = tracker.state.value as ImportTaskState.Failed
+        assertEquals("disk full", failed.detail)
+        assertFalse(runner.start(emptyList()))
+    }
+
+    @Test
+    fun runner_marks_failed_when_application_scope_is_cancelled() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val appScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val tracker = ImportTaskTracker()
+        val runner = ImportTaskRunner(appScope, tracker) {
+            gate.await()
+            summary
+        }
+
+        assertTrue(runner.start(listOf(plan("Movies", "content://media/1"))))
+        runCurrent()
+        appScope.coroutineContext[Job]?.cancel()
+        advanceUntilIdle()
+
+        val failed = tracker.state.value as ImportTaskState.Failed
+        assertNull(failed.detail)
+    }
+
+    @Test
+    fun import_folders_rolls_back_all_writes_when_later_folder_fails() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val repository = MediaRepository(folderDao, mediaDao, backgroundScope)
+        val plans = listOf(
+            plan("Movies", "content://media/1"),
+            plan("Music", "content://media/2"),
+        )
+        mediaDao.insertAllFailureUri = "content://media/2"
+
+        val failure = runCatching { repository.importFolders(plans, nowMs = 1L) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(folderDao.currentFolders().isEmpty())
+        assertTrue(mediaDao.currentItems().isEmpty())
+    }
+
+    @Test
+    fun import_folders_rolls_back_and_rethrows_when_cancelled_mid_write() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val importScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val repository = MediaRepository(folderDao, mediaDao, importScope)
+        val gate = CompletableDeferred<Unit>()
+        mediaDao.beforeInsertAll = { gate.await() }
+
+        var cancelled = false
+        val job = launch {
+            try {
+                repository.importFolders(listOf(plan("Movies", "content://media/1")), nowMs = 1L)
+            } catch (_: CancellationException) {
+                cancelled = true
+                throw CancellationException()
+            }
+        }
+        runCurrent()
+        job.cancelAndJoin()
+
+        assertTrue(cancelled)
+        assertTrue(folderDao.currentFolders().isEmpty())
+        assertTrue(mediaDao.currentItems().isEmpty())
+    }
+
+    @Test
+    fun background_import_exposes_running_then_terminal_state_and_blocks_duplicates() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val importScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val repository = MediaRepository(folderDao, mediaDao, importScope)
+        val gate = CompletableDeferred<Unit>()
+        mediaDao.beforeInsertAll = { gate.await() }
+        val plans = listOf(plan("Movies", "content://media/1"))
+
+        assertTrue(repository.startImportFolders(plans))
+        assertEquals(ImportTaskState.Running, repository.importTaskState.value)
+        assertFalse(repository.startImportFolders(plans))
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        val state = repository.importTaskState.value as ImportTaskState.Succeeded
+        assertEquals(setOf("Movies"), state.sourcePaths)
+        assertEquals(1, state.summary.foldersImported)
+        assertEquals(1, state.summary.filesImported)
+        assertEquals(1, folderDao.currentFolders().size)
+        assertEquals(1, mediaDao.currentItems().size)
+        assertTrue(repository.consumeImportTaskState(state))
+        assertEquals(ImportTaskState.Idle, repository.importTaskState.value)
+        importScope.coroutineContext[Job]?.cancel()
+    }
+
+    @Test
+    fun background_import_failure_keeps_state_and_rolls_back() = runTest {
+        val mediaDao = FakeMediaItemDao()
+        val folderDao = FakeImportedFolderDao(mediaDao = mediaDao)
+        val importScope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val repository = MediaRepository(folderDao, mediaDao, importScope)
+        mediaDao.insertAllFailureUri = "content://media/1"
+
+        assertTrue(repository.startImportFolders(listOf(plan("Movies", "content://media/1"))))
+        advanceUntilIdle()
+
+        val failed = repository.importTaskState.value as ImportTaskState.Failed
+        assertEquals("insertAll failed", failed.detail)
+        assertTrue(folderDao.currentFolders().isEmpty())
+        assertTrue(mediaDao.currentItems().isEmpty())
+        importScope.coroutineContext[Job]?.cancel()
+    }
+}

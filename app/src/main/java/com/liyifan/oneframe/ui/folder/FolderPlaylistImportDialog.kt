@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（AlertDialog、MaterialTheme、Text、TextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport
+[INPUT]: 依赖 Compose foundation（Column、Spacer、height、heightIn）、Material3（AlertDialog、MaterialTheme、Text、TextButton）、semantics（liveRegion、paneTitle、stateDescription、semantics）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.theme（appColors、Spacing）；依赖同包 PendingPlaylistImport；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 PlaylistImportConfirmDialog（播放列表导入确认弹窗）
 [POS]: ui/folder 的播放列表导入确认弹窗层。FolderRoute 在 pendingImport 非空时挂载，展示匹配/未匹配/重复跳过数量摘要与顺序播放说明；「开始播放」回调确认，「取消」或返回键关闭且不写入播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -99,7 +99,7 @@ internal fun PlaylistImportConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onConfirm,
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)
@@ -111,7 +111,7 @@ internal fun PlaylistImportConfirmDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .heightIn(min = Spacing.s48)

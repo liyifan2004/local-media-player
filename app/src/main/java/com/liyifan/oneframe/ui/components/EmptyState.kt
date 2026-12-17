@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.layout、shape、material3.Icon/Text/MaterialTheme、graphics.vector.ImageVector、semantics heading 与 semantics；依赖 ui.theme.appColors 与 AppSpacing
 [OUTPUT]: 导出 EmptyState 空状态/错误状态统一组件（图标容器 + 带标题语义的标题 + 说明 + 可选操作区）
-[POS]: ui/components 的空状态统一组件。首页空库、目录空状态/不存在、导入权限与空扫描、播放器加载失败共用，保证间距与层级一致。
+[POS]: ui/components 的空状态统一组件。首页空库、目录空状态/不存在、导入权限与空扫描、播放器加载失败共用，保证间距与层级一致；图标默认 textSecondary 中性色，强调色只留给主操作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,7 +39,7 @@ fun EmptyState(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    iconTint: Color = appColors.accent,
+    iconTint: Color = appColors.textSecondary,
     iconContainer: Color = appColors.surfaceElevated,
     action: (@Composable () -> Unit)? = null,
 ) {

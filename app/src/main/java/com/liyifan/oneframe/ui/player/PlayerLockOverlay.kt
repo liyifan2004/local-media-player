@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clickable、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、remember）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、ui.components.appFocusRing、R.string.player_* 资源
-[OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 56dp 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮）
-[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键以显示解锁浮层（3 秒自动隐藏，解锁浮层隐藏时焦点回到全屏捕获层，TalkBack 下常显并自动聚焦解锁按钮）并在点击或确认解锁按钮后恢复控制层；PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定。锁定入口、解锁按钮与锁徽标均为圆形 clickable，共享 InteractionSource 经 appFocusRing 以半径等于尺寸一半绘制圆形焦点环与按压覆盖层；全屏捕获层只负责焦点承接不绘制焦点环。全部提示与无障碍文案取自 R.string.player_* 资源。
+[INPUT]: 依赖 Compose foundation（background、clickable、focusable、gestures.detectTapGestures、interaction.MutableInteractionSource、layout、shape.CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、remember、rememberUpdatedState）、ui（Alignment、Modifier、draw.clip、focus.FocusRequester/focusRequester、graphics.Color、input.key Key/KeyEventType/key/onPreviewKeyEvent/type、input.pointer.pointerInput、res.stringResource、semantics contentDescription/stateDescription/semantics、unit.dp）、Material3 图标（Lock、LockOpen）、ui.components.rememberTelevisionOrKeyboardInput、kotlinx.coroutines.delay；依赖 domain.PlayerLockPolicy、ui.theme.Spacing、ui.components.appFocusRing、R.string.player_* 资源
+[OUTPUT]: 导出 PlayerLockOverlay（BoxScope 锁定态点击捕获、半透明锁徽标与 56dp 解锁浮层）与 PlayerLockEntryButton（控制层 48dp 锁定入口按钮），以及 internal 纯规则 shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
+[POS]: ui/player 的防误触锁定视觉层。PlayerScreenLayout 在根 Box 最上层装配 PlayerLockOverlay；锁定后屏蔽常规控制层，仅由它接收单击或 D-pad 确认/方向键以显示解锁浮层：触屏手机保留 3 秒自动隐藏；TV/非触控/键盘输入不自动隐藏，焦点稳定停留在解锁按钮，解锁浮层每次唤出（lockOverlayRevision）都重新请求焦点避免焦点弹跳或误解锁死锁，TalkBack 下常显并自动聚焦解锁按钮，解锁浮层隐藏时焦点回到全屏捕获层；并在点击或确认解锁按钮后恢复控制层。PlayerBottomControls 调用 PlayerLockEntryButton 进入锁定（TV 设备不渲染锁定入口）。锁定入口、解锁按钮与锁徽标均为圆形 clickable，共享 InteractionSource 经 appFocusRing 以半径等于尺寸一半绘制圆形焦点环与按压覆盖层；全屏捕获层只负责焦点承接不绘制焦点环。全部提示与无障碍文案取自 R.string.player_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,10 +53,20 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.Spacing
 import kotlinx.coroutines.delay
 
 internal const val LOCK_OVERLAY_AUTO_HIDE_MS: Long = 3_000L
+
+/**
+ * 解锁浮层是否启用定时自动隐藏：仅触屏（且未开启 TalkBack 触摸探索）保留 3 秒自动隐藏；
+ * TV/非触控/键盘输入不自动隐藏，避免遥控器用户未读完提示或焦点被计时抢走。
+ */
+internal fun shouldAutoHideLockOverlay(
+    keyboardOrTelevisionInput: Boolean,
+    touchExplorationEnabled: Boolean,
+): Boolean = !keyboardOrTelevisionInput && !touchExplorationEnabled
 
 @Composable
 internal fun PlayerLockEntryButton(
@@ -110,15 +122,26 @@ internal fun BoxScope.PlayerLockOverlay(
 ) {
     if (!locked) return
     val showUnlockButton = unlockOverlayVisible || touchExplorationEnabled
+    val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
+    val currentOnHideUnlockOverlay by rememberUpdatedState(onHideUnlockOverlay)
     val unlockFocusRequester = remember { FocusRequester() }
     val overlayFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(unlockOverlayVisible, lockOverlayRevision, touchExplorationEnabled) {
-        if (unlockOverlayVisible && !touchExplorationEnabled) {
+    LaunchedEffect(
+        unlockOverlayVisible,
+        lockOverlayRevision,
+        touchExplorationEnabled,
+        keyboardOrTelevisionInput,
+    ) {
+        if (unlockOverlayVisible &&
+            shouldAutoHideLockOverlay(keyboardOrTelevisionInput, touchExplorationEnabled)
+        ) {
             delay(LOCK_OVERLAY_AUTO_HIDE_MS)
-            onHideUnlockOverlay()
+            currentOnHideUnlockOverlay()
         }
     }
-    LaunchedEffect(showUnlockButton) {
+    // 每次唤出解锁浮层或锁定态变化都重新确认焦点落点：可见时聚焦解锁按钮，隐藏时聚焦全屏捕获层；
+    // 避免遥控器下焦点停在不可解锁的捕获层而被按键事件反复吞掉。
+    LaunchedEffect(showUnlockButton, lockOverlayRevision) {
         if (showUnlockButton) {
             runCatching { unlockFocusRequester.requestFocus() }
         } else {

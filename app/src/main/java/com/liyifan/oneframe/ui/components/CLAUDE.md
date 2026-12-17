@@ -7,7 +7,7 @@ members:
   AppButtons.kt: AppPrimaryButton（加载中保持 accent 底与 onAccent 转圈、loading 语义 stateDescription/liveRegion）与 AppSecondaryButton（surfaceElevated + outline 1dp），最小高度 48dp 且随大字号内容撑高（heightIn，垂直内边距 8dp）与 10dp 圆角
   SectionHeader.kt: SectionHeader 区块标题（titleMedium 且 heading 语义的标题 + 可选 bodySmall 计数 + 可选 trailing 操作槽，无装饰色条）
   BreadcrumbBar.kt: BreadcrumbBar 横向滚动路径（domain.Breadcrumb、当前层级 textPrimary、父级可点并自动滚到末尾、每级 48dp 触控高度）
-  EmptyState.kt: EmptyState 空/错误状态组件（图标容器 + heading 语义标题 + 说明 + 可选操作）
+  EmptyState.kt: EmptyState 空/错误状态组件（图标容器 + heading 语义标题 + 说明 + 可选操作；图标默认 textSecondary，强调色留给主操作）
   ChoiceChip.kt: ChoiceChip 单选芯片/分段选项（accent 实色选中态、surfaceElevated 未选态、默认 shapes.small、Role.RadioButton 语义、最小高度 48dp）
   MediaThumbnail.kt: LocalThumbnailStore 注入与 MediaThumbnail 缩略图组件（内存首帧 + 异步加载淡入、surfaceElevated 占位与类型图标、默认 12dp 圆角、1dp borderSubtle 描边）
   MediaBadges.kt: DurationBadge 时长角标（黑底 64% 白字等宽）与 PlaybackProgressBar 续播进度条（4dp，固定 55% 黑底轨 MediaOverlayTokens.ProgressTrack + 白填充 ProgressFill，高对比且 trackColor 为可选叠加色）
@@ -15,7 +15,7 @@ members:
   PlayerGestures.kt: PlayerGestureHandlers 与 PlayerGestureLayer（抬起即时单击、系统 doubleTapTimeout 双击、长按、横/纵轴锁定拖动、取消回滚回调；TouchBack 触摸探索时可禁用），识别左右半屏亮度/音量并回调位移比例；支持独立禁用横向滑动/双击/长按倍速（禁用横向时忽略拖动且纵向仍可用），开关作为 pointerInput key 运行中切换会取消并回滚进行中手势
   DelayedLoadingIndicator.kt: 延迟 180ms 后淡入显示的加载指示器（带「加载中」内容描述），避免本地数据快速返回时转圈闪现
   HighlightedText.kt: HighlightedText 关键词高亮文本组件（接 text/query/style/highlightColor/modifier/maxLines/overflow/color，经 MediaSearchPolicy.matchRanges 生成 AnnotatedString，命中片段用 highlightColor 与 SemiBold，无命中直接渲染普通 Text，语义文本保持原始文本）
-（通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动；AppPrimaryButton/AppSecondaryButton/AppTopBar 返回按钮叠加统一 AppFocusIndication 焦点环）
+（通用组件文案资源化到 strings_components 中英 9 key：返回/加载中/进度条无障碍动作等；ChevronRight 等方向箭头与 PlayerSeekBar 支持 RTL 镜像/反向拖动；AppPrimaryButton/AppSecondaryButton/AppTopBar 返回按钮/AppFocusIconButton/AppTextButton/AppClickableSurface 叠加统一 AppFocusIndication 焦点环）
 PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   M3uPlaylistExportController.kt: 公共 M3U 导出协调器（rememberM3uPlaylistExport：CreateDocument audio/x-mpegurl、待导出快照、导出中状态、IO UTF-8 以本地化回退标题写 buildM3u、Success/Failure 回调；launch/launchWithSuggestedName，过滤空白/控制字符 URI）
   AppFocusRing.kt: Modifier.appFocusRing(interactionSource, cornerRadius, drawPressOverlay) 统一焦点环/按压覆盖 modifier，供自定义交互控件复用
@@ -25,7 +25,9 @@ PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   AppDropdownMenu.kt: 主题化下拉菜单容器（surfaceElevated 容器、medium 圆角、低阴影、无色调抬升），各页面 DropdownMenu 统一复用
   AppSnackbarHost.kt: 主题化 SnackbarHost（surfaceElevated 容器、textPrimary 文本、accent 操作色、small 圆角），各页面统一复用
   AppStatusMessage.kt: 内联状态提示原子（AppMessageSeverity ERROR/WARNING；错误带 ErrorOutline 图标、警告带 WarningAmber 图标，颜色+形状双重编码与 polite liveRegion），供表单校验与提示区复用
-  AppFocusIconButton.kt: 保留 Material3 ripple 的 IconButton 焦点环包装（共享 interactionSource；支持 tooltip/tooltipDescription 长按提示）
+  AppFocusIconButton.kt: 保留 Material3 ripple 的 IconButton 焦点环包装（共享 interactionSource；支持 enabled 启用态与 tooltip/tooltipDescription 长按提示），是 ui/ 下唯一允许的图标按钮实现
+  AppTextButton.kt: 保留 Material3 TextButton 文字/颜色/形状/48dp 触控与内置 ripple 的文本按钮焦点环包装（共享 interactionSource，支持 enabled/shape/colors/elevation/border/contentPadding）
+  AppClickableSurface.kt: 保留 Material3 Surface 配色/形状/边框/启用态与内置 ripple 的可点击表面焦点环包装（共享 interactionSource，支持 focusCornerRadius），供卡片、Hero 次级按钮与设置分类行复用
   AppTooltip.kt: AppTooltip 统一长按提示包装（Material3 TooltipBox + PlainTooltip，显示按钮名称与可选简要说明）
   InputDeviceFocus.kt: 统一 TV/非触控/键盘输入判定 isTelevisionUi(context, configuration)、rememberTelevisionDevice() 与 rememberTelevisionOrKeyboardInput()，TV 过扫描边距 32dp 横向 / 24dp 纵向（rememberTelevisionOverscanHorizontal/Vertical，手机 0dp），Modifier.releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 并释放焦点与软键盘，以及 rememberInitialScreenFocusRequester(isReady, key, enabled) 和 Modifier.initialFocusGroup(requester) 确定性初始焦点辅助（触屏手机不请求焦点）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

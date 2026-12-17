@@ -145,6 +145,8 @@
 - 现状与影响：Material3 的 `IconButton` 使用内置 ripple，不读取 `LocalIndication` 中的 `AppFocusIndication`；键盘/TV 遥控器聚焦首页顶栏搜索/设置/导入、目录搜索/排序/视图、历史与收藏的行内操作时看不到焦点环，与播放器内 `AppFocusIconButton` 行为不一致。
 - 优化建议：把 `AppFocusIconButton` 提升为所有页面顶栏与行内操作按钮的唯一图标按钮组件（或提供统一 `Modifier.appFocusRing` 包装）；在 `AccessibilityGateTest` 增加规则：除白名单外禁止裸 `IconButton`，或要求相邻出现 `appFocusRing`/`AppFocusIconButton`。
 - 技能依据：material-3 SKILL「MD3 Compliance Audit」Accessibility（focus order/visible focus）；accessibility-audit Pass 3「A visible focus indicator, never removed without a replacement」；chrisbanes compose-focus-navigation。
+- 状态：已修复（v0.9.4）
+
 
 ## [DS-07] 可点击 Surface / TextButton 等 Material3 组件完全绕过全局焦点环
 - 优先级：P1
@@ -154,6 +156,8 @@
 - 优化建议：抽象 `AppClickableSurface` / `AppTextButton` 包装并把 `AppFocusIndication` 作为显式 indication 叠加（保留 ripple 时 `drawPressOverlay=false`）；或将 `LocalRippleConfiguration` 统一替换为自定义 Indication；在门禁测试扫描 `Surface(onClick`、`TextButton(` 是否带焦点环。
 - 技能依据：material-3 SKILL「MD3 Compliance Audit」Accessibility；accessibility-audit Pass 3；Theme.kt 自述的焦点策略一致性。
 - 合并记录：原 A11Y-06/TV-07 的 Surface/TextButton 部分已并入。
+- 状态：已修复（v0.9.4）
+
 
 ## [DS-08] 媒体卡片标签芯片与「+」按钮触控热区仅约 18–22dp
 - 合并记录：已合并去重重复条目 DS-08, SLOP-16
@@ -1955,6 +1959,8 @@
 - 现状与影响：锁定是防误触的触屏功能，但 TV 上底部控制栏仍保留锁定按钮；锁定后需按方向/确认唤出解锁浮层，解锁按钮聚焦 3 秒后自动隐藏并把焦点切回全屏捕获层（`LOCK_OVERLAY_AUTO_HIDE_MS=3000`）。TV 用户看说明/反应稍慢就错过 3 秒窗口，需要再次按键，且返回键被 `BackHandler` 改成「解锁」而不是返回上一级，增加遥控器操作成本。
 - 优化建议：非触屏/TV 模式隐藏锁定入口；保留时把自动隐藏改为仅在 8–10 秒无操作或焦点离开时隐藏，并让焦点在解锁浮层期间不因计时被粗暴切走；为 `onFocusChanged` 续期。
 - 技能依据：compose-focus-navigation「onFocusChanged 驱动状态、稳定焦点策略」；adaptive「按设备能力裁剪触屏专属交互」。
+- 状态：已修复（v0.9.4）
+
 
 ## [TV-22] ModalBottomSheet 弹层没有初始焦点与关闭后焦点归还
 - 优先级：P2
@@ -2457,7 +2463,6 @@
 - 优化建议：可镜像图标（ArrowBack、ChevronRight、SkipNext/SkipPrevious 视规范）在 `AppIcons` 中提供 `AutoMirrored` 版本或统一 `Modifier.rtlMirror()`；在 RTL 下做截图回归测试。
 - 技能依据：mobile-app-ux-auditor「adaptive layout / RTL」；WCAG 1.3.4 方向性；impeccable audit.native.md 平台一致性。
 - 状态：已修复（v0.9.2）
-
 
 ## [A11Y-56] 页面转场方向不随 RTL 镜像
 - 优先级：P3
@@ -3494,6 +3499,8 @@
 - 现状与影响：设计文档规定强调色只用于「主操作、选中态、进度、激活图标与主题选中边框」，但设置入口、子文件夹、文件夹分组头、导入文件夹图标、EmptyState 图标、关于页项目符号、Hero 标题前圆点都用了 `appColors.accent`。多个页面同时出现 5–8 处强调色，主操作不再跳出来，也强化了「到处点缀」的 AI 生成感。
 - 优化建议：装饰性图标一律改用 `textSecondary` / `textTertiary`；强调色只保留在可点击主操作、选中态、进度与当前激活状态；同步把文档 `docs/design-system.md:122` 的清单当作唯一准入表并在门禁中限制新用法。
 - 技能依据：nudge 第 3 条 Color（颜色不能同时是装饰与行动）、第 9 条 Affordance、第 12 条 Restraint；unslop-anything `reference/styles/material-you.md`（primary 只给一个填充主操作与选中态）。
+- 状态：已修复（v0.9.4）
+
 
 ## [SLOP-05] 「所有分组都装进 1dp 灰边圆角卡片」呈模板化新默认外观
 - 优先级：P1
@@ -3502,6 +3509,8 @@
 - 现状与影响：源码中 15 处内联 `Surface(shape = shapes.medium, color = surface, border = BorderStroke(1.dp, borderSubtle))`，设置页单页可同时出现十余张同款卡片，首页文件夹、关于页、标签行、隐藏行、导入分组全部套同一张 12dp 圆角+1dp 灰边卡片。这正是 unslop「新默认」清单里的「everything on off-white, every group in a rounded card with a 1px gray border」，看起来干净但换到任何效率工具都成立，缺少本产品的放映厅/编辑感。
 - 优化建议：把设置页改为 M3 `ListItem` 直接排在 `surface` 上，用分组标题与间距分组；仅让独立内容（封面卡、主题预览卡、Hero）保留卡片；统一用 `AppCard` token 组件而不是每处手写 Surface；弱化大面积 1dp 描边，改用 `surface/surfaceElevated` 色阶分层。
 - 技能依据：unslop-anything `reference/tells.md` §6（new default：rounded card + 1px gray border）；material-you.md Do（Lists as ListItem rows on the surface；Don't put every row in a card）；nudge 第 7 条 Precision、第 12 条 Restraint。
+- 状态：已修复（v0.9.4）
+
 
 ## [SLOP-06] 图标加着色圆角方块的「每行一个图标瓦片」模板感
 - 优先级：P2
@@ -3881,6 +3890,8 @@
 - 现状与影响：网络播放 trailer.mp4（约 00:34）→ 打开 Player settings → Audio & Subtitles → 点 Done → 按系统 Back，界面变为全黑无任何控件（snapshot 1 节点），音频继续播放至结束（约 20 秒），结束后才重新出现 Playback Finished 浮层。再次常规 Back 复现未命中，判断为状态/动画竞争偶现；黑屏期间用户无退出或重播操作入口。
 - 优化建议：梳理 player 子面板返回栈与系统 Back 回调（Done 后清理 back callback/状态），Back 应稳定回到媒体库或最小化小窗，绝不能保留无内容黑窗；加回归/D-pad 返回测试。
 - 技能依据：`agent-device`（logs/screenshot）/ `dogfood`
+- 状态：已修复（v0.9.4）
+
 
 ## [RT-20] About 页开源许可列表不完整且仓库缺少完整许可证文本
 - 优先级：P3
@@ -4010,6 +4021,8 @@
 - 现状与影响：`PlayerPlaybackLifecycleEffect` 的 `onDispose` 无条件执行 `persistProgress → engine.stopAndClear() → PlaybackService.stop()`。播放页点“打开全局设置/打开所在目录”会销毁播放页组合，返回后需重新 `prepare()` 缓冲、重建通知，且新组合无条件下 `playWhenReady=true`，用户此前暂停或锁定状态全部丢失；与 `backgroundPlayback` 设置语义不一致。
 - 优化建议：把播放会话所有权提升到 Activity/ViewModel/Service 级（离开页面仅暂停或保留会话），至少区分“返回退出”和“导航到设置/目录”，并在重新进入时恢复 playWhenReady 与锁定态。
 - 技能依据：compose-expert media3-compose（在生命周期边界持有 Player，勿依赖叶子 DisposableEffect）；mobile-app-ux-auditor（后台/恢复）。
+- 状态：已修复（v0.9.4）
+
 
 ## [PL-08] 桌面挂件直接调用引擎播放，不创建 ViewModel，进度完全不落盘
 - 优先级：P1
@@ -4018,6 +4031,8 @@
 - 现状与影响：挂件 `PLAY_TARGET` 直接 `engine.prepareAndPlay` 并 `PlaybackService.sync`，没有 `PlayerScreen`/`PlayerViewModel`，所以 `PlaybackProgressEffect` 的 5 秒落盘与 `onDisposeCleanup` 都不存在；从挂件起播后暂停或结束的观看进度不会保存。点挂件卡片打开 MainActivity 只会进入首页，用户还需要自己找条目，且页面内播放器状态与后台播放器无同步。
 - 优化建议：抽出不依赖 Compose 的播放会话控制器（统一队列、进度落盘、通知、ViewModel 绑定），挂件/磁贴调用同一控制器；挂件打开使用带 player 目标的深链或恢复 Intent，并在播放页挂载时接管已有 player 状态。
 - 技能依据：mobile-app-ux-auditor（后台/恢复/入口一致）；compose-expert media3-compose（生命周期所有者持有 Player）。
+- 状态：已修复（v0.9.4）
+
 
 ## [PL-09] 主题/字体/语言切换的播放不中断未被验证，不应通过扩大 configChanges 掩盖
 - 优先级：P2
@@ -4418,6 +4433,8 @@
 - 现状与影响：`importSelected` 在 `viewModelScope` 中逐文件夹写库，顶栏返回与系统返回在导入中仍可用；页面弹出后 ViewModel 销毁、协程取消，已写入的文件夹保留、后续丢弃，首页既没有导入结果 Snackbar 也没有失败提示，用户只看到部分新文件夹。
 - 优化建议：导入期间拦截返回并弹出「正在导入，离开将中止」确认，或把导入移到应用级作用域并保证不可取消/回滚；中断时回传「已导入 N 个、中止剩余 M 个」结果。
 - 技能依据：unhappy-paths（加载中返回/部分成功）、mobile-app-ux-auditor（长任务生命周期与恢复）
+- 状态：已修复（v0.9.4）
+
 
 ## [FT-02] Android 14 部分授权仍强制要求音频权限，只想导入视频的用户被完全挡住
 - 优先级：P1

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppClickableSurface
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
 [POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，名称排序复用 FolderListMetaPolicy.nameMeta，其余标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent（传入 lastPlayedAt 识别自然播完归零为已看 100%）与 ImportSelectionPreviewPolicy.formatSelectionSize，观看状态徽标与列表进度元信息均按 MediaWatchStatusPolicy 与 lastPlayedAt 判定（非空且不与副标题重复时展示）；网格卡不展示排序依据。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -26,9 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -72,7 +72,7 @@ internal fun SubfolderGridTile(
     subfolder: FolderDirectoryNode,
     onClick: () -> Unit,
 ) {
-    Surface(
+    AppClickableSurface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
@@ -90,7 +90,7 @@ internal fun SubfolderGridTile(
                 Icon(
                     imageVector = AppIcons.FolderOpen,
                     contentDescription = null,
-                    tint = appColors.accent,
+                    tint = appColors.textSecondary,
                     modifier = Modifier.size(AppIconSize.s22),
                 )
             }
@@ -267,7 +267,7 @@ internal fun SubfolderListRow(
             Icon(
                 imageVector = AppIcons.FolderOpen,
                 contentDescription = null,
-                tint = appColors.accent,
+                tint = appColors.textSecondary,
                 modifier = Modifier.size(AppIconSize.s22),
             )
         }
@@ -491,7 +491,7 @@ private fun FavoriteToggleButton(
     val favoriteDescription = stringResource(
         if (isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
     )
-    IconButton(
+    AppFocusIconButton(
         onClick = onClick,
         modifier = modifier.semantics { selected = isFavorite },
     ) {

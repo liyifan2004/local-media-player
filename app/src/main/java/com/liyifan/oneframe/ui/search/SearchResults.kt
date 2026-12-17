@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）
+[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
 [POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；位置标签把 MediaSearchPolicy.buildLocationLabel 的「根目录」回退映射为字符串资源并保留路径部分；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.search
 
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -217,7 +217,7 @@ private fun SearchResultRow(
                 MediaTagChips(tags = result.tags, onEditTags = null)
             }
         }
-        IconButton(
+        AppFocusIconButton(
             onClick = onHide,
             modifier = Modifier.size(48.dp),
         ) {
@@ -228,7 +228,7 @@ private fun SearchResultRow(
                 modifier = Modifier.size(AppIconSize.s24),
             )
         }
-        IconButton(
+        AppFocusIconButton(
             onClick = onToggleFavorite,
             modifier = Modifier.size(48.dp),
         ) {

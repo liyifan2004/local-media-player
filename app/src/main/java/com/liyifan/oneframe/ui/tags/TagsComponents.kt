@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）
+[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（标签输入框配色，含 focused/unfocused/error label 配色）
 [POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；全部可见文案经 tags_* 中英资源渲染；tagFieldColors 同时供新建输入框与编辑弹窗复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.tags
 
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -77,7 +77,7 @@ internal fun TagsSearchField(
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = onClearQuery) {
+                AppFocusIconButton(onClick = onClearQuery) {
                     Icon(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.tags_clear_search),
@@ -165,7 +165,7 @@ internal fun TagRow(
                     color = appColors.textTertiary,
                 )
             }
-            IconButton(onClick = onEdit, enabled = enabled) {
+            AppFocusIconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
                     imageVector = AppIcons.Edit,
                     contentDescription = stringResource(
@@ -175,7 +175,7 @@ internal fun TagRow(
                     tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
                 )
             }
-            IconButton(onClick = onDelete, enabled = enabled) {
+            AppFocusIconButton(onClick = onDelete, enabled = enabled) {
                 Icon(
                     imageVector = AppIcons.DeleteOutline,
                     contentDescription = stringResource(

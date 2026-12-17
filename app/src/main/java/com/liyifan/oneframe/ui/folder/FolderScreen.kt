@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus.focusRequester、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、FolderTitleEditState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog、RenameMediaDialog、FolderPlaylistExporter（rememberFolderPlaylistExport、playlistSourceName）、FolderPlaylistImporter（rememberFolderPlaylistImport）、FolderPlaylistImportDialog（PlaylistImportConfirmDialog）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、M3uEntry、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、QueuePlaybackPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标（FolderOpen/Close/Sort/ViewAgenda/GridView/Search）、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus.focusRequester、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderViewModel、FolderUiState、FolderTagUiState、FolderTitleEditState、toSelectionTarget、FolderMessages（showFolderMessage）、FolderControls（SortMenuOption、sortFieldLabel、sortDirectionLabel、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog）、FolderContent（FolderGridContent、FolderListContent）、FolderSearchBar（FolderSearchInput、FolderSearchOptionsRow）、FolderTagDialog、RenameMediaDialog、FolderPlaylistExporter（rememberFolderPlaylistExport、playlistSourceName）、FolderPlaylistImporter（rememberFolderPlaylistImport）、FolderPlaylistImportDialog（PlaylistImportConfirmDialog）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data.MediaItemEntity、domain（Breadcrumb、M3uEntry、MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionPolicy、QueuePlaybackPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
 [POS]: ui/folder 的目录浏览页顶层编排。持有路由状态与标签/标题编辑弹层状态收集、经 LocalContext 传入 showFolderMessage 展示资源化 Snackbar 消息（可撤销消息点击「撤销」回调 viewModel.undoLastRemoval）、搜索栏展开状态（网格/列表视图状态取自 uiState.gridMode 并经 viewModel.setGridMode 持久化）、移除所选媒体确认弹窗与标记为未观看确认弹窗状态（选择清空时自动关闭弹窗，确认后才调用批量重置回调）、系统返回键优先级（关闭播放列表导入确认弹窗 → 关闭标题编辑弹窗 → 关闭标签弹层 → 退出多选 → 清空搜索词或收起搜索栏 → 逐级上移 → 退出页面）、顶栏搜索入口、排序菜单入口、播放选项入口与可见的「选择」多选入口（触发 viewModel.enterSelectionMode，零选中也可进入多选）、搜索输入框/递归开关与结果计数行挂载、面包屑与筛选行（含标签筛选入口与选中标签回调，搜索态、目录有媒体或标签筛选激活时显示）挂载、加载/不存在/空目录分支向 EmptyState 分发，并将滚动位置（含当前标签筛选）写入 FolderScrollMemory 后交给 FolderContent 渲染；标签筛选菜单由 FilterChipsRow 内部 DropdownMenu 承载，标签弹层显示时在页面外挂载 FolderTagDialog 并转发切换与新建回调，标题编辑弹窗显示时在页面外挂载 RenameMediaDialog 并转发保存/输入变更/关闭回调；TV/键盘输入下就绪后按错误态/空态主按钮或内容首项（焦点组落到首个条目）请求确定性初始焦点，触屏手机不主动请求。FolderRoute 的「播放全部」把当前可见媒体 id 经 QueuePlaybackPolicy 顺序归一后写入 PlaybackQueueHandoff 并导航首项，「随机播放」写入 Fisher-Yates 洗牌结果并导航洗牌首项，单项点击前清空旧交接队列，播放页消费后即清空；播放列表导出经 rememberFolderPlaylistExport 以当前可见 items 映射的 M3uEntry 快照启动 CreateDocument 选择器；播放列表导入经 rememberFolderPlaylistImport 以当前导入文件夹全部媒体（uiState.allItems）为匹配库启动 OpenDocument 选择器，全部匹配时直接按文件顺序写入 PlaybackQueueHandoff 并导航首项，存在未匹配或重复跳过时在页面外挂载 PlaylistImportConfirmDialog 展示匹配摘要，用户确认后写入 PlaybackQueueHandoff 并导航首项，取消或返回键关闭且不播放，目录变化时清空待确认状态；无匹配、过大与失败文案经本地化 context.getString 后通过 viewModel.postInfoMessage 复用单一消息收集循环展示，导出结果文案同此通道。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.folder
 
+import com.liyifan.oneframe.ui.components.AppTextButton
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +18,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -404,7 +404,7 @@ private fun FolderScreen(
                                 importInProgress = isImportingPlaylist,
                             )
                             if (folder != null) {
-                                IconButton(
+                                AppFocusIconButton(
                                     onClick = {
                                         if (searchExpanded) onCloseSearch() else onOpenSearch()
                                     },
@@ -429,7 +429,7 @@ private fun FolderScreen(
                                 }
                             }
                             Box {
-                                IconButton(onClick = { sortMenuExpanded = true }) {
+                                AppFocusIconButton(onClick = { sortMenuExpanded = true }) {
                                     Icon(
                                         imageVector = AppIcons.Sort,
                                         contentDescription = stringResource(R.string.folder_sort_content_description),
@@ -475,7 +475,7 @@ private fun FolderScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = onToggleViewMode) {
+                            AppFocusIconButton(onClick = onToggleViewMode) {
                                 Icon(
                                     imageVector = if (uiState.gridMode) AppIcons.ViewAgenda else AppIcons.GridView,
                                     contentDescription = if (uiState.gridMode) {
@@ -490,7 +490,7 @@ private fun FolderScreen(
                                 val enterSelectionState = stringResource(
                                     R.string.folder_enter_selection_state,
                                 )
-                                TextButton(
+                                AppTextButton(
                                     onClick = onEnterSelection,
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)

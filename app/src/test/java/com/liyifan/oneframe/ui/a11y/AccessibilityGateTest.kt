@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源码
-[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，界面不再引用 Material 图标库，统一使用 Lucide AppIcons）
+[OUTPUT]: 导出 AccessibilityGateTest（每个 Icon 调用必须声明 contentDescription，每个 IconButton/AppFocusIconButton 必须有可见文本、非空 contentDescription 或 semantics 描述，界面不再引用 Material 图标库，统一使用 Lucide AppIcons，页面禁止裸 Material3 IconButton/TextButton/Surface(onClick) 绕过焦点环）
 [POS]: test/ui/a11y 的无障碍源码门禁。用机器扫描守护 TalkBack 语义：图标必须显式声明装饰(null)或语义描述，纯图标按钮必须有可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -133,6 +133,106 @@ class AccessibilityGateTest {
         }
         assertTrue(
             "图标必须统一使用 AppIcons（Lucide）：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun page_icon_buttons_use_app_focus_icon_button() {
+        val rawIconButton = Regex("""(?<!App)\bIconButton\s*\(""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/components/AppFocusIconButton.kt" ||
+                path.startsWith("ui/player/") ||
+                path.startsWith("ui/importflow/")
+            ) {
+                return@flatMap emptyList()
+            }
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            rawIconButton.findAll(content).map {
+                "$path:${lineOf(content, it.range.first)}: 裸 IconButton，请改用 AppFocusIconButton"
+            }.toList()
+        }
+        assertTrue(
+            "页面图标按钮必须复用 AppFocusIconButton 以获得统一焦点环：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun page_text_buttons_use_app_text_button() {
+        val rawTextButton = Regex("""(?<!App)\bTextButton\s*\(""")
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/components/AppTextButton.kt" ||
+                path.startsWith("ui/player/") ||
+                path.startsWith("ui/importflow/")
+            ) {
+                return@flatMap emptyList()
+            }
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            rawTextButton.findAll(content).map {
+                "$path:${lineOf(content, it.range.first)}: 裸 TextButton，请改用 AppTextButton"
+            }.toList()
+        }
+        assertTrue(
+            "页面文本按钮必须复用 AppTextButton 以获得统一焦点环：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    private fun hasTopLevelNamedArgument(callText: String, name: String): Boolean {
+        val start = callText.indexOf('(')
+        if (start < 0) return false
+        var parenDepth = 0
+        var braceDepth = 0
+        var index = start
+        while (index < callText.length) {
+            when (callText[index]) {
+                '(' -> parenDepth++
+                ')' -> {
+                    parenDepth--
+                    if (parenDepth == 0) return false
+                }
+                '{' -> braceDepth++
+                '}' -> braceDepth--
+            }
+            if (parenDepth == 1 && braceDepth == 0 && callText.startsWith(name, index)) {
+                val before = callText.getOrNull(index - 1)
+                val boundaryBefore = before == null || !(before.isLetterOrDigit() || before == '_')
+                if (boundaryBefore) {
+                    var cursor = index + name.length
+                    while (cursor < callText.length && callText[cursor].isWhitespace()) cursor++
+                    if (cursor < callText.length && callText[cursor] == '=') return true
+                }
+            }
+            index++
+        }
+        return false
+    }
+
+    @Test
+    fun page_clickable_surfaces_use_app_clickable_surface() {
+        val violations = kotlinSources().flatMap { file ->
+            val path = relativePath(file)
+            if (path == "ui/components/AppClickableSurface.kt" ||
+                path == "ui/components/AppButtons.kt" ||
+                path.startsWith("ui/player/") ||
+                path.startsWith("ui/importflow/")
+            ) {
+                return@flatMap emptyList()
+            }
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            callBlocks(content, "Surface").mapNotNull { block ->
+                if (hasTopLevelNamedArgument(block.text, "onClick")) {
+                    "$path:${lineOf(content, block.start)}: 可点击 Surface 未叠加焦点环，请改用 AppClickableSurface"
+                } else {
+                    null
+                }
+            }
+        }
+        assertTrue(
+            "可点击 Surface 必须复用 AppClickableSurface 以获得统一焦点环：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

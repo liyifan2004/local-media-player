@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（AlertDialog、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton，输入框持久 label 与 label 配色）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog 与 homeMessageText
 [POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹或重命名文件夹请求时渲染；弹窗标题、说明与按钮文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；重命名弹窗预填当前文件夹名，实时校验并经 ui.folder.folderAliasErrorMessage 资源映射展示内联错误，结果错误以 HomeMessage 传入并由 homeMessageText 按当前语言资源解析，确认时经回调提交并由页面关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.home
 
+import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +79,7 @@ internal fun ClearRecentDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            AppTextButton(onClick = onConfirm) {
                 Text(
                     stringResource(R.string.home_clear_confirm),
                     color = appColors.error,
@@ -88,7 +88,7 @@ internal fun ClearRecentDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            AppTextButton(onClick = onDismiss) {
                 Text(
                     stringResource(R.string.home_cancel),
                     color = appColors.textSecondary,
@@ -132,7 +132,7 @@ internal fun DeleteFolderDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            AppTextButton(onClick = onConfirm) {
                 Text(
                     stringResource(R.string.home_remove_confirm),
                     color = appColors.error,
@@ -141,7 +141,7 @@ internal fun DeleteFolderDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            AppTextButton(onClick = onDismiss) {
                 Text(
                     stringResource(R.string.home_cancel),
                     color = appColors.textSecondary,
@@ -269,7 +269,7 @@ internal fun RenameFolderDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            AppTextButton(
                 onClick = submit,
                 enabled = canSubmit,
                 modifier = Modifier.heightIn(min = Spacing.s48),
@@ -284,7 +284,7 @@ internal fun RenameFolderDialog(
             }
         },
         dismissButton = {
-            TextButton(
+            AppTextButton(
                 onClick = onDismiss,
                 enabled = !busy,
                 modifier = Modifier.heightIn(min = Spacing.s48),

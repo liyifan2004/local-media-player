@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体、domain 的 MediaType/TagSummary/MediaTagPair/TagMergeStats
-[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送）及辅助构造函数 makeMediaItem
+[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
+[OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
 [POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,7 @@ import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.MediaTagName
 import com.liyifan.oneframe.data.TagDao
 import com.liyifan.oneframe.data.TagEntity
+import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TagSummary
@@ -113,6 +114,19 @@ class FakeImportedFolderDao(
         deleteFolderItems(folderId)
         deleteFolderRow(folderId)
     }
+
+    /** 模拟事务：块抛错或取消时把文件夹与媒体条目回滚到进入前快照。 */
+    override suspend fun runImportTransaction(block: suspend () -> ImportSummary): ImportSummary {
+        val foldersBefore = folders.value
+        val itemsBefore = mediaDao?.currentItems()
+        try {
+            return block()
+        } catch (error: Throwable) {
+            folders.value = foldersBefore
+            if (itemsBefore != null) mediaDao?.setItems(itemsBefore)
+            throw error
+        }
+    }
 }
 
 class FakeMediaItemDao(
@@ -126,6 +140,8 @@ class FakeMediaItemDao(
     var searchFailure: Exception? = null
     var updatePositionFailure: Exception? = null
     var deleteFailure: Exception? = null
+    var insertAllFailureUri: String? = null
+    var beforeInsertAll: (suspend (List<MediaItemEntity>) -> Unit)? = null
 
     fun currentItems(): List<MediaItemEntity> = items.value
 
@@ -244,6 +260,10 @@ class FakeMediaItemDao(
         }.sortedBy { it.id }
 
     override suspend fun insertAll(items: List<MediaItemEntity>): List<Long> {
+        beforeInsertAll?.invoke(items)
+        insertAllFailureUri?.let { failingUri ->
+            if (items.any { it.uri == failingUri }) throw IllegalStateException("insertAll failed")
+        }
         val inserted = ArrayList<Long>()
         for (item in items) {
             if (this.items.value.any { it.uri == item.uri }) {
