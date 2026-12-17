@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、foundation 布局（含 BoxWithConstraints）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、foundation 布局（含 BoxWithConstraints）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击前清空旧交接队列；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；TV/键盘输入下就绪后聚焦空态主按钮或首条收藏，触屏手机不主动请求。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；TV/键盘输入下就绪后聚焦空态主按钮或首条收藏，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -25,6 +27,8 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
@@ -45,7 +49,10 @@ import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
@@ -121,6 +128,7 @@ fun FavoritesRoute(
             }
         }
     }
+    var showClearAllDialog by remember { mutableStateOf(false) }
     val playlistExport = rememberFavoritesPlaylistExport(
         onMessage = { text -> snackbarQueue.trySend(FavoritesSnackbarEvent.Plain(text)) },
     )
@@ -148,13 +156,21 @@ fun FavoritesRoute(
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onPlayItem = { mediaId ->
-            PlaybackQueueHandoff.clear()
+            val visibleIds = flattenVisibleFavoriteIds(
+                (uiState as? FavoritesUiState.Ready)?.groups.orEmpty(),
+            )
+            if (visibleIds.isNotEmpty() && mediaId in visibleIds) {
+                PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId)
+            } else {
+                PlaybackQueueHandoff.clear()
+            }
             onPlayItem(mediaId)
         },
         onPlayAll = { startVisiblePlayback(false) },
         onShuffleAll = { startVisiblePlayback(true) },
         onExportPlaylist = exportVisibleFavorites,
         isExportingPlaylist = playlistExport.isExporting,
+        onClearAll = { showClearAllDialog = true },
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
         onTagFilterChange = viewModel::setTagFilter,
@@ -164,6 +180,51 @@ fun FavoritesRoute(
         onRemoveFavorite = viewModel::removeFavorite,
         onHideItem = viewModel::hideFavorite,
     )
+    if (showClearAllDialog) {
+        val totalCount = (uiState as? FavoritesUiState.Ready)?.stats?.totalCount ?: 0
+        AppAlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            initialFocus = AlertDialogInitialFocus.DISMISS,
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = stringResource(R.string.favorites_clear_all_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.favorites_clear_all_dialog_message, totalCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                AppTextButton(
+                    onClick = {
+                        showClearAllDialog = false
+                        viewModel.clearAllFavorites()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.favorites_clear_all_confirm),
+                        color = appColors.error,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            },
+            dismissButton = {
+                AppTextButton(onClick = { showClearAllDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.favorites_cancel),
+                        color = appColors.textSecondary,
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -187,6 +248,11 @@ internal fun favoritesMessageText(context: Context, message: FavoritesMessage): 
     )
     FavoritesMessage.HideFailed -> context.getString(R.string.favorites_message_hide_failed)
     FavoritesMessage.UndoFailed -> context.getString(R.string.favorites_message_undo_failed)
+    is FavoritesMessage.ClearedAll -> context.getString(
+        R.string.favorites_message_cleared_all_format,
+        message.count,
+    )
+    FavoritesMessage.ClearAllFailed -> context.getString(R.string.favorites_message_clear_all_failed)
 }
 
 @Composable
@@ -199,6 +265,7 @@ private fun FavoritesScreen(
     onShuffleAll: () -> Unit,
     onExportPlaylist: () -> Unit,
     isExportingPlaylist: Boolean,
+    onClearAll: () -> Unit,
     onBrowseLibrary: () -> Unit,
     onFilterSelect: (FavoritesFilter) -> Unit,
     onTagFilterChange: (Long?) -> Unit,
@@ -239,6 +306,7 @@ private fun FavoritesScreen(
                         onShuffleAll = onShuffleAll,
                         onExportPlaylist = onExportPlaylist,
                         exportInProgress = isExportingPlaylist,
+                        onClearAll = onClearAll,
                     )
                 },
             )

@@ -1,16 +1,17 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、图标 Check、semantics（Role/stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components.ChoiceChip、ui.theme、domain（MediaSearchFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（FlowRow/布局/selectableGroup）、Material3（DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics（Role/stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components（ChoiceChip、AppDropdownMenu）、ui.theme、domain（MediaSearchFilter、TagSummary）
 [OUTPUT]: 导出内部 FilterChips 横向筛选行、mediaSearchFilterLabel 可组合标签映射与文件内私有 TagFilterChip、TagFilterMenuOption
-[POS]: ui/search 的筛选控件层。FilterChips 渲染类型单选芯片（内层 selectableGroup 单选组）、收藏开关芯片（Role.Switch）与标签下拉入口，全部芯片 48dp 最小触达，标签芯片显示「标签：名称」并含语义描述，无标签时隐藏标签入口，标签菜单关闭后把焦点归还触发芯片；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的筛选控件层。FilterChips 以 FlowRow 换行渲染标签下拉入口（固定行首）＋类型单选芯片（内层 selectableGroup 单选组）＋收藏开关芯片（Role.Switch），避免窄屏裁切；全部芯片 48dp 最小触达，标签芯片显示「标签：名称」并含语义描述，无标签时隐藏标签入口，标签菜单关闭后把焦点归还触发芯片；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 
 package com.liyifan.oneframe.ui.search
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,6 +61,7 @@ internal fun mediaSearchFilterLabel(filter: MediaSearchFilter): String = when (f
     MediaSearchFilter.FAVORITES -> stringResource(R.string.search_filter_favorites)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilterChips(
     selected: MediaSearchFilter,
@@ -72,13 +73,18 @@ internal fun FilterChips(
     onTagFilterChange: (Long?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
+        if (tags.isNotEmpty() || selectedTagId != null) {
+            TagFilterChip(
+                tags = tags,
+                selectedTagId = selectedTagId,
+                onTagFilterChange = onTagFilterChange,
+            )
+        }
         val favoritesStateDescription = stringResource(
             if (favoritesOnly) {
                 R.string.search_favorites_state_on
@@ -86,10 +92,10 @@ internal fun FilterChips(
                 R.string.search_favorites_state_off
             },
         )
-        Row(
+        FlowRow(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
         ) {
             MediaSearchFilter.entries
                 .filter { filter -> filter != MediaSearchFilter.FAVORITES }
@@ -115,13 +121,6 @@ internal fun FilterChips(
                 },
             shape = MaterialTheme.shapes.small,
         )
-        if (tags.isNotEmpty() || selectedTagId != null) {
-            TagFilterChip(
-                tags = tags,
-                selectedTagId = selectedTagId,
-                onTagFilterChange = onTagFilterChange,
-            )
-        }
     }
 }
 

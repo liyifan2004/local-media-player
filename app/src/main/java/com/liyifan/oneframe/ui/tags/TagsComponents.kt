@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、IconButton、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（标签输入框配色，含 focused/unfocused/error label 配色）
+[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、MaterialTheme、OutlinedTextField、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors、appOutlinedTextFieldColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（委托主题 appOutlinedTextFieldColors 的统一输入框配色）
 [POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；搜索框用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称；全部可见文案经 tags_* 中英资源渲染；tagFieldColors 同时供新建输入框与编辑弹窗复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
@@ -46,6 +45,7 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appOutlinedTextFieldColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
@@ -197,21 +197,4 @@ internal fun TagRow(
 }
 
 @Composable
-internal fun tagFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = appColors.textPrimary,
-    unfocusedTextColor = appColors.textPrimary,
-    errorTextColor = appColors.textPrimary,
-    focusedContainerColor = appColors.surfaceElevated,
-    unfocusedContainerColor = appColors.surfaceElevated,
-    errorContainerColor = appColors.surfaceElevated,
-    focusedBorderColor = appColors.accent,
-    unfocusedBorderColor = appColors.controlBorder,
-    errorBorderColor = appColors.error,
-    cursorColor = appColors.accent,
-    errorCursorColor = appColors.error,
-    focusedLabelColor = appColors.textSecondary,
-    unfocusedLabelColor = appColors.textTertiary,
-    errorLabelColor = appColors.error,
-    focusedPlaceholderColor = appColors.textTertiary,
-    unfocusedPlaceholderColor = appColors.textTertiary,
-)
+internal fun tagFieldColors(): TextFieldColors = appOutlinedTextFieldColors()

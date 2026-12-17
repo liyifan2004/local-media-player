@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效经 Snackbar 与 liveRegion 状态文案反馈，发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并提示清理结果；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired 并在 MissingMediaSection 显示「打开系统设置」入口跳转应用详情设置；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不再重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并弹 Snackbar；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MissingMediaAbortReason
@@ -110,14 +109,17 @@ internal fun rememberMissingMediaControls(
                     )
                 } else {
                     val message = localizedMissingMediaScanMessage(context, result)
+                    val permissionRequired = result.aborted &&
+                        missingMediaRequiresSettingsAction(result.abortReason)
                     state = state.copy(
                         scanning = false,
                         statusMessage = message,
-                        permissionRequired = result.aborted &&
-                            missingMediaRequiresSettingsAction(result.abortReason),
+                        permissionRequired = permissionRequired,
                     )
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(message)
+                    if (permissionRequired) {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(message)
+                    }
                 }
             }
         }
@@ -141,7 +143,7 @@ internal fun rememberMissingMediaControls(
                     state = state.copy(
                         removing = false,
                         pendingMissing = null,
-                        statusMessage = failureMessage,
+                        statusMessage = null,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(failureMessage)
@@ -155,7 +157,7 @@ internal fun rememberMissingMediaControls(
                     state = state.copy(
                         removing = false,
                         pendingMissing = null,
-                        statusMessage = message,
+                        statusMessage = null,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(message)
@@ -287,7 +289,6 @@ internal fun MissingMediaConfirmDialog(
                         stringResource(R.string.settings_missing_media_remove_confirm)
                     },
                     color = if (removing) appColors.textTertiary else appColors.error,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },

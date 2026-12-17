@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、selection、ui.text（SelectionContainer）、LocalContext、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components.AppTopBar、SectionHeader、rememberInitialScreenFocusRequester、initialFocusGroup、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮；Scaffold 设置页面 paneTitle，LazyColumn 挂 focusRestorer；TV/键盘输入下聚焦顶栏返回按钮，触屏手机不主动请求。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle 与 AppSnackbarHost，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，LazyColumn 挂 focusRestorer；TV/键盘输入下聚焦顶栏返回按钮，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,16 +32,21 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -50,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -57,6 +62,7 @@ import com.liyifan.oneframe.BuildConfig
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
@@ -66,6 +72,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
+import kotlinx.coroutines.launch
 
 private const val REPOSITORY_URL = "https://github.com/liyifan2004/oneframe-player"
 
@@ -91,24 +98,56 @@ private val openSourceComponentResources = listOf(
 @Composable
 fun AboutRoute(onBack: () -> Unit) {
     val context = LocalContext.current
-    val safeUriHandler = remember(context) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val clipboardManager = LocalClipboardManager.current
+    val openFailedMessage = stringResource(R.string.about_open_github_failed)
+    val copyRepoLabel = stringResource(R.string.about_copy_github_repo)
+    val copiedMessage = stringResource(R.string.about_github_repo_copied)
+    val safeUriHandler = remember(
+        context,
+        snackbarHostState,
+        scope,
+        clipboardManager,
+        openFailedMessage,
+        copyRepoLabel,
+        copiedMessage,
+    ) {
         object : UriHandler {
             override fun openUri(uri: String) {
-                runCatching {
+                val opened = runCatching {
                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
                     context.startActivity(intent)
+                }.isSuccess
+                if (!opened) {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = openFailedMessage,
+                            actionLabel = copyRepoLabel,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            clipboardManager.setText(AnnotatedString(REPOSITORY_URL))
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(copiedMessage)
+                        }
+                    }
                 }
             }
         }
     }
     CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
-        AboutScreen(onBack = onBack)
+        AboutScreen(onBack = onBack, snackbarHostState = snackbarHostState)
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun AboutScreen(onBack: () -> Unit) {
+private fun AboutScreen(
+    onBack: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
     val updateManager = LocalUpdateManager.current
     val initialFocusRequester = rememberInitialScreenFocusRequester(isReady = true)
     val screenTitle = stringResource(R.string.about_title)
@@ -122,25 +161,20 @@ private fun AboutScreen(onBack: () -> Unit) {
                 modifier = Modifier.initialFocusGroup(initialFocusRequester),
             )
         },
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
     ) { padding ->
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .focusRestorer()
-                    .then(
-                        if (maxContentWidth != null) {
-                            Modifier.widthIn(max = maxContentWidth.dp)
-                        } else {
-                            Modifier.fillMaxSize()
-                        },
-                    ),
+                    .widthIn(max = ScreenLayoutPolicy.WIDE_CONTENT_MAX_WIDTH_DP.dp)
+                    .fillMaxWidth()
+                    .focusRestorer(),
             contentPadding = PaddingValues(
                 start = AppSpacing.screenHorizontal,
                 end = AppSpacing.screenHorizontal,
@@ -305,12 +339,10 @@ private fun AboutCard(content: @Composable () -> Unit) {
 @Composable
 private fun BulletLine(text: String) {
     Row(verticalAlignment = Alignment.Top) {
-        Box(
-            modifier = Modifier
-                .padding(top = Spacing.s8)
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(appColors.textTertiary),
+        Text(
+            text = "•",
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
         )
         Spacer(Modifier.width(Spacing.s8))
         Text(

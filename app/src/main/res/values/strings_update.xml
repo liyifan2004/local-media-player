@@ -20,8 +20,8 @@
     <string name="update_downloading">正在下载更新…</string>
     <string name="update_retry_download">重试下载</string>
     <string name="update_download_on_mobile">使用移动网络下载</string>
-    <string name="update_waiting_for_wifi">等待 Wi-Fi 自动下载…</string>
-    <string name="update_waiting_for_wifi_status">连接 Wi-Fi 后自动下载</string>
+    <string name="update_waiting_for_wifi">连接 Wi-Fi 后自动下载…</string>
+    <string name="update_waiting_for_wifi_status">连接 Wi-Fi 后自动下载新版本</string>
     <string name="update_mobile_confirm_title">使用移动网络下载更新？</string>
     <string name="update_mobile_confirm_message">将使用移动数据下载新版本 v%1$s，可能产生流量费用。</string>
     <string name="update_mobile_confirm_message_generic">将使用移动数据下载新版本，可能产生流量费用。</string>
@@ -32,7 +32,7 @@
     <string name="update_status_offline">仅离线模式已开启，不检查更新与下载</string>
     <string name="update_status_ready">新版本 v%1$s 已下载，可立即更新</string>
     <string name="update_status_downloading">正在下载新版本 v%1$s…</string>
-    <string name="update_status_waiting_for_wifi">发现新版本 v%1$s，连接 Wi-Fi 后将自动下载</string>
+    <string name="update_status_waiting_for_wifi">发现新版本 v%1$s，连接 Wi-Fi 后自动下载</string>
     <string name="update_status_skipped">发现新版本 v%1$s，已忽略此版本；可在下方取消忽略</string>
     <string name="update_status_up_to_date">已是最新版本</string>
     <string name="update_status_auto_check_hint">将在启动时及联网后自动检查更新</string>
@@ -67,7 +67,7 @@
     <string name="update_banner_found">发现新版本 v%1$s，准备自动下载…</string>
     <string name="update_banner_downloading">发现新版本 v%1$s，正在自动下载…</string>
     <string name="update_banner_downloading_progress">正在下载新版本 v%1$s… %2$d%%</string>
-    <string name="update_banner_waiting_wifi">发现新版本 v%1$s，连接 Wi-Fi 后将自动下载</string>
+    <string name="update_banner_waiting_wifi">发现新版本 v%1$s，连接 Wi-Fi 后自动下载</string>
     <string name="update_banner_ready">新版本 v%1$s 已下载完成</string>
 
     <string name="update_skip_confirm_title">忽略此版本？</string>
@@ -76,4 +76,5 @@
     <string name="update_cancel">取消</string>
     <string name="update_unskip_version">取消忽略并重新检查</string>
     <string name="update_banner_dismiss">关闭更新提示</string>
+    <string name="update_cancel_download">取消自动下载</string>
 </resources>

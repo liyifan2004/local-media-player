@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局（Arrangement、FlowRow、Spacer、fillMaxWidth、height、heightIn）与 selection.selectableGroup；Material3（MaterialTheme）；runtime.Composable；语义 semantics/stateDescription/contentDescription；ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitleStylePolicy、SubtitleTextColor）、同包 SettingLabel 与 subtitleColorLabelRes、ui.components.ChoiceChip、ui.theme（AppSpacing）
+[INPUT]: 依赖 Compose foundation 布局（Arrangement、FlowRow、Spacer、fillMaxWidth、height、heightIn）与 selection.selectableGroup；Material3（MaterialTheme）；runtime.Composable；语义 semantics/contentDescription；ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitleStylePolicy、SubtitleTextColor）、同包 SettingLabel 与 subtitleColorLabelRes、ui.components.ChoiceChip、ui.theme（AppSpacing）
 [OUTPUT]: 导出 SubtitleColorSection（字幕文字颜色四档 ChoiceChip 选择区块）
-[POS]: ui/settings 的字幕文字颜色选择控件。SettingsScreen 在字幕分组中调用；FlowRow 换行避免大字体与窄屏截断，selectableGroup 与 RadioButton 语义加 stateDescription 与含区块名的 contentDescription，48dp 最小触达；标题、说明、颜色标签与选中态描述经 stringResource 读取设置资源，不持有状态，选中经回调传出。
+[POS]: ui/settings 的字幕文字颜色选择控件。SettingsScreen 在字幕分组中调用；FlowRow 换行避免大字体与窄屏截断，selectableGroup 与 RadioButton 内置选中语义，内容描述含区块名前缀且不重复设置 stateDescription，48dp 最小触达；标题、说明、颜色标签经 stringResource 读取设置资源，不持有状态，选中经回调传出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
@@ -40,8 +39,6 @@ internal fun SubtitleColorSection(
         subtitle = stringResource(R.string.settings_subtitle_color_subtitle),
     )
     val sectionTitle = stringResource(R.string.settings_subtitle_color_title)
-    val selectedDescription = stringResource(R.string.settings_state_selected)
-    val unselectedDescription = stringResource(R.string.settings_state_unselected)
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
     FlowRow(
         modifier = Modifier
@@ -51,18 +48,16 @@ internal fun SubtitleColorSection(
         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
     ) {
         SubtitleStylePolicy.TEXT_COLORS.forEach { textColor ->
-            val selected = textColor == selectedColor
             val optionLabel = stringResource(subtitleColorLabelRes(textColor))
             ChoiceChip(
                 text = optionLabel,
-                selected = selected,
+                selected = textColor == selectedColor,
                 onClick = { onColorSelect(textColor) },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics {
                         contentDescription = "$sectionTitle：$optionLabel"
-                        stateDescription = if (selected) selectedDescription else unselectedDescription
                     },
             )
         }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；ThemeGrid、FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 与 SwitchRow 的说明常显，标题带 heading 语义；本文件不持有设置页状态，所有状态经参数与回调传入。
+[OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 与 SwitchRow 的说明常显，标题带 heading 语义；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -43,7 +42,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -91,10 +89,7 @@ import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
-import com.liyifan.oneframe.ui.theme.AmoledBlackPalette
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.ZincDarkPalette
-import com.liyifan.oneframe.ui.theme.ZincLightPalette
 import com.liyifan.oneframe.ui.theme.AppCard
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
@@ -104,7 +99,6 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.tabular
-import com.liyifan.oneframe.ui.theme.toPalette
 
 /** 设置页通用入口行：可选前置图标、标题/说明、右侧计数与 RTL 镜像箭头。 */
 @Composable
@@ -260,211 +254,6 @@ internal fun BackupSection(
                 color = appColors.textSecondary,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-        }
-    }
-}
-
-@Composable
-internal fun ThemeGrid(
-    selectedTheme: AppThemeId,
-    onThemeSelect: (AppThemeId) -> Unit,
-) {
-    val themes = AppThemeId.entries
-    val groups = listOf(
-        R.string.settings_theme_group_light to themes.filter { it.toPalette().isLight },
-        R.string.settings_theme_group_dark to themes.filterNot { it.toPalette().isLight },
-    ).filter { it.second.isNotEmpty() }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = ScreenLayoutPolicy.themeGridColumns(maxWidth.value)
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s8)) {
-            groups.forEach { (labelRes, groupThemes) ->
-                Text(
-                    text = stringResource(labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.textSecondary,
-                    modifier = Modifier
-                        .padding(top = Spacing.s4)
-                        .semantics { heading() },
-                )
-                Column(
-                    modifier = Modifier.selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                ) {
-                    groupThemes.chunked(columns).forEach { rowThemes ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
-                            rowThemes.forEach { theme ->
-                                ThemeCard(
-                                    theme = theme,
-                                    title = stringResource(themeTitleRes(theme)),
-                                    description = stringResource(themeDescriptionRes(theme)),
-                                    selected = theme == selectedTheme,
-                                    onClick = { onThemeSelect(theme) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            repeat(columns - rowThemes.size) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeCard(
-    theme: AppThemeId,
-    title: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = theme.toPalette()
-    val shape = MaterialTheme.shapes.medium
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "theme-card-border-color",
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) 2.dp else 1.dp,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "theme-card-border-width",
-    )
-    Surface(
-        shape = shape,
-        color = appColors.surface,
-        border = BorderStroke(width = borderWidth, color = borderColor),
-        modifier = modifier
-            .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-    ) {
-        Column(modifier = Modifier.padding(Spacing.s8)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(palette.background)
-                    .border(1.dp, palette.borderSubtle, MaterialTheme.shapes.extraSmall),
-            ) {
-                ThemeMiniPreview(palette = palette)
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(Spacing.s8)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(appColors.accent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Check,
-                            contentDescription = stringResource(R.string.settings_theme_current_description),
-                            tint = appColors.onAccent,
-                            modifier = Modifier.size(AppIconSize.s14),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-            )
-            Text(
-                text = stringResource(
-                    if (palette.isLight) R.string.settings_theme_light else R.string.settings_theme_dark,
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = 3,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ThemeMiniPreview(palette: com.liyifan.oneframe.ui.theme.AppColors) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.s12, vertical = Spacing.s12),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(30.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(palette.surfaceElevated),
-            )
-            Spacer(Modifier.width(Spacing.s8))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.72f)
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(palette.textPrimary.copy(alpha = 0.9f)),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.48f)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(palette.textSecondary.copy(alpha = 0.8f)),
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .width(26.dp)
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent),
-            )
-            Spacer(Modifier.width(Spacing.s4))
-            Box(
-                modifier = Modifier
-                    .width(20.dp)
-                    .height(10.dp)
-                    .clip(CircleShape)
-                    .background(palette.surfaceHigh),
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .width(44.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(palette.surfaceHigh),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.6f)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent),
-                )
-            }
         }
     }
 }
@@ -767,84 +556,4 @@ internal fun SwitchRow(
             colors = appSwitchColors(),
         )
     }
-}
-
-@StringRes
-internal fun themeTitleRes(theme: AppThemeId): Int = when (theme) {
-    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_title
-    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_title
-    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_title
-    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_title
-    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_title
-    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_title
-    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_title
-    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_title
-    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_title
-}
-
-@StringRes
-internal fun themeDescriptionRes(theme: AppThemeId): Int = when (theme) {
-    AppThemeId.ZINC_LIGHT -> R.string.settings_theme_zinc_light_description
-    AppThemeId.ZINC_DARK -> R.string.settings_theme_zinc_dark_description
-    AppThemeId.PAPER_CINNABAR -> R.string.settings_theme_paper_cinnabar_description
-    AppThemeId.INK_GILT -> R.string.settings_theme_ink_gilt_description
-    AppThemeId.PINE_PERSIMMON -> R.string.settings_theme_pine_persimmon_description
-    AppThemeId.MOON_BAMBOO -> R.string.settings_theme_moon_bamboo_description
-    AppThemeId.ROSE_PLUM -> R.string.settings_theme_rose_plum_description
-    AppThemeId.NIGHT_BERRY -> R.string.settings_theme_night_berry_description
-    AppThemeId.AMOLED_BLACK -> R.string.settings_theme_amoled_black_description
-}
-
-@StringRes
-internal fun fontScaleLabelRes(option: FontScaleOption): Int = when (option) {
-    FontScaleOption.SMALL -> R.string.settings_font_size_small
-    FontScaleOption.STANDARD -> R.string.settings_font_size_standard
-    FontScaleOption.LARGE -> R.string.settings_font_size_large
-    FontScaleOption.XLARGE -> R.string.settings_font_size_xlarge
-}
-
-@StringRes
-internal fun subtitleSizeLabelRes(size: SubtitleSize): Int = when (size) {
-    SubtitleSize.SMALL -> R.string.settings_subtitle_size_small
-    SubtitleSize.STANDARD -> R.string.settings_subtitle_size_standard
-    SubtitleSize.LARGE -> R.string.settings_subtitle_size_large
-    SubtitleSize.XLARGE -> R.string.settings_subtitle_size_xlarge
-}
-
-@StringRes
-internal fun subtitlePositionLabelRes(position: SubtitlePosition): Int = when (position) {
-    SubtitlePosition.LOW -> R.string.settings_subtitle_position_low
-    SubtitlePosition.STANDARD -> R.string.settings_subtitle_position_standard
-    SubtitlePosition.HIGH -> R.string.settings_subtitle_position_high
-}
-
-@StringRes
-internal fun subtitleBackgroundLabelRes(background: SubtitleBackground): Int = when (background) {
-    SubtitleBackground.NONE -> R.string.settings_subtitle_background_none
-    SubtitleBackground.OUTLINE -> R.string.settings_subtitle_background_outline
-    SubtitleBackground.SEMI -> R.string.settings_subtitle_background_semi
-    SubtitleBackground.SOLID -> R.string.settings_subtitle_background_solid
-}
-
-@StringRes
-internal fun subtitleColorLabelRes(color: SubtitleTextColor): Int = when (color) {
-    SubtitleTextColor.WHITE -> R.string.settings_subtitle_color_white
-    SubtitleTextColor.YELLOW -> R.string.settings_subtitle_color_yellow
-    SubtitleTextColor.CYAN -> R.string.settings_subtitle_color_cyan
-    SubtitleTextColor.GREEN -> R.string.settings_subtitle_color_green
-}
-
-@StringRes
-internal fun playerOrientationLabelRes(option: PlayerOrientationOption): Int = when (option) {
-    PlayerOrientationOption.AUTO -> R.string.settings_orientation_auto
-    PlayerOrientationOption.LANDSCAPE -> R.string.settings_orientation_landscape
-    PlayerOrientationOption.PORTRAIT -> R.string.settings_orientation_portrait
-}
-
-@StringRes
-internal fun preferredLanguageLabelRes(code: String): Int = when (code) {
-    "zh" -> R.string.settings_language_chinese
-    "en" -> R.string.settings_language_english
-    "ja" -> R.string.settings_language_japanese
-    else -> R.string.settings_language_follow_default
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role、error、paneTitle、semantics）、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role、error、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏、新建输入（持久 label、IME 完成键提交、实时校验与字数计数、错误以 semantics.error 关联字段并在写库失败时聚焦输入框）与按钮、标签搜索框与命中数提示、空态或无匹配空态或标签列表；Scaffold 设置页面 paneTitle；重命名弹窗打开时自动聚焦并全选标签名，失败后将 semantics.error 关联输入框并回焦输入框；合并弹窗列出目标标签单选列表并说明合并行为；删除弹窗默认聚焦取消；TV/键盘输入下聚焦空态主按钮、首个标签行或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏、新建输入（持久 label、IME 完成键提交、实时校验与字数计数、错误以 semantics.error 关联字段并在写库失败时聚焦输入框）与按钮、标签搜索框与命中数提示、空态或无匹配空态或标签列表；Scaffold 设置页面 paneTitle；重命名弹窗打开时自动聚焦并全选标签名，失败后将 semantics.error 关联输入框并回焦输入框；合并弹窗列出目标标签单选列表（可搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下聚焦空态主按钮、首个标签行或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,8 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +69,6 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -90,6 +91,7 @@ import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appRadioButtonColors
 
 @Composable
 fun TagsRoute(
@@ -105,10 +107,23 @@ fun TagsRoute(
         null -> null
         else -> tagsMessageText(current)
     }
+    val undoLabel = stringResource(R.string.tags_undo)
     LaunchedEffect(message) {
+        val current = message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(text)
+        val undoRequested = if (current is TagsMessage.Merged) {
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Long,
+            )
+            result == SnackbarResult.ActionPerformed
+        } else {
+            snackbarHostState.showSnackbar(text)
+            false
+        }
         viewModel.consumeMessage()
+        if (undoRequested) viewModel.undoMerge()
     }
 
     TagsScreen(
@@ -358,7 +373,11 @@ private fun TagsScreen(
                         contentPadding = PaddingValues(bottom = AppSpacing.screenBottom),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                     ) {
-                        items(items = visibleTags, key = { tag -> tag.id }) { tag ->
+                        items(
+                            items = visibleTags,
+                            key = { tag -> tag.id },
+                            contentType = { "tag-row" },
+                        ) { tag ->
                             TagRow(
                                 tag = tag,
                                 enabled = !busy,
@@ -498,7 +517,6 @@ private fun EditTagDialog(
                     Text(
                         text = stringResource(R.string.tags_merge_entry),
                         color = if (busy) appColors.textTertiary else appColors.accent,
-                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
@@ -520,7 +538,6 @@ private fun EditTagDialog(
                 Text(
                     text = stringResource(R.string.tags_save),
                     color = if (busy) appColors.textTertiary else appColors.accent,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
@@ -546,7 +563,16 @@ private fun MergeTagDialog(
     val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
     var selectedTargetId by rememberSaveable(sourceTag.id) { mutableStateOf<Long?>(null) }
     var error by remember(sourceTag.id) { mutableStateOf<TagsError?>(null) }
+    var searchQuery by rememberSaveable(sourceTag.id) { mutableStateOf("") }
     val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
+    val normalizedSearch = TagPolicy.normalizeName(searchQuery)
+    val visibleTargets = remember(targets, normalizedSearch) {
+        if (normalizedSearch.isEmpty()) {
+            targets
+        } else {
+            targets.filter { target -> target.name.contains(normalizedSearch, ignoreCase = true) }
+        }
+    }
 
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -580,6 +606,37 @@ private fun MergeTagDialog(
                         color = appColors.textTertiary,
                     )
                 } else {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !busy,
+                        label = {
+                            Text(
+                                text = stringResource(R.string.tags_merge_search_label),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.tags_merge_search_placeholder),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = appColors.textTertiary,
+                            )
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        colors = tagFieldColors(),
+                    )
+                    Spacer(Modifier.height(Spacing.s8))
+                    if (visibleTargets.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.tags_merge_search_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                        )
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -587,7 +644,7 @@ private fun MergeTagDialog(
                             .verticalScroll(rememberScrollState())
                             .selectableGroup(),
                     ) {
-                        targets.forEach { target ->
+                        visibleTargets.forEach { target ->
                             val selected = target.id == selectedTargetId
                             Row(
                                 modifier = Modifier
@@ -609,6 +666,7 @@ private fun MergeTagDialog(
                                     selected = selected,
                                     onClick = null,
                                     enabled = !busy,
+                                    colors = appRadioButtonColors(),
                                 )
                                 Spacer(Modifier.width(Spacing.s12))
                                 Column(modifier = Modifier.weight(1f)) {
@@ -667,7 +725,6 @@ private fun MergeTagDialog(
                     } else {
                         appColors.textTertiary
                     },
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
@@ -718,7 +775,6 @@ private fun DeleteTagDialog(
                 Text(
                     text = stringResource(R.string.tags_delete),
                     color = appColors.error,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）和一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 汇总总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction（恢复收藏或恢复显示，失败保留快照并提示）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）和一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按结构化字段写入 isLibraryRoot；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction（恢复收藏或恢复显示，失败保留快照并提示）、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,12 +39,16 @@ data class FavoriteEntry(
     val item: MediaItemEntity,
     val locationLabel: String,
     val tags: List<TagSummary> = emptyList(),
+    /** 所在位置是否为媒体库根部（文件夹名与相对路径均为空），由结构化字段判定而非比较本地化文案。 */
+    val isLibraryRoot: Boolean = false,
 )
 
 data class FavoriteGroup(
     val key: String,
     val locationLabel: String,
     val entries: List<FavoriteEntry>,
+    /** 分组位置是否为媒体库根部（文件夹名与相对路径均为空）。 */
+    val isLibraryRoot: Boolean = false,
 )
 
 /** 收藏页一次性操作消息；由 FavoritesRoute 按当前语言映射为 Snackbar 文案。 */
@@ -62,6 +66,10 @@ sealed interface FavoritesMessage {
     data object HideFailed : FavoritesMessage
 
     data object UndoFailed : FavoritesMessage
+
+    data class ClearedAll(val count: Int) : FavoritesMessage
+
+    data object ClearAllFailed : FavoritesMessage
 }
 
 sealed interface FavoritesUiState {
@@ -109,6 +117,8 @@ class FavoritesViewModel(
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val inFlightFavorites = mutableSetOf<Long>()
     private val inFlightHides = mutableSetOf<Long>()
+    private var allFavoriteIds: List<Long> = emptyList()
+    private var clearingAll = false
     private var lastRemoved: UndoSnapshot? = null
     private var lastHidden: UndoSnapshot? = null
     private var undoInFlight = false
@@ -128,6 +138,11 @@ class FavoritesViewModel(
     }
 
     init {
+        viewModelScope.launch {
+            repository.observeFavorites().collect { favorites ->
+                allFavoriteIds = favorites.map { item -> item.id }
+            }
+        }
         viewModelScope.launch {
             repository.tags.observeSummaries().collect { summaries ->
                 tagSummaries.value = summaries
@@ -324,6 +339,28 @@ class FavoritesViewModel(
         }
     }
 
+    /** 批量取消全部收藏（用户经确认弹窗触发）；失败提示重试，成功后由 Room Flow 刷新列表。 */
+    fun clearAllFavorites() {
+        val ids = allFavoriteIds
+        if (clearingAll || ids.isEmpty()) return
+        clearingAll = true
+        viewModelScope.launch {
+            try {
+                repository.setFavoriteBatch(ids, false)
+                lastRemoved = null
+                lastHidden = null
+                message.value = FavoritesMessage.ClearedAll(ids.size)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("FavoritesViewModel", "clearAllFavorites", error)
+                message.value = FavoritesMessage.ClearAllFailed
+            } finally {
+                clearingAll = false
+            }
+        }
+    }
+
     fun consumeMessage() {
         message.value = null
     }
@@ -364,6 +401,7 @@ class FavoritesViewModel(
                 sortDirection = options.sortDirection,
             ),
         ).mapNotNull { group ->
+            val isLibraryRoot = folderNames[group.folderId].isNullOrBlank() && group.parentPath.isBlank()
             val entries = group.itemIds.mapNotNull { id ->
                 entriesById[id]?.let { item ->
                     FavoriteEntry(
@@ -372,6 +410,7 @@ class FavoritesViewModel(
                         tags = TagPolicy.sortSummaries(
                             tagsByMedia[item.id].orEmpty().mapNotNull { pair -> tagsById[pair.tagId] },
                         ),
+                        isLibraryRoot = isLibraryRoot,
                     )
                 }
             }
@@ -382,12 +421,25 @@ class FavoritesViewModel(
                     key = "${group.folderId}|${group.parentPath}",
                     locationLabel = group.locationLabel,
                     entries = entries,
+                    isLibraryRoot = isLibraryRoot,
                 )
             }
         }
+        val tagScopedKeys = if (effectiveTagId == null) {
+            keys
+        } else {
+            HomeLibraryPolicy.filterFavorites(
+                favorites = keys,
+                filter = FavoritesFilter.ALL,
+                tagId = effectiveTagId,
+                tagPairs = tagContext.pairs,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+            )
+        }
         return FavoritesUiState.Ready(
             groups = groups,
-            stats = HomeLibraryPolicy.favoritesStats(keys),
+            stats = HomeLibraryPolicy.favoritesStats(tagScopedKeys),
             filter = options.filter,
             selectedTagId = effectiveTagId,
             tags = tagContext.tags,

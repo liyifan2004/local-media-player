@@ -57,4 +57,11 @@
     <string name="favorites_message_hidden_format">Hid “%1$s”</string>
     <string name="favorites_message_hide_failed">Failed to hide. Try again.</string>
     <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
+    <string name="favorites_clear_all_action">Clear all favorites</string>
+    <string name="favorites_clear_all_dialog_title">Clear all favorites?</string>
+    <string name="favorites_clear_all_dialog_message">This removes all %1$d favorites. Media files and playback progress are not deleted.</string>
+    <string name="favorites_clear_all_confirm">Clear all</string>
+    <string name="favorites_cancel">Cancel</string>
+    <string name="favorites_message_cleared_all_format">Cleared all %1$d favorites</string>
+    <string name="favorites_message_clear_all_failed">Failed to clear favorites. Try again.</string>
 </resources>

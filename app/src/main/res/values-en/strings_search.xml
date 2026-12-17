@@ -52,8 +52,8 @@
     <string name="search_sort_direction_desc">Descending</string>
     <string name="search_sort_content_description">Sort order</string>
     <string name="search_play_action">Play</string>
-    <string name="search_result_meta_progress">%1$s · Played %2$s / %3$s</string>
-    <string name="search_result_meta_duration">%1$s · %2$s</string>
+    <string name="search_result_meta_progress">%1$s, played %2$s / %3$s</string>
+    <string name="search_result_meta_duration">%1$s, %2$s</string>
     <string name="search_location_root">Root folder</string>
     <string name="search_favorite_add">Add to favorites</string>
     <string name="search_favorite_remove">Remove from favorites</string>
@@ -65,4 +65,8 @@
     <string name="search_no_results_title">No matching media found</string>
     <string name="search_no_results_description">No title or file name contains “%1$s”. Check the keywords, or make sure the folders are imported into your media library.</string>
     <string name="search_filter_list_separator">,\u0020</string>
+    <string name="search_result_filename_label">File name</string>
+    <string name="search_empty_library_title">Media library is empty</string>
+    <string name="search_empty_library_description">Import a system folder first, then search its videos and audio here.</string>
+    <string name="search_empty_library_action">Back to library to import</string>
 </resources>

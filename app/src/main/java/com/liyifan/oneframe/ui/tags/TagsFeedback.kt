@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖 data.TagWriteResult；依赖 domain（TagMergeError、TagNameError、TagPolicy）
-[OUTPUT]: 导出 TagsError、TagsMessage、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText
-[POS]: ui/tags 的标签错误与一次性消息模型层。TagsViewModel 用枚举保存校验、写库与合并错误，TagsScreen 与编辑/合并弹窗在 Composable 中按当前语言渲染内联错误与 Snackbar 文案。
+[OUTPUT]: 导出 TagsError、TagsMessage（含 Merged/MergeUndone/MergeUndoFailed）、TagsError 映射扩展（TagNameError.toTagsError、TagWriteResult.toTagsError、TagMergeError.toTagsError）与可组合文案映射 tagsErrorMessage、tagsMessageText
+[POS]: ui/tags 的标签错误与一次性消息模型层（含合并撤销成功/失败消息）。TagsViewModel 用枚举保存校验、写库与合并错误，TagsScreen 与编辑/合并弹窗在 Composable 中按当前语言渲染内联错误与 Snackbar 文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,10 @@ sealed interface TagsMessage {
     data object DeleteFailed : TagsMessage
 
     data class Merged(val targetName: String) : TagsMessage
+
+    data class MergeUndone(val sourceName: String) : TagsMessage
+
+    data object MergeUndoFailed : TagsMessage
 
     data class Error(val error: TagsError) : TagsMessage
 }
@@ -90,5 +94,10 @@ internal fun tagsMessageText(message: TagsMessage): String = when (message) {
     TagsMessage.NotFound -> stringResource(R.string.tags_error_not_found)
     TagsMessage.DeleteFailed -> stringResource(R.string.tags_error_delete_failed)
     is TagsMessage.Merged -> stringResource(R.string.tags_message_merged_format, message.targetName)
+    is TagsMessage.MergeUndone -> stringResource(
+        R.string.tags_message_merge_undone_format,
+        message.sourceName,
+    )
+    TagsMessage.MergeUndoFailed -> stringResource(R.string.tags_message_merge_undo_failed)
     is TagsMessage.Error -> tagsErrorMessage(message.error)
 }

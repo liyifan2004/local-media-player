@@ -20,8 +20,8 @@
     <string name="update_downloading">Downloading update…</string>
     <string name="update_retry_download">Retry download</string>
     <string name="update_download_on_mobile">Download over mobile data</string>
-    <string name="update_waiting_for_wifi">Waiting for Wi-Fi to download…</string>
-    <string name="update_waiting_for_wifi_status">Downloads automatically when connected to Wi-Fi</string>
+    <string name="update_waiting_for_wifi">Downloads automatically after Wi-Fi connects…</string>
+    <string name="update_waiting_for_wifi_status">Downloads the new version automatically after Wi-Fi connects</string>
     <string name="update_mobile_confirm_title">Download update over mobile data?</string>
     <string name="update_mobile_confirm_message">New version v%1$s will be downloaded using mobile data and may incur data charges.</string>
     <string name="update_mobile_confirm_message_generic">The new version will be downloaded using mobile data and may incur data charges.</string>
@@ -32,7 +32,7 @@
     <string name="update_status_offline">Offline mode is on; updates are not checked or downloaded</string>
     <string name="update_status_ready">New version v%1$s downloaded and ready to install</string>
     <string name="update_status_downloading">Downloading new version v%1$s…</string>
-    <string name="update_status_waiting_for_wifi">New version v%1$s found; it will download automatically when connected to Wi-Fi</string>
+    <string name="update_status_waiting_for_wifi">New version v%1$s found; downloads automatically after Wi-Fi connects</string>
     <string name="update_status_skipped">New version v%1$s found; this version is skipped. You can unskip it below.</string>
     <string name="update_status_up_to_date">You are on the latest version</string>
     <string name="update_status_auto_check_hint">Updates are checked automatically at launch and when online</string>
@@ -67,7 +67,7 @@
     <string name="update_banner_found">New version %1$s found, preparing to download…</string>
     <string name="update_banner_downloading">New version %1$s found, downloading automatically…</string>
     <string name="update_banner_downloading_progress">Downloading v%1$s… %2$d%%</string>
-    <string name="update_banner_waiting_wifi">New version %1$s found. It will download automatically on Wi-Fi.</string>
+    <string name="update_banner_waiting_wifi">New version %1$s found. Downloads automatically after Wi-Fi connects.</string>
     <string name="update_banner_ready">New version %1$s downloaded</string>
 
     <string name="update_skip_confirm_title">Skip this version?</string>
@@ -76,4 +76,5 @@
     <string name="update_cancel">Cancel</string>
     <string name="update_unskip_version">Unskip and check again</string>
     <string name="update_banner_dismiss">Dismiss update notice</string>
+    <string name="update_cancel_download">Cancel auto-download</string>
 </resources>

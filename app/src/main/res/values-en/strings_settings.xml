@@ -27,23 +27,23 @@
     <string name="settings_font_size_xlarge">Extra large</string>
 
     <string name="settings_theme_zinc_light_title">Zinc Light</string>
-    <string name="settings_theme_zinc_light_description">Daytime general · neutral gray tones · crisp borders</string>
+    <string name="settings_theme_zinc_light_description">Daytime general, neutral gray tones, crisp borders</string>
     <string name="settings_theme_zinc_dark_title">Zinc Dark</string>
-    <string name="settings_theme_zinc_dark_description">Nighttime general · deep gray tones · soft borders</string>
+    <string name="settings_theme_zinc_dark_description">Nighttime general, deep gray tones, soft borders</string>
     <string name="settings_theme_paper_cinnabar_title">Paper Cinnabar</string>
-    <string name="settings_theme_paper_cinnabar_description">Daytime reading · warm paper base · ink text · cinnabar accent</string>
+    <string name="settings_theme_paper_cinnabar_description">Daytime reading, warm paper base, ink text, cinnabar accent</string>
     <string name="settings_theme_ink_gilt_title">Ink Gilt</string>
-    <string name="settings_theme_ink_gilt_description">Cinema viewing · warm ink base · brass accent</string>
+    <string name="settings_theme_ink_gilt_description">Cinema viewing, warm ink base, brass accent</string>
     <string name="settings_theme_pine_persimmon_title">Pine Persimmon</string>
-    <string name="settings_theme_pine_persimmon_description">Night eye comfort · pine green base · persimmon orange accent</string>
+    <string name="settings_theme_pine_persimmon_description">Night eye comfort, pine green base, persimmon orange accent</string>
     <string name="settings_theme_moon_bamboo_title">Moon Bamboo</string>
-    <string name="settings_theme_moon_bamboo_description">Daytime eye comfort · moon white base · deep bamboo-teal accent</string>
+    <string name="settings_theme_moon_bamboo_description">Daytime eye comfort, moon white base, deep bamboo-teal accent</string>
     <string name="settings_theme_rose_plum_title">Rose Plum</string>
-    <string name="settings_theme_rose_plum_description">Daytime soft light · dusty pink base · plum red accent</string>
+    <string name="settings_theme_rose_plum_description">Daytime soft light, dusty pink base, plum red accent</string>
     <string name="settings_theme_night_berry_title">Night Berry</string>
-    <string name="settings_theme_night_berry_description">Night ambience · near-black purple base · berry rose accent</string>
+    <string name="settings_theme_night_berry_description">Night ambience, near-black purple base, berry rose accent</string>
     <string name="settings_theme_amoled_black_title">AMOLED Black</string>
-    <string name="settings_theme_amoled_black_description">Night battery saving · pure black base · bright accent</string>
+    <string name="settings_theme_amoled_black_description">Night battery saving, pure black base, bright accent</string>
     <string name="settings_theme_current_description">Current theme</string>
     <string name="settings_theme_group_light">Light themes</string>
     <string name="settings_theme_group_dark">Dark themes</string>
@@ -151,7 +151,7 @@
     <string name="settings_stats_top_folders_label">Largest folders</string>
     <string name="settings_stats_other_folders_format">%1$d more folders</string>
     <string name="settings_stats_unnamed_folder">Untitled folder</string>
-    <string name="settings_stats_folder_meta_format">%1$d media · %2$s</string>
+    <string name="settings_stats_folder_meta_format">%1$d media, %2$s</string>
 
     <string name="settings_missing_media_title">Clean up missing media</string>
     <string name="settings_missing_media_subtitle">Find media entries whose original files were deleted or moved; removes only in-app records and deletes no files from this device</string>
@@ -183,7 +183,7 @@
     <string name="settings_cache_read_failed">Unable to read cache info</string>
     <string name="settings_cache_retry">Retry</string>
     <string name="settings_cache_empty">No cache</string>
-    <string name="settings_cache_usage_format">Used %1$s · %2$d files</string>
+    <string name="settings_cache_usage_format">Used %1$s, %2$d files</string>
     <string name="settings_cache_clear">Clear cache</string>
     <string name="settings_cache_clearing">Clearing…</string>
     <string name="settings_cache_clearing_description">Clearing thumbnail cache</string>
@@ -262,18 +262,18 @@
     <string name="settings_app_icon_inverted">Inverted dark icon</string>
     <string name="settings_app_icon_black_frame">Black frame, white center</string>
 
-    <string name="settings_category_summary_format">%1$s · %2$s</string>
+    <string name="settings_category_summary_format">%1$s, %2$s</string>
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
-    <string name="settings_summary_follow_system_format">Follow system · %1$s</string>
-    <string name="settings_summary_gestures_format">%1$d/3 gestures · Haptics %2$s</string>
-    <string name="settings_summary_screen_format">Background %1$s · PiP %2$s</string>
-    <string name="settings_library_summary_format">%1$d tags · %2$d hidden</string>
+    <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
+    <string name="settings_summary_gestures_format">%1$d/3 gestures, Haptics %2$s</string>
+    <string name="settings_summary_screen_format">Background %1$s, PiP %2$s</string>
+    <string name="settings_library_summary_format">%1$d tags, %2$d hidden</string>
     <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
-    <string name="settings_summary_advanced_format">Incognito %1$s · Offline %2$s</string>
+    <string name="settings_summary_advanced_format">Incognito %1$s, Offline %2$s</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>
     <string name="settings_summary_updates_offline">Offline mode is on</string>
-    <string name="settings_summary_about_format">Version v%1$s · Backup &amp; reset</string>
+    <string name="settings_summary_about_format">Version v%1$s, Backup &amp; reset</string>
 
     <string name="settings_notification_title">Playback notifications</string>
     <string name="settings_notification_subtitle">Allow lock-screen and notification controls for background playback</string>
@@ -283,5 +283,28 @@
 
     <string name="settings_subtitle_preview_title">Live preview</string>
     <string name="settings_subtitle_preview_description">Live subtitle style preview</string>
-    <string name="settings_subtitle_preview_sample">Subtitle preview · changes apply instantly</string>
+    <string name="settings_subtitle_preview_sample">Subtitle preview, changes apply instantly</string>
+
+    <string name="settings_section_help">Help &amp; features</string>
+    <string name="settings_help_entry_subtitle">Quick guide to import, playback, subtitles, tags, and backup</string>
+    <string name="settings_help_intro">Common entry points and prerequisites. Check here first when you cannot find a feature.</string>
+    <string name="settings_help_import_title">Import &amp; browse</string>
+    <string name="settings_help_import_body">Tap Import folder on the home screen and pick system folders. OneFrame imports them with the original folder hierarchy; open a folder to browse or play its videos and audio. Rescan to find newly added files.</string>
+    <string name="settings_help_playback_title">Playback &amp; gestures</string>
+    <string name="settings_help_playback_body">Swipe horizontally to seek, double-tap the sides to skip, and long-press for temporary speed. Toggle each gesture in Settings → Gestures &amp; touch. A-B repeat is off by default; enable it in Settings → Advanced settings, then use it in the player settings sheet.</string>
+    <string name="settings_help_subtitles_title">Subtitles, tracks &amp; audio</string>
+    <string name="settings_help_subtitles_body">Adjust subtitle size, position, background, and color in Settings → Subtitles; switch external subtitles and audio tracks inside the player. Preferred languages, speed scope, and the equalizer are in Settings and the player panel.</string>
+    <string name="settings_help_search_title">Search &amp; filters</string>
+    <string name="settings_help_search_body">Search by title or file name, with type, favorites-only, and tag filters plus sorting. Recent searches can be removed individually and undone. When only the file name matches, the result also shows the highlighted file name.</string>
+    <string name="settings_help_history_favorites_title">History &amp; favorites</string>
+    <string name="settings_help_history_favorites_body">The row menu in Playback history marks finished, resets progress, hides, or removes a record; removals can be undone, and history can be exported as an M3U playlist. Favorites support filters, sorting, play all, shuffle, M3U export, and clearing all favorites.</string>
+    <string name="settings_help_tags_hidden_title">Tags &amp; hidden media</string>
+    <string name="settings_help_tags_hidden_body">Create, rename, merge (undoable), or delete tags in Settings → Media library → Tag management. Assign tags or hide media from folder multi-select and list actions. Restore hidden items in Settings → Media library → Hidden media.</string>
+    <string name="settings_help_backup_cleanup_title">Backup &amp; cleanup</string>
+    <string name="settings_help_backup_cleanup_body">Settings → About &amp; data exports or imports settings backups and progress, favorites, tags, and hidden-state backups. Settings → Media library checks and cleans up missing media, shows stats, and clears the thumbnail cache.</string>
+    <string name="settings_help_system_title">Network media, updates &amp; system entry points</string>
+    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-watching shortcuts; the home widget and quick-settings tile also control playback.</string>
+    <string name="about_open_github_failed">Unable to open a browser</string>
+    <string name="about_copy_github_repo">Copy repository URL</string>
+    <string name="about_github_repo_copied">Repository URL copied</string>
 </resources>

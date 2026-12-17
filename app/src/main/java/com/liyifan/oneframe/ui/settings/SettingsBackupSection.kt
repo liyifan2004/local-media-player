@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaRepository
@@ -541,7 +540,6 @@ internal fun BackupImportConfirmDialog(
                 Text(
                     text = if (importInProgress) progressActionText else confirmAction,
                     color = if (importInProgress) appColors.textTertiary else appColors.error,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },

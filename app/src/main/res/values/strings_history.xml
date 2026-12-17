@@ -2,11 +2,11 @@
 <resources>
     <string name="history_title">播放历史</string>
     <string name="history_clear_action">清空</string>
-    <string name="history_export_playlist">导出播放列表</string>
+    <string name="history_export_playlist">导出 M3U 播放列表</string>
     <string name="history_export_playlist_state_description">将当前可见 %1$d 个记录导出为 M3U 播放列表</string>
     <string name="history_export_playlist_state_exporting">正在导出播放列表</string>
     <string name="history_export_source_name">播放历史</string>
-    <string name="history_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
+    <string name="history_export_playlist_success_format">已导出 %1$d 个条目到 M3U 播放列表</string>
     <string name="history_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="history_clear_dialog_title">清空播放历史？</string>
     <string name="history_clear_dialog_message">播放记录将被清空，播放进度仍会保留。</string>
@@ -36,7 +36,7 @@
     <string name="history_tag_selected">已选中</string>
     <string name="history_progress_watched_with_duration">已播放 %1$s / %2$s</string>
     <string name="history_progress_watched">已播放 %1$s</string>
-    <string name="history_progress_finished">已播完 · 全长 %1$s</string>
+    <string name="history_progress_finished">已播完（全长 %1$s）</string>
     <string name="history_progress_played">已播放</string>
     <string name="history_play_action">播放</string>
     <string name="history_favorite_add">收藏</string>

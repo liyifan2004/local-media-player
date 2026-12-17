@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
+[POS]: ui/search 的状态持有者。构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹名/相对路径是否均为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,8 @@ data class SearchResultItem(
     val item: MediaItemEntity,
     val locationLabel: String,
     val tags: List<TagSummary> = emptyList(),
+    /** 位置标签是否为根目录（文件夹名与相对路径均为空），由结构化字段判定而非比较本地化文案。 */
+    val isRootLocation: Boolean = false,
 )
 
 /** 搜索失败原因；detail 保留异常原始信息，null 表示未知错误，由页面按当前语言渲染模板。 */
@@ -201,6 +203,8 @@ data class SearchUiState(
     val phase: SearchPhase = SearchPhase.Idle,
     val history: List<String> = emptyList(),
     val message: SearchMessage? = null,
+    /** 媒体库是否为空（可见条目数为 0），供空态展示导入引导。 */
+    val libraryEmpty: Boolean = false,
 )
 
 class SearchViewModel(
@@ -228,30 +232,13 @@ class SearchViewModel(
     private val inFlightFavorites = mutableSetOf<Long>()
 
     init {
-        history = historyStore.load()
-        val restored = sessionStore.load()
-        if (restored != null) {
-            val normalized = MediaSearchPolicy.normalizeQuery(restored.query)
-            _uiState.update { state ->
-                state.copy(
-                    query = restored.query,
-                    filter = restored.filter,
-                    favoritesOnly = restored.favoritesOnly,
-                    selectedTagId = restored.selectedTagId,
-                    sortField = restored.sortField,
-                    sortDirection = restored.sortDirection,
-                    phase = if (normalized.isEmpty()) SearchPhase.Idle else SearchPhase.Loading,
-                    history = history,
-                )
+        viewModelScope.launch {
+            loadPersistedState()
+        }
+        viewModelScope.launch {
+            repository.observeLibraryStats().collect { stats ->
+                _uiState.update { it.copy(libraryEmpty = stats.totalCount == 0) }
             }
-            if (normalized.isNotEmpty()) {
-                lastRequestedQuery = normalized
-                searchJob = viewModelScope.launch {
-                    runSearch(normalized)
-                }
-            }
-        } else {
-            _uiState.update { it.copy(history = history) }
         }
         viewModelScope.launch {
             repository.observeFolders().collect { folders ->
@@ -278,6 +265,41 @@ class SearchViewModel(
                 rebuildTagIndex()
                 rebuildResultsIfNeeded()
             }
+        }
+    }
+
+    /** 在协程中加载最近搜索与会话，避免 ViewModel 构造阶段同步阻塞磁盘读取。 */
+    private suspend fun loadPersistedState() {
+        val loadedHistory = historyStore.load()
+        val restored = sessionStore.load()
+        history = loadedHistory
+        if (restored != null) {
+            val normalized = MediaSearchPolicy.normalizeQuery(restored.query)
+            var shouldSearch = false
+            _uiState.update { state ->
+                if (state.query.isNotEmpty()) {
+                    return@update state.copy(history = loadedHistory)
+                }
+                shouldSearch = normalized.isNotEmpty() && state.phase is SearchPhase.Idle
+                state.copy(
+                    query = restored.query,
+                    filter = restored.filter,
+                    favoritesOnly = restored.favoritesOnly,
+                    selectedTagId = restored.selectedTagId,
+                    sortField = restored.sortField,
+                    sortDirection = restored.sortDirection,
+                    phase = if (normalized.isEmpty()) SearchPhase.Idle else SearchPhase.Loading,
+                    history = loadedHistory,
+                )
+            }
+            if (shouldSearch) {
+                lastRequestedQuery = normalized
+                searchJob = viewModelScope.launch {
+                    runSearch(normalized)
+                }
+            }
+        } else {
+            _uiState.update { it.copy(history = loadedHistory) }
         }
     }
 
@@ -702,13 +724,15 @@ class SearchViewModel(
             toSortKey = { item -> item.toSortKey() },
         )
         val items = sorted.map { item ->
+            val folderName = folderNames[item.folderId].orEmpty()
             SearchResultItem(
                 item = item,
                 locationLabel = MediaSearchPolicy.buildLocationLabel(
-                    folderName = folderNames[item.folderId].orEmpty(),
+                    folderName = folderName,
                     parentPath = item.parentPath,
                 ),
                 tags = tagsByMedia[item.id].orEmpty(),
+                isRootLocation = folderName.isBlank() && item.parentPath.isBlank(),
             )
         }
         return SearchPhase.Results(

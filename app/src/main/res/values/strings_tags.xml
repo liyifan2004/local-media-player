@@ -15,9 +15,9 @@
     <string name="tags_search_empty_title">未找到匹配的标签</string>
     <string name="tags_search_empty_description_format">没有名称包含「%1$s」的标签，试试其他关键词。</string>
     <string name="tags_media_count_format">%1$d 个媒体</string>
-    <string name="tags_edit_content_description_format">编辑标签 %1$s</string>
+    <string name="tags_edit_content_description_format">重命名标签 %1$s</string>
     <string name="tags_delete_content_description_format">删除标签 %1$s</string>
-    <string name="tags_edit_dialog_title">编辑标签</string>
+    <string name="tags_edit_dialog_title">重命名标签</string>
     <string name="tags_name_placeholder">标签名称</string>
     <string name="tags_merge_entry">合并到其他标签…</string>
     <string name="tags_save">保存</string>
@@ -25,6 +25,9 @@
     <string name="tags_merge_dialog_title">合并标签</string>
     <string name="tags_merge_description_format">将「%1$s」合并到目标：来源关联的所有媒体会同时归入目标，然后删除来源标签</string>
     <string name="tags_merge_target_empty">没有可合并的目标标签</string>
+    <string name="tags_merge_search_label">搜索目标标签</string>
+    <string name="tags_merge_search_placeholder">输入标签名称</string>
+    <string name="tags_merge_search_empty">没有匹配的目标标签</string>
     <string name="tags_merging">合并中…</string>
     <string name="tags_merge">合并</string>
     <string name="tags_delete_dialog_title">删除标签？</string>
@@ -44,4 +47,7 @@
     <string name="tags_error_merge_target_missing">目标标签已不存在</string>
     <string name="tags_message_deleted">已删除标签</string>
     <string name="tags_message_merged_format">已合并到「%1$s」</string>
+    <string name="tags_message_merge_undone_format">已撤销合并，已恢复标签「%1$s」</string>
+    <string name="tags_message_merge_undo_failed">撤销合并失败，请重试</string>
+    <string name="tags_undo">撤销</string>
 </resources>

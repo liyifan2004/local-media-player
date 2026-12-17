@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose Material3（OutlinedTextField、SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；ui.theme 的 appOutlinedTextFieldColors 共享输入框配色；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，宽屏内容限宽居中；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（持久可见 label「搜索媒体」、清除按钮与 IME 搜索动作），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 横向筛选行，结果数量以 polite liveRegion 播报，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派恢复动作；空查询、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息容器带 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，宽屏内容限宽居中；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（持久可见 label「搜索媒体」、清除按钮、单行省略占位文案、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量以 polite liveRegion 播报，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派恢复动作；空查询、空媒体库引导（返回首页导入）、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息容器带 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +60,11 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -70,7 +74,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,6 +102,7 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.appOutlinedTextFieldColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 
 @Composable
@@ -328,6 +332,18 @@ private fun SearchScreen(
                             onClear = { showClearHistoryDialog = true },
                             clearFocusRequester = clearHistoryTriggerRequester,
                         )
+                    } else if (uiState.libraryEmpty) {
+                        StateMessage(
+                            icon = AppIcons.Search,
+                            title = stringResource(R.string.search_empty_library_title),
+                            description = stringResource(R.string.search_empty_library_description),
+                            action = {
+                                AppPrimaryButton(
+                                    text = stringResource(R.string.search_empty_library_action),
+                                    onClick = onBack,
+                                )
+                            },
+                        )
                     } else {
                         StateMessage(
                             icon = AppIcons.Search,
@@ -364,6 +380,8 @@ private fun SearchScreen(
                             tags = uiState.tags,
                             selectedTagId = uiState.selectedTagId,
                             unfilteredCount = phase.unfilteredCount,
+                            libraryEmpty = uiState.libraryEmpty,
+                            onBack = onBack,
                             onClearFilters = onClearFilters,
                             onClearQuery = {
                                 onClearQuery()
@@ -445,7 +463,6 @@ private fun SearchScreen(
                     Text(
                         text = stringResource(R.string.search_clear_history_confirm),
                         color = appColors.error,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             },
@@ -498,6 +515,7 @@ private fun RecentSearches(
         items(
             items = history,
             key = { it.lowercase(Locale.ROOT) },
+            contentType = { "recent-search" },
         ) { query ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -593,6 +611,17 @@ private fun SearchInput(
                 top = Spacing.s8,
                 bottom = Spacing.s8,
             )
+            .onPreviewKeyEvent { event ->
+                if (event.key == Key.Enter) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        onSearchAction()
+                        keyboardController?.hide()
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             .releaseFocusOnBack(
                 enabled = televisionOrKeyboardInput,
                 focusManager = focusManager,
@@ -605,6 +634,8 @@ private fun SearchInput(
                 text = stringResource(R.string.search_input_accessibility),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         placeholder = {
@@ -612,6 +643,8 @@ private fun SearchInput(
                 text = stringResource(R.string.search_input_placeholder),
                 style = MaterialTheme.typography.bodyMedium,
                 color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         leadingIcon = {
@@ -651,23 +684,7 @@ private fun SearchInput(
                 keyboardController?.hide()
             },
         ),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = appColors.textPrimary,
-            unfocusedTextColor = appColors.textPrimary,
-            focusedContainerColor = appColors.surfaceElevated,
-            unfocusedContainerColor = appColors.surfaceElevated,
-            focusedBorderColor = appColors.accent,
-            unfocusedBorderColor = appColors.controlBorder,
-            cursorColor = appColors.accent,
-            focusedLabelColor = appColors.textSecondary,
-            unfocusedLabelColor = appColors.textTertiary,
-            focusedPlaceholderColor = appColors.textTertiary,
-            unfocusedPlaceholderColor = appColors.textTertiary,
-            focusedLeadingIconColor = appColors.textTertiary,
-            unfocusedLeadingIconColor = appColors.textTertiary,
-            focusedTrailingIconColor = appColors.textSecondary,
-            unfocusedTrailingIconColor = appColors.textSecondary,
-        ),
+        colors = appOutlinedTextFieldColors(),
     )
 }
 
@@ -679,6 +696,8 @@ private fun EmptySearchResults(
     tags: List<TagSummary>,
     selectedTagId: Long?,
     unfilteredCount: Int,
+    libraryEmpty: Boolean,
+    onBack: () -> Unit,
     onClearFilters: () -> Unit,
     onClearQuery: () -> Unit,
 ) {
@@ -702,7 +721,19 @@ private fun EmptySearchResults(
         }
         if (tagFilterLabel != null) add(tagFilterLabel)
     }
-    if (unfilteredCount > 0 && activeFilterLabels.isNotEmpty()) {
+    if (libraryEmpty) {
+        StateMessage(
+            icon = AppIcons.SearchOff,
+            title = stringResource(R.string.search_empty_library_title),
+            description = stringResource(R.string.search_empty_library_description),
+            action = {
+                AppPrimaryButton(
+                    text = stringResource(R.string.search_empty_library_action),
+                    onClick = onBack,
+                )
+            },
+        )
+    } else if (unfilteredCount > 0 && activeFilterLabels.isNotEmpty()) {
         StateMessage(
             icon = AppIcons.SearchOff,
             title = stringResource(R.string.search_no_results_filtered_title),

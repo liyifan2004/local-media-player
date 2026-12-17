@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、IconButton、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary、HomeLibraryPolicy）、kotlin.random.Random；依赖同包 FavoritesTagFilterChip；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader、AppFocusIconButton）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random、domain.QueuePlaybackPolicy；依赖同包 FavoritesTagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
-[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签把 HomeLibraryPolicy.favoriteLocationLabel 的「媒体库」回退映射为资源并保留目录路径；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
+[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,7 +47,6 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FavoritesFilter
 import com.liyifan.oneframe.domain.FavoritesStats
 import com.liyifan.oneframe.domain.HistoryPolicy
-import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.QueuePlaybackPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.ChoiceChip
@@ -78,25 +77,30 @@ internal fun FavoritesFilterRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .selectableGroup()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FavoritesFilter.entries.forEach { filter ->
-            FavoritesCountChip(
-                filter = filter,
-                stats = stats,
-                selected = filter == selected,
-                onClick = { onSelect(filter) },
-            )
-        }
         if (tags.isNotEmpty() || selectedTagId != null) {
             FavoritesTagFilterChip(
                 tags = tags,
                 selectedTagId = selectedTagId,
                 onTagFilterChange = onTagFilterChange,
             )
+        }
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FavoritesFilter.entries.forEach { filter ->
+                FavoritesCountChip(
+                    filter = filter,
+                    stats = stats,
+                    selected = filter == selected,
+                    onClick = { onSelect(filter) },
+                )
+            }
         }
     }
 }
@@ -147,9 +151,12 @@ internal fun FavoritesGroupList(
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
         groups.forEach { group ->
-            item(key = "header-${group.key}") {
+            item(
+                key = "header-${group.key}",
+                contentType = "favorite-group-header",
+            ) {
                 SectionHeader(
-                    title = favoriteLocationText(group.locationLabel),
+                    title = favoriteLocationText(group.locationLabel, group.isLibraryRoot),
                     meta = stringResource(
                         R.string.favorites_group_item_count,
                         group.entries.size,
@@ -160,6 +167,7 @@ internal fun FavoritesGroupList(
             items(
                 items = group.entries,
                 key = { entry -> entry.item.id },
+                contentType = { "favorite-row" },
             ) { entry ->
                 FavoriteRow(
                     entry = entry,
@@ -224,7 +232,7 @@ private fun FavoriteRow(
                     mediaType = item.mediaType,
                     modifier = Modifier.matchParentSize(),
                     shape = MaterialTheme.shapes.small,
-                    iconSize = 24.dp,
+                    iconSize = AppIconSize.s24,
                 )
                 if (durationMs > 0L) {
                     DurationBadge(
@@ -253,7 +261,7 @@ private fun FavoriteRow(
                 )
                 Spacer(Modifier.height(Spacing.s4))
                 Text(
-                    text = favoriteLocationText(entry.locationLabel),
+                    text = favoriteLocationText(entry.locationLabel, entry.isLibraryRoot),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                     maxLines = 1,
@@ -308,11 +316,9 @@ private fun FavoriteRow(
     }
 }
 
-private val FAVORITE_LOCATION_LIBRARY_RAW = HomeLibraryPolicy.favoriteLocationLabel("", "")
-
 @Composable
-private fun favoriteLocationText(rawLabel: String): String =
-    if (rawLabel == FAVORITE_LOCATION_LIBRARY_RAW) {
+private fun favoriteLocationText(rawLabel: String, isLibraryRoot: Boolean): String =
+    if (isLibraryRoot) {
         stringResource(R.string.favorites_location_library)
     } else {
         rawLabel

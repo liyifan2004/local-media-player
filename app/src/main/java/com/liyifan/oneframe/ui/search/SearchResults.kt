@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；位置标签把 MediaSearchPolicy.buildLocationLabel 的「根目录」回退映射为字符串资源并保留路径部分；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +56,6 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
 
-private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
-    folderName = "",
-    parentPath = "",
-)
-
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SearchResultList(
@@ -84,6 +80,7 @@ internal fun SearchResultList(
         items(
             items = items,
             key = { it.item.id },
+            contentType = { "search-result" },
         ) { result ->
             SearchResultRow(
                 result = result,
@@ -135,10 +132,16 @@ private fun SearchResultRow(
         if (item.isFavorite) R.string.search_favorite_remove else R.string.search_favorite_add,
     )
     val hideContentDescription = stringResource(R.string.search_hide_media)
-    val locationText = if (result.locationLabel == ROOT_LOCATION_LABEL_RAW) {
+    val locationText = if (result.isRootLocation) {
         stringResource(R.string.search_location_root)
     } else {
         result.locationLabel
+    }
+    val showFileNameHint = remember(item.title, item.fileName, query) {
+        item.fileName.isNotBlank() &&
+            item.fileName != item.title &&
+            MediaSearchPolicy.matchRanges(item.title, query).isEmpty() &&
+            MediaSearchPolicy.matchRanges(item.fileName, query).isNotEmpty()
     }
     Row(
         modifier = Modifier
@@ -162,7 +165,7 @@ private fun SearchResultRow(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
+                iconSize = AppIconSize.s24,
             )
             if (durationMs > 0L) {
                 DurationBadge(
@@ -191,6 +194,27 @@ private fun SearchResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (showFileNameHint) {
+                Spacer(Modifier.height(Spacing.s4))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.search_result_filename_label),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                    Spacer(Modifier.width(Spacing.s4))
+                    HighlightedText(
+                        text = item.fileName,
+                        query = query,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                        highlightColor = appColors.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
             Spacer(Modifier.height(Spacing.s4))
             HighlightedText(
                 text = locationText,

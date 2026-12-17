@@ -2,10 +2,10 @@ module: ui/favorites/
 level: L2
 parent: ../CLAUDE.md
 members:
-  FavoritesViewModel.kt: contentState 仅在收藏、文件夹、浏览选项与标签上下文变化时重算筛选排序分组与统计，uiState 再与一次性消息合并为 Ready.copy(message) 而不触发收藏全量重算；标签删除自动回落 null；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite、hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction 与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
-  FavoritesScreen.kt: 收藏聚合页（文案引用 strings_favorites 中英资源；宽屏按 ScreenLayoutPolicy 限宽居中）；FavoritesRoute 用单一有界 Channel 串行展示操作消息与导出结果消息（离开组合关闭），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；FavoritesScreen 组装 AppTopBar、paneTitle 语义、加载态、无收藏空态、筛选芯片行、筛选无结果空态与分组列表，TV/键盘输入下聚焦空态主按钮或首条收藏
-  FavoritesComponents.kt: 收藏筛选芯片行（全部/视频/音频带计数 ChoiceChip、48dp 最小高度、selectableGroup 语义）、挂 focusRestorer 的分组 LazyColumn 与收藏行（缩略图 + 时长角标 + 进度条 + 标题 + 位置标签 + 进度文案 + 48dp 隐藏与星标按钮 + WatchStatusBadge + MediaTagChips）
-  FavoritesFilterControls.kt: 收藏页筛选与排序控件（48dp 标签下拉芯片、排序菜单与播放队列菜单，Check 高亮、stateDescription，关闭后焦点归还触发控件）
+  FavoritesViewModel.kt: contentState 仅在收藏、文件夹、浏览选项与标签上下文变化时重算筛选排序分组与统计（favoritesStats 按当前标签筛选范围计数），uiState 再与一次性消息合并为 Ready.copy(message) 而不触发收藏全量重算；标签删除自动回落 null；按文件夹名与相对路径写入结构化 isLibraryRoot；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite、hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction、clearAllFavorites（setFavoriteBatch 批量取消收藏并出 ClearedAll/ClearAllFailed 消息）、consumeMessage 与 factory；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U/清除全部收藏并写入 PlaybackQueueHandoff
+  FavoritesScreen.kt: 收藏聚合页（文案引用 strings_favorites 中英资源；宽屏按 ScreenLayoutPolicy 限宽居中）；FavoritesRoute 用单一有界 Channel 串行展示操作消息与导出结果消息（离开组合关闭），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction，清除全部收藏经确认 AppAlertDialog 调用 clearAllFavorites，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 后导航；FavoritesScreen 组装 AppTopBar、paneTitle 语义、加载态、无收藏空态、筛选芯片行、筛选无结果空态与分组列表，TV/键盘输入下聚焦空态主按钮或首条收藏
+  FavoritesComponents.kt: 收藏筛选芯片行（标签下拉入口固定行首、内层 selectableGroup 的全部/视频/音频计数 ChoiceChip、48dp 最小高度）、挂 focusRestorer 的分组 LazyColumn（header/row contentType）与收藏行（缩略图 + 时长角标 + 进度条 + 标题 + 由 isLibraryRoot 判定的位置标签 + 进度文案 + 48dp 隐藏与星标按钮 + WatchStatusBadge + MediaTagChips）
+  FavoritesFilterControls.kt: 收藏页筛选与排序控件（48dp 标签下拉芯片、排序菜单与播放队列菜单含清除全部收藏，Check 高亮、stateDescription，关闭后焦点归还触发控件）
   FavoritesPlaylistExporter.kt: 收藏 M3U 导出协调器（rememberFavoritesPlaylistExport：CreateDocument audio/x-mpegurl、缓存可见收藏快照、IO UTF-8 写 buildM3u、favoritePlaylistEntries 纯映射）
 （M3U 导出复用 ui.components.M3uPlaylistExportController，仅保留条目映射与结果文案）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

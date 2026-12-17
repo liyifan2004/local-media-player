@@ -1,0 +1,84 @@
+/*
+[INPUT]: 依赖 Compose foundation（Arrangement、Column、Spacer、height）、Material3（MaterialTheme、Text）、runtime.Composable、ui.res.stringResource 与 R.string 的 settings_help_* 字符串资源、ui.theme（AppSpacing、appColors）与同包 SettingLabel
+[OUTPUT]: 导出 SettingsHelpSection 可组合函数
+[POS]: ui/settings 的帮助与功能说明页内容。按功能分区列出入库导入、播放手势、字幕音轨、搜索筛选、历史收藏、标签隐藏、备份清理与系统入口的 1–2 句可执行说明，全部文案取自 strings_settings 中英资源；只读静态内容，不持有状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+internal fun SettingsHelpSection() {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sectionHeaderGap)) {
+        Text(
+            text = stringResource(R.string.settings_help_intro),
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_import_title),
+            body = stringResource(R.string.settings_help_import_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_playback_title),
+            body = stringResource(R.string.settings_help_playback_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_subtitles_title),
+            body = stringResource(R.string.settings_help_subtitles_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_search_title),
+            body = stringResource(R.string.settings_help_search_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_history_favorites_title),
+            body = stringResource(R.string.settings_help_history_favorites_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_tags_hidden_title),
+            body = stringResource(R.string.settings_help_tags_hidden_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_backup_cleanup_title),
+            body = stringResource(R.string.settings_help_backup_cleanup_body),
+        )
+        HelpEntry(
+            title = stringResource(R.string.settings_help_system_title),
+            body = stringResource(R.string.settings_help_system_body),
+        )
+    }
+}
+
+@Composable
+private fun HelpEntry(title: String, body: String) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textSecondary,
+        )
+    }
+}

@@ -2,11 +2,11 @@
 <resources>
     <string name="history_title">Playback history</string>
     <string name="history_clear_action">Clear</string>
-    <string name="history_export_playlist">Export playlist</string>
+    <string name="history_export_playlist">Export M3U playlist</string>
     <string name="history_export_playlist_state_description">Export the %1$d visible records to an M3U playlist file</string>
     <string name="history_export_playlist_state_exporting">Exporting playlist</string>
     <string name="history_export_source_name">Playback History</string>
-    <string name="history_export_playlist_success_format">Exported %1$d items to playlist</string>
+    <string name="history_export_playlist_success_format">Exported %1$d items to M3U playlist</string>
     <string name="history_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="history_clear_dialog_title">Clear playback history?</string>
     <string name="history_clear_dialog_message">Playback records will be cleared. Playback progress will be kept.</string>
@@ -36,7 +36,7 @@
     <string name="history_tag_selected">Selected</string>
     <string name="history_progress_watched_with_duration">Played %1$s / %2$s</string>
     <string name="history_progress_watched">Played %1$s</string>
-    <string name="history_progress_finished">Finished · full length %1$s</string>
+    <string name="history_progress_finished">Finished (full length %1$s)</string>
     <string name="history_progress_played">Played</string>
     <string name="history_play_action">Play</string>
     <string name="history_favorite_add">Add to favorites</string>

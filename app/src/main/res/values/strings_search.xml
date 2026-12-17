@@ -52,8 +52,8 @@
     <string name="search_sort_direction_desc">降序</string>
     <string name="search_sort_content_description">排序方式</string>
     <string name="search_play_action">播放</string>
-    <string name="search_result_meta_progress">%1$s · 已播放 %2$s / %3$s</string>
-    <string name="search_result_meta_duration">%1$s · %2$s</string>
+    <string name="search_result_meta_progress">%1$s，已播放 %2$s / %3$s</string>
+    <string name="search_result_meta_duration">%1$s，%2$s</string>
     <string name="search_location_root">根目录</string>
     <string name="search_favorite_add">收藏</string>
     <string name="search_favorite_remove">取消收藏</string>
@@ -65,4 +65,8 @@
     <string name="search_no_results_title">没有找到匹配的媒体</string>
     <string name="search_no_results_description">没有标题或文件名包含「%1$s」的结果。请检查关键词，或确认相关文件夹已导入媒体库。</string>
     <string name="search_filter_list_separator">、</string>
+    <string name="search_result_filename_label">文件名</string>
+    <string name="search_empty_library_title">媒体库为空</string>
+    <string name="search_empty_library_description">先导入一个系统文件夹，再来搜索其中的视频与音频。</string>
+    <string name="search_empty_library_action">返回首页导入文件夹</string>
 </resources>

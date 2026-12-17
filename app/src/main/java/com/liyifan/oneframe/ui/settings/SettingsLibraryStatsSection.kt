@@ -1,10 +1,9 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf、map）；依赖 data（MediaRepository）、domain（FolderStats、LibraryStats）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态，统计项直接以文本列排版而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态，统计项直接以文本列排版而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-
 
 package com.liyifan.oneframe.ui.settings
 
@@ -27,51 +26,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.data.ImportedFolderEntity
-import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
-import com.liyifan.oneframe.domain.FolderInput
 import com.liyifan.oneframe.domain.FolderStats
 import com.liyifan.oneframe.domain.LibraryStats
-import com.liyifan.oneframe.domain.LibraryStatsPolicy
-import com.liyifan.oneframe.domain.MediaInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 internal data class LibraryStatsUiState(
     val loading: Boolean = true,
     val stats: LibraryStats? = null,
 )
 
-/** 观察文件夹与全部媒体条目并派生统计；未注入媒体库仓库时返回 null 表示隐藏卡片。 */
+/** 观察 SQL 聚合统计流；未注入媒体库仓库时返回 null 表示隐藏卡片。 */
 @Composable
 internal fun rememberLibraryStatsState(mediaRepository: MediaRepository?): LibraryStatsUiState? {
-    val foldersFlow: Flow<List<ImportedFolderEntity>?> = remember(mediaRepository) {
-        if (mediaRepository == null) flowOf(null) else mediaRepository.observeFolders()
+    val statsFlow: Flow<LibraryStats?> = remember(mediaRepository) {
+        mediaRepository?.observeLibraryStats()?.map<LibraryStats, LibraryStats?> { it } ?: flowOf(null)
     }
-    val itemsFlow: Flow<List<MediaItemEntity>?> = remember(mediaRepository) {
-        if (mediaRepository == null) flowOf(null) else mediaRepository.observeAllItems()
-    }
-    val folders by foldersFlow.collectAsStateWithLifecycle(initialValue = null)
-    val items by itemsFlow.collectAsStateWithLifecycle(initialValue = null)
-    val stats = remember(mediaRepository, folders, items) {
-        val folderList = folders ?: return@remember null
-        val itemList = items ?: return@remember null
-        LibraryStatsPolicy.compute(
-            folders = folderList.map { folder -> FolderInput(id = folder.id, name = folder.name) },
-            items = itemList.map { item ->
-                MediaInput(
-                    folderId = item.folderId,
-                    mediaType = item.mediaType,
-                    sizeBytes = item.sizeBytes,
-                )
-            },
-        )
-    }
+    val stats by statsFlow.collectAsStateWithLifecycle(initialValue = null)
     if (mediaRepository == null) return null
     return LibraryStatsUiState(loading = stats == null, stats = stats)
 }

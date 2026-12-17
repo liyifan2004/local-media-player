@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、IconButton、Icon、Text、MaterialTheme）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（clickable、border、background、BoxWithConstraints、LazyColumn、itemsIndexed、item）、图标 AppIcons.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect 与 delay、runtime.produceState、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar、rememberInitialScreenFocusRequester）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与经 AppAlertDialog 包装的清空确认弹窗（默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）；筛选芯片与标签下拉控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准每分钟刷新以跨午夜更新今天/昨天）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，空目录回退根目录资源；TV/键盘输入下就绪后聚焦空态主按钮或首条历史行，触屏手机不主动请求。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准每分钟刷新以跨午夜更新今天/昨天）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗；根目录由结构化 isRootLocation 判定（非比较本地化文案），其余位置经 MediaSearchPolicy.buildLocationLabel 生成；单条点播把当前可见历史列表写入 PlaybackQueueHandoff 作为播放队列；TV/键盘输入下就绪后聚焦空态主按钮或首条历史行，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +81,7 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -91,11 +91,6 @@ import kotlinx.coroutines.delay
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
 import com.liyifan.oneframe.ui.theme.AppList
-
-private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
-    folderName = "",
-    parentPath = "",
-)
 
 @Composable
 fun HistoryRoute(
@@ -131,7 +126,18 @@ fun HistoryRoute(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
-        onPlayItem = onPlayItem,
+        onPlayItem = { mediaId ->
+            val visibleIds = (uiState as? HistoryUiState.Ready)
+                ?.entries
+                ?.map { entry -> entry.item.id }
+                .orEmpty()
+            if (visibleIds.isNotEmpty() && mediaId in visibleIds) {
+                PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId)
+            } else {
+                PlaybackQueueHandoff.clear()
+            }
+            onPlayItem(mediaId)
+        },
         onBrowseLibrary = onBrowseLibrary,
         onFilterSelect = viewModel::setFilter,
         onTagFilterChange = viewModel::setTagFilter,
@@ -178,7 +184,6 @@ fun HistoryRoute(
                     Text(
                         text = stringResource(R.string.history_clear_action),
                         color = appColors.error,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             },
@@ -565,11 +570,10 @@ private fun HistoryRow(
     val durationMs = item.durationMs
     val progressKind = rowProgressKind(item.positionMs, durationMs)
     val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
-    val rawLocationLabel = MediaSearchPolicy.buildLocationLabel(entry.folderName, item.parentPath)
-    val locationLabel = if (rawLocationLabel == ROOT_LOCATION_LABEL_RAW) {
+    val locationLabel = if (entry.isRootLocation) {
         stringResource(R.string.history_location_root)
     } else {
-        rawLocationLabel
+        MediaSearchPolicy.buildLocationLabel(entry.folderName, item.parentPath)
     }
     val progressLabel = when (progressKind) {
         HistoryRowProgressKind.IN_PROGRESS -> if (durationMs > 0L) {
@@ -619,7 +623,7 @@ private fun HistoryRow(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
+                iconSize = AppIconSize.s24,
             )
             if (durationMs > 0L) {
                 DurationBadge(

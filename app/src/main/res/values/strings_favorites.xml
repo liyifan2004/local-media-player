@@ -57,4 +57,11 @@
     <string name="favorites_message_hidden_format">已隐藏「%1$s」</string>
     <string name="favorites_message_hide_failed">隐藏失败，请重试</string>
     <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
+    <string name="favorites_clear_all_action">清除全部收藏</string>
+    <string name="favorites_clear_all_dialog_title">清除全部收藏？</string>
+    <string name="favorites_clear_all_dialog_message">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</string>
+    <string name="favorites_clear_all_confirm">全部清除</string>
+    <string name="favorites_cancel">取消</string>
+    <string name="favorites_message_cleared_all_format">已清除全部 %1$d 个收藏</string>
+    <string name="favorites_message_clear_all_failed">清除收藏失败，请重试</string>
 </resources>
