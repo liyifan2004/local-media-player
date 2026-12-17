@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.os.StrictMode、BuildConfig、util.AppLog、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、cancel、launch）、java.util.concurrent.atomic.AtomicBoolean 与同包的 AppContainer、system.AppIconManager、update（UpdateScheduler、UpdateManager）
-[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer；onCreate 在 DEBUG 构建启用磁盘/网络/慢调用与泄漏检测的 StrictMode 日志策略，仅装配容器并把桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次；onTerminate 释放更新单例并取消启动作用域）
-[POS]: 进程入口。AndroidManifest 的 android:name 指向此文件，负责在进程启动时装配延迟初始化的依赖容器，并在后台线程应用持久化桌面图标样式、向 WorkManager 注册约每 15 分钟一次的更新检查任务（失败经 AppLog 记录不崩溃）；调试构建的 StrictMode 为主线程 IO/IPC 问题提供可重复日志信号。
+[INPUT]: 依赖 android.app.Application、android.os.StrictMode、BuildConfig、util.AppLog、kotlinx.coroutines（CoroutineScope、Dispatchers、SupervisorJob、cancel、launch）、java.util.concurrent.atomic.AtomicBoolean 与同包的 AppContainer、recording.ScreenRecordingDevice、system.AppIconManager、update（UpdateScheduler、UpdateManager）
+[OUTPUT]: 导出 OneFrameApplication（持有 AppContainer；onCreate 在 DEBUG 构建启用磁盘/网络/慢调用与泄漏检测的 StrictMode 日志策略，仅装配容器并把录屏遗留 IS_PENDING 条目清理、桌面图标样式应用与周期更新调度提交到后台 IO 作用域各执行一次；onTerminate 释放更新单例并取消启动作用域）
+[POS]: 进程入口。AndroidManifest 的 android:name 指向此文件，负责在进程启动时装配延迟初始化的依赖容器，并在后台 IO 协程幂等清理上次进程被杀遗留的 IS_PENDING 录屏 MediaStore 条目（经 ScreenRecordingDevice.cleanupStalePendingOutputs，异常经 AppLog 记录不崩溃）、应用持久化桌面图标样式、向 WorkManager 注册约每 15 分钟一次的更新检查任务（失败经 AppLog 记录不崩溃）；调试构建的 StrictMode 为主线程 IO/IPC 问题提供可重复日志信号。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe
 
 import android.app.Application
 import android.os.StrictMode
+import com.liyifan.oneframe.recording.ScreenRecordingDevice
 import com.liyifan.oneframe.system.AppIconManager
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateScheduler
@@ -33,6 +34,11 @@ class OneFrameApplication : Application() {
         container = AppContainer(this)
         if (!startupTasksStarted.compareAndSet(false, true)) return
         startupScope.launch {
+            runCatching {
+                ScreenRecordingDevice(this@OneFrameApplication).cleanupStalePendingOutputs()
+            }.onFailure { error ->
+                AppLog.w(TAG, "清理遗留 IS_PENDING 录屏条目失败", error)
+            }
             runCatching {
                 AppIconManager.apply(
                     this@OneFrameApplication,

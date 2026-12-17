@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.text.SimpleDateFormat、java.util（Date、Locale、TimeZone）与 Kotlin 标准库
-[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、PendingMediaDisposition、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、暂停继续计时起点修正 adjustedChronometerStartMs、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射、遗留 IS_PENDING 条目处置判定）
+[OUTPUT]: 导出 ScreenRecordingError、ScreenRecordingOutcome、ScreenRecordingForegroundMode、PendingMediaDisposition、RecordingDimensions 与 ScreenRecordingPolicy（文件名生成与分段唯一文件名、前缀净化、按旋转方向计算偶数尺寸、偶数尺寸缩放、MediaStore 判定、音频编码常量、麦克风录制判定、暂停继续计时起点修正 adjustedChronometerStartMs、前台服务类型模式判定、MIME/目录/编码/通知常量、错误到结果映射、遗留 IS_PENDING 条目处置判定与幂等剩余集合计算 remainingPendingUris）
 [POS]: recording 包的屏幕录制纯规则。ScreenRecordingService 用其生成输出文件名与分段文件名、计算安全偶数分辨率与按旋转后方向尺寸、选择前台服务类型模式与判断是否录制麦克风、映射失败结果；Controller 与 PlayerScreen 用结果枚举驱动 HUD 文案；不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -187,6 +187,12 @@ object ScreenRecordingPolicy {
         isPending -> PendingMediaDisposition.DELETE
         else -> PendingMediaDisposition.FORGET
     }
+
+    /** 清理完成后的待处理集合：仅移除本次已处置 URI，保留未处置与并发新增 URI，重复调用结果一致。 */
+    fun remainingPendingUris(
+        current: Set<String>,
+        resolved: Set<String>,
+    ): Set<String> = if (resolved.isEmpty()) current.toSet() else (current - resolved).toSet()
 
     private fun Int.toEvenAtLeastTwo(): Int = (this and 1.inv()).coerceAtLeast(MIN_EDGE_PX)
 

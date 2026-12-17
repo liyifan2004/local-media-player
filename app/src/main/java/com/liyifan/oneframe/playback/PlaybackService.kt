@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、android.content.Intent、android.content.Context、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、util.AppLog、ContextCompat、java.util.UUID；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，onStartCommand 先经 isAuthorizedPlaybackServiceCommand 校验每次启动 Intent 携带的进程私有命令令牌与动作白名单（仅应用内命令可执行，避免任意应用发送动作暂停/seek），再处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、createCommandIntent(context, action)（注入私有命令令牌，供画中画 PendingIntent 与应用内启动统一使用）、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD、ACTION_ENSURE_RUNNING 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)、buildQueueAwarePlayerCommands、isAuthorizedPlaybackServiceCommand(action, commandToken, expectedToken)
-[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。清单将 PlaybackService 声明为 exported=false 并附加 signature 权限，第三方应用无法启动或绑定服务；系统媒体通知、锁屏、蓝牙与媒体按键通过 MediaSession 会话令牌由 MediaSessionService 的 MediaSession 回调处理，不依赖服务导出；应用内启动 Intent 统一经 createCommandIntent 附带进程私有令牌，onStartCommand 仅执行令牌匹配且动作在白名单内的命令。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onGetSession 与 onConnect 均经 isTrustedPlaybackController 仅接受可信系统控制者/本应用并拒绝未知第三方，onConnect 按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并在播放状态变化时启停仅在播放中运行的 5 秒节流兜底进度协程，onStartCommand 先经 isAuthorizedPlaybackServiceCommand 校验每次启动 Intent 携带的进程私有命令令牌与动作白名单（仅应用内命令可执行，避免任意应用发送动作暂停/seek），再处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、createCommandIntent(context, action)（注入私有命令令牌，供画中画 PendingIntent 与应用内启动统一使用）、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD、ACTION_ENSURE_RUNNING 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)、shouldServicePersistOnTick、isTrustedPlaybackController、buildQueueAwarePlayerCommands、isAuthorizedPlaybackServiceCommand(action, commandToken, expectedToken)
+[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。清单将 PlaybackService 声明为 exported=true 且不附加自定义权限，使 Android Auto/语音助手等经 MediaSessionManager 判定可信的系统/MediaBrowser 控制者能够绑定；onGetSession 与 onConnect 均经 isTrustedPlaybackController 只接受可信系统控制者或本应用包名，拒绝任意第三方控制命令。系统媒体通知、锁屏、蓝牙与媒体按键通过 MediaSession 会话令牌由 MediaSessionService 的 MediaSession 回调处理，通知媒体键 Intent 携带随机会话 URI 由 MediaSessionService 内部直接路由，无 URI 的外部伪造媒体键在 onGetSession 被拒；应用内启动 Intent 统一经 createCommandIntent 附带进程私有令牌，onStartCommand 仅执行令牌匹配且动作在白名单内的命令。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度落盘改为 Player 监听驱动：仅播放中启动 5 秒延时循环，暂停、进入 IDLE/ENDED 与销毁时立即取消，无暂停/待机轮询；写入仍受 shouldServicePersistOnTick 限制（无前台播放页观察者、正 mediaId、时长已知且非无痕），播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消兜底协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,7 +44,7 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var progressObserverJob: Job? = null
+    private var progressPersistJob: Job? = null
     private var foregroundWatchdogJob: Job? = null
     private var lastSeekPersistElapsedMs: Long = 0L
     private val queueCommandsListener: () -> Unit = { refreshQueueCommands() }
@@ -54,7 +54,11 @@ class PlaybackService : MediaSessionService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            val trusted = controller.isTrusted || controller.packageName == packageName
+            val trusted = isTrustedPlaybackController(
+                controllerPackageName = controller.packageName,
+                isTrustedController = controller.isTrusted,
+                ownPackageName = packageName,
+            )
             if (!trusted) return MediaSession.ConnectionResult.reject()
             val availableCommands = buildQueueAwarePlayerCommands(
                 baseCommands = session.player.availableCommands,
@@ -119,14 +123,26 @@ class PlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
             updateSessionActivity()
+            val player = (application as? OneFrameApplication)?.container?.playbackEngine?.player
+            if (player?.isPlaying == true) {
+                startProgressPersistLoop()
+            }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 foregroundWatchdogJob?.cancel()
                 foregroundWatchdogJob = null
+                startProgressPersistLoop()
             } else {
+                cancelProgressPersistLoop()
                 persistProgressOnPause()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
+                cancelProgressPersistLoop()
             }
         }
 
@@ -159,7 +175,9 @@ class PlaybackService : MediaSessionService() {
         PlaybackQueueCommands.addListener(queueCommandsListener)
         refreshQueueCommands()
         updateSessionActivity()
-        startProgressObserver()
+        if (playbackEngine.player.isPlaying) {
+            startProgressPersistLoop()
+        }
     }
 
     /** 依据当前队列是否可上一首/下一首动态刷新 MediaSession 对已连接控制者暴露的播放器命令。 */
@@ -256,58 +274,52 @@ class PlaybackService : MediaSessionService() {
     }
 
     /**
-     * 服务端兜底进度观察：无前台播放页观察者时（桌面挂件起播或播放页已跳到设置/目录），
-     * 为正 mediaId 媒体按 5 秒节流落盘，并在播放转暂停时补写一次；播放页在前台时由播放页负责，
-     * 避免同一媒体重复写入。协程随服务销毁取消，不持有界面引用。
+     * 服务端兜底进度协程：仅在播放中按 5 秒节流落盘，暂停、进入 IDLE/ENDED 与销毁时立即取消，
+     * 无暂停态或待机态轮询。无前台播放页观察者时（桌面挂件起播或播放页已跳到设置/目录）才写入，
+     * 为正 mediaId 媒体保存进度；播放转暂停与 seek 由 Player 监听另行立即落盘。
      */
-    private fun startProgressObserver() {
-        progressObserverJob?.cancel()
-        progressObserverJob = serviceScope.launch {
+    private fun startProgressPersistLoop() {
+        cancelProgressPersistLoop()
+        progressPersistJob = serviceScope.launch {
             var lastSavedAtElapsedMs = 0L
-            var wasPlaying = false
-            var lastObservedMediaId: Long? = null
             while (isActive) {
+                delay(PlaybackResumePolicy.SAVE_INTERVAL_MS)
                 try {
-                    val container = (application as? OneFrameApplication)?.container
-                    if (container != null) {
-                        val engine = container.playbackEngine
-                        val player = engine.player
-                        val nowElapsedMs = SystemClock.elapsedRealtime()
-                        val mediaId = player.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L }
-                        val durationMs = player.duration
-                        val isPlaying = player.isPlaying
-                        if (mediaId != lastObservedMediaId) {
-                            lastSavedAtElapsedMs = 0L
-                            lastObservedMediaId = mediaId
-                        }
-                        val incognito = container.settingsRepository.settings.value.incognitoPlayback
-                        val canPersist = shouldServicePersistProgress(
-                            mediaId = mediaId,
-                            durationMs = durationMs,
-                            isScreenProgressObserverActive = engine.isScreenProgressObserverActive(),
-                            isIncognito = incognito,
-                        )
-                        if (canPersist && mediaId != null) {
-                            val pausedAfterPlaying = wasPlaying && !isPlaying
-                            if (PlaybackResumePolicy.shouldPersist(nowElapsedMs, lastSavedAtElapsedMs, isPlaying) ||
-                                pausedAfterPlaying
-                            ) {
-                                val persistable = PlaybackResumePolicy.persistablePositionMs(
-                                    positionMs = player.currentPosition,
-                                    durationMs = durationMs,
-                                )
-                                container.repository.saveProgressInBackground(mediaId, persistable)
-                                lastSavedAtElapsedMs = nowElapsedMs
-                            }
-                        }
-                        wasPlaying = isPlaying
+                    val container = (application as? OneFrameApplication)?.container ?: continue
+                    val engine = container.playbackEngine
+                    val player = engine.player
+                    if (!player.isPlaying) break
+                    val nowElapsedMs = SystemClock.elapsedRealtime()
+                    if (!PlaybackResumePolicy.shouldPersist(nowElapsedMs, lastSavedAtElapsedMs, isPlaying = true)) {
+                        continue
                     }
+                    val mediaId = player.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L }
+                    val durationMs = player.duration
+                    val incognito = container.settingsRepository.settings.value.incognitoPlayback
+                    val shouldPersist = shouldServicePersistOnTick(
+                        mediaId = mediaId,
+                        durationMs = durationMs,
+                        isPlaying = player.isPlaying,
+                        isScreenProgressObserverActive = engine.isScreenProgressObserverActive(),
+                        isIncognito = incognito,
+                    )
+                    if (!shouldPersist || mediaId == null) continue
+                    val persistable = PlaybackResumePolicy.persistablePositionMs(
+                        positionMs = player.currentPosition,
+                        durationMs = durationMs,
+                    )
+                    container.repository.saveProgressInBackground(mediaId, persistable)
+                    lastSavedAtElapsedMs = nowElapsedMs
                 } catch (error: RuntimeException) {
-                    AppLog.w(TAG, "PlaybackService 读取播放进度失败", error)
+                    AppLog.w(TAG, "PlaybackService 写入兜底进度失败", error)
                 }
-                delay(PROGRESS_POLL_INTERVAL_MS)
             }
         }
+    }
+
+    private fun cancelProgressPersistLoop() {
+        progressPersistJob?.cancel()
+        progressPersistJob = null
     }
 
     /** 服务销毁前补写一次当前进度；失败仅记录日志不阻塞销毁流程。 */
@@ -410,14 +422,23 @@ class PlaybackService : MediaSessionService() {
             .onFailure { AppLog.w(TAG, "画中画跳转失败 targetMs=$targetMs", it) }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        val trusted = isTrustedPlaybackController(
+            controllerPackageName = controllerInfo.packageName,
+            isTrustedController = controllerInfo.isTrusted,
+            ownPackageName = packageName,
+        )
+        if (!trusted) {
+            AppLog.d(TAG, "拒绝未受信任的媒体会话连接 package=${controllerInfo.packageName}")
+            return null
+        }
+        return mediaSession
+    }
 
     override fun onDestroy() {
         running = false
         PlaybackSessionLifecycle.notifySessionStopped()
-        progressObserverJob?.cancel()
-        progressObserverJob = null
+        cancelProgressPersistLoop()
         foregroundWatchdogJob?.cancel()
         foregroundWatchdogJob = null
         PlaybackQueueCommands.removeListener(queueCommandsListener)
@@ -444,7 +465,6 @@ class PlaybackService : MediaSessionService() {
         private const val TAG = "PlaybackService"
         private const val SESSION_ID = "oneframe-playback"
         private const val REQUEST_OPEN = 1
-        private const val PROGRESS_POLL_INTERVAL_MS = 500L
         private const val FOREGROUND_START_GUARD_MS = 3_500L
         private const val SEEK_PERSIST_THROTTLE_MS = 1_000L
         private const val EXTRA_COMMAND_TOKEN = "com.liyifan.oneframe.playback.extra.COMMAND_TOKEN"
@@ -579,4 +599,32 @@ internal fun shouldServicePersistProgress(
     if (durationMs <= 0L) return false
     if (isScreenProgressObserverActive) return false
     return IncognitoPolicy.shouldPersistProgress(isIncognito)
+}
+
+/** 服务端兜底进度定时节拍准入规则：仅在播放中且满足 shouldServicePersistProgress 时写入。 */
+internal fun shouldServicePersistOnTick(
+    mediaId: Long?,
+    durationMs: Long,
+    isPlaying: Boolean,
+    isScreenProgressObserverActive: Boolean,
+    isIncognito: Boolean,
+): Boolean = isPlaying && shouldServicePersistProgress(
+    mediaId = mediaId,
+    durationMs = durationMs,
+    isScreenProgressObserverActive = isScreenProgressObserverActive,
+    isIncognito = isIncognito,
+)
+
+/**
+ * MediaSession 控制器信任规则：仅接受 Media3 经系统 MediaSessionManager 判定受信任的控制者
+ * （状态栏/系统媒体控制/通知监听者等）或本应用自身包名，其余第三方应用拒绝连接与控制。
+ */
+internal fun isTrustedPlaybackController(
+    controllerPackageName: String?,
+    isTrustedController: Boolean,
+    ownPackageName: String,
+): Boolean {
+    if (isTrustedController) return true
+    if (controllerPackageName.isNullOrEmpty()) return false
+    return controllerPackageName == ownPackageName
 }

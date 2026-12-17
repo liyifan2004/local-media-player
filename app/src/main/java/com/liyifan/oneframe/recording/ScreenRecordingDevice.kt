@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（Context、ContentValues）、android.hardware.display.DisplayManager、android.media.MediaRecorder、android.net.Uri、android.os（Build、Environment、ParcelFileDescriptor）、android.provider.MediaStore、android.util.DisplayMetrics、util.AppLog、android.view（Display、Surface、WindowManager）与 java.io.File；依赖同包 PendingMediaDisposition、RecordingDimensions、ScreenRecordingPolicy、RecordingSavedSegment
 [OUTPUT]: 导出 ScreenRecordingDisplayInfo（当前窗口方向尺寸、densityDpi 与 rotation）、ScreenRecordingOutputTarget（描述符、文件名、MediaStore URI、应用文件与落盘模式）与 ScreenRecordingDevice（resolveDisplayInfo、prepareOutput、commitOutput、discardOutput、readSavedSegment、cleanupStalePendingOutputs、createRecorder、configureRecorder）
-[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；MediaStore 待提交条目的 URI 记入 SharedPreferences，提交或删除成功后移除，服务启动时经 cleanupStalePendingOutputs 按 ScreenRecordingPolicy.pendingMediaDisposition 清理进程被杀遗留的 IS_PENDING 条目；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
+[POS]: recording 包的设备适配层。ScreenRecordingService 经它读取当前方向的显示尺寸与旋转、准备 MediaStore 或应用专属目录输出目标、构造并配置 H264 MP4 MediaRecorder（includeAudio=true 时追加 MIC 源与 AAC 单声道 44.1kHz/128kbps，配置顺序为 source → outputFormat → outputFile → encoders → rates → prepare）、提交或删除输出（失败均记录 AppLog）；MediaStore 待提交条目的 URI 记入 SharedPreferences，提交或删除成功后移除；cleanupStalePendingOutputs 按 ScreenRecordingPolicy.pendingMediaDisposition 清理进程被杀遗留的 IS_PENDING 条目，经 ScreenRecordingPolicy.remainingPendingUris 只从当前集合移除本次已处置 URI（保留未处置与并发新增 URI，可重复调用幂等），应用启动后台 IO 协程与 ScreenRecordingService 启动时均调用，异常记录 AppLog 不抛出；提交后经 readSavedSegment 查询 MediaStore 分段的 SIZE/DURATION/DATE_ADDED 生成入库轻量数据（失败记录 AppLog 并回退 0，仅 API 29+ MediaStore 目标返回）；不持有任何资源生命周期，描述符关闭与释放由服务负责。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -124,36 +124,52 @@ internal class ScreenRecordingDevice(private val context: Context) {
         }
     }
 
-    /** 清理上次进程异常退出遗留的 IS_PENDING MediaStore 条目，避免永久不可见占用存储。 */
+    /**
+     * 清理上次进程异常退出遗留的 IS_PENDING MediaStore 条目，避免永久不可见占用存储。
+     * 仅从当前待清理集合移除本次已处置 URI，保留查询失败/删除失败与并发新增 URI，可重复调用幂等。
+     */
     fun cleanupStalePendingOutputs() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        val pending = synchronized(pendingLock) { pendingUris() }
-        if (pending.isEmpty()) return
-        val remaining = mutableSetOf<String>()
-        for (uriValue in pending) {
-            val uri = runCatching { Uri.parse(uriValue) }.getOrNull() ?: continue
-            val queryResult = queryPendingState(uri)
-            when (
-                ScreenRecordingPolicy.pendingMediaDisposition(
-                    queryFailed = queryResult == null,
-                    entryFound = queryResult?.entryFound == true,
-                    isPending = queryResult?.isPending == true,
-                )
-            ) {
-                PendingMediaDisposition.KEEP -> remaining.add(uriValue)
-                PendingMediaDisposition.FORGET -> Unit
-                PendingMediaDisposition.DELETE -> {
-                    val deleteFailed = runCatching {
-                        context.contentResolver.delete(uri, null, null)
-                    }.onFailure {
-                        AppLog.w(TAG, "删除遗留 IS_PENDING 录屏条目失败 uri=$uri", it)
-                    }.isFailure
-                    if (deleteFailed) remaining.add(uriValue)
+        try {
+            val pending = synchronized(pendingLock) { pendingUris() }
+            if (pending.isEmpty()) return
+            val resolved = mutableSetOf<String>()
+            for (uriValue in pending) {
+                val uri = runCatching { Uri.parse(uriValue) }.getOrNull()
+                if (uri == null) {
+                    resolved.add(uriValue)
+                    continue
+                }
+                val queryResult = queryPendingState(uri)
+                when (
+                    ScreenRecordingPolicy.pendingMediaDisposition(
+                        queryFailed = queryResult == null,
+                        entryFound = queryResult?.entryFound == true,
+                        isPending = queryResult?.isPending == true,
+                    )
+                ) {
+                    PendingMediaDisposition.KEEP -> Unit
+                    PendingMediaDisposition.FORGET -> resolved.add(uriValue)
+                    PendingMediaDisposition.DELETE -> {
+                        val deleteFailed = runCatching {
+                            context.contentResolver.delete(uri, null, null)
+                        }.onFailure {
+                            AppLog.w(TAG, "删除遗留 IS_PENDING 录屏条目失败 uri=$uri", it)
+                        }.isFailure
+                        if (!deleteFailed) resolved.add(uriValue)
+                    }
                 }
             }
-        }
-        synchronized(pendingLock) {
-            pendingPreferences().edit().putStringSet(KEY_PENDING_URIS, remaining).commit()
+            if (resolved.isEmpty()) return
+            synchronized(pendingLock) {
+                val current = pendingUris()
+                val updated = ScreenRecordingPolicy.remainingPendingUris(current, resolved)
+                if (updated != current) {
+                    pendingPreferences().edit().putStringSet(KEY_PENDING_URIS, updated).commit()
+                }
+            }
+        } catch (error: RuntimeException) {
+            AppLog.w(TAG, "清理遗留 IS_PENDING 录屏条目失败", error)
         }
     }
 
