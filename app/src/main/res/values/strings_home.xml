@@ -112,7 +112,10 @@
     <string name="home_import_result_open_action">打开</string>
     <string name="home_deep_link_invalid_format">链接格式不正确，无法打开。请返回首页重新选择媒体。</string>
     <string name="home_deep_link_invalid_target">链接指向的内容已失效或不在媒体库中。请返回首页重新选择媒体。</string>
-    <string name="external_media_ignored_format">已忽略 %1$d 个无法读取或不支持的文件</string>
+    <plurals name="external_media_ignored_format">
+        <item quantity="one">已忽略 %1$d 个无法读取或不支持的文件</item>
+        <item quantity="other">已忽略 %1$d 个无法读取或不支持的文件</item>
+    </plurals>
     <string name="home_network_clear_recent_confirm_title">清空最近记录？</string>
     <string name="home_network_clear_recent_confirm_message">将移除未收藏的最近记录，收藏条目会保留。</string>
     <string name="home_network_edit_entry">编辑链接与标题</string>

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态并保持横幅与设置卡一致；
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
 [POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -301,6 +301,21 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     }
 }
 
+/**
+ * 判断当前是否处于「已取消自动下载」的待重新下载状态：
+ * 已有可用新版本但未在检查/下载/等待 Wi-Fi、无错误且未忽略。
+ */
+internal fun isCancelledDownloadOffer(state: UpdateUiState): Boolean {
+    val available = state.availableVersionName ?: return false
+    return !state.offlineMode &&
+        state.readyVersionName == null &&
+        !state.checking &&
+        !state.downloading &&
+        !state.waitingForWifi &&
+        !state.hasError &&
+        state.skippedVersion != available
+}
+
 private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     return when (kind) {
@@ -323,8 +338,13 @@ private fun UpdateStatusBanner(
 ) {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     val progress = state.downloadProgress?.coerceIn(0f, 1f)
+    val cancelledOffer = kind == UpdateGlobalBannerKind.FOUND && isCancelledDownloadOffer(state)
     val message = when (kind) {
-        UpdateGlobalBannerKind.FOUND -> stringResource(R.string.update_banner_found, version)
+        UpdateGlobalBannerKind.FOUND -> if (cancelledOffer) {
+            stringResource(R.string.update_banner_download_cancelled, version)
+        } else {
+            stringResource(R.string.update_banner_found, version)
+        }
         UpdateGlobalBannerKind.DOWNLOADING -> if (progress != null) {
             stringResource(
                 R.string.update_banner_downloading_progress,
@@ -350,12 +370,18 @@ private fun UpdateStatusBanner(
         UpdateGlobalBannerKind.ERROR -> stringResource(R.string.update_retry_download)
         UpdateGlobalBannerKind.READY_SUSPENDED -> stringResource(R.string.update_now)
         UpdateGlobalBannerKind.WAITING_WIFI -> stringResource(R.string.update_download_on_mobile)
+        UpdateGlobalBannerKind.FOUND -> if (cancelledOffer) {
+            stringResource(R.string.update_redownload)
+        } else {
+            null
+        }
         else -> null
     }
     val action: (() -> Unit)? = when (kind) {
         UpdateGlobalBannerKind.ERROR -> onRetry
         UpdateGlobalBannerKind.READY_SUSPENDED -> onInstall
         UpdateGlobalBannerKind.WAITING_WIFI -> onDownloadOnMobile
+        UpdateGlobalBannerKind.FOUND -> if (cancelledOffer) onRetry else null
         else -> null
     }
     Surface(
@@ -544,6 +570,12 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     onClick = cancelWaitingForWifi,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            } else if (isCancelledDownloadOffer(state)) {
+                AppPrimaryButton(
+                    text = stringResource(R.string.update_redownload),
+                    onClick = updateManager::retryDownload,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             } else {
                 val busy = state.checking || state.downloading || state.waitingForWifi
                 val buttonText = if (state.offlineMode) {
@@ -638,6 +670,11 @@ private fun updateStatusText(state: UpdateUiState): String = when {
     state.waitingForWifi ->
         stringResource(
             R.string.update_status_waiting_for_wifi,
+            state.availableVersionName.orEmpty(),
+        )
+    isCancelledDownloadOffer(state) ->
+        stringResource(
+            R.string.update_status_download_cancelled,
             state.availableVersionName.orEmpty(),
         )
     state.hasError -> localizedUpdateError(state).orEmpty()

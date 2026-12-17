@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、error、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误、错误以 semantics.error 关联并在写库失败时聚焦输入框，创建成功焦点回到输入框）与按钮、标签搜索框与复数命中数提示、空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名弹窗（滚动 + imePadding）打开时自动聚焦并全选标签名，失败后将 semantics.error 关联输入框并回焦输入框；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误且不再重复显示独立错误条、写库失败时聚焦输入框，创建成功焦点回到输入框）与按钮、标签搜索框与复数命中数提示、空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）打开聚焦、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,7 +48,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -77,13 +76,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -178,10 +174,10 @@ private fun TagsScreen(
     onMergeTags: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
 ) {
     var newTagName by rememberSaveable { mutableStateOf("") }
-    var createError by remember { mutableStateOf<TagsError?>(null) }
-    var editingTag by remember { mutableStateOf<TagSummary?>(null) }
-    var mergingTag by remember { mutableStateOf<TagSummary?>(null) }
-    var deletingTag by remember { mutableStateOf<TagSummary?>(null) }
+    var createError by rememberSaveable { mutableStateOf<TagsError?>(null) }
+    var editingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var mergingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
     val initialFocusKey = if (tags.isEmpty()) "empty" else "list"
     val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = true,
@@ -281,10 +277,7 @@ private fun TagsScreen(
                             } else {
                                 Modifier
                             },
-                        )
-                        .semantics {
-                            if (createErrorText != null) error(createErrorText)
-                        },
+                        ),
                     singleLine = true,
                     enabled = !busy,
                     label = stringResource(R.string.tags_new_label),
@@ -306,13 +299,6 @@ private fun TagsScreen(
                     onClick = submitNewTag,
                     loading = busy,
                     enabled = !busy && newTagName.isNotBlank() && liveValidationError == null,
-                )
-            }
-            if (createErrorText != null) {
-                AppStatusMessage(
-                    text = createErrorText,
-                    severity = AppMessageSeverity.ERROR,
-                    modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
             if (tags.isEmpty()) {
@@ -390,8 +376,8 @@ private fun TagsScreen(
                             TagRow(
                                 tag = tag,
                                 enabled = !busy,
-                                onEdit = { editingTag = tag },
-                                onDelete = { deletingTag = tag },
+                                onEdit = { editingTagId = tag.id },
+                                onDelete = { deletingTagId = tag.id },
                             )
                         }
                     }
@@ -401,37 +387,37 @@ private fun TagsScreen(
         }
     }
 
-    val tagToEdit = editingTag
+    val tagToEdit = editingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
     if (tagToEdit != null) {
         EditTagDialog(
             tag = tagToEdit,
             busy = busy,
-            onDismiss = { editingTag = null },
+            onDismiss = { editingTagId = null },
             onRename = onRenameTag,
             onMerge = {
-                editingTag = null
-                mergingTag = tagToEdit
+                editingTagId = null
+                mergingTagId = tagToEdit.id
             },
         )
     }
-    val tagToMerge = mergingTag
+    val tagToMerge = mergingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
     if (tagToMerge != null) {
         MergeTagDialog(
             tags = tags,
             sourceTag = tagToMerge,
             busy = busy,
-            onDismiss = { mergingTag = null },
+            onDismiss = { mergingTagId = null },
             onMerge = onMergeTags,
         )
     }
-    val tagToDelete = deletingTag
+    val tagToDelete = deletingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
     if (tagToDelete != null) {
         DeleteTagDialog(
             tag = tagToDelete,
             busy = busy,
-            onDismiss = { deletingTag = null },
+            onDismiss = { deletingTagId = null },
             onConfirm = {
-                deletingTag = null
+                deletingTagId = null
                 onDeleteTag(tagToDelete.id)
             },
         )
@@ -468,14 +454,7 @@ private fun EditTagDialog(
     onRename: (Long, String, (TagsError?) -> Unit) -> Unit,
     onMerge: () -> Unit,
 ) {
-    var name by remember(tag.id) {
-        mutableStateOf(
-            TextFieldValue(
-                text = tag.name,
-                selection = TextRange(0, tag.name.length),
-            ),
-        )
-    }
+    var name by rememberSaveable(tag.id) { mutableStateOf(tag.name) }
     var editError by remember(tag.id) { mutableStateOf<TagsError?>(null) }
     val focusRequester = remember(tag.id) { FocusRequester() }
     val errorText = when (val currentError = editError) {
@@ -505,7 +484,7 @@ private fun EditTagDialog(
                     .verticalScroll(rememberScrollState())
                     .imePadding(),
             ) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
@@ -513,30 +492,15 @@ private fun EditTagDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .semantics {
-                            if (errorText != null) error(errorText)
-                        },
+                        .focusRequester(focusRequester),
                     singleLine = true,
                     enabled = !busy,
-                    label = {
-                        Text(
-                            text = stringResource(R.string.tags_name_placeholder),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
+                    label = stringResource(R.string.tags_name_placeholder),
                     isError = editError != null,
+                    errorMessage = errorText,
                     shape = MaterialTheme.shapes.small,
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = tagFieldColors(),
                 )
-                if (errorText != null) {
-                    AppStatusMessage(
-                        text = errorText,
-                        severity = AppMessageSeverity.ERROR,
-                        modifier = Modifier.padding(top = Spacing.s4),
-                    )
-                }
                 Spacer(Modifier.height(Spacing.s8))
                 AppTextButton(
                     onClick = onMerge,
@@ -559,7 +523,7 @@ private fun EditTagDialog(
         confirmButton = {
             AppTextButton(
                 onClick = {
-                    onRename(tag.id, name.text) { resultError ->
+                    onRename(tag.id, name) { resultError ->
                         if (resultError == null) {
                             onDismiss()
                         } else {

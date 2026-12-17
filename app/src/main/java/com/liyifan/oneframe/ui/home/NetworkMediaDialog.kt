@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.outline，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
+[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.controlBorder，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField；清除最近确认弹窗与编辑目标经 rememberSaveable 保存 URL 并随旋转恢复，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -119,9 +119,12 @@ internal fun NetworkMediaDialog(
             ),
         )
     }
-    var limitNotice by remember { mutableStateOf<String?>(null) }
-    var showClearRecentConfirm by remember { mutableStateOf(false) }
-    var editingEntry by remember { mutableStateOf<NetworkMediaEntry?>(null) }
+    var limitNotice by rememberSaveable { mutableStateOf<String?>(null) }
+    var showClearRecentConfirm by rememberSaveable { mutableStateOf(false) }
+    var editingEntryUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingEntry = editingEntryUrl?.let { url ->
+        entries.firstOrNull { entry -> NetworkMediaHistoryPolicy.urlKey(entry.url) == NetworkMediaHistoryPolicy.urlKey(url) }
+    }
     val favoriteLimitNotice = stringResource(R.string.home_network_favorite_limit_reached)
     val notSavedNotice = stringResource(R.string.home_network_not_saved_limit)
     val persistHistory: (List<NetworkMediaEntry>) -> Unit = { updated ->
@@ -181,7 +184,7 @@ internal fun NetworkMediaDialog(
         sheetState = sheetState,
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
         Column(
@@ -334,7 +337,7 @@ internal fun NetworkMediaDialog(
                                     null
                                 }
                             },
-                            onEdit = { editingEntry = entry },
+                            onEdit = { editingEntryUrl = entry.url },
                             onRemove = {
                                 persistHistory(
                                     NetworkMediaHistoryPolicy.removeEntry(entries, entry.url),
@@ -416,7 +419,7 @@ internal fun NetworkMediaDialog(
         val editUrlError = editUrlValidation?.let { networkUrlErrorMessage(it) }
         val canSaveEdit = editUrl.isNotBlank() && editUrlValidation == null
         AppAlertDialog(
-            onDismissRequest = { editingEntry = null },
+            onDismissRequest = { editingEntryUrl = null },
             initialFocus = AlertDialogInitialFocus.NONE,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
@@ -497,7 +500,7 @@ internal fun NetworkMediaDialog(
                         } else {
                             persistHistory(updated)
                             limitNotice = null
-                            editingEntry = null
+                            editingEntryUrl = null
                         }
                     },
                     enabled = canSaveEdit,
@@ -512,7 +515,7 @@ internal fun NetworkMediaDialog(
             },
             dismissButton = {
                 AppTextButton(
-                    onClick = { editingEntry = null },
+                    onClick = { editingEntryUrl = null },
                     modifier = Modifier.heightIn(min = Spacing.s48),
                 ) {
                     Text(

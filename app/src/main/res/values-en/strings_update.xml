@@ -77,4 +77,7 @@
     <string name="update_unskip_version">Unskip and check again</string>
     <string name="update_banner_dismiss">Dismiss update notice</string>
     <string name="update_cancel_download">Cancel auto-download</string>
+    <string name="update_redownload">Download again</string>
+    <string name="update_banner_download_cancelled">Auto-download of new version %1$s was cancelled</string>
+    <string name="update_status_download_cancelled">New version %1$s found; auto-download cancelled. You can download it again.</string>
 </resources>

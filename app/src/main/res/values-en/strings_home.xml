@@ -112,7 +112,10 @@
     <string name="home_import_result_open_action">Open</string>
     <string name="home_deep_link_invalid_format">Invalid link format. Go back to the home screen and choose media again.</string>
     <string name="home_deep_link_invalid_target">The linked content is no longer available. Go back to the home screen and choose media again.</string>
-    <string name="external_media_ignored_format">Ignored %1$d unreadable or unsupported files</string>
+    <plurals name="external_media_ignored_format">
+        <item quantity="one">Ignored %1$d unreadable or unsupported file</item>
+        <item quantity="other">Ignored %1$d unreadable or unsupported files</item>
+    </plurals>
     <string name="home_network_clear_recent_confirm_title">Clear recent entries?</string>
     <string name="home_network_clear_recent_confirm_message">Non-favorite recent entries will be removed. Favorites are kept.</string>
     <string name="home_network_edit_entry">Edit link and title</string>

@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -40,7 +41,10 @@ class FavoritesViewModelTest {
         val tagDao: FakeTagDao,
     )
 
-    private fun createFixture(scope: kotlinx.coroutines.CoroutineScope): Fixture {
+    private fun createFixture(
+        scope: kotlinx.coroutines.CoroutineScope,
+        folderSourcePath: String = "Movies",
+    ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
                 makeMediaItem(
@@ -75,7 +79,7 @@ class FavoritesViewModelTest {
         )
         val folderDao = FakeImportedFolderDao(
             initial = listOf(
-                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = folderSourcePath, importedAt = 1L),
             ),
             mediaDao = mediaDao,
         )
@@ -249,4 +253,30 @@ class FavoritesViewModelTest {
         )
         assertEquals(listOf(1L, 2L), (viewModel.uiState.value as FavoritesUiState.Ready).entryIds())
     }
+
+    @Test
+    fun empty_tag_filter_keeps_unfiltered_total_and_root_uses_source_path() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope, folderSourcePath = "")
+        val emptyTagId = fixture.tagDao.insertTag(TagEntity(name = "Empty", createdAt = 2L))
+        val viewModel = fixture.viewModel
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        val ready = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(2, ready.allFavoritesCount)
+        assertTrue(ready.groups.isNotEmpty())
+        assertTrue(ready.groups.all { group -> group.isLibraryRoot })
+        assertTrue(ready.groups.flatMap { group -> group.entries }.all { entry -> entry.isLibraryRoot })
+
+        viewModel.setTagFilter(emptyTagId)
+        advanceUntilIdle()
+        val filtered = viewModel.uiState.value as FavoritesUiState.Ready
+        assertEquals(emptyTagId, filtered.selectedTagId)
+        assertEquals(2, filtered.allFavoritesCount)
+        assertEquals(0, filtered.stats.totalCount)
+        assertTrue(filtered.groups.isEmpty())
+    }
+
 }

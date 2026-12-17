@@ -25,8 +25,7 @@
     <string name="favorites_remove_favorite">取消收藏</string>
     <string name="favorites_tag_chip_label">标签</string>
     <string name="favorites_tag_chip_label_with_name">标签：%1$s</string>
-    <string name="favorites_tag_state_selected">当前标签：%1$s，点按打开标签菜单</string>
-    <string name="favorites_tag_state_unselected">当前为全部标签，点按打开标签菜单</string>
+    <string name="favorites_tag_state_hint">点按打开标签菜单</string>
     <string name="favorites_all_tags">全部标签</string>
     <plurals name="favorites_tag_item_count">
         <item quantity="one">%1$d 个</item>
@@ -93,4 +92,5 @@
     <string name="favorites_message_clear_all_failed">清除收藏失败，请重试</string>
     <string name="favorites_hide_media_format">隐藏「%1$s」</string>
     <string name="favorites_remove_favorite_format">取消收藏「%1$s」</string>
+    <string name="favorites_row_actions_format">「%1$s」的更多操作</string>
 </resources>

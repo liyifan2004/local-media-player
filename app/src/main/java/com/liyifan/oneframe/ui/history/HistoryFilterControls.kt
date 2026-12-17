@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics.stateDescription、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（AppSpacing、Spacing、appColors）、domain（HistoryFilter、TagSummary）
 [OUTPUT]: 导出内部可组合 HistoryFilterChips、historyFilterLabel 与文件内私有 HistoryTagFilterChip、HistoryTagMenuOption
-[POS]: ui/history 的筛选控件层。HistoryFilterChips 渲染横向滚动的标签下拉入口（固定行首）与类型单选芯片（全部/视频/音频/收藏/未看完，内层 selectableGroup 单选组、48dp 最小触达）；标签芯片为 Role.Button，显示「标签」或「标签：名称」并以「打开标签菜单」描述当前筛选，48dp 触达，菜单含全部标签与各标签复数媒体数、Check 高亮、48dp 项高，经 returnFocusRequester 关闭后归还触发芯片；无标签且未选中标签时隐藏入口；全部用户可见文案取自 strings_history 中英资源，只接受状态与回调，不持有业务状态。
+[POS]: ui/history 的筛选控件层。HistoryFilterChips 渲染横向滚动的标签下拉入口（固定行首）与类型单选芯片（全部/视频/音频/收藏/未看完，内层 selectableGroup 单选组、48dp 最小触达）；标签芯片为 Role.Button，显示「标签」或「标签：名称」，stateDescription 仅保留「点按打开标签菜单」操作提示，48dp 触达，菜单含全部标签与各标签复数媒体数、Check 高亮、48dp 项高，经 returnFocusRequester 关闭后归还触发芯片；无标签且未选中标签时隐藏入口；全部用户可见文案取自 strings_history 中英资源，只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -115,11 +115,7 @@ private fun HistoryTagFilterChip(
     } else {
         stringResource(R.string.history_tag_filter_label)
     }
-    val stateDescriptionText = if (selectedTag != null) {
-        stringResource(R.string.history_tag_state_selected, selectedTag.name)
-    } else {
-        stringResource(R.string.history_tag_state_unselected)
-    }
+    val stateDescriptionText = stringResource(R.string.history_tag_state_hint)
     var menuExpanded by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
     Box {

@@ -24,8 +24,7 @@
     <string name="folder_filter_favorites">Favorites</string>
     <string name="folder_tag_chip_with_name">Tag: %1$s</string>
     <string name="folder_tag_chip_empty">Tag</string>
-    <string name="folder_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
-    <string name="folder_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
+    <string name="folder_tag_state_hint">Tap to open the tag menu</string>
     <string name="folder_all_tags">All tags</string>
     <string name="folder_selected">Selected</string>
     <string name="folder_sort_field_name">Name</string>

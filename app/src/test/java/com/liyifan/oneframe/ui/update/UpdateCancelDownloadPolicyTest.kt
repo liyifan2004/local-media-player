@@ -7,6 +7,7 @@
 
 package com.liyifan.oneframe.ui.update
 
+import com.liyifan.oneframe.update.UpdateUiState
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,4 +33,50 @@ class UpdateCancelDownloadPolicyTest {
         val skipCalls = Regex("""updateManager\.skipCurrentVersion\(\)""").findAll(source).count()
         assertTrue("skipCurrentVersion 只保留忽略版本确认弹窗中的唯一调用", skipCalls == 1)
     }
+
+    @Test
+    fun cancelled_download_offer_detects_stable_available_state_only() {
+        val cancelled = UpdateUiState(
+            currentVersionName = "0.9.10",
+            availableVersionName = "0.9.11",
+            lastCheckedAtMs = 1_000L,
+        )
+        assertTrue(isCancelledDownloadOffer(cancelled))
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(waitingForWifi = true),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(downloading = true),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(readyVersionName = "0.9.11"),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(skippedVersion = "0.9.11"),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(availableVersionName = null),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(errorMessage = "failed"),
+            ),
+        )
+        assertFalse(
+            isCancelledDownloadOffer(
+                cancelled.copy(offlineMode = true),
+            ),
+        )
+    }
+
 }

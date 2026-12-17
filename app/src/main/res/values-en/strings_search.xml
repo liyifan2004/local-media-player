@@ -40,8 +40,7 @@
     <string name="search_favorites_state_off">Favorites filter off, tap to turn on</string>
     <string name="search_tag_chip_format">Tag: %1$s</string>
     <string name="search_tag_chip_empty">Tag</string>
-    <string name="search_tag_state_selected_format">Current tag: %1$s. Tap to open the tag menu.</string>
-    <string name="search_tag_state_unselected">All tags shown. Tap to open the tag menu.</string>
+    <string name="search_tag_state_hint">Tap to open the tag menu</string>
     <string name="search_all_tags">All Tags</string>
     <plurals name="search_tag_media_count_format">
         <item quantity="one">%1$d item</item>
@@ -81,4 +80,5 @@
     <string name="search_favorite_add_format">Add %1$s to favorites</string>
     <string name="search_favorite_remove_format">Remove %1$s from favorites</string>
     <string name="search_hide_media_format">Hide %1$s</string>
+    <string name="search_row_actions_format">More actions for %1$s</string>
 </resources>

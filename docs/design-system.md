@@ -282,7 +282,7 @@ omitted: []
 - 音频页控制始终可见；系统栏图标跟随当前主题明暗。
 
 ### 6.7 底部弹层
-- 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `outline`，内容区左右 20dp、底部 24dp + 导航栏安全区。
+- 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区。
 - 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
 

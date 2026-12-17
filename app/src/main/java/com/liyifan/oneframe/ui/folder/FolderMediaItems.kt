@@ -236,7 +236,7 @@ internal fun MediaGridTile(
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
             highlightColor = appColors.accent,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(Spacing.s4))

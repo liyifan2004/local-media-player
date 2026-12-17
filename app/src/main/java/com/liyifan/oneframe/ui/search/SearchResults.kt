@@ -1,17 +1,19 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（MediaOverlayTokens.ProgressTrack、appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/DropdownMenuItem/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（MediaOverlayTokens.ProgressTrack、appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息、48dp 标题含当前媒体的隐藏与收藏星标，行点击声明 Role.Button，标题与位置允许两行，观看状态与标签芯片使用 FlowRow 换行，不持有业务状态；无障碍标签与元信息文案取自字符串资源。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息，主体行点击声明 Role.Button，尾部单一 48dp 更多操作菜单收纳收藏与隐藏，标题与位置允许两行；行宽不足或字体倍率 ≥1.3 时操作按钮移至正文下方保证文字列可读，观看状态与标签芯片使用 FlowRow 换行，不持有业务状态；无障碍标签与元信息文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.search
 import androidx.compose.ui.unit.Dp
 
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,20 +23,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -98,7 +108,6 @@ internal fun SearchResultList(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchResultRow(
     result: SearchResultItem,
@@ -106,6 +115,128 @@ private fun SearchResultRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onHide: () -> Unit,
+) {
+    val item = result.item
+    var menuExpanded by remember { mutableStateOf(false) }
+    val menuTriggerRequester = remember { FocusRequester() }
+    val actionsLabel = stringResource(R.string.search_row_actions_format, item.title)
+    val favoriteLabel = stringResource(
+        if (item.isFavorite) {
+            R.string.search_favorite_remove
+        } else {
+            R.string.search_favorite_add
+        },
+    )
+    val hideLabel = stringResource(R.string.search_hide_media)
+    val actionsMenu: @Composable () -> Unit = {
+        Box {
+            AppFocusIconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier
+                    .size(AppComponentTokens.IconButtonSize)
+                    .focusRequester(menuTriggerRequester),
+            ) {
+                Icon(
+                    imageVector = AppIcons.MoreVert,
+                    contentDescription = actionsLabel,
+                    tint = appColors.textTertiary,
+                    modifier = Modifier.size(AppIconSize.s24),
+                )
+            }
+            AppDropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                returnFocusRequester = menuTriggerRequester,
+            ) {
+                DropdownMenuItem(
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                    text = {
+                        Text(
+                            text = favoriteLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,
+                            contentDescription = null,
+                            tint = if (item.isFavorite) appColors.accent else appColors.textSecondary,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleFavorite()
+                    },
+                )
+                DropdownMenuItem(
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                    text = {
+                        Text(
+                            text = hideLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.VisibilityOff,
+                            contentDescription = null,
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onHide()
+                    },
+                )
+            }
+        }
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useStackedActions = maxWidth < CompactRowWidthThreshold ||
+            LocalDensity.current.fontScale >= LargeFontScaleThreshold
+        if (useStackedActions) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SearchResultRowMain(
+                    result = result,
+                    query = query,
+                    onClick = onClick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    actionsMenu()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchResultRowMain(
+                    result = result,
+                    query = query,
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f),
+                )
+                actionsMenu()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchResultRowMain(
+    result: SearchResultItem,
+    query: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val item = result.item
     val durationMs = item.durationMs
@@ -134,15 +265,6 @@ private fun SearchResultRow(
             formatDuration(durationMs),
         )
     }
-    val favoriteContentDescription = stringResource(
-        if (item.isFavorite) {
-            R.string.search_favorite_remove_format
-        } else {
-            R.string.search_favorite_add_format
-        },
-        item.title,
-    )
-    val hideContentDescription = stringResource(R.string.search_hide_media_format, item.title)
     val locationText = if (result.isRootLocation) {
         stringResource(R.string.search_location_root)
     } else {
@@ -155,8 +277,7 @@ private fun SearchResultRow(
             MediaSearchPolicy.matchRanges(item.fileName, query).isNotEmpty()
     }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(MaterialTheme.shapes.small)
             .clickable(
                 onClickLabel = stringResource(R.string.search_play_action),
@@ -262,27 +383,8 @@ private fun SearchResultRow(
                 MediaTagChips(tags = result.tags, onEditTags = null)
             }
         }
-        AppFocusIconButton(
-            onClick = onHide,
-            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-        ) {
-            Icon(
-                imageVector = AppIcons.VisibilityOff,
-                contentDescription = hideContentDescription,
-                tint = appColors.textTertiary,
-                modifier = Modifier.size(AppIconSize.s24),
-            )
-        }
-        AppFocusIconButton(
-            onClick = onToggleFavorite,
-            modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-        ) {
-            Icon(
-                imageVector = if (item.isFavorite) AppIcons.Star else AppIcons.StarBorder,
-                contentDescription = favoriteContentDescription,
-                tint = if (item.isFavorite) appColors.accent else appColors.textTertiary,
-                modifier = Modifier.size(AppIconSize.s24),
-            )
-        }
     }
 }
+
+private val CompactRowWidthThreshold: Dp = Spacing.s176 * 2f
+private const val LargeFontScaleThreshold = 1.3f

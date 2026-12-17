@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态与筛选空态带 polite liveRegion；TV/键盘输入下首次就绪才聚焦空态主按钮或首条收藏（返回页面不覆盖焦点记忆），触屏手机不主动请求。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态与筛选空态带 polite liveRegion；TV/键盘输入下首次就绪才聚焦空态主按钮或首条收藏（返回页面不覆盖焦点记忆），触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -140,7 +140,7 @@ fun FavoritesRoute(
             }
         }
     }
-    var showClearAllDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by rememberSaveable { mutableStateOf(false) }
     val playlistExport = rememberFavoritesPlaylistExport(
         onMessage = { text -> snackbarQueue.trySend(FavoritesSnackbarEvent.Plain(text)) },
     )
@@ -193,7 +193,7 @@ fun FavoritesRoute(
         onHideItem = viewModel::hideFavorite,
     )
     if (showClearAllDialog) {
-        val totalCount = (uiState as? FavoritesUiState.Ready)?.stats?.totalCount ?: 0
+        val totalCount = (uiState as? FavoritesUiState.Ready)?.allFavoritesCount ?: 0
         AppAlertDialog(
             onDismissRequest = { showClearAllDialog = false },
             initialFocus = AlertDialogInitialFocus.DISMISS,
@@ -299,7 +299,7 @@ private fun FavoritesScreen(
         ?: 0
     val initialFocusKey: String? = when {
         readyState == null -> null
-        readyState.stats.totalCount == 0 -> "empty"
+        readyState.allFavoritesCount == 0 -> "empty"
         readyState.groups.isEmpty() -> "filtered-empty"
         else -> "list"
     }
@@ -319,6 +319,7 @@ private fun FavoritesScreen(
                 actions = {
                     FavoritesPlayQueueMenu(
                         mediaCount = visibleFavoriteCount,
+                        libraryCount = readyState?.allFavoritesCount ?: 0,
                         onPlayAll = onPlayAll,
                         onShuffleAll = onShuffleAll,
                         onExportPlaylist = onExportPlaylist,
@@ -356,7 +357,7 @@ private fun FavoritesScreen(
                 DelayedLoadingIndicator()
             }
 
-            is FavoritesUiState.Ready -> if (state.stats.totalCount == 0) {
+            is FavoritesUiState.Ready -> if (state.allFavoritesCount == 0) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()

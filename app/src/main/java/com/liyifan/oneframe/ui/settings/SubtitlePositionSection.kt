@@ -43,7 +43,8 @@ internal fun SubtitlePositionSection(
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .selectableGroup(),
+            .selectableGroup()
+            .semantics { contentDescription = sectionTitle },
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
     ) {

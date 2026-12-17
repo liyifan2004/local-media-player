@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain.MediaType
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain.MediaType
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，行卡片经 AppCardContainer 渲染，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import androidx.compose.runtime.withFrameNanos
 
 import androidx.compose.runtime.saveable.rememberSaveable
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +61,7 @@ import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -80,7 +79,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collect
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
@@ -92,7 +90,7 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    var showUnhideAllConfirm by remember { mutableStateOf(false) }
+    var showUnhideAllConfirm by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -362,12 +360,7 @@ private fun HiddenMediaRow(
     onUnhide: () -> Unit,
 ) {
     val unhideDescription = stringResource(R.string.hidden_unhide_content_description, item.title)
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    AppCardContainer(padding = Spacing.none) {
         Row(
             modifier = Modifier.padding(Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,

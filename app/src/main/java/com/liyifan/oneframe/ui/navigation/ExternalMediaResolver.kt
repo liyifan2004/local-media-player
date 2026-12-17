@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers.IO/withContext）、androidx.navigation.NavHostController、R.string 的 external_media_unsupported/external_media_no_progress/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
+[INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers.IO/withContext）、androidx.navigation.NavHostController、R.string/R.plurals 的 external_media_unsupported/external_media_no_progress/external_media_ignored_format/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
 [OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal ExternalMediaResolution/resolveExternalMediaItemsWithFailures、internal resolveExternalMediaItems 与 internal isGenericMimeType
-[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；记录被忽略的 URI 数量并在部分失败时 Toast 告知用户；整队列写入一次性交接后重建播放页。
+[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；记录被忽略的 URI 数量并在部分失败时经复数资源 Toast 告知用户；整队列写入一次性交接后重建播放页。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,7 +50,11 @@ internal suspend fun openIncomingExternalMedia(
     if (ignoredCount > 0) {
         Toast.makeText(
             context,
-            context.getString(R.string.external_media_ignored_format, ignoredCount),
+            context.resources.getQuantityString(
+                R.plurals.external_media_ignored_format,
+                ignoredCount,
+                ignoredCount,
+            ),
             Toast.LENGTH_LONG,
         ).show()
     }

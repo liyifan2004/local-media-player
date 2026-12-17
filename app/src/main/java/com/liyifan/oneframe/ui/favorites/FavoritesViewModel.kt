@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
-[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
-[POS]: ui/favorites 的状态持有者。将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）和一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按结构化字段写入 isLibraryRoot；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction（恢复收藏或恢复显示，失败保留快照并提示）、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
+[OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection、allFavoritesCount 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed / ClearedAll / ClearAllFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup（含结构化 isLibraryRoot）
+[POS]: ui/favorites 的状态持有者。将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）和一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 按当前标签筛选范围汇总总数与类型计数、groupFavoritesByLocation 生成位置分组并按文件夹 sourcePath 为空且 parentPath 为空写入结构化 isLibraryRoot；Ready.allFavoritesCount 保留未筛选收藏总数供空库判定与清除全部计数；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction（恢复收藏或恢复显示，失败保留快照并提示）、clearAllFavorites（批量取消全部收藏并提示数量/失败）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -84,6 +84,8 @@ sealed interface FavoritesUiState {
         val tags: List<TagSummary> = emptyList(),
         val sortField: MediaSortField = MediaSortField.NAME,
         val sortDirection: SortDirection = SortDirection.ASC,
+        /** 未应用标签筛选时的全部收藏数量，用于区分空库与筛选无结果。 */
+        val allFavoritesCount: Int = 0,
         val message: FavoritesMessage? = null,
     ) : FavoritesUiState {
         /** 当前是否启用了标签筛选。 */
@@ -373,6 +375,7 @@ class FavoritesViewModel(
         tagContext: FavoritesTagContext,
     ): FavoritesUiState.Ready {
         val folderNames = folders.associate { it.id to it.name }
+        val folderSourcePaths = folders.associate { it.id to it.sourcePath }
         val keys = favorites.map { item ->
             FavoritesKey(
                 id = item.id,
@@ -401,7 +404,8 @@ class FavoritesViewModel(
                 sortDirection = options.sortDirection,
             ),
         ).mapNotNull { group ->
-            val isLibraryRoot = folderNames[group.folderId].isNullOrBlank() && group.parentPath.isBlank()
+            val isLibraryRoot = folderSourcePaths[group.folderId]?.isBlank() == true &&
+                group.parentPath.isBlank()
             val entries = group.itemIds.mapNotNull { id ->
                 entriesById[id]?.let { item ->
                     FavoriteEntry(
@@ -445,6 +449,7 @@ class FavoritesViewModel(
             tags = tagContext.tags,
             sortField = options.sortField,
             sortDirection = options.sortDirection,
+            allFavoritesCount = keys.size,
         )
     }
 

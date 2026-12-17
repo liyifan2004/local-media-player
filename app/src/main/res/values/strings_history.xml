@@ -36,8 +36,7 @@
     <string name="history_tag_filter_label">标签</string>
     <string name="history_tag_filter_selected_format">标签：%1$s</string>
     <string name="history_tag_all">全部标签</string>
-    <string name="history_tag_state_selected">当前标签：%1$s，点按打开标签菜单</string>
-    <string name="history_tag_state_unselected">当前为全部标签，点按打开标签菜单</string>
+    <string name="history_tag_state_hint">点按打开标签菜单</string>
     <plurals name="history_tag_media_count_format">
         <item quantity="one">%1$d 个</item>
         <item quantity="other">%1$d 个</item>

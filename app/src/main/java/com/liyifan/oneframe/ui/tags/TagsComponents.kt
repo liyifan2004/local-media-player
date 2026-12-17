@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、MaterialTheme、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors、appOutlinedTextFieldColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（委托主题 appOutlinedTextFieldColors 的统一输入框配色）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、带 liveRegion 的无匹配搜索空态与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称；tagFieldColors 同时供新建输入框与编辑弹窗复用。
+[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（Icon、MaterialTheme、Text）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppCardContainer、AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出内部 TagRow（标签行，经 AppCardContainer 渲染）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）与 TagsSearchEmptyState（无匹配空态）
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、带 liveRegion 的无匹配搜索空态与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,6 @@
 package com.liyifan.oneframe.ui.tags
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,9 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.remember
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,15 +41,13 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.appOutlinedTextFieldColors
-import com.liyifan.oneframe.ui.theme.controlBorder
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun TagsSearchField(
@@ -139,12 +134,7 @@ internal fun TagRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    AppCardContainer(padding = Spacing.none) {
         Row(
             modifier = Modifier.padding(
                 start = Spacing.s16,
@@ -196,6 +186,3 @@ internal fun TagRow(
         }
     }
 }
-
-@Composable
-internal fun tagFieldColors(): TextFieldColors = appOutlinedTextFieldColors()

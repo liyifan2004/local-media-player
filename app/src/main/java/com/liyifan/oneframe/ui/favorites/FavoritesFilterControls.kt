@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle/FileDownload）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 internal FavoritesTagFilterChip、FavoritesSortMenu、FavoritesPlayQueueMenu（Compose 文案取自 favorites_* 字符串资源），保留非 Composable 排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
-[POS]: ui/favorites 的标签筛选、排序与播放菜单控件层。FavoritesTagFilterChip 是 48dp Role.Button 标签下拉芯片（选中显示「标签：名称」并以「打开标签菜单」描述当前筛选，菜单含全部标签与各标签复数媒体数、Check 高亮、无标签时隐藏，经 returnFocusRequester 归还焦点）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），可见文案与无障碍描述取自 favorites_* 字符串资源；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」「导出 M3U 播放列表」「清除全部收藏」DropdownMenu（导出中禁用并更新 stateDescription，带当前可见数量语义，可见收藏为空时不渲染）；各下拉菜单关闭后把焦点归还触发芯片或图标按钮；只接受状态与回调，不持有业务状态。
+[POS]: ui/favorites 的标签筛选、排序与播放菜单控件层。FavoritesTagFilterChip 是 48dp Role.Button 标签下拉芯片（选中显示「标签：名称」，stateDescription 仅保留「点按打开标签菜单」操作提示，菜单含全部标签与各标签复数媒体数、Check 高亮、无标签时隐藏，经 returnFocusRequester 归还焦点）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），可见文案与无障碍描述取自 favorites_* 字符串资源；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」「导出 M3U 播放列表」「清除全部收藏」DropdownMenu（导出中禁用并更新 stateDescription，带当前可见数量语义；按 libraryCount 判断渲染，可见收藏为空时隐藏播放/随机/导出但保留清除全部收藏）；各下拉菜单关闭后把焦点归还触发芯片或图标按钮；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -101,11 +101,7 @@ internal fun FavoritesTagFilterChip(
     } else {
         stringResource(R.string.favorites_tag_chip_label)
     }
-    val chipStateDescription = if (selectedTag != null) {
-        stringResource(R.string.favorites_tag_state_selected, selectedTag.name)
-    } else {
-        stringResource(R.string.favorites_tag_state_unselected)
-    }
+    val chipStateDescription = stringResource(R.string.favorites_tag_state_hint)
     Box {
         ChoiceChip(
             text = chipText,
@@ -309,13 +305,15 @@ private fun FavoritesSortMenuOption(
 @Composable
 internal fun FavoritesPlayQueueMenu(
     mediaCount: Int,
+    libraryCount: Int = mediaCount,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
     onExportPlaylist: () -> Unit,
     exportInProgress: Boolean = false,
     onClearAll: (() -> Unit)? = null,
 ) {
-    if (mediaCount <= 0) return
+    if (libraryCount <= 0) return
+    val hasVisibleFavorites = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
     val queueStateDescription = pluralStringResource(
@@ -365,92 +363,96 @@ internal fun FavoritesPlayQueueMenu(
             onDismissRequest = { menuExpanded = false },
             returnFocusRequester = triggerFocusRequester,
         ) {
-            DropdownMenuItem(
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = playAllStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.favorites_play_all),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textPrimary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.PlaylistPlay,
-                        contentDescription = null,
-                        tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onPlayAll()
-                },
-            )
-            DropdownMenuItem(
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = shuffleAllStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.favorites_shuffle_all),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.textPrimary,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.Shuffle,
-                        contentDescription = null,
-                        tint = appColors.textSecondary,
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onShuffleAll()
-                },
-            )
-            DropdownMenuItem(
-                enabled = !exportInProgress,
-                modifier = Modifier
-                    .heightIn(min = AppComponentTokens.TouchTarget)
-                    .semantics { stateDescription = exportStateDescription },
-                text = {
-                    Text(
-                        text = stringResource(R.string.favorites_export_playlist),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (exportInProgress) {
-                            appColors.textTertiary
-                        } else {
-                            appColors.textPrimary
-                        },
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.FileDownload,
-                        contentDescription = null,
-                        tint = if (exportInProgress) {
-                            appColors.textTertiary
-                        } else {
-                            appColors.textSecondary
-                        },
-                        modifier = Modifier.size(AppIconSize.s20),
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onExportPlaylist()
-                },
-            )
-            if (onClearAll != null) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = Spacing.s4),
-                    color = appColors.borderSubtle,
+            if (hasVisibleFavorites) {
+                DropdownMenuItem(
+                    modifier = Modifier
+                        .heightIn(min = AppComponentTokens.TouchTarget)
+                        .semantics { stateDescription = playAllStateDescription },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.favorites_play_all),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.PlaylistPlay,
+                            contentDescription = null,
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onPlayAll()
+                    },
                 )
+                DropdownMenuItem(
+                    modifier = Modifier
+                        .heightIn(min = AppComponentTokens.TouchTarget)
+                        .semantics { stateDescription = shuffleAllStateDescription },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.favorites_shuffle_all),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.Shuffle,
+                            contentDescription = null,
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onShuffleAll()
+                    },
+                )
+                DropdownMenuItem(
+                    enabled = !exportInProgress,
+                    modifier = Modifier
+                        .heightIn(min = AppComponentTokens.TouchTarget)
+                        .semantics { stateDescription = exportStateDescription },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.favorites_export_playlist),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (exportInProgress) {
+                                appColors.textTertiary
+                            } else {
+                                appColors.textPrimary
+                            },
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.FileDownload,
+                            contentDescription = null,
+                            tint = if (exportInProgress) {
+                                appColors.textTertiary
+                            } else {
+                                appColors.textSecondary
+                            },
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onExportPlaylist()
+                    },
+                )
+            }
+            if (onClearAll != null) {
+                if (hasVisibleFavorites) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = Spacing.s4),
+                        color = appColors.borderSubtle,
+                    )
+                }
                 DropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {

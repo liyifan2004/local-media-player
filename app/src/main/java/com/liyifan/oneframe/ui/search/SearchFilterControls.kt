@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（FlowRow/布局/selectableGroup）、Material3（DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics（Role/stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components（ChoiceChip、AppDropdownMenu）、ui.theme、domain（MediaSearchFilter、TagSummary）
 [OUTPUT]: 导出内部 FilterChips 横向筛选行、mediaSearchFilterLabel 可组合标签映射与文件内私有 TagFilterChip、TagFilterMenuOption
-[POS]: ui/search 的筛选控件层。FilterChips 以 FlowRow 换行渲染标签下拉入口（固定行首）＋类型单选芯片（内层 selectableGroup 单选组）＋收藏开关芯片（Role.Switch），避免窄屏裁切；全部芯片 48dp 最小触达，标签芯片为 Role.Button，显示「标签：名称」并以「打开标签菜单」描述当前筛选，无标签时隐藏标签入口，经 AppDropdownMenu returnFocusRequester 在菜单关闭后归还触发芯片焦点；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的筛选控件层。FilterChips 以 FlowRow 换行渲染标签下拉入口（固定行首）＋类型单选芯片（内层 selectableGroup 单选组）＋收藏开关芯片（toggleable Role.Switch，不重复 stateDescription），避免窄屏裁切；全部芯片 48dp 最小触达，标签芯片为 Role.Button，显示「标签：名称」，stateDescription 仅保留「点按打开标签菜单」操作提示，无标签时隐藏标签入口，经 AppDropdownMenu returnFocusRequester 在菜单关闭后归还触发芯片焦点；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,12 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
@@ -50,6 +57,7 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
@@ -85,13 +93,6 @@ internal fun FilterChips(
                 onTagFilterChange = onTagFilterChange,
             )
         }
-        val favoritesStateDescription = stringResource(
-            if (favoritesOnly) {
-                R.string.search_favorites_state_on
-            } else {
-                R.string.search_favorites_state_off
-            },
-        )
         FlowRow(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -109,17 +110,50 @@ internal fun FilterChips(
                     )
                 }
         }
-        ChoiceChip(
-            text = stringResource(R.string.search_filter_favorites),
-            selected = favoritesOnly,
-            onClick = onToggleFavoritesOnly,
-            role = Role.Switch,
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .semantics {
-                    stateDescription = favoritesStateDescription
+        FavoritesToggleChip(
+            label = stringResource(R.string.search_filter_favorites),
+            checked = favoritesOnly,
+            onCheckedChange = { onToggleFavoritesOnly() },
+        )
+    }
+}
+
+@Composable
+private fun FavoritesToggleChip(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (checked) appColors.accent else appColors.surfaceElevated)
+            .then(
+                if (checked) {
+                    Modifier
+                } else {
+                    Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)
                 },
-            shape = MaterialTheme.shapes.small,
+            )
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .widthIn(min = AppComponentTokens.ChipMinWidth)
+            .heightIn(min = AppComponentTokens.ChipMinHeight)
+            .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (checked) appColors.onAccent else appColors.textSecondary,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -137,11 +171,7 @@ private fun TagFilterChip(
     } else {
         stringResource(R.string.search_tag_chip_empty)
     }
-    val stateDescriptionText = if (selectedTagName != null) {
-        stringResource(R.string.search_tag_state_selected_format, selectedTagName)
-    } else {
-        stringResource(R.string.search_tag_state_unselected)
-    }
+    val stateDescriptionText = stringResource(R.string.search_tag_state_hint)
     var menuExpanded by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
     Box {

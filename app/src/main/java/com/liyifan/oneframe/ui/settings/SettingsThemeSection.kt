@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 selectableCardBorder 共用选中描边动画、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 ThemeGrid 可组合函数；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，在 BoxWithConstraints 内按约束宽度交给 ScreenLayoutPolicy.themeGridColumns 首帧即计算列数（无 onSizeChanged 状态回写）；ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，在 BoxWithConstraints 内按约束宽度交给 ScreenLayoutPolicy.themeGridColumns 首帧即计算列数（无 onSizeChanged 状态回写）；每个明暗分组的 Column 挂 selectableGroup 与分组标题描述，ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,8 +67,9 @@ internal fun ThemeGrid(
             verticalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             groups.forEach { (labelRes, groupThemes) ->
+                val groupLabel = stringResource(labelRes)
                 Text(
-                    text = stringResource(labelRes),
+                    text = groupLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = appColors.textSecondary,
                     modifier = Modifier
@@ -75,7 +77,9 @@ internal fun ThemeGrid(
                         .semantics { heading() },
                 )
                 Column(
-                    modifier = Modifier.selectableGroup(),
+                    modifier = Modifier
+                        .selectableGroup()
+                        .semantics { contentDescription = groupLabel },
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                 ) {
                     groupThemes.chunked(columns).forEach { rowThemes ->
