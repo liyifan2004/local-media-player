@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、android.content.res.Configuration、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components.resolveTelevisionUi；读取 ui/components、ui/settings/SettingsComponents.kt 与 ui/theme 源码
-[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppSnackbarHost liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，9 个用例）
+[OUTPUT]: 导出 ComponentRound11GateTest（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认形状与语义色 token、AppSnackbarHost liveRegion 与 AppTextButton 操作、ChoiceChip 禁用态、HighlightedText 无内联字重、InputDeviceFocus 输入模式不重跑首焦与 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性、MediaStatusIndicators 添加入口使用 AppIcons.Add、AppWindowInsets TV 过扫描、SettingsComponents 禁用外观与等高与图标尺寸，10 个用例）
 [POS]: test/ui/components 的组件交互与无障碍源码门禁。锁定弹窗焦点安全、Snackbar 播报与焦点环、芯片禁用外观、高亮字重基线、输入模式翻转首焦、TV 设备分类、标签添加入口图标、TV 弹层过扫描与设置图标卡外观。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,6 +47,32 @@ class ComponentRound11GateTest {
         assertTrue(
             "必须导出自定义内容标题统一入口 AppDialogTitle",
             dialog.contains("fun AppDialogTitle(") && dialog.contains("modifier = modifier.semantics { heading() }"),
+        )
+    }
+
+    @Test
+    fun app_alert_dialog_defaults_use_shape_token_and_semantic_colors() {
+        val dialog = codeOf("ui/components/AppAlertDialog.kt")
+        assertTrue(
+            "标准 AppAlertDialog 默认形状必须取 MaterialTheme.shapes.extraLarge（24dp）",
+            dialog.contains("shape: Shape = MaterialTheme.shapes.extraLarge"),
+        )
+        assertTrue(
+            "默认容器/标题/正文/图标配色必须取 appColors 语义 token",
+            dialog.contains("containerColor: Color = appColors.surfaceElevated") &&
+                dialog.contains("iconContentColor: Color = appColors.textSecondary") &&
+                dialog.contains("titleContentColor: Color = appColors.textPrimary") &&
+                dialog.contains("textContentColor: Color = appColors.textSecondary") &&
+                dialog.contains("contentColor: Color = appColors.textSecondary"),
+        )
+        assertTrue(
+            "显式参数覆盖必须仍透传给 M3 AlertDialog 与 BasicAlertDialog Surface",
+            dialog.contains("shape = shape,") &&
+                dialog.contains("containerColor = containerColor,") &&
+                dialog.contains("titleContentColor = titleContentColor,") &&
+                dialog.contains("textContentColor = textContentColor,") &&
+                dialog.contains("iconContentColor = iconContentColor,") &&
+                dialog.contains("contentColor = contentColor,"),
         )
     }
 

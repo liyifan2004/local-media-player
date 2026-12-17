@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.9
+  version: 2.10
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -325,7 +325,7 @@ omitted: []
 | 加载感知 | Room/本地查询加载指示器延迟 180ms 出现，快速返回不闪现；转圈淡入 160ms |
 | 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 5s 节流落盘（仅位置变化时写库，暂停/退出/切后台另存）；进程重建保留网格/列表模式与定时状态 |
 | 破坏性操作 | 移除导入文件夹先 `AlertDialog` 确认并说明原文件不被删除；导入防重复提交（`isImporting` 守卫 + 按钮禁用/加载态） |
-| TV 10-foot 适配 | 仅 TV 设备字号倍率额外 ×1.2（叠加应用 0.8–1.4 夹取，总倍率封顶 2.0×）；过扫描安全边距统一 32dp 横向 / 24dp 纵向（当前已接入播放器、搜索页与过扫描辅助，其余页面待接线） |
+| TV 10-foot 适配 | 仅 TV 设备字号倍率额外 ×1.2（叠加应用 0.8–1.4 夹取，总倍率封顶 2.0×）；过扫描安全边距统一 32dp 横向 / 24dp 纵向，`AppNavHost` 对全部非播放页统一叠加并经 `LocalAppOverscanInsetsConsumed` 避免顶栏重复叠加，播放器路由由播放器内部处理过扫描，独立窗口与弹层经 `appTopSafeInsets`/`appSheetWindowInsets` 补齐 |
 | 反馈梯度 | HUD（1.1s 淡出）→ Snackbar（导入结果）→ 弹层（倍速/音量/定时）→ AlertDialog（移除确认、更新就绪） |
 
 更完整的交互概念审计与后续清单见 `docs/interaction-design.md`。
@@ -386,6 +386,7 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
+| 2.10 | verified | 第十三轮验收同步：TV 过扫描已由 `AppNavHost` 全局接入全部非播放页（播放器内部处理，独立窗口/弹层经安全区助手补齐），同步过扫描段落描述 |
 | 2.9 | verified | 第九轮复验修复：页面焦点成功判定改用 onFocusChanged 实际焦点状态并修正 requestFocus isSuccess 恒真；软件更新/关于页更新卡禁用态保留可聚焦状态行与 GitHub 回退并恢复重聚焦；帮助页条目补共享焦点环；目录页搜索展开经 rememberSaveable 保留且仅路径变化收起；导入已选文件夹清单使用相对根路径；目录排序按钮补 stateDescription；网络媒体清空最近确认改用 error 色；播放列表导入确认弹窗限高可滚动并折叠大字未匹配标题；六页全屏空态/错误态去除重复 imePadding；设置页应用图标切换移至 IO 线程并保留加载/回滚提示 |
 | 2.8 | verified | 第七轮复验修复：弹层 contentWindowInsets 仅底部安全区；导入受限空态补选择更多视频/去设置入口；liveRegion 迁至 Text/合并语义节点并加源码门禁；更新横幅阶段播报与计费网络重试确认；大字体主题卡单列与多行标题；目录筛选分组语义与面包屑/筛选行移入列表首项；导入权限页 safeDrawing；小字号统一 Medium；搜索历史位置撤销与订阅感知库观察；标签合并 mergeId 定向撤销与 Loading/Error 重试；历史/收藏 Error+重试与按状态 key 重聚焦；备份超限专门文案；隐藏空态返回设置；网络媒体删除撤销与标题保留；设置页离线模式重复同步早返回 |
 | 2.7 | verified | 第六轮复验修复：导入搜索/标签空态避让 bottomInset/IME 并可滚动；继续观看改用 MediaWatchStatusPolicy.isUnfinished 且手动标记播完推进下一项；搜索/历史/收藏按目标 id/查询定向撤销；搜索观察库同步播放进度；TV/键盘菜单初始聚焦与提交保焦；隐藏页失败重试恢复焦点；历史/收藏派生链注入 computationDispatcher；目录/导入滚动仅 key 变化时恢复并持续保存；六页 Scaffold safeDrawing 与首页 Rail 安全区去重；导入搜索 16dp 栅格、禁用态 textTertiary、FolderCoverMosaic 去双描边与最近播放大字号标题换行 |

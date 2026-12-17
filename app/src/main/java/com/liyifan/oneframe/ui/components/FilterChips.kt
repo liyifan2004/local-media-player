@@ -1,15 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation（background/border/clip、layout、LocalIndication）、Material3（Icon/MaterialTheme/Text）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）、同包 AppDropdownMenu 与 ChoiceChip
-[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，toggleable Role.Switch，与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数、FocusRequester 归还、48dp 触达）
-[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页可迁移以消除重复私有实现；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
+[INPUT]: 依赖 Compose foundation（layout、LocalIndication、toggleable）、Material3（Icon/MaterialTheme/Text、LocalContentColor）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、rememberAppFocusIndicationForShape）、同包 AppDropdownMenu 与 ChoiceChip（appChipColors/appChipContainer）
+[OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，enabled 参数与禁用态、toggleable Role.Switch、经 appChipColors/appChipContainer 与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数、FocusRequester 归还、48dp 触达）
+[POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页/队列弹层复用；开关芯片视觉完全委托 ChoiceChip 的 appChipColors 与 appChipContainer，保留 toggleable 语义与焦点环；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
@@ -49,10 +47,9 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
-/** 开关型筛选芯片：视觉与 ChoiceChip 一致，语义为 Role.Switch（供收藏筛选等 toggleable 入口迁移复用）。 */
+/** 开关型筛选芯片：容器与配色委托 ChoiceChip 的 appChipColors/appChipContainer，语义为 Role.Switch，支持 enabled 禁用态。 */
 @Composable
 fun FilterToggleChip(
     text: String,
@@ -62,25 +59,23 @@ fun FilterToggleChip(
     shape: Shape = MaterialTheme.shapes.small,
     expand: Boolean = false,
     role: Role = Role.Switch,
+    enabled: Boolean = true,
 ) {
     val focusIndication = rememberAppFocusIndicationForShape(
         shape = shape,
         drawPressOverlay = true,
     )
-    CompositionLocalProvider(LocalIndication provides focusIndication) {
+    val contentColor = appChipColors(selected = checked, enabled = enabled).content
+    CompositionLocalProvider(
+        LocalIndication provides focusIndication,
+        LocalContentColor provides contentColor,
+    ) {
         Box(
             modifier = modifier
-                .clip(shape)
-                .background(if (checked) appColors.accent else appColors.surfaceElevated)
-                .then(
-                    if (checked) {
-                        Modifier
-                    } else {
-                        Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)
-                    },
-                )
+                .appChipContainer(selected = checked, enabled = enabled, shape = shape)
                 .toggleable(
                     value = checked,
+                    enabled = enabled,
                     role = role,
                     onValueChange = onCheckedChange,
                 )
@@ -93,7 +88,7 @@ fun FilterToggleChip(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (checked) appColors.onAccent else appColors.textSecondary,
+                color = contentColor,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

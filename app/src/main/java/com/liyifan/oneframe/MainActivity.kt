@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
-[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），加载完成后在主线程先校验 isDestroyed 再应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，带 savedInstanceState 重建时恢复旧载荷并仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
+[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则/策略 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)、shouldUseDarkScrimForLightNavigationBar(isLightTheme, sdkInt)、boundPendingExternalMediaForState、restorePendingExternalMediaFromState、boundPendingDeepLinkForState、restorePendingDeepLinkFromState、intentFingerprintForState 及保存上限常量
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），加载完成后在主线程先校验 isDestroyed 再应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗，浅色主题在 API 26 导航栏不支持深色图标时改用 60% 黑半透明 scrim 深色样式（白图标在浅底可见），API 27+ 保持透明浅色样式，并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，写入 Bundle 前经策略限长限额（外部媒体 URI 数量 ≤200、单条 ≤4096 字符、总字符 ≤48000 且 MIME ≤256；深链 raw ≤4096；超长指纹经 SHA-256 摘要收敛；超限载荷整体丢弃并记录 AppLog），带 savedInstanceState 重建时安全过滤并限额恢复旧载荷、仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 private data class ThemeConfig(
@@ -106,6 +107,83 @@ internal fun shouldHandleRestoredIncomingIntent(
     incomingFingerprint: String?,
     handledFingerprint: String?,
 ): Boolean = !incomingFingerprint.isNullOrBlank() && incomingFingerprint != handledFingerprint
+
+internal const val SAVED_PAYLOAD_MAX_TOTAL_CHARS: Int = 48_000
+internal const val SAVED_PAYLOAD_MAX_URI_COUNT: Int = 200
+internal const val SAVED_PAYLOAD_MAX_URI_CHARS: Int = 4_096
+internal const val SAVED_PAYLOAD_MAX_MIME_CHARS: Int = 256
+internal const val SAVED_PAYLOAD_MAX_DEEP_LINK_CHARS: Int = 4_096
+internal const val SAVED_PAYLOAD_MAX_FINGERPRINT_CHARS: Int = 4_096
+
+/** API 26 浅色主题导航栏深色半透明 scrim：60% 黑（0x99000000），白色导航图标在纯白底上对比度 ≥4.5:1。 */
+internal const val API_26_LIGHT_NAVIGATION_BAR_SCRIM: Int = -1_728_053_248
+
+private const val API_LEVEL_26 = 26
+
+/** API 26 导航栏不支持浅色主题深色图标：浅色主题下改用深色半透明 scrim 兼容，API 27+ 使用透明浅色样式。 */
+internal fun shouldUseDarkScrimForLightNavigationBar(isLightTheme: Boolean, sdkInt: Int): Boolean =
+    isLightTheme && sdkInt <= API_LEVEL_26
+
+/** 外部媒体待消费载荷写入 SavedState Bundle 前的上限校验：超限整体丢弃，避免旋转时 Binder 事务超限崩溃。 */
+internal fun boundPendingExternalMediaForState(pending: PendingExternalMedia?): PendingExternalMedia? {
+    pending ?: return null
+    if (pending.uris.isEmpty() || pending.uris.size > SAVED_PAYLOAD_MAX_URI_COUNT) return null
+    if (pending.uris.any { it.isBlank() || it.length > SAVED_PAYLOAD_MAX_URI_CHARS }) return null
+    val mimeType = pending.mimeType
+        ?.takeIf { it.isNotBlank() && it.length <= SAVED_PAYLOAD_MAX_MIME_CHARS }
+    val totalChars = pending.uris.sumOf { it.length } + (mimeType?.length ?: 0)
+    if (totalChars > SAVED_PAYLOAD_MAX_TOTAL_CHARS) return null
+    return pending.copy(mimeType = mimeType)
+}
+
+/** 从 SavedState 恢复外部媒体载荷：过滤空白 URI 后按同一上限策略校验，非法或超限返回 null。 */
+internal fun restorePendingExternalMediaFromState(
+    uris: List<String>?,
+    mimeType: String?,
+    requestId: Long,
+): PendingExternalMedia? {
+    if (uris.isNullOrEmpty()) return null
+    val cleaned = uris.filter { it.isNotBlank() }
+    if (cleaned.isEmpty()) return null
+    return boundPendingExternalMediaForState(
+        PendingExternalMedia(
+            uris = cleaned,
+            mimeType = mimeType,
+            requestId = requestId,
+        ),
+    )
+}
+
+/** 深链待消费载荷写入 SavedState Bundle 前的上限校验：空或超长整体丢弃。 */
+internal fun boundPendingDeepLinkForState(pending: PendingDeepLink?): PendingDeepLink? {
+    pending ?: return null
+    if (pending.raw.isBlank() || pending.raw.length > SAVED_PAYLOAD_MAX_DEEP_LINK_CHARS) return null
+    return pending
+}
+
+/** 从 SavedState 恢复深链载荷：空或超长返回 null。 */
+internal fun restorePendingDeepLinkFromState(raw: String?, requestId: Long): PendingDeepLink? =
+    boundPendingDeepLinkForState(
+        PendingDeepLink(
+            raw = raw ?: return null,
+            requestId = requestId,
+        ),
+    )
+
+/** 入口载荷指纹写入 SavedState 前的收敛：短指纹原样保留，超过 4096 字符改用稳定 SHA-256 摘要。 */
+internal fun intentFingerprintForState(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    if (raw.length <= SAVED_PAYLOAD_MAX_FINGERPRINT_CHARS) return raw
+    val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+    val hexDigits = "0123456789abcdef"
+    val hex = CharArray(digest.size * 2)
+    digest.forEachIndexed { index, byte ->
+        val value = byte.toInt() and 0xFF
+        hex[index * 2] = hexDigits[value ushr 4]
+        hex[index * 2 + 1] = hexDigits[value and 0x0F]
+    }
+    return "sha256:" + String(hex)
+}
 
 class MainActivity : ComponentActivity() {
     private val pendingShortcut = MutableStateFlow<AppShortcut?>(null)
@@ -141,18 +219,31 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         pendingShortcut.value?.let { outState.putString(STATE_PENDING_SHORTCUT, it.name) }
-        pendingExternalMedia.value?.let { pending ->
+        val boundedExternal = boundPendingExternalMediaForState(pendingExternalMedia.value)
+        if (pendingExternalMedia.value != null && boundedExternal == null) {
+            AppLog.w(TAG, "待消费外部媒体载荷超过保存上限，已跳过写入 savedInstanceState")
+        }
+        boundedExternal?.let { pending ->
             outState.putStringArrayList(STATE_PENDING_EXTERNAL_URIS, ArrayList(pending.uris))
-            outState.putString(STATE_PENDING_EXTERNAL_MIME, pending.mimeType)
+            pending.mimeType?.let { mimeType ->
+                outState.putString(STATE_PENDING_EXTERNAL_MIME, mimeType)
+            }
             outState.putLong(STATE_PENDING_EXTERNAL_REQUEST_ID, pending.requestId)
         }
-        pendingDeepLink.value?.let { pending ->
+        val boundedDeepLink = boundPendingDeepLinkForState(pendingDeepLink.value)
+        if (pendingDeepLink.value != null && boundedDeepLink == null) {
+            AppLog.w(TAG, "待消费深链载荷超过保存上限，已跳过写入 savedInstanceState")
+        }
+        boundedDeepLink?.let { pending ->
             outState.putString(STATE_PENDING_DEEP_LINK, pending.raw)
             outState.putLong(STATE_PENDING_DEEP_LINK_REQUEST_ID, pending.requestId)
         }
         outState.putLong(STATE_EXTERNAL_REQUEST_ID, externalMediaRequestId)
         outState.putLong(STATE_DEEP_LINK_REQUEST_ID, deepLinkRequestId)
-        outState.putString(STATE_HANDLED_INTENT_FINGERPRINT, lastHandledIntentFingerprint)
+        outState.putString(
+            STATE_HANDLED_INTENT_FINGERPRINT,
+            intentFingerprintForState(lastHandledIntentFingerprint),
+        )
         super.onSaveInstanceState(outState)
     }
 
@@ -163,20 +254,15 @@ class MainActivity : ComponentActivity() {
         savedInstanceState.getString(STATE_PENDING_SHORTCUT)?.let { name ->
             AppShortcut.entries.firstOrNull { it.name == name }?.let { pendingShortcut.value = it }
         }
-        val uris = savedInstanceState.getStringArrayList(STATE_PENDING_EXTERNAL_URIS)
-        if (!uris.isNullOrEmpty()) {
-            pendingExternalMedia.value = PendingExternalMedia(
-                uris = uris,
-                mimeType = savedInstanceState.getString(STATE_PENDING_EXTERNAL_MIME),
-                requestId = savedInstanceState.getLong(STATE_PENDING_EXTERNAL_REQUEST_ID, 0L),
-            )
-        }
-        savedInstanceState.getString(STATE_PENDING_DEEP_LINK)?.let { raw ->
-            pendingDeepLink.value = PendingDeepLink(
-                raw = raw,
-                requestId = savedInstanceState.getLong(STATE_PENDING_DEEP_LINK_REQUEST_ID, 0L),
-            )
-        }
+        restorePendingExternalMediaFromState(
+            uris = savedInstanceState.getStringArrayList(STATE_PENDING_EXTERNAL_URIS),
+            mimeType = savedInstanceState.getString(STATE_PENDING_EXTERNAL_MIME),
+            requestId = savedInstanceState.getLong(STATE_PENDING_EXTERNAL_REQUEST_ID, 0L),
+        )?.let { pendingExternalMedia.value = it }
+        restorePendingDeepLinkFromState(
+            raw = savedInstanceState.getString(STATE_PENDING_DEEP_LINK),
+            requestId = savedInstanceState.getLong(STATE_PENDING_DEEP_LINK_REQUEST_ID, 0L),
+        )?.let { pendingDeepLink.value = it }
     }
 
     /** 先分流快捷方式与 oneframe:// 应用内深链，其余 VIEW/SEND 交给外部媒体流程；消费后重置 Intent 并记录指纹防重播。 */
@@ -602,12 +688,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyEdgeToEdgeAppearance(isLight: Boolean) {
-        val style = if (isLight) {
+        val statusBarStyle = if (isLight) {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         } else {
             SystemBarStyle.dark(Color.TRANSPARENT)
         }
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        val navigationBarStyle = when {
+            !isLight -> SystemBarStyle.dark(Color.TRANSPARENT)
+            shouldUseDarkScrimForLightNavigationBar(isLight, Build.VERSION.SDK_INT) ->
+                SystemBarStyle.dark(API_26_LIGHT_NAVIGATION_BAR_SCRIM)
+            else -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = statusBarStyle, navigationBarStyle = navigationBarStyle)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching { window.isNavigationBarContrastEnforced = false }
                 .onFailure { AppLog.w(TAG, "关闭导航栏对比遮罩失败", it) }
@@ -640,8 +732,10 @@ class MainActivity : ComponentActivity() {
             handleIncomingIntent(intent)
         } else {
             restorePendingPayloads(savedInstanceState)
-            lastHandledIntentFingerprint = savedInstanceState.getString(STATE_HANDLED_INTENT_FINGERPRINT)
-            val incomingFingerprint = incomingIntentFingerprint(intent)
+            lastHandledIntentFingerprint = intentFingerprintForState(
+                savedInstanceState.getString(STATE_HANDLED_INTENT_FINGERPRINT),
+            )
+            val incomingFingerprint = intentFingerprintForState(incomingIntentFingerprint(intent))
             if (shouldHandleRestoredIncomingIntent(incomingFingerprint, lastHandledIntentFingerprint)) {
                 handleIncomingIntent(intent)
             }

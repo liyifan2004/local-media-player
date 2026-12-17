@@ -11,5 +11,6 @@ members:
   TvTypographyPolicyTest.kt: TV 10-foot 字号策略测试（1.2× 仅 TV 生效、手机倍率不变、应用夹取与总倍率 2.0× 封顶、非法输入回退）
   ThemePreviewTokensTest.kt: 主题迷你样张尺寸单测（AppThemePreviewTokens.previewHeight 覆盖上下内边距与双行内容所需高度，且高于 48dp 触控基线）
   FocusStabilityAndOverlayTokensTest.kt: 焦点环跨主题/输入模式稳定性与新增播放器遮罩 token 纯 JVM 测试（rememberUpdatedState 动态颜色、节点绘制期读取、新增次级文字与遮罩 alpha 及白字对比度 ≥4.5:1，2 个用例）
-  MediaOverlayTokensGateTest.kt: MediaOverlayTokens 孤立 token 与对比度源码门禁（Color.kt 声明的每个 token 在 Color.kt 外至少被引用一次、次级文字/强调文字/次级图标与全部深色遮罩 alpha 顺序及最坏合成底对比度 ≥4.5:1 或 ≥3:1，2 个用例）
+  MediaOverlayTokensGateTest.kt: MediaOverlayTokens 孤立 token 与对比度源码门禁（Color.kt 声明的每个 token 在 Color.kt 外至少被引用一次、AbLoopHighlight 并行接入显式豁免及 35% 纯白属性、次级文字/强调文字/次级图标与全部深色遮罩 alpha 顺序及最坏合成底对比度 ≥4.5:1 或 ≥3:1，2 个用例）
+  ThemeHighContrastPolicyTest.kt: 高对比度主题读取测试（Secure/Global 开关纯规则、Theme 首帧安全默认 false、组合期经 Dispatchers.IO 读取后写回状态、ContentObserver 回调仅调度后台刷新不主线程查 Settings，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
