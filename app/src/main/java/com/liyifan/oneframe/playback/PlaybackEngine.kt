@@ -293,6 +293,11 @@ class PlaybackEngine(context: Context) {
         player.playWhenReady = true
     }
 
+    /** 清空待附加的外挂字幕配置，仅用于后台准备下一条媒体前避免沿用上一条字幕。 */
+    fun clearExternalSubtitleForNextItem() {
+        externalSubtitleConfig = null
+    }
+
     /** 为当前媒体项附加外挂字幕，保留当前播放位置与播放状态并强制启用字幕轨道。 */
     fun attachExternalSubtitle(uri: String, mimeType: String, language: String?, label: String) {
         val currentItem = player.currentMediaItem ?: return
