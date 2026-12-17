@@ -1,13 +1,25 @@
-"""Generate 7 OneFrame launcher icon concepts as SVG and export PNG via logo-generator skill."""
-from pathlib import Path
+#!/usr/bin/env python3
+"""从 7 套图标 SVG 母版生成彩色导出 SVG 与多尺寸 PNG 预览（24/48/512/1024）。
+
+用法：
+  python3 docs/design-assets/build_icons.py            # 生成母版/导出 SVG 并栅格化 PNG
+  python3 docs/design-assets/build_icons.py --svg-only # 只生成 SVG，不依赖栅格化工具
+依赖：SVG 母版输出不依赖第三方库；PNG 导出需本机可用 rsvg-convert、ImageMagick（magick/convert）、
+Inkscape 或 Python cairosvg 之一。脚本只写 docs/design-assets/icons/ 下的文件。
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
 import subprocess
+import sys
+from pathlib import Path
 
 ROOT = Path(__file__).parent / "icons"
 SVG_DIR = ROOT / "svg"
 EXPORT_DIR = ROOT / "exports"
-SKILL_CLI = Path.home() / ".claude/skills/logo-generator"
-PY = SKILL_CLI / ".venv/bin/python"
-CONVERT = SKILL_CLI / "scripts/svg_to_png.py"
+SIZES = (24, 48, 512, 1024)
 
 PLAY_V1 = "M 41 41 Q 41 34 46.96 37.67 L 61.04 46.33 Q 67 50 61.04 53.67 L 46.96 62.33 Q 41 66 41 59 Z"
 PLAY_V2 = "M 54 51.5 Q 54 47 57.68 49.6 L 67.32 56.4 Q 71 59 67.32 61.6 L 57.68 68.4 Q 54 71 54 66.5 Z"
@@ -49,18 +61,73 @@ def build_svg(body: str, fg: str, accent: str) -> str:
 </svg>
 '''
 
+def find_rasterizer() -> str | None:
+    env_cli = os.environ.get("SVG_TO_PNG_CLI")
+    if env_cli and shutil.which(env_cli):
+        return env_cli
+    for candidate in ("rsvg-convert", "magick", "convert", "inkscape"):
+        if shutil.which(candidate):
+            return candidate
+    try:
+        import cairosvg  # type: ignore[import-not-found]
+        return "cairosvg"
+    except Exception:
+        return None
+
+
+def rasterize(tool: str, svg: Path, png: Path, size: int) -> None:
+    if tool == "cairosvg":
+        import cairosvg  # type: ignore[import-not-found]
+        cairosvg.svg2png(url=str(svg), write_to=str(png), output_width=size, output_height=size)
+        return
+    if tool == "rsvg-convert":
+        command = [tool, "-w", str(size), "-h", str(size), "-o", str(png), str(svg)]
+    elif tool in ("magick", "convert"):
+        command = [tool, "-background", "none", str(svg), "-resize", f"{size}x{size}", str(png)]
+    elif tool == "inkscape":
+        command = [
+            tool, str(svg),
+            "--export-type=png",
+            f"--export-filename={png}",
+            f"--export-width={size}",
+            f"--export-height={size}",
+        ]
+    else:
+        raise SystemExit(f"不支持的栅格化工具：{tool}")
+    subprocess.run(command, check=True)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="生成 OneFrame 图标母版与 PNG 预览")
+    parser.add_argument("--svg-only", action="store_true", help="只生成 SVG，不导出 PNG")
+    args = parser.parse_args()
+
+    SVG_DIR.mkdir(parents=True, exist_ok=True)
+    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+    tool = None if args.svg_only else find_rasterizer()
+    if not args.svg_only and tool is None:
+        raise SystemExit(
+            "未找到 PNG 栅格化工具：请安装 librsvg（rsvg-convert）、ImageMagick（magick/convert）"
+            "或 Inkscape，或使用 --svg-only 仅生成 SVG。",
+        )
     for slug, body in VARIANTS.items():
-        # currentColor based master
-        master = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n  <g fill="currentColor">\n    {body.replace("currentColor", "currentColor")}\n  </g>\n</svg>\n'
-        # Use color style for accent class in master: set custom property fallback
+        master = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n'
+            f'  <g fill="currentColor">\n    {body}\n  </g>\n</svg>\n'
+        )
         master = master.replace('class="logo-accent"', '')
         (SVG_DIR / f"{slug}.svg").write_text(master, encoding="utf-8")
-        # colored export SVG (ink on transparent)
-        colored = build_svg(body.replace('class="logo-accent"', 'class="logo-accent"'), "#221F1A", "#AD3622")
-        (ROOT / f"{slug}-export.svg").write_text(colored, encoding="utf-8")
-        subprocess.run([str(PY), str(CONVERT), str(ROOT / f"{slug}-export.svg"),
-                        "-o", str(EXPORT_DIR / f"{slug}-512.png"), "-w", "512", "-H", "512"], check=True)
+        colored = build_svg(body, "#221F1A", "#AD3622")
+        export_svg = ROOT / f"{slug}-export.svg"
+        export_svg.write_text(colored, encoding="utf-8")
+        if args.svg_only:
+            continue
+        for size in SIZES:
+            rasterize(tool, export_svg, EXPORT_DIR / f"{slug}-{size}.png", size)
+    print(f"已生成 {len(VARIANTS)} 套图标母版到 {SVG_DIR.relative_to(Path.cwd()) if SVG_DIR.is_relative_to(Path.cwd()) else SVG_DIR}")
+    if not args.svg_only:
+        print(f"已导出 {len(VARIANTS) * len(SIZES)} 个 PNG 到 {EXPORT_DIR}（工具：{tool}）")
+
 
 if __name__ == "__main__":
     main()

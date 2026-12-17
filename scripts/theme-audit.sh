@@ -14,6 +14,7 @@ if [ "${1:-}" = "--compare" ]; then
   COMPARE=1
 fi
 mkdir -p "$OUT_DIR"
+find "$OUT_DIR" -maxdepth 1 -type f -name '*.jpg' -delete
 ./gradlew installDebug installDebugAndroidTest >/dev/null
 "$ADB" shell am instrument -w -e class \
   com.liyifan.oneframe.ui.theme.ThemeAuditScreenshotTest \
@@ -32,6 +33,27 @@ if [ "$COMPARE" = "1" ]; then
   fi
   THRESHOLD="${THEME_AUDIT_RMSE_THRESHOLD:-0.03}"
   FAILED=0
+  BASELINE_COUNT="$(find "$BASELINE_DIR" -type f -name '*.jpg' | wc -l | tr -d ' ')"
+  GENERATED_COUNT="$(find "$OUT_DIR" -maxdepth 1 -type f -name '*.jpg' | wc -l | tr -d ' ')"
+  if [ "$BASELINE_COUNT" -lt 42 ]; then
+    echo "基线截图数量异常：$BASELINE_DIR 仅 $BASELINE_COUNT 张，至少需要 42 张" >&2
+    exit 1
+  fi
+  if [ "$GENERATED_COUNT" -eq 0 ]; then
+    echo "未生成任何巡检截图：$OUT_DIR 为空，拒绝假阴性通过" >&2
+    exit 1
+  fi
+  if [ "$GENERATED_COUNT" -ne "$BASELINE_COUNT" ]; then
+    echo "生成截图数量与基线不一致：生成 $GENERATED_COUNT 张，基线 $BASELINE_COUNT 张" >&2
+    FAILED=1
+  fi
+  while IFS= read -r baseline_file; do
+    base_name="$(basename "$baseline_file")"
+    if [ ! -f "$OUT_DIR/$base_name" ]; then
+      echo "缺少生成截图：$base_name（基线 $baseline_file）" >&2
+      FAILED=1
+    fi
+  done < <(find "$BASELINE_DIR" -type f -name '*.jpg' | sort)
   shopt -s nullglob
   for generated in "$OUT_DIR"/*.jpg; do
     base_name="$(basename "$generated")"
@@ -47,14 +69,25 @@ if [ "$COMPARE" = "1" ]; then
       FAILED=1
       continue
     fi
+    set +e
     if [ "$IMAGEMAGICK" = "magick" ]; then
-      metric="$("$IMAGEMAGICK" compare -metric RMSE "$generated" "$baseline" null: 2>&1 || true)"
+      metric="$("$IMAGEMAGICK" compare -metric RMSE "$generated" "$baseline" null: 2>&1)"
     else
-      metric="$("$IMAGEMAGICK" -metric RMSE "$generated" "$baseline" null: 2>&1 || true)"
+      metric="$("$IMAGEMAGICK" -metric RMSE "$generated" "$baseline" null: 2>&1)"
     fi
-    normalized="$(printf '%s' "$metric" | sed -n 's/.*(\([0-9.]*\)).*/\1/p')"
-    if [ -z "$normalized" ]; then
-      normalized="0"
+    metric_status=$?
+    set -e
+    # ImageMagick compare 在图像有差异时返回 1，0 与 1 均代表成功产出数值；2 及以上为执行失败。
+    if [ "$metric_status" -ne 0 ] && [ "$metric_status" -ne 1 ]; then
+      echo "像素对比命令失败：$base_name（退出码 $metric_status）：$metric" >&2
+      FAILED=1
+      continue
+    fi
+    normalized="$(printf '%s' "$metric" | sed -n 's/.*(\([0-9][0-9.]*\)).*/\1/p')"
+    if [ -z "$normalized" ] || ! [[ "$normalized" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+      echo "无法解析像素差异输出：$base_name：$metric" >&2
+      FAILED=1
+      continue
     fi
     over="$(python3 - "$normalized" "$THRESHOLD" <<'PY'
 import sys
@@ -74,5 +107,5 @@ PY
     echo "主题巡检像素对比失败，请检查差异并决定更新基线。" >&2
     exit 1
   fi
-  echo "主题巡检像素对比通过（阈值 $THRESHOLD）。"
+  echo "主题巡检像素对比通过（$GENERATED_COUNT 张，阈值 $THRESHOLD）。"
 fi

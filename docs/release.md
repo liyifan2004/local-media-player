@@ -36,16 +36,18 @@
 
 ## 发布新版本
 
-1. 确保本机已登录 `gh`、模拟器已连接（可选跑仪器测试）、工作区干净且位于 `main`。
+1. 确保本机已登录 `gh`、工作区干净且位于与 `origin/main` 一致的 `main` 分支；模拟器已连接时建议传 `--with-device-tests`。
 2. 执行：
    ```bash
-   scripts/release.sh 0.2.1 "本次更新说明"
+   scripts/release.sh 0.2.1 "本次更新说明" [--with-device-tests]
    ```
-   脚本会：自动递增 `versionCode`、写入 `versionName` → 运行 `assembleDebug`、`testDebugUnitTest`、`lintDebug`、`assembleRelease` → 用 `apksigner verify` 校验签名 → 提交 `chore(release): v0.2.1` → 推送 `main` 与 tag `v0.2.1` → 创建 GitHub Release 并上传 `app-release.apk`。
-3. 建议同时在模拟器/真机回归 `./gradlew connectedDebugAndroidTest`。
+   脚本会：校验 `gh` 登录与远端无同名 tag/Release → 递增 `versionCode`、写入递增语义校验收过的 `versionName` → 运行 `scripts/preflight.sh`（`docs-gate.py`、设计采用度基线、`testDebugUnitTest`、`lintDebug`；带 `--with-device-tests` 时追加 `connectedDebugAndroidTest` 与 `theme-audit.sh --compare`，否则在 `build/preflight-skip-reason.txt` 记录跳过原因）→ 构建 Debug/Release APK → 用 `apksigner verify` 校验签名 → 提交 `chore(release): v0.2.1` 并建本地 tag → **先创建 draft Release 并上传 `app-release.apk`** → `git push --atomic` 原子推送 `main` 与 tag → 发布 draft Release。构建、签名、推送或草稿创建任一环节失败时自动恢复 `app/build.gradle.kts` 并清理本地提交/草稿；发布 draft 失败时保留草稿并打印恢复命令 `gh release edit v0.2.1 --draft=false`。
+3. 如需手动复核，可运行 `./scripts/preflight.sh --with-device-tests`。
 4. 用户首次手动安装一次新签名规则的 Release APK（从 GitHub Releases 页面下载安装）；之后应用内即可自动检查、Wi‑Fi 下载并一键更新。
 
 ## 已验证流程（模拟器 Android 16）
+
+> 以下按时间倒序保留历史发布记录，其中「八套主题 / 32–38 张基线 / 旧仪器测试数」等为当时版本的事实；当前为九套主题（含纯黑 OLED）/ 42 张基线（36 主题四屏 + 6 字号），最新验证口径见 `docs/feature-ledger.md` 与 `docs/regression-matrix.md`。
 
 - v0.2.0 检查 releases/latest 重定向：与远端同版本 → 「已是最新版本」；断网 → 「网络不可用，无法检查更新」。
 - v0.2.0 自动更新链路：发现新版本 → Wi‑Fi 自动下载 → 弹出「新版本已就绪」→ 设置卡显示「立即更新到 vX」→ 首次点击「立即更新」跳到系统「安装未知应用」设置，授权后返回自动拉起系统安装器，确认框显示「一格 / Do you want to update this app?」。
@@ -224,4 +226,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=174 / versionName=0.8.8`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本以 `app/build.gradle.kts` 与 GitHub Releases 最新发布为准（当前源码为 `versionCode=183 / versionName=0.9.7`，包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

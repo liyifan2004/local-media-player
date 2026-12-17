@@ -24,8 +24,8 @@
 
 ## 3. 主题
 
-- 八套主题 × 四屏（设置/目录/首页/播放器）共 32 张基线截图，`./scripts/theme-audit.sh --compare` 做 RMSE 像素对比（阈值 0.03）。
-- `PaletteContrastTest`：文字/语义色 ≥4.5:1、图形/控件边框/开关 ≥3:1、遮罩对黑底 ≥4.5:1、无蓝紫相位、色弱模拟距离 ≥0.04、高对比度增强。
+- 九套主题 × 四屏（设置/目录/首页/播放器）36 张 + 字号巡检 6 张共 42 张基线截图（`docs/design-assets/theme-screens/`），`./scripts/theme-audit.sh --compare` 做 RMSE 像素对比（阈值 0.03；截图缺失、数量不符或解析失败即失败）；`scripts/docs-gate.py` 断言基线数量等于 `AppThemeId.entries.size × 4 + 6`。
+- `PaletteContrastTest`（22 个用例）：文字/语义色 ≥4.5:1、一级文字 ≥7:1、图形/控件边框/开关 ≥3:1、媒体遮罩真实半透明合成 ≥4.5:1、无蓝紫相位、色弱模拟距离 ≥0.04、表面层级 ΔL、高对比度增强与 Snackbar 反色配对。
 - 高对比度文字模式由 `OneFrameTheme` 读取 `high_text_contrast_enabled` 自动增强。
 
 ## 4. 语言与 RTL

@@ -6,10 +6,11 @@
 ui (home / settings / importflow / folder / player / navigation / theme / components)
         │  依赖 MediaRepository、ThumbnailStore、AppSettingsRepository、PlaybackEngine 与 domain 纯规则
         ▼
-data (MediaRepository → ImportedFolderDao / MediaItemDao → Room)
+data (MediaRepository / MediaTagRepository / MediaBackupRepository → ImportedFolderDao / MediaItemDao / TagDao / MediaResumeStateDao → Room v5)
      (MediaStoreScanner → ContentResolver)
      (ThumbnailStore → MediaMetadataRetriever + LruCache + cacheDir)
-     (AppSettingsRepository → SharedPreferences)
+     (SubtitleAssociationStore / LyricsAssociationStore → SharedPreferences)
+     (AppSettingsRepository → SharedPreferences；其他 AppPreferences 保存搜索/网络/导入/更新本地状态)
         │
 playback (PlaybackEngine → ExoPlayer + GainAudioProcessor；PlaybackService → 前台通知 + WakeLock)
 update (GitHubReleaseSource → ReleaseInfo；UpdateDownloader → filesDir/updates APK；UpdateManager → StateFlow/安装引导；UpdateWorkers → WorkManager)
@@ -33,25 +34,24 @@ domain（纯 Kotlin，无 Android 依赖）
 
 ## 数据与持久化
 
-### Room（version 1）
+### Room（version 5）
 
-- `imported_folders`：`id`、`name`、`sourcePath`（相对存储根唯一）、`importedAt`。
-- `media_items`：`folderId`（外键级联）、`uri`（唯一）、`title`、`fileName`、`mediaType`、`durationMs`、`sizeBytes`、`relativePath`、`parentPath`、`addedAt`、`positionMs`、`lastPlayedAt`。
+数据库 `local_media_library.db` 当前为 v5，导出 schema 见 `app/schemas/com.liyifan.oneframe.data.MediaLibraryDatabase/`（1–5）。五张表与实体字段以 `app/src/main/java/com/liyifan/oneframe/data/` 对应实体类为准：
 
-### SharedPreferences（`app_settings`）
-
-`AppSettingsRepository` 读写并经 `SettingsCodec` 解析回退：
-
-| 字段 | 默认 | 说明 |
+| 表 | 实体 / DAO | 职责与关键约束 |
 |---|---|---|
-| themeId | ZINC_LIGHT | 八套浅深主题（锌白石墨默认；旧主题键回落默认） |
-| speedScope | REMEMBER_GLOBALLY | 倍速仅当前媒体或全局记住 |
-| rememberedSpeed | 1.0x | 全局记忆的上次倍速 |
-| doubleTapSeekStepMs | 10000 | 5/10/15/30 秒 |
-| keepScreenOnVideo | true | 视频播放保持亮屏 |
-| backgroundPlayback | true | 息屏/切后台继续播放 |
-| longPressSpeed | 2.0x | 长按临时倍速 |
-| appVolumeLevel | 1.0 | 应用内音量 0–200%，手势/弹层结束时持久化 |
+| `imported_folders` | `ImportedFolderEntity` / `ImportedFolderDao` | 导入文件夹：`id`、`name`（显示名，可重命名）、`sourcePath`（相对存储根唯一）、`importedAt` |
+| `media_items` | `MediaItemEntity` / `MediaItemDao` | 媒体条目：`folderId` 外键级联、`uri` 唯一、`title`/`fileName`、`mediaType`、`durationMs`、`sizeBytes`、`relativePath`/`parentPath`、`addedAt`、`positionMs`/`lastPlayedAt`、`isFavorite`、`isHidden` |
+| `tags` | `TagEntity` / `TagDao` | 标签：`id`、`name`（唯一）、`createdAt` |
+| `media_tags` | `MediaTagCrossRef` | 媒体与标签多对多：`mediaId` + `tagId` 联合主键，双向外键级联删除 |
+| `media_resume_states` | `MediaResumeStateEntity` / `MediaResumeStateDao` | 按路径保存续播与状态：`pathKey` 主键、`positionMs`、`lastPlayedAt`、`isFavorite`、`isHidden`、`tagNames`、`updatedAt`，重导入/文件夹整理后按路径继承 |
+
+迁移链：`MIGRATION_1_2` 为 `media_items` 增加 `isFavorite`；`MIGRATION_2_3` 新建 `tags` 与 `media_tags`；`MIGRATION_3_4` 增加 `isHidden`；`MIGRATION_4_5` 新建 `media_resume_states` 并从旧条目回填，移除快照账本。仓储职责拆分：`MediaRepository` 负责导入/查询/更新主入口，`MediaTagRepository` 负责标签关联，`MediaBackupRepository` 负责媒体库备份导出与导入合并。
+
+### SharedPreferences（`app_settings` 及其他）
+
+- 设置持久化：`AppSettingsRepository` 读写 `app_settings`，并经 `SettingsCodec` 解析与非法值回退。字段模型、默认值与全部存储键的唯一事实源是 `domain/AppSettings.kt` 中的 `AppSettings` 与 `SettingsCodec`（覆盖九套主题与跟随系统、倍速、手势开关、触觉、屏幕方向、字幕样式、字体倍率、均衡器、画中画/离线/无痕、自动连播、A-B 循环、应用图标样式等）；新增字段同时更新模型、`SettingsCodec` 与设置备份。
+- 其他本地状态：搜索历史与收藏、网络媒体历史与收藏、目录视图偏好、导入浏览进度与权限标记、睡眠定时、手势提示、通知权限引导及更新状态由各自独立 SharedPreferences 文件保存，不混入 `app_settings`；字幕/歌词关联经 data 层 `AppPreferences` 封装读写异常日志。
 
 ## 数据流
 
@@ -100,7 +100,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 应用级共享 `PlaybackEngine` + 自建前台服务 | 无需引入 MediaSession 依赖即可实现息屏继续播放与通知控制 | 通知栏无进度拖拽/系统媒体中心；后续升级 MediaSession |
 | 0–200% 应用内音量 + PCM16 软件增益 | 同时解决原声过大（低于系统最小）与过小（超系统最大）；与系统音量叠加 | 非 PCM16 输出自动旁路；后续支持 Float PCM 增益与均衡器 |
 | SharedPreferences 存设置 | 字段少、读取同步、实现简单 | 复杂设置迁移时再切 DataStore；当前通过 SettingsCodec 统一解析回退 |
-| 八套浅深主题 + CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
+| 九套浅深主题（含纯黑 OLED）+ CompositionLocal Token + 对比度单测门禁 | 覆盖浅色/深色与非蓝强调色，shadcn/ui 式发丝描边与圆角体系，不改组件 API 即可全局换肤 | 跟随系统明暗与用户自定义主题后续再评估 |
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
 | 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复 | 密钥文件与密码必须本地备份，丢失后无法原地升级 |

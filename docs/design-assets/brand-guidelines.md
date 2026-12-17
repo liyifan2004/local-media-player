@@ -32,7 +32,7 @@
 - 禁止拉伸、改色、旋转、加描边与阴影；需要着色时使用单色层 `ic_launcher_monochrome` 并以主题 token 着色。
 - 应用内品牌标记固定为 72dp `accentContainer` 圆底 + 44dp 主题着色单色图标（`AboutScreen` 品牌卡）。
 - 最小展示尺寸：独立图标 ≥24dp；小于 24dp 时仅使用图形主体，不叠加文字；不单独绘制 16dp 简化稿，统一以 24dp 为最小安全尺寸。
-- 图标层级纪律：界面统一 Lucide（ISC）图标集（`AppIcons`）（`AccessibilityGateTest` 白名单），同级不混用实心与线框；收藏星标仅在已收藏/未收藏两种状态间使用 Star/StarBorder，属于状态切换而非层级混用。
+- 图标层级纪律：界面统一 Lucide（ISC）图标集（`AppIcons`，由 `AccessibilityGateTest` 守护唯一来源），同级不混用实心与线框；收藏星标仅在已收藏/未收藏两种状态间使用 Star/StarBorder，属于状态切换而非层级混用。
 
 ## 4. 背景与展示
 

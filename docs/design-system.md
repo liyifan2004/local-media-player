@@ -2,15 +2,15 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.5
+  version: 2.6
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
-  accent_rule: 只用于主操作、选中态、进度、激活图标与主题选中边框
+  accent_rule: 只用于主操作、选中态、进度、激活图标、关键词高亮与主题选中边框
   forbidden_hues: [blue, sky, cyan, teal]
 typography:
   family: system-sans
-  scale: { display: 32, headline: 22, title: 20, body: 15, caption: 12 }
+  scale: { display: 40, headline: 28, title: 20, body: 15, caption: 12 }
   numerals: tabular
 shape:
   radius: [6, 10, 12, 16, 24]
@@ -125,7 +125,7 @@ omitted: []
 
 - `textPrimary` 对 `background` / `surface` / `surfaceElevated` / `surfaceHigh` ≥ 7:1；`textSecondary`、`textTertiary`、`accent`、`warning`、`error` 对四级表面层（含 `surfaceElevated` / `surfaceHigh`）≥ 4.5:1；`onAccent` / `accent`、`accent` / `accentContainer`、`onAccentContainer` / `accentContainer`、`onError` / `error` ≥ 4.5:1。
 - 媒体遮罩按真实半透明合成验收：以白、中灰、纯黑缩略图为底，按 `HeroScrimStops` 每段 alpha 合成后，白字、`overlayAccent(darkBackground = true)` 与 `overlayWarning(darkBackground = true)` 均 ≥ 4.5:1；深色主题保留色相并在最坏遮罩合成底上提亮至达标。播放器顶栏/底栏遮罩（`PlayerControls`、`PlayerScreenLayout`）当前仍使用独立色标，接入 `MediaOverlayTokens` 后再纳入同一合成矩阵。
-- 强调色只出现在：主按钮与主操作、选中芯片与主题卡选中边框、进度条与滑块、激活图标、首页 Hero 的状态圆点。
+- 强调色只出现在：主按钮与主操作（含表单确认与候选确认）、选中态（芯片、筛选、主题卡、多选与子文件夹）、进度条与滑块、激活图标（收藏星标、导航选中与入口图标）、搜索关键词高亮、首页 Hero 的状态圆点。
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
 - 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
@@ -138,7 +138,9 @@ omitted: []
 
 | 样式 | 字号 / 行高 / 字重 | 典型用途 |
 |---|---|---|
+| displayLarge / displayMedium | 40 / 48sp · 36 / 44sp SemiBold，字距 0 | 完整定义保留档位（当前界面未使用，避免回落 M3 默认 57/45sp） |
 | displaySmall | 32 / 38sp SemiBold，字距 0 | 弹层大数值（倍速、音量百分比） |
+| headlineLarge / headlineMedium | 28 / 34sp · 26 / 32sp SemiBold，字距 0 | 完整定义保留档位与弹层大标题（避免回落 M3 默认 32/28sp） |
 | headlineSmall | 22 / 28sp SemiBold，字距 0 | Hero 标题、音频页标题 |
 | titleLarge | 20 / 26sp SemiBold，字距 0 | 顶栏页面标题、弹层标题 |
 | titleMedium | 16 / 22sp SemiBold | 区块标题、文件夹名、空态标题 |
@@ -149,6 +151,7 @@ omitted: []
 | labelMedium | 12 / 16sp Medium | 标签、工具按钮文字、胶囊文本 |
 | labelSmall | 11 / 14sp Medium | 时长角标、弹层范围标签、小计数 |
 
+- `AppTypography` 完整定义 Material 3 全部 15 个字体角色且全部使用系统无衬线字体；`bodyLarge` 15/22sp（M3 为 16/24sp）与 `titleLarge` 20/26sp（M3 为 22/28sp）的偏移为品牌字号决策，未使用的 display/headline 高等级角色均已显式定义安全值。
 - 标题层级不超过三档：页面标题 `titleLarge` → 区块标题 `titleMedium` → 卡片标题 `titleSmall`。
 - 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`。
 - 中英文混排：中文由系统无衬线回退，英文/数字主字体；标题字距归零避免中文紧排，不在中文正文添加额外负字距。
@@ -210,14 +213,14 @@ omitted: []
 | 文件 | 组件 | 规范要点 |
 |---|---|---|
 | `AppTopBar.kt` | `AppTopBar` | 统一顶栏：返回、标题/副标题、右侧 48dp 操作区；底部 1dp `borderSubtle` 发丝分隔线 |
-| `AppButtons.kt` | `AppPrimaryButton` / `AppSecondaryButton` | 实色 `accent` 主按钮（加载态、前置图标）；`surfaceElevated` + 1dp `outline` 次按钮；统一 48dp 高与 10dp 圆角 |
+| `AppButtons.kt` | `AppPrimaryButton` / `AppSecondaryButton` | 实色 `accent` 主按钮（加载态、前置图标）；`surfaceElevated` + 1dp `controlBorder` 次按钮（危险操作改用 `error` 文字与描边）；统一 48dp 高与 10dp 圆角 |
 | `SectionHeader.kt` | `SectionHeader` | `titleMedium` 标题 + 可选 `bodySmall` 计数，无装饰色条 |
 | `BreadcrumbBar.kt` | `BreadcrumbBar` | 横向滚动路径；当前层级 `textPrimary` SemiBold；父级可点并自动滚到末尾；每级 48dp 热区 |
 | `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
 | `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 48dp |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
 | `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
-| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 时间气泡；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
+| `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 纯时间气泡，含 176×99dp 帧预览时扩展为 188dp（`AppComponentTokens.ScrubBubbleWidth` / `ScrubBubblePreviewWidth` / `ScrubPreviewWidth` / `ScrubPreviewHeight`）；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
 | `PlayerGestures.kt` | `PlayerGestureLayer` | 单击抬起立即响应（无 300ms 延迟与按压死区）、系统 `doubleTapTimeout` 双击窗口、长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
 | `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
 
@@ -247,8 +250,8 @@ omitted: []
 - 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交。
 
 ### 6.4 设置页
-- 顶栏仅标题「设置」。
-- 分组：外观 → 播放与手势 → 屏幕与后台 → 软件更新，使用 `SectionHeader`，分组间距 24dp。
+- 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
+- 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义。
 - **主题选择**：按浅色/深色两段分组展示九套主题卡，按宽度自适应 2 列（宽屏 4 列）；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
@@ -258,7 +261,8 @@ omitted: []
 ### 6.5 播放器（视频）
 ```
 顶栏（顶部黑色遮罩 + 状态栏安全区）
-[返回] 标题 / 所在目录        [定时] [画面比例] [所在目录]
+[返回] 标题 / 所在目录        [全屏/退出全屏]* [画中画]* [播放设置]
+（* 全屏仅视频且手机紧凑宽度显示；画中画仅视频且设备支持 PiP 时显示；TV 隐藏全屏与画中画）
 中心控制组（可见控制层时叠加 30% 黑色遮罩）
 [上一个 48] [◀◀ 10秒 52] [播放/暂停 72 白圆] [▶▶ 10秒 52] [下一个 48]
 底栏（底部黑色遮罩 + 导航栏安全区）
@@ -318,7 +322,7 @@ omitted: []
 - [ ] 浅色与深色主题分别检查：状态栏/导航栏图标明暗、卡片描边、弹层、输入与选中态对比度。
 - [ ] 触控目标 ≥48dp（芯片 ≥44dp），相邻热区 ≥8dp；屏幕阅读器标签与选中语义完整。
 - [ ] 动态字号：设置页、隐藏管理页在 1.5×/2.0× 字号可见，首页/目录/播放器 2.0× 端到端冒烟通过；提交前补充 320dp 小屏 + 横屏 + 最大字号排版压力检查与固定高度卡片截断检查。
-- [ ] 主题巡检：九套主题设置页、目录网格页、首页与音频播放器布局基线截图共 36 张已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 已提供 ImageMagick RMSE 自动像素对比（默认阈值 0.03）；字号巡检已归档设置页 1.3×/1.5×/2.0× 与目录网格/首页/播放器 2.0× 基线。
+- [ ] 主题巡检：九套主题 × 四屏（设置/目录/首页/播放器）36 张 + 字号巡检 6 张共 42 张基线已归档在 `docs/design-assets/theme-screens/`（`./scripts/theme-audit.sh` 重新生成）；`./scripts/theme-audit.sh --compare` 使用 ImageMagick RMSE 自动像素对比（默认阈值 0.03，解析失败或截图缺失即失败）；`scripts/docs-gate.py` 断言基线数量 = `AppThemeId.entries.size × 4 + 6`。
 - [ ] 非文本对比与图标对比：开关、控件边框、功能图标、焦点环在各主题下 ≥3:1；媒体遮罩强调色按真实半透明合成底（白/灰/黑）≥4.5:1。
 - [ ] 交互规则（磁吸、触觉、乐观更新、延迟加载、滚动恢复）由单元测试或模拟器实测验证。
 
@@ -334,8 +338,8 @@ omitted: []
 
 ### 9.4 平面层次与替代手法
 
-- **无投影策略**：全应用采用平面发丝描边与色阶层次，不使用卡片投影；仅系统弹层/模态底部弹层保留平台阴影。
-- **阴影例外规则**：当前默认无投影；若平台弹层引入阴影，必须采用单一光源（统一向下偏移 + 柔化模糊），禁止零偏移彩色光晕。
+- **无投影策略**：全应用采用平面发丝描边与色阶层次，卡片与页面不使用投影；仅系统弹层/模态底部弹层保留平台阴影，`AppDropdownMenu` 保留 `AppComponentTokens.MenuShadowElevation = 3dp` 的平台下拉菜单低阴影。
+- **阴影例外规则**：默认无投影；平台浮层阴影必须采用单一光源（统一向下偏移 + 柔化模糊），禁止零偏移彩色光晕。
 - **禁用渐变/玻璃后的替代手法库**：1dp `borderSubtle` / `controlBorder` 发丝描边、`background → surface → surfaceElevated → surfaceHigh` 四层色阶、留白与负空间、单一 `accent` 强调色、等宽数字与图标形状编码。
 
 
@@ -359,9 +363,10 @@ omitted: []
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| 2.0 | draft | 九套无蓝主题、4dp 间距、圆角与组件规范初版 |
-| 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
-| 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
+| 2.6 | verified | 文档与代码同构校正：补齐 15 档字体角色与品牌偏移说明、次按钮描边改为 `controlBorder`、设置页 11 态与播放器顶栏实际按钮、强调色允许清单、下拉菜单阴影例外、42 张主题巡检基线说明与进度气泡 76/188dp 尺寸；版本元数据与变更记录倒序纳入 `scripts/docs-gate.py` 校验 |
 | 2.5 | verified | TV 10-foot 适配：焦点环 TV/键盘增强（3dp + 2dp 双圈 + 16% 焦点底色，手机不变）、TV 字号 ×1.2（总倍率 2.0× 封顶）、32dp/24dp 过扫描安全边距 helper 并接入播放器与搜索页、TV 隐藏画中画/横竖屏入口、播放器遥控器媒体键/Info 键消费、文本输入 Back/Escape 先释放焦点 |
 | 2.4 | verified | 补齐 v27/v31 纯黑 OLED 启动与导航栏资源；Hero 遮罩 token 化并提亮至单调深遮罩、白底深字主按钮与 `overlayAccent` 对比保证；焦点环内圈 2dp 修复 accent 实底可见性；`surfaceHigh/Elevated` 配对与高对比模式门禁；`mediaPrimaryButtonColors` 播放器主键配色 token；PaletteContrastTest 新增真实遮罩合成与资源一致性测试 |
+| 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
+| 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
 | 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |
+| 2.0 | draft | 九套无蓝主题、4dp 间距、圆角与组件规范初版 |

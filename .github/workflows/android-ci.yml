@@ -39,11 +39,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests
+      - name: Docs gate (L3/L2/design metadata)
+        run: python3 scripts/docs-gate.py
+
+      - name: Design system adoption ratchet
+        run: python3 scripts/design-adoption-audit.py --check
+
+      - name: Unit tests (debug)
         run: ./gradlew testDebugUnitTest --console=plain
 
-      - name: Android Lint
+      - name: Unit tests (release)
+        run: ./gradlew testReleaseUnitTest --console=plain
+
+      - name: Android Lint (debug)
         run: ./gradlew lintDebug --console=plain
+
+      - name: Android Lint (release)
+        run: ./gradlew lintRelease --console=plain
 
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --console=plain
@@ -51,15 +63,40 @@ jobs:
       - name: Compile instrumentation tests
         run: ./gradlew compileDebugAndroidTestKotlin --console=plain
 
-      - name: Assemble release APK (debug signing fallback without keystore.properties)
+      - name: Assemble release APK (R8 enabled; debug signing fallback without keystore.properties)
         run: ./gradlew assembleRelease --console=plain
+
+      - name: Record release APK metadata
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          ls -lh "$APK"
+          sha256sum "$APK" | tee release-apk-sha256.txt
+          SIZE_BYTES="$(stat -c%s "$APK")"
+          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
+          {
+            echo "### Release APK metadata"
+            echo "- Path: \`$APK\`"
+            echo "- Size: ${SIZE_BYTES} bytes"
+            echo "- SHA256: \`${SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build-metadata
+          path: |
+            release-apk-sha256.txt
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: ignore
 
       - name: Upload test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/tests/testReleaseUnitTest/
           if-no-files-found: ignore
 
       - name: Upload lint report
@@ -67,7 +104,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lint-report
-          path: app/build/reports/lint-results-debug.html
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-release.html
           if-no-files-found: ignore
 
       # Instrumentation tests (connectedDebugAndroidTest) are NOT run in CI:

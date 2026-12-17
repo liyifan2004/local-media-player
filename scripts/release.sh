@@ -1,19 +1,41 @@
 #!/usr/bin/env bash
-# 发布新版本：递增 versionCode、写入 versionName、验证构建、提交并推送 tag、创建 GitHub Release（附带已签名 APK）。
+# 发布新版本：递增 versionCode、写入 versionName、运行发布门禁与构建、校验签名、
+# 先创建 draft Release 并上传 APK，再原子推送 main 与 tag，最后发布 draft。
 # 依赖：keystore.properties + keystore 文件（均被 .gitignore 忽略）、gh CLI 已登录、当前位于干净的 main 分支。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION_NAME="${1:-}"
-if [ -z "$VERSION_NAME" ]; then
-  echo "用法: scripts/release.sh <versionName x.y.z> [发布说明]"
+if [ "$#" -lt 1 ]; then
+  echo "用法: scripts/release.sh <versionName x.y.z> [发布说明] [--with-device-tests]"
   exit 1
 fi
+VERSION_NAME="$1"
+shift
+NOTES=""
+WITH_DEVICE_TESTS=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-device-tests)
+      WITH_DEVICE_TESTS=1
+      ;;
+    *)
+      if [ -z "$NOTES" ]; then
+        NOTES="$arg"
+      else
+        echo "未知参数：$arg" >&2
+        echo "用法: scripts/release.sh <versionName x.y.z> [发布说明] [--with-device-tests]" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
 if ! [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "版本号格式必须为 x.y.z，例如 0.2.1"
   exit 1
 fi
-NOTES="${2:-一格 v$VERSION_NAME}"
+NOTES="${NOTES:-一格 v$VERSION_NAME}"
+
 if [ ! -f keystore.properties ]; then
   echo "缺少 keystore.properties（参考 keystore.properties.example）"
   exit 1
@@ -26,26 +48,98 @@ if [ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]; then
   echo "请在 main 分支执行发布"
   exit 1
 fi
+if ! command -v gh >/dev/null 2>&1; then
+  echo "未找到 gh CLI，无法创建 GitHub Release"
+  exit 1
+fi
+if ! gh auth status >/dev/null 2>&1; then
+  echo "gh 未登录或认证失效，请先执行 gh auth login"
+  exit 1
+fi
+
+echo "==> 同步远端 main 并检查发布前置条件"
+git fetch origin main --quiet
+BASE_SHA="$(git rev-parse HEAD)"
+if [ "$BASE_SHA" != "$(git rev-parse origin/main)" ]; then
+  echo "本地 main 与 origin/main 不一致，请先同步远端提交再发布"
+  exit 1
+fi
+if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION_NAME")" ]; then
+  echo "远端已存在 tag v$VERSION_NAME，已中止发布"
+  exit 1
+fi
+if gh release view "v$VERSION_NAME" >/dev/null 2>&1; then
+  echo "远端已存在 Release v$VERSION_NAME，已中止发布"
+  exit 1
+fi
 
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+
+BUILD_FILE="app/build.gradle.kts"
+BACKUP_FILE="$(mktemp "${TMPDIR:-/tmp}/oneframe-build-gradle.XXXXXX")"
+cp "$BUILD_FILE" "$BACKUP_FILE"
+COMMITTED=0
+PUSHED=0
+DRAFT_CREATED=0
+
+cleanup() {
+  local status=$?
+  if [ "$COMMITTED" = "1" ] && [ "$PUSHED" = "0" ]; then
+    git tag -d "v$VERSION_NAME" >/dev/null 2>&1 || true
+    git reset --hard "$BASE_SHA" >/dev/null 2>&1 || true
+    COMMITTED=0
+  fi
+  if [ "$COMMITTED" = "0" ]; then
+    cp "$BACKUP_FILE" "$BUILD_FILE" 2>/dev/null || true
+    if [ "$status" -ne 0 ]; then
+      echo "发布失败：已恢复 $BUILD_FILE 到修改前状态。" >&2
+    fi
+  fi
+  if [ "$DRAFT_CREATED" = "1" ] && [ "$PUSHED" = "0" ]; then
+    if gh release delete "v$VERSION_NAME" --yes >/dev/null 2>&1; then
+      echo "发布失败：已清理远端草稿 Release v$VERSION_NAME。" >&2
+    else
+      echo "警告：未能自动清理远端草稿 Release v$VERSION_NAME，请手动检查。" >&2
+    fi
+    if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION_NAME" 2>/dev/null || true)" ]; then
+      git push origin ":refs/tags/v$VERSION_NAME" >/dev/null 2>&1 || true
+    fi
+  fi
+  rm -f "$BACKUP_FILE"
+  exit "$status"
+}
+trap cleanup EXIT
 
 python3 - "$VERSION_NAME" <<'PY'
 import pathlib, re, sys
 version = sys.argv[1]
 path = pathlib.Path("app/build.gradle.kts")
-text = path.read_text()
-match = re.search(r"versionCode = (\d+)", text)
-if not match:
-    raise SystemExit("未找到 versionCode")
-new_code = int(match.group(1)) + 1
+text = path.read_text(encoding="utf-8")
+code_match = re.search(r"versionCode = (\d+)", text)
+name_match = re.search(r'versionName = "([^"]+)"', text)
+if not code_match or not name_match:
+    raise SystemExit("未找到 versionCode 或 versionName")
+def parse(raw: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in raw.split("."))
+if parse(version) <= parse(name_match.group(1)):
+    raise SystemExit(f"versionName 必须递增：{name_match.group(1)} -> {version}")
+new_code = int(code_match.group(1)) + 1
 text = re.sub(r"versionCode = \d+", f"versionCode = {new_code}", text, count=1)
 text = re.sub(r'versionName = "[^"]+"', f'versionName = "{version}"', text, count=1)
-path.write_text(text)
-print(f"版本更新为 versionCode={new_code}, versionName={version}")
+path.write_text(text, encoding="utf-8")
+print(f"版本更新为 versionCode={new_code}, versionName={version}（原 {name_match.group(1)}）")
 PY
 
-./gradlew assembleDebug testDebugUnitTest lintDebug assembleRelease --console=plain
+PREFLIGHT_ARGS=()
+if [ "$WITH_DEVICE_TESTS" = "1" ]; then
+  PREFLIGHT_ARGS+=(--with-device-tests)
+fi
+echo "==> 运行发布前统一门禁"
+./scripts/preflight.sh "${PREFLIGHT_ARGS[@]}"
+
+echo "==> 构建 Debug 与 Release APK"
+./gradlew assembleDebug assembleRelease --console=plain
 
 APK="app/build/outputs/apk/release/app-release.apk"
 if [ ! -f "$APK" ]; then
@@ -76,7 +170,27 @@ fi
 git add app/build.gradle.kts
 git commit -m "chore(release): v$VERSION_NAME"
 git tag -a "v$VERSION_NAME" -m "v$VERSION_NAME"
-git push origin main
-git push origin "v$VERSION_NAME"
-gh release create "v$VERSION_NAME" "$APK" --title "v$VERSION_NAME" --notes "$NOTES"
+COMMITTED=1
+
+echo "==> 创建草稿 Release 并上传 APK（此时尚未推送 main/tag）"
+if ! gh release create "v$VERSION_NAME" "$APK" --draft --target main \
+  --title "v$VERSION_NAME" --notes "$NOTES"; then
+  echo "创建草稿 Release 失败；已中止且未推送 main 与 tag。" >&2
+  exit 1
+fi
+DRAFT_CREATED=1
+if [ -n "$(git ls-remote --tags origin "refs/tags/v$VERSION_NAME")" ]; then
+  echo "草稿创建后远端意外出现 tag v$VERSION_NAME，已中止并清理草稿。" >&2
+  exit 1
+fi
+
+echo "==> 原子推送 main 与 tag v$VERSION_NAME"
+git push --atomic origin main "refs/tags/v$VERSION_NAME"
+PUSHED=1
+
+echo "==> 发布草稿 Release v$VERSION_NAME"
+if ! gh release edit "v$VERSION_NAME" --draft=false; then
+  echo "远端 main 与 tag 已推送，草稿 Release 已保留；请执行 gh release edit v$VERSION_NAME --draft=false 完成发布。" >&2
+  exit 1
+fi
 echo "已发布 v$VERSION_NAME：https://github.com/liyifan2004/oneframe-player/releases/tag/v$VERSION_NAME"

@@ -2,7 +2,7 @@
 
 Android / Android TV 本地音视频播放器。中文名「一格」，英文名 OneFrame，仓库名 oneframe-player。
 
-> 状态：v0.8.8（更新下载增强与全局提示条）· 2026-12-17
+> 状态：v0.9.7（版本以 `app/build.gradle.kts` 与 GitHub Releases 最新发布为准）· 2026-12-18
 
 ## 定位
 
@@ -88,6 +88,7 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
   - 月白竹青（浅色）：月白底 + 深竹青强调
   - 藕粉梅子（浅色）：灰粉纸底 + 梅子紫红强调
   - 夜莓酒红（深色）：近黑紫底 + 莓果玫瑰强调
+  - 纯黑 OLED（深色）：纯黑底 + 高对比浅色强调，夜间省电
 - 无装饰性彩色渐变；仅视频/缩略图上保留中性黑色可读性遮罩；卡片与顶栏统一 1dp 发丝描边
 - **设置页**：九套主题配色、倍速生效范围、双击步长、长按倍速说明、**视频播放时保持亮屏**开关、**息屏/切后台继续播放**开关
 - 统一字体层级（标题 SemiBold、时间与数值等宽数字）、**4dp 网格全局间距 Token**、**Motion 动效 Token**（时长 120–320ms 与强减速缓动）、圆角阶梯更新为 6/10/12/16/24dp；通用组件库新增延迟加载指示器（180ms 防闪现）、进度/倍速/音量磁吸档位、播放/暂停乐观更新、目录滚动位置记忆、48dp 面包屑热区与分级触觉反馈；全部主题对比度经单元测试门禁达 WCAG AA
@@ -137,22 +138,23 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
 - [docs/interaction-design.md](docs/interaction-design.md) — 交互设计概念审计：13 类概念落地状态、实现位置与后续补充清单
 - [docs/feature-ledger.md](docs/feature-ledger.md) — 功能账簿：逐项记录需求来源、实现状态、测试覆盖与待办
 - [docs/architecture.md](docs/architecture.md) — 分层、数据流、关键决策与演进方向
+- [docs/flow-audit.md](docs/flow-audit.md) — 核心用户旅程 KLM / 点击成本基线与削减提案
+- [docs/regression-matrix.md](docs/regression-matrix.md) — 回归矩阵：尺寸、字号、九套主题 42 张基线与验证命令
 - [docs/release.md](docs/release.md) — 应用内更新机制、签名密钥管理、版本契约与发布流程
 - [docs/backlog/00-README.md](docs/backlog/00-README.md) — 输入资料/技能原则与全量优化路线图（1580 条，一件事一条；含多轮子代理审核记录）
 
 ## 验证状态
 
-- 单元测试 **71 个全部通过**（续播、继续观看、导入目录树与计划、相对目录索引、自然排序、手势数学与进度/倍速/音量磁吸、倍速策略、音量增益策略、定时停止、倍速作用域、屏幕布局、设置编解码含九套主题与旧键回落、九套主题 WCAG AA 对比度门禁、版本比较 7）
-- Compose UI 仪器测试 **20 个全部通过**（`./gradlew connectedDebugAndroidTest` 20/20 与 `adb shell am instrument` 均通过）：
-  - `PlayerGestureLayerTest` 6：单击/双击/长按/横向拖动/左右半屏纵向拖动
-  - `PlayerSeekBarTest` 2：拖动时间气泡与松手消失、点击跳转
-  - `PlayerSheetsTest` 3：倍速/音量/定时弹层
-  - `PlayerFeedbackTest` 1：长按提示条与松手恢复 HUD
-  - `PlayerAudioLayoutTest` 3：竖屏顺序与居中、横屏左右分布、隐藏控制层
-  - `SettingsScreenTest` 1：主题卡片切换、全局强调色与 SharedPreferences 持久化
-  - `AppPlayerFlowTest` 1：端到端链路——内存 Room + 真实 ExoPlayer + 生产 `AppNavHost`，首页→目录→播放器自动播放→暂停/恢复→返回目录→返回首页→进度落盘
-  - `GitHubReleaseSourceTest` 3：GitHub Releases/latest 302 跳转解析（绝对/相对 Location、无 tag 返回 null）
-- `./gradlew lintDebug` 通过（0 error）
+- 自动化测试范围、覆盖与最新结果以 [docs/feature-ledger.md](docs/feature-ledger.md) 以及 GitHub Actions CI 最新运行结果为准；README 不再维护易漂移的固定测试数字与旧测试清单。
+- 本地可复制验证命令：
+  ```bash
+  ./gradlew testDebugUnitTest lintDebug assembleDebug compileDebugAndroidTestKotlin
+  ./gradlew connectedDebugAndroidTest          # 模拟器/真机已连接时
+  python3 scripts/docs-gate.py                 # L3/L2/设计规范元数据门禁
+  python3 scripts/design-adoption-audit.py --check
+  ./scripts/theme-audit.sh --compare           # 设备在线时对比 42 张主题/字号基线
+  ```
+- 发布前统一门禁：`./scripts/preflight.sh [--with-device-tests]`；`scripts/release.sh` 会先运行该门禁。
 - 应用内自动更新实测（Release 签名 APK，模拟器 Android 16）：
   - v0.2.1（新包名）从 GitHub Releases 公开链接下载安装，设置页「当前版本 v0.2.1 / 已是最新版本」，手动「检查更新」通过；WorkManager 周期任务经 `dumpsys jobscheduler` 确认注册
   - v0.2.0 已实测完整链路：执行检查 → Wi-Fi 自动下载并弹出「新版本已就绪」→ 设置卡显示「立即更新到 vX」→ 首次引导「安装未知应用」→ 系统安装器确认「一格」更新
@@ -161,7 +163,7 @@ Android / Android TV 本地音视频播放器。中文名「一格」，英文�
 - 模拟器（Android 16 / arm64）实测：
   - 首页最近播放贴屏幕边缘滚动与 68dp 主题迷你预览细化（截图验证）
   - 新版设计系统：首页（空库/无历史/有历史）、目录网格/列表与子目录面包屑、导入权限/根目录/选中态/子目录、设置上下半页、播放器视频控制层与信息流、音频竖屏与横屏、倍速/音量/定时弹层与选中态、进度条拖动时间气泡、长按 2x 提示、控制层自动隐藏、播完弹层、播放错误弹层、权限页、文件夹更多菜单与移除确认弹窗
-  - 新九套主题设置页、锌白石墨与墨夜鎏金切换后系统栏明暗与全页面换肤（截图验证）；九套主题对比度经 `PaletteContrastTest` 18 组配对 + 一级文字 ≥7:1 断言
+  - 新九套主题设置页、锌白石墨与墨夜鎏金切换后系统栏明暗与全页面换肤（截图验证）；九套主题对比度经 `PaletteContrastTest`（22 个用例，含遮罩合成、色弱模拟与高对比模式）断言
   - 浅色主题视频与音频播放页实测（v0.3.1/v0.3.2）：主播放键、音频控件、进度条、HUD、加载按钮与功能图标均可读
   - 横屏首页、横屏视频播放器与横屏音频布局；释放控制层后系统栏隐藏
   - 1.5x 预设跨集保持、应用内音量 148% 与软件增益展示
@@ -185,7 +187,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 发布新版本：
 
 ```bash
-scripts/release.sh 0.2.1 "本次更新说明"   # 递增 versionCode、测试、构建签名 APK、推送 tag 与 GitHub Release
+scripts/release.sh 0.2.1 "本次更新说明"   # 递增版本、运行 preflight、构建签名 APK、先建 draft Release 上传 APK，再原子推送 main/tag 并发布
+scripts/release.sh 0.2.1 "本次更新说明" --with-device-tests   # 额外执行仪器测试与主题巡检对比
 ```
 
 Compose UI 仪器测试（模拟器已连接时）：
