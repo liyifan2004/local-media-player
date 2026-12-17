@@ -35,12 +35,12 @@
     <string name="about_brand_tagline">本地音视频播放器 · 按系统文件夹层级导入、浏览与续播 · 离线本地优先</string>
     <string name="about_privacy_section_title">隐私说明</string>
     <string name="about_privacy_local_database">媒体库元数据与播放进度仅保存在本机 Room 数据库。</string>
-    <string name="about_privacy_local_preferences">应用设置与更新状态仅保存在本机 SharedPreferences。</string>
+    <string name="about_privacy_local_preferences">应用设置、更新状态、搜索历史、网络媒体记录、导入浏览进度、字幕与歌词关联、文件夹偏好与通知引导标记仅保存在本机 SharedPreferences。</string>
     <string name="about_privacy_no_account_or_tracking">无账号、无广告、无统计上报、无内嵌追踪。</string>
     <string name="about_privacy_network_usage">网络仅用于检查更新、从 GitHub 下载安装包，以及你主动发起的网络媒体播放；不会自动上传本地媒体信息。</string>
     <string name="about_privacy_cloud_backup_disabled">已关闭系统云备份（allowBackup=false），数据不会随系统备份离开本机。</string>
     <string name="about_privacy_settings_export">导出设置只在用户主动选择文件后写入本地，不会自动上传任何内容。</string>
-    <string name="about_privacy_library_backup">媒体库备份包含媒体 URI、播放进度与收藏，仅由用户主动导出到本地文件，不包含文件名与路径。</string>
+    <string name="about_privacy_library_backup">媒体库备份包含媒体 URI、播放进度、最近播放时间、收藏、隐藏状态与标签，仅由用户主动导出到本地文件，不包含文件名与路径。</string>
     <string name="about_license_section_title">开源许可</string>
     <string name="about_license_intro">本应用基于以下开源组件构建：</string>
     <string name="about_license_component_kotlin_coroutines">Kotlin / Coroutines</string>

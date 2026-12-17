@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 动画 AnimatedVisibility/fadeIn/fadeOut/tween、Material3 CircularProgressIndicator、runtime 状态、semantics 语义、ui.res.stringResource 与 R.string.components_loading、kotlinx.coroutines.delay；依赖 ui.theme.appColors
-[OUTPUT]: 导出 DelayedLoadingIndicator 可组合函数（延迟 180ms 后才淡入显示带「加载中」语义的加载指示器）
-[POS]: ui/components 的加载态统一组件。首页、目录、导入与播放器路由的加载分支调用它；本地数据在 180ms 内返回时不显示转圈，避免转圈闪现。
+[INPUT]: 依赖 Compose 动画 AnimatedVisibility/fadeIn/fadeOut/tween、runtime 状态、semantics（contentDescription 与 polite liveRegion）、ui.res.stringResource 与 R.string.components_loading、kotlinx.coroutines.delay；依赖同包 AppSpinner/AppSpinnerDefaults 与 ui.theme（MotionEasing、MotionDuration、appColors）
+[OUTPUT]: 导出 DelayedLoadingIndicator 可组合函数（延迟 180ms 后才淡入显示带「加载中」语义与 polite liveRegion 的 AppSpinner Large 指示器）
+[POS]: ui/components 的加载态统一组件。首页、目录、导入与播放器路由的加载分支调用它；本地数据在 180ms 内返回时不显示转圈，避免转圈闪现；淡入淡出使用 EmphasizedDecelerate/EmphasizedAccelerate 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,8 +11,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,12 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 
@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 fun DelayedLoadingIndicator(
     modifier: Modifier = Modifier,
     delayMillis: Long = 180L,
-    size: Dp = 40.dp,
+    size: Dp = AppSpinnerDefaults.LargeSize,
 ) {
     var visible by remember { mutableStateOf(false) }
     val loadingDescription = stringResource(R.string.components_loading)
@@ -44,16 +44,18 @@ fun DelayedLoadingIndicator(
     }
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(MotionDuration.Standard)),
-        exit = fadeOut(tween(MotionDuration.Micro)),
+        enter = fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate)),
+        exit = fadeOut(tween(MotionDuration.Micro, easing = MotionEasing.EmphasizedAccelerate)),
         modifier = modifier,
     ) {
-        CircularProgressIndicator(
+        AppSpinner(
+            size = size,
+            strokeWidth = AppSpinnerDefaults.LargeStroke,
             color = appColors.accent,
-            strokeWidth = 3.dp,
-            modifier = Modifier
-                .size(size)
-                .semantics { contentDescription = loadingDescription },
+            modifier = Modifier.semantics {
+                contentDescription = loadingDescription
+                liveRegion = LiveRegionMode.Polite
+            },
         )
     }
 }

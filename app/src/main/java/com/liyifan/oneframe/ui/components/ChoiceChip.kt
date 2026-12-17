@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role；依赖 material3.Text、MaterialTheme；依赖 ui.theme
-[OUTPUT]: 导出 ChoiceChip 单选选项组件（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、统一 48dp 最小高度与选中语义）
-[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape。
+[OUTPUT]: 导出 ChoiceChip 选项组件（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、统一 48dp 最小高度、可配置 role 语义、文字最多两行不截断）
+[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.small,
     expand: Boolean = false,
+    role: Role = Role.RadioButton,
 ) {
     val contentColor = if (selected) appColors.onAccent else appColors.textSecondary
     Box(
@@ -48,7 +49,7 @@ fun ChoiceChip(
             .then(if (selected) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
             .selectable(
                 selected = selected,
-                role = Role.RadioButton,
+                role = role,
                 onClick = onClick,
             )
             .then(if (expand) Modifier.fillMaxWidth() else Modifier)
@@ -62,7 +63,7 @@ fun ChoiceChip(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度、Hero 遮罩单调与不透明度、高对比模式全配对、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、Hero 遮罩单调与不透明度、高对比模式全配对、ColorScheme 角色映射与容器独立性、Snackbar 反色配对、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -552,4 +552,74 @@ class PaletteContrastTest {
         }
     }
 
+
+    @Test
+    fun color_scheme_roles_map_control_border_and_keep_containers_distinct() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val scheme = palette.toColorScheme()
+            assertTrue(
+                "${themeId.name} ColorScheme.outline 必须映射 controlBorder",
+                scheme.outline == palette.controlBorder,
+            )
+            assertTrue(
+                "${themeId.name} ColorScheme.outlineVariant 必须映射 borderSubtle",
+                scheme.outlineVariant == palette.borderSubtle,
+            )
+            assertTrue(
+                "${themeId.name} secondaryContainer 不应与 surfaceHigh 相同",
+                scheme.secondaryContainer != palette.surfaceHigh,
+            )
+            assertTrue(
+                "${themeId.name} secondaryContainer 不应与 accentContainer 相同",
+                scheme.secondaryContainer != palette.accentContainer,
+            )
+            assertTrue(
+                "${themeId.name} tertiaryContainer 不应与 surfaceHigh 相同",
+                scheme.tertiaryContainer != palette.surfaceHigh,
+            )
+            assertTrue(
+                "${themeId.name} tertiaryContainer 不应与 accentContainer 相同",
+                scheme.tertiaryContainer != palette.accentContainer,
+            )
+            assertTrue(
+                "${themeId.name} errorContainer 不应与 surfaceHigh 相同",
+                scheme.errorContainer != palette.surfaceHigh,
+            )
+            val pairs = listOf(
+                "onSecondaryContainer / secondaryContainer" to (scheme.onSecondaryContainer to scheme.secondaryContainer),
+                "onTertiaryContainer / tertiaryContainer" to (scheme.onTertiaryContainer to scheme.tertiaryContainer),
+                "onTertiary / tertiary" to (scheme.onTertiary to scheme.tertiary),
+                "onError / error" to (scheme.onError to scheme.error),
+                "onErrorContainer / errorContainer" to (scheme.onErrorContainer to scheme.errorContainer),
+            )
+            pairs.forEach { (label, pair) ->
+                val ratio = contrast(pair.first, pair.second)
+                assertTrue("${themeId.name} $label contrast $ratio < 4.5", ratio >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun snackbar_inverse_pairs_meet_text_and_action_contrast() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val scheme = palette.toColorScheme()
+            assertTrue(
+                "${themeId.name} Snackbar 反色容器不应与页面背景相同",
+                scheme.inverseSurface != palette.background,
+            )
+            val bodyRatio = contrast(scheme.inverseOnSurface, scheme.inverseSurface)
+            val actionRatio = contrast(scheme.inversePrimary, scheme.inverseSurface)
+            assertTrue("${themeId.name} Snackbar 正文对比 $bodyRatio < 7", bodyRatio >= 7.0)
+            assertTrue("${themeId.name} Snackbar 操作色对比 $actionRatio < 4.5", actionRatio >= 4.5)
+        }
+    }
+
+    @Test
+    fun media_badge_scrim_keeps_white_text_readable_over_bright_thumbnail() {
+        val worstBackdrop = blackScrimOver(Color.White, MediaOverlayTokens.BadgeScrim.alpha)
+        val ratio = contrast(MediaOverlayTokens.OverlayTextPrimary, worstBackdrop)
+        assertTrue("时长角标白字 / 64% 黑遮罩白底对比 $ratio < 4.5", ratio >= 4.5)
+    }
 }

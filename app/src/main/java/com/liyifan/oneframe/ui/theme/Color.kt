@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack、ScrubBufferedTrack、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比）
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -207,6 +207,19 @@ object MediaOverlayTokens {
     /** 媒体缩略图上的进度条填充：固定白，与深色底轨对比不低于 3:1。 */
     val ProgressFill = Color.White
 
+    /** 时长角标底色：64% 黑，固定白字在其上对比度不低于 4.5:1。 */
+    val BadgeScrim = Color.Black.copy(alpha = 0.64f)
+
+    /** 视频进度条深色轨道：20% 白。 */
+    val ScrubTrack = Color.White.copy(alpha = 0.20f)
+
+    /** 视频进度条深色缓冲轨道：36% 白。 */
+    val ScrubBufferedTrack = Color.White.copy(alpha = 0.36f)
+
+    /** 媒体遮罩上的主文字与次级文字固定色。 */
+    val OverlayTextPrimary = Color.White
+    val OverlayTextSecondary = Color.White.copy(alpha = 0.78f)
+
     /** 媒体暗遮罩上的主按钮底色与内容色：全主题固定白底 + 深墨内容，边界与文字 ≥4.5:1。 */
     val OverlayPrimaryBackground = Color.White
     val OverlayPrimaryContent = PlayIconInk
@@ -376,8 +389,31 @@ val appColors: AppColors
     @ReadOnlyComposable
     get() = LocalAppColors.current
 
+private const val SecondaryContainerAccentRatio = 0.22f
+private const val TertiaryContainerWarningRatio = 0.18f
+private const val ErrorContainerLightRatio = 0.16f
+private const val ErrorContainerDarkRatio = 0.22f
+
+private fun mixColors(base: Color, overlay: Color, overlayRatio: Float): Color {
+    val ratio = overlayRatio.coerceIn(0f, 1f)
+    return Color(
+        red = base.red + (overlay.red - base.red) * ratio,
+        green = base.green + (overlay.green - base.green) * ratio,
+        blue = base.blue + (overlay.blue - base.blue) * ratio,
+        alpha = 1f,
+    )
+}
+
 fun AppColors.toColorScheme(): ColorScheme {
     val base = if (isLight) lightColorScheme() else darkColorScheme()
+    val secondaryContainerColor = mixColors(surfaceHigh, accent, SecondaryContainerAccentRatio)
+    val tertiaryContainerColor = mixColors(surfaceHigh, warning, TertiaryContainerWarningRatio)
+    val errorContainerColor = if (isLight) {
+        mixColors(surfaceElevated, error, ErrorContainerLightRatio)
+    } else {
+        mixColors(surfaceHigh, error, ErrorContainerDarkRatio)
+    }
+    val onErrorColor = if (isLight) onAccent else background
     return base.copy(
         primary = accent,
         onPrimary = onAccent,
@@ -385,12 +421,12 @@ fun AppColors.toColorScheme(): ColorScheme {
         onPrimaryContainer = onAccentContainer,
         secondary = accent,
         onSecondary = onAccent,
-        secondaryContainer = surfaceHigh,
+        secondaryContainer = secondaryContainerColor,
         onSecondaryContainer = textPrimary,
-        tertiary = accent,
-        onTertiary = onAccent,
-        tertiaryContainer = accentContainer,
-        onTertiaryContainer = onAccentContainer,
+        tertiary = warning,
+        onTertiary = if (isLight) onAccent else background,
+        tertiaryContainer = tertiaryContainerColor,
+        onTertiaryContainer = textPrimary,
         background = background,
         onBackground = textPrimary,
         surface = surface,
@@ -408,11 +444,11 @@ fun AppColors.toColorScheme(): ColorScheme {
         surfaceContainer = surface,
         surfaceContainerHigh = surfaceElevated,
         surfaceContainerHighest = surfaceHigh,
-        outline = outline,
+        outline = controlBorder,
         outlineVariant = borderSubtle,
         error = error,
-        onError = if (isLight) onAccent else background,
-        errorContainer = surfaceHigh,
+        onError = onErrorColor,
+        errorContainer = errorContainerColor,
         onErrorContainer = textPrimary,
         scrim = Color.Black,
     )

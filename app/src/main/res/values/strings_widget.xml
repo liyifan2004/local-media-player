@@ -9,4 +9,6 @@
     <string name="widget_updated_days_ago">%1$d 天前播放</string>
     <string name="widget_toggle_play">播放</string>
     <string name="widget_toggle_pause">暂停</string>
+    <string name="widget_toggle_play_named">播放：%1$s</string>
+    <string name="widget_toggle_pause_named">暂停：%1$s</string>
 </resources>

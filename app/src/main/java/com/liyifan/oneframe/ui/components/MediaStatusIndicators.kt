@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义 Role、runtime Composable、ui.res.stringResource、R.string 的 media_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（AppColors、AppIconSize、Spacing、appColors）
+[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppIconSize、Spacing、appColors）
 [OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签与添加入口保持小胶囊视觉，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
@@ -39,6 +41,7 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
 fun watchStatusLabel(
@@ -108,7 +111,7 @@ fun WatchStatusBadge(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.tabular(),
                 maxLines = 1,
             )
         }
@@ -123,6 +126,7 @@ fun MediaTagChips(
 ) {
     val visibleTags = tags.take(MAX_VISIBLE_TAGS)
     val moreCount = (tags.size - visibleTags.size).coerceAtLeast(0)
+    val addTagLabel = stringResource(R.string.components_tags_add)
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(
@@ -131,7 +135,8 @@ fun MediaTagChips(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         visibleTags.forEach { tag ->
-            TagChipHitTarget(onClick = onEditTags) {
+            val editTagsLabel = stringResource(R.string.components_edit_tags_named, tag.name)
+            TagChipHitTarget(onClick = onEditTags, onClickLabel = editTagsLabel) {
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = appColors.accentContainer,
@@ -167,7 +172,7 @@ fun MediaTagChips(
             )
         }
         if (onEditTags != null && tags.isEmpty()) {
-            TagChipHitTarget(onClick = onEditTags) {
+            TagChipHitTarget(onClick = onEditTags, descriptionText = addTagLabel) {
                 Surface(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = appColors.surfaceElevated,
@@ -193,7 +198,7 @@ fun MediaTagChips(
                 }
             }
         } else if (onEditTags != null) {
-            TagChipHitTarget(onClick = onEditTags) {
+            TagChipHitTarget(onClick = onEditTags, descriptionText = addTagLabel) {
                 Surface(
                     shape = CircleShape,
                     color = appColors.surfaceElevated,
@@ -219,6 +224,8 @@ fun MediaTagChips(
 private fun TagChipHitTarget(
     onClick: (() -> Unit)?,
     content: @Composable () -> Unit,
+    onClickLabel: String? = null,
+    descriptionText: String? = null,
 ) {
     if (onClick == null) {
         content()
@@ -227,7 +234,14 @@ private fun TagChipHitTarget(
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(
+                if (descriptionText != null) {
+                    Modifier.semantics { this.contentDescription = descriptionText }
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         content()

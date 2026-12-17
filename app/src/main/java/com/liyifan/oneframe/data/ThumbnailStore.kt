@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、util.AppLog、kotlinx.coroutines（含 CancellationException）与 domain.MediaType
 [OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
-[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、释放与清理异常均记录 AppLog 后降级。
+[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,9 +42,9 @@ class ThumbnailStore(context: Context) {
     private val appContext: Context = context.applicationContext
     private val thumbnailDirectory: File = File(appContext.cacheDir, "thumbnails").apply { mkdirs() }
     private val extractSemaphore = Semaphore(permits = 2)
-    private val inFlight = mutableMapOf<String, Mutex>()
-    private val inFlightLock = Mutex()
+    private val loadLocks = Array(LOAD_LOCK_STRIPES) { Mutex() }
     private val cacheMutationLock = Mutex()
+    private val trimLock = Mutex()
 
     @Volatile
     private var cacheGeneration = 0L
@@ -60,7 +60,7 @@ class ThumbnailStore(context: Context) {
         memoryCache.get(uri)?.let { return it }
         return withContext(Dispatchers.IO) {
             memoryCache.get(uri)?.let { return@withContext it }
-            val keyMutex = inFlightLock.withLock { inFlight.getOrPut(uri) { Mutex() } }
+            val keyMutex = loadLockFor(uri)
             keyMutex.withLock {
                 memoryCache.get(uri)?.let { return@withLock it }
                 val generation = cacheMutationLock.withLock { cacheGeneration }
@@ -98,6 +98,7 @@ class ThumbnailStore(context: Context) {
                             memoryCache.put(uri, extracted)
                         }
                     }
+                    trimDiskCacheIfNeeded()
                     extracted
                 }
             }
@@ -187,6 +188,43 @@ class ThumbnailStore(context: Context) {
         }
     }
 
+    private fun loadLockFor(uri: String): Mutex =
+        loadLocks[(uri.hashCode() and Int.MAX_VALUE) % LOAD_LOCK_STRIPES]
+
+    private suspend fun trimDiskCacheIfNeeded() {
+        trimLock.withLock {
+            try {
+                cacheMutationLock.withLock {
+                    val files = thumbnailDirectory.listFiles() ?: return@withLock
+                    val entries = files.asSequence()
+                        .filter { it.isFile && it.name.endsWith(CACHE_FILE_SUFFIX) }
+                        .map { file ->
+                            ThumbnailCacheFile(
+                                name = file.name,
+                                sizeBytes = file.length(),
+                                lastModifiedMs = file.lastModified(),
+                            )
+                        }
+                        .toList()
+                    val evictedNames = ThumbnailCachePolicy.filesToEvict(entries)
+                    for (name in evictedNames) {
+                        try {
+                            if (!File(thumbnailDirectory, name).delete()) {
+                                AppLog.w(TAG, "删除淘汰缩略图缓存失败 name=$name")
+                            }
+                        } catch (error: Exception) {
+                            AppLog.w(TAG, "删除淘汰缩略图缓存异常 name=$name", error)
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                AppLog.w(TAG, "裁剪缩略图磁盘缓存失败", error)
+            }
+        }
+    }
+
     private fun extractBitmap(uri: String, mediaType: MediaType): Bitmap? {
         val retriever = MediaMetadataRetriever()
         return try {
@@ -234,6 +272,7 @@ class ThumbnailStore(context: Context) {
 
     private companion object {
         const val TAG = "ThumbnailStore"
+        const val LOAD_LOCK_STRIPES = 64
         const val MEMORY_CACHE_BYTES = 16 * 1024 * 1024
         const val TARGET_WIDTH = 480
         const val FRAME_TIME_US = 1_000_000L

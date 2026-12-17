@@ -1,14 +1,16 @@
 /*
-[INPUT]: 依赖 Compose Foundation/Animation/Material 图标、android.graphics.Bitmap；依赖 data.ThumbnailStore 与 domain.MediaType
-[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中显示 surfaceElevated 纯色占位与类型图标，加载完成淡入真实画面，外圈带 1dp borderSubtle 发丝描边。
+[INPUT]: 依赖 Compose Foundation/Animation/Material 图标、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/MotionDuration/MotionEasing/appColors
+[OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 MaterialTheme.shapes.medium，iconSize 默认 AppIconSize.s28，showBorder 控制 1dp borderSubtle 描边）
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中显示 surfaceElevated 纯色占位与类型图标，加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 1dp borderSubtle 发丝描边并可按需关闭。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
 
 import android.graphics.Bitmap
@@ -19,8 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -49,10 +51,12 @@ fun MediaThumbnail(
     uri: String,
     mediaType: MediaType,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape? = null,
     contentScale: ContentScale = ContentScale.Crop,
-    iconSize: Dp = 28.dp,
+    iconSize: Dp = AppIconSize.s28,
+    showBorder: Boolean = true,
 ) {
+    val resolvedShape = shape ?: MaterialTheme.shapes.medium
     val thumbnailStore = LocalThumbnailStore.current
     var bitmap by remember(uri, mediaType) {
         mutableStateOf(thumbnailStore.peek(uri))
@@ -65,9 +69,15 @@ fun MediaThumbnail(
 
     Box(
         modifier = modifier
-            .clip(shape)
+            .clip(resolvedShape)
             .background(appColors.surfaceElevated)
-            .border(1.dp, appColors.borderSubtle, shape),
+            .then(
+                if (showBorder) {
+                    Modifier.border(1.dp, appColors.borderSubtle, resolvedShape)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -83,7 +93,7 @@ fun MediaThumbnail(
         val imageBitmap = bitmap?.asImageBitmap()
         val imageAlpha = animateFloatAsState(
             targetValue = if (imageBitmap != null) 1f else 0f,
-            animationSpec = tween(durationMillis = MotionDuration.Slow),
+            animationSpec = tween(durationMillis = MotionDuration.Slow, easing = MotionEasing.Emphasized),
             label = "media-thumbnail-alpha",
         )
         if (imageBitmap != null) {

@@ -4,11 +4,14 @@
     <string name="components_processing">Processing</string>
     <string name="components_breadcrumb_open_format">Open %1$s</string>
     <string name="components_loading">Loading</string>
-    <string name="components_seek_bar_description">Playback Progress</string>
+    <string name="components_seek_bar_description">Playback progress</string>
     <string name="components_seek_back_10s">Back 10 seconds</string>
     <string name="components_seek_forward_10s">Forward 10 seconds</string>
-    <string name="components_seek_to_start">Jump to Start</string>
-    <string name="components_seek_to_end">Jump to End</string>
+    <string name="components_seek_to_start">Jump to start</string>
+    <string name="components_seek_to_end">Jump to end</string>
+    <string name="components_seek_state_format">%1$s / %2$s</string>
+    <string name="components_edit_tags_named">Edit tags: %1$s</string>
+    <string name="components_tags_add">Add tag</string>
     <string name="media_status_watched">Watched</string>
     <string name="media_status_unwatched">Unwatched</string>
     <string name="media_status_in_progress_format">%1$d%% watched</string>

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme 颜色/tabular() 与同包 appFocusRing
+[INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（颜色、MediaOverlayTokens、tabular()）与同包 appFocusRing
 [OUTPUT]: 导出 PlayerSeekBar 可组合函数（48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键 10 秒跳转焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）
-[POS]: ui/components 的播放器进度条组件。视频使用深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与 D-pad 左右键优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新。focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
+[POS]: ui/components 的播放器进度条组件。视频使用 MediaOverlayTokens.ScrubTrack/ScrubBufferedTrack 深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作与 D-pad 左右键优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值节流，拖动时实时更新，stateDescription 使用 components_seek_state_format 拼装。时间气泡与帧预览圆角引用 shapes.small/extraSmall；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -66,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -118,9 +117,9 @@ fun PlayerSeekBar(
     scrubPreview: ImageBitmap? = null,
 ) {
     val accent = appColors.overlayAccent(darkBackground)
-    val trackColor = if (darkBackground) Color.White.copy(alpha = 0.20f) else appColors.surfaceHigh
-    val bufferedColor = if (darkBackground) Color.White.copy(alpha = 0.36f) else appColors.controlBorder
-    val thumbColor = if (darkBackground) Color.White else appColors.accent
+    val trackColor = if (darkBackground) MediaOverlayTokens.ScrubTrack else appColors.surfaceHigh
+    val bufferedColor = if (darkBackground) MediaOverlayTokens.ScrubBufferedTrack else appColors.controlBorder
+    val thumbColor = if (darkBackground) MediaOverlayTokens.OverlayTextPrimary else appColors.accent
     val fraction = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -149,6 +148,7 @@ fun PlayerSeekBar(
     val interactionSource = remember { MutableInteractionSource() }
     var barWidthPx by remember { mutableIntStateOf(0) }
     val seekBarDescription = stringResource(R.string.components_seek_bar_description)
+    val seekStateFormat = stringResource(R.string.components_seek_state_format)
     val seekBackLabel = stringResource(R.string.components_seek_back_10s)
     val seekForwardLabel = stringResource(R.string.components_seek_forward_10s)
     val seekToStartLabel = stringResource(R.string.components_seek_to_start)
@@ -176,7 +176,10 @@ fun PlayerSeekBar(
             .appFocusRing(interactionSource = interactionSource)
             .semantics {
                 contentDescription = seekBarDescription
-                stateDescription = "${formatPlaybackTime(semanticPositionMs)} / ${formatPlaybackTime(durationMs)}"
+                stateDescription = seekStateFormat.format(
+                    formatPlaybackTime(semanticPositionMs),
+                    formatPlaybackTime(durationMs),
+                )
                 progressBarRangeInfo = ProgressBarRangeInfo(semanticFraction, 0f..1f)
                 customActions = listOf(
                     CustomAccessibilityAction(seekBackLabel) { seekRelative(-10_000L) },
@@ -311,7 +314,7 @@ fun PlayerSeekBar(
                     .width(bubbleWidth)
                     .background(
                         color = appColors.surfaceElevated,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = MaterialTheme.shapes.small,
                     )
                     .padding(horizontal = if (hasPreview) Spacing.s4 else Spacing.s8, vertical = Spacing.s4),
                 contentAlignment = Alignment.Center,
@@ -325,7 +328,7 @@ fun PlayerSeekBar(
                             modifier = Modifier
                                 .width(176.dp)
                                 .height(99.dp)
-                                .clip(RoundedCornerShape(6.dp)),
+                                .clip(MaterialTheme.shapes.extraSmall),
                         )
                         Spacer(Modifier.height(Spacing.s4))
                     }

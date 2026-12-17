@@ -9,6 +9,9 @@
     <string name="components_seek_forward_10s">前进 10 秒</string>
     <string name="components_seek_to_start">跳到开头</string>
     <string name="components_seek_to_end">跳到结尾</string>
+    <string name="components_seek_state_format">%1$s / %2$s</string>
+    <string name="components_edit_tags_named">编辑标签：%1$s</string>
+    <string name="components_tags_add">添加标签</string>
     <string name="media_status_watched">已看完</string>
     <string name="media_status_unwatched">未看</string>
     <string name="media_status_in_progress_format">观看 %1$d%%</string>

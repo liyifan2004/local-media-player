@@ -8,7 +8,8 @@
     android:contentDescription="@string/widget_continue_watching_label"
     android:focusable="true"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -27,11 +28,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="2"
                 android:text="@string/widget_continue_watching_empty_title"
                 android:textColor="@color/widget_title"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textSize="16sp" />
 
             <TextView
                 android:id="@+id/widget_subtitle"
@@ -39,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:text="@string/widget_continue_watching_empty_subtitle"
                 android:textColor="@color/widget_subtitle"
                 android:textSize="12sp" />
@@ -80,7 +81,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:text=" "
         android:textColor="@color/widget_updated"
         android:textSize="12sp" />

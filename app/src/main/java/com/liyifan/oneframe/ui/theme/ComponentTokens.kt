@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ButtonCornerRadius 10dp、ChipMinHeight 48dp、IconButtonSize 48dp、CardBorderWidth 1dp、BadgeRadius 6dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局保留尺寸）
+[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ButtonCornerRadius 10dp、ChipMinHeight 48dp、IconButtonSize 48dp、CardBorderWidth 1dp、BadgeRadius 6dp、ProgressHeight 4dp、ProgressThinHeight 2dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局保留尺寸）
 [POS]: ui/theme 的组件级 token 真相源。按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,6 +28,27 @@ object AppComponentTokens {
 
     /** 按钮圆角（与 MaterialTheme.shapes.small 的 10dp 一致）。 */
     val ButtonCornerRadius: Dp = 10.dp
+
+    /** 媒体卡与更新进度条标准高度。 */
+    val ProgressHeight: Dp = 4.dp
+
+    /** 常驻播放细进度条高度。 */
+    val ProgressThinHeight: Dp = 2.dp
+
+    /** 下拉菜单投影（M3 菜单 3dp 例外）。 */
+    val MenuShadowElevation: Dp = 3.dp
+
+    /** 按钮内加载指示器。 */
+    val SpinnerSmallSize: Dp = AppIconSize.s18
+    val SpinnerSmallStroke: Dp = 2.dp
+
+    /** 行内/卡片加载指示器。 */
+    val SpinnerMediumSize: Dp = AppIconSize.s24
+    val SpinnerMediumStroke: Dp = 2.5.dp
+
+    /** 页面级加载指示器。 */
+    val SpinnerLargeSize: Dp = 40.dp
+    val SpinnerLargeStroke: Dp = 3.dp
 }
 
 /** 页面级布局基线。 */

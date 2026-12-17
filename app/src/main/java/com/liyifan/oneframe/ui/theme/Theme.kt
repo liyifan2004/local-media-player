@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.Settings、androidx.compose.animation.animateColor、androidx.compose.animation.core.tween、androidx.compose.animation.core.updateTransition、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime.CompositionLocalProvider、androidx.compose.runtime.getValue、androidx.compose.ui.platform.LocalContext、androidx.compose.ui.platform.LocalDensity、androidx.compose.ui.unit.Density；依赖同包的 AppThemeId.toPalette、withHighContrast、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、computeCombinedFontScale；依赖 domain.AppThemeId；依赖 ui.components.rememberTelevisionDevice、rememberTelevisionOrKeyboardInput
+[INPUT]: 依赖 android.content.Context、android.database.ContentObserver、android.os.Handler、android.os.Looper、android.provider.Settings、androidx.compose.animation.animateColor、androidx.compose.animation.core.tween、androidx.compose.animation.core.updateTransition、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime.CompositionLocalProvider、androidx.compose.runtime.DisposableEffect、androidx.compose.runtime.getValue、androidx.compose.runtime.mutableStateOf、androidx.compose.runtime.setValue、androidx.compose.ui.platform.LocalContext、androidx.compose.ui.platform.LocalDensity、androidx.compose.ui.unit.Density；依赖同包的 AppThemeId.toPalette、withHighContrast、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、computeCombinedFontScale；依赖 domain.AppThemeId；依赖 ui.components.rememberTelevisionDevice、rememberTelevisionOrKeyboardInput
 [OUTPUT]: 导出 OneFrameTheme(themeId, followSystemTheme, fontScale) 可组合函数
-[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors 与 Material3 ColorScheme（浅色主题走 lightColorScheme，深色主题走 darkColorScheme）；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication，让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率，TV 设备额外叠加 1.2× 且叠加后总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider；TV/键盘输入下向 AppFocusIndication 启用 enhancedForTv 焦点增强。
+[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors（180ms 颜色动画）与 Material3 ColorScheme（以目标色 targetColors 记忆，避免动画每帧重建 ColorScheme）；系统高对比度文字开关经 ContentObserver 监听 Settings.Secure/Global 并在运行中即时刷新；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication（以目标 accent/onAccent 记忆，主题切换动画期间实例稳定，焦点节点不丢焦点环），让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率，TV 设备额外叠加 1.2× 且叠加后总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider；TV/键盘输入下向 AppFocusIndication 启用 enhancedForTv 焦点增强。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.tween
@@ -17,8 +20,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -27,6 +33,37 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 
 private const val HIGH_TEXT_CONTRAST_KEY = "high_text_contrast_enabled"
+
+private fun readHighTextContrast(context: Context): Boolean {
+    val resolver = context.contentResolver
+    val secure = runCatching {
+        Settings.Secure.getInt(resolver, HIGH_TEXT_CONTRAST_KEY, 0)
+    }.getOrDefault(0)
+    val global = runCatching {
+        Settings.Global.getInt(resolver, HIGH_TEXT_CONTRAST_KEY, 0)
+    }.getOrDefault(0)
+    return secure == 1 || global == 1
+}
+
+@Composable
+private fun rememberHighTextContrast(): Boolean {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(readHighTextContrast(context)) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = readHighTextContrast(context)
+            }
+        }
+        runCatching { resolver.registerContentObserver(Settings.Secure.getUriFor(HIGH_TEXT_CONTRAST_KEY), false, observer) }
+        runCatching { resolver.registerContentObserver(Settings.Global.getUriFor(HIGH_TEXT_CONTRAST_KEY), false, observer) }
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
+    }
+    return enabled
+}
 
 @Composable
 private fun animatedColors(target: AppColors): AppColors {
@@ -80,17 +117,7 @@ fun OneFrameTheme(
     } else {
         themeId
     }
-    val context = LocalContext.current
-    val highTextContrast = remember(context) {
-        val resolver = context.contentResolver
-        val secure = runCatching {
-            Settings.Secure.getInt(resolver, HIGH_TEXT_CONTRAST_KEY, 0)
-        }.getOrDefault(0)
-        val global = runCatching {
-            Settings.Global.getInt(resolver, HIGH_TEXT_CONTRAST_KEY, 0)
-        }.getOrDefault(0)
-        secure == 1 || global == 1
-    }
+    val highTextContrast = rememberHighTextContrast()
     val targetColors = remember(effectiveThemeId, highTextContrast) {
         effectiveThemeId.toPalette().withHighContrast(highTextContrast)
     }
@@ -111,10 +138,10 @@ fun OneFrameTheme(
             fontScale = combinedFontScale,
         )
     }
-    val focusIndication = remember(colors, televisionOrKeyboard) {
+    val focusIndication = remember(targetColors.accent, targetColors.onAccent, televisionOrKeyboard) {
         AppFocusIndication(
-            accentColor = colors.accent,
-            onAccentColor = colors.onAccent,
+            accentColor = targetColors.accent,
+            onAccentColor = targetColors.onAccent,
             drawPressOverlay = true,
             enhancedForTv = televisionOrKeyboard,
         )
@@ -124,7 +151,7 @@ fun OneFrameTheme(
         LocalDensity provides scaledDensity,
     ) {
         MaterialTheme(
-            colorScheme = remember(colors) { colors.toColorScheme() },
+            colorScheme = remember(targetColors) { targetColors.toColorScheme() },
             typography = AppTypography,
             shapes = AppShapes,
         ) {

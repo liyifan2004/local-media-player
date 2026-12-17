@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape；依赖 domain.FontScalePolicy
 [OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature、TextStyle.tabular()、TV 字号倍率常量与 computeCombinedFontScale(systemFontScale, themeFontScale, television)
-[POS]: ui/theme 的字体层级、数字对齐、圆角形状与 TV 字号策略唯一真相源。标题统一 SemiBold 而非 Bold，中文标题字距归零避免紧排，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp；TV 设备在应用倍率之上叠加 1.2× 字号并受总倍率 2.0× 封顶，触屏手机保持原倍率。
+[POS]: ui/theme 的字体层级、数字对齐、圆角形状与 TV 字号策略唯一真相源。完整定义 Material3 全部 15 个字体角色（displayLarge 40 / displayMedium 36 / displaySmall 32 / headlineLarge 28 / headlineMedium 26 / headlineSmall 22），全部使用 AppFontFamily；标题统一 SemiBold 而非 Bold，中文标题字距归零避免紧排，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp；TV 设备在应用倍率之上叠加 1.2× 字号并受总倍率 2.0× 封顶，触屏手机保持原倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,11 +43,32 @@ const val TabularNumberFeature: String = "tnum"
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TabularNumberFeature)
 
 val AppTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 40.sp,
+        lineHeight = 48.sp,
+        letterSpacing = 0.sp,
+    ),
+    displayMedium = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = 0.sp,
+    ),
     displaySmall = TextStyle(
         fontFamily = AppFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
+        letterSpacing = 0.sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = 0.sp,
     ),
     headlineMedium = TextStyle(

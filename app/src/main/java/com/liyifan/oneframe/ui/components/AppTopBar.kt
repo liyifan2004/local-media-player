@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、runtime.Composable、ui.res.stringResource 与 R.string.components_back；依赖同包 AppFocusIconButton；依赖 ui.theme.appColors
-[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；返回按钮默认内容描述取字符串资源）
-[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；保证标题字号、返回热区、操作区排布与底部分隔线一致；返回按钮统一复用 AppFocusIconButton（圆角 24dp 焦点环），与其他图标操作保持同一焦点视觉。
+[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、runtime.Composable、semantics（heading、paneTitle）、ui.res.stringResource 与 R.string.components_back；依赖同包 AppFocusIconButton 与 rememberTelevisionDevice；依赖 ui.theme（appColors、MotionDuration、MotionEasing）
+[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；标题带 heading 语义、根容器带 paneTitle；TV/非触屏设备隐藏屏幕返回按钮；返回按钮默认内容描述取字符串资源）
+[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；标题切换进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate 曲线；TV/非触屏设备不渲染虚拟返回按钮、把首焦点留给页面主操作；返回按钮统一复用 AppFocusIconButton（圆角 24dp 焦点环），与其他图标操作保持同一焦点视觉。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -43,7 +46,10 @@ fun AppTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val backDescription = backContentDescription ?: stringResource(R.string.components_back)
-    Column(modifier = modifier) {
+    val televisionDevice = rememberTelevisionDevice()
+    Column(
+        modifier = modifier.semantics { paneTitle = title },
+    ) {
         TopAppBar(
             windowInsets = appTopSafeInsets(),
             title = {
@@ -51,9 +57,9 @@ fun AppTopBar(
                     AnimatedContent(
                         targetState = title,
                         transitionSpec = {
-                            fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
+                            fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedDecelerate))
                                 .togetherWith(
-                                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)),
                                 )
                         },
                         label = "app-top-bar-title",
@@ -64,6 +70,7 @@ fun AppTopBar(
                             color = appColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
                         )
                     }
                     if (subtitle != null) {
@@ -78,7 +85,7 @@ fun AppTopBar(
                 }
             },
             navigationIcon = {
-                if (onBack != null) {
+                if (onBack != null && !televisionDevice) {
                     AppFocusIconButton(
                         onClick = onBack,
                         focusCornerRadius = 24.dp,
