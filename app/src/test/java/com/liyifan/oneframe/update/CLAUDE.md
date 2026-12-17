@@ -8,5 +8,5 @@ members:
   GitHubReleaseSourceTest.kt: GitHub Release 302 Location 纯解析测试（绝对/相对地址、URL 编码标签、查询片段裁剪、无/空 tag 返回 null、资产与发布页地址、tag 规范化，5 个用例）
   UpdatePromptDecisionMatrixTest.kt: 更新提示决策矩阵测试：弹窗可见性全组合、手动检查清除忽略与自动检查保留/清除、发现提示矩阵、全局提示条优先级（离线/就绪挂起/权限缺失/错误/下载/等待 Wi-Fi/检查中/忽略）、新版本覆盖忽略（8 个用例）
   UpdateDownloaderRulesTest.kt: 下载器纯规则边界测试：进度回调节流时间/字节阈值与累计差值、Content-Range 总长解析合法与异常头（2 个用例）
-  UpdateInstallPolicyTest.kt: 待安装 APK 校验与检查错误归类测试：缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试、空消息 detailKind 回落（6 个用例）
+  UpdateInstallPolicyTest.kt: 待安装 APK 校验与检查错误归类测试：缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试、未映射异常中文模板主文案与原始 detail 隔离、空消息 detailKind 回落（7 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

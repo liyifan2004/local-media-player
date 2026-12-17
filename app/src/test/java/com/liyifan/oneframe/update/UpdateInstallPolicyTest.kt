@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、java.net（ConnectException、SocketTimeoutException、UnknownHostException）、暂时目录；依赖主源码 update（UpdateInstallPolicy、ApkValidation、UpdateErrorPolicy、UpdateErrorKind）
-[OUTPUT]: 导出 UpdateInstallPolicyTest（APK 路径校验、检查异常归类与可重试判定测试）
+[OUTPUT]: 导出 UpdateInstallPolicyTest（APK 路径校验、检查异常归类与可重试判定测试，锁定未映射异常主文案使用中文模板且原始 message 仅存详情）
 [POS]: update 层安装校验与错误归类纯规则的单元测试。锁定缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试，以及结构化错误文案与详情字段。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -82,12 +82,23 @@ class UpdateInstallPolicyTest {
 
     @Test
     fun unknown_check_failure_keeps_detail_and_is_not_retried() {
-        val failure = UpdateErrorPolicy.classifyCheckFailure(IOException("GitHub 返回 HTTP 500"))
+        val failure = UpdateErrorPolicy.classifyCheckFailure(IOException("unexpected end of stream"))
         assertEquals(UpdateErrorKind.CHECK_FAILED, failure.kind)
         assertFalse(failure.retryable)
-        assertEquals("GitHub 返回 HTTP 500", failure.detail)
-        assertNull(failure.detailKind)
-        assertTrue(failure.message.contains("HTTP 500"))
+        assertEquals("unexpected end of stream", failure.detail)
+        assertEquals(UpdateErrorKind.RETRY_LATER, failure.detailKind)
+        assertEquals("检查更新失败，请检查网络后重试", failure.message)
+        assertFalse(failure.message.contains("unexpected"))
+    }
+
+    @Test
+    fun non_io_unknown_failure_uses_chinese_template_without_raw_message() {
+        val failure = UpdateErrorPolicy.classifyCheckFailure(IllegalStateException("boom"))
+        assertEquals(UpdateErrorKind.CHECK_FAILED, failure.kind)
+        assertFalse(failure.retryable)
+        assertEquals("boom", failure.detail)
+        assertEquals(UpdateErrorKind.RETRY_LATER, failure.detailKind)
+        assertEquals("检查更新失败，请稍后重试", failure.message)
     }
 
     @Test

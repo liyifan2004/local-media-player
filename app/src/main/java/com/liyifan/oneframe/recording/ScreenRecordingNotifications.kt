@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app（Notification、NotificationChannel、NotificationManager、PendingIntent、Service）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.os.Build、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.string.player_recording_* 与 R.drawable.ic_notification_oneframe；依赖同包 ScreenRecordingPolicy 与 ScreenRecordingForegroundMode
-[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）
-[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（含「停止录制」Action、音频录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）并在开始录制或音频降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
+[INPUT]: 依赖 android.Manifest、android.app（Notification、NotificationChannel、NotificationManager、PendingIntent、Service）、android.content（Context、Intent）、android.content.pm（PackageManager、ServiceInfo）、android.os.Build、androidx.core.app（NotificationCompat、ServiceCompat）、androidx.core.content.ContextCompat、MainActivity、util.AppLog、R.string.player_recording_* / player_pause / player_play 与 R.drawable.ic_notification_oneframe；依赖同包 ScreenRecordingPolicy 与 ScreenRecordingForegroundMode
+[OUTPUT]: 导出 internal class ScreenRecordingNotifications（startForeground 按前台服务类型启动通知并显示录制计时、update 刷新当前通知与计时基准；通知含暂停/继续与停止 Action，暂停时隐藏计时）与 areRecordingNotificationsVisible（判断系统是否会展示录屏前台通知：运行时通知权限、通知总开关与录屏渠道重要性）
+[POS]: recording 包的录屏通知构建器。ScreenRecordingService 持有它发送不可取消低优先级前台通知（含暂停/继续与「停止录制」Action、音频录制提示文案、基于 setUsesChronometer 的已录时长计时与通知渠道）并在开始录制、暂停/继续或音频降级为仅视频后刷新通知，刷新失败记录 AppLog；不持有服务生命周期。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,24 +48,32 @@ internal class ScreenRecordingNotifications(private val service: Service) {
     private val context: Context
         get() = service
 
-    fun startForeground(recordAudio: Boolean, startedAtWallMs: Long = System.currentTimeMillis()) {
+    fun startForeground(
+        recordAudio: Boolean,
+        startedAtWallMs: Long = System.currentTimeMillis(),
+        paused: Boolean = false,
+    ) {
         val mode = ScreenRecordingPolicy.foregroundMode(recordAudio, Build.VERSION.SDK_INT)
         ServiceCompat.startForeground(
             service,
             ScreenRecordingPolicy.NOTIFICATION_ID,
-            buildNotification(recordAudio, startedAtWallMs),
+            buildNotification(recordAudio, startedAtWallMs, paused),
             foregroundServiceTypeFor(mode),
         )
     }
 
-    fun update(recordAudio: Boolean, startedAtWallMs: Long = System.currentTimeMillis()) {
+    fun update(
+        recordAudio: Boolean,
+        startedAtWallMs: Long = System.currentTimeMillis(),
+        paused: Boolean = false,
+    ) {
         val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
         runCatching {
             notificationManager.notify(
                 ScreenRecordingPolicy.NOTIFICATION_ID,
-                buildNotification(recordAudio, startedAtWallMs),
+                buildNotification(recordAudio, startedAtWallMs, paused),
             )
-        }.onFailure { AppLog.w(TAG, "刷新录屏通知失败 recordAudio=$recordAudio", it) }
+        }.onFailure { AppLog.w(TAG, "刷新录屏通知失败 recordAudio=$recordAudio paused=$paused", it) }
     }
 
     private fun foregroundServiceTypeFor(mode: ScreenRecordingForegroundMode): Int = when (mode) {
@@ -85,7 +93,11 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             }
     }
 
-    private fun buildNotification(recordAudio: Boolean, startedAtWallMs: Long): Notification {
+    private fun buildNotification(
+        recordAudio: Boolean,
+        startedAtWallMs: Long,
+        paused: Boolean,
+    ): Notification {
         ensureNotificationChannel()
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -95,19 +107,25 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stopIntent = PendingIntent.getService(
-            context,
-            REQUEST_STOP,
-            Intent(context, ScreenRecordingService::class.java).apply {
-                action = ScreenRecordingService.ACTION_STOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        val stopIntent = serviceActionIntent(
+            requestCode = REQUEST_STOP,
+            action = ScreenRecordingService.ACTION_STOP,
+        )
+        val pauseResume = if (paused) {
+            R.string.player_play to ScreenRecordingService.ACTION_RESUME
+        } else {
+            R.string.player_pause to ScreenRecordingService.ACTION_PAUSE
+        }
+        val pauseResumeIntent = serviceActionIntent(
+            requestCode = if (paused) REQUEST_RESUME else REQUEST_PAUSE,
+            action = pauseResume.second,
         )
         val contentText = if (recordAudio) {
             context.getString(R.string.player_recording_notification_text_with_audio)
         } else {
             context.getString(R.string.player_recording_notification_text)
         }
+        val showTimer = !paused && startedAtWallMs > 0L
         return NotificationCompat.Builder(
             context,
             ScreenRecordingPolicy.NOTIFICATION_CHANNEL_ID,
@@ -119,11 +137,16 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setWhen(startedAtWallMs)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
+            .setShowWhen(showTimer)
+            .setUsesChronometer(showTimer)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(
+                0,
+                context.getString(pauseResume.first),
+                pauseResumeIntent,
+            )
             .addAction(
                 0,
                 context.getString(R.string.player_recording_notification_stop),
@@ -131,6 +154,16 @@ internal class ScreenRecordingNotifications(private val service: Service) {
             )
             .build()
     }
+
+    private fun serviceActionIntent(requestCode: Int, action: String): PendingIntent =
+        PendingIntent.getService(
+            context,
+            requestCode,
+            Intent(context, ScreenRecordingService::class.java).apply {
+                this.action = action
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     private fun ensureNotificationChannel() {
         val notificationManager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -155,5 +188,7 @@ internal class ScreenRecordingNotifications(private val service: Service) {
         private const val TAG = "ScreenRecordingNotifications"
         private const val REQUEST_OPEN: Int = 3
         private const val REQUEST_STOP: Int = 4
+        private const val REQUEST_PAUSE: Int = 5
+        private const val REQUEST_RESUME: Int = 6
     }
 }

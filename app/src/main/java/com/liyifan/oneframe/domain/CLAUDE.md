@@ -12,8 +12,8 @@ members:
   BackupJson.kt: 手写 JSON 解析与转义基础设施
   ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则
   DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验
-  DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗与深链生成
-  ExternalFilePolicy.kt: 外部打开/分享 URI 校验、标题回退与媒体类型推断
+  DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
+  ExternalFilePolicy.kt: 外部打开/分享 URI 校验、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
   FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
   FolderAliasPolicy.kt: 文件夹显示名规范化与校验
   FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比）

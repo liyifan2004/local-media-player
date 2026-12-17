@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 recording（RecordingDimensions、ScreenRecordingError、ScreenRecordingForegroundMode、ScreenRecordingOutcome、ScreenRecordingPolicy、toOutcome）
-[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定、音频编码参数与服务类型模式判定、错误到结果映射、遗留 IS_PENDING 条目处置判定的单元测试）
+[OUTPUT]: 导出 ScreenRecordingPolicyTest（文件名时间格式/时区/前缀净化与码点截断、分段唯一文件名、按旋转方向尺寸换算、MIME 与路径常量、偶数尺寸缩放边界、MediaStore SDK 判定、音频编码参数与服务类型模式判定、暂停继续计时起点修正、错误到结果映射、遗留 IS_PENDING 条目处置判定的单元测试）
 [POS]: recording 包纯规则的单元测试。锁定屏幕录制输出文件名、分辨率约束、音频录制参数与前台服务类型判定契约，不依赖 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -377,6 +377,42 @@ class ScreenRecordingPolicyTest {
         assertEquals(
             ScreenRecordingOutcome.FAILED,
             ScreenRecordingError.RECORDING_FAILED.toOutcome(),
+        )
+    }
+
+    @Test
+    fun adjusted_chronometer_start_excludes_paused_duration() {
+        assertEquals(
+            10_000L + 5_000L,
+            ScreenRecordingPolicy.adjustedChronometerStartMs(
+                startedAtWallMs = 10_000L,
+                pausedAtWallMs = 20_000L,
+                resumedAtWallMs = 25_000L,
+            ),
+        )
+        assertEquals(
+            10_000L,
+            ScreenRecordingPolicy.adjustedChronometerStartMs(
+                startedAtWallMs = 10_000L,
+                pausedAtWallMs = 0L,
+                resumedAtWallMs = 25_000L,
+            ),
+        )
+        assertEquals(
+            10_000L,
+            ScreenRecordingPolicy.adjustedChronometerStartMs(
+                startedAtWallMs = 10_000L,
+                pausedAtWallMs = 25_000L,
+                resumedAtWallMs = 20_000L,
+            ),
+        )
+        assertEquals(
+            0L,
+            ScreenRecordingPolicy.adjustedChronometerStartMs(
+                startedAtWallMs = 0L,
+                pausedAtWallMs = 20_000L,
+                resumedAtWallMs = 25_000L,
+            ),
         )
     }
 }

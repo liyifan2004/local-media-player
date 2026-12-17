@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/first/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy 过滤、截断至上限并记录溢出日志），对 content:// URI 尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入，视频宽高比与播放状态变化时同步刷新 PiP 参数；onStop/onResume 异步刷新桌面继续观看小组件，onResume 读取历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 移除播放器监听。
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入并失败 Toast 提示，视频宽高比与播放状态变化时同步刷新 PiP 参数；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后读取最近 HISTORY_FETCH_LIMIT 条历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 移除播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,7 @@ import androidx.media3.common.Player
 import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
+import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.SettingsCodec
@@ -196,12 +197,12 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> extractSharedUris(intent, multiple = false).map { it.toString() }
             else -> extractSharedUris(intent, multiple = true).map { it.toString() }
         }
-        val allSupportedUris = ExternalFilePolicy.supportedIncomingUris(candidateUris)
-        val supportedUris = allSupportedUris.take(MAX_EXTERNAL_MEDIA_ITEMS)
-        if (allSupportedUris.size > MAX_EXTERNAL_MEDIA_ITEMS) {
+        val selection = ExternalFilePolicy.selectIncomingUris(candidateUris, MAX_EXTERNAL_MEDIA_ITEMS)
+        val supportedUris = selection.uris
+        if (selection.droppedCount > 0) {
             AppLog.w(
                 TAG,
-                "外部媒体数量超过上限，已截断 dropped=${allSupportedUris.size - MAX_EXTERNAL_MEDIA_ITEMS}",
+                "外部媒体数量超过上限，已截断 dropped=${selection.droppedCount}",
             )
         }
         // 立即清空外部 Intent 的 action/data，避免配置重建或进程恢复时重复进入播放器。
@@ -314,16 +315,18 @@ class MainActivity : ComponentActivity() {
         shortcutRefreshJob = lifecycleScope.launch {
             val entries: List<DynamicShortcutEntry>? = withContext(Dispatchers.IO) {
                 try {
-                    container.repository.observeHistory().first().map { item ->
-                        DynamicShortcutEntry(
-                            mediaId = item.id,
-                            title = item.title,
-                            fileName = item.fileName,
-                            lastPlayedAtMs = item.lastPlayedAt,
-                            positionMs = item.positionMs,
-                            durationMs = item.durationMs,
-                        )
-                    }
+                    container.repository.observeHistory().first()
+                        .take(DynamicShortcutPolicy.HISTORY_FETCH_LIMIT)
+                        .map { item ->
+                            DynamicShortcutEntry(
+                                mediaId = item.id,
+                                title = item.title,
+                                fileName = item.fileName,
+                                lastPlayedAtMs = item.lastPlayedAt,
+                                positionMs = item.positionMs,
+                                durationMs = item.durationMs,
+                            )
+                        }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (error: Exception) {
@@ -339,6 +342,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         refreshWidgetsAsync()
+        refreshDynamicShortcuts()
     }
 
     /** 自动画中画需要系统支持 PiP 且不是 TV 设备；无能力或 TV 直接跳过，避免触发失败异常。 */
@@ -383,6 +387,9 @@ class MainActivity : ComponentActivity() {
         }.getOrDefault(false)
         if (!entered) {
             AppLog.w(TAG, "系统拒绝自动进入画中画")
+            runCatching {
+                Toast.makeText(this, R.string.player_hud_pip_failed, Toast.LENGTH_SHORT).show()
+            }.onFailure { error -> AppLog.w(TAG, "显示画中画失败提示失败", error) }
         }
     }
 

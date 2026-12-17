@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net（URI、URISyntaxException）、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
-[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
+[OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、selectIncomingUris 截断结果与丢弃计数、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
 [POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,6 +60,26 @@ object ExternalFilePolicy {
             if (isSupportedIncomingUri(trimmed)) supported += trimmed
         }
         return supported.toList()
+    }
+
+    /** 筛选并按上限截断外部媒体 URI 的结果：保留列表与超过上限被丢弃的数量。 */
+    data class IncomingUriSelection(
+        val uris: List<String>,
+        val droppedCount: Int,
+    )
+
+    /**
+     * 按原顺序筛出受支持 URI 并最多保留 maxItems 条；
+     * droppedCount 统计受支持但被上限截断的数量，供调用方提示用户或记录诊断日志。
+     */
+    fun selectIncomingUris(
+        candidates: List<String?>,
+        maxItems: Int,
+    ): IncomingUriSelection {
+        val supported = supportedIncomingUris(candidates)
+        val limit = maxItems.coerceAtLeast(0)
+        val uris = supported.take(limit)
+        return IncomingUriSelection(uris = uris, droppedCount = supported.size - uris.size)
     }
 
     /** 从候选 URI 列表中取第一个受支持的 URI（去首尾空白）；没有则返回 null。 */
