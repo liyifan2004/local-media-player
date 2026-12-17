@@ -21,7 +21,8 @@ members:
   ExternalSubtitleTransformTest.kt: 外挂字幕编码与时间偏移纯规则单测（GBK/Big5/UTF-8 BOM 解码、SRT/VTT/ASS/TTML 时间轴偏移与负偏移夹取、偏好编解码与偏移标签 6 个用例）
   PlayerBrightnessPersistenceTest.kt: 播放亮度持久化纯规则单测（夹取/跟随系统、编解码损坏回退、系统亮度换算 3 个用例）
   PlayerTrackPreferencesTest.kt: 单媒体手动轨道选择纯规则单测（指纹匹配、编解码转义往返、轨道存在校验与关闭字幕互斥 4 个用例）
-  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区适应屏幕留边/铺满裁剪/控制层高度、隐藏控制层方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎含负值外部 id 判定、ENDED 配置重建复用与用户重播重新准备判定、min(宽,高) 紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入、字幕 fraction 换算、错误重试准入与不可重试主操作/移除准入、未知时长中英分隔符、itemId+uri 媒体键、换链接引擎复用拒绝与字幕引擎清理守卫 18 个用例）
+  PlayerPlaybackPoliciesTest.kt: 播放页纯规则单测（字幕安全区适应屏幕留边/铺满裁剪/控制层高度、隐藏控制层方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎含负值外部 id 判定、ENDED 配置重建复用与用户重播重新准备判定、min(宽,高) 紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入、字幕 fraction 换算、错误重试准入与不可重试主操作/移除准入、未知时长中英分隔符、itemId+uri 媒体键、换链接引擎复用拒绝与字幕引擎清理守卫、主播放键焦点首次进入/遮罩关闭/切集/控制层唤出/页面恢复/弹层阻塞与触屏跳过矩阵、MEDIA_NOT_FOUND 主操作返回媒体库与无痕徽标布局归属 23 个用例）
+  QueueItemRowSemanticsTest.kt: 队列条目语义结构门禁（经 KotlinSourceScanner 遮蔽后花括号配对验证移除按钮位于整行 clickable lambda 之外为独立语义兄弟节点、可点击主体保留 weight(1f) 与最小行高、移除按钮保持 48dp IconButtonSize 与 contentDescription/stateDescription 2 个用例）
   SleepTimerPersistenceTest.kt: 睡眠定时持久化纯规则单测（elapsed/wall 截止时间往返换算、过期返回 null、过去截止时间剩余夹取 3 个用例）
   PlayerSessionDeepLinkTest.kt: MediaSession 会话通知深链纯规则测试（正 id 库内深链、外部/空 id 走 oneframe://player/external 会话深链、PlayerSession 解析与非法路径拒绝，3 个用例）
   PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符与非重试错误恢复文案键存在且一致，2 个用例）

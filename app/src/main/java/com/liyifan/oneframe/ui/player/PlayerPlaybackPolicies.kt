@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用。
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -273,3 +273,85 @@ internal fun shouldRestoreMediaAssociation(
     itemId: Long,
     mediaUri: String,
 ): Boolean = handledKey != playerMediaAssociationKey(itemId, mediaUri)
+
+/** 主播放键焦点请求原因，供测试与日志区分触发路径。 */
+internal enum class PlayerPrimaryFocusReason {
+    INITIAL,
+    OVERLAY_DISMISSED,
+    CONTROLS_REVEALED,
+    ITEM_CHANGED,
+    PAGE_RESUMED,
+}
+
+/**
+ * 播放页主播放键焦点决策器：仅首次进入请求一次后不重复；终态/错误遮罩关闭、控制层重新显隐、
+ * 切集与页面恢复时重新请求；弹层可见或控制层不可见时不请求，避免抢走弹层触发焦点归还。
+ */
+internal class PlayerPrimaryFocusTracker {
+    private var lastControlsShown: Boolean? = null
+    private var lastOverlayActive: Boolean? = null
+    private var lastItemId: Long? = null
+    private var lastResumeGeneration: Int = 0
+    private var initialHandled: Boolean = false
+
+    fun decide(
+        keyboardOrTelevisionInput: Boolean,
+        controlsShown: Boolean,
+        anySheetVisible: Boolean,
+        overlayActive: Boolean,
+        itemId: Long,
+        resumeGeneration: Int,
+        initialPreviouslyRequested: Boolean,
+    ): PlayerPrimaryFocusReason? {
+        val controlsRevealed = lastControlsShown == false && controlsShown
+        val overlayDismissed = lastOverlayActive == true && !overlayActive
+        val itemChanged = lastItemId != null && lastItemId != itemId
+        val pageResumed = resumeGeneration > lastResumeGeneration
+        lastControlsShown = controlsShown
+        lastOverlayActive = overlayActive
+        lastItemId = itemId
+        lastResumeGeneration = resumeGeneration
+        if (!keyboardOrTelevisionInput || !controlsShown || anySheetVisible) return null
+        val reason = when {
+            pageResumed -> PlayerPrimaryFocusReason.PAGE_RESUMED
+            overlayDismissed -> PlayerPrimaryFocusReason.OVERLAY_DISMISSED
+            itemChanged -> PlayerPrimaryFocusReason.ITEM_CHANGED
+            controlsRevealed -> PlayerPrimaryFocusReason.CONTROLS_REVEALED
+            !initialHandled && initialPreviouslyRequested -> PlayerPrimaryFocusReason.PAGE_RESUMED
+            !initialHandled -> PlayerPrimaryFocusReason.INITIAL
+            else -> null
+        }
+        if (reason != null) initialHandled = true
+        return reason
+    }
+}
+
+/** 媒体加载失败页主操作：缺失媒体重试必然再次失败，主操作直接返回媒体库。 */
+internal enum class PlayerLoadErrorPrimaryAction {
+    RETRY,
+    REENTER_URL,
+    BACK,
+}
+
+internal fun playerLoadErrorPrimaryAction(loadError: PlayerLoadError?): PlayerLoadErrorPrimaryAction =
+    when (loadError) {
+        PlayerLoadError.MEDIA_NOT_FOUND -> PlayerLoadErrorPrimaryAction.BACK
+        PlayerLoadError.EXTERNAL_MEDIA_MISSING -> PlayerLoadErrorPrimaryAction.REENTER_URL
+        null -> PlayerLoadErrorPrimaryAction.RETRY
+    }
+
+/** 无痕徽标布局归属：优先纳入顶栏布局流，其次常驻标题流，其余仅顶部独立兜底位。 */
+internal enum class IncognitoBadgePlacement {
+    TOP_BAR_FLOW,
+    PERSISTENT_TITLE_FLOW,
+    STANDALONE,
+}
+
+internal fun incognitoBadgePlacement(
+    controlsShown: Boolean,
+    persistentTitleVisible: Boolean,
+): IncognitoBadgePlacement = when {
+    controlsShown -> IncognitoBadgePlacement.TOP_BAR_FLOW
+    persistentTitleVisible -> IncognitoBadgePlacement.PERSISTENT_TITLE_FLOW
+    else -> IncognitoBadgePlacement.STANDALONE
+}

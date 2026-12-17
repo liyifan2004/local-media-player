@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
-[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫）
-[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫，无需 Android 运行时。
+[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation、PlayerPrimaryFocusTracker、PlayerPrimaryFocusReason、playerLoadErrorPrimaryAction、PlayerLoadErrorPrimaryAction、incognitoBadgePlacement 与 IncognitoBadgePlacement，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
+[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫、主播放键焦点触发矩阵、媒体加载失败页主操作与无痕徽标布局归属）
+[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫、主播放键焦点在首次进入/遮罩关闭/控制层唤出/切集/页面恢复与弹层阻塞时的判定、MEDIA_NOT_FOUND 主操作返回媒体库与无痕徽标布局流归属，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -375,6 +375,155 @@ class PlayerPlaybackPoliciesTest {
                 engineMediaId = null,
                 engineMediaUri = null,
             ),
+        )
+    }
+
+    @Test
+    fun primaryPlayFocusRequestsOnceOnEntryThenAgainOnOverlayDismissRevealItemChangeAndResume() {
+        val tracker = PlayerPrimaryFocusTracker()
+        fun decide(
+            controlsShown: Boolean = true,
+            anySheetVisible: Boolean = false,
+            overlayActive: Boolean = false,
+            itemId: Long = 1L,
+            resumeGeneration: Int = 0,
+            keyboard: Boolean = true,
+            initialPreviouslyRequested: Boolean = false,
+        ) = tracker.decide(
+            keyboardOrTelevisionInput = keyboard,
+            controlsShown = controlsShown,
+            anySheetVisible = anySheetVisible,
+            overlayActive = overlayActive,
+            itemId = itemId,
+            resumeGeneration = resumeGeneration,
+            initialPreviouslyRequested = initialPreviouslyRequested,
+        )
+
+        assertEquals(PlayerPrimaryFocusReason.INITIAL, decide())
+        // 同一状态再次评估不重复请求焦点。
+        assertNull(decide())
+
+        // 进入终态遮罩再关闭（重播/下一集/重试）：遮罩期间控制层隐藏，关闭后重新聚焦主播放键。
+        assertNull(decide(controlsShown = false, overlayActive = true))
+        assertEquals(PlayerPrimaryFocusReason.OVERLAY_DISMISSED, decide())
+
+        // 切集：同状态持续显示时 item 变化重新聚焦。
+        assertEquals(PlayerPrimaryFocusReason.ITEM_CHANGED, decide(itemId = 2L))
+
+        // 隐藏态唤出控制层。
+        assertNull(decide(controlsShown = false))
+        assertEquals(PlayerPrimaryFocusReason.CONTROLS_REVEALED, decide())
+
+        // 页面恢复（从设置页返回）通过恢复代际触发。
+        assertEquals(PlayerPrimaryFocusReason.PAGE_RESUMED, decide(resumeGeneration = 1))
+
+        // 弹层打开期间不抢焦点，弹层关闭本身不触发主播放键聚焦。
+        assertNull(decide(anySheetVisible = true))
+        assertNull(decide(anySheetVisible = false))
+    }
+
+    @Test
+    fun primaryPlayFocusSkipsTouchInputAndFocusesOnReentryWithPriorInitialRequest() {
+        val touchTracker = PlayerPrimaryFocusTracker()
+        assertNull(
+            touchTracker.decide(
+                keyboardOrTelevisionInput = false,
+                controlsShown = true,
+                anySheetVisible = false,
+                overlayActive = false,
+                itemId = 1L,
+                resumeGeneration = 0,
+                initialPreviouslyRequested = false,
+            ),
+        )
+        // 触屏不请求；接入键盘后按首次可见控制聚焦。
+        assertEquals(
+            PlayerPrimaryFocusReason.INITIAL,
+            touchTracker.decide(
+                keyboardOrTelevisionInput = true,
+                controlsShown = true,
+                anySheetVisible = false,
+                overlayActive = false,
+                itemId = 1L,
+                resumeGeneration = 0,
+                initialPreviouslyRequested = false,
+            ),
+        )
+
+        // 页面重新组合返回（rememberSaveable 已请求过）时聚焦可见控制，即使恢复代际尚未递增。
+        val reentryTracker = PlayerPrimaryFocusTracker()
+        assertEquals(
+            PlayerPrimaryFocusReason.PAGE_RESUMED,
+            reentryTracker.decide(
+                keyboardOrTelevisionInput = true,
+                controlsShown = true,
+                anySheetVisible = false,
+                overlayActive = false,
+                itemId = 1L,
+                resumeGeneration = 0,
+                initialPreviouslyRequested = true,
+            ),
+        )
+    }
+
+    @Test
+    fun primaryPlayFocusWaitsWhileOverlayOrHiddenControls() {
+        val tracker = PlayerPrimaryFocusTracker()
+        assertNull(
+            tracker.decide(
+                keyboardOrTelevisionInput = true,
+                controlsShown = false,
+                anySheetVisible = false,
+                overlayActive = true,
+                itemId = 1L,
+                resumeGeneration = 0,
+                initialPreviouslyRequested = false,
+            ),
+        )
+        // 遮罩关闭且控制层恢复显示后聚焦。
+        assertEquals(
+            PlayerPrimaryFocusReason.OVERLAY_DISMISSED,
+            tracker.decide(
+                keyboardOrTelevisionInput = true,
+                controlsShown = true,
+                anySheetVisible = false,
+                overlayActive = false,
+                itemId = 1L,
+                resumeGeneration = 0,
+                initialPreviouslyRequested = false,
+            ),
+        )
+    }
+
+    @Test
+    fun mediaNotFoundLoadErrorUsesBackAsPrimaryInsteadOfRetry() {
+        assertEquals(
+            PlayerLoadErrorPrimaryAction.BACK,
+            playerLoadErrorPrimaryAction(PlayerLoadError.MEDIA_NOT_FOUND),
+        )
+        assertEquals(
+            PlayerLoadErrorPrimaryAction.REENTER_URL,
+            playerLoadErrorPrimaryAction(PlayerLoadError.EXTERNAL_MEDIA_MISSING),
+        )
+        assertEquals(
+            PlayerLoadErrorPrimaryAction.RETRY,
+            playerLoadErrorPrimaryAction(null),
+        )
+    }
+
+    @Test
+    fun incognitoBadgeFollowsTopBarThenPersistentTitleFlowAndStandaloneFallback() {
+        assertEquals(
+            IncognitoBadgePlacement.TOP_BAR_FLOW,
+            incognitoBadgePlacement(controlsShown = true, persistentTitleVisible = false),
+        )
+        assertEquals(
+            IncognitoBadgePlacement.PERSISTENT_TITLE_FLOW,
+            incognitoBadgePlacement(controlsShown = false, persistentTitleVisible = true),
+        )
+        assertEquals(
+            IncognitoBadgePlacement.STANDALONE,
+            incognitoBadgePlacement(controlsShown = false, persistentTitleVisible = false),
         )
     }
 }

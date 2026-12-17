@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、key、remember）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（appTopSafeInsets、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MotionDuration）、ui.semantics.stateDescription、R.string.player_incognito_badge、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
-[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出，锁定/PiP/终态/错误隐藏；无痕播放开启时在顶栏外常驻可点「无痕播放中」徽标（控制层隐藏时仍可见，终态与错误态隐藏），点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组。
+[INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppClickableSurface、AppTextButton、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
+[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）、IncognitoBadgeHost（可点「无痕播放中」徽标与关闭确认对话框）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出，锁定/PiP/终态/错误隐藏；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（竖屏位于标题块之后、横屏位于操作行下方），控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,10 +47,8 @@ import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppTextButton
-import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
-import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -78,7 +77,6 @@ internal fun BoxScope.PlayerTopBarOverlay(
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
-    val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val topBarVisible = !isInPip &&
         !isLocked &&
         controlsVisible &&
@@ -90,112 +88,126 @@ internal fun BoxScope.PlayerTopBarOverlay(
         enter = fadeIn(tween(MotionDuration.Comfortable)),
         exit = fadeOut(tween(MotionDuration.Standard)),
     ) {
-        Box(modifier = Modifier.fillMaxWidth().then(modifier)) {
-            val showDirectory = !isExternalMediaId(item.id)
-            TopBarOverlay(
-                item = item,
-                withScrim = isVideo,
-                showTitle = isVideo,
-                onBack = actions.onBack,
-                onOpenDirectory = {
-                    if (showDirectory) {
-                        actions.onOpenDirectory(item.folderId, item.parentPath)
-                    }
-                },
-                showPipButton = isVideo && !televisionUi && supportsPictureInPicture,
-                onPipClick = actions.enterPip,
-                showDirectory = showDirectory,
-                showFullscreenButton = isVideo && !televisionUi,
-                onFullscreenClick = { actions.toggleFullscreenOrientation(isLandscape) },
-                isLandscape = isLandscape,
-                showSettingsButton = true,
-                onSettingsClick = onSettingsClick,
-                settingsTriggerModifier = settingsTriggerModifier,
-                downFocusRequester = downFocusRequester,
-            )
-        }
-    }
-    var confirmDisableIncognito by remember { mutableStateOf(false) }
-    if (incognitoActive && !isInPip && !isLocked && !isEnded && !hasPlaybackError) {
-        val badgeText = stringResource(R.string.player_incognito_badge)
-        val disableLabel = stringResource(R.string.player_incognito_disable_action)
-        AppClickableSurface(
-            onClick = { confirmDisableIncognito = true },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .windowInsetsPadding(appTopSafeInsets())
-                .padding(
-                    start = Spacing.s12 + tvOverscanHorizontal,
-                    top = Spacing.s56 + tvOverscanVertical,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.fillMaxWidth().then(modifier)) {
+                val showDirectory = !isExternalMediaId(item.id)
+                TopBarOverlay(
+                    item = item,
+                    withScrim = isVideo,
+                    showTitle = isVideo,
+                    onBack = actions.onBack,
+                    onOpenDirectory = {
+                        if (showDirectory) {
+                            actions.onOpenDirectory(item.folderId, item.parentPath)
+                        }
+                    },
+                    showPipButton = isVideo && !televisionUi && supportsPictureInPicture,
+                    onPipClick = actions.enterPip,
+                    showDirectory = showDirectory,
+                    showFullscreenButton = isVideo && !televisionUi,
+                    onFullscreenClick = { actions.toggleFullscreenOrientation(isLandscape) },
+                    isLandscape = isLandscape,
+                    showSettingsButton = true,
+                    onSettingsClick = onSettingsClick,
+                    settingsTriggerModifier = settingsTriggerModifier,
+                    downFocusRequester = downFocusRequester,
                 )
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .semantics { stateDescription = disableLabel },
-            shape = MaterialTheme.shapes.extraSmall,
-            color = if (isVideo) {
-                Color.Black.copy(alpha = 0.68f)
-            } else {
-                appColors.surfaceElevated
-            },
-            contentColor = if (isVideo) Color.White else appColors.textSecondary,
-        ) {
-            Text(
-                text = badgeText,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isVideo) Color.White else appColors.textSecondary,
+            }
+            IncognitoBadgeHost(
+                incognitoActive = incognitoActive,
+                isVideo = isVideo,
+                actions = actions,
                 modifier = Modifier.padding(
-                    horizontal = Spacing.s12,
-                    vertical = Spacing.s8,
+                    start = Spacing.s12 + tvOverscanHorizontal,
+                    top = Spacing.s8,
                 ),
             )
         }
-        if (confirmDisableIncognito) {
-            AppAlertDialog(
-                onDismissRequest = { confirmDisableIncognito = false },
-                initialFocus = AlertDialogInitialFocus.DISMISS,
-                shape = MaterialTheme.shapes.extraLarge,
-                containerColor = appColors.surfaceElevated,
-                titleContentColor = appColors.textPrimary,
-                textContentColor = appColors.textSecondary,
-                title = {
+    }
+}
+
+/** 无痕播放徽标：可点弹出关闭确认；布局位置由调用方顶栏/常驻标题/独立兜底流决定。 */
+@Composable
+internal fun IncognitoBadgeHost(
+    incognitoActive: Boolean,
+    isVideo: Boolean,
+    actions: PlayerScreenActions,
+    modifier: Modifier = Modifier,
+) {
+    if (!incognitoActive) return
+    var confirmDisableIncognito by remember { mutableStateOf(false) }
+    val badgeText = stringResource(R.string.player_incognito_badge)
+    val disableLabel = stringResource(R.string.player_incognito_disable_action)
+    AppClickableSurface(
+        onClick = { confirmDisableIncognito = true },
+        modifier = modifier
+            .heightIn(min = AppComponentTokens.TouchTarget)
+            .semantics { stateDescription = disableLabel },
+        shape = MaterialTheme.shapes.extraSmall,
+        color = if (isVideo) {
+            Color.Black.copy(alpha = 0.68f)
+        } else {
+            appColors.surfaceElevated
+        },
+        contentColor = if (isVideo) Color.White else appColors.textSecondary,
+    ) {
+        Text(
+            text = badgeText,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isVideo) Color.White else appColors.textSecondary,
+            modifier = Modifier.padding(
+                horizontal = Spacing.s12,
+                vertical = Spacing.s8,
+            ),
+        )
+    }
+    if (confirmDisableIncognito) {
+        AppAlertDialog(
+            onDismissRequest = { confirmDisableIncognito = false },
+            initialFocus = AlertDialogInitialFocus.DISMISS,
+            shape = MaterialTheme.shapes.extraLarge,
+            containerColor = appColors.surfaceElevated,
+            titleContentColor = appColors.textPrimary,
+            textContentColor = appColors.textSecondary,
+            title = {
+                Text(
+                    text = stringResource(R.string.player_incognito_disable_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.player_incognito_disable_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                AppTextButton(
+                    onClick = {
+                        confirmDisableIncognito = false
+                        actions.disableIncognito()
+                    },
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                ) {
                     Text(
-                        text = stringResource(R.string.player_incognito_disable_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        text = stringResource(R.string.player_incognito_disable_confirm),
+                        color = appColors.error,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                },
-                text = {
+                }
+            },
+            dismissButton = {
+                AppTextButton(
+                    onClick = { confirmDisableIncognito = false },
+                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                ) {
                     Text(
-                        text = stringResource(R.string.player_incognito_disable_message),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = stringResource(R.string.player_incognito_disable_keep),
+                        color = appColors.textSecondary,
                     )
-                },
-                confirmButton = {
-                    AppTextButton(
-                        onClick = {
-                            confirmDisableIncognito = false
-                            actions.disableIncognito()
-                        },
-                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.player_incognito_disable_confirm),
-                            color = appColors.error,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                },
-                dismissButton = {
-                    AppTextButton(
-                        onClick = { confirmDisableIncognito = false },
-                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.player_incognito_disable_keep),
-                            color = appColors.textSecondary,
-                        )
-                    }
-                },
-            )
-        }
+                }
+            },
+        )
     }
 }
 

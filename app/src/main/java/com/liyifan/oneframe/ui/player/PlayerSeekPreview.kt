@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.ActivityManager、android.content（ComponentCallbacks2、Context、res.Configuration）、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines 与 domain.SeekPreviewPolicy
-[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs) 与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限最旧文件淘汰）
-[POS]: ui/player 的进度条拖动帧预览器。内存缓存改为 8MB 字节预算 LruCache（sizeOf=byteCount），磁盘加载使用 RGB_565；低内存设备（isLowRamDevice 或 memoryClass<128MB）跳过时间轴预加载改为拖动按需抽取单帧；注册 ComponentCallbacks2 在 running-low 及以上或 onLowMemory 时清空内存缓存并在 release 时注销；释放 retriever 仍经 IO 作用域互斥等待在途抽取结束；磁盘缓存读取刷新最近访问时间并在每 16 次写入后裁剪最旧文件。
+[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs, enabled) 与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限最旧文件淘汰）
+[POS]: ui/player 的进度条拖动帧预览器。enabled 为 false（音频媒体）时不创建 SeekFramePreviewLoader、不触发 requestTimelinePreload 且不读写帧缓存；启用时内存缓存为 8MB 字节预算 LruCache（sizeOf=byteCount），磁盘加载使用 RGB_565；低内存设备（isLowRamDevice 或 memoryClass<128MB）跳过时间轴预加载改为拖动按需抽取单帧；注册 ComponentCallbacks2 在 running-low 及以上或 onLowMemory 时清空内存缓存并在 release 时注销；释放 retriever 仍经 IO 作用域互斥等待在途抽取结束；磁盘缓存读取刷新最近访问时间并在每 16 次写入后裁剪最旧文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -193,22 +193,23 @@ internal fun rememberSeekFramePreview(
     positionMs: () -> Long,
     active: Boolean,
     durationMs: Long = 0L,
+    enabled: Boolean = true,
 ): ImageBitmap? {
-    val loader = remember(context, uri) {
-        if (uri.isBlank()) null else SeekFramePreviewLoader(context.applicationContext, uri)
+    val loader = remember(context, uri, enabled) {
+        if (!enabled || uri.isBlank()) null else SeekFramePreviewLoader(context.applicationContext, uri)
     }
     DisposableEffect(loader) {
         onDispose { loader?.release() }
     }
-    LaunchedEffect(loader, durationMs) {
-        if (loader != null && durationMs > 0L) {
+    LaunchedEffect(loader, durationMs, enabled) {
+        if (enabled && loader != null && durationMs > 0L) {
             loader.requestTimelinePreload(durationMs)
         }
     }
     var preview by remember(loader) { mutableStateOf<ImageBitmap?>(null) }
     val currentPositionMs by rememberUpdatedState(positionMs)
-    LaunchedEffect(loader, active) {
-        if (!active || loader == null) {
+    LaunchedEffect(loader, active, enabled) {
+        if (!enabled || !active || loader == null) {
             preview = null
             return@LaunchedEffect
         }
@@ -223,7 +224,7 @@ internal fun rememberSeekFramePreview(
             }
         }
     }
-    return if (active) preview else null
+    return if (enabled && active) preview else null
 }
 
 private class SeekFramePreviewLoader(

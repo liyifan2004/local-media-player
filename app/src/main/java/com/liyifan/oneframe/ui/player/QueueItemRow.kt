@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow（title、durationMs、isCurrent、onClick、canRemove 默认 false、onRemove 默认空操作）
-[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，可点击整行经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，最小高度引用 AppList、当前项强调色容器高亮并标记「正在播放」、标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、带媒体标题的移除可访问名称与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
+[POS]: ui/player 队列弹层的单条队列行：外层 Row 仅承载 focusGroup、背景与最小高度（AppList），内层可点击主体 Row 以 weight(1f) 占满剩余宽度并经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环（高度至少 48dp 触达），标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮作为点击主体的同级兄弟节点而非嵌套子节点，保证 TalkBack 可独立聚焦与操作移除（带媒体标题的移除可访问名称与 stateDescription、tooltip），点击移除不触发整行播放；当前项强调色容器高亮并标记「正在播放」；由 QueueSheetContent 的单一 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,45 +67,58 @@ internal fun QueueItemRow(
             .focusGroup()
             .clip(rowShape)
             .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
-            .clickable(
-                interactionSource = rowInteractionSource,
-                indication = rowFocusIndication,
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.player_queue_play_this),
-                onClick = onClick,
-            )
-            .heightIn(min = AppList.rowMinHeight)
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+            .heightIn(min = AppList.rowMinHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (isCurrent) appColors.accent else appColors.textPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (isCurrent) {
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = stringResource(R.string.player_queue_now_playing),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = appColors.accent,
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = AppList.rowMinHeight)
+                .clickable(
+                    interactionSource = rowInteractionSource,
+                    indication = rowFocusIndication,
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.player_queue_play_this),
+                    onClick = onClick,
                 )
+                .padding(
+                    start = Spacing.s8,
+                    end = if (canRemove) Spacing.none else Spacing.s8,
+                    top = Spacing.s8,
+                    bottom = Spacing.s8,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isCurrent) appColors.accent else appColors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (isCurrent) {
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = stringResource(R.string.player_queue_now_playing),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = appColors.accent,
+                    )
+                }
             }
+            Spacer(Modifier.width(Spacing.s8))
+            Text(
+                text = formatDuration(durationMs),
+                style = MaterialTheme.typography.labelMedium.tabular(),
+                color = if (isCurrent) appColors.accent else appColors.textSecondary,
+            )
         }
-        Spacer(Modifier.width(Spacing.s8))
-        Text(
-            text = formatDuration(durationMs),
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = if (isCurrent) appColors.accent else appColors.textSecondary,
-        )
         if (canRemove) {
             Spacer(Modifier.width(Spacing.s4))
             AppFocusIconButton(
                 onClick = onRemove,
                 modifier = Modifier
+                    .padding(end = Spacing.s8)
                     .size(AppComponentTokens.IconButtonSize)
                     .semantics {
                         contentDescription = removeLabel
