@@ -16,12 +16,12 @@
     <string name="history_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="history_clear_dialog_title">Clear playback history?</string>
     <plurals name="history_clear_dialog_message_all">
-        <item quantity="one">All %1$d playback history record will be cleared. Unfinished playback progress will be kept, while finished marks may be lost. This cannot be undone.</item>
-        <item quantity="other">All %1$d playback history records will be cleared. Unfinished playback progress will be kept, while finished marks may be lost. This cannot be undone.</item>
+        <item quantity="one">All %1$d playback history record will be cleared. Unfinished playback progress will be kept, while Finished marks may be lost. This cannot be undone.</item>
+        <item quantity="other">All %1$d playback history records will be cleared. Unfinished playback progress will be kept, while Finished marks may be lost. This cannot be undone.</item>
     </plurals>
     <plurals name="history_clear_dialog_message_filtered">
-        <item quantity="one">The current filter shows %1$d record, but clearing removes all %2$d playback history records, including hidden ones; finished marks may be lost. This cannot be undone.</item>
-        <item quantity="other">The current filter shows %1$d records, but clearing removes all %2$d playback history records, including hidden ones; finished marks may be lost. This cannot be undone.</item>
+        <item quantity="one">The current filter shows %1$d record, but clearing removes all %2$d playback history records, including hidden ones; Finished marks may be lost. This cannot be undone.</item>
+        <item quantity="other">The current filter shows %1$d records, but clearing removes all %2$d playback history records, including hidden ones; Finished marks may be lost. This cannot be undone.</item>
     </plurals>
     <string name="history_cancel">Cancel</string>
     <string name="history_empty_title">No playback history yet</string>

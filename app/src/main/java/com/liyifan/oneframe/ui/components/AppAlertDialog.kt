@@ -14,6 +14,7 @@ import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,13 +55,13 @@ fun AppDialogTitle(
     text: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleLarge,
-    color: Color = Color.Unspecified,
+    color: Color? = null,
 ) {
     Text(
         text = text,
         modifier = modifier.semantics { heading() },
         style = style,
-        color = color,
+        color = color ?: LocalContentColor.current,
     )
 }
 

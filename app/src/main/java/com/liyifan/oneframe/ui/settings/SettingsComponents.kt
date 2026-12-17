@@ -493,7 +493,10 @@ private fun AppIconStyleCard(
             ),
     ) {
         Column(
-            modifier = Modifier.fillMaxHeight().padding(Spacing.s8),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(Spacing.s8)
+                .alpha(if (enabled) 1f else 0.45f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(

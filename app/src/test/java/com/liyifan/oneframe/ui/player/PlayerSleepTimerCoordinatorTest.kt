@@ -27,7 +27,11 @@ import org.junit.Test
 class PlayerSleepTimerCoordinatorTest {
     private class FakeStorage(var stored: StoredSleepTimer? = null) : SleepTimerStorage {
         var clearCount = 0
-        override fun load(): StoredSleepTimer? = stored
+        var loadCount = 0
+        override fun load(): StoredSleepTimer? {
+            loadCount++
+            return stored
+        }
         override fun save(optionKey: String?, wallDeadlineMs: Long?, customMinutes: Int?) {
             stored = StoredSleepTimer(optionKey, wallDeadlineMs, customMinutes)
         }

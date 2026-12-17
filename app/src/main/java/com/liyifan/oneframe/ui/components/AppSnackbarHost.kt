@@ -78,7 +78,6 @@ fun AppSnackbarHost(
             shape = MaterialTheme.shapes.small,
             containerColor = colorScheme.inverseSurface,
             contentColor = colorScheme.inverseOnSurface,
-            actionColor = colorScheme.inversePrimary,
             actionContentColor = colorScheme.inversePrimary,
             content = {
                 Text(

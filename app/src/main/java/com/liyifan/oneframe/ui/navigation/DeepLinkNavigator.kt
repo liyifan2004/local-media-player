@@ -66,8 +66,10 @@ internal fun navigateToPlayerPreservingFolder(
     navController: NavHostController,
     targetMediaId: Long,
 ) {
-    val backStackRoutes = navController.currentBackStack.value
-        .mapNotNull { entry -> entry.destination.route }
+    val backStackRoutes = listOfNotNull(
+        navController.previousBackStackEntry?.destination?.route,
+        navController.currentDestination?.route,
+    )
     navController.navigate(Routes.player(targetMediaId)) {
         popUpTo(resolvePlayerNavigationPopUpTo(backStackRoutes)) { inclusive = false }
     }

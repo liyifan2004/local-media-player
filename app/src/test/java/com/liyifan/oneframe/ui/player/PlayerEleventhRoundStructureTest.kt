@@ -81,8 +81,10 @@ class PlayerEleventhRoundStructureTest {
     @Test
     fun rotationReuseKeepsControlsTracksAbAndSheetsUntilRealMediaChange() {
         val screen = source("ui/player/PlayerScreen.kt")
-        val firstGuardStart = screen.indexOf("if (mediaChanged) {")
-        assertTrue("切集重置必须由 mediaChanged 守卫", firstGuardStart >= 0)
+        val closeIndex = screen.indexOf("ui.closeAllSheets()")
+        assertTrue("切集需关闭弹层", closeIndex >= 0)
+        val firstGuardStart = screen.lastIndexOf("if (mediaChanged) {", closeIndex)
+        assertTrue("切集重置必须由 mediaChanged 守卫", firstGuardStart >= 0 && closeIndex - firstGuardStart < 200)
         val firstGuard = screen.substring(firstGuardStart, (firstGuardStart + 420).coerceAtMost(screen.length))
         assertTrue(
             "仅在真正切集时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪",

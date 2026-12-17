@@ -13,7 +13,9 @@ import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -341,7 +343,7 @@ class M3uPlaylistExportControllerTest {
 
     @Test
     fun executor_survives_caller_scope_and_emits_success_failure_and_recovery_state() = runTest {
-        val executor = M3uPlaylistExportExecutor(backgroundScope)
+        val executor = M3uPlaylistExportExecutor(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
         val gate = CompletableDeferred<Unit>()
         executor.start(token = "m3u-1", entryCount = 3) {
             gate.await()

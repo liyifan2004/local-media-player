@@ -266,7 +266,7 @@ private fun RoundStepButton(
             .size(AppComponentTokens.IconButtonSize)
             .clip(CircleShape)
             .background(appColors.surfaceElevated)
-            .semantics { stateDescription = stateDescription },
+            .semantics { this.stateDescription = stateDescription },
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
     ) {
         Icon(

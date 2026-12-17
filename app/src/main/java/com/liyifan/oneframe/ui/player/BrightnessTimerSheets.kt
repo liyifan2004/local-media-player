@@ -425,7 +425,7 @@ private fun CustomStepButton(
             .size(AppComponentTokens.IconButtonSize)
             .clip(CircleShape)
             .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
-            .semantics { stateDescription = stateDescription },
+            .semantics { this.stateDescription = stateDescription },
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
     ) {
         Icon(
