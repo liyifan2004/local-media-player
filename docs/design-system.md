@@ -201,7 +201,7 @@ omitted: []
 ### 4.3 触控目标
 
 - 顶栏图标按钮、主/次按钮、底部工具按钮、进度条热区、更多菜单按钮：48dp。
-- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小高度 44dp；定时选项行：最小高度 52dp。
+- 面包屑每一级：48dp 高；选项芯片（`ChoiceChip`）：最小高度 48dp；定时选项行：最小高度 52dp。
 - 相邻热区保持 ≥ 8dp 间距；媒体卡片整卡可点。
 - 主播放/暂停按钮 72dp；快进/快退步长按钮 52dp；上一个/下一个 48dp。
 
@@ -214,7 +214,7 @@ omitted: []
 | `SectionHeader.kt` | `SectionHeader` | `titleMedium` 标题 + 可选 `bodySmall` 计数，无装饰色条 |
 | `BreadcrumbBar.kt` | `BreadcrumbBar` | 横向滚动路径；当前层级 `textPrimary` SemiBold；父级可点并自动滚到末尾；每级 48dp 热区 |
 | `EmptyState.kt` | `EmptyState` | 56dp 图标容器 + 标题 + 说明 + 可选操作 |
-| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 44dp |
+| `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 48dp |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
 | `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
 | `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 时间气泡；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
@@ -341,7 +341,7 @@ omitted: []
 
 ### 9.5 空态与中文小字号
 
-- **空态素材体系**：统一采用 Lucide 图标（`AppIcons`，经 `AppIconSize` 着色）+ 56dp 圆角容器（`EmptyState`），错误态使用 error 色容器/图标、警告态使用 warning 色、空态使用 accent 色；不使用额外插画色板，保持九套主题一致。
+- **空态素材体系**：统一采用 Lucide 图标（`AppIcons`，经 `AppIconSize` 着色）+ 56dp 圆角容器（`EmptyState`），空态默认使用 textSecondary 中性图标与 surfaceElevated 容器（可显式传入 error/warning 色），强调色只留给主操作；不使用额外插画色板，保持九套主题一致。
 - **中文小字号字重**：SemiBold 仅用于 14sp 及以上的 `titleSmall` / `labelLarge` 等；12sp 及以下标签使用 Medium（`labelMedium` / `labelSmall`），避免低字号中文笔画粘连。
 - **多窗口最小宽度**：320dp 宽度归类 COMPACT，网格保持最小两列、主题网格两列、内容不强制限宽，由 `ScreenLayoutPolicy.widthClass` 统一判定。
 

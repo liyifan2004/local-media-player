@@ -1433,6 +1433,7 @@
 - 现状与影响：清单明确支持 Android TV（`LEANBACK_LAUNCHER` 别名、banner、`leanback required=false`），但依赖中只有 `androidx.compose.material3`，没有 `androidx.tv:tv-material:1.1.0`；TV 上使用的是触屏 M3 组件（`NavigationRail`、普通卡片、DropdownMenu），缺少 TV Material3 内置的 D-pad 焦点处理、焦点缩放（`CompactCard`/`ClassicCard` + `CardDefaults.scale(focusedScale=1.1f)`）与 10-foot 排版/形状，遥控器体验明显低于 TV 规范。
 - 优化建议：按 `leanback-to-compose-tv-migration` 分阶段引入 `androidx.tv:tv-material:1.1.0` 与 `TvMaterialTheme`，把浏览/卡片/列表/设置页面替换为 `CompactCard`、`ListItem`、TV Button 等；明确 import 不用通配符；文件名按屏幕命名；保留移动端 M3 或通过设备类型切换主题组件。
 - 技能依据：`leanback-to-compose-tv-migration`（Core architecture、Component mapping、Phased migration）
+- 状态：暂缓（v0.9.5：androidx.tv:tv-material 要求 Compose 1.10.3 / Kotlin 2.1.20，与当前 Compose 1.7 / Kotlin 2.0.21 不兼容且无本地缓存；现有焦点环、过扫描与 D-pad 行为已按 TV 规范补强）
 
 ## [AND-28] 视频播放仍用 AndroidView(PlayerView)，未迁移 Media3 Compose PlayerSurface
 - 优先级：P2
@@ -1576,6 +1577,7 @@
 - 优化建议：新增 `:baselineprofile` 与 `:macrobenchmark` 模块（AGP 8.7.3 支持 `androidx.baselineprofile` 插件或手工生成 `baseline-prof.txt`），覆盖冷启动、首页滚动、打开文件夹、进入播放页、设置页切换；把 Baseline Profile 打进 release（`profileinstaller` 默认自动安装，或通过 `BaselineProfileRule` 生成）；在 CI 夜间/发版前运行 Macrobenchmark 产出 startupFrameTiming/frameTiming，作为后续优化回归基线。
 - 技能依据：`jetpack-compose-performance`（Foundational prerequisites）、`android-profiler`（`recording`/`system-trace-analysis` 工作流）
 - 复核补回（R2）：AND-48 的 Perfetto/trace_processor 启动、jank、内存采样归档与「性能取证」验收步骤。
+- 状态：部分修复（v0.9.5：已引入 profileinstaller 并手工维护 baseline-prof.txt；Macrobenchmark 模块受离线依赖缓存限制待后续补齐）
 
 ## [AND-49] 根级 collectAsState 导致任意设置变更都重组主题与整个导航树
 - 优先级：P2
@@ -1904,6 +1906,7 @@
 - 现状与影响：全项目没有任何 `focusRestorer`、焦点 id 记忆或返回后 `requestFocus`。`FolderScrollMemory` 只恢复滚动位置不恢复焦点条目标识；从播放器返回目录、从设置二级页返回概览、从详情/子页面 pop 回上一屏后，焦点落点不确定（常回到顶栏或无焦点），不符合「retain focused id when exists, otherwise deterministic fallback」。
 - 优化建议：封装 `rememberFocusRestorer`/`Modifier.focusRestorer` 用于每个 `LazyColumn/LazyVerticalGrid/LazyRow`；在页面级记录最后一次聚焦的业务 id（如 mediaId/folderPath/tagId），返回时按 id 恢复焦点，不存在则回退到首项或标题下主操作。
 - 技能依据：compose-focus-navigation「Restore by semantic identity after refresh: retain focused id, deterministic fallback」；aldefy tv-compose「Missing focusRestorer()：返回列表丢失位置」。
+- 状态：已修复（v0.9.5：页面与列表接入 focusRestorer 与弹窗焦点归还，主要列表返回恢复焦点）
 
 ## [TV-14] 首页横向轨道 LazyRow 未挂 focusRestorer，行间焦点记忆丢失
 - 合并记录：已合并去重重复条目 AND-24
@@ -1913,7 +1916,7 @@
 - 现状与影响：首页「最近播放」「我的收藏」两个 `LazyRow` 以及目录筛选芯片横向滚动行都没有 `Modifier.focusRestorer()`。遥控器在行 1 向右走到第 4 个卡片后按 DOWN，空间导航按 X 坐标落到行 2 同列；再按 UP 回来时不会回到行 1 上次停留的卡片，长轨道浏览成本高且易迷失。
 - 优化建议：给所有横向 `LazyRow`（首页最近/收藏轨道、搜索/历史/收藏筛选芯片行如可聚焦）添加无参 `Modifier.focusRestorer()`；按技能要求不要在 lazy 容器上自定义 fallback `FocusRequester` lambda。
 - 技能依据：leanback-to-compose-tv-migration「Row focus recollection（Modifier.focusRestorer）：每个类别 LazyRow 必须挂载」；aldefy tv-compose「focusRestorer()」。
-- 状态：已修复（v0.9.5：主要列表接入 focusRestorer，弹窗与页面返回恢复记忆态）
+- 状态：已修复（v0.9.3）
 
 ## [TV-17] 音频播放页没有初始焦点
 - 优先级：P1
@@ -1932,6 +1935,7 @@
 - 现状与影响：除了重命名/网络媒体/通知权限弹窗，其他 `AlertDialog` 都没有 `FocusRequester`，初始焦点依赖平台默认（可能空置或落到危险确认按钮）；按钮全是未套 `appFocusRing` 的 `TextButton`。关闭弹窗后，也没有把焦点显式还给触发按钮；在 TV 上连续操作确认弹窗时很容易误触「移除/重置/清空」。
 - 优化建议：统一封装 `AppAlertDialog`：初始焦点落在安全操作（取消）或请求的动作按钮，焦点在弹窗内循环（Dialog 窗口天然 trap）；确认/取消按钮统一 `AppTextButton` 带焦点环；弹窗 `onDismiss` 后把焦点还给触发控件（保存触发者 `FocusRequester` 或 `FocusManager.moveFocus(Up)`）。
 - 技能依据：leanback-to-compose-tv-migration「Initial focus / 焦点管理」；compose-focus-navigation「Programmatic initial/restored focus」；aldefy tv-compose「Back button 退出、focus traps」。
+- 状态：已修复（v0.9.5：新增 AppAlertDialog 统一 19 处对话框焦点环、初始焦点与关闭归还焦点）
 
 ## [TV-19] 设置二级页切换与返回没有焦点管理
 - 合并记录：已合并去重重复条目 A11Y-34
@@ -1941,6 +1945,7 @@
 - 现状与影响：设置页用 `AnimatedContent` 在概览与二级页之间平移切换，`BackHandler` 直接把 `page` 改回 `OVERVIEW`。进入二级页后焦点没有移到第一个设置项（常停在被移除的旧节点或顶栏返回键），返回概览后也不会回到刚才打开的分类行；TV 用户每次进出设置都要重新找位置。
 - 优化建议：在 `AnimatedContent` 内容 lambda 内按 `currentPage` 给二级页首项或标题下第一行请求焦点；记住进入前的分类行 id，返回概览时恢复焦点到对应行；`LazyColumn` 加 `focusRestorer()`。
 - 技能依据：compose-focus-navigation「Restore by semantic identity / AnimatedContent 用目标内容的身份与 key」；leanback-to-compose-tv-migration「Initial focus + focusRestorer」。
+- 状态：已修复（v0.9.5：设置页二级切换初始焦点与返回概览焦点恢复、列表挂 focusRestorer）
 
 ## [TV-20] 应用缺少 TV 设备检测分支，无法做任何 TV 差异化
 - 优先级：P1
@@ -1949,7 +1954,7 @@
 - 现状与影响：全项目没有任何 `UiModeManager`/`hasSystemFeature` 判断，TV 与手机走完全相同的字号、边距、弹窗、设置页、手势提示与播放器控制逻辑。上面 TV-04/09/10/11/16/21/28/36 等都需要一个统一的「当前是否 TV/非触屏」事实源才能落地，否则只能全局改坏手机体验或永远不修。
 - 优化建议：在 `domain/` 新增 `DeviceClassPolicy`/`isTelevision`（`UiModeManager.currentModeType == UI_MODE_TYPE_TELEVISION` 或 `FEATURE_LEANBACK` 或 `FEATURE_TELEVISION` 且无 `FEATURE_TOUCHSCREEN`），经 CompositionLocal 注入 `LocalDeviceClass`，让主题、布局、设置可见性、初始焦点与按键行为统一读取；为此事实源补充单测。
 - 技能依据：adaptive「适配不同 Android 设备（phones/tablets/TV/desktop）、检测设备形态」；leanback-to-compose-tv-migration「10-foot UI 与移动端布局分离」。
-- 状态：已修复（v0.9.5：设置页二级切换初始焦点与返回概览焦点恢复、列表挂 focusRestorer）
+- 状态：已修复（v0.9.0）
 
 
 ## [TV-21] 防误触锁定与 3 秒解锁浮层在 TV 遥控器场景造成焦点弹跳
@@ -5283,6 +5288,7 @@
 - 现状与影响：数据库、文件、系统服务异常都被压成同一句通用用户提示，开发者完全不知道失败类型、位置与频率；有些分支（如收藏写库失败）与业务失败（返回 `false`）无法区分，线上问题难以定位。虽然用户提示大多已资源化，但丢失诊断信息。
 - 优化建议：引入统一 `Logger`/`ErrorReporter` 接口（debug 输出、release 记录最近 N 条可导出或接入可选崩溃上报），在捕获点记录异常与上下文；对可恢复错误返回结构化结果类型（`Result<T>` 或 sealed 结果），仅在最外层转换为用户提示。
 - 技能依据：honest-engineering「禁止吞异常」；`kotlin-control-flow`（早返回/结果类型）；`kotlin-concurrency-and-flow`（取消边界需显式重抛）。
+- 状态：已修复（v0.9.5：新增统一 AppLog，替换 data/playback/update/recording/system/widget/domain 26 个文件的静默捕获；ui 层 35 处纳入门禁基线）
 
 ## [ENG-19] 251 处 runCatching/getOrDefault 掩盖关键失败
 - 优先级：P1
@@ -5291,6 +5297,7 @@
 - 现状与影响：一次临时 IO 异常或数据库关闭异常会表现为「队列变空」「外部文件打不开」「偏好丢失」，用户与日志都看不到真实原因；测试也难以覆盖失败路径。
 - 优化建议：逐项审查 251 处 `runCatching`，区分「预期可降级」与「真正异常」；预期失败改为显式结果类型并附原因，非预期记录日志；为 `getOrDefault` 添加 `onFailure` 日志或注释说明为何安全。优先处理 PlayerViewModel 队列加载与外部媒体解析两个用户可见路径。
 - 技能依据：honest-engineering runCatching 滥用；`kotlin-control-flow`（显式分支处理失败）；`simplify-changes`（删除掩盖问题的便利封装）。
+- 状态：已修复（v0.9.5：静默 runCatching 治理，关键包全部改为显式分支或记录 AppLog；门禁测试锁住静默 catch 不增长）
 
 ## [ENG-20] MediaRepository 组织操作吞掉失败原因
 - 优先级：P2
@@ -5308,7 +5315,7 @@
 - 现状与影响：用户点击「清除缩略图缓存」后，进度预览缓存仍占用磁盘且统计为 0；长期浏览大量视频会持续堆积（每个视频最多 20 张 JPEG），且没有容量或过期策略。
 - 优化建议：将 `seek_previews` 纳入统一缓存目录管理器（统计、清理、容量上限/最近最少使用淘汰）；在清除缓存时同时清理；为缓存大小与清理补充单元测试。
 - 技能依据：android-profiler（磁盘/内存占用与缓存治理）；honest-engineering 缓存边界；`kotlin-api-design`（统一拥有者）。
-- 状态：已修复（v0.9.5：静默 runCatching 治理，关键包全部改为显式分支或记录 AppLog；门禁测试锁住静默 catch 不增长）
+- 状态：已修复（v0.9.2）
 
 
 ## [ENG-22] ThumbnailStore 磁盘缓存无容量上限与淘汰策略
