@@ -71,7 +71,7 @@ fun NotificationPermissionEffect(
 }
 
 @Composable
-fun KeepScreenOnAndBrightnessEffect(
+internal fun KeepScreenOnAndBrightnessEffect(
     view: View,
     activity: Activity?,
     shouldKeepScreenOn: Boolean,

@@ -61,7 +61,7 @@ private const val TRACK_SWITCH_CONFIRM_DELAY_MS: Long = 1_200L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TrackSelectionSheetContent(
+internal fun TrackSelectionSheetContent(
     audioChoices: List<TrackChoice>,
     subtitleChoices: List<TrackChoice>,
     onAudioSelect: (String) -> Unit,
