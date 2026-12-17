@@ -1,0 +1,53 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldCollapseFolderSearch
+[OUTPUT]: 导出 FolderSearchStatePolicyTest（仅目录路径实际变化时收起搜索的纯规则与 rememberSaveable 搜索状态源码门禁，2 个用例）
+[POS]: test/ui/folder 的目录搜索状态保持测试。锁定旋转或从播放页返回同一路径时不收起搜索栏且保留输入展开状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderSearchStatePolicyTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    @Test
+    fun collapse_only_when_current_path_actually_changes() {
+        assertFalse(shouldCollapseFolderSearch(previousPath = "", currentPath = ""))
+        assertFalse(shouldCollapseFolderSearch(previousPath = "Movies", currentPath = "Movies"))
+        assertTrue(shouldCollapseFolderSearch(previousPath = "", currentPath = "Movies"))
+        assertTrue(shouldCollapseFolderSearch(previousPath = "Movies", currentPath = "Movies/2024"))
+    }
+
+    @Test
+    fun folder_route_remembers_search_expansion_and_last_path() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"
+        }.readText(Charsets.UTF_8)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "搜索展开状态必须经 rememberSaveable 保留",
+            code.contains("var searchExpanded by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertTrue(
+            "上次目录路径必须经 rememberSaveable 保留以区分配置重建与返回",
+            code.contains("var lastSearchPath by rememberSaveable { mutableStateOf(uiState.currentPath) }"),
+        )
+        assertTrue(
+            "LaunchedEffect 必须仅在 shouldCollapseFolderSearch 返回 true 时收起搜索",
+            code.contains("if (!shouldCollapseFolderSearch(lastSearchPath, uiState.currentPath)) return@LaunchedEffect") &&
+                code.contains("lastSearchPath = uiState.currentPath") &&
+                code.contains("searchExpanded = false"),
+        )
+        assertFalse(
+            "不得在 currentPath 的 LaunchedEffect 中无条件收起搜索",
+            code.contains("LaunchedEffect(uiState.currentPath) {\n        searchExpanded = false"),
+        )
+    }
+}

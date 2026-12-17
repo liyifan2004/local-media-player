@@ -8,6 +8,7 @@
     <string name="folder_close_search">关闭搜索</string>
     <string name="folder_search_content_description">搜索当前文件夹</string>
     <string name="folder_sort_content_description">排序方式</string>
+    <string name="folder_sort_state_description">按%1$s%2$s</string>
     <string name="folder_sort_folder_note">文件夹按名称排序</string>
     <string name="folder_switch_to_list">切换为列表视图</string>
     <string name="folder_switch_to_grid">切换为网格视图</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动/IME 安全 padding 与扫描失败错误条对称 16dp 栅格源码门禁 4 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding 与扫描失败错误条对称 16dp 栅格源码门禁 4 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格，全屏空态/错误态不再叠加重复 imePadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -59,7 +59,7 @@ class ImportScreenSemanticsTest {
     }
 
     @Test
-    fun full_screen_permission_and_empty_states_are_scrollable_with_ime_bottom_padding() {
+    fun full_screen_permission_and_empty_states_are_scrollable_without_duplicate_ime_padding() {
         val code = importScreenCode()
         val permissionStart = code.indexOf("private fun PermissionContent(")
         val permissionEnd = code.indexOf("private fun ImportContent(", permissionStart)
@@ -70,19 +70,34 @@ class ImportScreenSemanticsTest {
             permissionCode.contains("verticalScroll(rememberScrollState())"),
         )
         assertTrue(
-            "PermissionContent 必须叠加 IME 与底部安全 padding",
-            permissionCode.contains("imePadding()") &&
+            "PermissionContent 必须保留安全 drawing 内边距消费与底部留白",
+            permissionCode.contains("consumeWindowInsets(padding)") &&
                 permissionCode.contains("padding(bottom = AppLayout.screenBottom)"),
+        )
+        assertTrue(
+            "PermissionContent 已由 safeDrawing padding 含 IME，不得再叠加 imePadding",
+            !permissionCode.contains("imePadding()"),
         )
         val noMediaStart = code.indexOf("root == null || !hasMedia -> {")
         assertTrue("应找到无媒体空态分支", noMediaStart >= 0)
         val noMediaBranch = code.substring(noMediaStart, (noMediaStart + 700).coerceAtMost(code.length))
         assertTrue(
-            "导入无媒体空态必须可垂直滚动并叠加 IME/底部安全 padding",
+            "导入无媒体空态必须可垂直滚动并保留底部安全留白",
             noMediaBranch.contains("verticalScroll(rememberScrollState())") &&
-                noMediaBranch.contains("imePadding()") &&
                 noMediaBranch.contains("padding(bottom = AppLayout.screenBottom)"),
         )
+        assertTrue(
+            "导入无媒体空态不得重复叠加 imePadding",
+            !noMediaBranch.contains("imePadding()"),
+        )
+        val errorStart = code.indexOf("root == null && uiState.errorMessage != null -> {")
+        assertTrue("应找到扫描错误空态分支", errorStart >= 0)
+        val errorBranch = code.substring(errorStart, (errorStart + 700).coerceAtMost(code.length))
+        assertTrue("扫描错误空态不得重复叠加 imePadding", !errorBranch.contains("imePadding()"))
+        val cancelStart = code.indexOf("root == null && uiState.scanCancelled -> {")
+        assertTrue("应找到扫描取消空态分支", cancelStart >= 0)
+        val cancelBranch = code.substring(cancelStart, (cancelStart + 700).coerceAtMost(code.length))
+        assertTrue("扫描取消空态不得重复叠加 imePadding", !cancelBranch.contains("imePadding()"))
     }
 
     @Test

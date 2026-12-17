@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（Arrangement、Column、Spacer、height、focusGroup、focusable）、Material3（MaterialTheme、Text）、runtime.Composable、ui.Modifier、ui.res.stringResource 与 R.string 的 settings_help_* 字符串资源、ui.theme（AppSpacing、appColors）与同包 SettingLabel
+[INPUT]: 依赖 Compose foundation（Arrangement、Column、Spacer、height、focusGroup、focusable、indication、interaction.MutableInteractionSource）、Material3（MaterialTheme、Text）、runtime（Composable、remember）、ui.Modifier、ui.res.stringResource 与 R.string 的 settings_help_* 字符串资源、ui.theme（AppSpacing、appColors、rememberAppFocusIndicationForShape）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsHelpSection(firstEntryModifier) 可组合函数
-[POS]: ui/settings 的帮助与功能说明页内容。按功能分区列出入库导入、播放手势、字幕音轨、搜索筛选、历史收藏、标签隐藏、备份清理与系统入口的 1–2 句可执行说明，全部文案取自 strings_settings 中英资源；只读静态内容，不持有状态。每个说明条目可聚焦（focusable）并位于 focusGroup 中，供 TV 遥控器/键盘逐项移动焦点并带动外层列表滚动；首条接收外部焦点修饰符供页面初始聚焦。
+[POS]: ui/settings 的帮助与功能说明页内容。按功能分区列出入库导入、播放手势、字幕音轨、搜索筛选、历史收藏、标签隐藏、备份清理与系统入口的 1–2 句可执行说明，全部文案取自 strings_settings 中英资源；只读静态内容，不持有状态。每个说明条目经共享 MutableInteractionSource + rememberAppFocusIndicationForShape 绘制可见焦点环并以 focusable(interactionSource) 可聚焦，位于 focusGroup 中供 TV 遥控器/键盘逐项移动焦点并带动外层列表滚动；首条接收外部焦点修饰符供页面初始聚焦，标题保留 heading 语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.settings
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -23,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 @Composable
 internal fun SettingsHelpSection(firstEntryModifier: Modifier = Modifier) {
@@ -77,7 +81,13 @@ private fun HelpEntry(
     body: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.focusable()) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(shape = MaterialTheme.shapes.small)
+    Column(
+        modifier = modifier
+            .indication(interactionSource = interactionSource, indication = focusIndication)
+            .focusable(interactionSource = interactionSource),
+    ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,

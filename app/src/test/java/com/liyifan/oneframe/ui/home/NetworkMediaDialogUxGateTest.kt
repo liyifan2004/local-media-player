@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 ui.home.shouldAutoFocusNetworkMediaInput 与 ui/home/NetworkMediaDialog.kt、ui/home/HomeScreen.kt 源码
-[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发的源码门禁，3 个用例）
-[POS]: test/ui/home 的网络媒体弹层体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改，以及删除最后一条历史不会重新抢焦点。
+[OUTPUT]: 导出 NetworkMediaDialogUxGateTest（首次打开聚焦判定纯规则与保存标题/媒体类型交接、删除撤销合并当前列表、聚焦不随删除重复触发、清空最近确认危险色源码门禁，4 个用例）
+[POS]: test/ui/home 的网络媒体弹层体验门禁。锁定保存标题/类型传递到播放交接、撤销删除不覆盖后续修改、删除最后一条历史不会重新抢焦点，以及危险清空操作与其他清空确认统一使用 error 色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,6 +66,22 @@ class NetworkMediaDialogUxGateTest {
         assertFalse(
             "HomeRoute 不得直接丢弃保存标题重新按 URL 推导标题",
             home.contains("title = NetworkMediaPolicy.titleFromUrl("),
+        )
+    }
+
+    @Test
+    fun clear_recent_confirm_uses_error_color_for_destructive_action() {
+        val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
+        val anchor = dialog.indexOf("NetworkMediaHistoryPolicy.clearRecentKeepFavorites")
+        assertTrue("应找到清空最近确认操作", anchor >= 0)
+        val confirmBlock = dialog.substring((anchor - 300).coerceAtLeast(0), (anchor + 600).coerceAtMost(dialog.length))
+        assertTrue(
+            "清空最近确认按钮必须使用危险操作错误色 appColors.error",
+            confirmBlock.contains("color = appColors.error"),
+        )
+        assertFalse(
+            "清空最近确认按钮不得使用 accent 强调色",
+            confirmBlock.contains("color = appColors.accent"),
         )
     }
 }

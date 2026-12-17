@@ -49,8 +49,8 @@
 | 滚动锚定 | — | 列表顶部无动态插入内容；目录切换按路径独立记忆滚动 |
 | 滚动位置恢复 | ✅ | 目录页每个「视图 + 目录路径」记忆索引与偏移，进入子目录从顶部开始、返回恢复（`FolderScreen.kt`）；返回首页由导航保存状态恢复 |
 | 状态持久化 | ✅ | 主题、倍速作用域、记忆倍速、双击步长、亮屏、后台播放、应用内音量写入 SharedPreferences；播放进度 1s 节流落盘（`AppSettingsRepository`、`PlaybackProgressEffect`） |
-| 状态恢复 | ✅ | 目录网格/列表模式、定时选项与截止时间使用 `rememberSaveable`；`FolderScrollMemory` 可保存恢复；旋转不重建 Activity |
-| 焦点管理 | 🧪 | 使用原生 Material 控件与语义；Compose 默认保持焦点遍历顺序 |
+| 状态恢复 | ✅ | 目录网格/列表模式、定时选项与截止时间使用 `rememberSaveable`；目录搜索展开状态与上次路径经 `rememberSaveable` 保留，仅路径实际变化时收起；`FolderScrollMemory` 可保存恢复；旋转不重建 Activity |
+| 焦点管理 | 🧪 | 使用原生 Material 控件与语义；TV/键盘首焦点按状态 key 请求并以 `onFocusChanged`/`FocusState` 实际焦点状态判定成功，失败 `moveFocus(Next)` 兜底；帮助页说明条目与更新卡禁用状态行均带可见焦点环 |
 | 任务恢复延迟 | ✅ | 播放位置续播（片尾 3 秒归零）；播放页退出时保存进度；音频后台继续播放 |
 | 焦点陷阱 | ✅ | `ModalBottomSheet` 与 `AlertDialog` 原生焦点与返回键处理 |
 | 焦点归还 | 🧪 | 原生弹层/对话框关闭后由 Compose 返回原触发控件；系统设置返回通过 `LifecycleResumeEffect` 恢复权限判断 |
@@ -158,7 +158,7 @@
 | 动态字号 | 🧪 | 全部使用 `sp`；需在系统字体 1.3x/2x 下回归固定高度卡片 |
 | 情境性能力受限 | ✅ | 大触控目标、单手底部操作、横屏支持、深色主题；后续可加强户外高对比 |
 | 减弱动态效果 | ✅ | Compose 动画遵循系统动画缩放；无自定义装饰循环动画 |
-| 键盘焦点可见 | 🧪 | 使用原生 Material 控件默认 focus 指示；需外接键盘/TalkBack 实测 |
+| 键盘焦点可见 | 🧪 | 统一 AppFocusIndication 焦点环覆盖按钮、菜单项、帮助页说明条目与更新卡状态行；需外接键盘/TalkBack 实测 |
 | 非纯色编码 | ✅ | 选中/警告/错误同时有文字、图标或形状；进度有数值与进度条 |
 | 镜像布局 | 🧪 | `supportsRtl="true"`，使用 `AutoMirrored` 返回图标；未做完整 RTL 文案验证 |
 

@@ -18,4 +18,8 @@ members:
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复门禁（2 个用例）
   FolderControlsStructureTest.kt: 目录筛选与顶栏布局结构门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar，2 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleSmall 两行行高预留最小高度使同行卡片等高门禁（1 个用例）
+  FolderSearchStatePolicyTest.kt: 仅目录路径实际变化时收起搜索的纯规则与 searchExpanded/上次路径 rememberSaveable 源码门禁（2 个用例）
+  FolderSortStateDescriptionTest.kt: 目录排序按钮当前排序字段与方向 stateDescription 的中英资源与源码门禁（2 个用例）
+  FolderPlaylistImportDialogStructureTest.kt: 超大字号折叠未匹配标题纯规则与确认弹窗限高可滚动源码门禁（2 个用例）
+  FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

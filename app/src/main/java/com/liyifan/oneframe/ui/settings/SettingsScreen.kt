@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、mutableStateMapOf、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus（focusRequester、focusRestorer、onFocusChanged）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）、ui.theme 与 system.AppIconManager；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。帮助页将 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标仅在样式值变化后应用，切换失败时回滚上次样式并 Snackbar 提示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。帮助页将 subPageFocusRequester 接到首个可聚焦说明条目供 TV 遥控器逐项滚动；各二级页焦点目标经 onFocusChanged 记录实际焦点状态，二级页初始焦点失败时 moveFocus(FocusDirection.Next) 兜底。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；二级页首次焦点按 page 经 rememberSaveable 记忆 lastFocusedSubPage，从嵌套页（隐藏媒体等）返回时不重置首项焦点且页面无焦点时回落请求当前页首项焦点；软件更新页在更新卡由禁用态恢复可聚焦时重新请求焦点；播放器屏幕方向项仅在非 TV、非多窗口且最短边属紧凑手机时显示（与播放器代理判定一致），隐藏时首焦点落于倍速生效范围；offlineMode 仅在值真正变化时由 LaunchedEffect 单点同步 UpdateManager（进入页面不重复调用避免重置节流），应用图标仅在样式值变化后应用，AppIconManager.apply 在 Dispatchers.IO 执行并回主线程更新/回滚/Snackbar，应用期间禁用图标样式选择并显示加载指示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
@@ -133,9 +134,13 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
+import com.liyifan.oneframe.ui.update.rememberUpdateUiState
+import com.liyifan.oneframe.ui.update.updateSettingsCardHasFocusableAction
 import com.liyifan.oneframe.system.AppIconApplyResult
 import com.liyifan.oneframe.system.AppIconManager
 import com.liyifan.oneframe.update.UpdateManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsRoute(
@@ -171,13 +176,22 @@ fun SettingsRoute(
     val scope = rememberCoroutineScope()
     val appIconFailedMessage = stringResource(R.string.settings_app_icon_apply_failed)
     var lastAppliedIconStyle by remember { mutableStateOf(settings.appIconStyle) }
+    var appIconApplying by remember { mutableStateOf(false) }
     LaunchedEffect(settings.appIconStyle) {
         val requested = settings.appIconStyle
         if (requested == lastAppliedIconStyle) return@LaunchedEffect
-        when (AppIconManager.apply(context, requested)) {
-            AppIconApplyResult.Success -> lastAppliedIconStyle = requested
+        appIconApplying = true
+        val result = withContext(Dispatchers.IO) {
+            AppIconManager.apply(context.applicationContext, requested)
+        }
+        when (result) {
+            AppIconApplyResult.Success -> {
+                lastAppliedIconStyle = requested
+                appIconApplying = false
+            }
             is AppIconApplyResult.Failure -> {
                 repository.setAppIconStyle(lastAppliedIconStyle)
+                appIconApplying = false
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(appIconFailedMessage)
@@ -287,6 +301,7 @@ fun SettingsRoute(
         resetControls = resetControls,
         notificationsEnabled = notificationsEnabled,
         onOpenNotificationSettings = openNotificationSettings,
+        appIconApplying = appIconApplying,
         snackbarHostState = snackbarHostState,
     )
 }
@@ -351,6 +366,7 @@ private fun SettingsScreen(
     resetControls: SettingsResetControls,
     notificationsEnabled: Boolean,
     onOpenNotificationSettings: () -> Unit,
+    appIconApplying: Boolean,
     snackbarHostState: SnackbarHostState,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
@@ -374,7 +390,12 @@ private fun SettingsScreen(
         key = overviewFocusTarget,
     )
     val subPageFocusRequester = remember { FocusRequester() }
+    val subPageFocusStates = remember { mutableStateMapOf<SettingsPage, Boolean>() }
     val subPageFocusEnabled = rememberTelevisionOrKeyboardInput()
+    val updateState = rememberUpdateUiState(updateManager)
+    val updateCardActionFocusable = updateState != null &&
+        updateSettingsCardHasFocusableAction(updateState)
+    var previousUpdateCardActionFocusable by remember { mutableStateOf(updateCardActionFocusable) }
     var rootHasFocus by remember { mutableStateOf(false) }
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentOverviewFocusRequester by rememberUpdatedState(overviewFocusRequester)
@@ -399,18 +420,26 @@ private fun SettingsScreen(
     }
     var lastFocusedSubPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val subPageFocusManager = LocalFocusManager.current
-    LaunchedEffect(subPageFocusEnabled, page) {
+    LaunchedEffect(subPageFocusEnabled, page, updateCardActionFocusable) {
+        val recoveredUpdateCard = page == SettingsPage.UPDATES &&
+            updateCardActionFocusable &&
+            !previousUpdateCardActionFocusable
+        previousUpdateCardActionFocusable = updateCardActionFocusable
         if (!subPageFocusEnabled) return@LaunchedEffect
         if (page == SettingsPage.OVERVIEW) {
             lastFocusedSubPage = null
             return@LaunchedEffect
         }
-        if (lastFocusedSubPage == page) return@LaunchedEffect
+        if (lastFocusedSubPage == page && !recoveredUpdateCard) return@LaunchedEffect
         withFrameNanos { }
-        var focused = runCatching { subPageFocusRequester.requestFocus() }.isSuccess
+        runCatching { subPageFocusRequester.requestFocus() }
+        withFrameNanos { }
+        var focused = subPageFocusStates[page] == true
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { subPageFocusRequester.requestFocus() }.isSuccess
+            runCatching { subPageFocusRequester.requestFocus() }
+            withFrameNanos { }
+            focused = subPageFocusStates[page] == true
         }
         if (!focused) {
             focused = runCatching {
@@ -726,6 +755,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                     val effectiveTheme = StartupThemePolicy.resolve(
@@ -767,6 +797,7 @@ private fun SettingsScreen(
                                     AppIconStyleSection(
                                         selectedStyle = settings.appIconStyle,
                                         onSelect = onAppIconStyleSelect,
+                                        applying = appIconApplying,
                                     )
                                 }
                             }
@@ -778,6 +809,7 @@ private fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                             .initialFocusGroup(subPageFocusRequester),
                                     ) {
                                         SettingsCard {
@@ -795,7 +827,9 @@ private fun SettingsScreen(
                                         .fillMaxWidth()
                                         .then(
                                             if (!orientationApplicable) {
-                                                Modifier.initialFocusGroup(subPageFocusRequester)
+                                                Modifier
+                                                    .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
+                                                    .initialFocusGroup(subPageFocusRequester)
                                             } else {
                                                 Modifier
                                             },
@@ -869,6 +903,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
@@ -918,6 +953,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard {
@@ -1003,6 +1039,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
@@ -1075,6 +1112,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
@@ -1121,6 +1159,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard {
@@ -1213,6 +1252,7 @@ private fun SettingsScreen(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                             .initialFocusGroup(subPageFocusRequester),
                                     ) {
                                         UpdateSettingsCard(updateManager)
@@ -1225,9 +1265,11 @@ private fun SettingsScreen(
                             item(key = "help-card") {
                                 SettingsCard {
                                     SettingsHelpSection(
-                                        firstEntryModifier = Modifier.focusRequester(
-                                            subPageFocusRequester,
-                                        ),
+                                        firstEntryModifier = Modifier
+                                            .onFocusChanged {
+                                                subPageFocusStates[SettingsPage.HELP] = it.hasFocus
+                                            }
+                                            .then(Modifier.focusRequester(subPageFocusRequester)),
                                     )
                                 }
                             }
@@ -1238,6 +1280,7 @@ private fun SettingsScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onFocusChanged { subPageFocusStates[currentPage] = it.hasFocus }
                                         .initialFocusGroup(subPageFocusRequester),
                                 ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {

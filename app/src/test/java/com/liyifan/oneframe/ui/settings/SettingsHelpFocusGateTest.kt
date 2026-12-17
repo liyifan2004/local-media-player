@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsHelpSection.kt 与 ui/settings/SettingsScreen.kt
-[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目可聚焦、首条接入初始焦点 requester 与失败 moveFocus 兜底门禁，1 个用例）
-[POS]: test/ui/settings 的 TV 帮助页焦点门禁。锁定帮助内容提供可聚焦节点供遥控器滚动，且二级页初始焦点失败有 moveFocus 兜底。
+[OUTPUT]: 导出 SettingsHelpFocusGateTest（帮助页条目带共享焦点环可聚焦、首条接入初始焦点 requester 与失败 moveFocus 兜底门禁，1 个用例）
+[POS]: test/ui/settings 的 TV 帮助页焦点门禁。锁定帮助内容提供可见焦点环的可聚焦节点供遥控器滚动，且二级页初始焦点失败有 moveFocus 兜底。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,8 +29,18 @@ class SettingsHelpFocusGateTest {
             help.contains("focusGroup()"),
         )
         assertTrue(
-            "帮助条目必须可聚焦以驱动遥控器滚动",
-            help.contains("focusable()"),
+            "帮助条目必须经共享 MutableInteractionSource 可聚焦以驱动遥控器滚动",
+            help.contains("val interactionSource = remember { MutableInteractionSource() }") &&
+                help.contains("focusable(interactionSource = interactionSource)"),
+        )
+        assertTrue(
+            "帮助条目必须使用统一焦点指示绘制可见焦点环",
+            help.contains("rememberAppFocusIndicationForShape(") &&
+                help.contains(".indication(interactionSource = interactionSource, indication = focusIndication)"),
+        )
+        assertTrue(
+            "帮助条目标题必须保留 heading 语义",
+            help.contains("heading()"),
         )
         assertTrue(
             "帮助首条必须接收外部焦点修饰符",

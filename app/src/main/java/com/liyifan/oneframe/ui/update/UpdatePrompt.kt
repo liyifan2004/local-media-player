@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（定位在 AppTopBar 下方：appTopSafeInsets 状态栏安全区 + appTopBarHeight 顶栏高度偏移，无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow、focusable、interaction.MutableInteractionSource）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing）、ui.focus（FocusRequester、onFocusChanged）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（定位在 AppTopBar 下方：appTopSafeInsets 状态栏安全区 + appTopBarHeight 顶栏高度偏移，无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区；About 页传 statusFocusableWhenDisabled = false 维持不可聚焦判定）、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
 [POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在顶栏之下避免遮挡返回/搜索/导入；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,6 +20,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -43,12 +45,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -64,6 +70,8 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.appTopBarHeight
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.appFocusRing
+import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppLayout
@@ -81,6 +89,8 @@ import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldAnnounceUpdateStatusInCard
 import com.liyifan.oneframe.update.shouldShowPrompt
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
@@ -340,6 +350,33 @@ internal fun isCancelledDownloadOffer(state: UpdateUiState): Boolean {
         state.skippedVersion != available
 }
 
+/**
+ * 设置卡是否存在可聚焦操作按钮：与 UpdateSettingsCard 分支一一对应，
+ * 离线、检查中与下载中且无就绪/重试/忽略入口时返回 false，供关于页选择初始焦点目标。
+ */
+internal fun updateSettingsCardHasFocusableAction(state: UpdateUiState): Boolean {
+    val skippedAvailable = state.skippedVersion != null &&
+        state.skippedVersion == state.availableVersionName &&
+        !state.offlineMode &&
+        state.readyVersionName == null
+    if (skippedAvailable) return true
+    if (state.readyVersionName != null) return true
+    if (state.hasError && state.availableVersionName != null && !state.offlineMode) return true
+    if (state.waitingForWifi && !state.offlineMode) return true
+    if (isCancelledDownloadOffer(state)) return true
+    val busy = state.checking || state.downloading || state.waitingForWifi
+    return !busy && !state.offlineMode
+}
+
+/** 观察更新管理器状态；null 管理器返回 null，供关于页与设置页判定更新卡可聚焦性。 */
+@Composable
+internal fun rememberUpdateUiState(updateManager: UpdateManager?): UpdateUiState? {
+    val stateFlow: Flow<UpdateUiState?> = remember(updateManager) {
+        updateManager?.state ?: flowOf(null)
+    }
+    return stateFlow.collectAsStateWithLifecycle(initialValue = updateManager?.state?.value).value
+}
+
 private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
     val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
     return when (kind) {
@@ -515,9 +552,40 @@ private fun UpdateStatusBanner(
 }
 
 @Composable
-fun UpdateSettingsCard(updateManager: UpdateManager?) {
+fun UpdateSettingsCard(
+    updateManager: UpdateManager?,
+    statusFocusableWhenDisabled: Boolean = true,
+) {
     if (updateManager == null) return
     val state by updateManager.state.collectAsStateWithLifecycle()
+    val actionFocusable = updateSettingsCardHasFocusableAction(state)
+    val actionFocusRequester = remember { FocusRequester() }
+    val statusFocusRequester = remember { FocusRequester() }
+    var cardHasFocus by remember { mutableStateOf(false) }
+    var previousActionFocusable by remember { mutableStateOf(actionFocusable) }
+    LaunchedEffect(actionFocusable) {
+        val focusTargetChanged = actionFocusable != previousActionFocusable
+        if (focusTargetChanged && cardHasFocus) {
+            withFrameNanos { }
+            val target = if (actionFocusable) actionFocusRequester else statusFocusRequester
+            runCatching { target.requestFocus() }
+        }
+        previousActionFocusable = actionFocusable
+    }
+    val statusFocusInteractionSource = remember { MutableInteractionSource() }
+    val statusFocusEnabled = !actionFocusable && statusFocusableWhenDisabled
+    val statusFocusRing = if (statusFocusEnabled) {
+        Modifier.appFocusRing(interactionSource = statusFocusInteractionSource)
+    } else {
+        Modifier
+    }
+    val statusFocusableModifier = if (statusFocusEnabled) {
+        Modifier
+            .focusRequester(statusFocusRequester)
+            .focusable(interactionSource = statusFocusInteractionSource)
+    } else {
+        Modifier
+    }
     var confirmMobileDownload by rememberSaveable { mutableStateOf(false) }
     var confirmMobileRetry by rememberSaveable { mutableStateOf(false) }
     val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
@@ -549,6 +617,17 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
         }
     }
     val announceStatus = shouldAnnounceUpdateStatusInCard(state)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { focusState ->
+                if (focusState.hasFocus) {
+                    cardHasFocus = true
+                } else if (actionFocusable == previousActionFocusable) {
+                    cardHasFocus = false
+                }
+            },
+    ) {
     AppCardContainer(padding = AppSpacing.cardPadding) {
         Text(
             text = stringResource(R.string.update_current_version, state.currentVersionName),
@@ -564,11 +643,17 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 } else {
                     appColors.textTertiary
                 },
-                modifier = if (announceStatus) {
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                } else {
-                    Modifier
-                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(statusFocusRing)
+                    .then(statusFocusableModifier)
+                    .then(
+                        if (announceStatus) {
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
             val downloadProgress = state.downloadProgress
             if (state.downloading && downloadProgress != null) {
@@ -593,6 +678,11 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 state.readyVersionName == null
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             val readyVersion = state.readyVersionName
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .initialFocusGroup(actionFocusRequester),
+            ) {
             if (skippedAvailable) {
                 AppSecondaryButton(
                     text = stringResource(R.string.update_unskip_version),
@@ -666,6 +756,8 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     modifier = buttonModifier,
                 )
             }
+            }
+    }
     }
 }
 

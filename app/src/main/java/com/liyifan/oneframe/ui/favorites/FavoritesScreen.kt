@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration/SnackbarResult）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、foundation 布局（含 BoxWithConstraints、verticalScroll、imePadding）、ui.focus.focusRequester、图标 AppIcons.StarBorder、lifecycle-runtime-compose、android.content.Context、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源、runtime（DisposableEffect、launch）、kotlinx.coroutines.channels.Channel 与 flow（filterNotNull、distinctUntilChanged、map）；依赖同包 FavoritesViewModel、FavoritesUiState、FavoritesMessage、FavoritesFilterRow、FavoritesGroupList、FavoritesSortMenu、FavoritesPlayQueueMenu、favoritesFilterLabel、buildFavoritePlayOrder、FavoritesPlaylistExporter（rememberFavoritesPlaylistExport、favoritePlaylistEntries）；依赖 ui.components（AppTopBar、AppPrimaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppSnackbarHost、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、domain（FavoritesFilter、MediaSortField、ScreenLayoutPolicy、SortDirection）
 [OUTPUT]: 导出 FavoritesRoute 可组合函数与 favoritesMessageText（FavoritesScreen 支持加载/错误重试/空态/列表）（Composable 与基于 Context 的纯函数重载；内部含 FavoritesScreen）
-[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/筛选无结果空态容器可滚动并叠加底部/IME 安全 padding，标题说明由 EmptyState 统一播报。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并支持滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，仅成功请求后记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
+[POS]: ui/favorites 的收藏聚合页入口与骨架。错误态/空库/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报。空库判定与清除全部确认数量使用未筛选的 Ready.allFavoritesCount，筛选无结果保留筛选栏与顶栏菜单并显示筛选空态；清除全部确认弹窗状态经 rememberSaveable 保留；FavoritesRoute 以单一有界 Channel 串行展示 FavoritesMessage 与导出结果消息（离开组合时关闭 Channel），取消收藏与隐藏消息带「撤销」长时动作并回调 undoLastAction；「播放全部」「随机播放」经 buildFavoritePlayOrder 写入 PlaybackQueueHandoff 并导航首项，「导出 M3U 播放列表」交给 rememberFavoritesPlaylistExport，单项点击把当前可见收藏列表写入 PlaybackQueueHandoff 作为队列；顶栏菜单「清除全部收藏」经确认 AppAlertDialog 调用批量取消收藏；FavoritesScreen 宽屏按 ScreenLayoutPolicy 限宽居中，内边距保留顶部与横向、底部经 FavoritesGroupList bottomInset 进入 contentPadding，全部可见文案取自 strings_favorites 中英资源，组装统一顶栏、筛选芯片行与标签下拉 + 排序菜单、加载态、错误重试态、无收藏空态、筛选无结果空态与按位置分组的收藏列表；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；空态/筛选空态/错误态由 EmptyState 统一播报 polite liveRegion 并支持滚动避免大字体/横屏裁切；TV/键盘输入下按状态 key 变化（含 error↔content、filtered-empty↔list）重新聚焦主操作或首条收藏，经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus 兜底，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -321,11 +320,12 @@ private fun FavoritesScreen(
         readyState.groups.isEmpty() -> "filtered-empty"
         else -> "list"
     }
+    var rootHasFocus by remember { mutableStateOf(false) }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
+        hasFocus = { rootHasFocus },
     )
-    var rootHasFocus by remember { mutableStateOf(false) }
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
     val resumeFocusScope = rememberCoroutineScope()
@@ -398,7 +398,6 @@ private fun FavoritesScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = AppSpacing.screenHorizontal)
                     .padding(bottom = AppSpacing.screenBottom),
@@ -425,7 +424,6 @@ private fun FavoritesScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = AppSpacing.screenBottom),
                     contentAlignment = Alignment.Center,
@@ -511,7 +509,6 @@ private fun FavoritesScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .imePadding()
                                     .verticalScroll(rememberScrollState())
                                     .padding(bottom = padding.calculateBottomPadding() + AppSpacing.screenBottom),
                                 contentAlignment = Alignment.Center,
@@ -573,6 +570,7 @@ private fun FavoritesScreen(
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
     key: Any? = Unit,
+    hasFocus: () -> Boolean,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
     val focusManager = LocalFocusManager.current
@@ -582,10 +580,14 @@ private fun rememberFirstEntryFocusRequester(
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        var focused = runCatching { requester.requestFocus() }.isSuccess
+        runCatching { requester.requestFocus() }
+        withFrameNanos { }
+        var focused = hasFocus()
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { requester.requestFocus() }.isSuccess
+            runCatching { requester.requestFocus() }
+            withFrameNanos { }
+            focused = hasFocus()
         }
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)

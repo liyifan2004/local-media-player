@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），权限页与全屏空态/错误态容器可滚动并叠加底部/IME 安全 padding，扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔，业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，返回页面无焦点时回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔，业务 key（currentPath）变化时重新请求首项焦点并以 onFocusChanged 实际焦点状态判定成功、失败 moveFocus 兜底并滚到列表首项，返回页面无焦点时回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -281,10 +281,17 @@ private fun PermissionContent(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val initialFocusRequester = rememberFirstEntryFocusRequester(isReady = true, key = "permission")
+    var rootHasFocus by remember { mutableStateOf(false) }
+    val initialFocusRequester = rememberFirstEntryFocusRequester(
+        isReady = true,
+        key = "permission",
+        hasFocus = { rootHasFocus },
+    )
     val pageTitle = stringResource(R.string.import_title)
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = pageTitle },
+        modifier = Modifier
+            .semantics { paneTitle = pageTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = snackbarHost,
@@ -297,7 +304,6 @@ private fun PermissionContent(
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding)
-                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = AppLayout.screenBottom),
             contentAlignment = Alignment.Center,
@@ -404,11 +410,12 @@ private fun ImportContent(
         searchExpanded || searchActive -> null
         else -> "content:${uiState.currentPath}"
     }
+    var rootHasFocus by remember { mutableStateOf(false) }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
+        hasFocus = { rootHasFocus },
     )
-    var rootHasFocus by remember { mutableStateOf(false) }
     val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
     val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
     val resumeFocusScope = rememberCoroutineScope()
@@ -430,13 +437,19 @@ private fun ImportContent(
         }
         onPauseOrDispose { }
     }
-    val selectedFolderEntries = remember(root, selectedPaths) {
+    val selectedFolderEntries = remember(root, selectedPaths, rootName) {
         val tree = root
         if (tree == null) {
             emptyList()
         } else {
             selectedPaths.mapNotNull { path ->
-                MediaFolderTree.findNode(tree, path)?.let { node -> path to node.name }
+                MediaFolderTree.findNode(tree, path)?.let { node ->
+                    SelectedFolderEntry(
+                        path = path,
+                        name = node.name,
+                        relativePath = selectedFolderRelativeLabel(rootName, path),
+                    )
+                }
             }
         }
     }
@@ -522,7 +535,7 @@ private fun ImportContent(
                         isImporting = uiState.isImporting,
                         errorMessage = if (errorMessage is ImportError.ImportFailed) errorMessageText else null,
                         onImportClick = onImportClick,
-                        selectedFolderNames = selectedFolderEntries.map { it.second },
+                        selectedFolderNames = selectedFolderEntries.map { it.name },
                         onShowSelections = { showSelectedFoldersDialog = true },
                         importButtonModifier = Modifier.focusRequester(importButtonFocusRequester),
                     )
@@ -572,7 +585,6 @@ private fun ImportContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = AppLayout.screenBottom),
                     contentAlignment = Alignment.Center,
@@ -599,7 +611,6 @@ private fun ImportContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = AppLayout.screenBottom),
                     contentAlignment = Alignment.Center,
@@ -624,7 +635,6 @@ private fun ImportContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
-                        .imePadding()
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = AppLayout.screenBottom),
                     contentAlignment = Alignment.Center,
@@ -904,25 +914,25 @@ private fun ImportContent(
                         .heightIn(max = AppLayout.dialogMaxHeight)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    selectedFolderEntries.forEach { (path, name) ->
+                    selectedFolderEntries.forEach { entry ->
                         val removeDescription = stringResource(
                             R.string.import_selected_folder_remove_description,
-                            name,
+                            entry.relativePath,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = name,
+                                text = entry.relativePath,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = appColors.textPrimary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
                             AppTextButton(
-                                onClick = { onToggleSelection(path) },
+                                onClick = { onToggleSelection(entry.path) },
                                 enabled = !uiState.isImporting,
                                 modifier = Modifier
                                     .heightIn(min = Spacing.s48)
@@ -964,6 +974,7 @@ internal fun shouldResetImportScroll(previousPath: String, currentPath: String):
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
     key: String? = null,
+    hasFocus: () -> Boolean,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
     val requester = remember { FocusRequester() }
@@ -971,15 +982,25 @@ private fun rememberFirstEntryFocusRequester(
     LaunchedEffect(enabled, isReady, key) {
         if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        var focused = runCatching { requester.requestFocus() }.isSuccess
+        runCatching { requester.requestFocus() }
+        withFrameNanos { }
+        var focused = hasFocus()
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { requester.requestFocus() }.isSuccess
+            runCatching { requester.requestFocus() }
+            withFrameNanos { }
+            focused = hasFocus()
         }
         if (focused) lastRequestedKey = key
     }
     return requester
 }
+
+private data class SelectedFolderEntry(
+    val path: String,
+    val name: String,
+    val relativePath: String,
+)
 
 @Composable
 private fun importErrorMessageText(error: ImportError): String = when (error) {

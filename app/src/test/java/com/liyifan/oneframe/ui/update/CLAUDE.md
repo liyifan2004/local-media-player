@@ -7,4 +7,5 @@ members:
   UpdateCancelDownloadPolicyTest.kt: 取消自动下载源码契约测试（横幅与设置卡均调用 cancelWaitingDownload、不再裸调调度器或 skipCurrentVersion）与 isCancelledDownloadOffer 纯状态判定，2 个用例
   UpdatePromptCopyConsistencyTest.kt: 需安装权限的更新提示文案与按钮名一致门禁（中文引用「去开启安装权限」、英文引用 “Open install permission”，不再写立即更新/Update now，1 个用例）
   UpdateBannerLayoutGateTest.kt: 更新横幅与设置卡单源 liveRegion 判定、横幅定位在顶栏下方（appTopSafeInsets + appTopBarHeight(hasSubtitle = false)）及 AppTopBar/AppWindowInsets 共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁（2 个用例）
+  UpdateSettingsCardFocusabilityTest.kt: 更新卡可聚焦操作状态矩阵纯规则与禁用态可聚焦状态行、恢复可聚焦重请求焦点源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

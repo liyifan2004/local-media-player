@@ -8,6 +8,7 @@
     <string name="folder_close_search">Close search</string>
     <string name="folder_search_content_description">Search this folder</string>
     <string name="folder_sort_content_description">Sort by</string>
+    <string name="folder_sort_state_description">Sorted by %1$s, %2$s</string>
     <string name="folder_sort_folder_note">Folders are sorted by name</string>
     <string name="folder_switch_to_list">Switch to list view</string>
     <string name="folder_switch_to_grid">Switch to grid view</string>

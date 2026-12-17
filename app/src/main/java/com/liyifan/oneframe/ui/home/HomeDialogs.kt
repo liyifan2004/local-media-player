@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton、AppStatusMessage）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion/error）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，数量文案使用复数资源；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并在字段上关联 error 语义，首焦点经 withFrameNanos 等待、重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；三个原有弹窗经 AppAlertDialog 包装。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；显示名在根目录空路径与空白路径时使用本地化根名/未命名回退名；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，数量文案使用复数资源；确认弹窗仅正文保留单一 liveRegion；重命名弹窗使用 AppOutlinedTextField 并在字段上关联 error 语义，首焦点经 withFrameNanos 等待并以输入框 onFocusChanged 实际焦点状态判定成功、失败重试一次并 moveFocus(Next) 兜底，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；禁用态取消/确认文字按 enabled 取 textTertiary；三个原有弹窗经 AppAlertDialog 包装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -184,6 +185,7 @@ internal fun RenameFolderDialog(
     val canSubmit = !busy && validation == null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var inputHasFocus by remember(summary.folder.id) { mutableStateOf(false) }
     val submit = {
         if (canSubmit) {
             resultError = null
@@ -202,10 +204,14 @@ internal fun RenameFolderDialog(
 
     LaunchedEffect(summary.folder.id) {
         withFrameNanos { }
-        var focused = runCatching { focusRequester.requestFocus() }.isSuccess
+        runCatching { focusRequester.requestFocus() }
+        withFrameNanos { }
+        var focused = inputHasFocus
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { focusRequester.requestFocus() }.isSuccess
+            runCatching { focusRequester.requestFocus() }
+            withFrameNanos { }
+            focused = inputHasFocus
         }
         if (!focused) {
             runCatching { focusManager.moveFocus(FocusDirection.Next) }
@@ -239,6 +245,7 @@ internal fun RenameFolderDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { inputHasFocus = it.hasFocus }
                         .focusRequester(focusRequester)
                         .semantics {
                             if (errorMessage != null) error(errorMessage)

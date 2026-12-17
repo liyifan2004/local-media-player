@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误且不再重复显示独立错误条、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数提示、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并先复制消费消息再在独立作用域展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏（副标题复数标签数）、加载/错误重试/空态/列表状态机、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、errorMessage 显式传入创建错误且不再重复显示独立错误条、写库失败时聚焦输入框，创建成功焦点回到输入框）与顶对齐 56dp 按钮、标签搜索框与复数命中数提示、Loading（DelayedLoadingIndicator）/Error（EmptyState 重试）/空态（首次进入仍优先聚焦新建输入框而非禁用创建按钮）或无匹配空态（liveRegion）或标签列表；Scaffold 设置页面 paneTitle；重命名/合并/删除弹窗目标按标签 id 经 rememberSaveable 保存，重命名弹窗统一 AppOutlinedTextField（滚动 + imePadding）首焦点 withFrameNanos 重试与 moveFocus(Next) 回退、失败经 errorMessage 关联并回焦输入框、输入经 rememberSaveable 保留；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」并按消息 mergeId 定向调用 undoMerge(mergeId) 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下首次进入聚焦新建输入框并接入 onFocusChanged 实际焦点状态判定与 moveFocus 兜底，搜索清除/提交后焦点保留在搜索输入框；弹窗标题带 heading 且不重复 liveRegion；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -70,6 +70,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -191,9 +192,11 @@ private fun TagsScreen(
         tags.isEmpty() -> "empty"
         else -> "list"
     }
+    var rootHasFocus by remember { mutableStateOf(false) }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = loadStatus != TagsLoadStatus.LOADING,
         key = initialFocusKey,
+        hasFocus = { rootHasFocus },
     )
     val liveValidationError = if (newTagName.isBlank()) {
         null
@@ -223,7 +226,9 @@ private fun TagsScreen(
     val screenTitle = stringResource(R.string.tags_title)
 
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = screenTitle },
+        modifier = Modifier
+            .semantics { paneTitle = screenTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -485,6 +490,7 @@ private fun TagsScreen(
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
     key: Any? = Unit,
+    hasFocus: () -> Boolean,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
     val focusManager = LocalFocusManager.current
@@ -494,10 +500,14 @@ private fun rememberFirstEntryFocusRequester(
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        var focused = runCatching { requester.requestFocus() }.isSuccess
+        runCatching { requester.requestFocus() }
+        withFrameNanos { }
+        var focused = hasFocus()
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { requester.requestFocus() }.isSuccess
+            runCatching { requester.requestFocus() }
+            withFrameNanos { }
+            focused = hasFocus()
         }
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
@@ -519,16 +529,21 @@ private fun EditTagDialog(
     var editError by rememberSaveable(tag.id) { mutableStateOf<TagsError?>(null) }
     val focusRequester = remember(tag.id) { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var inputHasFocus by remember(tag.id) { mutableStateOf(false) }
     val errorText = when (val currentError = editError) {
         null -> null
         else -> tagsErrorMessage(currentError)
     }
     LaunchedEffect(tag.id) {
         withFrameNanos { }
-        var focused = runCatching { focusRequester.requestFocus() }.isSuccess
+        runCatching { focusRequester.requestFocus() }
+        withFrameNanos { }
+        var focused = inputHasFocus
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { focusRequester.requestFocus() }.isSuccess
+            runCatching { focusRequester.requestFocus() }
+            withFrameNanos { }
+            focused = inputHasFocus
         }
         if (!focused) {
             runCatching { focusManager.moveFocus(FocusDirection.Next) }
@@ -562,6 +577,7 @@ private fun EditTagDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onFocusChanged { inputHasFocus = it.hasFocus }
                         .focusRequester(focusRequester),
                     singleLine = true,
                     enabled = !busy,
