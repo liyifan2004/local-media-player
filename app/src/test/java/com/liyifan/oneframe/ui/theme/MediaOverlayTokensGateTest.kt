@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner、androidx.compose.ui.graphics.Color 与 ui.theme.MediaOverlayTokens；读取 ui/theme/Color.kt 与 app/src 下全部 Kotlin 源码
-[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次（AbLoopHighlight 等播放器并行接入 token 显式登记豁免）、AbLoopHighlight 35% 白属性、次级文字/次级图标与全部深色遮罩 token 的透明度顺序及最坏合成底对比度门禁，2 个用例）
+[OUTPUT]: 导出 MediaOverlayTokensGateTest（MediaOverlayTokens 每个 token 在 Color.kt 外至少被引用一次、AbLoopHighlight 35% 白属性、次级文字/次级图标与全部深色遮罩 token 的透明度顺序及最坏合成底对比度门禁，2 个用例）
 [POS]: test/ui/theme 的媒体遮罩 token 门禁。防止 Color.kt 声明后无人引用的孤立 token，并锁定遮罩文字 ≥4.5:1、次级图标 ≥3:1 的对比度下限。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,8 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaOverlayTokensGateTest {
-    // 播放器 A-B 区间高亮由并行分支在 PlayerControls 接入，合入前允许暂时仅声明未引用。
-    private val pendingPlayerIntegrationTokens = setOf("AbLoopHighlight")
+    private val pendingPlayerIntegrationTokens = emptySet<String>()
 
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
     private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }

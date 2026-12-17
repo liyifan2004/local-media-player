@@ -162,13 +162,15 @@ internal fun boundPendingDeepLinkForState(pending: PendingDeepLink?): PendingDee
 }
 
 /** 从 SavedState 恢复深链载荷：空或超长返回 null。 */
-internal fun restorePendingDeepLinkFromState(raw: String?, requestId: Long): PendingDeepLink? =
-    boundPendingDeepLinkForState(
+internal fun restorePendingDeepLinkFromState(raw: String?, requestId: Long): PendingDeepLink? {
+    val rawValue = raw ?: return null
+    return boundPendingDeepLinkForState(
         PendingDeepLink(
-            raw = raw ?: return null,
+            raw = rawValue,
             requestId = requestId,
         ),
     )
+}
 
 /** 入口载荷指纹写入 SavedState 前的收敛：短指纹原样保留，超过 4096 字符改用稳定 SHA-256 摘要。 */
 internal fun intentFingerprintForState(raw: String?): String? {
@@ -745,7 +747,30 @@ class MainActivity : ComponentActivity() {
         val startupLoaded = CompletableDeferred<Unit>()
         val splashDismissed = AtomicBoolean(false)
         splashScreen.setKeepOnScreenCondition { !splashDismissed.get() }
-        lifecycleScope.launch {
+        val cachedStartup = if (savedInstanceState != null) {
+            cachedStartupContent?.let { cached ->
+                cached.copy(
+                    resolvedThemeId = StartupThemePolicy.resolve(
+                        storedThemeKey = cached.themeId.storageKey,
+                        followSystemTheme = cached.followSystemTheme,
+                        systemDark = startupSystemDark,
+                    ),
+                )
+            }
+        } else {
+            null
+        }
+        if (cachedStartup != null) {
+            val palette = cachedStartup.resolvedThemeId.toPalette()
+            setTheme(cachedStartup.resolvedThemeId.startupThemeStyle())
+            applyEdgeToEdgeAppearance(palette.isLight)
+            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+            startupPrefsLoaded = true
+            startupContent.value = cachedStartup
+            startupLoaded.complete(Unit)
+            splashDismissed.set(true)
+        }
+        if (cachedStartup == null) lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 try {
                     val settings = container.settingsRepository.settings.value
@@ -778,6 +803,7 @@ class MainActivity : ComponentActivity() {
             applyEdgeToEdgeAppearance(palette.isLight)
             window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
             startupPrefsLoaded = true
+            cachedStartupContent = loaded
             startupContent.value = loaded
             startupLoaded.complete(Unit)
             splashDismissed.set(true)
@@ -875,6 +901,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
+        @Volatile private var cachedStartupContent: StartupContentState? = null
         val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val STATE_PENDING_SHORTCUT = "main_pending_shortcut"
         const val STATE_PENDING_EXTERNAL_URIS = "main_pending_external_uris"

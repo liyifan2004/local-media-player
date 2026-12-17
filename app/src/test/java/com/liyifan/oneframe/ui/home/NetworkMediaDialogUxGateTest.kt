@@ -165,7 +165,7 @@ class NetworkMediaDialogUxGateTest {
         assertTrue(
             "主链接输入框存在错误时必须声明 polite liveRegion 播报失焦校验失败原因",
             dialog.contains("if (errorMessage != null)") &&
-                dialog.contains("Modifier.semantics { liveRegion = LiveRegionMode.Polite }") &&
+                dialog.contains("Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }") &&
                 dialog.contains("isError = errorMessage != null") &&
                 dialog.contains("errorMessage = errorMessage"),
         )

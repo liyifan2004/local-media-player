@@ -12,6 +12,8 @@ import com.liyifan.oneframe.system.AppIconApplyResult
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -39,7 +41,7 @@ class AppIconStyleApplyCoordinatorTest {
                 calls += style
                 AppIconApplyResult.Success
             },
-            scope = backgroundScope,
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
         )
         coordinator.requestApply(AppIconStyle.INVERTED)
         advanceUntilIdle()
@@ -63,7 +65,7 @@ class AppIconStyleApplyCoordinatorTest {
                 calls += style
                 AppIconApplyResult.Success
             },
-            scope = backgroundScope,
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
         )
         coordinator.requestApply(AppIconStyle.BLACK_FRAME)
         advanceUntilIdle()
@@ -77,7 +79,7 @@ class AppIconStyleApplyCoordinatorTest {
                 reopenedCalls += style
                 AppIconApplyResult.Success
             },
-            scope = backgroundScope,
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
         )
         reopened.requestApply(AppIconStyle.BLACK_FRAME)
         advanceUntilIdle()
@@ -92,7 +94,7 @@ class AppIconStyleApplyCoordinatorTest {
         val coordinator = AppIconStyleApplyCoordinator(
             storage = storage,
             applyStyle = { AppIconApplyResult.Failure(IllegalStateException("pm failed")) },
-            scope = backgroundScope,
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
             onRollback = { style -> rollbacks += style },
         )
         coordinator.requestApply(AppIconStyle.INVERTED)
@@ -119,7 +121,7 @@ class AppIconStyleApplyCoordinatorTest {
                 if (style == AppIconStyle.DEFAULT) gate.await()
                 AppIconApplyResult.Success
             },
-            scope = backgroundScope,
+            scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
         )
         coordinator.requestApply(AppIconStyle.DEFAULT)
         runCurrent()

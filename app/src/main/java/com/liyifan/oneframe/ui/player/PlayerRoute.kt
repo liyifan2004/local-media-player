@@ -61,6 +61,9 @@ import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import androidx.compose.ui.focus.onFocusChanged
+import com.liyifan.oneframe.ui.components.moveFocusOrClear
+import com.liyifan.oneframe.ui.components.requestFocusBestEffort
 
 @Composable
 fun PlayerRoute(
@@ -182,9 +185,13 @@ private fun ReenterExternalUrlDialog(
     val context = LocalContext.current
     val view = LocalView.current
     val focusRequester = remember { FocusRequester() }
+    var inputHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
+        val focused = focusRequester.requestFocusBestEffort()
+        if (!focused && !inputHasFocus) {
+            focusManager.moveFocusOrClear()
+        }
     }
     AppAlertDialog(
         onDismissRequest = onDismiss,
@@ -213,7 +220,8 @@ private fun ReenterExternalUrlDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { inputHasFocus = it.hasFocus },
                     singleLine = true,
                     isError = validation != null,
                     label = stringResource(R.string.player_error_reenter_url_label),

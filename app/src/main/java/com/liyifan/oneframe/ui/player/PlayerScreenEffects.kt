@@ -207,7 +207,7 @@ internal fun PlayerScreenState.toChromeState(isVideo: Boolean): PlayerChromeStat
 )
 
 @Composable
-fun PlayerSystemBarsEffect(
+internal fun PlayerSystemBarsEffect(
     activity: Activity?,
     view: View,
     ui: PlayerScreenState,
@@ -262,7 +262,7 @@ fun RestoreSystemBarsEffect(
 }
 
 @Composable
-fun AutoHideControlsEffect(
+internal fun AutoHideControlsEffect(
     ui: PlayerScreenState,
     isVideo: Boolean,
     onAutoHide: () -> Unit,

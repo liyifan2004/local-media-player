@@ -327,7 +327,7 @@ internal fun NetworkMediaDialog(
                     .fillMaxWidth()
                     .then(
                         if (errorMessage != null) {
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                         } else {
                             Modifier
                         },
@@ -639,7 +639,7 @@ internal fun NetworkMediaDialog(
                             .fillMaxWidth()
                             .then(
                                 if (editUrlError != null || editError != null) {
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                                 } else {
                                     Modifier
                                 },

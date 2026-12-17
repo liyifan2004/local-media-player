@@ -1009,7 +1009,7 @@ private fun AbRepeatMarkerOverlay(
         val markerHalf = with(density) { AppPlayerLayout.abMarkerHalfSize.toPx() }
         val markerHalfWidth = with(density) { AppPlayerLayout.abMarkerHalfWidth.toPx() }
         drawRect(
-            color = markerColor.copy(alpha = 0.35f),
+            color = markerColor.copy(alpha = MediaOverlayTokens.AbLoopHighlight.alpha),
             topLeft = Offset(left, centerY - trackHalf),
             size = Size((right - left).coerceAtLeast(0f), trackHalf * 2f),
         )
