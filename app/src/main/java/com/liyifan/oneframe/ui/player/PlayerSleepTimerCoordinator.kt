@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock；依赖 Kotlin 标准库；依赖 domain（SleepTimerOption、SleepTimerPolicy、SleepTimerState）；依赖同包 SleepTimerStorage、NoOpSleepTimerStorage、SleepTimerPersistence；依赖 kotlinx.coroutines（CoroutineScope、Job、delay、isActive、launch）
-[OUTPUT]: 导出 PlayerSleepTimerCoordinator（state/remainingText/finishedRevision 状态流、applyTimerState/clear/restoreFromStorageIfNeeded、isEndOfCurrent/consumeEndOfCurrentStop、到期渐弱并暂停与清理持久化）
-[POS]: ui/player 的睡眠定时后台协调器。由 PlayerViewModel 构造并随 ViewModel 存活，不依赖播放页组合；离开播放页到设置/目录或配置重建后倒计时与到期暂停仍持续生效，播放结束时按 END_OF_CURRENT 消费并阻止后台自动连播。时钟与播放回调可注入，供 JVM 单测在虚拟时间中验证。
+[INPUT]: 依赖 android.os.SystemClock；依赖 Kotlin 标准库；依赖 domain（SleepTimerOption、SleepTimerPolicy、SleepTimerState）；依赖同包 SleepTimerStorage、NoOpSleepTimerStorage、SleepTimerPersistence；依赖 util.AppLog；依赖 kotlinx.coroutines（CoroutineDispatcher、CoroutineScope、Dispatchers、Job、delay、isActive、launch、withContext）
+[OUTPUT]: 导出 PlayerSleepTimerCoordinator（state/remainingText/finishedRevision 状态流、applyTimerState/clear/restoreFromStorageIfNeeded、isEndOfCurrent/consumeEndOfCurrentStop、到期渐弱并暂停与清理持久化）、SleepTimerRestoreOutcome 与纯函数 resolveSleepTimerRestore
+[POS]: ui/player 的睡眠定时后台协调器。由 PlayerViewModel 构造并随 ViewModel 存活，不依赖播放页组合；持久化恢复经注入的 restoreDispatcher（默认 Dispatchers.IO）异步 load，首帧先使用安全空定时状态，用户写入定时后以代际丢弃过期恢复结果；离开播放页到设置/目录或配置重建后倒计时与到期暂停仍持续生效，播放结束时按 END_OF_CURRENT 消费并阻止后台自动连播。纯恢复解析 resolveSleepTimerRestore 与时钟/播放回调可注入，供 JVM 单测验证。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,10 @@ import android.os.SystemClock
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +22,64 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** 睡眠定时持久化恢复解析结果：无需处理、无效需清理，或恢复出的定时状态与剩余文案。 */
+internal sealed interface SleepTimerRestoreOutcome {
+    data object None : SleepTimerRestoreOutcome
+    data object Invalid : SleepTimerRestoreOutcome
+    data class Restore(
+        val state: SleepTimerState,
+        val remainingText: String?,
+    ) : SleepTimerRestoreOutcome
+}
+
+/** 解析持久化定时记录：仅有效的 wall 截止或「播完当前停止」可恢复，过期、损坏或缺失截止返回无效。 */
+internal fun resolveSleepTimerRestore(
+    stored: StoredSleepTimer?,
+    nowElapsedRealtimeMs: Long,
+    nowWallMs: Long,
+): SleepTimerRestoreOutcome {
+    if (stored == null) return SleepTimerRestoreOutcome.None
+    val restoredOption = stored.optionKey?.let { key ->
+        SleepTimerOption.entries.firstOrNull { it.name == key }
+    }
+    if (restoredOption == null && stored.wallDeadlineMs == null) {
+        return SleepTimerRestoreOutcome.Invalid
+    }
+    if (stored.wallDeadlineMs != null) {
+        val restoredDeadline = SleepTimerPersistence.elapsedDeadlineFromWall(
+            wallDeadlineMs = stored.wallDeadlineMs,
+            nowElapsedRealtimeMs = nowElapsedRealtimeMs,
+            nowWallMs = nowWallMs,
+        )
+        if (restoredDeadline == null || restoredOption == null) {
+            return SleepTimerRestoreOutcome.Invalid
+        }
+        return SleepTimerRestoreOutcome.Restore(
+            state = SleepTimerState(
+                option = restoredOption,
+                deadlineElapsedRealtimeMs = restoredDeadline,
+                customMinutes = stored.customMinutes,
+            ),
+            remainingText = SleepTimerPolicy.formatRemaining(
+                (restoredDeadline - nowElapsedRealtimeMs).coerceAtLeast(0L),
+            ),
+        )
+    }
+    if (restoredOption == SleepTimerOption.END_OF_CURRENT) {
+        return SleepTimerRestoreOutcome.Restore(
+            state = SleepTimerState(
+                option = restoredOption,
+                deadlineElapsedRealtimeMs = null,
+                customMinutes = stored.customMinutes,
+            ),
+            remainingText = null,
+        )
+    }
+    // 只有「播完当前停止」允许无截止时间；其余缺失截止时间的残留记录直接清理。
+    return SleepTimerRestoreOutcome.Invalid
+}
 
 class PlayerSleepTimerCoordinator(
     private val storage: SleepTimerStorage = NoOpSleepTimerStorage,
@@ -29,6 +90,7 @@ class PlayerSleepTimerCoordinator(
     private val baseVolumeLevel: () -> Float = { 1f },
     private val nowElapsedRealtime: () -> Long = { runCatching { SystemClock.elapsedRealtime() }.getOrDefault(System.nanoTime() / 1_000_000L) },
     private val nowWall: () -> Long = System::currentTimeMillis,
+    private val restoreDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val _state = MutableStateFlow(SleepTimerState())
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
@@ -40,6 +102,7 @@ class PlayerSleepTimerCoordinator(
     val finishedRevision: StateFlow<Int> = _finishedRevision.asStateFlow()
 
     private var countdownJob: Job? = null
+    private var restoreEpoch: Int = 0
 
     init {
         restoreFromStorageIfNeeded()
@@ -56,6 +119,7 @@ class PlayerSleepTimerCoordinator(
             clear()
             return
         }
+        restoreEpoch++
         _state.value = newState
         _remainingText.value = remainingLabel ?: newState.deadlineElapsedRealtimeMs?.let { deadline ->
             SleepTimerPolicy.formatRemaining((deadline - nowElapsedRealtimeMs).coerceAtLeast(0L))
@@ -75,49 +139,42 @@ class PlayerSleepTimerCoordinator(
         restartCountdown()
     }
 
-    /** 进程重建或重启后从持久化 wall-clock 截止时间恢复定时；已过期或损坏的记录直接清理。 */
+    /**
+     * 进程重建或重启后异步从持久化 wall-clock 截止时间恢复定时：load 在 restoreDispatcher 执行，
+     * 不阻塞首帧；加载期间保持无定时安全默认，期间用户写入定时则丢弃过期恢复结果。
+     */
     fun restoreFromStorageIfNeeded(
         nowElapsedRealtimeMs: Long = nowElapsedRealtime(),
         nowWallMs: Long = nowWall(),
     ) {
         if (_state.value.isActive) return
-        val stored = runCatching { storage.load() }.getOrNull() ?: return
-        val restoredOption = stored.optionKey?.let { key ->
-            SleepTimerOption.entries.firstOrNull { it.name == key }
-        }
-        if (restoredOption == null && stored.wallDeadlineMs == null) {
-            storage.clear()
-            return
-        }
-        if (stored.wallDeadlineMs != null) {
-            val restoredDeadline = SleepTimerPersistence.elapsedDeadlineFromWall(
-                wallDeadlineMs = stored.wallDeadlineMs,
-                nowElapsedRealtimeMs = nowElapsedRealtimeMs,
-                nowWallMs = nowWallMs,
-            )
-            if (restoredDeadline == null || restoredOption == null) {
-                storage.clear()
-                return
+        val epoch = restoreEpoch
+        scope.launch {
+            val outcome = withContext(restoreDispatcher) {
+                val stored = runCatching { storage.load() }
+                    .onFailure { AppLog.w(TAG, "读取睡眠定时记录失败", it) }
+                    .getOrNull()
+                val resolved = resolveSleepTimerRestore(stored, nowElapsedRealtimeMs, nowWallMs)
+                if (resolved is SleepTimerRestoreOutcome.Invalid) {
+                    runCatching { storage.clear() }
+                        .onFailure { AppLog.w(TAG, "清理无效睡眠定时记录失败", it) }
+                }
+                resolved
             }
-            _state.value = SleepTimerState(
-                option = restoredOption,
-                deadlineElapsedRealtimeMs = restoredDeadline,
-                customMinutes = stored.customMinutes,
-            )
-            _remainingText.value = SleepTimerPolicy.formatRemaining(
-                (restoredDeadline - nowElapsedRealtimeMs).coerceAtLeast(0L),
-            )
-            restartCountdown()
-        } else if (restoredOption == SleepTimerOption.END_OF_CURRENT) {
-            _state.value = SleepTimerState(
-                option = restoredOption,
-                deadlineElapsedRealtimeMs = null,
-                customMinutes = stored.customMinutes,
-            )
-            _remainingText.value = null
-        } else {
-            // 只有「播完当前停止」允许无截止时间；其余缺失截止时间的残留记录直接清理。
-            storage.clear()
+            if (epoch != restoreEpoch || _state.value.isActive) return@launch
+            when (outcome) {
+                SleepTimerRestoreOutcome.None,
+                SleepTimerRestoreOutcome.Invalid,
+                -> Unit
+
+                is SleepTimerRestoreOutcome.Restore -> {
+                    _state.value = outcome.state
+                    _remainingText.value = outcome.remainingText
+                    if (outcome.state.deadlineElapsedRealtimeMs != null) {
+                        restartCountdown()
+                    }
+                }
+            }
         }
     }
 
@@ -131,6 +188,7 @@ class PlayerSleepTimerCoordinator(
     }
 
     fun clear() {
+        restoreEpoch++
         countdownJob?.cancel()
         countdownJob = null
         _state.value = SleepTimerState()
@@ -182,5 +240,9 @@ class PlayerSleepTimerCoordinator(
                 if (fadeStarted) restoreVolumeLevel()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "PlayerSleepTimerCoordinator"
     }
 }

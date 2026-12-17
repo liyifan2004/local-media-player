@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components.isTelevisionUi；依赖同包 canApplyPlayerOrientation、PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：经 canApplyPlayerOrientation 统一判定紧凑手机、非 TV、非多窗口且非 PiP 才应用设置方向，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复与播放中绑定经 PlaybackEngine 挂起接口在 IO 线程执行后经 setter 写入 UI 状态，不阻塞主线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -179,14 +179,16 @@ internal fun PlayerEngineEffects(
     val initialEqualizerPreset = remember { settings.equalizerPreset }
     val initialEqualizerValues = remember { settings.equalizerBandValues }
     LaunchedEffect(engine) {
-        runCatching {
-            engine.restoreEqualizerState(
+        val restored = runCatching {
+            engine.restoreEqualizerStateAwaiting(
                 enabled = initialEqualizerEnabled,
                 preset = initialEqualizerPreset,
                 bandValues = initialEqualizerValues,
             )
-        }
-        ui.applyEqualizerSupported(runCatching { engine.isEqualizerAvailable() }.getOrDefault(false))
+        }.getOrDefault(false)
+        ui.applyEqualizerSupported(
+            restored || runCatching { engine.isEqualizerAvailable() }.getOrDefault(false),
+        )
         ui.applyEqualizerEnabled(engine.isEqualizerEnabled())
         ui.applyEqualizerPreset(engine.currentEqualizerPreset())
         ui.applyEqualizerValues(engine.currentEqualizerBandValues())
@@ -194,7 +196,7 @@ internal fun PlayerEngineEffects(
 
     LaunchedEffect(ui.isPlaying) {
         if (ui.isPlaying) {
-            val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
+            val supported = runCatching { engine.ensureEqualizerAwaiting() }.getOrDefault(false)
             if (supported) ui.applyEqualizerSupported(true)
             if (engine.isEqualizerEnabled()) ui.applyEqualizerEnabled(true)
         }

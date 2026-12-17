@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation、PlayerPrimaryFocusTracker、PlayerPrimaryFocusReason、playerLoadErrorPrimaryAction、PlayerLoadErrorPrimaryAction、incognitoBadgePlacement 与 IncognitoBadgePlacement、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
-[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫、主播放键焦点触发矩阵、媒体加载失败页主操作与无痕徽标布局归属、定时播完 HUD 保留、离开播放页停播原因、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行）
-[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫、主播放键焦点在首次进入/遮罩关闭/控制层唤出/切集/页面恢复与弹层阻塞时的判定、MEDIA_NOT_FOUND 主操作返回媒体库与无痕徽标布局流归属、定时播完 HUD 保留、打开目录停播判定、恢复起点与实时续播回退、画面比例仅视频、底栏大字号或窄宽拆行，无需 Android 运行时。
+[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusTracker、PlayerPrimaryFocusReason、playerLoadErrorPrimaryAction、PlayerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、PlayerLoadError、incognitoBadgePlacement 与 IncognitoBadgePlacement、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
+[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与后台准备失效重准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫、恢复完成后置位与选择代际快照校验、主播放键焦点触发矩阵、媒体加载失败页主操作（含本地外部文件缺失）与无痕徽标布局归属、定时播完 HUD 保留、离开播放页停播原因、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行）
+[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、后台已准备引擎在 IDLE/错误后必须重新准备、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫及选择快照校验、主播放键焦点在首次进入/遮罩关闭/控制层唤出/切集/页面恢复与弹层阻塞时的判定、本地与网络外部媒体缺失主操作分流、无痕徽标布局流归属、定时播完 HUD 保留、打开目录停播判定、恢复起点与实时续播回退、画面比例仅视频、底栏大字号或窄宽拆行，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -171,6 +171,50 @@ class PlayerPlaybackPoliciesTest {
                 playRequestId = 5,
                 handledPlayRequestId = 4,
                 preparedExternally = true,
+            ),
+        )
+    }
+
+    @Test
+    fun preparedExternallyFallsBackToReprepareWhenEngineIdleOrErrored() {
+        // 后台自动连播到失败条目后引擎回到 IDLE/错误：返回页面必须重新 prepareAndPlay 暴露错误。
+        assertFalse(
+            shouldReusePreparedEngine(
+                itemId = 12L,
+                currentMediaId = "12",
+                mediaItemCount = 1,
+                isIdle = true,
+                isEnded = false,
+                playRequestId = 5,
+                handledPlayRequestId = 5,
+                preparedExternally = true,
+            ),
+        )
+        // 引擎未持有目标媒体或已切到其他媒体时同样不得复用后台准备标记。
+        assertFalse(
+            shouldReusePreparedEngine(
+                itemId = 12L,
+                currentMediaId = "13",
+                mediaItemCount = 1,
+                isIdle = false,
+                isEnded = false,
+                playRequestId = 5,
+                handledPlayRequestId = 5,
+                preparedExternally = true,
+            ),
+        )
+        assertFalse(
+            shouldReusePreparedEngine(
+                itemId = -1L,
+                currentMediaId = "-1",
+                mediaItemCount = 1,
+                isIdle = false,
+                isEnded = false,
+                playRequestId = 5,
+                handledPlayRequestId = 5,
+                preparedExternally = true,
+                itemUri = "https://example.com/new.mp4",
+                currentMediaUri = "https://example.com/old.mp4",
             ),
         )
     }
@@ -502,6 +546,10 @@ class PlayerPlaybackPoliciesTest {
             playerLoadErrorPrimaryAction(PlayerLoadError.MEDIA_NOT_FOUND),
         )
         assertEquals(
+            PlayerLoadErrorPrimaryAction.BACK,
+            playerLoadErrorPrimaryAction(PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING),
+        )
+        assertEquals(
             PlayerLoadErrorPrimaryAction.REENTER_URL,
             playerLoadErrorPrimaryAction(PlayerLoadError.EXTERNAL_MEDIA_MISSING),
         )
@@ -509,6 +557,70 @@ class PlayerPlaybackPoliciesTest {
             PlayerLoadErrorPrimaryAction.RETRY,
             playerLoadErrorPrimaryAction(null),
         )
+    }
+
+    @Test
+    fun externalMissingLoadErrorDistinguishesLocalFileFromNetworkLink() {
+        assertEquals(
+            PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
+            resolveExternalMediaMissingLoadError("content://media/external/video/1"),
+        )
+        assertEquals(
+            PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
+            resolveExternalMediaMissingLoadError("file:///storage/emulated/0/movie.mp4"),
+        )
+        assertEquals(
+            PlayerLoadError.EXTERNAL_MEDIA_MISSING,
+            resolveExternalMediaMissingLoadError("https://example.com/video.mp4"),
+        )
+        assertEquals(
+            PlayerLoadError.EXTERNAL_MEDIA_MISSING,
+            resolveExternalMediaMissingLoadError(null),
+        )
+    }
+
+    @Test
+    fun pickSnapshotRequiresSameMediaAndGenerationAndRestoreTrackerWaitsForCompletion() {
+        assertTrue(
+            isMediaAssociationPickStillCurrent(
+                snapshotItemId = 7L,
+                snapshotMediaUri = "content://media/7",
+                currentItemId = 7L,
+                currentMediaUri = "content://media/7",
+                snapshotGeneration = 3,
+                currentGeneration = 3,
+            ),
+        )
+        assertFalse(
+            isMediaAssociationPickStillCurrent(
+                snapshotItemId = 7L,
+                snapshotMediaUri = "content://media/7",
+                currentItemId = 8L,
+                currentMediaUri = "content://media/8",
+                snapshotGeneration = 3,
+                currentGeneration = 3,
+            ),
+        )
+        assertFalse(
+            isMediaAssociationPickStillCurrent(
+                snapshotItemId = -1L,
+                snapshotMediaUri = "https://example.com/new.mp4",
+                currentItemId = -1L,
+                currentMediaUri = "https://example.com/new.mp4",
+                snapshotGeneration = 3,
+                currentGeneration = 4,
+            ),
+        )
+
+        val tracker = MediaAssociationRestoreTracker()
+        assertTrue(tracker.shouldAttempt(5L, "content://media/5"))
+        // 未完成（取消/失败）不置位，可重试。
+        assertTrue(tracker.shouldAttempt(5L, "content://media/5"))
+        tracker.markCompleted(5L, "content://media/5")
+        assertFalse(tracker.shouldAttempt(5L, "content://media/5"))
+        assertTrue(tracker.shouldAttempt(5L, "content://media/5?v=2"))
+        tracker.clear()
+        assertTrue(tracker.shouldAttempt(5L, "content://media/5"))
     }
 
     @Test

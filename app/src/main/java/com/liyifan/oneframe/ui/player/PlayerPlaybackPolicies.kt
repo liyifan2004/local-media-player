@@ -1,7 +1,7 @@
 /*
-[INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls、portraitCenterControlsBottomPaddingDp、PortraitAudioContentBudget 与 resolvePortraitAudioContentBudget、resolvePlayerMediaTitle 与 playerUtilityButtonDescription
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好；shouldHideHudOnPlaybackEnded 在定时播完停止时保留 HUD；shouldStopPlaybackWhenLeavingPlayer 判定打开所在目录等销毁播放页的离开是否先落盘并停止播放；resolveRestoredPlaybackStartPositionMs 让内部媒体进程恢复以数据库最新进度为准、外部媒体沿用快照位置；resolveLiveResumeRewindMs 每次计算起点实时读取设置仓库续播回退并回退构造值；shouldShowPlayerResizeSetting 仅视频显示画面比例；shouldStackBottomControls 在大字号或窄宽时拆分底栏时间与工具行；portraitCenterControlsBottomPaddingDp 由底栏实测高度加最小间距与固定预留取较大值；resolvePortraitAudioContentBudget 按竖屏加权区剩余高度与字体倍率收缩音频封面并优先减少歌词行数。
+[INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）与同包 PlayerLoadError、PlayerMediaSharePolicy
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls、portraitCenterControlsBottomPaddingDp、PortraitAudioContentBudget 与 resolvePortraitAudioContentBudget、resolvePlayerMediaTitle 与 playerUtilityButtonDescription
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，后台已准备媒体仅在引擎仍持有同 itemId+URI 且非 IDLE/错误时复用，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，MediaAssociationRestoreTracker 仅在恢复完成后置位以支持取消后重试，isMediaAssociationPickStillCurrent 校验选择发起时快照的 itemId+URI+代际仍为当前媒体，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，本地外部文件缺失返回，网络外部媒体重输链接，其余重试），resolveExternalMediaMissingLoadError 按最近外部媒体 URI 区分本地外部文件与网络直链缺失；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好；shouldHideHudOnPlaybackEnded 在定时播完停止时保留 HUD；shouldStopPlaybackWhenLeavingPlayer 判定打开所在目录等销毁播放页的离开是否先落盘并停止播放；resolveRestoredPlaybackStartPositionMs 让内部媒体进程恢复以数据库最新进度为准、外部媒体沿用快照位置；resolveLiveResumeRewindMs 每次计算起点实时读取设置仓库续播回退并回退构造值；shouldShowPlayerResizeSetting 仅视频显示画面比例；shouldStackBottomControls 在大字号或窄宽时拆分底栏时间与工具行；portraitCenterControlsBottomPaddingDp 由底栏实测高度加最小间距与固定预留取较大值；resolvePortraitAudioContentBudget 按竖屏加权区剩余高度与字体倍率收缩音频封面并优先减少歌词行数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -175,8 +175,8 @@ internal fun subtitleViewFractionalTextSize(styleFractionalTextSize: Float): Flo
 
 /**
  * 是否复用引擎已准备的当前媒体：
- * - 后台已准备（preparedExternally）直接复用；
- * - 引擎未持有目标媒体或处于 IDLE（错误后）必须重新 prepareAndPlay；
+ * - 引擎未持有目标媒体、处于 IDLE 或存在播放错误（错误后回到 IDLE）必须重新 prepareAndPlay；
+ * - 后台已准备（preparedExternally）仅在引擎仍持有该 itemId+URI 且非 IDLE/错误时复用；
  * - 引擎处于 ENDED 时仅当本次 playRequestId 已由当前会话处理过（配置重建/返回页面）才复用显示结束态，
  *   用户重播/切集等新请求必须重新准备并起播。
  */
@@ -192,7 +192,6 @@ internal fun shouldReusePreparedEngine(
     itemUri: String? = null,
     currentMediaUri: String? = null,
 ): Boolean {
-    if (preparedExternally) return true
     if (!isEngineAlreadyPreparedForItem(
             itemId = itemId,
             currentMediaId = currentMediaId,
@@ -204,6 +203,7 @@ internal fun shouldReusePreparedEngine(
     ) {
         return false
     }
+    if (preparedExternally) return true
     if (isEnded) return handledPlayRequestId == playRequestId
     return true
 }
@@ -274,6 +274,40 @@ internal fun shouldRestoreMediaAssociation(
     mediaUri: String,
 ): Boolean = handledKey != playerMediaAssociationKey(itemId, mediaUri)
 
+/**
+ * 字幕/歌词自动恢复完成守卫：仅在恢复流程完整结束后记录已处理媒体键，
+ * 取消或 IO/附加失败不置位，下次进入同一媒体仍可重试。
+ */
+internal class MediaAssociationRestoreTracker {
+    private var handledKey: String? = null
+
+    fun shouldAttempt(itemId: Long, mediaUri: String): Boolean =
+        shouldRestoreMediaAssociation(handledKey, itemId, mediaUri)
+
+    fun markCompleted(itemId: Long, mediaUri: String) {
+        handledKey = playerMediaAssociationKey(itemId, mediaUri)
+    }
+
+    fun clear() {
+        handledKey = null
+    }
+}
+
+/**
+ * 字幕/歌词选择发起时的媒体快照是否仍为当前媒体：itemId、URI 与请求代际均一致才允许关联，
+ * 防止选择器返回或 IO 期间切集/换链接把文件串台到新媒体。
+ */
+internal fun isMediaAssociationPickStillCurrent(
+    snapshotItemId: Long,
+    snapshotMediaUri: String,
+    currentItemId: Long,
+    currentMediaUri: String,
+    snapshotGeneration: Int,
+    currentGeneration: Int,
+): Boolean = snapshotItemId == currentItemId &&
+    snapshotMediaUri == currentMediaUri &&
+    snapshotGeneration == currentGeneration
+
 /** 主播放键焦点请求原因，供测试与日志区分触发路径。 */
 internal enum class PlayerPrimaryFocusReason {
     INITIAL,
@@ -326,7 +360,7 @@ internal class PlayerPrimaryFocusTracker {
     }
 }
 
-/** 媒体加载失败页主操作：缺失媒体重试必然再次失败，主操作直接返回媒体库。 */
+/** 媒体加载失败页主操作：缺失媒体重试必然再次失败，本地外部文件缺失返回，仅网络直链重输链接。 */
 internal enum class PlayerLoadErrorPrimaryAction {
     RETRY,
     REENTER_URL,
@@ -335,9 +369,23 @@ internal enum class PlayerLoadErrorPrimaryAction {
 
 internal fun playerLoadErrorPrimaryAction(loadError: PlayerLoadError?): PlayerLoadErrorPrimaryAction =
     when (loadError) {
-        PlayerLoadError.MEDIA_NOT_FOUND -> PlayerLoadErrorPrimaryAction.BACK
+        PlayerLoadError.MEDIA_NOT_FOUND,
+        PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
+        -> PlayerLoadErrorPrimaryAction.BACK
+
         PlayerLoadError.EXTERNAL_MEDIA_MISSING -> PlayerLoadErrorPrimaryAction.REENTER_URL
         null -> PlayerLoadErrorPrimaryAction.RETRY
+    }
+
+/** 按最近外部媒体 URI 区分缺失错误：本地文件缺失走文件不可用指引，网络直链缺失保留重输链接。 */
+internal fun resolveExternalMediaMissingLoadError(lastExternalMediaUri: String?): PlayerLoadError =
+    if (lastExternalMediaUri != null &&
+        lastExternalMediaUri.isNotBlank() &&
+        !PlayerMediaSharePolicy.isNetworkMediaUri(lastExternalMediaUri)
+    ) {
+        PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING
+    } else {
+        PlayerLoadError.EXTERNAL_MEDIA_MISSING
     }
 
 /** 无痕徽标布局归属：优先纳入顶栏布局流，其次常驻标题流，其余仅顶部独立兜底位。 */

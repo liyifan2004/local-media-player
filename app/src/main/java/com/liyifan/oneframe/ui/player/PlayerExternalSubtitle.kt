@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation 与 kotlinx.coroutines
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback（PlaybackEngine、ExternalSubtitleAttachOutcome、ExternalSubtitleAttachTarget、isExternalSubtitleAttachTargetCurrent）、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、MediaAssociationRestoreTracker、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、isMediaAssociationPickStillCurrent 与 kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
+[POS]: ui/player 的外挂字幕控制器。选择发起时经 rememberSaveable 快照界面媒体 itemId+URI，选择器返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体才继续；随后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；每次挂起 IO 返回后及附加引擎前均以期望 itemId+URI+请求代际对照当前界面媒体目标与当前代际（经 ExternalSubtitleAttachPolicy 校验），切集或换链接导致不匹配时删除临时文件并静默中止，附加调用把期望 mediaId/URI 与代际回调传入引擎二次校验播放器当前项，防止旧字幕覆盖当前播放；主动选择/变换以 forceSelect=true 强制选中外挂轨，自动恢复以 forceSelect=false 保留用户关闭字幕或其他文本轨选择；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach，恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
@@ -118,10 +119,12 @@ internal class PlayerExternalSubtitleController internal constructor(
     val label: String?
         get() = source?.let { localizedSubtitleLabel(context, it.fileName, it.language) }
     private var committedTransform = SubtitleTransformPreference()
-    private var restoreHandledItemKey by mutableStateOf<String?>(null)
+    private val restoreTracker = MediaAssociationRestoreTracker()
     private var generation = 0
     private var transformRequestId = 0
     private var pickerLauncher: (() -> Unit)? = null
+    private var pendingPickTarget: ExternalSubtitleMediaTarget? = null
+    private var pendingPickGeneration = 0
     private var activeOriginalUri: String? = null
     private var activeMimeType: String? = null
     private var activeMediaUri: String? = null
@@ -150,7 +153,10 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     fun pickFile() {
-        pickerLauncher?.invoke()
+        val launcher = pickerLauncher ?: return
+        pendingPickTarget = currentMediaTarget()
+        pendingPickGeneration = generation
+        launcher()
     }
 
     internal fun setPickerLauncher(launcher: () -> Unit) {
@@ -184,19 +190,54 @@ internal class PlayerExternalSubtitleController internal constructor(
         activeMimeType = null
         activeMediaUri = null
         activeMediaId = null
+        pendingPickTarget = null
         clearTransformTempFile()
         transform = SubtitleTransformPreference()
         committedTransform = SubtitleTransformPreference()
         source = null
-        restoreHandledItemKey = null
+        restoreTracker.clear()
         if (shouldClearEngineSubtitle) {
             runCatching { engine.clearExternalSubtitleForNextItem() }
         }
     }
 
     internal fun onDocumentPicked(uri: Uri, mediaId: Long, mediaUri: String) {
+        val currentTarget = currentMediaTarget()
+        val pendingTarget = pendingPickTarget
+        val pendingGeneration = pendingPickGeneration
+        pendingPickTarget = null
+        if (pendingTarget != null) {
+            if (!isMediaAssociationPickStillCurrent(
+                    snapshotItemId = pendingTarget.itemId,
+                    snapshotMediaUri = pendingTarget.mediaUri,
+                    currentItemId = currentTarget.itemId,
+                    currentMediaUri = currentTarget.mediaUri,
+                    snapshotGeneration = pendingGeneration,
+                    currentGeneration = generation,
+                )
+            ) {
+                return
+            }
+            if (pendingTarget.itemId != mediaId || pendingTarget.mediaUri != mediaUri) return
+        }
+        if (!isMediaAssociationPickStillCurrent(
+                snapshotItemId = mediaId,
+                snapshotMediaUri = mediaUri,
+                currentItemId = currentTarget.itemId,
+                currentMediaUri = currentTarget.mediaUri,
+                snapshotGeneration = 0,
+                currentGeneration = 0,
+            )
+        ) {
+            return
+        }
         val requestGeneration = ++generation
         coroutineScope.launch {
+            if (!currentCoroutineContext().isActive ||
+                !isRequestCurrent(mediaId, mediaUri, requestGeneration)
+            ) {
+                return@launch
+            }
             val (pickedName, mimeType, language) = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.takePersistableUriPermission(
@@ -337,6 +378,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     fun remove(mediaUri: String) {
         generation++
         transformRequestId++
+        pendingPickTarget = null
         activeOriginalUri = null
         activeMimeType = null
         activeMediaUri = null
@@ -370,8 +412,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     suspend fun restoreForItem(itemId: Long, mediaUri: String) {
-        if (!shouldRestoreMediaAssociation(restoreHandledItemKey, itemId, mediaUri)) return
-        restoreHandledItemKey = playerMediaAssociationKey(itemId, mediaUri)
+        if (!restoreTracker.shouldAttempt(itemId, mediaUri)) return
         val requestGeneration = generation
         val restoreOutcome = withContext(Dispatchers.IO) {
             val association = runCatching { subtitleStore.get(mediaUri) }.getOrNull()
@@ -392,9 +433,9 @@ internal class PlayerExternalSubtitleController internal constructor(
             return
         }
         when (restoreOutcome) {
-            SubtitleRestoreOutcome.Missing -> Unit
+            SubtitleRestoreOutcome.Missing -> restoreTracker.markCompleted(itemId, mediaUri)
             SubtitleRestoreOutcome.Unavailable -> {
-                // 保留关联以便文件恢复可读后自动找回，仅提示一次不可用原因。
+                // 保留关联与未完成守卫，文件恢复可读后重试播放可再次尝试恢复。
                 showHud(
                     PlayerHud(
                         AppIcons.Subtitles,
@@ -421,6 +462,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                     activeMimeType = restored.mimeType
                     activeMediaUri = mediaUri
                     activeMediaId = itemId
+                    restoreTracker.markCompleted(itemId, mediaUri)
                     return
                 }
                 val preparedResult = prepareSubtitleUri(
@@ -471,6 +513,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                     activeMediaUri = mediaUri
                     activeMediaId = itemId
                     replaceTransformTempFile(prepared.tempFile)
+                    restoreTracker.markCompleted(itemId, mediaUri)
                 } else {
                     prepared.tempFile?.delete()
                     if (!isRequestCurrent(itemId, mediaUri, requestGeneration)) return
@@ -668,6 +711,8 @@ internal fun rememberPlayerExternalSubtitle(
     val coroutineScope = rememberCoroutineScope()
     val latestShowHud by rememberUpdatedState(showHud)
     val latestMediaTarget by rememberUpdatedState(ExternalSubtitleMediaTarget(mediaId, mediaUri))
+    var pendingPickItemId by rememberSaveable { mutableStateOf(Long.MIN_VALUE) }
+    var pendingPickMediaUri by rememberSaveable { mutableStateOf("") }
     val transformStore = remember(context) {
         SharedPreferencesExternalSubtitleTransformStore(context.applicationContext)
     }
@@ -686,13 +731,25 @@ internal fun rememberPlayerExternalSubtitle(
     val launcher = rememberLauncherForActivityResult(
         AppInitiatedOpenDocumentContract,
     ) { uri ->
-        if (uri != null) {
-            controller.onDocumentPicked(uri, latestMediaTarget.itemId, latestMediaTarget.mediaUri)
+        val targetItemId = pendingPickItemId
+        val targetMediaUri = pendingPickMediaUri
+        pendingPickItemId = Long.MIN_VALUE
+        pendingPickMediaUri = ""
+        if (uri != null && targetItemId != Long.MIN_VALUE) {
+            controller.onDocumentPicked(uri, targetItemId, targetMediaUri)
         }
     }
     LaunchedEffect(controller, launcher) {
         controller.setPickerLauncher {
-            launchAppInitiatedExternalActivity { launcher.launch(SUBTITLE_PICKER_MIME_TYPES) }
+            pendingPickItemId = latestMediaTarget.itemId
+            pendingPickMediaUri = latestMediaTarget.mediaUri
+            val launched = launchAppInitiatedExternalActivity {
+                launcher.launch(SUBTITLE_PICKER_MIME_TYPES)
+            }
+            if (!launched) {
+                pendingPickItemId = Long.MIN_VALUE
+                pendingPickMediaUri = ""
+            }
         }
     }
     return controller

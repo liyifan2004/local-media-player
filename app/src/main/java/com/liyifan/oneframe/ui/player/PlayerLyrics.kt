@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines 与 java.nio.charset
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、同包 AppInitiatedOpenDocumentContract 与 launchAppInitiatedExternalActivity、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf、saveable.rememberSaveable）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud、PlayerAudioLayout、MediaAssociationRestoreTracker 与 isMediaAssociationPickStillCurrent；kotlinx.coroutines 与 java.nio.charset
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数（可选手动 maxLines 限制歌词行数）
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 经 AppInitiatedOpenDocumentContract 启动并叠加 FLAG_ACTIVITY_NO_USER_ACTION，启动前标记抑制自动画中画，使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；选择发起时快照媒体 itemId+URI 与请求代际（跨配置重建经 rememberSaveable 保留媒体 URI），返回后经 isMediaAssociationPickStillCurrent 校验仍为当前媒体，且每次 IO 后再次校验当前媒体 URI 与请求代际才关联并写库）；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联），恢复守卫经 MediaAssociationRestoreTracker 仅在流程完成后置位，取消或失败可重试；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，默认不限制行数允许大字号完整换行，竖屏布局按剩余高度传入 maxLines 约束行数。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,7 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,17 +73,33 @@ internal class PlayerLyricsController internal constructor(
     private val store: LyricsAssociationStore,
     private val coroutineScope: CoroutineScope,
     private val showHud: (PlayerHud) -> Unit,
+    private val currentMediaUri: () -> String = { "" },
 ) {
+    private data class LyricsPickSnapshot(
+        val itemId: Long,
+        val mediaUri: String,
+        val generation: Int,
+    )
+
     var lines by mutableStateOf<List<LrcLine>>(emptyList())
         private set
     var label by mutableStateOf<String?>(null)
         private set
-    private var restoreHandledItemKey: String? = null
+    private val restoreTracker = MediaAssociationRestoreTracker()
+    private var activeItemId: Long? = null
+    private var activeMediaUri: String? = null
+    private var pendingPick: LyricsPickSnapshot? = null
     private var generation: Int = 0
     private var pickerLauncher: (() -> Unit)? = null
 
     fun pickFile() {
-        pickerLauncher?.invoke()
+        val launcher = pickerLauncher ?: return
+        pendingPick = LyricsPickSnapshot(
+            itemId = activeItemId ?: Long.MIN_VALUE,
+            mediaUri = currentMediaUri().ifBlank { activeMediaUri.orEmpty() },
+            generation = generation,
+        )
+        launcher()
     }
 
     internal fun setPickerLauncher(launcher: () -> Unit) {
@@ -92,14 +108,47 @@ internal class PlayerLyricsController internal constructor(
 
     fun resetForItem(itemId: Long, mediaUri: String) {
         generation++
+        activeItemId = itemId
+        activeMediaUri = mediaUri
+        pendingPick = null
         lines = emptyList()
         label = null
-        restoreHandledItemKey = null
+        restoreTracker.clear()
+    }
+
+    private fun isTargetStillCurrent(mediaUri: String): Boolean {
+        val currentUiUri = currentMediaUri()
+        if (currentUiUri.isNotBlank() && currentUiUri != mediaUri) return false
+        val activeUri = activeMediaUri
+        return activeUri == null || activeUri == mediaUri
     }
 
     internal fun onDocumentPicked(uri: Uri, mediaUri: String) {
+        val snapshot = pendingPick
+        pendingPick = null
+        if (snapshot != null) {
+            if (!isMediaAssociationPickStillCurrent(
+                    snapshotItemId = snapshot.itemId,
+                    snapshotMediaUri = snapshot.mediaUri,
+                    currentItemId = activeItemId ?: Long.MIN_VALUE,
+                    currentMediaUri = currentMediaUri().ifBlank { activeMediaUri.orEmpty() },
+                    snapshotGeneration = snapshot.generation,
+                    currentGeneration = generation,
+                )
+            ) {
+                return
+            }
+            if (snapshot.mediaUri != mediaUri) return
+        }
+        if (!isTargetStillCurrent(mediaUri)) return
         val currentGeneration = ++generation
         coroutineScope.launch {
+            if (!currentCoroutineContext().isActive ||
+                currentGeneration != generation ||
+                !isTargetStillCurrent(mediaUri)
+            ) {
+                return@launch
+            }
             val pickedName = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.takePersistableUriPermission(
@@ -109,11 +158,17 @@ internal class PlayerLyricsController internal constructor(
                 }
                 resolveLyricsDocumentName(context, uri)
             }
-            if (!currentCoroutineContext().isActive || currentGeneration != generation) {
+            if (!currentCoroutineContext().isActive ||
+                currentGeneration != generation ||
+                !isTargetStillCurrent(mediaUri)
+            ) {
                 return@launch
             }
             val result = withContext(Dispatchers.IO) { readLyricsFile(context, uri) }
-            if (!currentCoroutineContext().isActive || currentGeneration != generation) {
+            if (!currentCoroutineContext().isActive ||
+                currentGeneration != generation ||
+                !isTargetStillCurrent(mediaUri)
+            ) {
                 return@launch
             }
             when (result) {
@@ -121,12 +176,17 @@ internal class PlayerLyricsController internal constructor(
                     val displayName = pickedName.ifEmpty {
                         context.getString(R.string.player_lyrics_fallback)
                     }
-                    lines = result.lines
-                    label = displayName
                     withContext(Dispatchers.IO) {
                         runCatching { store.put(mediaUri, uri.toString()) }
                     }
-                    if (currentGeneration != generation) return@launch
+                    if (!currentCoroutineContext().isActive ||
+                        currentGeneration != generation ||
+                        !isTargetStillCurrent(mediaUri)
+                    ) {
+                        return@launch
+                    }
+                    lines = result.lines
+                    label = displayName
                     showHud(
                         PlayerHud(
                             AppIcons.MusicNote,
@@ -161,8 +221,10 @@ internal class PlayerLyricsController internal constructor(
 
     fun remove(mediaUri: String) {
         generation++
+        pendingPick = null
         lines = emptyList()
         label = null
+        restoreTracker.clear()
         coroutineScope.launch {
             withContext(Dispatchers.IO) {
                 runCatching { store.remove(mediaUri) }
@@ -177,8 +239,7 @@ internal class PlayerLyricsController internal constructor(
     }
 
     suspend fun restoreForItem(itemId: Long, mediaUri: String) {
-        if (!shouldRestoreMediaAssociation(restoreHandledItemKey, itemId, mediaUri)) return
-        restoreHandledItemKey = playerMediaAssociationKey(itemId, mediaUri)
+        if (!restoreTracker.shouldAttempt(itemId, mediaUri)) return
         val currentGeneration = ++generation
         val outcome = withContext(Dispatchers.IO) {
             val storedUri = runCatching { store.get(mediaUri) }.getOrNull()
@@ -205,9 +266,9 @@ internal class PlayerLyricsController internal constructor(
         if (currentGeneration != generation) return
         if (!currentCoroutineContext().isActive) return
         when (outcome) {
-            LyricsRestoreOutcome.Missing -> Unit
+            LyricsRestoreOutcome.Missing -> restoreTracker.markCompleted(itemId, mediaUri)
             LyricsRestoreOutcome.Unavailable -> {
-                // 保留关联：存储恢复可读或用户重新挂载后可再次自动恢复，仅提示一次。
+                // 保留关联与未完成守卫：存储恢复可读或用户重新挂载后重试播放可再次自动恢复。
                 showHud(
                     PlayerHud(
                         AppIcons.MusicNote,
@@ -219,6 +280,7 @@ internal class PlayerLyricsController internal constructor(
             is LyricsRestoreOutcome.Available -> {
                 lines = outcome.lyrics.lines
                 label = outcome.lyrics.fileName
+                restoreTracker.markCompleted(itemId, mediaUri)
             }
         }
     }
@@ -246,22 +308,34 @@ internal fun rememberPlayerLyrics(
     val coroutineScope = rememberCoroutineScope()
     val latestShowHud by rememberUpdatedState(showHud)
     val latestMediaUri by rememberUpdatedState(mediaUri)
+    var pendingPickMediaUri by rememberSaveable { mutableStateOf("") }
     val controller = remember(context, store, coroutineScope) {
         PlayerLyricsController(
             context = context,
             store = store,
             coroutineScope = coroutineScope,
             showHud = { hud -> latestShowHud(hud) },
+            currentMediaUri = { latestMediaUri },
         )
     }
     val launcher = rememberLauncherForActivityResult(
         AppInitiatedOpenDocumentContract,
     ) { uri ->
-        if (uri != null) controller.onDocumentPicked(uri, latestMediaUri)
+        val targetMediaUri = pendingPickMediaUri
+        pendingPickMediaUri = ""
+        if (uri != null && targetMediaUri.isNotBlank()) {
+            controller.onDocumentPicked(uri, targetMediaUri)
+        }
     }
     LaunchedEffect(controller, launcher) {
         controller.setPickerLauncher {
-            launchAppInitiatedExternalActivity { launcher.launch(LYRICS_PICKER_MIME_TYPES) }
+            pendingPickMediaUri = latestMediaUri
+            val launched = launchAppInitiatedExternalActivity {
+                launcher.launch(LYRICS_PICKER_MIME_TYPES)
+            }
+            if (!launched) {
+                pendingPickMediaUri = ""
+            }
         }
     }
     return controller

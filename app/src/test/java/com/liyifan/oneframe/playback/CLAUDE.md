@@ -7,4 +7,5 @@ members:
   PlaybackBackgroundPolicyTest.kt: 后台暂停纯规则测试（关闭后台播放的后台 STOP 暂停、配置重建与画中画不暂停、后台播放开启不暂停）
   ExternalSubtitleAttachPolicyTest.kt: 外挂字幕附加目标校验与选中决策纯规则测试（mediaId/URI/代际匹配放行、引擎侧省略代际放行、切集 id 变化拒绝、同 id 换网络链接拒绝、代际推进拒绝、当前媒体为空拒绝；外挂轨一次性强制选中/等待轨道出现/已选中/尊重用户关闭字幕或内嵌轨道选择，轨道 id 识别，9 个用例）
   PlaybackServiceCommandAuthTest.kt: 播放服务命令授权门禁（私有命令令牌匹配与动作白名单纯规则、未知动作拒绝、清单 exported=false + signature 权限 + MediaSessionService intent-filter、应用内启动统一经 createCommandIntent 注入令牌，4 个用例）
+  PlaybackEqualizerPolicyTest.kt: 均衡器纯规则与线程纪律测试（毫贝转 dB 向外取整区间、5 段预设/自定义映射到设备段数并夹取毫贝、状态签名去重、PlaybackEngine 均衡器创建与 setBandLevel 必须在专用单线程执行器 off-main 串行执行的源码门禁，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.app.Application、android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicInteger、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、DefaultLoadControl、DefaultMediaSourceFactory、DefaultHttpDataSource、DefaultLoadErrorHandlingPolicy、TrackSelectionOverride、Tracks、C、AudioAttributes、MediaItem、util.AppLog、OneFrameApplication、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset、domain.PlaybackTransportPolicy、domain.SubtitleFilePolicy、kotlinx.coroutines（Dispatchers、withContext）；依赖同包 GainAudioProcessor、ExternalSubtitleAttachPolicy（EXTERNAL_SUBTITLE_TRACK_ID、ExternalSubtitleAttachTarget、ExternalSubtitleAttachOutcome、ExternalSubtitleSelectionAction、isExternalSubtitleAttachTargetCurrent、resolveExternalSubtitleSelectionAction）与 shouldPauseOnActivityStop
-[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/一次性强制选中/移除时从 MediaItem 去掉字幕配置、attachExternalSubtitle(forceSelect) 按期望 mediaId/URI 与 isTargetStillCurrent 在 IO 前后校验目标并返回 ExternalSubtitleAttachOutcome、记录已附加字幕原始 URI 并在同源字幕已附加时跳过重建、按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer（同状态跳过重复频段写入）、restoreEqualizerState 恢复持久化均衡器状态与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，并可按 playWhenReady=false 仅准备不自动开播（进程恢复暂停态）；ensurePreparedForPlayback/playFromCurrentState 供挂件、磁贴与画中画从 STATE_ENDED（先 seekToDefaultPosition）或 STATE_IDLE（prepare）安全恢复播放；自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度；注册应用级 ActivityLifecycleCallbacks 在非配置重建且非画中画的后台 STOP 按 backgroundPlayback 设置暂停播放），导出 LocalPlaybackEngine 与惰性提供者 LocalPlaybackEngineProvider
-[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；MainActivity 经 LocalPlaybackEngineProvider 在播放页首次组合时惰性获取该引擎，PlayerScreen 通过 LocalPlaybackEngine 或提供者复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；存在前台播放页进度观察者时 PlaybackService 跳过兜底落盘避免重复写入；外挂字幕在 IO 线程读取并按 BOM/UTF-8/UTF-16/GB18030 解码、校验结构，非 UTF-8 内容写入缓存 UTF-8 副本；以 MediaItem.SubtitleConfiguration（固定 track id）附加并在原位重建当前媒体项，IO 返回后与替换媒体项前按 ExternalSubtitleAttachPolicy 复核当前播放媒体与期望目标一致，不匹配时删除临时文件并返回 TARGET_CHANGED 防旧字幕覆盖当前播放；onTracksChanged 只在附加后的一站式强制标记下选中外挂文本轨一次，并通过 ExternalSubtitleSelectionAction 尊重用户已关闭字幕或其他文本轨覆盖；移除外挂字幕从当前 MediaItem 去掉外挂 SubtitleConfiguration 并保持播放位置、速度与播放状态；isExternalSubtitleAttached 判定当前媒体是否已附加同源外挂字幕，避免旋转/返回页面重复重建与重缓冲；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，onAudioSessionIdChanged 自动重绑，stopAndClear 时关闭并释放避免残留影响其他应用；后台暂停生命周期回调不依赖界面组合，配置重建不暂停；挂件刷新、均衡器与字幕等异常路径记录 AppLog 后降级。
+[INPUT]: 依赖 android.app.Activity、android.app.Application、android.content.Context、android.net.Uri、android.media.audiofx.Equalizer、android.os（Handler、Looper）、java.io.File、java.util.concurrent（Executors、atomic.AtomicInteger）、Media3 ExoPlayer/Player、DefaultRenderersFactory、DefaultAudioSink、AudioSink、DefaultLoadControl、DefaultMediaSourceFactory、DefaultHttpDataSource、DefaultLoadErrorHandlingPolicy、TrackSelectionOverride、Tracks、C、AudioAttributes、MediaItem、util.AppLog、OneFrameApplication、domain.VolumeGainPolicy、domain.AudioEqualizerPolicy、domain.EqualizerPreset、domain.PlaybackTransportPolicy、domain.SubtitleFilePolicy、kotlinx.coroutines（CompletableDeferred、Dispatchers、withContext）；依赖同包 GainAudioProcessor、ExternalSubtitleAttachPolicy（EXTERNAL_SUBTITLE_TRACK_ID、ExternalSubtitleAttachTarget、ExternalSubtitleAttachOutcome、ExternalSubtitleSelectionAction、isExternalSubtitleAttachTargetCurrent、resolveExternalSubtitleSelectionAction）与 shouldPauseOnActivityStop
+[OUTPUT]: 导出 PlaybackEngine（单例播放内核，按 URI 切换本地/网络唤醒模式，配置网络 HTTP 超时/重试与起播/最大缓冲阈值，内置软限幅软件增益处理器，支持外挂字幕验证/编码归一化/一次性强制选中/移除时从 MediaItem 去掉字幕配置、attachExternalSubtitle(forceSelect) 按期望 mediaId/URI 与 isTargetStillCurrent 在 IO 前后校验目标并返回 ExternalSubtitleAttachOutcome、记录已附加字幕原始 URI 并在同源字幕已附加时跳过重建、均衡器与频段 Binder 写入全部经专用单线程执行器 off-main 串行执行（按 ExoPlayer audioSessionId 绑定并在会话变化时重绑 Android Equalizer，同状态跳过重复频段写入），restoreEqualizerState/restoreEqualizerStateAwaiting/ensureEqualizerAwaiting 与当前增益读取，失败记录 AppLog 并降级；prepareAndPlay 可写入标题/艺术家（默认应用名）/封面地址元数据供系统媒体通知与锁屏展示，并可按 playWhenReady=false 仅准备不自动开播（进程恢复暂停态）；ensurePreparedForPlayback/playFromCurrentState 供挂件、磁贴与画中画从 STATE_ENDED（先 seekToDefaultPosition）或 STATE_IDLE（prepare）安全恢复播放；自动处理拔耳机暂停；播放状态变更经 400ms 防抖合并刷新桌面挂件；acquireScreenProgressObserver/releaseScreenProgressObserver/isScreenProgressObserverActive 统计前台播放页进度观察者以协调服务兜底写进度；注册应用级 ActivityLifecycleCallbacks 在非配置重建且非画中画的后台 STOP 按 backgroundPlayback 设置暂停播放），导出 LocalPlaybackEngine 与惰性提供者 LocalPlaybackEngineProvider 与纯函数 equalizerBandRangeFromMb/equalizerMappedBandLevelsMb/equalizerStateSignature
+[POS]: playback 层的全局播放引擎。AppContainer 创建唯一 ExoPlayer；MainActivity 经 LocalPlaybackEngineProvider 在播放页首次组合时惰性获取该引擎，PlayerScreen 通过 LocalPlaybackEngine 或提供者复用它以支持息屏/后台播放，并统一应用 0–200% 应用内音量；存在前台播放页进度观察者时 PlaybackService 跳过兜底落盘避免重复写入；外挂字幕在 IO 线程读取并按 BOM/UTF-8/UTF-16/GB18030 解码、校验结构，非 UTF-8 内容写入缓存 UTF-8 副本；以 MediaItem.SubtitleConfiguration（固定 track id）附加并在原位重建当前媒体项，IO 返回后与替换媒体项前按 ExternalSubtitleAttachPolicy 复核当前播放媒体与期望目标一致，不匹配时删除临时文件并返回 TARGET_CHANGED 防旧字幕覆盖当前播放；onTracksChanged 只在附加后的一站式强制标记下选中外挂文本轨一次，并通过 ExternalSubtitleSelectionAction 尊重用户已关闭字幕或其他文本轨覆盖；移除外挂字幕从当前 MediaItem 去掉外挂 SubtitleConfiguration 并保持播放位置、速度与播放状态；isExternalSubtitleAttached 判定当前媒体是否已附加同源外挂字幕，避免旋转/返回页面重复重建与重缓冲；均衡器以 5 段预设 dB 表或自定义 5 段增益映射到设备实际段数与毫贝范围，Equalizer 创建、频段 setBandLevel、开关与释放均在 oneframe-equalizer 单线程执行器串行执行，期望状态由锁保护并以 epoch 丢弃释放后的过期同步任务，onAudioSessionIdChanged 自动重绑，stopAndClear 时关闭并释放避免残留影响其他应用；后台暂停生命周期回调不依赖界面组合，配置重建不暂停；挂件刷新、均衡器与字幕等异常路径记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -41,9 +41,56 @@ import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** 将设备均衡器毫贝范围换算为向上向外取整的 dB 区间；范围无效返回空区间。 */
+internal fun equalizerBandRangeFromMb(lowMb: Int, highMb: Int): IntRange {
+    val minMb = minOf(lowMb, highMb)
+    val maxMb = maxOf(lowMb, highMb)
+    val minDb = kotlin.math.floor(minMb / 100.0).toInt()
+    val maxDb = kotlin.math.ceil(maxMb / 100.0).toInt()
+    return minDb..maxDb
+}
+
+/** 按预设或自定义 5 段增益映射到设备实际段数并夹取到毫贝范围，返回逐段写入值。 */
+internal fun equalizerMappedBandLevelsMb(
+    preset: EqualizerPreset,
+    customBands: List<Short>,
+    bandCount: Int,
+    minMb: Int,
+    maxMb: Int,
+): List<Short> {
+    if (bandCount <= 0) return emptyList()
+    val sourceValues = if (preset == EqualizerPreset.CUSTOM) {
+        AudioEqualizerPolicy.normalizeValues(EqualizerPreset.CUSTOM, customBands)
+    } else {
+        AudioEqualizerPolicy.valuesFor(preset)
+    }
+    val lowMb = minOf(minMb, maxMb)
+    val highMb = maxOf(minMb, maxMb)
+    return AudioEqualizerPolicy.mapValuesToBandCount(sourceValues, bandCount).map { levelDb ->
+        (levelDb.toInt() * 100).coerceIn(lowMb, highMb).toShort()
+    }
+}
+
+/** 均衡器已应用状态签名：会话、开关、预设与归一化增益一致时跳过重复频段写入。 */
+internal fun equalizerStateSignature(
+    sessionId: Int,
+    enabled: Boolean,
+    preset: EqualizerPreset,
+    customBands: List<Short>,
+): String {
+    val values = if (preset == EqualizerPreset.CUSTOM) {
+        AudioEqualizerPolicy.normalizeValues(EqualizerPreset.CUSTOM, customBands)
+    } else {
+        AudioEqualizerPolicy.valuesFor(preset)
+    }
+    return "$sessionId|$enabled|${preset.name}|${values.joinToString(",")}"
+}
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackEngine(context: Context) {
@@ -113,8 +160,8 @@ class PlaybackEngine(context: Context) {
             }
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                if (equalizerEnabled && audioSessionId != 0) {
-                    runCatching { ensureEqualizer() }
+                if (isEqualizerEnabled() && audioSessionId != 0) {
+                    requestEqualizerSync(audioSessionId)
                 }
             }
 
@@ -189,14 +236,43 @@ class PlaybackEngine(context: Context) {
     private var currentSubtitleTempFile: File? = null
     private val staleSubtitleTempFiles = mutableSetOf<File>()
 
-    /** 绑定到当前 ExoPlayer audioSessionId 的系统均衡器；设备不支持时为 null。 */
+    /** 均衡器专用单线程执行器：Equalizer 创建、频段写入、开关与释放全部在 IO 线程串行执行，避免阻塞主线程 Binder。 */
+    private val equalizerExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "oneframe-equalizer").apply { isDaemon = true }
+    }
+    private val equalizerLock = Any()
+
+    /** 系统均衡器句柄与已应用签名仅在 equalizerExecutor 线程访问；设备不支持时为 null。 */
     private var equalizer: Equalizer? = null
     private var equalizerBoundSessionId: Int = 0
     private var equalizerAppliedSignature: String? = null
+
+    /** 期望均衡器状态与请求信息由 equalizerLock 保护，可在任意线程更新。 */
     private var equalizerEnabled: Boolean = AudioEqualizerPolicy.DEFAULT_ENABLED
     private var equalizerPreset: EqualizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
     private var equalizerCustomBands: List<Short> =
         AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT)
+    private var equalizerRequestSessionId: Int = 0
+    private var equalizerAllowBindWhenDisabled: Boolean = true
+    private var equalizerEpoch: Int = 0
+
+    /** 供主线程读取的均衡器能力缓存，由 equalizerExecutor 线程写入。 */
+    @Volatile
+    private var equalizerAvailable: Boolean = false
+    @Volatile
+    private var equalizerBandCountCache: Int = 0
+    @Volatile
+    private var equalizerBandRangeCache: IntRange? = null
+
+    /** 设备支持状态：null 未知、true 可绑定、false 不支持或初始化失败。 */
+    @Volatile
+    private var equalizerSupported: Boolean? = null
+
+    private data class EqualizerDesiredState(
+        val enabled: Boolean,
+        val preset: EqualizerPreset,
+        val customBands: List<Short>,
+    )
 
     /** 桌面挂件播放状态刷新经主线程防抖合并，避免连续播放状态回调触发广播风暴。 */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -238,145 +314,113 @@ class PlaybackEngine(context: Context) {
         player.volume = VolumeGainPolicy.playerVolume(level)
     }
 
-    fun isEqualizerEnabled(): Boolean = equalizerEnabled
+    fun isEqualizerEnabled(): Boolean = synchronized(equalizerLock) { equalizerEnabled }
 
-    fun currentEqualizerPreset(): EqualizerPreset = equalizerPreset
+    fun currentEqualizerPreset(): EqualizerPreset = synchronized(equalizerLock) { equalizerPreset }
 
     /** 当前生效的 5 段增益（dB）：CUSTOM 返回自定义值，其他预设返回预设表。 */
-    fun currentEqualizerBandValues(): List<Int> = when (equalizerPreset) {
-        EqualizerPreset.CUSTOM -> AudioEqualizerPolicy.normalizeValues(
-            EqualizerPreset.CUSTOM,
-            equalizerCustomBands,
-        ).map { it.toInt() }
-
-        else -> AudioEqualizerPolicy.valuesFor(equalizerPreset).map { it.toInt() }
+    fun currentEqualizerBandValues(): List<Int> = synchronized(equalizerLock) {
+        equalizerBandValuesLocked(equalizerPreset, equalizerCustomBands).map { it.toInt() }
     }
 
-    fun isEqualizerAvailable(): Boolean = equalizer != null
-
-    /** 均衡器实际可用段数；尚未绑定或不可用时返回 0。 */
-    fun equalizerBandCount(): Int = try {
-        equalizer?.numberOfBands?.toInt() ?: 0
-    } catch (error: Exception) {
-        AppLog.w(TAG, "读取均衡器段数失败", error)
-        0
+    private fun equalizerBandValuesLocked(
+        preset: EqualizerPreset,
+        customBands: List<Short>,
+    ): List<Short> = if (preset == EqualizerPreset.CUSTOM) {
+        AudioEqualizerPolicy.normalizeValues(EqualizerPreset.CUSTOM, customBands)
+    } else {
+        AudioEqualizerPolicy.valuesFor(preset)
     }
 
-    /** 均衡器实际增益范围（dB，向上向外取整）；不可用时返回 null。 */
-    fun equalizerBandRange(): IntRange? {
-        val handle = equalizer ?: return null
-        return try {
-            val range = handle.bandLevelRange
-            if (range.size < 2) return null
-            val lowMb = minOf(range[0].toInt(), range[1].toInt())
-            val highMb = maxOf(range[0].toInt(), range[1].toInt())
-            val minDb = kotlin.math.floor(lowMb / 100.0).toInt()
-            val maxDb = kotlin.math.ceil(highMb / 100.0).toInt()
-            minDb..maxDb
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取均衡器增益范围失败", error)
-            null
-        }
-    }
+    fun isEqualizerAvailable(): Boolean = equalizerAvailable
+
+    /** 均衡器实际可用段数；尚未绑定或不可用时返回 0（读取缓存值，不访问 Binder）。 */
+    fun equalizerBandCount(): Int = equalizerBandCountCache
+
+    /** 均衡器实际增益范围（dB，向上向外取整）；不可用时返回 null（读取缓存值，不访问 Binder）。 */
+    fun equalizerBandRange(): IntRange? = equalizerBandRangeCache
 
     /**
-     * 延迟创建或重建系统均衡器：读取 ExoPlayer 当前 audioSessionId，
-     * session 为 0 时返回 false 等待音频轨创建；设备不支持或创建失败时静默返回 false。
+     * 请求在均衡器专用线程延迟创建或重建系统均衡器并应用最新状态：
+     * session 为 0 时等待音频轨创建；设备不支持或创建失败时后台静默降级并记录日志。
+     * 调用线程不执行任何 Equalizer Binder 操作。
      */
     fun ensureEqualizer(): Boolean {
-        val sessionId = try {
-            player.audioSessionId
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取音频会话 ID 失败", error)
-            0
-        }
-        if (sessionId == 0) return equalizer != null
-        val existing = equalizer
-        if (existing != null && equalizerBoundSessionId == sessionId) {
-            if (equalizerAppliedSignature == equalizerStateSignature(sessionId)) return true
-            return applyEqualizerState(existing, sessionId)
-        }
-        if (existing != null) releaseEqualizerHandle(existing)
-        equalizer = null
-        equalizerBoundSessionId = 0
-        equalizerAppliedSignature = null
-        val created = try {
-            Equalizer(0, sessionId)
-        } catch (error: Exception) {
-            AppLog.w(TAG, "创建系统均衡器失败 sessionId=$sessionId", error)
-            null
-        }
-        if (created == null) return false
-        val usable = try {
-            created.numberOfBands > 0
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取均衡器段数失败 sessionId=$sessionId", error)
-            false
-        }
-        if (!usable) {
-            releaseEqualizerHandle(created)
-            return false
-        }
-        equalizer = created
-        equalizerBoundSessionId = sessionId
-        if (!applyEqualizerState(created, sessionId)) {
-            equalizer = null
-            equalizerBoundSessionId = 0
-            equalizerAppliedSignature = null
-            releaseEqualizerHandle(created)
-            return false
-        }
-        return true
+        val sessionId = readAudioSessionId()
+        if (sessionId == 0) return equalizerAvailable
+        requestEqualizerSync(sessionId)
+        return equalizerSupported != false
     }
 
-    /** 开启或关闭均衡器；开启时延迟绑定，失败返回 false 并保持关闭状态。 */
+    /** 挂起等待均衡器在 IO 线程完成绑定并应用当前期望状态，返回是否绑定成功。 */
+    suspend fun ensureEqualizerAwaiting(): Boolean {
+        val sessionId = readAudioSessionId()
+        return awaitEqualizerSync(sessionId)
+    }
+
+    /** 开启或关闭均衡器；开关写入在均衡器专用线程执行。 */
     fun setEqualizerEnabled(enabled: Boolean): Boolean {
-        equalizerEnabled = enabled
-        if (!enabled) {
-            try {
-                equalizer?.setEnabled(false)
-            } catch (error: Exception) {
-                AppLog.w(TAG, "关闭均衡器失败", error)
-            }
-            return true
-        }
-        if (!ensureEqualizer()) {
-            equalizerEnabled = false
-            return false
-        }
-        return true
+        updateEqualizerDesired { current -> current.copy(enabled = enabled) }
+        val sessionId = readAudioSessionId()
+        requestEqualizerSync(sessionId, allowBindWhenDisabled = enabled)
+        if (!enabled) return true
+        val optimistic = if (sessionId == 0) equalizerAvailable else equalizerSupported != false
+        if (!optimistic) updateEqualizerDesired { current -> current.copy(enabled = false) }
+        return optimistic
     }
 
     /**
-     * 恢复持久化的均衡器期望状态：无论音频会话是否就绪都记录开关、预设与 5 段自定义增益，
-     * 会话就绪时立即尝试绑定并应用；关闭时不主动绑定。会话未就绪或设备不支持时静默降级，
-     * 返回当前是否已成功绑定并应用均衡器。
+     * 恢复持久化的均衡器期望状态：记录开关、预设与 5 段自定义增益并请求后台绑定应用；
+     * 关闭时不主动绑定。返回当前乐观绑定结果，需要等待真实绑定结果时使用 [restoreEqualizerStateAwaiting]。
      */
     fun restoreEqualizerState(
         enabled: Boolean,
         preset: EqualizerPreset,
         bandValues: List<Int>,
     ): Boolean {
-        equalizerPreset = preset
-        equalizerCustomBands = AudioEqualizerPolicy.normalizeBandValues(bandValues).map { it.toShort() }
-        equalizerEnabled = enabled
+        val normalized = AudioEqualizerPolicy.normalizeBandValues(bandValues).map { it.toShort() }
+        updateEqualizerDesired { current ->
+            current.copy(
+                enabled = enabled,
+                preset = preset,
+                customBands = normalized,
+            )
+        }
+        val sessionId = readAudioSessionId()
+        requestEqualizerSync(sessionId, allowBindWhenDisabled = enabled)
+        if (!enabled) return false
+        val optimistic = if (sessionId == 0) equalizerAvailable else equalizerSupported != false
+        if (!optimistic && sessionId != 0) {
+            updateEqualizerDesired { current -> current.copy(enabled = false) }
+        }
+        return optimistic
+    }
+
+    /**
+     * 挂起等待持久化均衡器状态在 IO 线程真实绑定并应用：关闭时不主动绑定并返回 false；
+     * 会话就绪但绑定/应用失败时保持关闭并返回 false。
+     */
+    suspend fun restoreEqualizerStateAwaiting(
+        enabled: Boolean,
+        preset: EqualizerPreset,
+        bandValues: List<Int>,
+    ): Boolean {
+        val normalized = AudioEqualizerPolicy.normalizeBandValues(bandValues).map { it.toShort() }
+        updateEqualizerDesired { current ->
+            current.copy(
+                enabled = enabled,
+                preset = preset,
+                customBands = normalized,
+            )
+        }
+        val sessionId = readAudioSessionId()
         if (!enabled) {
-            try {
-                equalizer?.setEnabled(false)
-            } catch (error: Exception) {
-                AppLog.w(TAG, "关闭均衡器失败", error)
-            }
+            awaitEqualizerSync(sessionId, allowBindWhenDisabled = false)
             return false
         }
-        val sessionId = try {
-            player.audioSessionId
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取音频会话 ID 失败", error)
-            0
-        }
-        val bound = ensureEqualizer()
+        val bound = awaitEqualizerSync(sessionId, allowBindWhenDisabled = true)
         if (!bound && sessionId != 0) {
-            equalizerEnabled = false
+            updateEqualizerDesired { current -> current.copy(enabled = false) }
         }
         return bound
     }
@@ -390,16 +434,18 @@ class PlaybackEngine(context: Context) {
         preset: EqualizerPreset,
         customBands: List<Short>? = null,
     ): Boolean {
-        equalizerPreset = preset
-        if (preset == EqualizerPreset.CUSTOM && customBands != null) {
-            equalizerCustomBands = AudioEqualizerPolicy.normalizeValues(preset, customBands)
+        updateEqualizerDesired { current ->
+            EqualizerDesiredState(
+                enabled = true,
+                preset = preset,
+                customBands = if (preset == EqualizerPreset.CUSTOM && customBands != null) {
+                    AudioEqualizerPolicy.normalizeValues(preset, customBands)
+                } else {
+                    current.customBands
+                },
+            )
         }
-        equalizerEnabled = true
-        if (!ensureEqualizer()) {
-            equalizerEnabled = false
-            return false
-        }
-        return true
+        return requestEqualizerSyncForDesiredEnabled()
     }
 
     /**
@@ -409,30 +455,199 @@ class PlaybackEngine(context: Context) {
      */
     fun applyEqualizerBandValues(values: List<Int>): Boolean {
         val normalized = AudioEqualizerPolicy.normalizeBandValues(values)
-        equalizerPreset = AudioEqualizerPolicy.assignedPresetAfterManualEdit(normalized)
-        equalizerCustomBands = normalized.map { it.toShort() }
-        equalizerEnabled = true
-        if (!ensureEqualizer()) {
-            equalizerEnabled = false
+        val assigned = AudioEqualizerPolicy.assignedPresetAfterManualEdit(normalized)
+        updateEqualizerDesired { current ->
+            EqualizerDesiredState(
+                enabled = true,
+                preset = assigned,
+                customBands = normalized.map { it.toShort() },
+            )
+        }
+        return requestEqualizerSyncForDesiredEnabled()
+    }
+
+    private fun requestEqualizerSyncForDesiredEnabled(): Boolean {
+        val sessionId = readAudioSessionId()
+        requestEqualizerSync(sessionId)
+        val optimistic = (sessionId != 0 || equalizerAvailable) && equalizerSupported != false
+        if (!optimistic) {
+            updateEqualizerDesired { current -> current.copy(enabled = false) }
+        }
+        return optimistic
+    }
+
+    /** 关闭并释放系统均衡器句柄（在均衡器专用线程执行）；不重置期望的开关与预设状态。 */
+    fun releaseEqualizer() {
+        synchronized(equalizerLock) {
+            equalizerEpoch++
+            equalizerRequestSessionId = 0
+        }
+        equalizerExecutor.execute { performEqualizerRelease() }
+    }
+
+    private fun updateEqualizerDesired(transform: (EqualizerDesiredState) -> EqualizerDesiredState) {
+        synchronized(equalizerLock) {
+            val current = EqualizerDesiredState(
+                enabled = equalizerEnabled,
+                preset = equalizerPreset,
+                customBands = equalizerCustomBands,
+            )
+            val updated = transform(current)
+            equalizerEnabled = updated.enabled
+            equalizerPreset = updated.preset
+            equalizerCustomBands = updated.customBands
+        }
+    }
+
+    private fun readAudioSessionId(): Int = try {
+        player.audioSessionId
+    } catch (error: Exception) {
+        AppLog.w(TAG, "读取音频会话 ID 失败", error)
+        0
+    }
+
+    /** 提交后台均衡器同步任务；epoch 在释放/停止时推进，使过期的排队同步任务直接跳过。 */
+    private fun requestEqualizerSync(
+        sessionId: Int,
+        allowBindWhenDisabled: Boolean = true,
+    ) {
+        val epoch = synchronized(equalizerLock) {
+            if (sessionId != 0) equalizerRequestSessionId = sessionId
+            equalizerAllowBindWhenDisabled = allowBindWhenDisabled
+            equalizerEpoch
+        }
+        equalizerExecutor.execute {
+            if (!isEqualizerEpochCurrent(epoch)) return@execute
+            performEqualizerSync()
+        }
+    }
+
+    private suspend fun awaitEqualizerSync(
+        sessionId: Int,
+        allowBindWhenDisabled: Boolean = true,
+    ): Boolean {
+        val epoch = synchronized(equalizerLock) {
+            if (sessionId != 0) equalizerRequestSessionId = sessionId
+            equalizerAllowBindWhenDisabled = allowBindWhenDisabled
+            equalizerEpoch
+        }
+        val deferred = CompletableDeferred<Boolean>()
+        equalizerExecutor.execute {
+            val ok = if (isEqualizerEpochCurrent(epoch)) performEqualizerSync() else false
+            deferred.complete(ok)
+        }
+        return deferred.await()
+    }
+
+    private fun isEqualizerEpochCurrent(epoch: Int): Boolean =
+        synchronized(equalizerLock) { epoch == equalizerEpoch }
+
+    private fun performEqualizerSync(): Boolean {
+        val snapshot = synchronized(equalizerLock) {
+            EqualizerSyncSnapshot(
+                sessionId = equalizerRequestSessionId,
+                allowBindWhenDisabled = equalizerAllowBindWhenDisabled,
+                desired = EqualizerDesiredState(
+                    enabled = equalizerEnabled,
+                    preset = equalizerPreset,
+                    customBands = equalizerCustomBands,
+                ),
+            )
+        }
+        val targetSessionId = if (snapshot.sessionId != 0) {
+            snapshot.sessionId
+        } else {
+            equalizerBoundSessionId
+        }
+        if (targetSessionId == 0) {
+            equalizerAvailable = equalizer != null
+            return equalizerAvailable
+        }
+        var freshBind = false
+        val existing = equalizer
+        if (existing == null || equalizerBoundSessionId != targetSessionId) {
+            if (existing != null) releaseEqualizerHandle(existing)
+            equalizer = null
+            equalizerBoundSessionId = 0
+            equalizerAppliedSignature = null
+            if (!snapshot.desired.enabled && !snapshot.allowBindWhenDisabled) {
+                equalizerAvailable = false
+                equalizerBandCountCache = 0
+                equalizerBandRangeCache = null
+                return false
+            }
+            val created = try {
+                Equalizer(0, targetSessionId)
+            } catch (error: Exception) {
+                AppLog.w(TAG, "创建系统均衡器失败 sessionId=$targetSessionId", error)
+                null
+            }
+            if (created == null) {
+                equalizerAvailable = false
+                equalizerSupported = false
+                equalizerBandCountCache = 0
+                equalizerBandRangeCache = null
+                return false
+            }
+            val usable = try {
+                created.numberOfBands > 0
+            } catch (error: Exception) {
+                AppLog.w(TAG, "读取均衡器段数失败 sessionId=$targetSessionId", error)
+                false
+            }
+            if (!usable) {
+                releaseEqualizerHandle(created)
+                equalizerAvailable = false
+                equalizerSupported = false
+                equalizerBandCountCache = 0
+                equalizerBandRangeCache = null
+                return false
+            }
+            equalizer = created
+            equalizerBoundSessionId = targetSessionId
+            freshBind = true
+        }
+        val handle = equalizer ?: run {
+            equalizerAvailable = false
             return false
         }
-        return true
+        val signature = equalizerStateSignature(
+            sessionId = targetSessionId,
+            enabled = snapshot.desired.enabled,
+            preset = snapshot.desired.preset,
+            customBands = snapshot.desired.customBands,
+        )
+        if (equalizerAppliedSignature == signature) {
+            equalizerAvailable = true
+            equalizerSupported = true
+            return true
+        }
+        val applied = applyEqualizerState(handle, targetSessionId, snapshot.desired)
+        if (applied) {
+            equalizerAvailable = true
+            equalizerSupported = true
+            return true
+        }
+        if (freshBind) {
+            releaseEqualizerHandle(handle)
+            equalizer = null
+            equalizerBoundSessionId = 0
+            equalizerAppliedSignature = null
+            equalizerAvailable = false
+            equalizerSupported = false
+            equalizerBandCountCache = 0
+            equalizerBandRangeCache = null
+            return false
+        }
+        equalizerAvailable = equalizer != null
+        return false
     }
 
-    /** 关闭并释放系统均衡器句柄；不重置期望的开关与预设状态。 */
-    fun releaseEqualizer() {
-        equalizer?.let(::releaseEqualizerHandle)
-        equalizer = null
-        equalizerBoundSessionId = 0
-        equalizerAppliedSignature = null
-    }
-
-    private fun equalizerStateSignature(sessionId: Int): String {
-        val values = currentEqualizerBandValues().joinToString(",")
-        return "$sessionId|$equalizerEnabled|${equalizerPreset.name}|$values"
-    }
-
-    private fun applyEqualizerState(handle: Equalizer, sessionId: Int): Boolean {
+    private fun applyEqualizerState(
+        handle: Equalizer,
+        sessionId: Int,
+        desired: EqualizerDesiredState,
+    ): Boolean {
         return try {
             val bandCount = handle.numberOfBands.toInt()
             if (bandCount <= 0) return false
@@ -440,29 +655,53 @@ class PlaybackEngine(context: Context) {
             if (range.size < 2) return false
             val minMb = minOf(range[0].toInt(), range[1].toInt())
             val maxMb = maxOf(range[0].toInt(), range[1].toInt())
-            val sourceValues = if (equalizerPreset == EqualizerPreset.CUSTOM) {
-                AudioEqualizerPolicy.normalizeValues(EqualizerPreset.CUSTOM, equalizerCustomBands)
-            } else {
-                AudioEqualizerPolicy.valuesFor(equalizerPreset)
-            }
-            val mappedValues = AudioEqualizerPolicy.mapValuesToBandCount(sourceValues, bandCount)
-            mappedValues.forEachIndexed { index, levelDb ->
-                val levelMb = (levelDb.toInt() * 100).coerceIn(minMb, maxMb).toShort()
+            val mappedValues = equalizerMappedBandLevelsMb(
+                preset = desired.preset,
+                customBands = desired.customBands,
+                bandCount = bandCount,
+                minMb = minMb,
+                maxMb = maxMb,
+            )
+            mappedValues.forEachIndexed { index, levelMb ->
                 handle.setBandLevel(index.toShort(), levelMb)
             }
-            handle.setEnabled(equalizerEnabled)
-            equalizerAppliedSignature = equalizerStateSignature(sessionId)
+            handle.setEnabled(desired.enabled)
+            equalizerAppliedSignature = equalizerStateSignature(
+                sessionId = sessionId,
+                enabled = desired.enabled,
+                preset = desired.preset,
+                customBands = desired.customBands,
+            )
+            equalizerBandCountCache = bandCount
+            equalizerBandRangeCache = equalizerBandRangeFromMb(minMb, maxMb)
             true
         } catch (error: Exception) {
             equalizerAppliedSignature = null
             AppLog.w(
                 TAG,
-                "应用均衡器状态失败 preset=$equalizerPreset enabled=$equalizerEnabled",
+                "应用均衡器状态失败 preset=${desired.preset} enabled=${desired.enabled}",
                 error,
             )
             false
         }
     }
+
+    private fun performEqualizerRelease() {
+        equalizer?.let(::releaseEqualizerHandle)
+        equalizer = null
+        equalizerBoundSessionId = 0
+        equalizerAppliedSignature = null
+        equalizerAvailable = false
+        equalizerSupported = null
+        equalizerBandCountCache = 0
+        equalizerBandRangeCache = null
+    }
+
+    private data class EqualizerSyncSnapshot(
+        val sessionId: Int,
+        val allowBindWhenDisabled: Boolean,
+        val desired: EqualizerDesiredState,
+    )
 
     private fun releaseEqualizerHandle(handle: Equalizer) {
         try {
@@ -515,12 +754,8 @@ class PlaybackEngine(context: Context) {
         player.setMediaItem(mediaItemBuilder.build(), startPositionMs)
         player.setPlaybackSpeed(speed)
         player.prepare()
-        if (equalizerEnabled) {
-            try {
-                ensureEqualizer()
-            } catch (error: Exception) {
-                AppLog.w(TAG, "播放前绑定均衡器失败 uri=$uri", error)
-            }
+        if (isEqualizerEnabled()) {
+            requestEqualizerSync(readAudioSessionId())
         }
         player.playWhenReady = playWhenReady
         cleanupStaleSubtitleTempFiles()
@@ -671,10 +906,14 @@ class PlaybackEngine(context: Context) {
         retireCurrentSubtitleTempFile()
         cleanupStaleSubtitleTempFiles()
         clearExternalSubtitleOverride()
+        updateEqualizerDesired { _ ->
+            EqualizerDesiredState(
+                enabled = AudioEqualizerPolicy.DEFAULT_ENABLED,
+                preset = AudioEqualizerPolicy.DEFAULT_PRESET,
+                customBands = AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT),
+            )
+        }
         releaseEqualizer()
-        equalizerEnabled = AudioEqualizerPolicy.DEFAULT_ENABLED
-        equalizerPreset = AudioEqualizerPolicy.DEFAULT_PRESET
-        equalizerCustomBands = AudioEqualizerPolicy.valuesFor(EqualizerPreset.FLAT)
         player.stop()
         player.clearMediaItems()
     }

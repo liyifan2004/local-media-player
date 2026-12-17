@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext、runtime.saveable（Saver、rememberSaveable）；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 kotlinx.coroutines（Dispatchers.IO、launch、withContext）
-[OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES、M3uPlaylistExportResult、M3uPlaylistExportPayload、M3uPlaylistExportRejection、M3uPlaylistExportPlan、M3uPlaylistExportSavedState、M3uPlaylistExportSessionStore、M3uPlaylistExportController、rememberM3uPlaylistExport、M3uPlaylistExportSavedStateSaver 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、encodeM3uPlaylistExportSavedState、decodeM3uPlaylistExportSavedState
-[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。条目数上限 M3uPlaylistPolicy.MAX_ENTRY_COUNT、快照字节上限 512KiB 经 planM3uPlaylistExport 校验：空条目静默不启动，超限回调 Failure 拒绝导出。待写入完整条目快照仅保存在进程内有界 M3uPlaylistExportSessionStore（最多 4 份，逐出最旧），rememberSaveable 经 M3uPlaylistExportSavedStateSaver 只保存 token 与条目数/字节数元数据；配置重建后凭 token 取回快照，进程重建 token 丢失时回调 Failure 不静默。Uri 写入在 IO 线程以 UTF-8 buildM3u 完成，取消选择不回调；不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
+[INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberUpdatedState/LocalContext、runtime（collectAsState、saveable.Saver、rememberSaveable）；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 util.AppLog；依赖 kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow.MutableStateFlow/StateFlow/asStateFlow、launch）
+[OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES、M3uPlaylistExportResult、M3uPlaylistExportPayload、M3uPlaylistExportRejection、M3uPlaylistExportPlan、M3uPlaylistExportSavedState、M3uPlaylistExportCompletion、M3uPlaylistExportRunState、M3uPlaylistExportSessionStore、M3uPlaylistExportExecutor、M3uPlaylistExportController、rememberM3uPlaylistExport、M3uPlaylistExportSavedStateSaver 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、encodeM3uPlaylistExportSavedState、decodeM3uPlaylistExportSavedState
+[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。条目数上限 M3uPlaylistPolicy.MAX_ENTRY_COUNT、快照字节上限 512KiB 经 planM3uPlaylistExport 校验：空条目静默不启动，超限回调 Failure 拒绝导出。待写入完整条目快照仅保存在进程内有界 M3uPlaylistExportSessionStore（最多 4 份，逐出最旧），rememberSaveable 经 M3uPlaylistExportSavedStateSaver 只保存 token 与条目数/字节数元数据；配置重建后凭 token 取回快照，进程重建 token 丢失时回调 Failure 不静默。Uri 写入由进程级 M3uPlaylistExportExecutor 在 IO 协程执行并广播运行状态与结果，组合重建仍可恢复导出中状态并消费结果；取消选择不回调；不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,9 +12,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,11 +23,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
+import com.liyifan.oneframe.util.AppLog
 import java.util.LinkedHashMap
 import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal const val M3U_PLAYLIST_EXPORT_MIME_TYPE = "audio/x-mpegurl"
 
@@ -48,6 +55,17 @@ internal sealed interface M3uPlaylistExportResult {
 internal data class M3uPlaylistExportPayload(
     val entries: List<M3uEntry>,
     val suggestedFileName: String,
+)
+
+internal data class M3uPlaylistExportCompletion(
+    val token: String,
+    val result: M3uPlaylistExportResult,
+)
+
+internal data class M3uPlaylistExportRunState(
+    val token: String? = null,
+    val isExporting: Boolean = false,
+    val completion: M3uPlaylistExportCompletion? = null,
 )
 
 internal enum class M3uPlaylistExportRejection {
@@ -147,7 +165,72 @@ internal class M3uPlaylistExportSessionStore(
     }
 }
 
+/**
+ * 进程级 M3U 导出写入执行器：写入任务不随组合销毁取消，运行状态与结果经 StateFlow 广播，
+ * 页面配置重建后继续显示导出中并消费同一 token 的结果；新导出开始时清空未消费的旧结果。
+ */
+internal class M3uPlaylistExportExecutor(
+    private val scope: CoroutineScope,
+) {
+    private val lock = Any()
+    private val _state = MutableStateFlow(M3uPlaylistExportRunState())
+    val state: StateFlow<M3uPlaylistExportRunState> = _state.asStateFlow()
+
+    fun start(token: String, entryCount: Int, write: suspend () -> Boolean) {
+        synchronized(lock) {
+            _state.value = M3uPlaylistExportRunState(token = token, isExporting = true)
+        }
+        scope.launch {
+            val succeeded = try {
+                write()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.w(TAG, "写入 M3U 播放列表失败 token=$token", error)
+                false
+            }
+            synchronized(lock) {
+                if (_state.value.token == token) {
+                    _state.value = M3uPlaylistExportRunState(
+                        token = token,
+                        isExporting = false,
+                        completion = M3uPlaylistExportCompletion(
+                            token = token,
+                            result = if (succeeded) {
+                                M3uPlaylistExportResult.Success(entryCount)
+                            } else {
+                                M3uPlaylistExportResult.Failure
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun consume(token: String) {
+        synchronized(lock) {
+            if (_state.value.completion?.token == token) {
+                _state.value = _state.value.copy(completion = null)
+            }
+        }
+    }
+
+    internal fun resetForTest() {
+        synchronized(lock) {
+            _state.value = M3uPlaylistExportRunState()
+        }
+    }
+
+    private companion object {
+        const val TAG = "M3uPlaylistExportExecutor"
+    }
+}
+
 private val SharedM3uPlaylistExportStore = M3uPlaylistExportSessionStore()
+private val SharedM3uPlaylistExportExecutor = M3uPlaylistExportExecutor(
+    CoroutineScope(SupervisorJob() + Dispatchers.IO),
+)
 
 internal fun exportableM3uEntries(entries: List<M3uEntry>): List<M3uEntry> =
     entries.filter { entry -> M3uPlaylistPolicy.sanitizeUri(entry.uri) != null }
@@ -213,47 +296,52 @@ internal fun rememberM3uPlaylistExport(
     val context = LocalContext.current.applicationContext
     val fallbackTitle = context.getString(com.liyifan.oneframe.R.string.media_fallback_untitled)
     val fallbackStem = context.getString(com.liyifan.oneframe.R.string.playlist_fallback_file_stem)
-    val scope = rememberCoroutineScope()
     val latestOnResult by rememberUpdatedState(onResult)
-    var isExporting by rememberSaveable { mutableStateOf(false) }
+    var isAwaitingDocument by rememberSaveable { mutableStateOf(false) }
+    var activeExportToken by rememberSaveable { mutableStateOf("") }
     var pendingSavedState by rememberSaveable(stateSaver = M3uPlaylistExportSavedStateSaver) {
         mutableStateOf<M3uPlaylistExportSavedState?>(null)
     }
+    val runState by SharedM3uPlaylistExportExecutor.state.collectAsState()
+    val completion = runState.completion
+    LaunchedEffect(completion?.token, activeExportToken) {
+        val current = completion ?: return@LaunchedEffect
+        if (current.token != activeExportToken) return@LaunchedEffect
+        activeExportToken = ""
+        SharedM3uPlaylistExportExecutor.consume(current.token)
+        latestOnResult(current.result)
+    }
+    val isExporting = isAwaitingDocument ||
+        runState.isExporting ||
+        (completion != null && completion.token == activeExportToken)
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(M3U_PLAYLIST_EXPORT_MIME_TYPE),
     ) { uri ->
         val savedState = pendingSavedState
         pendingSavedState = null
+        isAwaitingDocument = false
         val pending = savedState?.let { state -> SharedM3uPlaylistExportStore.take(state.token) }
         if (uri == null) {
-            isExporting = false
+            activeExportToken = ""
             return@rememberLauncherForActivityResult
         }
         if (pending == null) {
-            isExporting = false
+            activeExportToken = ""
             latestOnResult(M3uPlaylistExportResult.Failure)
             return@rememberLauncherForActivityResult
         }
-        scope.launch {
-            val writeSucceeded = withContext(Dispatchers.IO) {
-                runCatching {
-                    writeM3uPlaylistText(context, uri, pending.entries, fallbackTitle)
-                }.isSuccess
-            }
-            isExporting = false
-            latestOnResult(
-                if (writeSucceeded) {
-                    M3uPlaylistExportResult.Success(pending.entries.size)
-                } else {
-                    M3uPlaylistExportResult.Failure
-                },
-            )
+        val token = savedState?.token.orEmpty()
+        activeExportToken = token
+        SharedM3uPlaylistExportExecutor.start(token, pending.entries.size) {
+            runCatching {
+                writeM3uPlaylistText(context, uri, pending.entries, fallbackTitle)
+            }.isSuccess
         }
     }
 
     fun startExport(entries: List<M3uEntry>, suggestedFileName: String) {
-        if (isExporting) return
+        if (isAwaitingDocument || SharedM3uPlaylistExportExecutor.state.value.isExporting) return
         when (val plan = planM3uPlaylistExport(entries, suggestedFileName)) {
             is M3uPlaylistExportPlan.Rejected -> {
                 if (plan.reason != M3uPlaylistExportRejection.EMPTY) {
@@ -263,12 +351,14 @@ internal fun rememberM3uPlaylistExport(
             is M3uPlaylistExportPlan.Ready -> {
                 val savedState = SharedM3uPlaylistExportStore.put(plan.payload)
                 pendingSavedState = savedState
-                isExporting = true
+                activeExportToken = savedState.token
+                isAwaitingDocument = true
                 val launched = runCatching { launcher.launch(plan.payload.suggestedFileName) }
                 if (launched.isFailure) {
                     SharedM3uPlaylistExportStore.discard(savedState.token)
                     pendingSavedState = null
-                    isExporting = false
+                    activeExportToken = ""
+                    isAwaitingDocument = false
                     latestOnResult(M3uPlaylistExportResult.Failure)
                 }
             }

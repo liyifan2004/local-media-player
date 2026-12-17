@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除）
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -47,12 +47,14 @@ class PlayerViewModelTest {
     fun clearHandoffsBefore() {
         PlaybackQueueHandoff.clear()
         ExternalMediaHandoff.clear()
+        PlayerExternalMediaProvenance.clearForTest()
     }
 
     @After
     fun clearHandoffsAfter() {
         PlaybackQueueHandoff.clear()
         ExternalMediaHandoff.clear()
+        PlayerExternalMediaProvenance.clearForTest()
     }
 
     private data class Fixture(
@@ -146,6 +148,7 @@ class PlayerViewModelTest {
             externalScope.cancel()
             PlaybackQueueHandoff.clear()
             ExternalMediaHandoff.clear()
+            PlayerExternalMediaProvenance.clearForTest()
         }
     }
 
@@ -267,6 +270,44 @@ class PlayerViewModelTest {
             assertEquals(PlayerLoadError.EXTERNAL_MEDIA_MISSING, state.loadError)
             assertNull(state.item)
             assertTrue(state.siblings.isEmpty())
+        }
+    }
+
+    @Test
+    fun missing_local_external_file_reports_local_missing_and_network_reports_link_missing() {
+        PlayerExternalMediaProvenance.remember("content://media/external/video/9")
+        runBlocking {
+            val mediaDao = FakeMediaItemDao(initial = baseItems())
+            val folderDao = FakeImportedFolderDao(
+                initial = listOf(
+                    ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+                ),
+                mediaDao = mediaDao,
+            )
+            val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repository = MediaRepository(
+                folderDao = folderDao,
+                mediaItemDao = mediaDao,
+                externalScope = externalScope,
+                tagDao = FakeTagDao(),
+            )
+            try {
+                val localMissing = PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID)
+                assertEquals(
+                    PlayerLoadError.EXTERNAL_LOCAL_MEDIA_MISSING,
+                    localMissing.awaitLoaded().loadError,
+                )
+
+                PlayerExternalMediaProvenance.remember("https://example.com/lost.mp4")
+                val networkMissing = PlayerViewModel(repository, mediaId = EXTERNAL_MEDIA_ID)
+                assertEquals(
+                    PlayerLoadError.EXTERNAL_MEDIA_MISSING,
+                    networkMissing.awaitLoaded().loadError,
+                )
+            } finally {
+                externalScope.cancel()
+                PlayerExternalMediaProvenance.clearForTest()
+            }
         }
     }
 

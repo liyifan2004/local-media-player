@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback.PlaybackSessionLifecycle、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（Dispatchers）、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback.PlaybackSessionLifecycle、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
 [OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、服务会话结束广播清除定时、新会话不恢复旧记录）
-[POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，退出/服务停止时清理持久化。 
+[POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，退出/服务停止时清理持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.playback.PlaybackSessionLifecycle
 import com.liyifan.oneframe.testing.MainDispatcherRule
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.After
@@ -63,8 +64,16 @@ class PlaybackSessionHolderTest {
         val storage = FakeStorage()
         val firstOwner = Any()
         val secondOwner = Any()
-        val first = PlaybackSessionHolder.acquireSleepTimer(owner = firstOwner, storage = storage)
-        val second = PlaybackSessionHolder.acquireSleepTimer(owner = secondOwner, storage = storage)
+        val first = PlaybackSessionHolder.acquireSleepTimer(
+            owner = firstOwner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
+        val second = PlaybackSessionHolder.acquireSleepTimer(
+            owner = secondOwner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
         assertSame(first, second)
         assertEquals(1, storage.loadCount)
 
@@ -81,7 +90,11 @@ class PlaybackSessionHolderTest {
         assertNull(storage.stored)
         assertTrue(storage.clearCount >= 1)
 
-        val third = PlaybackSessionHolder.acquireSleepTimer(owner = Any(), storage = storage)
+        val third = PlaybackSessionHolder.acquireSleepTimer(
+            owner = Any(),
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
         assertNotSame(first, third)
         assertFalse(third.isEndOfCurrent())
     }
@@ -90,7 +103,11 @@ class PlaybackSessionHolderTest {
     fun playback_session_stopped_clears_storage_and_cancels_shared_timer() {
         val storage = FakeStorage()
         val owner = Any()
-        val coordinator = PlaybackSessionHolder.acquireSleepTimer(owner = owner, storage = storage)
+        val coordinator = PlaybackSessionHolder.acquireSleepTimer(
+            owner = owner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
         coordinator.applyTimerState(SleepTimerState(option = SleepTimerOption.END_OF_CURRENT), null)
         assertTrue(storage.stored != null)
 

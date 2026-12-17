@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines.test（runTest、advanceTimeBy、advanceUntilIdle）、domain（SleepTimerOption、SleepTimerPolicy、SleepTimerState）与主源码 ui.player（PlayerSleepTimerCoordinator、SleepTimerStorage、StoredSleepTimer）
-[OUTPUT]: 导出 PlayerSleepTimerCoordinatorTest（到期渐弱暂停清理与完成事件、END_OF_CURRENT 消费清除、wall-clock 快照恢复与过期清理测试）
-[POS]: ui/player 睡眠定时协调器的 JVM 单元测试；用测试调度器虚拟时间驱动倒计时与渐弱，验证离开播放页后的后台定时暂停与「播完当前」停止。
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines.test（runTest、advanceTimeBy、advanceUntilIdle、runCurrent、UnconfinedTestDispatcher、StandardTestDispatcher）、domain（SleepTimerOption、SleepTimerPolicy、SleepTimerState）与主源码 ui.player（PlayerSleepTimerCoordinator、SleepTimerRestoreOutcome、resolveSleepTimerRestore、SleepTimerStorage、StoredSleepTimer）
+[OUTPUT]: 导出 PlayerSleepTimerCoordinatorTest（到期渐弱暂停清理与完成事件、END_OF_CURRENT 消费清除、异步 wall-clock 快照恢复与过期清理、恢复期间用户写入不被迟到恢复覆盖、纯恢复解析测试）
+[POS]: ui/player 睡眠定时协调器的 JVM 单元测试；用测试调度器虚拟时间驱动倒计时与渐弱与异步持久化恢复，验证离开播放页后的后台定时暂停与「播完当前」停止。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,8 +11,11 @@ import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,7 +53,9 @@ class PlayerSleepTimerCoordinatorTest {
             baseVolumeLevel = { 1f },
             nowElapsedRealtime = { testScheduler.currentTime },
             nowWall = { testScheduler.currentTime },
+            restoreDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
+        runCurrent()
         val deadline = SleepTimerPolicy.start(SleepTimerOption.FIFTEEN, testScheduler.currentTime)
         coordinator.applyTimerState(deadline, remainingLabel = "15:00")
         assertTrue(coordinator.state.value.isActive)
@@ -76,7 +81,9 @@ class PlayerSleepTimerCoordinatorTest {
             scope = backgroundScope,
             nowElapsedRealtime = { testScheduler.currentTime },
             nowWall = { testScheduler.currentTime },
+            restoreDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
+        runCurrent()
         coordinator.applyTimerState(
             SleepTimerState(option = SleepTimerOption.END_OF_CURRENT),
             remainingLabel = null,
@@ -105,7 +112,9 @@ class PlayerSleepTimerCoordinatorTest {
             scope = backgroundScope,
             nowElapsedRealtime = { 1_000L },
             nowWall = { 10_000L },
+            restoreDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
+        runCurrent()
         assertEquals(SleepTimerOption.THIRTY, coordinator.state.value.option)
         assertEquals("01:00", coordinator.remainingText.value)
         assertEquals(61_000L, coordinator.state.value.deadlineElapsedRealtimeMs)
@@ -122,8 +131,84 @@ class PlayerSleepTimerCoordinatorTest {
             scope = backgroundScope,
             nowElapsedRealtime = { 1_000L },
             nowWall = { 10_000L },
+            restoreDispatcher = UnconfinedTestDispatcher(testScheduler),
         )
+        runCurrent()
         assertFalse(expired.state.value.isActive)
         assertNull(expiredStorage.stored)
+    }
+
+    @Test
+    fun restore_runs_off_main_with_safe_default_and_user_write_wins() = runTest {
+        val storage = FakeStorage(
+            StoredSleepTimer(
+                optionKey = SleepTimerOption.THIRTY.name,
+                wallDeadlineMs = 10_000L + 60_000L,
+                customMinutes = null,
+            ),
+        )
+        val restoreDispatcher = StandardTestDispatcher(testScheduler)
+        val coordinator = PlayerSleepTimerCoordinator(
+            storage = storage,
+            scope = backgroundScope,
+            nowElapsedRealtime = { 1_000L },
+            nowWall = { 10_000L },
+            restoreDispatcher = restoreDispatcher,
+        )
+        // 构造后尚未执行 IO 恢复：保持空定时安全默认，不阻塞首帧。
+        assertEquals(0, storage.loadCount)
+        assertFalse(coordinator.state.value.isActive)
+
+        coordinator.applyTimerState(
+            SleepTimerState(option = SleepTimerOption.END_OF_CURRENT),
+            remainingLabel = null,
+        )
+        advanceUntilIdle()
+        assertEquals("迟到的持久化恢复不得覆盖用户新写入的定时", SleepTimerOption.END_OF_CURRENT, coordinator.state.value.option)
+        assertTrue(coordinator.isEndOfCurrent())
+    }
+
+    @Test
+    fun resolve_restore_validates_options_and_deadlines() {
+        assertEquals(
+            SleepTimerRestoreOutcome.None,
+            resolveSleepTimerRestore(stored = null, nowElapsedRealtimeMs = 1_000L, nowWallMs = 10_000L),
+        )
+        assertEquals(
+            SleepTimerRestoreOutcome.Invalid,
+            resolveSleepTimerRestore(
+                stored = StoredSleepTimer(
+                    optionKey = SleepTimerOption.THIRTY.name,
+                    wallDeadlineMs = 5_000L,
+                    customMinutes = null,
+                ),
+                nowElapsedRealtimeMs = 1_000L,
+                nowWallMs = 10_000L,
+            ),
+        )
+        assertEquals(
+            SleepTimerRestoreOutcome.Invalid,
+            resolveSleepTimerRestore(
+                stored = StoredSleepTimer(
+                    optionKey = SleepTimerOption.THIRTY.name,
+                    wallDeadlineMs = null,
+                    customMinutes = null,
+                ),
+                nowElapsedRealtimeMs = 1_000L,
+                nowWallMs = 10_000L,
+            ),
+        )
+        val restoredEnd = resolveSleepTimerRestore(
+            stored = StoredSleepTimer(
+                optionKey = SleepTimerOption.END_OF_CURRENT.name,
+                wallDeadlineMs = null,
+                customMinutes = null,
+            ),
+            nowElapsedRealtimeMs = 1_000L,
+            nowWallMs = 10_000L,
+        )
+        assertTrue(restoredEnd is SleepTimerRestoreOutcome.Restore)
+        assertEquals(SleepTimerOption.END_OF_CURRENT, (restoredEnd as SleepTimerRestoreOutcome.Restore).state.option)
+        assertNull(restoredEnd.remainingText)
     }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、M3uPlaylistExportSessionStore、M3uPlaylistExportSavedState、encode/decodeM3uPlaylistExportSavedState、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES）与 domain（M3uEntry、M3uPlaylistPolicy）
-[OUTPUT]: 导出 M3uPlaylistExportControllerTest（可导出条目过滤、空条目返回 null、建议文件名规则、载荷快照、条目数与字节上限边界及超限拒绝、轻量保存状态编码往返与损坏回退、进程内缓存 token 恢复/缺失/逐出、以及源码门禁测试）
-[POS]: ui/components 的公共 M3U 导出控制器单元测试。锁定空白/控制字符 URI 过滤、条目顺序与数量、建议文件名复用 M3uPlaylistPolicy 规则、明确的条目数与字节上限拒绝、rememberSaveable 仅保存 token/上限元数据且配置重建经进程内缓存恢复、token 丢失回调 Failure 不静默。
+[INPUT]: 依赖 JUnit 4、java.io.File、kotlinx.coroutines.test（runTest、advanceUntilIdle）与 test/testing.KotlinSourceScanner；依赖主源码 ui.components（exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、M3uPlaylistExportSessionStore、M3uPlaylistExportExecutor、M3uPlaylistExportRunState、M3uPlaylistExportSavedState、encode/decodeM3uPlaylistExportSavedState、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES）与 domain（M3uEntry、M3uPlaylistPolicy）
+[OUTPUT]: 导出 M3uPlaylistExportControllerTest（可导出条目过滤、空条目返回 null、建议文件名规则、载荷快照、条目数与字节上限边界及超限拒绝、轻量保存状态编码往返与损坏回退、进程内缓存 token 恢复/缺失/逐出、进程级导出执行器完成与重建恢复、以及源码门禁测试）
+[POS]: ui/components 的公共 M3U 导出控制器单元测试。锁定空白/控制字符 URI 过滤、条目顺序与数量、建议文件名复用 M3uPlaylistPolicy 规则、明确的条目数与字节上限拒绝、rememberSaveable 仅保存 token/上限元数据且配置重建经进程内缓存恢复、token 丢失回调 Failure 不静默、导出写入移出组合域后进程级执行器状态与结果可恢复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,12 +12,17 @@ import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import com.liyifan.oneframe.testing.KotlinSourceScanner
 import java.io.File
 import java.util.TimeZone
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+@OptIn(ExperimentalCoroutinesApi::class)
 
 class M3uPlaylistExportControllerTest {
     private val utc: TimeZone = TimeZone.getTimeZone("UTC")
@@ -318,6 +323,57 @@ class M3uPlaylistExportControllerTest {
                 """if\s*\(\s*pending\s*==\s*null\s*\)\s*\{[^}]*latestOnResult\s*\(\s*M3uPlaylistExportResult\.Failure\s*\)""",
             ).containsMatchIn(code),
         )
+        assertTrue(
+            "写入任务必须交给进程级 M3uPlaylistExportExecutor 而非组合协程作用域",
+            code.contains("SharedM3uPlaylistExportExecutor.start(") &&
+                code.contains("SharedM3uPlaylistExportExecutor.state.collectAsState()") &&
+                code.contains("M3uPlaylistExportExecutor(") &&
+                !code.contains("rememberCoroutineScope()"),
+        )
+        assertTrue(
+            "配置重建需保存活跃 token 并监听结果完成以恢复导出中状态",
+            code.contains("var activeExportToken by rememberSaveable") &&
+                code.contains("var isAwaitingDocument by rememberSaveable") &&
+                code.contains("SharedM3uPlaylistExportExecutor.consume(current.token)"),
+        )
         assertNotNull(M3uPlaylistExportSavedStateSaver)
+    }
+
+    @Test
+    fun executor_survives_caller_scope_and_emits_success_failure_and_recovery_state() = runTest {
+        val executor = M3uPlaylistExportExecutor(backgroundScope)
+        val gate = CompletableDeferred<Unit>()
+        executor.start(token = "m3u-1", entryCount = 3) {
+            gate.await()
+            true
+        }
+        assertTrue(executor.state.value.isExporting)
+        assertEquals("m3u-1", executor.state.value.token)
+        assertNull(executor.state.value.completion)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(executor.state.value.isExporting)
+        assertEquals(
+            M3uPlaylistExportCompletion(
+                token = "m3u-1",
+                result = M3uPlaylistExportResult.Success(3),
+            ),
+            executor.state.value.completion,
+        )
+        executor.consume("m3u-1")
+        assertNull(executor.state.value.completion)
+
+        executor.start(token = "m3u-2", entryCount = 2) {
+            throw IllegalStateException("写入失败")
+        }
+        advanceUntilIdle()
+        assertEquals(
+            M3uPlaylistExportCompletion(
+                token = "m3u-2",
+                result = M3uPlaylistExportResult.Failure,
+            ),
+            executor.state.value.completion,
+        )
     }
 }
