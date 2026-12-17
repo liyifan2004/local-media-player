@@ -122,7 +122,7 @@ class HistoryViewModelTest {
 
         override fun dispatch(context: CoroutineContext, block: Runnable) {
             dispatchCount++
-            delegate.dispatch(context, block)
+            block.run()
         }
     }
 

@@ -133,7 +133,7 @@ class ThemeAuditScreenshotTest {
                             onClearFilters = {},
                             onClearSearch = {},
                             initialScroll = null,
-                            onSaveScroll = { _, _ -> },
+                            onSaveScroll = { _, _, _ -> },
                         )
                     }
                 }
@@ -426,7 +426,7 @@ class ThemeAuditScreenshotTest {
                             onClearFilters = {},
                             onClearSearch = {},
                             initialScroll = null,
-                            onSaveScroll = { _, _ -> },
+                            onSaveScroll = { _, _, _ -> },
                         )
                     }
                 }

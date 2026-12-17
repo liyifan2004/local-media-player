@@ -142,10 +142,12 @@ private fun openFolderFromPlayer(
     folderId: Long,
     path: String,
 ) {
-    val existingFolderId = navController.currentBackStack.value
-        .lastOrNull { it.destination.route == Routes.FOLDER }
-        ?.arguments
-        ?.getLong(Routes.ARG_FOLDER_ID)
+    val previous = navController.previousBackStackEntry
+    val existingFolderId = if (previous?.destination?.route == Routes.FOLDER) {
+        previous.arguments?.getLong(Routes.ARG_FOLDER_ID)
+    } else {
+        null
+    }
     if (resolvePlayerOpenDirectoryAction(existingFolderId, folderId) ==
         PlayerOpenDirectoryAction.POP_TO_EXISTING_FOLDER &&
         navController.popBackStack(Routes.FOLDER, inclusive = false)
