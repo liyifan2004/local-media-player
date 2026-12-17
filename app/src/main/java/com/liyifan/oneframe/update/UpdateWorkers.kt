@@ -76,6 +76,8 @@ class UpdateCheckWorker(
     }
 }
 
+private const val MAX_DOWNLOAD_RETRY_ATTEMPTS = 3
+
 class UpdateDownloadWorker(
     appContext: Context,
     params: WorkerParameters,
@@ -84,6 +86,12 @@ class UpdateDownloadWorker(
         val manager = UpdateManager.getInstance(applicationContext)
         if (manager.isOfflineModeEnabled()) return Result.success()
         val finished = manager.backgroundDownload()
-        return if (finished) Result.success() else Result.retry()
+        return if (finished) {
+            Result.success()
+        } else if (runAttemptCount < MAX_DOWNLOAD_RETRY_ATTEMPTS) {
+            Result.retry()
+        } else {
+            Result.failure()
+        }
     }
 }

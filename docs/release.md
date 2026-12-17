@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.8.8 已发布：优化更新下载：连接超时提升至 30 秒、读取 60 秒，最多 4 次自动重试并支持 HTTP Range 断点续传、完整性校验与超时友好提示；应用根层新增全局更新提示条，发现新版本、自动开始下载、等待 Wi-Fi、下载失败重试与播放页就绪安装均可在任意页面看到；releases/latest 重定向指向 v0.8.8。
 - v0.8.7 已发布：将「黑框白芯」图标中央的播放三角内部填充为纯黑，外围保持全黑、文件夹内部保持白色，更新相关品牌文档与功能台账；releases/latest 重定向指向 v0.8.7。
 - v0.8.6 已发布：修正「黑框白芯」图标外围填充：改为在完整画布透明边距上执行洪水填充，确保最外圈线框以外的区域全部涂黑、线框内部保持白色，解决此前因裁切边界导致白色泄漏到外框外的问题；releases/latest 重定向指向 v0.8.6。
 - v0.8.5 已发布：允许用户在设置 → 外观 → 应用图标自由切换三款图标：浅色原版、深色反色（黑底白线）、黑框白芯（外围涂黑、中间保持白色）；通过三个 LAUNCHER activity-alias 与 AppIconManager 免重启切换，持久化 app_icon_style 并在启动/切换/恢复默认时同步；新增图标选择预览卡片、3 个单元测试与别名切换仪器测试；releases/latest 重定向指向 v0.8.5。
@@ -223,4 +224,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=173 / versionName=0.8.7`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=174 / versionName=0.8.8`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

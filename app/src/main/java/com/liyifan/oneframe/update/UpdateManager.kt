@@ -405,6 +405,23 @@ class UpdateManager private constructor(context: Context) {
                     throw error
                 } catch (error: Exception) {
                     val downloadError = error as? UpdateDownloadException
+                    val isTimeout = downloadError?.kind == UpdateErrorKind.DOWNLOAD_TIMEOUT ||
+                        error is java.net.SocketTimeoutException ||
+                        error.message?.contains("timeout", ignoreCase = true) == true
+                    if (isTimeout) {
+                        _state.update {
+                            it.copy(
+                                downloading = false,
+                                downloadProgress = null,
+                                waitingForWifi = false,
+                            ).withUpdateError(
+                                kind = UpdateErrorKind.DOWNLOAD_TIMEOUT,
+                                message = "下载更新超时，请检查网络后重试",
+                                detail = null,
+                            )
+                        }
+                        return false
+                    }
                     val detailKind = downloadError?.kind
                         ?: if (error.message.isNullOrBlank()) {
                             UpdateErrorKind.RETRY_LATER

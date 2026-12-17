@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1097** 个单元测试 + **68** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 68/68 通过），全部通过。
+> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1101** 个单元测试 + **68** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 68/68 通过），全部通过。
 
 ## 1. 工程与环境
 
@@ -89,7 +89,7 @@
 | TDD 流程：功能先写失败测试再实现 | 本轮任务 3 | ✅ | 新增 6 个测试类 + 1 个扩展（共 58 用例），红灯→绿灯记录于开发过程 | 为 Compose UI 交互补充仪器测试（androidTest） |
 | 功能账簿 | 本轮任务 2 | ✅ | 本文档 | 每次提交同步 |
 | 统一设计系统规范（YAML 参数头 + 五段正文 + 设计禁令 + 速查卡，八套主题、AA 三级文字、等宽数字、4dp 间距、6/10/12/16/24 圆角、1dp 发丝描边） | 本轮任务 4 + 整体设计优化 | ✅ | `docs/design-system.md`；`PaletteContrastTest` | 新页面按检查清单评审 |
-| 动效 Token 与源码门禁：`MotionDuration` 六档时长、`MotionEasing.Emphasized` 统一转场/浮层/缩略图/选中变色；源码扫描禁止 `ui/theme` 外硬编码颜色与数字 tween 曲线；图形色 ≥3:1 对比度测试 | 设计系统架构落盘（VIS-F5/F6/F12/A18） | ✅ | `DesignSystemGateTest`（3）、`PaletteContrastTest` 非文本对比度；1097 单测 + 68 仪器测试通过 | HUD 缩放入场与更多动效后续按需治理 |
+| 动效 Token 与源码门禁：`MotionDuration` 六档时长、`MotionEasing.Emphasized` 统一转场/浮层/缩略图/选中变色；源码扫描禁止 `ui/theme` 外硬编码颜色与数字 tween 曲线；图形色 ≥3:1 对比度测试 | 设计系统架构落盘（VIS-F5/F6/F12/A18） | ✅ | `DesignSystemGateTest`（3）、`PaletteContrastTest` 非文本对比度；1101 单测 + 68 仪器测试通过 | HUD 缩放入场与更多动效后续按需治理 |
 | UI/UX 系统性重构：通用组件库（AppTopBar/按钮/区块标题/面包屑/空态/ChoiceChip/时长角标与进度条）并重构首页/目录/导入/设置/播放器 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器竖屏/横屏、极光/暖琥珀截图；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 通过 | 补充 Compose UI 截图测试；其余两套主题人工巡检 |
 | 播放器拆分与交互修复：`PlayerRoute`/`PlayerScreen`/`PlayerScreenEffects`/`PlayerAudioLayout`/`PlayerControls`/`PlayerSheets`/`PlayerStateViews`（最大文件 ≤800 行）；音频单击不隐藏控件、拖动/纵向手势暂停自动隐藏、进度条 48dp 热区与拖动时间气泡、弹层关闭提交设置 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证拖动时间气泡、长按提示、播完弹层、音频横竖屏 | 补充手势自动化测试 |
 | 导入页信息减法：根目录隐藏面包屑、文件夹与直属媒体分组容器、底部操作栏仅在有选中项时出现 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证根目录/选中态/子目录面包屑 | — |
@@ -118,6 +118,8 @@
 | v0.8.6 黑框白芯图标修正：在完整画布透明边距上执行外围洪水填充，避免裁切边界阻断填充导致白色泄漏，确保最外圈线框外全部为黑色、线框内部保持白色 | 用户反馈 2026-12-17 | ✅ | 透明底与黑底合成预览检查、`assembleDebug`、`lintDebug`、Release 构建 | 正式图标定稿后替换 |
 
 | v0.8.7 黑框白芯三角填充：将中央播放三角内部洪水填充为纯黑，与黑色外围和白色文件夹内部形成清晰对比；同步更新文档台账与图标说明 | 用户反馈 2026-12-17 | ✅ | 黑底合成预览检查、`assembleDebug`、`lintDebug`、Release 构建 | 正式图标定稿后替换 |
+
+| v0.8.8 更新下载增强与全局提示条：下载器连接 30s/读取 60s、4 次自动退避重试、HTTP Range 断点续传与完整性校验，超时映射 DOWNLOAD_TIMEOUT；根层新增 UpdateStatusBannerHost 展示发现新版本/自动下载进度/等待 Wi-Fi/失败重试/播放页就绪安装，安全区避让并自动收起；新增 4 个单元测试 | 用户反馈 2026-12-17 | ✅ | `testDebugUnitTest` 1101、`connectedDebugAndroidTest` 68、`lintDebug`、Release 构建 | 真机弱网下载回归 |
 
 ## 8. 明确待办（后续迭代）
 

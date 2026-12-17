@@ -54,4 +54,11 @@
     <string name="update_error_read_package_signature_failed">Unable to read update package signature.</string>
     <string name="update_error_read_installed_signature_failed">Unable to read current app signature.</string>
     <string name="update_error_signature_mismatch">Update package signature does not match the app.</string>
+
+    <string name="update_error_download_timeout">Update download timed out. Check your network and try again.</string>
+    <string name="update_banner_found">New version %1$s found, preparing to download…</string>
+    <string name="update_banner_downloading">New version %1$s found, downloading automatically…</string>
+    <string name="update_banner_downloading_progress">Downloading v%1$s… %2$d%%</string>
+    <string name="update_banner_waiting_wifi">New version %1$s found. It will download automatically on Wi-Fi.</string>
+    <string name="update_banner_ready">New version %1$s downloaded</string>
 </resources>

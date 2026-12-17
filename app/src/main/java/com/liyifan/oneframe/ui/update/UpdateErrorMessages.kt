@@ -33,6 +33,7 @@ internal fun localizedUpdateError(
         R.string.update_error_download_failed,
         localizedUpdateErrorDetail(detail, detailKind),
     )
+    UpdateErrorKind.DOWNLOAD_TIMEOUT -> stringResource(R.string.update_error_download_timeout)
     UpdateErrorKind.CHECK_FAILED -> stringResource(
         R.string.update_error_check_failed,
         localizedUpdateErrorDetail(detail, detailKind),
@@ -64,6 +65,7 @@ internal fun updateErrorResourceId(kind: UpdateErrorKind): Int = when (kind) {
     UpdateErrorKind.PACKAGE_MISSING -> R.string.update_error_package_missing
     UpdateErrorKind.INVALID_PACKAGE_PATH -> R.string.update_error_invalid_package_path
     UpdateErrorKind.DOWNLOAD_FAILED -> R.string.update_error_download_failed
+    UpdateErrorKind.DOWNLOAD_TIMEOUT -> R.string.update_error_download_timeout
     UpdateErrorKind.CHECK_FAILED -> R.string.update_error_check_failed
     UpdateErrorKind.OPEN_PERMISSION_SETTINGS_FAILED ->
         R.string.update_error_open_permission_settings_failed
@@ -150,6 +152,7 @@ internal fun localizedUpdateErrorMessage(message: String): String = when {
         stringResource(R.string.update_error_package_missing)
     message == "更新包路径不合法，请重新检查更新" ->
         stringResource(R.string.update_error_invalid_package_path)
+    message.startsWith(DOWNLOAD_TIMEOUT_PREFIX) -> stringResource(R.string.update_error_download_timeout)
     message.startsWith(DOWNLOAD_FAILED_PREFIX) -> {
         val detail = localizedLegacyDetail(message.removePrefix(DOWNLOAD_FAILED_PREFIX))
         stringResource(R.string.update_error_download_failed, detail)
@@ -173,6 +176,7 @@ internal fun localizedUpdateErrorMessage(message: String): String = when {
     else -> message
 }
 
+private const val DOWNLOAD_TIMEOUT_PREFIX = "下载更新超时："
 private const val DOWNLOAD_FAILED_PREFIX = "下载更新失败："
 private const val CHECK_FAILED_PREFIX = "检查更新失败："
 private const val OPEN_PERMISSION_SETTINGS_FAILED_PREFIX = "无法打开安装权限设置："

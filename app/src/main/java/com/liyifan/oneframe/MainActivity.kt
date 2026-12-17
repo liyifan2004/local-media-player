@@ -58,6 +58,7 @@ import com.liyifan.oneframe.ui.theme.toPalette
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateLifecycleEffect
 import com.liyifan.oneframe.ui.update.UpdatePromptHost
+import com.liyifan.oneframe.ui.update.UpdateStatusBannerHost
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -354,6 +355,7 @@ class MainActivity : ComponentActivity() {
                             pendingDeepLink = deepLink,
                             onDeepLinkHandled = { pendingDeepLink.value = null },
                         )
+                        UpdateStatusBannerHost(container.updateManager)
                         UpdatePromptHost(container.updateManager)
                     }
                 }

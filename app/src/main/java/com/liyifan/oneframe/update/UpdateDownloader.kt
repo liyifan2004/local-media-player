@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net.HttpURLConnection/URL、kotlinx.coroutines.Dispatchers/withContext、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
-[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（分块下载 APK 到 filesDir/updates、按字节节流回调已下载/总字节、校验 GitHub HTTPS 下载地址与重定向、校验包名/版本名/versionCode/签名证书摘要与当前应用一致、清理旧包；失败时抛出携带 UpdateErrorKind 与原中文文案的 UpdateDownloadException）与内部纯函数 shouldReportProgress
-[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；只使用白名单内的 GitHub HTTPS 公开资产地址，不修改系统或其它应用数据；校验失败抛出结构化错误类型供 UI 映射本地化资源。
+[INPUT]: 依赖 android.content.Context、PackageInfo、PackageManager、Build、BuildConfig、java.io.File、java.net（HttpURLConnection/URL/SocketTimeoutException/SocketException/ConnectException）、kotlinx.coroutines（Dispatchers、delay、withContext）、同包 UpdateVerification 与 UpdateModels（UpdateErrorKind/UpdateDownloadException）
+[OUTPUT]: 导出 UpdateDownloader.download(release, onProgress)（4 次自动重试、30s 连接 / 60s 读取超时、HTTP Range 断点续传、按字节节流进度、GitHub HTTPS 白名单与重定向校验、APK 包名/版本/签名校验与旧包清理；超时映射 DOWNLOAD_TIMEOUT）与内部纯函数 shouldReportProgress、parseContentRangeTotal
+[POS]: update 包的 APK 下载器。UpdateManager 在后台协程或 WorkManager 中调用它并订阅下载进度；网络超时、连接失败与 5xx 自动退避重试并从已下载字节续传，校验失败抛出结构化错误类型供 UI 映射本地化资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,9 +13,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import com.liyifan.oneframe.BuildConfig
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class UpdateDownloader(private val context: Context) {
@@ -28,20 +34,30 @@ class UpdateDownloader(private val context: Context) {
         val directory = updatesDirectory().apply { mkdirs() }
         val tempFile = File(directory, "download-${release.versionName}.tmp")
         val targetFile = File(directory, "update-${release.versionName}.apk")
-        try {
-            downloadToFile(release.apkUrl, tempFile, onProgress)
-            validateDownloadedApk(tempFile, release.versionName)
-            if (targetFile.exists()) targetFile.delete()
-            if (!tempFile.renameTo(targetFile)) {
-                tempFile.copyTo(targetFile, overwrite = true)
-                tempFile.delete()
+        var lastError: Exception? = null
+        for (attempt in 1..MAX_ATTEMPTS) {
+            try {
+                downloadToFile(release.apkUrl, tempFile, onProgress)
+                validateDownloadedApk(tempFile, release.versionName)
+                if (targetFile.exists()) targetFile.delete()
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.copyTo(targetFile, overwrite = true)
+                    tempFile.delete()
+                }
+                cleanupOldFiles(directory, targetFile)
+                return@withContext targetFile
+            } catch (error: Exception) {
+                lastError = error
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (!isRetryable(error) || attempt == MAX_ATTEMPTS) {
+                    tempFile.delete()
+                    throw normalizeFinalError(error)
+                }
+                delay(RETRY_BASE_DELAY_MS * attempt)
             }
-            cleanupOldFiles(directory, targetFile)
-            return@withContext targetFile
-        } catch (error: Exception) {
-            tempFile.delete()
-            throw error
         }
+        tempFile.delete()
+        throw normalizeFinalError(lastError ?: IOException("下载失败"))
     }
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UPDATES_DIRECTORY)
@@ -60,13 +76,18 @@ class UpdateDownloader(private val context: Context) {
                     message = "更新下载地址不安全：仅支持 GitHub HTTPS 链接",
                 )
             }
+            val existingBytes = if (destination.exists()) destination.length().coerceAtLeast(0L) else 0L
             val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 30_000
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", "oneframe-player-updater")
                 setRequestProperty("Accept", "application/octet-stream")
+                setRequestProperty("Accept-Encoding", "identity")
+                if (existingBytes > 0L) {
+                    setRequestProperty("Range", "bytes=$existingBytes-")
+                }
             }
             try {
                 connection.connect()
@@ -100,6 +121,11 @@ class UpdateDownloader(private val context: Context) {
                         }
                     continue
                 }
+                if (code == 416 && existingBytes > 0L) {
+                    // 本地临时文件长度超出服务器资源，丢弃后从头下载。
+                    destination.delete()
+                    continue
+                }
                 if (code !in 200..299) {
                     throw UpdateDownloadException(
                         kind = UpdateErrorKind.DOWNLOAD_HTTP_STATUS,
@@ -107,13 +133,28 @@ class UpdateDownloader(private val context: Context) {
                         detail = code.toString(),
                     )
                 }
-                val totalBytes = connection.contentLengthLong
-                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
-                var downloadedBytes = 0L
-                var lastReportedBytes = 0L
+                val isPartial = code == 206 && existingBytes > 0L
+                val contentLength = connection.contentLengthLong
+                val totalBytes = when {
+                    isPartial -> {
+                        val rangeTotal = parseContentRangeTotal(connection.getHeaderField("Content-Range"))
+                        when {
+                            rangeTotal != null -> rangeTotal
+                            contentLength >= 0L -> existingBytes + contentLength
+                            else -> -1L
+                        }
+                    }
+                    else -> contentLength
+                }
+                var downloadedBytes = if (isPartial) existingBytes else 0L
+                var lastReportedBytes = downloadedBytes
                 var lastReportedAtMs = System.nanoTime() / NANOS_PER_MILLI
+                if (isPartial) {
+                    onProgress(downloadedBytes, totalBytes)
+                }
+                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
                 connection.inputStream.use { input ->
-                    destination.outputStream().use { output ->
+                    FileOutputStream(destination, isPartial).use { output ->
                         while (true) {
                             val read = input.read(buffer)
                             if (read < 0) break
@@ -134,6 +175,9 @@ class UpdateDownloader(private val context: Context) {
                     }
                 }
                 onProgress(downloadedBytes, totalBytes)
+                if (totalBytes > 0L && downloadedBytes < totalBytes) {
+                    throw IOException("下载不完整：$downloadedBytes/$totalBytes")
+                }
                 return
             } finally {
                 connection.disconnect()
@@ -198,6 +242,37 @@ class UpdateDownloader(private val context: Context) {
         }
     }
 
+    private fun isRetryable(error: Exception): Boolean = when (error) {
+        is UpdateDownloadException -> error.kind == UpdateErrorKind.DOWNLOAD_HTTP_STATUS &&
+            error.detail?.toIntOrNull()?.let { it == 408 || it == 429 || it in 500..599 } == true
+        is SocketTimeoutException,
+        is ConnectException,
+        is SocketException,
+        -> true
+        is IOException -> true
+        else -> false
+    }
+
+    private fun normalizeFinalError(error: Exception): Exception {
+        if (error is SocketTimeoutException) {
+            return UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_TIMEOUT,
+                message = "下载更新超时，请检查网络后重试",
+                detail = error.message,
+            )
+        }
+        if (error.message?.contains("timeout", ignoreCase = true) == true &&
+            error !is UpdateDownloadException
+        ) {
+            return UpdateDownloadException(
+                kind = UpdateErrorKind.DOWNLOAD_TIMEOUT,
+                message = "下载更新超时，请检查网络后重试",
+                detail = error.message,
+            )
+        }
+        return error
+    }
+
     private fun loadArchiveInfo(file: File): PackageInfo? {
         val packageManager = appContext.packageManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -246,8 +321,11 @@ class UpdateDownloader(private val context: Context) {
     }
 
     private fun cleanupOldFiles(directory: File, keepFile: File) {
+        val keepTemp = File(directory, "download-${keepFile.name.removePrefix("update-").removeSuffix(".apk")}.tmp")
         directory.listFiles()?.forEach { file ->
-            if (file != keepFile && (file.name.endsWith(".apk") || file.name.endsWith(".tmp"))) {
+            if (file != keepFile && file != keepTemp &&
+                (file.name.endsWith(".apk") || file.name.endsWith(".tmp"))
+            ) {
                 file.delete()
             }
         }
@@ -256,6 +334,10 @@ class UpdateDownloader(private val context: Context) {
     companion object {
         const val UPDATES_DIRECTORY = "updates"
         private const val MAX_REDIRECTS = 5
+        private const val MAX_ATTEMPTS = 4
+        private const val CONNECT_TIMEOUT_MS = 30_000
+        private const val READ_TIMEOUT_MS = 60_000
+        private const val RETRY_BASE_DELAY_MS = 1_000L
         private const val DOWNLOAD_BUFFER_BYTES = 32 * 1024
         private const val PROGRESS_THROTTLE_MS = 100L
         private const val PROGRESS_THROTTLE_BYTES = 64L * 1024L
@@ -268,5 +350,12 @@ class UpdateDownloader(private val context: Context) {
         ): Boolean =
             elapsedSinceLastReportMs >= PROGRESS_THROTTLE_MS ||
                 downloadedBytes - lastReportedBytes >= PROGRESS_THROTTLE_BYTES
+
+        /** 解析 Content-Range 的完整长度（如 bytes 100-999/1000 → 1000）；缺失或非法返回 null。 */
+        internal fun parseContentRangeTotal(header: String?): Long? {
+            val slash = header?.lastIndexOf('/') ?: return null
+            if (slash < 0 || slash == header.lastIndex) return null
+            return header.substring(slash + 1).trim().toLongOrNull()?.takeIf { it > 0L }
+        }
     }
 }

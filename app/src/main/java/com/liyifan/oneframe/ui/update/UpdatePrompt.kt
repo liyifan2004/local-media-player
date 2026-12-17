@@ -7,26 +7,44 @@
 
 package com.liyifan.oneframe.ui.update
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.liveRegion
@@ -40,12 +58,23 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateUiState
+import com.liyifan.oneframe.update.UpdateGlobalBannerKind
+import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldShowPrompt
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
@@ -143,6 +172,172 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
         },
     )
 }
+
+@Composable
+fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
+    if (updateManager == null) return
+    val state by updateManager.state.collectAsStateWithLifecycle()
+    val kind = resolveGlobalUpdateBanner(state)
+    val currentKey = kind?.let { bannerKey(it, state) }
+    var activeKind by remember { mutableStateOf<UpdateGlobalBannerKind?>(null) }
+    var activeKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentKey) {
+        if (currentKey == null || kind == null) {
+            activeKind = null
+            activeKey = null
+            return@LaunchedEffect
+        }
+        activeKind = kind
+        activeKey = currentKey
+        delay(GLOBAL_BANNER_VISIBLE_MS)
+        if (activeKey == currentKey) {
+            activeKind = null
+            activeKey = null
+        }
+    }
+    val bannerKind = activeKind
+    val visible = bannerKind != null && kind == bannerKind
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(appTopSafeInsets())
+            .padding(horizontal = AppLayout.screenHorizontal, vertical = Spacing.s8),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = slideInVertically(
+                tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
+            ) { -it } + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
+            exit = slideOutVertically(
+                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+            ) { -it } + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+        ) {
+            if (bannerKind != null) {
+                UpdateStatusBanner(
+                    kind = bannerKind,
+                    state = state,
+                    onRetry = updateManager::retryDownload,
+                    onInstall = updateManager::startInstall,
+                    onDownloadOnMobile = updateManager::downloadOnCurrentNetwork,
+                )
+            }
+        }
+    }
+}
+
+private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): String {
+    val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
+    return when (kind) {
+        UpdateGlobalBannerKind.ERROR ->
+            "$kind:$version:${state.errorKind}:${state.errorDetail}"
+        else -> "$kind:$version"
+    }
+}
+
+@Composable
+private fun UpdateStatusBanner(
+    kind: UpdateGlobalBannerKind,
+    state: UpdateUiState,
+    onRetry: () -> Unit,
+    onInstall: () -> Unit,
+    onDownloadOnMobile: () -> Unit,
+) {
+    val version = state.readyVersionName ?: state.availableVersionName.orEmpty()
+    val progress = state.downloadProgress?.coerceIn(0f, 1f)
+    val message = when (kind) {
+        UpdateGlobalBannerKind.FOUND -> stringResource(R.string.update_banner_found, version)
+        UpdateGlobalBannerKind.DOWNLOADING -> if (progress != null) {
+            stringResource(
+                R.string.update_banner_downloading_progress,
+                version,
+                (progress * 100f).roundToInt().coerceIn(0, 100),
+            )
+        } else {
+            stringResource(R.string.update_banner_downloading, version)
+        }
+        UpdateGlobalBannerKind.WAITING_WIFI ->
+            stringResource(R.string.update_banner_waiting_wifi, version)
+        UpdateGlobalBannerKind.ERROR ->
+            localizedUpdateError(state) ?: stringResource(R.string.update_error_download_failed, "")
+        UpdateGlobalBannerKind.READY_SUSPENDED ->
+            stringResource(R.string.update_banner_ready, version)
+    }
+    val icon: ImageVector = when (kind) {
+        UpdateGlobalBannerKind.ERROR -> AppIcons.WarningAmber
+        UpdateGlobalBannerKind.READY_SUSPENDED -> AppIcons.CheckCircle
+        else -> AppIcons.FileDownload
+    }
+    val actionLabel: String? = when (kind) {
+        UpdateGlobalBannerKind.ERROR -> stringResource(R.string.update_retry_download)
+        UpdateGlobalBannerKind.READY_SUSPENDED -> stringResource(R.string.update_now)
+        UpdateGlobalBannerKind.WAITING_WIFI -> stringResource(R.string.update_download_on_mobile)
+        else -> null
+    }
+    val action: (() -> Unit)? = when (kind) {
+        UpdateGlobalBannerKind.ERROR -> onRetry
+        UpdateGlobalBannerKind.READY_SUSPENDED -> onInstall
+        UpdateGlobalBannerKind.WAITING_WIFI -> onDownloadOnMobile
+        else -> null
+    }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = appColors.surfaceElevated,
+        border = BorderStroke(1.dp, appColors.controlBorder),
+        modifier = Modifier
+            .widthIn(max = 560.dp)
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (kind == UpdateGlobalBannerKind.ERROR) {
+                        appColors.error
+                    } else {
+                        appColors.accent
+                    },
+                    modifier = Modifier.padding(end = AppSpacing.inlineGap).size(AppIconSize.s20),
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textPrimary,
+                    maxLines = 3,
+                    modifier = Modifier.weight(1f),
+                )
+                if (actionLabel != null && action != null) {
+                    TextButton(
+                        onClick = action,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            color = appColors.accent,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+            if (kind == UpdateGlobalBannerKind.DOWNLOADING) {
+                LinearProgressIndicator(
+                    progress = { progress ?: 0f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.s4)
+                        .height(Spacing.s4)
+                        .clip(RoundedCornerShape(Spacing.s4)),
+                    color = appColors.accent,
+                    trackColor = appColors.surfaceHigh,
+                )
+            }
+        }
+    }
+}
+
+private const val GLOBAL_BANNER_VISIBLE_MS = 6_000L
 
 @Composable
 fun UpdateSettingsCard(updateManager: UpdateManager?) {

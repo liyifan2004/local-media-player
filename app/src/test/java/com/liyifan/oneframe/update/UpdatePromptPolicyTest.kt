@@ -143,11 +143,67 @@ class UpdateDownloaderProgressTest {
     }
 }
 
+class UpdateGlobalBannerPolicyTest {
+    @Test
+    fun global_banner_shows_found_downloading_waiting_and_error_states() {
+        val base = UpdateUiState(currentVersionName = "1.0.0", availableVersionName = "1.2.0")
+        assertEquals(UpdateGlobalBannerKind.FOUND, resolveGlobalUpdateBanner(base))
+        assertEquals(
+            UpdateGlobalBannerKind.DOWNLOADING,
+            resolveGlobalUpdateBanner(base.copy(downloading = true, downloadProgress = 0.4f)),
+        )
+        assertEquals(
+            UpdateGlobalBannerKind.WAITING_WIFI,
+            resolveGlobalUpdateBanner(base.copy(waitingForWifi = true)),
+        )
+        assertEquals(
+            UpdateGlobalBannerKind.ERROR,
+            resolveGlobalUpdateBanner(
+                base.withUpdateError(UpdateErrorKind.DOWNLOAD_TIMEOUT, "timeout"),
+            ),
+        )
+    }
+
+    @Test
+    fun global_banner_handles_ready_suspended_and_hides_when_dialog_visible() {
+        val ready = UpdateUiState(
+            currentVersionName = "1.0.0",
+            availableVersionName = "1.2.0",
+            readyVersionName = "1.2.0",
+            promptSuspended = true,
+        )
+        assertEquals(UpdateGlobalBannerKind.READY_SUSPENDED, resolveGlobalUpdateBanner(ready))
+        assertNull(resolveGlobalUpdateBanner(ready.copy(promptSuspended = false)))
+        assertNull(resolveGlobalUpdateBanner(ready.copy(promptDismissed = true)))
+        assertNull(resolveGlobalUpdateBanner(ready.copy(skippedVersion = "1.2.0")))
+    }
+
+    @Test
+    fun global_banner_hides_for_offline_skipped_checking_and_idle() {
+        val base = UpdateUiState(currentVersionName = "1.0.0", availableVersionName = "1.2.0")
+        assertNull(resolveGlobalUpdateBanner(UpdateUiState(currentVersionName = "1.0.0")))
+        assertNull(resolveGlobalUpdateBanner(base.copy(offlineMode = true)))
+        assertNull(resolveGlobalUpdateBanner(base.copy(skippedVersion = "1.2.0")))
+        assertNull(resolveGlobalUpdateBanner(base.copy(checking = true)))
+    }
+}
+
+class UpdateContentRangeParseTest {
+    @Test
+    fun parses_total_bytes_from_content_range() {
+        assertEquals(1000L, UpdateDownloader.parseContentRangeTotal("bytes 100-999/1000"))
+        assertEquals(12_406_690L, UpdateDownloader.parseContentRangeTotal("bytes 0-12406689/12406690"))
+        assertNull(UpdateDownloader.parseContentRangeTotal("bytes 0-99/*"))
+        assertNull(UpdateDownloader.parseContentRangeTotal("bytes 0-99/abc"))
+        assertNull(UpdateDownloader.parseContentRangeTotal(null))
+    }
+}
+
 class UpdateErrorKindTest {
     @Test
     fun every_error_kind_maps_to_a_distinct_string_resource() {
         val kinds = UpdateErrorKind.entries
-        assertEquals(26, kinds.size)
+        assertEquals(27, kinds.size)
         val resourceIds = kinds.map { updateErrorResourceId(it) }
         assertTrue(resourceIds.all { it != 0 })
         assertEquals(kinds.size, resourceIds.toSet().size)

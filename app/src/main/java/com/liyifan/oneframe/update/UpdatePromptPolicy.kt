@@ -1,6 +1,6 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库
-[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）
+[OUTPUT]: 导出纯规则函数 shouldShowPrompt（按就绪版本、稍后版本、忽略版本与播放页暂缓判定弹窗可见性）、shouldNotifyAvailable（按最新版本与忽略版本判定是否提示新版本）、UpdateGlobalBannerKind 与 resolveGlobalUpdateBanner（按更新状态决定全局顶部提示条内容类型）
 [POS]: update 包的更新提示策略纯函数集合。UpdatePromptHost 调用 shouldShowPrompt 决定是否弹窗；策略与持久化分离，便于纯 JVM 测试锁定版本忽略与稍后规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,4 +33,37 @@ fun shouldNotifyAvailable(
 ): Boolean {
     if (latestVersion == null) return false
     return skippedVersion != latestVersion
+}
+
+/** 全局更新提示条类型。 */
+enum class UpdateGlobalBannerKind {
+    FOUND,
+    DOWNLOADING,
+    WAITING_WIFI,
+    ERROR,
+    READY_SUSPENDED,
+}
+
+/**
+ * 解析应用根层全局提示条应展示的类型：
+ * 离线或版本被忽略时隐藏；就绪版本仅在播放页暂缓模态弹窗时显示安装条；其余展示发现、下载、等待 Wi-Fi 或错误。
+ */
+fun resolveGlobalUpdateBanner(state: UpdateUiState): UpdateGlobalBannerKind? {
+    if (state.offlineMode) return null
+    val readyVersion = state.readyVersionName
+    if (readyVersion != null) {
+        if (state.promptSuspended && !state.promptDismissed && state.skippedVersion != readyVersion) {
+            return UpdateGlobalBannerKind.READY_SUSPENDED
+        }
+        return null
+    }
+    val available = state.availableVersionName ?: return null
+    if (state.skippedVersion == available) return null
+    return when {
+        state.hasError && !state.downloading -> UpdateGlobalBannerKind.ERROR
+        state.downloading -> UpdateGlobalBannerKind.DOWNLOADING
+        state.waitingForWifi -> UpdateGlobalBannerKind.WAITING_WIFI
+        !state.checking -> UpdateGlobalBannerKind.FOUND
+        else -> null
+    }
 }
