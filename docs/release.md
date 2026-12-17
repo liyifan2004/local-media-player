@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.8.4 已发布：临时将应用图标替换为手绘文件夹+播放三角图形，裁切透明边界后居中放入自适应图标安全区（432×432 前景与单色 PNG，背景 #FAFAFA），同步用于启动图标、Android 13+ 主题图标与关于页品牌标记；releases/latest 重定向指向 v0.8.4。
 - v0.8.3 已发布：修复息屏/后台无法自动播放下一条：新增 PlayerAutoAdvanceController 读取 ViewModel 与设置实时状态，播完直接同步调用 PlaybackEngine.prepareAndPlay 准备下一媒体，不再依赖界面收集与 LaunchedEffect 重组；支持连续多集链式自动推进与单曲循环重播；新增后台已准备标记，解锁/回前台时跳过重复准备并同步实时位置；后台已播完最后一项时保留结束态；准备下一条前清空旧外挂字幕配置；新增 5 个后台自动连播决策单元测试；releases/latest 重定向指向 v0.8.3。
 - v0.8.2 已发布：进度条缩略图激进预加载（进入视频页后台按时间轴生成 20 帧、磁盘 JPEG 缓存与 32 帧内存 LRU，拖动先展示最近缓存帧再 12ms 防抖精确抽取）；统一设计规范（AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout token，设置一级菜单 56dp 行高/16dp 横边距/12dp 间距/8dp 顶部基线，媒体行 112×63dp，门禁禁止散落尺寸与边距减法）；动效打磨（路由分层横向推入与播放器缩放淡入、设置二级页 AnimatedContent 与标题淡入淡出、ThemeCard 边框与说明展开动画、横竖屏切换图标旋转与 HUD）；首页已导入文件夹按父路径分组、组头一键合并到父级、文件夹菜单按子文件夹展开；数据库 v5 新增 media_resume_states 移除快照账本，移除后重新导入按路径继承进度/历史/收藏/隐藏/标签；自动更新冷启动即检查、Wi-Fi 检查后内联下载、网络恢复续下、下载完成或回前台自动请求安装、忽略版本不自动下载、后台检查失败重试；releases/latest 重定向指向 v0.8.2。
 - v0.8.1 已发布：修复双击触发单击导致控件误显隐：开启双击时单击延迟到 doubleTapTimeout 触发，双击使用第一击坐标且不再触发单击；双击左右快退/快进与中间播放暂停只显示瞬时 HUD 反馈（播放/暂停新增文案），不切换控件；顶部安全区统一为 appTopSafeInsets（忽略系统栏显隐并包含横屏系统栏与屏幕开孔），覆盖 AppTopBar、播放器顶栏/常驻标题/长按提示/无痕标识/音频布局、播放终态与错误页，以及全部 8 个 ModalBottomSheet（含可滚动修复）；交互自洽修复：从目录/全局设置返回播放器按会话最近位置恢复、系统返回在控制层可见时先收起控制层、切集关闭全部弹层并保留锁定态、用户切集才解锁、跟随系统主题时点击主题卡直接选中、设置页各页面独立滚动、首页宽屏去重入口、目录多选态返回/隐藏收藏标签/禁用子目录跳转、锁定态隐藏系统栏、音频缓冲指示修复；releases/latest 重定向指向 v0.8.1。
@@ -219,4 +220,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=169 / versionName=0.8.3`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=170 / versionName=0.8.4`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

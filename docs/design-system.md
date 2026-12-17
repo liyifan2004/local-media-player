@@ -296,7 +296,7 @@ omitted: []
 ## 8. 素材与交付
 
 - 字体：系统无衬线字体，无额外字体文件。
-- 启动图标：自适应图标由 `ic_launcher_foreground.xml` + `color/ic_launcher_background` 组成（API 26+），Android 13+ 单色层为 `ic_launcher_monochrome.xml`（`mipmap-anydpi-v33`）；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
+- 启动图标：自适应图标由 `drawable-nodpi/ic_launcher_foreground.png`（临时手绘文件夹+播放图标） + `color/ic_launcher_background` 组成（API 26+），Android 13+ 单色层为 `drawable-nodpi/ic_launcher_monochrome.png`（`mipmap-anydpi-v33`）；启动画面使用 `Theme.OneFrame.Splash.*`；图标母版与提案归档在 `docs/design-assets/`。
 - 主题色板：`ui/theme/Color.kt`；对比度门禁：`app/src/test/java/com/liyifan/oneframe/ui/theme/PaletteContrastTest.kt`。
 
 ## 9. 验收、设计禁忌与速查卡

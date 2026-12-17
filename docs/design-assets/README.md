@@ -36,5 +36,5 @@
 
 1. 修改 `icons/*.svg` 母版。
 2. 运行 `python3 docs/design-assets/build_icons.py` 生成 24/48/512/1024 PNG 预览。
-3. 将最终图形同步到 `ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml` / `ic_launcher.xml`。
+3. 将最终图形同步到 `drawable-nodpi/ic_launcher_foreground.png`（临时手绘文件夹+播放图标） / `drawable-nodpi/ic_launcher_monochrome.png` / `ic_launcher.xml`。
 4. 运行 `./gradlew assembleDebug lintDebug` 并核对启动画面与关于页品牌标记。
