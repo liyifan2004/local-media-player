@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SwitchDefaults/SwitchColors、CheckboxDefaults/CheckboxColors、RadioButtonDefaults/RadioButtonColors、SliderDefaults/SliderColors、OutlinedTextFieldDefaults/TextFieldColors）、runtime Composable 与 ui.graphics.Color；依赖同包 appColors、controlBorder、AppColors、MediaOverlayTokens
 [OUTPUT]: 导出 @Composable appSwitchColors() 统一开关配色、appCheckboxColors()、appRadioButtonColors()、appSliderColors() 表单控件配色、appOutlinedTextFieldColors() 统一输入框配色、MediaPrimaryButtonColors 数据类与 AppColors.mediaPrimaryButtonColors(onMediaOverlay) token 解析函数
-[POS]: ui/theme 的控件配色唯一入口。Switch 关闭轨道边框用 textTertiary、开启轨道与边框用 accent、滑块分别用 textTertiary 与 onAccent；Checkbox 选中/未选/勾选标记用 accent/textSecondary/onAccent；RadioButton 选中/未选用 accent/textSecondary；Slider 滑块与激活轨道用 accent、未激活轨道用 controlBorder；输入框统一 surfaceElevated 容器、controlBorder 未聚焦边框、accent 聚焦边框与光标、error 错误边框/标签/图标，均保证非文本对比 ≥3:1。mediaPrimaryButtonColors 区分媒体覆盖层（白底 82% + PlayIconInk 图标）与主题表面（accent 底 + onAccent 图标）。
+[POS]: ui/theme 的控件配色唯一入口。Switch 关闭轨道边框用 textTertiary、开启轨道与边框用 accent、滑块分别用 textTertiary 与 onAccent；Checkbox 选中/未选/勾选标记用 accent/textSecondary/onAccent；RadioButton 选中/未选用 accent/textSecondary；Slider 滑块与激活轨道用 accent、未激活轨道用 inactiveTrack（与 accent ≥3:1 且保留表面可读性）；输入框统一 surfaceElevated 容器、controlBorder 未聚焦边框、accent 聚焦边框与光标、error 错误边框/标签/图标，均保证非文本对比 ≥3:1。mediaPrimaryButtonColors 区分媒体覆盖层（白底 82% + PlayIconInk 图标）与主题表面（accent 底 + onAccent 图标）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,7 +47,7 @@ fun appRadioButtonColors(): RadioButtonColors = RadioButtonDefaults.colors(
 fun appSliderColors(): SliderColors = SliderDefaults.colors(
     thumbColor = appColors.accent,
     activeTrackColor = appColors.accent,
-    inactiveTrackColor = appColors.controlBorder,
+    inactiveTrackColor = appColors.inactiveTrack,
 )
 
 @Composable

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言，含 widget_progress_track 对齐 controlBorder）
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1 及布局不使用系统明暗自适应 tint 断言）
 [POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
 
 class ThemeResourceConsistencyTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
@@ -186,7 +187,7 @@ class ThemeResourceConsistencyTest {
                 "widget_title" to palette.textPrimary,
                 "widget_subtitle" to palette.textSecondary,
                 "widget_updated" to palette.textTertiary,
-                "widget_progress_track" to palette.controlBorder,
+                "widget_progress_track" to palette.inactiveTrack,
                 "widget_progress" to palette.accent,
             )
             expected.forEach { (name, color) ->
@@ -197,5 +198,56 @@ class ThemeResourceConsistencyTest {
         }
         assertWidgetColors("values/widget_colors.xml", AppThemeId.ZINC_LIGHT.toPalette())
         assertWidgetColors("values-night/widget_colors.xml", AppThemeId.ZINC_DARK.toPalette())
+    }
+
+    @Test
+    fun widget_neutral_progress_drawable_contrasts_with_all_theme_surfaces() {
+        fun relativeLuminance(color: Color): Double {
+            fun channel(value: Float): Double {
+                val linear = value.toDouble()
+                return if (linear <= 0.04045) linear / 12.92 else ((linear + 0.055) / 1.055).pow(2.4)
+            }
+            return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
+        }
+        fun contrast(first: Color, second: Color): Double {
+            val firstLuminance = relativeLuminance(first)
+            val secondLuminance = relativeLuminance(second)
+            return (maxOf(firstLuminance, secondLuminance) + 0.05) /
+                (minOf(firstLuminance, secondLuminance) + 0.05)
+        }
+        val colors = parseColors(readResFile("values/widget_colors.xml"))
+        val neutralTrack = colors["widget_progress_neutral_track"]
+        val neutralFill = colors["widget_progress_neutral_fill"]
+        assertNotNull("values/widget_colors.xml 缺少 widget_progress_neutral_track", neutralTrack)
+        assertNotNull("values/widget_colors.xml 缺少 widget_progress_neutral_fill", neutralFill)
+        val drawable = readResFile("drawable/widget_progress_drawable.xml")
+        assertTrue(
+            "widget_progress_drawable 必须引用 widget_progress_neutral_track",
+            drawable.contains("@color/widget_progress_neutral_track"),
+        )
+        assertTrue(
+            "widget_progress_drawable 必须引用 widget_progress_neutral_fill",
+            drawable.contains("@color/widget_progress_neutral_fill"),
+        )
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val trackRatio = contrast(neutralTrack!!, palette.surface)
+            assertTrue(
+                "${themeId.name} 挂件中性底轨对表面对比 $trackRatio < 3",
+                trackRatio >= 3.0,
+            )
+        }
+        val fillRatio = contrast(neutralFill!!, neutralTrack!!)
+        assertTrue("挂件中性填充对底轨对比 $fillRatio < 3", fillRatio >= 3.0)
+        val layout = readResFile("layout/widget_continue_watching.xml")
+        assertTrue(
+            "widget_continue_watching.xml 进度条必须使用 widget_progress_drawable",
+            layout.contains("@drawable/widget_progress_drawable"),
+        )
+        assertTrue(
+            "widget_continue_watching.xml 不应保留随系统明暗变化的 progressTint 属性",
+            !layout.contains("android:progressTint") &&
+                !layout.contains("android:progressBackgroundTint"),
+        )
     }
 }

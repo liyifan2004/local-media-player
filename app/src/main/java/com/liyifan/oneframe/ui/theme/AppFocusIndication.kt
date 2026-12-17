@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke）及 Dp；依赖 material3.Shapes、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
-[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色参数与 cornerRadiusFor(shape, shapes) 形状半径推导）、AppFocusIndication（IndicationNodeFactory，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）与 rememberAppFocusIndication 组合函数
-[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
+[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke、RectangleShape）及 Dp；依赖 material3.Shapes、MaterialTheme、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
+[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色参数与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）、rememberAppFocusIndication 与 rememberAppFocusIndicationForShape 组合函数
+[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,8 +52,9 @@ object AppFocusDefaults {
     const val PressAccentAlpha: Float = 0.16f
     const val PressOnAccentAlpha: Float = 0.12f
 
-    /** 由控件形状推导焦点环圆角：匹配主题圆角阶梯时取对应半径，其余形状回退默认 10dp。 */
+    /** 由控件形状推导焦点环圆角：RectangleShape 为 0dp，匹配主题圆角阶梯时取对应半径，其余形状回退默认 10dp。 */
     fun cornerRadiusFor(shape: Shape, shapes: Shapes): Dp = when (shape) {
+        RectangleShape -> 0.dp
         shapes.extraSmall -> AppComponentTokens.ShapeCornerRadiusExtraSmall
         shapes.small -> AppComponentTokens.ShapeCornerRadiusSmall
         shapes.medium -> AppComponentTokens.ShapeCornerRadiusMedium
@@ -121,6 +124,22 @@ fun rememberAppFocusIndication(
             enhancedForTv = enhancedForTv,
         )
     }
+}
+
+/** 按控件形状经主题圆角阶梯推导焦点环圆角，供自定义 selectable/clickable 与 TextButton 等对齐实体形状。 */
+@Composable
+fun rememberAppFocusIndicationForShape(
+    shape: Shape,
+    drawPressOverlay: Boolean = true,
+): AppFocusIndication {
+    val shapes = MaterialTheme.shapes
+    val cornerRadius = remember(shape, shapes) {
+        AppFocusDefaults.cornerRadiusFor(shape, shapes)
+    }
+    return rememberAppFocusIndication(
+        cornerRadius = cornerRadius,
+        drawPressOverlay = drawPressOverlay,
+    )
 }
 
 private class AppFocusIndicationNode(

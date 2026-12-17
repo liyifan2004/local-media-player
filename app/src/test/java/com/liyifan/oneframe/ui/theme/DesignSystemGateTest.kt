@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、ui/theme 之外禁止任意裸 dp 字面量（统一引用设计 token）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token、滑块与 AppLinearProgress 默认轨道必须引用 inactiveTrack 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色、裸 dp 尺寸或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -165,5 +165,21 @@ class DesignSystemGateTest {
     @Test
     fun main_source_directory_is_scanned() {
         assertTrue("主源码目录应包含 ui/theme/Motion.kt", kotlinSources().any { relativePath(it) == "ui/theme/Motion.kt" })
+    }
+
+    @Test
+    fun slider_and_linear_progress_use_high_contrast_inactive_track() {
+        val controlColors = kotlinSources().first { relativePath(it) == "ui/theme/ControlColors.kt" }
+        val controlSource = KotlinSourceScanner.maskNonCode(controlColors.readText(Charsets.UTF_8))
+        assertTrue(
+            "appSliderColors 的 inactiveTrackColor 必须引用 appColors.inactiveTrack",
+            controlSource.contains("inactiveTrackColor = appColors.inactiveTrack"),
+        )
+        val mediaBadges = kotlinSources().first { relativePath(it) == "ui/components/MediaBadges.kt" }
+        val badgesSource = KotlinSourceScanner.maskNonCode(mediaBadges.readText(Charsets.UTF_8))
+        assertTrue(
+            "AppLinearProgress 默认 trackColor 必须引用 appColors.inactiveTrack",
+            badgesSource.contains("trackColor: Color = appColors.inactiveTrack"),
+        )
     }
 }

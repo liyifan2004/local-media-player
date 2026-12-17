@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.res.Configuration（读取系统深浅）、OneFrameApplication 与 AppSettingsRepository（读取主题偏好）、R.drawable.widget_background_*（九套主题背景资源）、domain.AppThemeId、ui.theme（toPalette、AppColors、controlBorder）与 androidx.compose.ui.graphics（Color、toArgb、亮度计算）
+[INPUT]: 依赖 android.content.Context、android.content.res.Configuration（读取系统深浅）、OneFrameApplication 与 AppSettingsRepository（读取主题偏好）、R.drawable.widget_background_*（九套主题背景资源）、domain.AppThemeId、ui.theme（toPalette、AppColors、inactiveTrack）与 androidx.compose.ui.graphics（Color、toArgb、亮度计算）
 [OUTPUT]: 导出 internal WidgetThemeStyle（挂件背景 drawable 与标题/副标题/更新时间/图标/进度轨/进度色 ARGB）与 resolveWidgetThemeStyle(context)
-[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅解析生效主题，把 App 九套调色板映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary，进度轨取 controlBorder 保证对挂件表面 ≥3:1；设置读取异常时回退到系统深浅对应的 Zinc 调色板。
+[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅解析生效主题，把 App 九套调色板映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary，进度轨取 inactiveTrack 保证与 accent 填充 ≥3:1 且对挂件表面保持可读；设置读取异常时回退到系统深浅对应的 Zinc 调色板。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,7 +15,6 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.AppColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.toPalette
 import com.liyifan.oneframe.util.AppLog
 import kotlin.math.pow
@@ -59,7 +58,7 @@ internal fun widgetThemeStyle(themeId: AppThemeId): WidgetThemeStyle {
         subtitleColor = palette.textSecondary.toArgb(),
         updatedColor = palette.textTertiary.toArgb(),
         iconColor = highContrastIconColor(palette).toArgb(),
-        progressTrackColor = palette.controlBorder.toArgb(),
+        progressTrackColor = palette.inactiveTrack.toArgb(),
         progressColor = palette.accent.toArgb(),
     )
 }

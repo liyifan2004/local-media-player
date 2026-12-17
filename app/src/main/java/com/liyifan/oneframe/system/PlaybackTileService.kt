@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
+[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
 [OUTPUT]: 导出 PlaybackTileService（快速设置磁贴：展示播放/暂停/无媒体状态与区分图标，点击控制应用级 PlaybackEngine player 播放或暂停并落盘暂停进度，无媒体时打开 MainActivity 选择媒体，失败以 Toast 提示）
-[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前若 player 处于 STATE_IDLE 先 prepare() 回到缓冲/就绪态，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
+[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，准备失败不拉起服务直接提示并打开前台页面，服务拉起后 play() 抛错时若服务此前未运行则立即停止服务、提示并打开前台页面，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,8 @@ import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.PlaybackStateSnapshot
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
+import com.liyifan.oneframe.domain.PlaybackRestartAction
+import com.liyifan.oneframe.domain.PlaybackRestartPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.TilePlaybackIcon
 import com.liyifan.oneframe.domain.TilePlaybackState
@@ -91,23 +93,25 @@ class PlaybackTileService : TileService() {
                 if (player == null) {
                     openMainActivity()
                 } else {
-                    val prepared = runCatching {
-                        if (player.playbackState == Player.STATE_IDLE) {
-                            player.prepare()
-                        }
-                    }.onFailure { AppLog.w(TAG, "磁贴播放前重新准备失败", it) }.isSuccess
+                    val prepared = preparePlayerForPlayback(player)
                     if (!prepared) {
                         showPlaybackFailure()
-                    } else if (PlaybackService.ensureRunning(this)) {
-                        try {
-                            player.play()
-                            recordSnapshot(player)
-                        } catch (error: RuntimeException) {
-                            AppLog.w(TAG, "磁贴继续播放失败", error)
-                            showPlaybackFailure()
-                        }
-                    } else {
                         openMainActivity()
+                    } else {
+                        val wasRunning = PlaybackService.isRunning()
+                        if (PlaybackService.ensureRunning(this)) {
+                            try {
+                                player.play()
+                                recordSnapshot(player)
+                            } catch (error: RuntimeException) {
+                                AppLog.w(TAG, "磁贴继续播放失败", error)
+                                if (!wasRunning) PlaybackService.stop(this)
+                                showPlaybackFailure()
+                                openMainActivity()
+                            }
+                        } else {
+                            openMainActivity()
+                        }
                     }
                 }
             }
@@ -116,6 +120,23 @@ class PlaybackTileService : TileService() {
         }
         refreshTile()
     }
+
+    /**
+     * 播放前准备：STATE_IDLE 先 prepare()，STATE_ENDED 先 seekToDefaultPosition() 回到开头；
+     * 准备失败返回 false，调用方不拉起前台服务并提示失败。
+     */
+    private fun preparePlayerForPlayback(player: Player): Boolean = runCatching {
+        when (
+            PlaybackRestartPolicy.resolve(
+                isIdle = player.playbackState == Player.STATE_IDLE,
+                isEnded = player.playbackState == Player.STATE_ENDED,
+            )
+        ) {
+            PlaybackRestartAction.PREPARE -> player.prepare()
+            PlaybackRestartAction.SEEK_TO_START -> player.seekToDefaultPosition()
+            PlaybackRestartAction.NONE -> Unit
+        }
+    }.onFailure { AppLog.w(TAG, "磁贴播放前准备播放器失败", it) }.isSuccess
 
     private fun refreshTile() {
         val tile = qsTile ?: return

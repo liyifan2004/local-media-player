@@ -2,6 +2,6 @@ module: androidTest/ui/a11y/
 level: L2
 parent: ../CLAUDE.md
 members:
-  ComponentAccessibilityTest.kt: 通用组件无障碍语义断言（按钮角色与 48dp 高度、ChoiceChip 单选角色与选中态、AppTopBar heading/paneTitle、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 按钮可达）
+  ComponentAccessibilityTest.kt: 通用组件无障碍语义断言（按钮角色与 48dp 高度、ChoiceChip 单选角色与选中态/48dp 宽高及 role=Button 变体、AppTopBar heading/paneTitle、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 按钮可达）
   ComponentFontScaleTest.kt: 组件大字号回归（系统 2.0× 叠加应用 1.4× 下顶栏长标题、按钮、芯片与错误输入说明可见，按钮/芯片高度不低于 48dp）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

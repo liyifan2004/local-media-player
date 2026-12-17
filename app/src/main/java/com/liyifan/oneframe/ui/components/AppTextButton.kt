@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 TextButton、ButtonDefaults、ButtonColors、ButtonElevation、foundation（BorderStroke、indication、interaction.MutableInteractionSource、layout.PaddingValues、layout.RowScope）、runtime（Composable、remember）、ui.Modifier、graphics.Shape、unit.Dp；依赖 ui.theme（AppComponentTokens、rememberAppFocusIndication）
+[INPUT]: 依赖 Compose Material3 TextButton、ButtonDefaults、ButtonColors、ButtonElevation、MaterialTheme、foundation（BorderStroke、indication、interaction.MutableInteractionSource、layout.PaddingValues、layout.RowScope）、runtime（Composable、remember）、ui.Modifier、graphics.Shape；依赖 ui.theme（AppFocusDefaults、rememberAppFocusIndication）
 [OUTPUT]: 导出 AppTextButton(onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, content) 组合函数
-[POS]: ui/components 的 Material3 TextButton 焦点包装。保留 TextButton 原有文字/颜色/形状/48dp 触控与内置 ripple，通过共享 InteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点环；供全部对话框确认取消、空态操作与文本操作按钮复用。
+[POS]: ui/components 的 Material3 TextButton 焦点包装。默认形状取 MaterialTheme.shapes.small（10dp，不再为 M3 胶囊），焦点环圆角经 AppFocusDefaults.cornerRadiusFor 按实际 shape 推导；保留 TextButton 原有文字/颜色/形状/48dp 触控与内置 ripple，通过共享 InteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点环；供全部对话框确认取消、空态操作与文本操作按钮复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,12 +15,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonElevation
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppFocusDefaults
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
 @Composable
@@ -28,7 +29,7 @@ fun AppTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: Shape = ButtonDefaults.textShape,
+    shape: Shape = MaterialTheme.shapes.small,
     colors: ButtonColors = ButtonDefaults.textButtonColors(),
     elevation: ButtonElevation? = null,
     border: BorderStroke? = null,
@@ -37,7 +38,7 @@ fun AppTextButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focusIndication = rememberAppFocusIndication(
-        cornerRadius = AppComponentTokens.ButtonCornerRadius,
+        cornerRadius = AppFocusDefaults.cornerRadiusFor(shape, MaterialTheme.shapes),
         drawPressOverlay = false,
     )
     TextButton(

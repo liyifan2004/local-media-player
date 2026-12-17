@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（FlowRow）/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、Spacing、appColors）
 [OUTPUT]: 导出 WatchStatusBadge（文本单行省略号兜底）、MediaTagChips（FlowRow 窄列自动换行）与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
-[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；标签行经 FlowRow 在窄列换行不裁切，徽标文案单行 Ellipsis；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
+[POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签：未看为默认态不渲染徽标以降低视觉噪音；已完看使用 accentContainer 容器 + onAccentContainer 文字与 Check 图标，不再用实底 accent 稀释主操作强调色；观看中为 surfaceElevated + textPrimary + PlayArrow 图标；徽标与可点击标签均带 controlBorder 描边保证边界可读；点击标签区打开直接打标签弹层；标签行经 FlowRow 在窄列换行不裁切，徽标文案单行 Ellipsis；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -69,52 +69,40 @@ fun WatchStatusBadge(
     lastPlayedAt: Long? = null,
 ) {
     val status = MediaWatchStatusPolicy.status(positionMs, durationMs, lastPlayedAt)
+    // 未看是媒体库默认态，不渲染徽标避免每张卡片出现高频视觉噪音。
+    if (status == MediaWatchStatus.UNWATCHED) return
     val label = watchStatusLabel(positionMs, durationMs, lastPlayedAt)
     val container = when (status) {
-        MediaWatchStatus.WATCHED -> appColors.accent
+        MediaWatchStatus.WATCHED -> appColors.accentContainer
         MediaWatchStatus.IN_PROGRESS -> appColors.surfaceElevated
-        MediaWatchStatus.UNWATCHED -> appColors.surfaceElevated
+        MediaWatchStatus.UNWATCHED -> return
     }
     val content = when (status) {
-        MediaWatchStatus.WATCHED -> appColors.onAccent
+        MediaWatchStatus.WATCHED -> appColors.onAccentContainer
         MediaWatchStatus.IN_PROGRESS -> appColors.textPrimary
-        MediaWatchStatus.UNWATCHED -> appColors.textSecondary
+        MediaWatchStatus.UNWATCHED -> return
     }
     Surface(
         shape = MaterialTheme.shapes.extraSmall,
         color = container,
         contentColor = content,
-        border = if (status == MediaWatchStatus.WATCHED) {
-            null
-        } else {
-            BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder)
-        },
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
         modifier = modifier,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s4, vertical = AppComponentTokens.BadgePaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            when (status) {
-                MediaWatchStatus.WATCHED -> Icon(
-                    imageVector = AppIcons.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(AppIconSize.s12),
-                )
-                MediaWatchStatus.IN_PROGRESS -> Icon(
-                    imageVector = AppIcons.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(AppIconSize.s12),
-                )
-                MediaWatchStatus.UNWATCHED -> Spacer(
-                    modifier = Modifier
-                        .size(AppComponentTokens.StatusDotSize)
-                        .padding(Spacing.none),
-                )
-            }
-            if (status != MediaWatchStatus.UNWATCHED) {
-                Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
-            }
+            Icon(
+                imageVector = when (status) {
+                    MediaWatchStatus.WATCHED -> AppIcons.Check
+                    MediaWatchStatus.IN_PROGRESS,
+                    MediaWatchStatus.UNWATCHED -> AppIcons.PlayArrow
+                },
+                contentDescription = null,
+                modifier = Modifier.size(AppIconSize.s12),
+            )
+            Spacer(Modifier.width(AppComponentTokens.BadgeContentGap))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.tabular(),

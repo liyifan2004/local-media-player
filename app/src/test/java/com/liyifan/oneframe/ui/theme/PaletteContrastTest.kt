@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/缓冲轨与锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度轨/进度色对比、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/缓冲轨与锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、滑块/进度条 inactiveTrack 对 accent ≥3:1 与表面可读性、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充对底轨/底轨对表面对比、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -245,6 +245,7 @@ class PaletteContrastTest {
                 "surfaceHigh" to palette.surfaceHigh,
                 "outline" to palette.outline,
                 "borderSubtle" to palette.borderSubtle,
+                "inactiveTrack" to palette.inactiveTrack,
                 "accent" to palette.accent,
                 "onAccent" to palette.onAccent,
                 "accentContainer" to palette.accentContainer,
@@ -533,11 +534,49 @@ class PaletteContrastTest {
             val palette = themeId.toPalette()
             val style = widgetThemeStyle(themeId)
             val iconRatio = contrast(Color(style.iconColor), palette.surface)
-            val trackRatio = contrast(Color(style.progressTrackColor), palette.surface)
+            val fillVsTrackRatio = contrast(
+                Color(style.progressColor),
+                Color(style.progressTrackColor),
+            )
+            val trackVsSurfaceRatio = contrast(
+                Color(style.progressTrackColor),
+                palette.surface,
+            )
             val progressRatio = contrast(Color(style.progressColor), palette.surface)
             assertTrue("${themeId.name} 挂件图标色对比 $iconRatio < 3", iconRatio >= 3.0)
-            assertTrue("${themeId.name} 挂件进度轨对比 $trackRatio < 3", trackRatio >= 3.0)
+            assertTrue(
+                "${themeId.name} 挂件进度填充对底轨对比 $fillVsTrackRatio < 3",
+                fillVsTrackRatio >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} 挂件进度底轨对表面对比 $trackVsSurfaceRatio < 1.9",
+                trackVsSurfaceRatio >= 1.9,
+            )
             assertTrue("${themeId.name} 挂件进度色对比 $progressRatio < 3", progressRatio >= 3.0)
+        }
+    }
+
+    @Test
+    fun inactive_track_meets_accent_contrast_and_surface_readability() {
+        // 当 accent/surface 本身低于 9:1 时，不存在同一实色同时与两者 ≥3:1；
+        // inactiveTrack 在保证对 accent ≥3:1 的前提下取表面可读性上界，再断言表面对比下限。
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val accentRatio = contrast(palette.accent, palette.inactiveTrack)
+            val surfaceRatio = contrast(palette.inactiveTrack, palette.surface)
+            val backgroundRatio = contrast(palette.inactiveTrack, palette.background)
+            assertTrue(
+                "${themeId.name} inactiveTrack/accent 对比 $accentRatio < 3",
+                accentRatio >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrack/surface 对比 $surfaceRatio < 1.9",
+                surfaceRatio >= 1.9,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrack/background 对比 $backgroundRatio < 1.8",
+                backgroundRatio >= 1.8,
+            )
         }
     }
 

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 36% 白、ScrubBufferedTrack 58% 白、ScrubThumbHaloAlpha、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle、inactiveTrack 未激活轨道 token）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 36% 白、ScrubBufferedTrack 58% 白、ScrubThumbHaloAlpha、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,8 @@ data class AppColors(
     val surfaceHigh: Color,
     val outline: Color,
     val borderSubtle: Color,
+    /** 滑块与线性进度条未激活轨道：与 accent ≥3:1，并在 accent/surface 对比不足 9:1 的数学上限内取最高表面可读性。 */
+    val inactiveTrack: Color,
     val accent: Color,
     val onAccent: Color,
     val accentContainer: Color,
@@ -45,6 +47,7 @@ val ZincLightPalette = AppColors(
     surfaceHigh = Color(0xFFE4E4E7),
     outline = Color(0xFFD4D4D8),
     borderSubtle = Color(0xFFE4E4E7),
+    inactiveTrack = Color(0xFF656568),
     accent = Color(0xFF18181B),
     onAccent = Color(0xFFFAFAFA),
     accentContainer = Color(0xFFF4F4F5),
@@ -65,6 +68,7 @@ val ZincDarkPalette = AppColors(
     surfaceHigh = Color(0xFF27272A),
     outline = Color(0xFF27272A),
     borderSubtle = Color(0xFF3F3F46),
+    inactiveTrack = Color(0xFF909092),
     accent = Color(0xFFFAFAFA),
     onAccent = Color(0xFF18181B),
     accentContainer = Color(0xFF27272A),
@@ -85,6 +89,7 @@ val PaperCinnabarPalette = AppColors(
     surfaceHigh = Color(0xFFDDD4C3),
     outline = Color(0xFFCFC4B1),
     borderSubtle = Color(0xFFDDD3C2),
+    inactiveTrack = Color(0xFFCCA593),
     accent = Color(0xFFA43320),
     onAccent = Color(0xFFFFF7F0),
     accentContainer = Color(0xFFF2D8CC),
@@ -105,6 +110,7 @@ val InkGiltPalette = AppColors(
     surfaceHigh = Color(0xFF302B24),
     outline = Color(0xFF3D362D),
     borderSubtle = Color(0xFF2E2923),
+    inactiveTrack = Color(0xFF6D5638),
     accent = Color(0xFFD8A25B),
     onAccent = Color(0xFF2A1907),
     accentContainer = Color(0xFF332414),
@@ -125,6 +131,7 @@ val PinePersimmonPalette = AppColors(
     surfaceHigh = Color(0xFF2C3C33),
     outline = Color(0xFF384A3F),
     borderSubtle = Color(0xFF29382E),
+    inactiveTrack = Color(0xFF5F513F),
     accent = Color(0xFFE98C60),
     onAccent = Color(0xFF2B1308),
     accentContainer = Color(0xFF3B2217),
@@ -145,6 +152,7 @@ val MoonBambooPalette = AppColors(
     surfaceHigh = Color(0xFFD9DED3),
     outline = Color(0xFFC7CEC1),
     borderSubtle = Color(0xFFDCE1D7),
+    inactiveTrack = Color(0xFFA4BAAB),
     accent = Color(0xFF2F6B53),
     onAccent = Color(0xFFF4FAF4),
     accentContainer = Color(0xFFD3E4D8),
@@ -165,6 +173,7 @@ val RosePlumPalette = AppColors(
     surfaceHigh = Color(0xFFE0D3D7),
     outline = Color(0xFFD4C5CA),
     borderSubtle = Color(0xFFE7DBDF),
+    inactiveTrack = Color(0xFFC49FAC),
     accent = Color(0xFF8E3B5B),
     onAccent = Color(0xFFFFF5F8),
     accentContainer = Color(0xFFF0D6DF),
@@ -185,6 +194,7 @@ val NightBerryPalette = AppColors(
     surfaceHigh = Color(0xFF33272C),
     outline = Color(0xFF41323A),
     borderSubtle = Color(0xFF2E2429),
+    inactiveTrack = Color(0xFF6E4852),
     accent = Color(0xFFE08A9C),
     onAccent = Color(0xFF2E1018),
     accentContainer = Color(0xFF3A1D26),
@@ -378,6 +388,7 @@ val AmoledBlackPalette = AppColors(
     surfaceHigh = Color(0xFF242428),
     outline = Color(0xFF3F3F46),
     borderSubtle = Color(0xFF2A2A2E),
+    inactiveTrack = Color(0xFF909092),
     accent = Color(0xFFFAFAFA),
     onAccent = Color(0xFF18181B),
     accentContainer = Color(0xFF27272A),

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 ui.theme 的 AppFocusDefaults、AppShapes、AppComponentTokens 与 ui.graphics（RectangleShape、RoundedCornerShape）、unit.dp
-[OUTPUT]: 导出 AppFocusDefaultsTest（焦点环圆角随 shapes.extraSmall/small/medium/large/extraLarge 对齐对应半径，未匹配形状回退默认 10dp，显式形状圆角 token 与 AppShapes 同源）
-[POS]: ui/theme 的焦点环圆角推导单测。锁定 AppClickableSurface/AppDropdownMenu 使用形状圆角对齐焦点环时的映射规则，防止圆角错位回归。
+[OUTPUT]: 导出 AppFocusDefaultsTest（焦点环圆角随 shapes.extraSmall/small/medium/large/extraLarge 对齐对应半径，RectangleShape 推导 0dp，未匹配形状回退默认 10dp，按钮圆角与形状 token 同源，AppShapes 与 AppComponentTokens 圆角 token 一致）
+[POS]: ui/theme 的焦点环圆角推导单测。锁定 AppTextButton/AppPrimaryButton/AppSecondaryButton/AppClickableSurface/AppDropdownMenu/ChoiceChip/BreadcrumbBar 使用形状圆角对齐焦点环时的映射规则，防止圆角错位回归。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,11 +42,15 @@ class AppFocusDefaultsTest {
     fun cornerRadiusFor_falls_back_to_default_for_unknown_shapes() {
         assertEquals(
             AppFocusDefaults.CornerRadius,
-            AppFocusDefaults.cornerRadiusFor(RectangleShape, AppShapes),
-        )
-        assertEquals(
-            AppFocusDefaults.CornerRadius,
             AppFocusDefaults.cornerRadiusFor(RoundedCornerShape(3.dp), AppShapes),
+        )
+    }
+
+    @Test
+    fun cornerRadiusFor_rectangle_shape_uses_zero_radius() {
+        assertEquals(
+            0.dp,
+            AppFocusDefaults.cornerRadiusFor(RectangleShape, AppShapes),
         )
     }
 
@@ -62,5 +66,14 @@ class AppFocusDefaultsTest {
         assertEquals(RoundedCornerShape(12.dp), AppShapes.medium)
         assertEquals(RoundedCornerShape(16.dp), AppShapes.large)
         assertEquals(RoundedCornerShape(24.dp), AppShapes.extraLarge)
+        assertEquals(AppComponentTokens.ShapeCornerRadiusSmall, AppComponentTokens.ButtonCornerRadius)
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusSmall,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.small, AppShapes),
+        )
+        assertEquals(
+            AppComponentTokens.ShapeCornerRadiusMedium,
+            AppFocusDefaults.cornerRadiusFor(AppShapes.medium, AppShapes),
+        )
     }
 }

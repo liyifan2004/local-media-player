@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.database.ContentObserver、android.os.Handler、android.os.Looper、android.provider.Settings、androidx.compose.animation.animateColor、androidx.compose.animation.core.FiniteAnimationSpec、androidx.compose.animation.core.snap、androidx.compose.animation.core.tween、androidx.compose.animation.core.updateTransition、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime.CompositionLocalProvider、androidx.compose.runtime.DisposableEffect、androidx.compose.runtime.SideEffect、androidx.compose.runtime.getValue、androidx.compose.runtime.mutableStateOf、androidx.compose.runtime.remember、androidx.compose.runtime.setValue、androidx.compose.ui.platform.LocalContext、androidx.compose.ui.platform.LocalDensity、androidx.compose.ui.unit.Density；依赖同包的 AppThemeId.toPalette、withHighContrast、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、computeCombinedFontScale；依赖 domain.AppThemeId；依赖 ui.components.rememberTelevisionDevice、rememberTelevisionOrKeyboardInput
 [OUTPUT]: 导出 OneFrameTheme(themeId, followSystemTheme, fontScale) 可组合函数
-[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors（同为浅色或同为深色主题间 180ms 颜色动画；跨越明暗切换时立即取目标值，与 MainActivity 立即切换的系统栏图标和窗口底色同步，避免浅底浅图标低对比闪烁）与 Material3 ColorScheme（以目标色 targetColors 记忆，避免动画每帧重建 ColorScheme）；系统高对比度文字开关经 ContentObserver 监听 Settings.Secure/Global 并在运行中即时刷新；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication（以目标 accent/onAccent 记忆，主题切换动画期间实例稳定，焦点节点不丢焦点环），让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率，TV 设备额外叠加 1.2× 且叠加后总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider；TV/键盘输入下向 AppFocusIndication 启用 enhancedForTv 焦点增强。
+[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors（同为浅色或同为深色主题间 180ms 颜色动画，覆盖含 inactiveTrack 在内的全部 AppColors 字段；跨越明暗切换时立即取目标值，与 MainActivity 立即切换的系统栏图标和窗口底色同步，避免浅底浅图标低对比闪烁）与 Material3 ColorScheme（以目标色 targetColors 记忆，避免动画每帧重建 ColorScheme）；系统高对比度文字开关经 ContentObserver 监听 Settings.Secure/Global 并在运行中即时刷新；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication（以目标 accent/onAccent 记忆，主题切换动画期间实例稳定，焦点节点不丢焦点环），让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率，TV 设备额外叠加 1.2× 且叠加后总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider；TV/键盘输入下向 AppFocusIndication 启用 enhancedForTv 焦点增强。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -85,6 +85,7 @@ private fun animatedColors(
     val surfaceHigh by transition.animateColor(transitionSpec = { spec }) { it.surfaceHigh }
     val outline by transition.animateColor(transitionSpec = { spec }) { it.outline }
     val borderSubtle by transition.animateColor(transitionSpec = { spec }) { it.borderSubtle }
+    val inactiveTrack by transition.animateColor(transitionSpec = { spec }) { it.inactiveTrack }
     val accent by transition.animateColor(transitionSpec = { spec }) { it.accent }
     val onAccent by transition.animateColor(transitionSpec = { spec }) { it.onAccent }
     val accentContainer by transition.animateColor(transitionSpec = { spec }) { it.accentContainer }
@@ -102,6 +103,7 @@ private fun animatedColors(
         surfaceHigh = surfaceHigh,
         outline = outline,
         borderSubtle = borderSubtle,
+        inactiveTrack = inactiveTrack,
         accent = accent,
         onAccent = onAccent,
         accentContainer = accentContainer,

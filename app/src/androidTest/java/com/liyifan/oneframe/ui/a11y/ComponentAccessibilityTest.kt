@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、selectableGroup）、material3.Text、OneFrameTheme 与 ui.components 公共组件
-[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见 7 个仪器测试）
+[INPUT]: 依赖 Compose UI Test（createComposeRule、SemanticsMatcher、isHeading、assertHeightIsAtLeast、assertWidthIsAtLeast、assertHasClickAction、assertIsSelected、performClick）、androidx.compose.ui.semantics（Role、SemanticsProperties、ProgressBarRangeInfo、selectableGroup）、material3.Text、OneFrameTheme 与 ui.components 公共组件
+[OUTPUT]: 导出 ComponentAccessibilityTest（主/次按钮角色与 48dp 高度、ChoiceChip 单选角色/选中态/48dp 宽高与 role=Button 变体、AppTopBar 标题 heading 与 paneTitle/返回按钮 48dp、AppOutlinedTextField 错误语义、PlaybackProgressBar 进度语义、AppAlertDialog 标题与按钮可见 8 个仪器测试）
 [POS]: androidTest 的无障碍语义断言套件。直接挂载通用组件，锁定可访问角色、标题语义、最小触摸高度、错误关联与进度播报，防止组件回归无形状可访问信息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -93,10 +94,38 @@ class ComponentAccessibilityTest {
         }
         composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)).assertExists()
         val chip = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
-        chip.assertIsDisplayed().assertIsSelected().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        chip.assertIsDisplayed()
+            .assertIsSelected()
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
         chip.performClick()
         composeRule.runOnIdle {
             assertFalse("ChoiceChip 点击未切换选中态", selected)
+        }
+    }
+
+    @Test
+    fun choice_chip_supports_button_role_and_minimum_touch_width() {
+        var clicks = 0
+        composeRule.setContent {
+            OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+                ChoiceChip(
+                    text = "添加",
+                    selected = false,
+                    onClick = { clicks++ },
+                    role = Role.Button,
+                )
+            }
+        }
+        val chip = composeRule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        chip.assertIsDisplayed()
+            .assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+        chip.performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, clicks)
         }
     }
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖 data 包的 PlaybackStateSnapshot、PlaybackStateSnapshotStore
-[OUTPUT]: 导出 PlaybackStateSnapshotStoreTest（初始未观测、noteEngineObserved 标记、record 写入快照并标记观测、重置后清空 4 个用例）
-[POS]: data 层的进程内播放快照单测。锁定挂件/磁贴冷启动只读快照而不触发 ExoPlayer 构造所需的状态语义。
+[OUTPUT]: 导出 PlaybackStateSnapshotStoreTest（初始未观测、noteEngineObserved 标记、record 写入快照并标记观测、覆盖旧快照、noteEngineObserved 保留既有快照、并发写入与读取总是一致配对 6 个用例）
+[POS]: data 层的进程内播放快照单测。锁定挂件/磁贴冷启动只读快照而不触发 ExoPlayer 构造所需的状态语义与并发原子性。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,5 +63,43 @@ class PlaybackStateSnapshotStoreTest {
             PlaybackStateSnapshot(isPlaying = false, hasLoadedMedia = true),
             PlaybackStateSnapshotStore.snapshot(),
         )
+    }
+
+    @Test
+    fun noteEngineObserved_preserves_existing_snapshot() {
+        PlaybackStateSnapshotStore.record(
+            PlaybackStateSnapshot(isPlaying = true, hasLoadedMedia = true),
+        )
+        PlaybackStateSnapshotStore.noteEngineObserved()
+        assertTrue(PlaybackStateSnapshotStore.isEngineObserved())
+        assertEquals(
+            PlaybackStateSnapshot(isPlaying = true, hasLoadedMedia = true),
+            PlaybackStateSnapshotStore.snapshot(),
+        )
+    }
+
+    @Test
+    fun concurrent_records_and_reads_observe_consistent_snapshots() {
+        val allowed = setOf(
+            PlaybackStateSnapshot(isPlaying = true, hasLoadedMedia = true),
+            PlaybackStateSnapshot(isPlaying = false, hasLoadedMedia = true),
+            PlaybackStateSnapshot(isPlaying = false, hasLoadedMedia = false),
+        )
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val futures = (0 until 200).map { index ->
+                executor.submit {
+                    val snapshot = allowed.toList()[index % allowed.size]
+                    PlaybackStateSnapshotStore.record(snapshot)
+                    PlaybackStateSnapshotStore.noteEngineObserved()
+                    val observed = PlaybackStateSnapshotStore.snapshot()
+                    assertTrue("快照读到了未写入的配对：$observed", observed == null || observed in allowed)
+                }
+            }
+            futures.forEach { it.get() }
+            assertTrue(PlaybackStateSnapshotStore.isEngineObserved())
+        } finally {
+            executor.shutdownNow()
+        }
     }
 }
