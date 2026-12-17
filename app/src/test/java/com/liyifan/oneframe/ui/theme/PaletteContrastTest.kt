@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度、Hero 遮罩单调与不透明度、高对比模式全配对、焦点环颜色与浅深色标记断言）
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度、Hero 遮罩单调与不透明度、高对比模式全配对、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
 [POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -507,6 +507,18 @@ class PaletteContrastTest {
         assertTrue(
             "焦点环内圈 onAccent 宽度必须 ≥2dp（实色 accent 按钮/芯片可见）",
             AppFocusDefaults.InnerStrokeWidth.value >= 2f,
+        )
+        assertTrue(
+            "TV 焦点环外圈 accent 宽度必须 ≥3dp",
+            AppFocusDefaults.TvStrokeWidth.value >= 3f,
+        )
+        assertTrue(
+            "TV 焦点环内圈 onAccent 宽度必须 ≥2dp",
+            AppFocusDefaults.TvInnerStrokeWidth.value >= 2f,
+        )
+        assertTrue(
+            "TV 焦点底色透明度必须在可见且不遮挡内容的范围内",
+            AppFocusDefaults.TvFocusWashAlpha in 0.05f..0.35f,
         )
     }
 

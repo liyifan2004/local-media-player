@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）
+[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、ui.focus.focusRestorer、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完。HomeScreen 渲染最近播放与我的收藏轨道；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
+[POS]: ui/home 的横向轨道层。最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完。HomeScreen 渲染最近播放与我的收藏轨道；两条横向 LazyRow 挂 Modifier.focusRestorer() 记忆行内焦点以恢复行间方向导航；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；收藏卡片元信息以资源化位置与类型标签拼接，非空目录路径复用 HomeLibraryPolicy.favoriteLocationLabel；我的收藏轨道通过 SectionHeader trailing 的「查看全部」跳转收藏聚合页；horizontalBleed 私有修饰符让 LazyRow 贴屏幕边缘滚动。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,10 +26,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -53,6 +55,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun RecentRail(
     items: List<MediaItemEntity>,
@@ -97,7 +100,8 @@ internal fun RecentRail(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalBleed(AppSpacing.screenHorizontal),
+                .horizontalBleed(AppSpacing.screenHorizontal)
+                .focusRestorer(),
             contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
@@ -109,6 +113,7 @@ internal fun RecentRail(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun FavoritesRail(
     items: List<MediaItemEntity>,
@@ -137,7 +142,8 @@ internal fun FavoritesRail(
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalBleed(AppSpacing.screenHorizontal),
+                .horizontalBleed(AppSpacing.screenHorizontal)
+                .focusRestorer(),
             contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {

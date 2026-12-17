@@ -351,7 +351,12 @@ internal fun PlayerScreen(
         ui.hudRevision++
         ui.isDraggingSeek = false
         ui.verticalMode = VerticalMode.NONE
-        if (preparedExternally) {
+        val engineAlreadyPrepared = !preparedExternally && item.id > 0L &&
+            player.currentMediaItem?.mediaId == item.id.toString() &&
+            player.mediaItemCount > 0 &&
+            player.playbackState != androidx.media3.common.Player.STATE_IDLE
+        val treatAsPrepared = preparedExternally || engineAlreadyPrepared
+        if (treatAsPrepared) {
             ui.currentPositionMs = player.currentPosition.coerceAtLeast(0L)
             ui.bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L)
             ui.durationMs = player.duration.takeIf { it > 0L } ?: item.durationMs
@@ -376,7 +381,7 @@ internal fun PlayerScreen(
                 preferredAudioLanguage = settings.preferredAudioLanguage,
                 preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
             )
-        } else {
+        } else if (!engineAlreadyPrepared) {
             resetTrackSelection(player)
             applyTrackLanguagePreferences(
                 player = player,
@@ -444,8 +449,10 @@ internal fun PlayerScreen(
         },
         onDisposeCleanup = {
             persistProgress(player.currentPosition, player.duration)
-            engine.stopAndClear()
-            PlaybackService.stop(context)
+            if (activity?.isChangingConfigurations != true) {
+                engine.stopAndClear()
+                PlaybackService.stop(context)
+            }
         },
         isInPictureInPicture = {
             isInPip || activity?.isInPictureInPictureMode == true

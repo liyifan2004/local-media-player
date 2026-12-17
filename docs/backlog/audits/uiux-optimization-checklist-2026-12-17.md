@@ -188,7 +188,6 @@
 - 复核补回（R2A）：来源 RT-12——主题描述文字在 1.3× 字号已始终截断且无全文查看入口。
 - 状态：已修复（v0.9.2）
 
-
 ## [DS-12] 实色主按钮与选中芯片的焦点环外圈同色不可见
 - 优先级：P1
 - 类别：Accessibility / Components
@@ -1276,6 +1275,8 @@
 - 优化建议：删除该属性；随后系统审计每个 `remember`/滚动/播放器状态并按 AND-09 迁移为 `rememberSaveable` 或 ViewModel 持有；为旋转、折叠展开、多窗口缩放补 `DeviceConfigurationOverride` / 设备测试。
 - 技能依据：`adaptive`（Step 7 明确要求不得添加 `configChanges` / `screenOrientation`）
 - 裁决（R2E/R3）：先按 PL-07 将播放所有权移出 Activity 组合生命周期并用 AND-09/AND-73 恢复状态，再执行本条删除 configChanges；PL-09/TV-33 的 configChanges 诉求以本条为准，不再扩大 configChanges。
+- 状态：已修复（v0.9.3）
+
 
 ## [AND-03] 为大屏补齐列表-详情 / 辅栏多窗格布局
 - 优先级：P2
@@ -1558,6 +1559,8 @@
 - 现状与影响：`release` 构建 `isMinifyEnabled = false`，`proguard-rules.pro` 仅注释「暂时不需要规则」；发布包未经过 R8 精简/优化，字节码体积与启动/协程分发性能受损，也与 `jetpack-compose-performance` 的前提「Keep R8 enabled to optimize bytecode and coroutine dispatch」相违背；同时没有 R8 规则验证流程，未来引入 Glance 等反射组件（`ActionCallback <init>()` keep 规则）会直接踩 `NoSuchMethodException`。
 - 优化建议：开启 `isMinifyEnabled = true` 并启用 `isShrinkResources = true`；先在 CI/本地跑 release 构建与冒烟测试，补充必要 keep 规则（Room/Media3 已有 consumer rules，后续 Glance 按 `glance-appwidget-updates-and-memory` 添加 `-keep class * implements androidx.glance.appwidget.action.ActionCallback { public <init>(); }`），保留 mapping 文件；对 release 做启动与核心流程验证（配合 AND-48 baseline profile）。
 - 技能依据：`jetpack-compose-performance`（Foundational prerequisites）、`glance-appwidget-updates-and-memory`（ProGuard rules）
+- 状态：已修复（v0.9.3）
+
 
 ## [AND-48] 缺少 Baseline Profile 与 Macrobenchmark，关键路径未做 AOT 预热
 - 合并记录（R2）：已合并 AND-48（R2E：缺 Macrobenchmark 与运行时性能取证同源）
@@ -1822,6 +1825,7 @@
 - 现状与影响：进入搜索页/展开目录搜索/导入搜索时立即 `requestFocus()` 并 `keyboardController?.show()`，在 TV 上会强制拉起全屏软键盘；所有 `OutlinedTextField` 均未用 `onPreviewKeyEvent` 拦截 `Key.Back`/`Key.Escape` 退出编辑态，遥控器按返回可能直接触发外层 `BackHandler`（收起搜索、清空关键词甚至退出页面）而不是先把焦点从输入框移开。
 - 优化建议：仅在触屏设备自动 `show()` IME，TV 上聚焦输入框但不主动弹键盘；为所有输入框外层加 `onPreviewKeyEvent`，在 `KeyUp` 的 Back/Escape 时先 `clearFocus()` 并消费事件、给出明确焦点去向（回到搜索按钮或结果列表），再按一次返回才退层。
 - 技能依据：leanback-to-compose-tv-migration「Text input, hardware keyboard enter interception, and IME focus chaining：必须拦截 Key.Back/Key.Escape 清除焦点」；compose-focus-navigation「Handle keys only for behavior not normal click/traversal，消费处理的精确事件」。
+- 状态：已修复（v0.9.3）
 
 ## [TV-05] 声明 RECORD_AUDIO 但未声明麦克风硬件非必需，可能被 TV 商店过滤
 - 优先级：P1
@@ -1842,7 +1846,6 @@
 - 技能依据：aldefy tv-compose「Missing content descriptions / 10-foot UI：图标卡片需明确标签」；compose-focus-navigation「onFocusChanged 观察焦点并驱动 UI 状态」。
 - 状态：已修复（v0.9.2）
 
-
 ## [TV-08] 焦点环仅 2dp 内描边，缺少 TV 焦点缩放/辉光/外扩
 - 优先级：P1
 - 类别：可见焦点态 / 10-foot 对比度
@@ -1850,6 +1853,7 @@
 - 现状与影响：焦点态是组件边界内侧 0.5dp 边距的 2dp accent 描边 + 1dp onAccent 内衬，没有缩放、外扩、辉光或高对比背景底衬。在 3 米观看距离、低对比电视面板或缩略图/亮色卡片上，2dp 内描边极易被画面内容吞没；相比 Compose for TV 默认的 1.1x 焦点缩放 + 边框/辉光，当前焦点反馈偏弱，不满足「focused states remain visible across different TV panels」。
 - 优化建议：为 TV 增加焦点缩放（如 1.05–1.10x，`graphicsLayer` scale 或 TV Surface scale）与向外扩展的焦点边框/光晕；描边改为内外双色高对比，并在图片卡片上加焦点遮罩/描边外底衬；用主题 Token 统一 `focusedScale`、`focusBorderWidth`。
 - 技能依据：leanback-to-compose-tv-migration「Focus zoom animation：scale = CardDefaults.scale(focusedScale = 1.1f)」「10-foot UI：高对比、清晰焦点指示」；aldefy tv-compose「Scale/Border/Glow 四种焦点指示」。
+- 状态：已修复（v0.9.3）
 
 ## [TV-09] 10-foot 字号体系偏小，缺少 TV 字号/密度档
 - 优先级：P1
@@ -1858,6 +1862,7 @@
 - 现状与影响：正文字号 `bodyMedium=14sp`、`bodyLarge=15sp`、说明文字 `bodySmall=12sp`、`labelSmall=11sp`；字体倍率默认 1.0 且上限夹到 1.4。TV 标准建议正文 ≥16sp、标题 ≥24sp，本应用在 1920×1080 TV 上大量 12–14sp 文本（卡片副标题、路径、错误详情、HUD、时长角标）处于不可读区间，用户必须走近或把系统字体调到最大。
 - 优化建议：在 `OneFrameTheme` 或 `ScreenLayoutPolicy` 增加 TV 字号档（或检测 `UI_MODE_TYPE_TELEVISION` 后把默认 `effectiveFontScale` 提高到 1.2–1.3，并同步放大小型 label 的下限）；卡片标题/正文/辅助说明分别不低于 16/14/12sp 的可读底线，或直接采用 `androidx.tv.material3` Typography。
 - 技能依据：aldefy tv-compose「Typography too small：16sp minimum body, 24sp+ headings」；leanback-to-compose-tv-migration「10-foot UI：文字足够大」。
+- 状态：已修复（v0.9.3）
 
 ## [TV-10] 过扫描与安全边距缺失，TV 边缘内容贴边
 - 合并记录：已合并去重重复条目 AND-27
@@ -1867,6 +1872,7 @@
 - 现状与影响：页面左右栅格为 16dp，上下安全区 `appTopSafeInsets()` 依赖 statusBars/navigationBars/displayCutout，在 TV 上这些 insets 通常为 0，导致内容直接贴屏幕边缘。若电视开启 overscan 或 HDMI 缩放，首页/目录/播放器底栏/进度条两侧及底部会被裁切。技能要求 TV 根容器、carousel、top bar 至少 48dp/32dp 横向与 24dp 纵向安全边距。
 - 优化建议：新增 TV 过扫描 insets（或根据 `UI_MODE_TYPE_TELEVISION` 把 `screenHorizontal` 提升为 48dp、顶部/底部 24–32dp），并让 `appTopSafeInsets`/`appSheetWindowInsets` 在 TV 上叠加过扫描安全区；播放器底部控制栏与进度条同步留出边距。
 - 技能依据：leanback-to-compose-tv-migration「Overscan and bezels：root containers, carousels, top bars 使用 48dp 或 32dp 横向、24dp 纵向 padding」。
+- 状态：部分修复（v0.9.3：已提供 32dp/24dp 过扫描 helper 并接入播放器、搜索页；其余页面待接线）
 
 ## [TV-11] PiP 按钮与自动画中画未按设备特性守卫，TV 上可能为死按钮
 - 优先级：P1
@@ -1875,6 +1881,7 @@
 - 现状与影响：播放器顶栏始终对视频显示 PiP 图标，`MainActivity.onUserLeaveHint` 自动进入 PiP，设置页始终提供「自动画中画」开关；代码未检查 `PackageManager.FEATURE_PICTURE_IN_PICTURE` 或 TV 模式。在不支持 PiP 的 TV 设备上点击按钮只会弹出「无法进入画中画」HUD，成为死按钮；自动 PiP 也可能异常触发。
 - 优化建议：启动时检测 `hasSystemFeature(FEATURE_PICTURE_IN_PICTURE)`，不支持时隐藏 PiP 按钮、关闭自动 PiP 逻辑并从设置隐藏该开关；TV 上进一步评估是否默认禁用 PiP。
 - 技能依据：adaptive（按设备类型/能力裁剪 UI）；aldefy tv-compose「TV 与手机差异，不要展示不可用入口」。
+- 状态：已修复（v0.9.3：播放器 PiP/横竖屏入口与动作已守卫，MainActivity 自动 PiP 守卫由其他变更处理）
 
 ## [TV-12] 播放器未处理遥控器媒体键/信息键，媒体键不唤出控制层
 - 优先级：P1
@@ -1883,6 +1890,7 @@
 - 现状与影响：`isControlRevealKey()` 只包含方向/确认/回车/空格，不包含 `Key.MediaPlayPause`、`Key.MediaPlay`、`Key.MediaPause`、`Key.MediaRewind`、`Key.MediaFastForward`；`MainActivity`/`PlayerScreenLayout` 也未捕获这些按键或 Info/Menu 键。播放中按遥控器播放暂停/快进快退键，事件经 MediaSession 直接改变 ExoPlayer，但控制层不显示、不弹 HUD、快进步长不受应用设置控制，用户看不到反馈。
 - 优化建议：在播放器根 `onPreviewKeyEvent` 中处理媒体键：切换播放暂停、按 `seekStepMs` 快进快退、显示 HUD 并唤出控制层，消费事件；处理 `Key.Menu`/`Key.Info` 唤出设置弹层或技术信息；同时保留 MediaSession 供系统通道使用。
 - 技能依据：leanback-to-compose-tv-migration「D-pad directional seeking：onPreviewKeyEvent 拦截方向键/媒体键」；aldefy tv-compose「D-pad Input Handling」。
+- 状态：已修复（v0.9.3）
 
 ## [TV-13] 页面返回、弹窗/弹层关闭后无焦点记忆与恢复
 - 合并记录：已合并去重重复条目 A11Y-33
@@ -1901,6 +1909,7 @@
 - 现状与影响：首页「最近播放」「我的收藏」两个 `LazyRow` 以及目录筛选芯片横向滚动行都没有 `Modifier.focusRestorer()`。遥控器在行 1 向右走到第 4 个卡片后按 DOWN，空间导航按 X 坐标落到行 2 同列；再按 UP 回来时不会回到行 1 上次停留的卡片，长轨道浏览成本高且易迷失。
 - 优化建议：给所有横向 `LazyRow`（首页最近/收藏轨道、搜索/历史/收藏筛选芯片行如可聚焦）添加无参 `Modifier.focusRestorer()`；按技能要求不要在 lazy 容器上自定义 fallback `FocusRequester` lambda。
 - 技能依据：leanback-to-compose-tv-migration「Row focus recollection（Modifier.focusRestorer）：每个类别 LazyRow 必须挂载」；aldefy tv-compose「focusRestorer()」。
+- 状态：已修复（v0.9.3）
 
 ## [TV-17] 音频播放页没有初始焦点
 - 优先级：P1
@@ -2459,7 +2468,6 @@
 - 技能依据：WCAG 1.3.4；mobile-app-ux-auditor 平台适配。
 - 复核修订（R3）：已删除原 A11Y-46 的减少动效统一封装建议（该条已判误报撤销）；Compose 自动适配系统 animator_duration_scale，转场方向读取 LocalLayoutDirection。
 - 状态：已修复（v0.9.2）
-
 
 ## [A11Y-57] 视频字幕由 PlayerView.SubtitleView 绘制，读屏无法获取
 - 优先级：P2
@@ -3465,6 +3473,8 @@
 - 现状与影响：`NavigationRail` 仅在 expanded 宽度（≥840dp）渲染；手机宽度没有底部 `NavigationBar`，搜索 / 历史 / 收藏 / 设置分别散落在顶栏和「查看全部」文本按钮里，历史与收藏在空库或单屏下甚至没有可见入口。Android 用户预期顶部 3–5 个平级目的地以标签页或底栏常驻，这里需要先知道「轨道头部有查看全部」才能到达。
 - 优化建议：手机 compact 宽度补 Material 3 `NavigationBar`（首页 / 历史 / 收藏 / 设置，3–5 项），expanded 宽度保留 rail；把「搜索」作为全局入口固定或放进顶栏唯一位置；导入保持为页面主操作而非导航目的地。
 - 技能依据：unslop-anything `reference/android.md` Structure（Navigation bar for three to five top destinations）；nudge 第 14 条 Universal、第 6 条 Clarity；impeccable `reference/android.md`。
+- 状态：已修复（v0.9.3）
+
 
 ## [SLOP-03] 顶栏堆叠四个无文字图标按钮，主次操作失衡
 - 合并记录：已合并去重重复条目 DS-43, SLOP-19
@@ -3474,6 +3484,8 @@
 - 现状与影响：首页手机顶栏并列 4 个 icon-only 按钮，其中「导入」用 `accent` 突出，与另外三个同级图标竞争，且「网络媒体」入口用链条图标不易被理解；目录页顶栏同样塞入 4 个图标。用户要在无标签的图标间猜测功能，排序状态与当前视图也只能靠点开菜单确认，违背「一屏一个主焦点」。
 - 优化建议：首页顶栏收敛为「搜索 + 设置」，导入作为页面内唯一主操作（空态主按钮 + 有内容时的单 FAB/主按钮）；网络媒体入口移入导入或播放器设置；目录页把排序/视图切换合并为一个「筛选与排序」菜单或底部弹层入口，减少顶栏到 2 个图标以内。
 - 技能依据：unslop-anything `reference/tells.md`（too many controls / one primary action）；nudge 第 6 条 Clarity、第 9 条 Affordance、第 11 条 Efficiency。
+- 状态：已修复（v0.9.3）
+
 
 ## [SLOP-04] 强调色被当装饰色使用：入口图标、子文件夹、分组头、项目符号、小圆点
 - 优先级：P1
@@ -5447,6 +5459,8 @@
 - 现状与影响：ViewModel 承载重命名/删除撤销、导入、搜索防抖、标签写入、播放队列等核心状态机，却只能在设备上验证；状态竞态、重复提交、错误恢复与取消行为缺少快速回归保护。
 - 优化建议：引入 `kotlinx-coroutines-test` + 内存 fake 仓库，为每个 ViewModel 补关键路径测试（成功、失败、并发防重、取消/清空）；先把 `HomeViewModel`（文件夹组织）、`FolderViewModel`（选择/标签/标题）、`PlayerViewModel`（队列/随机/移除撤销）优先级拉高。
 - 技能依据：`testing-setup`（ViewModel 单测与 fake 依赖）；`kotlin-concurrency-and-flow`（可测调度器与取消边界）。
+- 状态：已修复（v0.9.3）
+
 
 ## [ENG-51] 自动更新核心流程（除策略/校验外）无自动化测试
 - 优先级：P1
@@ -5455,6 +5469,8 @@
 - 现状与影响：应用内自动更新是最高风险链路（下载、签名校验、安装权限、离线模式、Wi-Fi 约束），任何回归都会直接阻断用户升级；当前只能靠模拟器手工验证。
 - 优化建议：把 `UpdateManager` 依赖抽成接口后覆盖「发现新版本/节流/忽略/离线/等待 Wi-Fi/安装权限返回」状态转移；为 `UpdateDownloader` 的 URL/重定向/断点续传/错误分类用本地 HTTP server 或假连接做测试；WorkManager 用 `work-testing` 验证约束与重试。
 - 技能依据：`testing-setup`（核心逻辑与平台边界测试）；`kotlin-concurrency-and-flow`；chrisbanes `to-plan`（风险优先级）。
+- 状态：已修复（v0.9.3）
+
 
 ## [ENG-52] 数据层（Room/Repository/Settings）测试覆盖极低
 - 优先级：P2

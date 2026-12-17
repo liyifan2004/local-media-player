@@ -3,6 +3,7 @@
     <string name="home_title">Media Library</string>
     <string name="home_search_media">Search Media</string>
     <string name="home_settings">Settings</string>
+    <string name="home_more_actions">More actions</string>
     <string name="home_import_folder">Import Folder</string>
     <string name="home_folders_section_title">Imported Folders</string>
     <string name="home_folders_meta_format">%1$d folders · %2$d media files</string>

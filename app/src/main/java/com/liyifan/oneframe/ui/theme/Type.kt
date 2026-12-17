@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape
-[OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature 与 TextStyle.tabular() 扩展
-[POS]: ui/theme 的字体层级、数字对齐与圆角形状唯一真相源。标题统一 SemiBold 而非 Bold，中文标题字距归零避免紧排，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp（圆角卡片 12dp、按钮 10dp、弹层 24dp）。
+[INPUT]: 依赖 androidx.compose.material3.Typography、Shapes、androidx.compose.ui.text.TextStyle、FontFamily、FontWeight、sp 与 foundation.shape.RoundedCornerShape；依赖 domain.FontScalePolicy
+[OUTPUT]: 导出 AppTypography、AppShapes、TabularNumberFeature、TextStyle.tabular()、TV 字号倍率常量与 computeCombinedFontScale(systemFontScale, themeFontScale, television)
+[POS]: ui/theme 的字体层级、数字对齐、圆角形状与 TV 字号策略唯一真相源。标题统一 SemiBold 而非 Bold，中文标题字距归零避免紧排，时间与数字统一等宽数字特性，圆角阶梯收敛为 6/10/12/16/24dp；TV 设备在应用倍率之上叠加 1.2× 字号并受总倍率 2.0× 封顶，触屏手机保持原倍率。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,25 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liyifan.oneframe.domain.FontScalePolicy
+
+/** TV 10-foot 字号在应用倍率之上额外放大的倍率。 */
+internal const val TELEVISION_FONT_SCALE_MULTIPLIER: Float = 1.2f
+
+/** 系统字体缩放、应用倍率与 TV 倍率叠加后的总上限，避免撑破固定 dp 布局。 */
+internal const val MAX_COMBINED_FONT_SCALE: Float = 2.0f
+
+/** 计算最终字体倍率：仅 TV 叠加 1.2×，其余设备保持 FontScalePolicy 夹取后的原行为。 */
+internal fun computeCombinedFontScale(
+    systemFontScale: Float,
+    themeFontScale: Float,
+    television: Boolean,
+): Float {
+    val safeSystemFontScale = if (systemFontScale.isFinite()) systemFontScale else 1f
+    val themeMultiplier = if (television) TELEVISION_FONT_SCALE_MULTIPLIER else 1f
+    return (safeSystemFontScale * FontScalePolicy.clampedThemeScale(themeFontScale) * themeMultiplier)
+        .coerceAtMost(MAX_COMBINED_FONT_SCALE)
+}
 
 private val AppFontFamily = FontFamily.SansSerif
 

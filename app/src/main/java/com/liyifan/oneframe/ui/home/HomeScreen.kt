@@ -19,11 +19,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +51,7 @@ import com.liyifan.oneframe.domain.HomeSection
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
@@ -212,6 +218,7 @@ private fun HomeScreen(
         isReady = readyState != null,
         key = initialFocusKey,
     )
+    var moreExpanded by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = appColors.background,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
@@ -231,34 +238,101 @@ private fun HomeScreen(
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onNetworkMediaClick,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Link,
-                            contentDescription = stringResource(R.string.home_network_media),
-                            tint = appColors.textSecondary,
-                        )
-                    }
-                    if (!expandedLayout) {
-                        IconButton(onClick = onSettingsClick) {
+                    if (expandedLayout) {
+                        IconButton(
+                            onClick = onNetworkMediaClick,
+                            modifier = Modifier.size(48.dp),
+                        ) {
                             Icon(
-                                imageVector = AppIcons.Settings,
-                                contentDescription = stringResource(R.string.home_settings),
+                                imageVector = AppIcons.Link,
+                                contentDescription = stringResource(R.string.home_network_media),
                                 tint = appColors.textSecondary,
                             )
                         }
-                        IconButton(onClick = onImportClick) {
-                            Icon(
-                                imageVector = AppIcons.Add,
-                                contentDescription = stringResource(R.string.home_import_folder),
-                                tint = appColors.accent,
-                            )
+                    } else {
+                        Box {
+                            IconButton(
+                                onClick = { moreExpanded = true },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.MoreVert,
+                                    contentDescription = stringResource(R.string.home_more_actions),
+                                    tint = appColors.textSecondary,
+                                )
+                            }
+                            AppDropdownMenu(
+                                expanded = moreExpanded,
+                                onDismissRequest = { moreExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_import_folder)) },
+                                    onClick = {
+                                        moreExpanded = false
+                                        onImportClick()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_network_media)) },
+                                    onClick = {
+                                        moreExpanded = false
+                                        onNetworkMediaClick()
+                                    },
+                                )
+                            }
                         }
                     }
                 },
             )
+        },
+        bottomBar = {
+            if (!expandedLayout) {
+                NavigationBar(containerColor = appColors.surface) {
+                    NavigationBarItem(
+                        selected = true,
+                        onClick = {},
+                        icon = { Icon(AppIcons.FolderOpen, contentDescription = null) },
+                        label = { Text(stringResource(R.string.home_title)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = appColors.accent,
+                            selectedTextColor = appColors.accent,
+                            indicatorColor = appColors.accentContainer,
+                            unselectedIconColor = appColors.textSecondary,
+                            unselectedTextColor = appColors.textSecondary,
+                        ),
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onHistoryClick,
+                        icon = { Icon(AppIcons.History, contentDescription = null) },
+                        label = { Text(stringResource(R.string.history_title)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            unselectedIconColor = appColors.textSecondary,
+                            unselectedTextColor = appColors.textSecondary,
+                        ),
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onFavoritesClick,
+                        icon = { Icon(AppIcons.Star, contentDescription = null) },
+                        label = { Text(stringResource(R.string.home_favorites)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            unselectedIconColor = appColors.textSecondary,
+                            unselectedTextColor = appColors.textSecondary,
+                        ),
+                    )
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = onSettingsClick,
+                        icon = { Icon(AppIcons.Settings, contentDescription = null) },
+                        label = { Text(stringResource(R.string.home_settings)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            unselectedIconColor = appColors.textSecondary,
+                            unselectedTextColor = appColors.textSecondary,
+                        ),
+                    )
+                }
+            }
         },
     ) { padding ->
         when (val state = uiState) {

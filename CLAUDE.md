@@ -10,7 +10,9 @@ config:
   settings.gradle.kts: 仓库源与模块包含（:app）
   build.gradle.kts: 根插件声明
   gradle/libs.versions.toml: 全部依赖与插件版本唯一来源
-  app/build.gradle.kts: 应用模块配置、版本号、release 签名（读取 gitignored keystore.properties）、BuildConfig 与 Room schema 导出目录
+  app/build.gradle.kts: 应用模块配置、版本号、release 签名（读取 gitignored keystore.properties）、release R8 混淆与资源精简、BuildConfig 与 Room schema 导出目录
+  app/proguard-rules.pro: Release R8 保留规则（Manifest 组件、WorkManager Worker、Room 实体/DAO/数据库、Parcelable/Serializable）
+  app/src/main/baseline-prof.txt: 手工冷启动 Baseline Profile 规则（AGP 与库基线合并，profileinstaller 安装）
   keystore.properties.example: release 签名配置示例（真实 keystore.properties 与 keystore/ 均被 .gitignore 忽略）
   gradle.properties: JVM 内存、并行、AndroidX 开关
 build:

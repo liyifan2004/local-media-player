@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.components.appFocusRing、ui.components.AppFocusIconButton、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
+[INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components（PlayerSeekBar、DurationBadge、appFocusRing、AppFocusIconButton、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls（新增可选 modifier 作用于整行、primaryButtonModifier 作用于主播放/暂停键，用于焦点观察与 FocusRequester）、PlayerBottomControls（兼容值参数）与 internal PlayerBottomControlsLive（位置/缓冲/时长/定时文案经 lambda 在叶子组件读取）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。顶栏遮罩引用 MediaOverlayTokens.TopBarScrimStops，只保留返回、视频横竖屏切换（Fullscreen/ExitFullscreen）、画中画与设置图标，标题显示视频文件名与完整相对路径（纯白）并可点击打开所在目录；中心控制组支持透明背景（视频使用），modifier 挂载焦点观察，primaryButtonModifier 供播放器把 FocusRequester 绑定到主播放/暂停键，所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口并收缩时间区避免 320dp 溢出，进度条与时间文本在独立叶子组件内读取位置/缓冲/时长，定时文案在独立叶子内读取 remainingText；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
+[POS]: ui/player 的播放控制层组件集合。顶栏遮罩引用 MediaOverlayTokens.TopBarScrimStops，只保留返回、视频横竖屏切换（Fullscreen/ExitFullscreen，仅非 TV）、画中画（仅非 TV 且设备声明 FEATURE_PICTURE_IN_PICTURE）与设置图标，TV 下顶栏与底部控制栏额外叠加 32dp 横向 / 24dp 纵向过扫描安全边距（手机为 0），标题显示视频文件名与完整相对路径（纯白）并可点击打开所在目录；中心控制组支持透明背景（视频使用），modifier 挂载焦点观察，primaryButtonModifier 供播放器把 FocusRequester 绑定到主播放/暂停键，所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口并收缩时间区避免 320dp 溢出，进度条与时间文本在独立叶子组件内读取位置/缓冲/时长，定时文案在独立叶子内读取 remainingText；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.content.pm.PackageManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +68,9 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.PlayerSeekBar
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
@@ -136,6 +141,13 @@ fun TopBarOverlay(
         Modifier
     }
     val configuration = LocalConfiguration.current
+    val context = LocalContext.current
+    val televisionUi = rememberTelevisionDevice()
+    val supportsPictureInPicture = remember(context) {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+    val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
+    val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
     val stackTitleBelow = showTitle && isPortrait
     val fullscreenRotation by animateFloatAsState(
@@ -146,7 +158,7 @@ fun TopBarOverlay(
 
     fun actionButtons(): @Composable () -> Unit = {
         if (item.mediaType == MediaType.VIDEO) {
-            if (showFullscreenButton) {
+            if (showFullscreenButton && !televisionUi) {
                 val fullscreenLabel = stringResource(
                     if (isLandscape) R.string.player_exit_fullscreen else R.string.player_force_landscape,
                 )
@@ -165,7 +177,7 @@ fun TopBarOverlay(
                     )
                 }
             }
-            if (showPipButton) {
+            if (showPipButton && !televisionUi && supportsPictureInPicture) {
                 val pipLabel = stringResource(R.string.player_picture_in_picture)
                 val pipHint = stringResource(R.string.player_pip_hint)
                 AppFocusIconButton(
@@ -243,7 +255,10 @@ fun TopBarOverlay(
                 .fillMaxWidth()
                 .then(scrimModifier)
                 .windowInsetsPadding(appTopSafeInsets())
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+                .padding(
+                    horizontal = Spacing.s4 + tvOverscanHorizontal,
+                    vertical = Spacing.s4 + tvOverscanVertical,
+                ),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -271,7 +286,10 @@ fun TopBarOverlay(
                 .fillMaxWidth()
                 .then(scrimModifier)
                 .windowInsetsPadding(appTopSafeInsets())
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+                .padding(
+                    horizontal = Spacing.s4 + tvOverscanHorizontal,
+                    vertical = Spacing.s4 + tvOverscanVertical,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val backLabel = stringResource(R.string.player_back)
@@ -543,6 +561,8 @@ internal fun PlayerBottomControlsLive(
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
     val overlayAccent = appColors.overlayAccent(darkOverlay)
+    val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
+    val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val platformHaptic = LocalHapticFeedback.current
     val currentHapticsEnabled = rememberUpdatedState(hapticsEnabled)
     val seekBarHaptic = remember(platformHaptic) {
@@ -551,8 +571,8 @@ internal fun PlayerBottomControlsLive(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = AppSpacing.screenHorizontal)
-            .padding(top = Spacing.s4, bottom = Spacing.s8),
+            .padding(horizontal = AppSpacing.screenHorizontal + tvOverscanHorizontal)
+            .padding(top = Spacing.s4, bottom = Spacing.s8 + tvOverscanVertical),
     ) {
         BottomTimerLabelRow(
             timerLabel = timerLabel,

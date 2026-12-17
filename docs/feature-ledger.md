@@ -10,6 +10,8 @@
 | Android 构建环境就绪（JDK17 / SDK35 / AVD） | 首轮任务：检查并搭建环境 | ✅ | 本机构建 + 模拟器运行 | 真机 USB 调试安装 |
 | Android 工程骨架（Kotlin + Compose + Media3 + Room） | 首轮任务 | ✅ | `assembleDebug`、`lintDebug`、34→57 单测 | 版本升级时同步 Lint 基线 |
 | 分形文档 L1/L2/L3 | 全局约定 GEB | ✅ | 脚本校验 L3 完整与 L2 父链 | 每次新增文件同步 L2 |
+| Release R8 混淆与资源精简（AND-47） | 2026-12-17 审计清单 | 🧪 | 配置：`isMinifyEnabled = true`、`isShrinkResources = true`、`app/proguard-rules.pro` | 待 `assembleRelease` + 真机核心流程冒烟验证 |
+| Baseline Profile 与 profileinstaller（AND-48） | 2026-12-17 审计清单 | 🧪 | 手写冷启动 `app/src/main/baseline-prof.txt` + 显式 `androidx.profileinstaller:1.3.1`；AGP 合并 Compose/Media3/AndroidX 库基线 | 部分完成：待接入 `:baselineprofile`/Macrobenchmark 模块生成与性能回归 |
 
 ## 2. 导入与媒体库
 
@@ -80,7 +82,7 @@
 | 横竖屏检测与自适应网格列数 | 本轮需求 1「横竖屏适配与优化」 | ✅ | `ScreenLayoutPolicyTest`（3）；模拟器横屏首页/目录验证 | 平板/折叠屏比例细调 |
 | 播放器横屏视频控制层与弹层限宽 | 本轮需求 1 | 🧪 | 模拟器横屏播放与播完弹层验证 | 横屏底部弹层分栏布局 |
 | 音频竖屏居中 / 横屏左侧封面信息栏 | 本轮需求 1 | 🧪 | 模拟器横屏音频验证（封面左置、控制居中） | 超宽屏歌词占位（无歌词功能） |
-| 旋转不重建 Activity，状态保持 | 本轮需求 1 | 🧪 | Manifest configChanges + 模拟器旋转验证 | 补充进程重建恢复状态测试 |
+| 旋转/窗口尺寸变化走系统标准重建，状态保持（AND-01） | 本轮需求 1 + 审计裁决 | 🧪 | 移除 Manifest `configChanges`；导航由 `rememberNavController` 恢复、ViewModel 存活、待处理意图载荷经 `onSaveInstanceState` 保存 | 模拟器旋转/折叠/多窗口验证；播放器组合态与播放会话迁移（PL-07/AND-09） |
 
 ## 7. 测试、文档与设计系统
 

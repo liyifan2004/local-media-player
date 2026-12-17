@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.Settings、androidx.compose.animation.animateColor、androidx.compose.animation.core.tween、androidx.compose.animation.core.updateTransition、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime.CompositionLocalProvider、androidx.compose.runtime.getValue、androidx.compose.ui.platform.LocalContext、androidx.compose.ui.platform.LocalDensity、androidx.compose.ui.unit.Density；依赖同包的 AppThemeId.toPalette、withHighContrast、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration；依赖 domain.AppThemeId、FontScalePolicy
+[INPUT]: 依赖 android.content.Context、android.provider.Settings、androidx.compose.animation.animateColor、androidx.compose.animation.core.tween、androidx.compose.animation.core.updateTransition、androidx.compose.material3.MaterialTheme、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.LocalIndication、androidx.compose.runtime.CompositionLocalProvider、androidx.compose.runtime.getValue、androidx.compose.ui.platform.LocalContext、androidx.compose.ui.platform.LocalDensity、androidx.compose.ui.unit.Density；依赖同包的 AppThemeId.toPalette、withHighContrast、LocalAppColors、toColorScheme、AppTypography、AppShapes、AppFocusIndication、MotionDuration、computeCombinedFontScale；依赖 domain.AppThemeId；依赖 ui.components.rememberTelevisionDevice、rememberTelevisionOrKeyboardInput
 [OUTPUT]: 导出 OneFrameTheme(themeId, followSystemTheme, fontScale) 可组合函数
-[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors 与 Material3 ColorScheme（浅色主题走 lightColorScheme，深色主题走 darkColorScheme）；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication，让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率并把叠加后的总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider。
+[POS]: ui/theme 的唯一主题入口。MainActivity 传入设置中的 AppThemeId、followSystemTheme 与 fontScale，切换时按系统深浅解析配对主题并同时更新 LocalAppColors 与 Material3 ColorScheme（浅色主题走 lightColorScheme，深色主题走 darkColorScheme）；在 MaterialTheme 内容层注入 LocalIndication 为 drawPressOverlay = true 的 AppFocusIndication，让 foundation clickable/combinedClickable/selectable/toggleable 获得焦点描边与按压覆盖层，同时不触碰 Material3 组件自带的 ripple；经 LocalDensity 把系统密度与系统字体缩放乘以夹取到 0.8–1.4 的应用倍率，TV 设备额外叠加 1.2× 且叠加后总字体倍率封顶 2.0×（保留系统 200% 可读性，避免 1.3× 叠加成 2.6× 裁切布局），仅放大 sp 文字而 dp 布局不变，且不覆盖其他 CompositionLocalProvider；TV/键盘输入下向 AppFocusIndication 启用 enhancedForTv 焦点增强。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,16 +23,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.domain.FontScalePolicy
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 
 private const val HIGH_TEXT_CONTRAST_KEY = "high_text_contrast_enabled"
-
-/**
- * 系统字体缩放与应用内倍率的叠加总上限。
- * 保留系统 200% 文本可读性（WCAG 1.4.4），同时阻止系统 2.0× 与应用超大 1.3×
- * 直接相乘成 2.6× 撑破固定 dp 布局。
- */
-private const val MAX_COMBINED_FONT_SCALE = 2.0f
 
 @Composable
 private fun animatedColors(target: AppColors): AppColors {
@@ -102,21 +96,27 @@ fun OneFrameTheme(
     }
     val colors = animatedColors(targetColors)
     val baseDensity = LocalDensity.current
-    val effectiveFontScale = FontScalePolicy.clampedThemeScale(fontScale)
-    val systemFontScale = if (baseDensity.fontScale.isFinite()) baseDensity.fontScale else 1f
-    val combinedFontScale = (systemFontScale * effectiveFontScale)
-        .coerceAtMost(MAX_COMBINED_FONT_SCALE)
+    val television = rememberTelevisionDevice()
+    val televisionOrKeyboard = rememberTelevisionOrKeyboardInput()
+    val combinedFontScale = remember(baseDensity.fontScale, fontScale, television) {
+        computeCombinedFontScale(
+            systemFontScale = baseDensity.fontScale,
+            themeFontScale = fontScale,
+            television = television,
+        )
+    }
     val scaledDensity = remember(baseDensity.density, combinedFontScale) {
         Density(
             density = baseDensity.density,
             fontScale = combinedFontScale,
         )
     }
-    val focusIndication = remember(colors) {
+    val focusIndication = remember(colors, televisionOrKeyboard) {
         AppFocusIndication(
             accentColor = colors.accent,
             onAccentColor = colors.onAccent,
             drawPressOverlay = true,
+            enhancedForTv = televisionOrKeyboard,
         )
     }
     CompositionLocalProvider(

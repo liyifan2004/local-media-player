@@ -2,7 +2,7 @@
 meta:
   mode: 视觉与交互设计规范（唯一事实源）
   stage: verified
-  version: 2.4
+  version: 2.5
 palette:
   themes: [zinc_light, zinc_dark, paper_cinnabar, ink_gilt, pine_persimmon, moon_bamboo, rose_plum, night_berry, amoled_black]
   default: zinc_light
@@ -128,7 +128,7 @@ omitted: []
 - 强调色只出现在：主按钮与主操作、选中芯片与主题卡选中边框、进度条与滑块、激活图标、首页 Hero 的状态圆点。
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
-- 焦点环固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；普通控件靠 `accent` 外圈可见，实色 `accent` 主按钮与选中芯片靠 `onAccent` 内圈可见，焦点环颜色对表面与 accent 实底均 ≥3:1。
+- 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
 - 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
 - `themes.xml` 的九套主题在 `values-v27` 与 `values-v31` 均有完整覆盖：`windowBackground` 指向 `@color/startup_*`，`windowLightNavigationBar` 按浅深主题设置，`values-v31` 的 `windowSplashScreenBackground` 与窗口底色一致；纯黑 OLED 的启动背景、导航栏与 `colorEdgeEffect` 均为纯黑/深色，不回落到浅色父主题。导航栏图标运行时仍由 `enableEdgeToEdge` 与 `MainActivity` 同步。
 
@@ -298,6 +298,7 @@ omitted: []
 | 加载感知 | Room/本地查询加载指示器延迟 180ms 出现，快速返回不闪现；转圈淡入 160ms |
 | 状态连续性 | 目录页按「视图 + 路径」记忆并恢复滚动位置；设置、主题、倍速、亮度开关、后台播放、应用内音量持久化；播放位置 5s 节流落盘（仅位置变化时写库，暂停/退出/切后台另存）；进程重建保留网格/列表模式与定时状态 |
 | 破坏性操作 | 移除导入文件夹先 `AlertDialog` 确认并说明原文件不被删除；导入防重复提交（`isImporting` 守卫 + 按钮禁用/加载态） |
+| TV 10-foot 适配 | 仅 TV 设备字号倍率额外 ×1.2（叠加应用 0.8–1.4 夹取，总倍率封顶 2.0×）；过扫描安全边距统一 32dp 横向 / 24dp 纵向（当前已接入播放器、搜索页与过扫描辅助，其余页面待接线） |
 | 反馈梯度 | HUD（1.1s 淡出）→ Snackbar（导入结果）→ 弹层（倍速/音量/定时）→ AlertDialog（移除确认、更新就绪） |
 
 更完整的交互概念审计与后续清单见 `docs/interaction-design.md`。
@@ -329,7 +330,7 @@ omitted: []
 
 - **高对比度文字**：`OneFrameTheme` 读取系统 `high_text_contrast_enabled`（Secure/Global）后经 `AppColors.withHighContrast` 将次要/三级文字以及 `outline`/`borderSubtle` 并入 `textPrimary`，并把 `accentContainer` 映射到 `surfaceHigh`、`onAccentContainer` 映射到 `textPrimary`；`PaletteContrastTest` 断言增强后全部语义配对（含 `accent`/`accentContainer`、`onAccentContainer`/`accentContainer`、`surfaceHigh` 前景）≥4.5:1。
 - **减弱动态效果**：全部显隐/转场使用 Compose `tween`/`animate*AsState`，自动遵循系统 animator duration scale（设为 0 时跳过动画），无自定义无限装饰动画。
-- **大字号**：`FontScalePolicy` 将 1.3×/1.5×/2.0× 夹取到 0.8–1.4 后叠加系统字体缩放；字号巡检截图与端到端冒烟覆盖关键页面。
+- **大字号**：`FontScalePolicy` 将 1.3×/1.5×/2.0× 夹取到 0.8–1.4 后叠加系统字体缩放；TV 设备经 `computeCombinedFontScale` 再叠加 1.2× 且总倍率封顶 2.0×；字号巡检截图与端到端冒烟覆盖关键页面。
 
 ### 9.4 平面层次与替代手法
 
@@ -361,5 +362,6 @@ omitted: []
 | 2.0 | draft | 九套无蓝主题、4dp 间距、圆角与组件规范初版 |
 | 2.3 | verified | 三款可切换桌面图标（浅色原版/深色反色/黑框白芯含实心黑色播放三角）；文档台账同步至 v0.8.7 |
 | 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
+| 2.5 | verified | TV 10-foot 适配：焦点环 TV/键盘增强（3dp + 2dp 双圈 + 16% 焦点底色，手机不变）、TV 字号 ×1.2（总倍率 2.0× 封顶）、32dp/24dp 过扫描安全边距 helper 并接入播放器与搜索页、TV 隐藏画中画/横竖屏入口、播放器遥控器媒体键/Info 键消费、文本输入 Back/Escape 先释放焦点 |
 | 2.4 | verified | 补齐 v27/v31 纯黑 OLED 启动与导航栏资源；Hero 遮罩 token 化并提亮至单调深遮罩、白底深字主按钮与 `overlayAccent` 对比保证；焦点环内圈 2dp 修复 accent 实底可见性；`surfaceHigh/Elevated` 配对与高对比模式门禁；`mediaPrimaryButtonColors` 播放器主键配色 token；PaletteContrastTest 新增真实遮罩合成与资源一致性测试 |
 | 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |

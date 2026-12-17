@@ -1,0 +1,435 @@
+/*
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复）
+[POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.testing.FakeImportedFolderDao
+import com.liyifan.oneframe.testing.FakeMediaItemDao
+import com.liyifan.oneframe.testing.FakeTagDao
+import com.liyifan.oneframe.testing.MainDispatcherRule
+import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayerViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(UnconfinedTestDispatcher())
+
+    @Before
+    fun clearHandoffsBefore() {
+        PlaybackQueueHandoff.clear()
+        ExternalMediaHandoff.clear()
+    }
+
+    @After
+    fun clearHandoffsAfter() {
+        PlaybackQueueHandoff.clear()
+        ExternalMediaHandoff.clear()
+    }
+
+    private data class Fixture(
+        val viewModel: PlayerViewModel,
+        val mediaDao: FakeMediaItemDao,
+        val repository: MediaRepository,
+    )
+
+    private fun baseItems(): List<MediaItemEntity> = listOf(
+        makeMediaItem(
+            id = 1L,
+            folderId = 1L,
+            title = "Ep1",
+            fileName = "ep1.mp4",
+            mediaType = MediaType.VIDEO,
+            relativePath = "ep1.mp4",
+            parentPath = "",
+            durationMs = 60_000L,
+            positionMs = 20_000L,
+        ),
+        makeMediaItem(
+            id = 2L,
+            folderId = 1L,
+            title = "Ep2",
+            fileName = "ep2.mp4",
+            mediaType = MediaType.VIDEO,
+            relativePath = "ep2.mp4",
+            parentPath = "",
+            durationMs = 60_000L,
+        ),
+        makeMediaItem(
+            id = 3L,
+            folderId = 1L,
+            title = "Ep10",
+            fileName = "ep10.mp4",
+            mediaType = MediaType.VIDEO,
+            relativePath = "ep10.mp4",
+            parentPath = "",
+            durationMs = 60_000L,
+        ),
+        makeMediaItem(
+            id = 4L,
+            folderId = 1L,
+            title = "Song",
+            fileName = "song.mp3",
+            mediaType = MediaType.AUDIO,
+            relativePath = "song.mp3",
+            parentPath = "",
+            durationMs = 90_000L,
+        ),
+        makeMediaItem(
+            id = 5L,
+            folderId = 1L,
+            title = "Sub",
+            fileName = "sub.mp4",
+            mediaType = MediaType.VIDEO,
+            relativePath = "Season/sub.mp4",
+            parentPath = "Season",
+            durationMs = 60_000L,
+        ),
+    )
+
+    private fun withPlayer(
+        mediaId: Long,
+        items: List<MediaItemEntity> = baseItems(),
+        resumeRewindMs: Long = 0L,
+        block: suspend (Fixture) -> Unit,
+    ) = runBlocking {
+        val mediaDao = FakeMediaItemDao(initial = items)
+        val folderDao = FakeImportedFolderDao(
+            initial = listOf(
+                ImportedFolderEntity(id = 1L, name = "Movies", sourcePath = "Movies", importedAt = 1L),
+            ),
+            mediaDao = mediaDao,
+        )
+        val externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val repository = MediaRepository(
+            folderDao = folderDao,
+            mediaItemDao = mediaDao,
+            externalScope = externalScope,
+            tagDao = FakeTagDao(),
+        )
+        val viewModel = PlayerViewModel(
+            repository = repository,
+            mediaId = mediaId,
+            resumeRewindMs = resumeRewindMs,
+        )
+        try {
+            block(Fixture(viewModel, mediaDao, repository))
+        } finally {
+            externalScope.cancel()
+            PlaybackQueueHandoff.clear()
+            ExternalMediaHandoff.clear()
+        }
+    }
+
+    private suspend fun PlayerViewModel.awaitLoaded(): PlayerUiState =
+        withTimeout(5_000L) { uiState.first { !it.isLoading } }
+
+    @Test
+    fun fallback_loads_natural_sorted_sibling_queue_and_switches_with_repeat_modes() = withPlayer(
+        mediaId = 2L,
+        resumeRewindMs = 5_000L,
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        val loaded = viewModel.awaitLoaded()
+        assertEquals(listOf(1L, 2L, 3L), loaded.siblings.map { item -> item.id })
+        assertEquals(1, loaded.currentIndex)
+        assertEquals(2L, loaded.item?.id)
+        assertEquals(0L, loaded.startPositionMs)
+        assertTrue(loaded.hasPrevious)
+        assertTrue(loaded.hasNext)
+
+        viewModel.playNext()
+        val next = viewModel.uiState.value
+        assertEquals(3L, next.item?.id)
+        assertEquals(2, next.currentIndex)
+        assertEquals(1, next.playRequestId)
+        assertFalse(next.hasNext)
+
+        viewModel.playNext()
+        assertEquals(1, viewModel.uiState.value.playRequestId)
+
+        viewModel.setRepeatMode(RepeatMode.ALL)
+        viewModel.playNext()
+        val wrapped = viewModel.uiState.value
+        assertEquals(1L, wrapped.item?.id)
+        assertEquals(0, wrapped.currentIndex)
+        assertEquals(2, wrapped.playRequestId)
+        assertEquals(15_000L, wrapped.startPositionMs)
+
+        viewModel.playPrevious()
+        val wrappedBack = viewModel.uiState.value
+        assertEquals(3L, wrappedBack.item?.id)
+        assertEquals(2, wrappedBack.currentIndex)
+        assertEquals(3, wrappedBack.playRequestId)
+    }
+
+    @Test
+    fun handoff_queue_skips_missing_items_and_falls_back_when_consumed_or_not_containing_request() = withPlayer(
+        mediaId = 1L,
+        resumeRewindMs = 5_000L,
+    ) { fixture ->
+        PlaybackQueueHandoff.set(listOf(3L, 999L, 1L, 2L), initialMediaId = 1L)
+        val first = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
+        val loaded = first.awaitLoaded()
+        assertEquals(listOf(3L, 1L, 2L), loaded.siblings.map { item -> item.id })
+        assertEquals(1, loaded.currentIndex)
+        assertEquals(1L, loaded.item?.id)
+        assertEquals(15_000L, loaded.startPositionMs)
+
+        first.playNext()
+        assertEquals(2L, first.uiState.value.item?.id)
+
+        val second = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
+        val fallback = second.awaitLoaded()
+        assertEquals(listOf(1L, 2L, 3L), fallback.siblings.map { item -> item.id })
+        assertEquals(0, fallback.currentIndex)
+
+        PlaybackQueueHandoff.set(listOf(99L, 100L))
+        val third = PlayerViewModel(fixture.repository, mediaId = 1L, resumeRewindMs = 5_000L)
+        val thirdState = third.awaitLoaded()
+        assertEquals(listOf(1L, 2L, 3L), thirdState.siblings.map { item -> item.id })
+        assertEquals(0, thirdState.currentIndex)
+    }
+
+    @Test
+    fun external_media_handoff_builds_negative_ids_and_reports_missing_request() {
+        withPlayer(mediaId = EXTERNAL_MEDIA_ID) { fixture ->
+            ExternalMediaHandoff.set(
+                ExternalMediaRequest(
+                    items = listOf(
+                        ExternalMediaItem("https://example.com/a.mp4", "A", MediaType.VIDEO),
+                        ExternalMediaItem("https://example.com/b.mp3", "B", MediaType.AUDIO),
+                    ),
+                    startIndex = 1,
+                ),
+            )
+            PlaybackQueueHandoff.set(listOf(1L))
+            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
+            val state = viewModel.awaitLoaded()
+            assertEquals(listOf(-1L, -2L), state.siblings.map { item -> item.id })
+            assertEquals(1, state.currentIndex)
+            assertEquals("B", state.item?.title)
+            assertEquals(-1L, state.item?.folderId)
+            assertEquals("https://example.com/b.mp3", state.item?.uri)
+            assertEquals(0L, state.startPositionMs)
+            assertNull(state.loadError)
+            assertNull(PlaybackQueueHandoff.consume())
+
+            viewModel.recordPositionForItem(externalMediaItemId(0), 5_000L, 60_000L)
+            assertEquals(5_000L, viewModel.sessionResumePositionMs(externalMediaItemId(0)))
+            assertEquals(20_000L, fixture.mediaDao.currentItems().first { item -> item.id == 1L }.positionMs)
+
+            viewModel.playNext()
+            assertEquals(1, viewModel.uiState.value.currentIndex)
+            viewModel.setRepeatMode(RepeatMode.ALL)
+            viewModel.playNext()
+            assertEquals(0, viewModel.uiState.value.currentIndex)
+            assertEquals("A", viewModel.uiState.value.item?.title)
+
+            val beforeReplay = viewModel.uiState.value.playRequestId
+            viewModel.replayCurrent()
+            assertEquals(beforeReplay + 1, viewModel.uiState.value.playRequestId)
+            assertEquals(0L, viewModel.uiState.value.startPositionMs)
+        }
+
+        withPlayer(mediaId = EXTERNAL_MEDIA_ID) { fixture ->
+            ExternalMediaHandoff.clear()
+            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
+            val state = viewModel.awaitLoaded()
+            assertEquals(PlayerLoadError.EXTERNAL_MEDIA_MISSING, state.loadError)
+            assertNull(state.item)
+            assertTrue(state.siblings.isEmpty())
+        }
+    }
+
+    @Test
+    fun missing_media_reports_load_error_and_ignores_replay_and_retry() = withPlayer(mediaId = 404L) { fixture ->
+        val viewModel = fixture.viewModel
+        val state = viewModel.awaitLoaded()
+        assertEquals(PlayerLoadError.MEDIA_NOT_FOUND, state.loadError)
+        assertNull(state.item)
+        assertTrue(state.siblings.isEmpty())
+        viewModel.replayCurrent()
+        viewModel.retryCurrent()
+        assertEquals(0, viewModel.uiState.value.playRequestId)
+        assertEquals(0L, viewModel.uiState.value.startPositionMs)
+    }
+
+    @Test
+    fun records_positions_and_computes_replay_and_retry_start_positions() = withPlayer(
+        mediaId = 1L,
+        resumeRewindMs = 5_000L,
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        val loaded = viewModel.awaitLoaded()
+        assertEquals(15_000L, loaded.startPositionMs)
+        assertNull(viewModel.sessionResumePositionMs(1L))
+
+        viewModel.recordPositionForItem(1L, 30_000L, 60_000L)
+        assertEquals(30_000L, viewModel.sessionResumePositionMs(1L))
+        assertEquals(30_000L, fixture.mediaDao.currentItems().first { item -> item.id == 1L }.positionMs)
+
+        viewModel.recordPositionForItem(0L, 10_000L, 60_000L)
+        assertNull(viewModel.sessionResumePositionMs(0L))
+        viewModel.recordPositionForItem(1L, 30_000L, 0L)
+        assertEquals(30_000L, viewModel.sessionResumePositionMs(1L))
+
+        viewModel.recordPosition(25_000L, 60_000L)
+        assertEquals(25_000L, viewModel.sessionResumePositionMs(1L))
+
+        val beforeReplay = viewModel.uiState.value.playRequestId
+        viewModel.replayCurrent()
+        assertEquals(beforeReplay + 1, viewModel.uiState.value.playRequestId)
+        assertEquals(0L, viewModel.uiState.value.startPositionMs)
+        assertEquals(0L, viewModel.sessionResumePositionMs(1L))
+
+        viewModel.recordPositionForItem(1L, 25_000L, 60_000L)
+        viewModel.replayCurrent(persistProgress = false)
+        assertEquals(0L, viewModel.uiState.value.startPositionMs)
+        assertEquals(25_000L, viewModel.sessionResumePositionMs(1L))
+
+        val beforeRetry = viewModel.uiState.value.playRequestId
+        viewModel.retryCurrent()
+        val retried = viewModel.uiState.value
+        assertEquals(beforeRetry + 1, retried.playRequestId)
+        assertEquals(20_000L, retried.startPositionMs)
+        assertNull(retried.errorMessage)
+        assertNull(retried.loadError)
+
+        viewModel.recordPositionForItem(1L, 59_000L, 60_000L)
+        assertEquals(0L, viewModel.sessionResumePositionMs(1L))
+        viewModel.retryCurrent()
+        assertEquals(0L, viewModel.uiState.value.startPositionMs)
+    }
+
+    @Test
+    fun retry_without_session_position_reuses_initial_start_position() = withPlayer(
+        mediaId = 1L,
+        resumeRewindMs = 5_000L,
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        val loaded = viewModel.awaitLoaded()
+        assertEquals(15_000L, loaded.startPositionMs)
+        viewModel.retryCurrent()
+        assertEquals(15_000L, viewModel.uiState.value.startPositionMs)
+        assertEquals(1, viewModel.uiState.value.playRequestId)
+    }
+
+    @Test
+    fun shuffle_keeps_current_item_and_restores_original_order() = withPlayer(mediaId = 1L) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+
+        viewModel.setShuffle(true)
+        val shuffled = viewModel.uiState.value
+        assertTrue(shuffled.shuffleEnabled)
+        assertEquals(1L, shuffled.item?.id)
+        assertEquals(0, shuffled.currentIndex)
+        assertEquals(3, shuffled.siblings.size)
+        assertEquals(setOf(1L, 2L, 3L), shuffled.siblings.map { item -> item.id }.toSet())
+
+        viewModel.setShuffle(false)
+        val restored = viewModel.uiState.value
+        assertFalse(restored.shuffleEnabled)
+        assertEquals(listOf(1L, 2L, 3L), restored.siblings.map { item -> item.id })
+        assertEquals(0, restored.currentIndex)
+        assertEquals(1L, restored.item?.id)
+    }
+
+    @Test
+    fun remove_queue_item_adjusts_index_rejects_invalid_and_undo_restores_position() = withPlayer(mediaId = 1L) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        viewModel.playIndex(2)
+        assertEquals(3L, viewModel.uiState.value.item?.id)
+        assertEquals(2, viewModel.uiState.value.currentIndex)
+
+        viewModel.removeQueueIndex(0)
+        val afterRemove = viewModel.uiState.value
+        assertEquals(listOf(2L, 3L), afterRemove.siblings.map { item -> item.id })
+        assertEquals(1, afterRemove.currentIndex)
+        assertEquals(3L, afterRemove.item?.id)
+        val undo = afterRemove.undoQueueRemoval
+        assertNotNull(undo)
+        assertEquals(1L, undo?.item?.id)
+        assertEquals(0, undo?.removedIndex)
+        assertEquals(0, undo?.originalIndex)
+
+        viewModel.undoQueueRemoval()
+        val afterUndo = viewModel.uiState.value
+        assertEquals(listOf(1L, 2L, 3L), afterUndo.siblings.map { item -> item.id })
+        assertEquals(2, afterUndo.currentIndex)
+        assertEquals(3L, afterUndo.item?.id)
+        assertNull(afterUndo.undoQueueRemoval)
+
+        viewModel.removeQueueIndex(2)
+        viewModel.removeQueueIndex(9)
+        assertEquals(listOf(1L, 2L, 3L), viewModel.uiState.value.siblings.map { item -> item.id })
+        assertNull(viewModel.uiState.value.undoQueueRemoval)
+
+        viewModel.playIndex(1)
+        viewModel.removeQueueIndex(0)
+        viewModel.removeQueueIndex(1)
+        val single = viewModel.uiState.value
+        assertEquals(listOf(2L), single.siblings.map { item -> item.id })
+        assertEquals(0, single.currentIndex)
+        assertEquals(3L, single.undoQueueRemoval?.item?.id)
+        viewModel.removeQueueIndex(0)
+        assertEquals(listOf(2L), viewModel.uiState.value.siblings.map { item -> item.id })
+        assertEquals(3L, viewModel.uiState.value.undoQueueRemoval?.item?.id)
+    }
+
+    @Test
+    fun shuffle_removal_undo_uses_removed_index_and_restores_original_order_when_shuffle_off() = withPlayer(
+        mediaId = 1L,
+    ) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        viewModel.setShuffle(true)
+        val removedCandidate = viewModel.uiState.value.siblings[2]
+
+        viewModel.removeQueueIndex(2)
+        val state = viewModel.uiState.value
+        assertEquals(2, state.siblings.size)
+        assertEquals(1L, state.item?.id)
+        assertEquals(0, state.currentIndex)
+        assertEquals(removedCandidate.id, state.undoQueueRemoval?.item?.id)
+        assertEquals(2, state.undoQueueRemoval?.removedIndex)
+
+        viewModel.undoQueueRemoval()
+        val restored = viewModel.uiState.value
+        assertEquals(3, restored.siblings.size)
+        assertEquals(setOf(1L, 2L, 3L), restored.siblings.map { item -> item.id }.toSet())
+        assertEquals(1L, restored.item?.id)
+        assertNull(restored.undoQueueRemoval)
+
+        viewModel.setShuffle(false)
+        assertEquals(listOf(1L, 2L, 3L), viewModel.uiState.value.siblings.map { item -> item.id })
+    }
+}

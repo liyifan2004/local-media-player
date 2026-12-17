@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 ui.theme（AppSpacing/Search 样式色板 appColors）
-[OUTPUT]: 导出内部 ImportSearchInput（自动聚焦搜索框、持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、ui.res.stringResource 与 R.string 导入搜索资源；依赖 ui.components（rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Search 样式色板 appColors）
+[OUTPUT]: 导出内部 ImportSearchInput（触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索要导入的文件夹」、前置搜索图标、48dp 清除按钮、IME 搜索动作）
 [POS]: ui/importflow 的文件夹搜索输入控件层。ImportScreen 在搜索展开时挂载它，仅传递查询值与回调，不持有业务状态；占位与清除无障碍文案取自字符串资源（values 默认中文、values-en 英文）；视觉与 ui/folder 的 FolderSearchInput 保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.releaseFocusOnBack
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -47,9 +49,12 @@ internal fun ImportSearchInput(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
-        keyboardController?.show()
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    LaunchedEffect(televisionOrKeyboardInput) {
+        if (!televisionOrKeyboardInput) {
+            runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
+        }
     }
     OutlinedTextField(
         value = query,
@@ -61,6 +66,11 @@ internal fun ImportSearchInput(
                 end = AppSpacing.screenHorizontal,
                 top = Spacing.s4,
                 bottom = Spacing.s8,
+            )
+            .releaseFocusOnBack(
+                enabled = televisionOrKeyboardInput,
+                focusManager = focusManager,
+                keyboardController = keyboardController,
             )
             .focusRequester(focusRequester),
         label = {
@@ -90,7 +100,7 @@ internal fun ImportSearchInput(
                     onClick = {
                         onClearQuery()
                         runCatching { focusRequester.requestFocus() }
-                        keyboardController?.show()
+                        if (!televisionOrKeyboardInput) keyboardController?.show()
                     },
                 ) {
                     Icon(

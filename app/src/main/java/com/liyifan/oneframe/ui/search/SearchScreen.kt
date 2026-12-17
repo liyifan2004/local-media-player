@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
+[INPUT]: 依赖 Compose Material3（含 AlertDialog、SnackbarHost）、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches、清空历史确认 AlertDialog、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，状态与空态 Box 可纵向滚动到全部内容，避免双倍留白）；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索页。Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距（软键盘弹出时内容区收缩到键盘上方，状态与空态 Box 可纵向滚动到全部内容，避免双倍留白）；TV 下顶栏与内容额外叠加 32dp 横向 / 24dp 纵向过扫描安全边距，手机为 0；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为非 TV 输入下自动聚焦的搜索输入框（清除按钮与 IME 搜索动作；TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏），200ms 防抖后展示结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行（全部/视频/音频/未看完/仅收藏与标签下拉），结果列表交由 SearchResultList 按当前查询词高亮命中片段；空查询、加载、无结果、筛选无结果（展示当前生效筛选并一键清除筛选）与错误（经 searchErrorMessage 按当前语言模板渲染 SearchError.Failed 的原始 detail 或未知错误）均给出明确状态与救援动作；收藏写库失败通过 SearchMessage 映射为资源化 Snackbar 提示；全部页面文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,8 +76,11 @@ import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -137,6 +140,8 @@ private fun SearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
+    val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val topBarFocusRequester = rememberInitialScreenFocusRequester(
         isReady = true,
         key = "search-topbar",
@@ -173,7 +178,13 @@ private fun SearchScreen(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            Column {
+            Column(
+                modifier = Modifier.padding(
+                    start = tvOverscanHorizontal,
+                    end = tvOverscanHorizontal,
+                    top = tvOverscanVertical,
+                ),
+            ) {
                 AppTopBar(
                     title = stringResource(R.string.search_title),
                     onBack = onBack,
@@ -200,6 +211,12 @@ private fun SearchScreen(
                     onSearchAction = onSearchAction,
                     onClearQuery = onClearQuery,
                     autoShowKeyboard = !televisionOrKeyboardInput,
+                    televisionOrKeyboardInput = televisionOrKeyboardInput,
+                    onBackReleased = if (televisionOrKeyboardInput) {
+                        { runCatching { topBarFocusRequester.requestFocus() } }
+                    } else {
+                        null
+                    },
                 )
             }
         },
@@ -208,7 +225,12 @@ private fun SearchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .consumeWindowInsets(padding),
+                .consumeWindowInsets(padding)
+                .padding(
+                    start = tvOverscanHorizontal,
+                    end = tvOverscanHorizontal,
+                    bottom = tvOverscanVertical,
+                ),
         ) {
             if (normalizedQuery.isNotEmpty()) {
                 FilterChips(
@@ -446,6 +468,8 @@ private fun SearchInput(
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
     autoShowKeyboard: Boolean = true,
+    televisionOrKeyboardInput: Boolean = false,
+    onBackReleased: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -459,6 +483,12 @@ private fun SearchInput(
                 end = AppSpacing.screenHorizontal,
                 top = Spacing.s8,
                 bottom = Spacing.s8,
+            )
+            .releaseFocusOnBack(
+                enabled = televisionOrKeyboardInput,
+                focusManager = focusManager,
+                keyboardController = keyboardController,
+                onFocusReleased = onBackReleased,
             )
             .focusRequester(focusRequester),
         label = {

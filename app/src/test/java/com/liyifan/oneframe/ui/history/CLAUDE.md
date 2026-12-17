@@ -7,4 +7,5 @@ members:
   HistoryDateLabelTest.kt: 历史日期结构化标签与中英文格式测试（今天/昨天/月日/跨年/闰年/未知/午夜边界/时区差异与资源一致性，7 个用例）
   HistoryTagFilterTest.kt: 历史标签筛选纯规则测试：null 不筛选/空集全不匹配、保序、叠加筛选、无关联对与标签删除回落（7 个用例）
   HistoryPlaylistExportTest.kt: 历史 M3U 导出纯函数测试（展示顺序映射、标题回退、URI 过滤、空列表、MIME/M3U 输出与资源一致性，7 个用例）
+  HistoryViewModelTest.kt: 历史 ViewModel 单测：初始 Loading 与统计、类型/收藏/未看完/标签筛选及删除回落、收藏与标记看完结果消息及失败、重置进度、移除撤销与恢复失败保留快照、隐藏条目、清空历史重置筛选与撤销快照（7 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

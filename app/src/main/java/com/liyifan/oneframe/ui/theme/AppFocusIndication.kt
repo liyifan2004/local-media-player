@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke）及 Dp；依赖同包 appColors
-[OUTPUT]: 导出 AppFocusDefaults 常量、AppFocusIndication（IndicationNodeFactory，焦点双色内描边与可选按压覆盖层）与 rememberAppFocusIndication 组合函数
-[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环。焦点环在组件边界内侧绘制双色内描边：外圈 2dp accent、内圈 2dp onAccent（两者各 2dp），实色 accent 按钮与选中芯片上 onAccent 内圈 2dp 清晰可见，非实底控件保留 accent 外圈；按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形（浅色与深色主题下按压变化更清晰）。
+[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke）及 Dp；依赖同包 appColors 与 ui.components.rememberTelevisionOrKeyboardInput
+[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边与焦点底色参数）、AppFocusIndication（IndicationNodeFactory，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）与 rememberAppFocusIndication 组合函数
+[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -34,6 +35,16 @@ object AppFocusDefaults {
 
     /** 焦点环内圈 onAccent 描边宽度；与 StrokeWidth 同为 2dp，保证 accent 实底上焦点环不退化。 */
     val InnerStrokeWidth: Dp = 2.dp
+
+    /** TV/键盘输入焦点环外圈 accent 描边宽度（10-foot 可见增强）。 */
+    val TvStrokeWidth: Dp = 3.dp
+
+    /** TV/键盘输入焦点环内圈 onAccent 描边宽度。 */
+    val TvInnerStrokeWidth: Dp = 2.dp
+
+    /** TV/键盘输入焦点底色（accent 半透明覆盖，增强远距离可见性）。 */
+    const val TvFocusWashAlpha: Float = 0.16f
+
     const val PressAccentAlpha: Float = 0.16f
     const val PressOnAccentAlpha: Float = 0.12f
 }
@@ -46,6 +57,7 @@ class AppFocusIndication(
     private val cornerRadius: Dp = AppFocusDefaults.CornerRadius,
     private val strokeWidth: Dp = AppFocusDefaults.StrokeWidth,
     private val drawPressOverlay: Boolean = true,
+    private val enhancedForTv: Boolean = false,
 ) : IndicationNodeFactory {
 
     override fun create(interactionSource: InteractionSource): DelegatableNode =
@@ -56,6 +68,7 @@ class AppFocusIndication(
             cornerRadius = cornerRadius,
             strokeWidth = strokeWidth,
             drawPressOverlay = drawPressOverlay,
+            enhancedForTv = enhancedForTv,
         )
 
     override fun equals(other: Any?): Boolean {
@@ -65,7 +78,8 @@ class AppFocusIndication(
             onAccentColor == other.onAccentColor &&
             cornerRadius == other.cornerRadius &&
             strokeWidth == other.strokeWidth &&
-            drawPressOverlay == other.drawPressOverlay
+            drawPressOverlay == other.drawPressOverlay &&
+            enhancedForTv == other.enhancedForTv
     }
 
     override fun hashCode(): Int {
@@ -74,6 +88,7 @@ class AppFocusIndication(
         result = 31 * result + cornerRadius.hashCode()
         result = 31 * result + strokeWidth.hashCode()
         result = 31 * result + drawPressOverlay.hashCode()
+        result = 31 * result + enhancedForTv.hashCode()
         return result
     }
 }
@@ -84,12 +99,14 @@ fun rememberAppFocusIndication(
     drawPressOverlay: Boolean = true,
 ): AppFocusIndication {
     val colors = appColors
-    return remember(colors, cornerRadius, drawPressOverlay) {
+    val enhancedForTv = rememberTelevisionOrKeyboardInput()
+    return remember(colors, cornerRadius, drawPressOverlay, enhancedForTv) {
         AppFocusIndication(
             accentColor = colors.accent,
             onAccentColor = colors.onAccent,
             cornerRadius = cornerRadius,
             drawPressOverlay = drawPressOverlay,
+            enhancedForTv = enhancedForTv,
         )
     }
 }
@@ -101,6 +118,7 @@ private class AppFocusIndicationNode(
     private val cornerRadius: Dp,
     private val strokeWidth: Dp,
     private val drawPressOverlay: Boolean,
+    private val enhancedForTv: Boolean,
 ) : Modifier.Node(), DrawModifierNode {
 
     private var focused = false
@@ -166,7 +184,17 @@ private class AppFocusIndicationNode(
     }
 
     private fun ContentDrawScope.drawFocusRing(radius: Float) {
-        val stroke = strokeWidth.toPx()
+        if (enhancedForTv) {
+            drawRoundRect(
+                color = accentColor.copy(alpha = AppFocusDefaults.TvFocusWashAlpha),
+                cornerRadius = CornerRadius(radius, radius),
+            )
+        }
+        val stroke = if (enhancedForTv) {
+            maxOf(strokeWidth, AppFocusDefaults.TvStrokeWidth).toPx()
+        } else {
+            strokeWidth.toPx()
+        }
         val accentInset = FocusEdgeMargin.toPx() + stroke / 2f
         val accentWidth = size.width - accentInset * 2f
         val accentHeight = size.height - accentInset * 2f
@@ -179,7 +207,9 @@ private class AppFocusIndicationNode(
             cornerRadius = CornerRadius(accentCorner, accentCorner),
             style = Stroke(width = stroke),
         )
-        val innerStroke = AppFocusDefaults.InnerStrokeWidth.toPx()
+        val innerStroke = (
+            if (enhancedForTv) AppFocusDefaults.TvInnerStrokeWidth else AppFocusDefaults.InnerStrokeWidth
+            ).toPx()
         val innerInset = accentInset + stroke / 2f + innerStroke / 2f
         val innerWidth = size.width - innerInset * 2f
         val innerHeight = size.height - innerInset * 2f

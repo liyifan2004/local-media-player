@@ -29,6 +29,7 @@ import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -77,6 +78,7 @@ class FolderViewModel(
     private val folderId: Long,
     initialPath: String,
     private val preferencesStore: FolderPreferencesStore? = null,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val initialPreferences = runCatching { preferencesStore?.load() }
         .getOrNull() ?: FolderPreferences()
@@ -257,7 +259,7 @@ class FolderViewModel(
                 selectionMode = rawSelection.mode,
             )
         }
-    }.flowOn(Dispatchers.Default).stateIn(
+    }.flowOn(computeDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = FolderUiState(

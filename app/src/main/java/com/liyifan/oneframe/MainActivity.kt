@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.lifecycle.lifecycleScope、androidx.core.view.WindowCompat、android.content.Intent、android.net.Uri、android.os.Build、android.widget.Toast、android.app.PictureInPictureParams、android.util.Rational、kotlinx.coroutines（CancellationException、Dispatchers、flow.MutableStateFlow、flow.first、launch、withContext）、同包的 AppContainer、domain.AutoPipPolicy、domain.ExternalFilePolicy、domain.DeepLinkPolicy、domain.DynamicShortcutEntry、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、SideEffect、androidx.compose.foundation.isSystemInDarkTheme、androidx.compose.foundation.layout、lifecycle-runtime-compose、androidx.lifecycle.lifecycleScope、androidx.core.view.WindowCompat、android.content.Intent、android.content.pm.PackageManager、android.net.Uri、android.os.Build、android.os.Bundle、android.widget.Toast、android.app.PictureInPictureParams、android.util.Rational、kotlinx.coroutines（CancellationException、Dispatchers、flow.MutableStateFlow、flow.first、launch、withContext）、同包的 AppContainer、domain.AutoPipPolicy、domain.ExternalFilePolicy、domain.DeepLinkPolicy、domain.DynamicShortcutEntry、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、playback.LocalPlaybackEngine、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色，读取 settings.fontScale 经 OneFrameTheme 即时全局缩放字体（不重启 Activity）；在 super.onCreate 前直接读取 app_settings 经 StartupThemePolicy 解析上次主题并 setTheme 对应启动窗口样式（九套背景色与状态栏图标明暗），启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；ACTION_VIEW 且 scheme 为 oneframe（忽略大小写）时把原始 URI 写入 pendingDeepLink 并重置 Intent，交给 AppNavHost 解析播放器/目录深链；其余 ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE 携带的 URI（兼容 Parcelable 类型读取与 ClipData 回退），用 ExternalFilePolicy.supportedIncomingUris 按原顺序筛选全部受支持 URI 并截断至队列上限，写入 pendingExternalMedia 交给 AppNavHost 查询 displayName/MIME 并进入播放器，无有效 URI 时 Toast external_media_unsupported 并清空 Intent 避免重播；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层；重写 onUserLeaveHint，当设置开启 autoPipEnabled、视频播放页活跃、正在播放且未在 PiP/未结束时按 PipModeState 最近视频宽高比自动进入画中画（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面继续观看小组件；onResume 另经 lifecycleScope 在 IO 读取 repository.observeHistory().first() 映射为 DynamicShortcutEntry 交给 DynamicShortcutUpdater.update 刷新最多 3 个「继续观看」动态快捷方式（读取失败或取消时不写空列表，避免误清）。
+[POS]: 应用唯一 Activity，不声明 android:configChanges，旋转/窗口尺寸/字体与深浅模式变化走系统标准重建。启动后以 Compose 承载全部界面：首页、搜索、播放历史、设置、关于、导入、目录浏览、播放器。订阅设置流并注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal，按设置主题与跟随系统深浅解析的配对主题实时换肤并同步系统栏图标明暗与窗口底色，读取 settings.fontScale 经 OneFrameTheme 即时全局缩放字体（应用内设置不重启 Activity）；在 super.onCreate 前直接读取 app_settings 经 StartupThemePolicy 解析上次主题并 setTheme 对应启动窗口样式（九套背景色与状态栏图标明暗），启动时 enableEdgeToEdge 按设置与系统配置解析初始明暗，首帧 SideEffect 校正；通过 UpdateLifecycleEffect 触发前台检查与权限返回续装，UpdatePromptHost 在更新下载完成后弹出一键更新提示；解析初始 Intent 与 onNewIntent 的静态快捷 action 写入 pendingShortcut StateFlow，交给 AppNavHost 导航并清空；ACTION_VIEW 且 scheme 为 oneframe（忽略大小写）时把原始 URI 写入 pendingDeepLink 并重置 Intent，交给 AppNavHost 解析播放器/目录深链；其余 ACTION_VIEW / ACTION_SEND / ACTION_SEND_MULTIPLE 携带的 URI（兼容 Parcelable 类型读取与 ClipData 回退），用 ExternalFilePolicy.supportedIncomingUris 按原顺序筛选全部受支持 URI 并截断至队列上限，写入 pendingExternalMedia 交给 AppNavHost 查询 displayName/MIME 并进入播放器，无有效 URI 时 Toast external_media_unsupported 并清空 Intent 避免重播；onSaveInstanceState 保存尚未消费的快捷方式/外部媒体/深链载荷与请求序号，onCreate 在 savedInstanceState 非空时恢复；重写 onPictureInPictureModeChanged 把画中画进出状态写入 PipModeState 供播放页隐藏控制层；重写 onUserLeaveHint，先校验系统支持 FEATURE_PICTURE_IN_PICTURE 且非 TV（UI_MODE_TYPE_TELEVISION、FEATURE_LEANBACK、FEATURE_TELEVISION），再在设置开启 autoPipEnabled、视频播放页活跃、正在播放且未在 PiP/未结束时按 PipModeState 最近视频宽高比自动进入画中画（runCatching 防崩溃）；onStop/onResume 调用 ContinueWatchingWidgetProvider.updateAll 刷新桌面继续观看小组件；onResume 另经 lifecycleScope 在 IO 读取 repository.observeHistory().first() 映射为 DynamicShortcutEntry 交给 DynamicShortcutUpdater.update 刷新最多 3 个「继续观看」动态快捷方式（读取失败或取消时不写空列表，避免误清）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe
 
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -87,6 +88,45 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         AppShortcut.fromAction(intent.action)?.let { pendingShortcut.value = it }
         handleIncomingIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingShortcut.value?.let { outState.putString(STATE_PENDING_SHORTCUT, it.name) }
+        pendingExternalMedia.value?.let { pending ->
+            outState.putStringArrayList(STATE_PENDING_EXTERNAL_URIS, ArrayList(pending.uris))
+            outState.putString(STATE_PENDING_EXTERNAL_MIME, pending.mimeType)
+            outState.putLong(STATE_PENDING_EXTERNAL_REQUEST_ID, pending.requestId)
+        }
+        pendingDeepLink.value?.let { pending ->
+            outState.putString(STATE_PENDING_DEEP_LINK, pending.raw)
+            outState.putLong(STATE_PENDING_DEEP_LINK_REQUEST_ID, pending.requestId)
+        }
+        outState.putLong(STATE_EXTERNAL_REQUEST_ID, externalMediaRequestId)
+        outState.putLong(STATE_DEEP_LINK_REQUEST_ID, deepLinkRequestId)
+        super.onSaveInstanceState(outState)
+    }
+
+    /** 配置重建或进程恢复后还原尚未消费的入口载荷与请求序号，避免深链/分享队列丢失。 */
+    private fun restorePendingPayloads(savedInstanceState: Bundle) {
+        externalMediaRequestId = savedInstanceState.getLong(STATE_EXTERNAL_REQUEST_ID, 0L)
+        deepLinkRequestId = savedInstanceState.getLong(STATE_DEEP_LINK_REQUEST_ID, 0L)
+        savedInstanceState.getString(STATE_PENDING_SHORTCUT)?.let { name ->
+            AppShortcut.entries.firstOrNull { it.name == name }?.let { pendingShortcut.value = it }
+        }
+        val uris = savedInstanceState.getStringArrayList(STATE_PENDING_EXTERNAL_URIS)
+        if (!uris.isNullOrEmpty()) {
+            pendingExternalMedia.value = PendingExternalMedia(
+                uris = uris,
+                mimeType = savedInstanceState.getString(STATE_PENDING_EXTERNAL_MIME),
+                requestId = savedInstanceState.getLong(STATE_PENDING_EXTERNAL_REQUEST_ID, 0L),
+            )
+        }
+        savedInstanceState.getString(STATE_PENDING_DEEP_LINK)?.let { raw ->
+            pendingDeepLink.value = PendingDeepLink(
+                raw = raw,
+                requestId = savedInstanceState.getLong(STATE_PENDING_DEEP_LINK_REQUEST_ID, 0L),
+            )
+        }
     }
 
     /** 先分流 oneframe:// 应用内深链，其余 VIEW/SEND 交给外部媒体流程；两条路径都重置 Intent 防重播。 */
@@ -233,7 +273,25 @@ class MainActivity : ComponentActivity() {
         runCatching { ContinueWatchingWidgetProvider.updateAll(applicationContext) }
     }
 
+    /** 自动画中画需要系统支持 PiP 且不是 TV 设备；无能力或 TV 直接跳过，避免触发失败异常。 */
+    private fun supportsAutoPictureInPicture(): Boolean {
+        val hasPipFeature = runCatching {
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        }.getOrDefault(false)
+        if (!hasPipFeature) return false
+        val uiMode = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+        if (uiMode == Configuration.UI_MODE_TYPE_TELEVISION) return false
+        val isLeanback = runCatching {
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        }.getOrDefault(false)
+        val isTelevision = runCatching {
+            packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+        }.getOrDefault(false)
+        return !isLeanback && !isTelevision
+    }
+
     private fun maybeEnterAutoPip() {
+        if (!supportsAutoPictureInPicture()) return
         val container = (application as? OneFrameApplication)?.container ?: return
         val autoPipEnabled = runCatching {
             container.settingsRepository.settings.value.autoPipEnabled
@@ -296,6 +354,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             pendingShortcut.value = AppShortcut.fromAction(intent?.action)
             handleIncomingIntent(intent)
+        } else {
+            restorePendingPayloads(savedInstanceState)
         }
         val container = (application as OneFrameApplication).container
         val initialSettings = container.settingsRepository.settings.value
@@ -367,5 +427,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val STATE_PENDING_SHORTCUT = "main_pending_shortcut"
+        const val STATE_PENDING_EXTERNAL_URIS = "main_pending_external_uris"
+        const val STATE_PENDING_EXTERNAL_MIME = "main_pending_external_mime"
+        const val STATE_PENDING_EXTERNAL_REQUEST_ID = "main_pending_external_request_id"
+        const val STATE_PENDING_DEEP_LINK = "main_pending_deep_link"
+        const val STATE_PENDING_DEEP_LINK_REQUEST_ID = "main_pending_deep_link_request_id"
+        const val STATE_EXTERNAL_REQUEST_ID = "main_external_request_id"
+        const val STATE_DEEP_LINK_REQUEST_ID = "main_deep_link_request_id"
     }
 }

@@ -2,17 +2,17 @@ module: test/ui/
 level: L2
 parent: ../../../../../../CLAUDE.md
 members:
-  player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤、seek_previews 磁盘缓存策略）
+  player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤、seek_previews 磁盘缓存策略、PlayerViewModel 队列/交接/进度单测）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 单测）
   components/CLAUDE.md: 通用组件单元测试子包（M3U 导出控制器纯逻辑）
   favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平与播放顺序、FavoritesViewModel 单测）
-  folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案）
-  history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案）
-  importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射）
+  folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案、FolderViewModel 单测）
+  history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案、HistoryViewModel 单测）
+  importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射、ImportUiState 派生状态单测）
   settings/CLAUDE.md: 设置页单元测试子包（缩略图缓存大小格式化）
   search/CLAUDE.md: 搜索页单元测试子包（SearchViewModel 防抖/筛选/回滚/历史单测）
   tags/CLAUDE.md: 标签页单元测试子包（TagsViewModel 校验/防重/合并单测）
-  update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射）
+  update/CLAUDE.md: 更新错误映射单元测试子包（结构化错误详情解析与资源映射、更新提示决策矩阵）
   a11y/CLAUDE.md: 无障碍源码门禁子包（Icon contentDescription 与图标按钮可访问名称扫描）
   theme/CLAUDE.md: ui/theme 配色测试子包（八套主题 WCAG AA 对比度与浅深色标记断言）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

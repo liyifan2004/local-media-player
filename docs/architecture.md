@@ -80,7 +80,7 @@ domain（纯 Kotlin，无 Android 依赖）
 4. **音量手势与弹层**：右侧纵向拖动由 `VolumeGainPolicy.adjustByDrag` 把整屏高度映射为 0–200% 变化；HUD 进度条按 0–200% 归一；底部音量按钮打开滑杆与 0/50/100/150/200% 预设，弹层关闭时持久化当前音量。
 5. **定时停止**：`SleepTimerPolicy` 以 `elapsedRealtime` 计算截止时间与剩余格式化；`LaunchedEffect(sleepDeadlineMs)` 每 500ms 刷新状态行「定时停止 · 剩余时间」，到期暂停并清空定时；`END_OF_CURRENT` 在 `Player.STATE_ENDED` 时清空定时并把 `endedBySleepTimer` 置真，播完弹层隐藏「播放下一个」。
 6. **手势识别**：`PlayerGestureLayer` 使用 `awaitEachGesture` + `coroutineScope` 中的长按计时协程：按下启动计时，移动超过 `touchSlop` 取消长按并锁定横/纵方向；抬起时根据状态分派拖动结束、长按结束或单击/双击。
-7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 的 `configChanges` 保证旋转不重建 Activity，状态保留。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
+7. **横竖屏**：`ScreenLayoutPolicy` 判定横屏、自适应网格列数与音频封面尺寸；音频页竖屏居中封面/标题、控件靠近底栏，横屏左侧封面信息、右侧控制组并按可用高度收缩封面；`MainActivity` 不声明 `configChanges`，旋转与窗口尺寸变化走系统标准 Activity 重建：导航路由由 `rememberNavController` 恢复、Navigation 范围 ViewModel 存活、`rememberSaveable` 状态恢复，未消费的快捷方式/外部媒体/深链载荷经 `onSaveInstanceState` 恢复；播放器组合态与 `stopAndClear` 清理尚未移出 Activity 组合生命周期（PL-07/AND-09）。进度条拖动与纵向手势期间暂停控制层自动隐藏，拖动进度条时显示时间气泡。
 8. **系统栏与亮度**：视频控制层可见时叠加 30% 黑色遮罩提升控件可读性；视频且控制层隐藏（且无弹层、非长按、未播完）时通过 `WindowInsetsControllerCompat` 隐藏系统栏；显示控制层、弹层、长按或离开页面时恢复。亮度写入当前窗口属性，离开播放页恢复原值。
 
 ### 应用内自动更新
@@ -102,6 +102,7 @@ domain（纯 Kotlin，无 Android 依赖）
 | 手势与自动化的纯规则抽离到 domain | 双击区域、倍速、增益、定时、布局、设置编解码可 TDD 单测 | Compose 手势层本身仍需仪器测试覆盖 |
 | 更新源选公开 GitHub Releases | 无需自建服务器、无需在应用内保存 GitHub token；APK 与版本说明集中管理 | 仓库必须公开；使用网页端 302 重定向而非 REST API，避免匿名限流；APK 资产名固定为 app-release.apk；标签版本必须与 APK versionName 一致 |
 | 独立 release 签名密钥 + `scripts/release.sh` | 保证后续 APK 可覆盖安装；发布流程可重复 | 密钥文件与密码必须本地备份，丢失后无法原地升级 |
+| Release 开启 R8 混淆、资源精简与 Baseline Profile | 缩减 APK 并优化启动与协程分发字节码；AGP 合并库基线与手写冷启动规则，`profileinstaller` 自动安装 | 混淆堆栈需用 `mapping.txt` 还原；当前基线为手写冷启动子集，待接入 Macrobenchmark 生成与回归 |
 | 休眠定时用 `elapsedRealtime` | 不受系统时间调整影响，息屏休眠后仍准确 | 进程被杀后定时不保留（随播放会话存在） |
 | 前台服务仅在播放时持唤醒锁 | 保证息屏播放不断播，暂停即释放避免耗电 | 厂商省电策略仍需真机验证 |
 

@@ -1,0 +1,23 @@
+# Hand-authored cold-start baseline profile (AND-48 interim baseline).
+# Library profiles from Compose/Media3/AndroidX are merged by AGP automatically;
+# this file adds the app entry points and first-screen path until a generated
+# Macrobenchmark baseline profile replaces it.
+HSPLcom/liyifan/oneframe/OneFrameApplication;->onCreate()V
+HSPLcom/liyifan/oneframe/AppContainer;-><init>(Landroid/content/Context;)V
+HSPLcom/liyifan/oneframe/AppContainer;->getSettingsRepository()Lcom/liyifan/oneframe/data/AppSettingsRepository;
+HSPLcom/liyifan/oneframe/AppContainer;->getRepository()Lcom/liyifan/oneframe/data/MediaRepository;
+HSPLcom/liyifan/oneframe/AppContainer;->getThumbnailStore()Lcom/liyifan/oneframe/data/ThumbnailStore;
+HSPLcom/liyifan/oneframe/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/liyifan/oneframe/MainActivity;->onResume()V
+Lcom/liyifan/oneframe/OneFrameApplication;
+Lcom/liyifan/oneframe/AppContainer;
+Lcom/liyifan/oneframe/MainActivity;
+Lcom/liyifan/oneframe/ui/navigation/AppNavHostKt;
+Lcom/liyifan/oneframe/ui/home/HomeViewModel;
+Lcom/liyifan/oneframe/ui/home/HomeScreenKt;
+Lcom/liyifan/oneframe/data/MediaRepository;
+Lcom/liyifan/oneframe/data/AppSettingsRepository;
+Lcom/liyifan/oneframe/data/MediaLibraryDatabase_Impl;
+Lcom/liyifan/oneframe/playback/PlaybackEngine;
+Lcom/liyifan/oneframe/ui/player/PlayerScreenKt;
+Lcom/liyifan/oneframe/ui/player/PlayerViewModel;

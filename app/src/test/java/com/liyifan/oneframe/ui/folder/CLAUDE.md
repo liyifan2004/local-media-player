@@ -8,4 +8,5 @@ members:
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试（3 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量、来源文件夹名回退与结果文案，3 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件与摘要，8 个用例）
+  FolderViewModelTest.kt: 目录 ViewModel 单测：偏好恢复与持久化、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看、移除撤销与失败保留、标题编辑与标签弹层、信息消息（9 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
