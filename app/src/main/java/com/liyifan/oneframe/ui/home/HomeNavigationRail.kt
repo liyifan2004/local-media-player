@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、Text）、foundation 布局与滚动（Column、Modifier、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_search_media、history_title、home_favorites、home_settings、home_import_folder）、ui.theme.appColors 与 AppIcons
-[OUTPUT]: 导出 HomeNavigationRail 可组合函数
-[POS]: ui/home 的展开宽度导航栏。HomeScreen 在 expanded 宽度（≥840dp）于网格左侧展示，提供搜索/播放历史/收藏/设置/导入快捷入口；手机宽度不显示，点击回调由 HomeScreen 透传。
+[INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、Text）、foundation 布局与滚动（Column、Modifier、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_title、home_search_media、history_title、home_favorites、home_settings）、ui.theme.appColors 与 ui.theme.AppIcons
+[OUTPUT]: 导出 internal HomeNavigationRail 可组合函数
+[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在 expanded 宽度（≥840dp）于网格左侧展示，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,67 +29,55 @@ internal fun HomeNavigationRail(
     onHistoryClick: () -> Unit,
     onFavoritesClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onImportClick: () -> Unit,
 ) {
+    val itemColors = NavigationRailItemDefaults.colors(
+        selectedIconColor = appColors.accent,
+        selectedTextColor = appColors.accent,
+        unselectedIconColor = appColors.textSecondary,
+        unselectedTextColor = appColors.textSecondary,
+        indicatorColor = appColors.accentContainer,
+    )
     NavigationRail(containerColor = appColors.surface) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState()),
         ) {
-        NavigationRailItem(
-            selected = false,
-            onClick = onSearchClick,
-            icon = { Icon(AppIcons.Search, contentDescription = null) },
-            label = { Text(stringResource(R.string.home_search_media)) },
-            colors = NavigationRailItemDefaults.colors(
-                selectedIconColor = appColors.accent,
-                selectedTextColor = appColors.accent,
-                unselectedIconColor = appColors.textSecondary,
-                unselectedTextColor = appColors.textSecondary,
-                indicatorColor = appColors.accentContainer,
-            ),
-        )
-        NavigationRailItem(
-            selected = false,
-            onClick = onHistoryClick,
-            icon = { Icon(AppIcons.History, contentDescription = null) },
-            label = { Text(stringResource(R.string.history_title)) },
-            colors = NavigationRailItemDefaults.colors(
-                unselectedIconColor = appColors.textSecondary,
-                unselectedTextColor = appColors.textSecondary,
-            ),
-        )
-        NavigationRailItem(
-            selected = false,
-            onClick = onFavoritesClick,
-            icon = { Icon(AppIcons.Star, contentDescription = null) },
-            label = { Text(stringResource(R.string.home_favorites)) },
-            colors = NavigationRailItemDefaults.colors(
-                unselectedIconColor = appColors.textSecondary,
-                unselectedTextColor = appColors.textSecondary,
-            ),
-        )
-        NavigationRailItem(
-            selected = false,
-            onClick = onSettingsClick,
-            icon = { Icon(AppIcons.Settings, contentDescription = null) },
-            label = { Text(stringResource(R.string.home_settings)) },
-            colors = NavigationRailItemDefaults.colors(
-                unselectedIconColor = appColors.textSecondary,
-                unselectedTextColor = appColors.textSecondary,
-            ),
-        )
-        NavigationRailItem(
-            selected = false,
-            onClick = onImportClick,
-            icon = { Icon(AppIcons.Add, contentDescription = null) },
-            label = { Text(stringResource(R.string.home_import_folder)) },
-            colors = NavigationRailItemDefaults.colors(
-                unselectedIconColor = appColors.textSecondary,
-                unselectedTextColor = appColors.textSecondary,
-            ),
-        )
+            NavigationRailItem(
+                selected = true,
+                onClick = {},
+                icon = { Icon(AppIcons.FolderOpen, contentDescription = null) },
+                label = { Text(stringResource(R.string.home_title)) },
+                colors = itemColors,
+            )
+            NavigationRailItem(
+                selected = false,
+                onClick = onSearchClick,
+                icon = { Icon(AppIcons.Search, contentDescription = null) },
+                label = { Text(stringResource(R.string.home_search_media)) },
+                colors = itemColors,
+            )
+            NavigationRailItem(
+                selected = false,
+                onClick = onHistoryClick,
+                icon = { Icon(AppIcons.History, contentDescription = null) },
+                label = { Text(stringResource(R.string.history_title)) },
+                colors = itemColors,
+            )
+            NavigationRailItem(
+                selected = false,
+                onClick = onFavoritesClick,
+                icon = { Icon(AppIcons.Star, contentDescription = null) },
+                label = { Text(stringResource(R.string.home_favorites)) },
+                colors = itemColors,
+            )
+            NavigationRailItem(
+                selected = false,
+                onClick = onSettingsClick,
+                icon = { Icon(AppIcons.Settings, contentDescription = null) },
+                label = { Text(stringResource(R.string.home_settings)) },
+                colors = itemColors,
+            )
         }
     }
 }

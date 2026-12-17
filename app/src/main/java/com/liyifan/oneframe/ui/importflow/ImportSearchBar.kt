@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -21,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -53,7 +54,11 @@ internal fun ImportSearchInput(
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     LaunchedEffect(televisionOrKeyboardInput) {
         if (!televisionOrKeyboardInput) {
-            runCatching { focusRequester.requestFocus() }
+            withFrameNanos { }
+            if (runCatching { focusRequester.requestFocus() }.isFailure) {
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+            }
             keyboardController?.show()
         }
     }
@@ -97,7 +102,7 @@ internal fun ImportSearchInput(
         },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(
+                AppFocusIconButton(
                     onClick = {
                         onClearQuery()
                         runCatching { focusRequester.requestFocus() }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
 [OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」；筛选芯片行以「全部观看」「全部类型」区分两个全部选项；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，将标记已看完/未观看与隐藏收进「更多操作」下拉菜单；确认弹窗保留 liveRegion 与 stateDescription。
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项文案显示当前可见条数；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗保留 liveRegion 与 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -36,8 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -207,6 +210,7 @@ private fun TagFilterChip(
             text = chipText,
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
+            role = Role.Button,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .semantics {
@@ -229,7 +233,11 @@ private fun TagFilterChip(
             tags.forEach { tag ->
                 TagFilterMenuOption(
                     text = tag.name,
-                    trailingText = stringResource(R.string.folder_count_format, tag.mediaCount),
+                    trailingText = pluralStringResource(
+                        R.plurals.folder_count_format,
+                        tag.mediaCount,
+                        tag.mediaCount,
+                    ),
                     selected = tag.id == selectedTagId,
                     onClick = {
                         menuExpanded = false
@@ -270,12 +278,18 @@ internal fun FilterChipsRow(
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
         )
-        PlaybackFilter.entries.forEach { filter ->
-            ChoiceChip(
-                text = playbackFilterLabel(filter),
-                selected = playbackFilter == filter,
-                onClick = { onPlaybackFilterChange(filter) },
-            )
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlaybackFilter.entries.forEach { filter ->
+                ChoiceChip(
+                    text = playbackFilterLabel(filter),
+                    selected = playbackFilter == filter,
+                    onClick = { onPlaybackFilterChange(filter) },
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -289,12 +303,18 @@ internal fun FilterChipsRow(
             style = MaterialTheme.typography.labelMedium,
             color = appColors.textTertiary,
         )
-        MediaTypeFilter.entries.forEach { filter ->
-            ChoiceChip(
-                text = mediaTypeFilterLabel(filter),
-                selected = mediaTypeFilter == filter,
-                onClick = { onMediaTypeFilterChange(filter) },
-            )
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaTypeFilter.entries.forEach { filter ->
+                ChoiceChip(
+                    text = mediaTypeFilterLabel(filter),
+                    selected = mediaTypeFilter == filter,
+                    onClick = { onMediaTypeFilterChange(filter) },
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -307,6 +327,7 @@ internal fun FilterChipsRow(
             text = stringResource(R.string.folder_filter_favorites),
             selected = onlyFavorites,
             onClick = { onOnlyFavoritesChange(!onlyFavorites) },
+            role = Role.Checkbox,
         )
         if (tags.isNotEmpty() || selectedTagId != null) {
             Box(
@@ -436,7 +457,7 @@ internal fun PlayQueueMenu(
                     .semantics { stateDescription = exportStateDescription },
                 text = {
                     Text(
-                        text = stringResource(R.string.folder_export_playlist),
+                        text = stringResource(R.string.folder_export_playlist_format, mediaCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (hasMedia && !exportInProgress) appColors.textPrimary else appColors.textTertiary,
                     )
@@ -692,19 +713,19 @@ internal fun SelectionActionBar(
                     )
                 }
             }
-            AppFocusIconButton(
-                onClick = onRequestRemove,
-                enabled = summary.selectedCount > 0,
-                modifier = Modifier.semantics {
-                    stateDescription = removeStateDescription
-                },
-            ) {
-                Icon(
-                    imageVector = AppIcons.DeleteOutline,
-                    contentDescription = removeContentDescription,
-                    tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
-                )
-            }
+        }
+        AppFocusIconButton(
+            onClick = onRequestRemove,
+            enabled = summary.selectedCount > 0,
+            modifier = Modifier.semantics {
+                stateDescription = removeStateDescription
+            },
+        ) {
+            Icon(
+                imageVector = AppIcons.DeleteOutline,
+                contentDescription = removeContentDescription,
+                tint = if (summary.selectedCount > 0) appColors.error else appColors.textTertiary,
+            )
         }
     }
 }

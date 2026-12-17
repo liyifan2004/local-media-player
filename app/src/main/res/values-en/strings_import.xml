@@ -1,62 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="import_title">Import Folder</string>
-    <string name="import_permission_title">Media Access Required</string>
+    <string name="import_title">Import folder</string>
+    <string name="import_permission_title">Media access required</string>
     <string name="import_permission_description">Used to list video and audio folders on this device so you can choose which folders to import. Video and audio permissions are granted separately: video access alone lets you browse and import videos, while audio access also lets you import local music. The app never uploads any files.</string>
-    <string name="import_allow_media_access">Allow Media Access</string>
+    <string name="import_allow_media_access">Allow media access</string>
     <string name="import_permission_denied_message">Media permission is still off. Turn on media permissions for this app in system settings.</string>
-    <string name="import_open_system_settings">Open System Settings</string>
-    <string name="import_clear_search">Clear Search</string>
-    <string name="import_close_search">Close Search</string>
-    <string name="import_back_to_library">Back to Library</string>
-    <string name="import_back_to_parent">Back to Parent Folder</string>
-    <string name="import_search_folders">Search Folders</string>
+    <string name="import_open_system_settings">Open system settings</string>
+    <string name="import_clear_search">Clear search</string>
+    <string name="import_close_search">Close search</string>
+    <string name="import_back_to_library">Back to library</string>
+    <string name="import_back_to_parent">Back to parent folder</string>
+    <string name="import_search_folders">Search folders</string>
     <string name="import_search_input_label">Search folders to import</string>
     <string name="import_rescan">Rescan</string>
     <string name="import_scanning">Scanning local media…</string>
-    <string name="import_scan_failed_title">Scan Failed</string>
-    <string name="import_error_scan_failed_format">Failed to scan media files: %1$s</string>
-    <string name="import_error_import_failed_format">Import failed: %1$s</string>
+    <string name="import_scan_failed_title">Scan failed</string>
+    <string name="import_error_scan_failed_format">Failed to scan media files. Try again.</string>
+    <string name="import_error_import_failed_format">Import failed. Try again.</string>
     <string name="import_error_unknown">Unknown error</string>
     <string name="import_retry">Retry</string>
-    <string name="import_no_media_title">No Media Found</string>
+    <string name="import_no_media_title">No media found</string>
     <string name="import_no_media_description">Put video or audio files in folders such as Movies, Music, or Download on your phone, then rescan.</string>
     <string name="import_subfolders_title">Subfolders</string>
-    <string name="import_subfolders_meta_format">%1$d folders · Select to import the whole folder</string>
-    <string name="import_direct_media_title">Media in Current Folder</string>
-    <string name="import_section_media_meta_format">%1$d items</string>
-    <string name="import_selected_folders_format">%1$d folders selected</string>
-    <string name="import_selected_media_format">%1$d media files · Folder hierarchy preserved</string>
+    <string name="import_direct_media_title">Media in current folder</string>
     <string name="import_estimated_size_format">Estimated size: %1$s</string>
     <string name="import_importing">Importing…</string>
-    <string name="import_import_to_library">Import to Library</string>
+    <string name="import_import_to_library">Import to library</string>
     <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). Video and audio permissions are granted separately. To import more, turn on full access.</string>
-    <string name="import_go_to_settings">Open Settings</string>
+    <string name="import_go_to_settings">Open settings</string>
     <string name="import_state_covered_by_ancestor">Included in parent folder</string>
     <string name="import_state_selected">Selected</string>
     <string name="import_state_unselected">Not selected</string>
     <string name="import_marker_imported">Imported</string>
-    <string name="import_marker_ancestor_imported">Included in Imported</string>
-    <string name="import_current_folder_format">Current Folder · %1$s</string>
+    <string name="import_marker_ancestor_imported">Included in an imported folder</string>
+    <string name="import_current_folder_format">Current folder · %1$s</string>
     <string name="import_current_folder_covered">Included in a parent folder you selected</string>
     <string name="import_current_folder_selected">This folder and all subfolders will be imported</string>
     <string name="import_current_folder_unselected">Select to import this folder and all subfolders</string>
-    <string name="import_media_unit">media</string>
-    <string name="import_enter_folder_action">Open Folder</string>
-    <string name="import_folder_meta_media_format">%1$d media files</string>
-    <string name="import_folder_meta_children_suffix">\u0020·\u0020%1$d subfolders</string>
-    <string name="import_folder_meta_covered_suffix">\u0020·\u0020Covered by parent folder</string>
+    <string name="import_media_unit">Media</string>
+    <string name="import_enter_folder_action">Open folder</string>
+    <string name="import_folder_meta_covered_suffix">, covered by parent folder</string>
     <string name="import_media_type_video">Video</string>
     <string name="import_media_type_audio">Audio</string>
-    <string name="import_search_no_results_title">No Matching Folders</string>
+    <string name="import_search_no_results_title">No matching folders</string>
     <string name="import_search_no_results_description">Try another keyword, or clear the search to see all folders.</string>
-    <string name="import_search_results_title">Search Results</string>
-    <string name="import_search_results_meta_format">%1$d folders found</string>
+    <string name="import_search_results_title">Search results</string>
     <string name="import_result_no_media">No media files to import</string>
     <string name="import_result_folders_imported_and_reused">Imported %1$d new folders, reused %2$d existing folders</string>
     <string name="import_result_folders_imported">Imported %1$d folders</string>
     <string name="import_result_folders_reused">Selected folders are already in your media library</string>
-    <string name="import_result_separator">.\u0020</string>
+    <string name="import_result_separator">.\U0020</string>
     <string name="import_result_file_imported_and_skipped">Added %1$d media files, skipped %2$d existing ones</string>
     <string name="import_result_file_imported">Added %1$d media files</string>
     <string name="import_result_file_skipped">%1$d media files are already in your media library</string>
@@ -67,10 +60,51 @@
     <string name="import_selected_names_preview_format">Selected: %1$s</string>
     <string name="import_selected_names_more_format">%1$s and %2$d more folders</string>
     <string name="import_names_separator">, </string>
-    <string name="import_selected_folders_dialog_title">Selected folders (%1$d)</string>
     <string name="import_selected_folder_remove">Remove</string>
     <string name="import_selected_folder_remove_description">Deselect %1$s</string>
     <string name="import_selected_folders_manage">View or remove</string>
     <string name="import_close">Close</string>
     <string name="import_folder_select_content_description">Select %1$s</string>
+    <string name="import_result_already_imported_format">These folders are already in your library. Skipped %1$d existing media; nothing to import.</string>
+    <string name="import_search_path_separator"> › </string>
+
+    <plurals name="import_selected_folders_format">
+        <item quantity="one">%1$d folder selected</item>
+        <item quantity="other">%1$d folders selected</item>
+    </plurals>
+
+    <plurals name="import_selected_media_format">
+        <item quantity="one">%1$d media file, folder hierarchy preserved</item>
+        <item quantity="other">%1$d media files, folder hierarchy preserved</item>
+    </plurals>
+
+    <plurals name="import_search_results_meta_format">
+        <item quantity="one">%1$d folder found</item>
+        <item quantity="other">%1$d folders found</item>
+    </plurals>
+
+    <plurals name="import_subfolders_meta_format">
+        <item quantity="one">%1$d folder, select to import the whole folder</item>
+        <item quantity="other">%1$d folders, select to import the whole folder</item>
+    </plurals>
+
+    <plurals name="import_section_media_meta_format">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+
+    <plurals name="import_folder_meta_media_format">
+        <item quantity="one">%1$d media file</item>
+        <item quantity="other">%1$d media files</item>
+    </plurals>
+
+    <plurals name="import_folder_meta_children_suffix">
+        <item quantity="one">, %1$d subfolder</item>
+        <item quantity="other">, %1$d subfolders</item>
+    </plurals>
+
+    <plurals name="import_selected_folders_dialog_title">
+        <item quantity="one">Selected folder (%1$d)</item>
+        <item quantity="other">Selected folders (%1$d)</item>
+    </plurals>
 </resources>

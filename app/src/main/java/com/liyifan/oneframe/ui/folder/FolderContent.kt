@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/rememberUpdatedState）、ui.focus.focusRestorer、Material3 组件（SectionHeader/EmptyState/AppPrimaryButton/AppSecondaryButton）、图标（FilterList/SearchOff）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton）
+[INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段并挂 focusRestorer，搜索态标题为「搜索结果」并隐藏子文件夹，向媒体卡/行传入 highlightQuery 与 sortField；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时（含仅有子文件夹的目录）展示「没有符合条件的媒体」空态，说明无直属媒体并可清除筛选。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置；网格在 TV 设备使用更宽最小瓦片宽度；懒列表按 folder/media 区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -23,13 +24,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -110,28 +114,42 @@ internal fun FolderGridContent(
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onEditMediaTags: (Long) -> Unit = {},
+    onRequestRenameItem: (Long) -> Unit = {},
     onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
+    scrollKey: String = "",
 ) {
     val configuration = LocalConfiguration.current
+    val televisionDevice = rememberTelevisionDevice()
     val folderColumns = ScreenLayoutPolicy.gridColumns(
         configuration.screenWidthDp.toFloat(),
-        180f,
+        if (televisionDevice) 280f else 180f,
     )
     val gridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
         initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
     )
     val currentGridState by rememberUpdatedState(gridState)
-    val currentOnSaveScroll by rememberUpdatedState(onSaveScroll)
     val highlightQuery = if (uiState.isSearchActive) uiState.searchQuery else ""
-    DisposableEffect(Unit) {
+    val saveScrollForComposition = onSaveScroll
+    LaunchedEffect(scrollKey) {
+        val target = initialScroll
+        if (target != null) {
+            gridState.scrollToItem(
+                target.getOrNull(0) ?: 0,
+                target.getOrNull(1) ?: 0,
+            )
+        } else if (scrollKey.isNotEmpty()) {
+            gridState.scrollToItem(0, 0)
+        }
+    }
+    DisposableEffect(scrollKey) {
         onDispose {
-            currentOnSaveScroll(
+            saveScrollForComposition(
                 currentGridState.firstVisibleItemIndex,
                 currentGridState.firstVisibleItemScrollOffset,
             )
@@ -157,18 +175,22 @@ internal fun FolderGridContent(
             ) {
                 SectionHeader(
                     title = stringResource(R.string.folder_section_folders),
-                    meta = stringResource(R.string.folder_count_format, uiState.subfolders.size),
+                    meta = pluralStringResource(
+                        R.plurals.folder_count_format,
+                        uiState.subfolders.size,
+                        uiState.subfolders.size,
+                    ),
                 )
             }
             items(
                 items = uiState.subfolders,
                 key = { "dir-${it.path}" },
+                contentType = { "folder" },
             ) { subfolder ->
                 SubfolderGridTile(
                     subfolder = subfolder,
-                    onClick = {
-                        if (!uiState.selectionMode) onOpenDirectory(subfolder.path)
-                    },
+                    enabled = !uiState.selectionMode,
+                    onClick = { onOpenDirectory(subfolder.path) },
                 )
             }
         }
@@ -183,13 +205,18 @@ internal fun FolderGridContent(
                         uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
                         else -> stringResource(R.string.folder_section_media)
                     },
-                    meta = stringResource(R.string.folder_count_format, uiState.items.size),
+                    meta = pluralStringResource(
+                        R.plurals.folder_count_format,
+                        uiState.items.size,
+                        uiState.items.size,
+                    ),
                     modifier = Modifier.padding(top = Spacing.s4),
                 )
             }
             items(
                 items = uiState.items,
                 key = { it.id },
+                contentType = { "media" },
             ) { item ->
                 MediaGridTile(
                     item = item,
@@ -202,6 +229,7 @@ internal fun FolderGridContent(
                     onToggleFavorite = { onToggleFavorite(item) },
                     tags = uiState.tagsByMediaId[item.id].orEmpty(),
                     onEditTags = { onEditMediaTags(item.id) },
+                    onRequestRename = { onRequestRenameItem(item.id) },
                     highlightQuery = highlightQuery,
                 )
             }
@@ -249,23 +277,36 @@ internal fun FolderListContent(
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onEditMediaTags: (Long) -> Unit = {},
+    onRequestRenameItem: (Long) -> Unit = {},
     onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
     initialScroll: List<Int>?,
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
+    scrollKey: String = "",
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
         initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
     )
     val currentListState by rememberUpdatedState(listState)
-    val currentOnSaveScroll by rememberUpdatedState(onSaveScroll)
     val highlightQuery = if (uiState.isSearchActive) uiState.searchQuery else ""
-    DisposableEffect(Unit) {
+    val saveScrollForComposition = onSaveScroll
+    LaunchedEffect(scrollKey) {
+        val target = initialScroll
+        if (target != null) {
+            listState.scrollToItem(
+                target.getOrNull(0) ?: 0,
+                target.getOrNull(1) ?: 0,
+            )
+        } else if (scrollKey.isNotEmpty()) {
+            listState.scrollToItem(0, 0)
+        }
+    }
+    DisposableEffect(scrollKey) {
         onDispose {
-            currentOnSaveScroll(
+            saveScrollForComposition(
                 currentListState.firstVisibleItemIndex,
                 currentListState.firstVisibleItemScrollOffset,
             )
@@ -286,18 +327,22 @@ internal fun FolderListContent(
             item(key = "subfolders-header") {
                 SectionHeader(
                     title = stringResource(R.string.folder_section_folders),
-                    meta = stringResource(R.string.folder_count_format, uiState.subfolders.size),
+                    meta = pluralStringResource(
+                        R.plurals.folder_count_format,
+                        uiState.subfolders.size,
+                        uiState.subfolders.size,
+                    ),
                 )
             }
             items(
-                count = uiState.subfolders.size,
-                key = { index -> "dir-${uiState.subfolders[index].path}" },
-            ) { index ->
+                items = uiState.subfolders,
+                key = { "dir-${it.path}" },
+                contentType = { "folder" },
+            ) { subfolder ->
                 SubfolderListRow(
-                    subfolder = uiState.subfolders[index],
-                    onClick = {
-                        if (!uiState.selectionMode) onOpenDirectory(uiState.subfolders[index].path)
-                    },
+                    subfolder = subfolder,
+                    enabled = !uiState.selectionMode,
+                    onClick = { onOpenDirectory(subfolder.path) },
                 )
             }
         }
@@ -309,15 +354,19 @@ internal fun FolderListContent(
                         uiState.subfolders.isNotEmpty() -> stringResource(R.string.folder_section_media_here)
                         else -> stringResource(R.string.folder_section_media)
                     },
-                    meta = stringResource(R.string.folder_count_format, uiState.items.size),
+                    meta = pluralStringResource(
+                        R.plurals.folder_count_format,
+                        uiState.items.size,
+                        uiState.items.size,
+                    ),
                     modifier = Modifier.padding(top = Spacing.s8),
                 )
             }
             items(
-                count = uiState.items.size,
-                key = { index -> uiState.items[index].id },
-            ) { index ->
-                val item = uiState.items[index]
+                items = uiState.items,
+                key = { it.id },
+                contentType = { "media" },
+            ) { item ->
                 MediaListRow(
                     item = item,
                     isSelectionMode = uiState.selectionMode,
@@ -329,6 +378,7 @@ internal fun FolderListContent(
                     onToggleFavorite = { onToggleFavorite(item) },
                     tags = uiState.tagsByMediaId[item.id].orEmpty(),
                     onEditTags = { onEditMediaTags(item.id) },
+                    onRequestRename = { onRequestRenameItem(item.id) },
                     highlightQuery = highlightQuery,
                     sortField = uiState.sortField,
                 )

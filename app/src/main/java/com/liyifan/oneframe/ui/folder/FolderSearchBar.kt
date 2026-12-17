@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/IconButton/Icon/Text）、图标（Search/Close）、focus、platform（FocusManager/SoftwareKeyboardController）、semantics（liveRegion/stateDescription）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Spacing/appColors/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（OutlinedTextField/Icon/Text）、图标（Search/Close）、focus、platform、semantics（Role/liveRegion/stateDescription）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）、ui.theme（AppSpacing/Spacing/appColors/tabular）
 [OUTPUT]: 导出内部 FolderSearchInput（触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
-[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅传递查询值、递归开关与回调，不持有业务状态。
+[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行；触屏自动聚焦经下一帧重试避免静默失败，「包含子文件夹」开关芯片使用 Checkbox 角色与 stateDescription，结果计数使用复数资源与 liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -30,8 +31,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -62,7 +65,11 @@ internal fun FolderSearchInput(
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     LaunchedEffect(televisionOrKeyboardInput) {
         if (!televisionOrKeyboardInput) {
-            runCatching { focusRequester.requestFocus() }
+            withFrameNanos { }
+            if (runCatching { focusRequester.requestFocus() }.isFailure) {
+                withFrameNanos { }
+                runCatching { focusRequester.requestFocus() }
+            }
             keyboardController?.show()
         }
     }
@@ -175,11 +182,16 @@ internal fun FolderSearchOptionsRow(
         } else {
             stringResource(R.string.folder_search_recursive_off)
         }
-        val resultCountText = stringResource(R.string.folder_search_result_count, resultCount)
+        val resultCountText = pluralStringResource(
+            R.plurals.folder_search_result_count,
+            resultCount,
+            resultCount,
+        )
         ChoiceChip(
             text = stringResource(R.string.folder_search_recursive),
             selected = recursive,
             onClick = onToggleRecursive,
+            role = Role.Checkbox,
             modifier = Modifier.semantics {
                 stateDescription = recursiveStateDescription
             },

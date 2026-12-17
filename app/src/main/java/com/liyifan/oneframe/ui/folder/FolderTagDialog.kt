@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus（FocusRequester、focusRequester、focusRestorer）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、verticalScroll/imePadding、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。预设标签不存在时显示「＋ 名称（新建）」，新建输入框支持 IME 完成提交并关联 error 语义，失败时聚焦输入框；加载状态带 contentDescription 与 polite liveRegion；标签行以 triStateToggleable 暴露三态，弹层经 initialFocusGroup 落焦首个操作、标签列表挂 focusRestorer；错误经 folderTagErrorMessage 按当前语言渲染。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设并标明点击即创建；新建输入框支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态使用 AppSpinner 并带 liveRegion；标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -77,6 +79,8 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSpinner
+import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
@@ -139,6 +143,7 @@ internal fun FolderTagDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.sheetHorizontal)
                 .padding(bottom = AppSpacing.sheetBottom)
@@ -151,53 +156,42 @@ internal fun FolderTagDialog(
             )
             Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             Text(
-                text = stringResource(
-                    R.string.folder_tag_dialog_subtitle,
+                text = pluralStringResource(
+                    R.plurals.folder_tag_dialog_subtitle,
+                    state.selectedMediaIds.size,
                     state.selectedMediaIds.size,
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textSecondary,
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            Text(
-                text = stringResource(R.string.folder_tag_presets_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = appColors.textSecondary,
-            )
-            Spacer(Modifier.height(Spacing.s8))
-            val presetNames = listOf(
-                stringResource(R.string.folder_tag_preset_1),
-                stringResource(R.string.folder_tag_preset_2),
-                stringResource(R.string.folder_tag_preset_3),
-                stringResource(R.string.folder_tag_preset_4),
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s8),
-            ) {
-                presetNames.forEach { presetName ->
-                    val normalizedPreset = TagPolicy.normalizeName(presetName)
-                    val existing = state.tags.firstOrNull {
-                        TagPolicy.normalizeName(it.name) == normalizedPreset
-                    }
-                    val selected = existing != null && TagPolicy.tagSelectionState(
-                        selectedMediaIds = state.selectedMediaIds,
-                        tagIdsByMedia = state.tagIdsByMedia,
-                        tagId = existing.id,
-                    ) != TagSelection.NONE
-                    TagPresetChip(
-                        text = if (existing != null) {
-                            presetName
-                        } else {
-                            stringResource(R.string.folder_tag_preset_create_format, presetName)
-                        },
-                        selected = selected,
-                        enabled = interactionEnabled,
-                        onClick = {
-                            if (existing != null) {
-                                onToggleTag(existing.id)
-                            } else {
+            if (state.tags.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.folder_tag_presets_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = appColors.textSecondary,
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                val presetNames = listOf(
+                    stringResource(R.string.folder_tag_preset_1),
+                    stringResource(R.string.folder_tag_preset_2),
+                    stringResource(R.string.folder_tag_preset_3),
+                    stringResource(R.string.folder_tag_preset_4),
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                ) {
+                    presetNames.forEach { presetName ->
+                        TagPresetChip(
+                            text = stringResource(
+                                R.string.folder_tag_preset_create_format,
+                                presetName,
+                            ),
+                            selected = false,
+                            enabled = interactionEnabled,
+                            onClick = {
                                 onCreateTag(presetName) { error ->
                                     if (error == null) {
                                         createError = null
@@ -206,12 +200,12 @@ internal fun FolderTagDialog(
                                         runCatching { newTagFocusRequester.requestFocus() }
                                     }
                                 }
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
+                Spacer(Modifier.height(Spacing.s8))
             }
-            Spacer(Modifier.height(Spacing.s8))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -302,10 +296,11 @@ internal fun FolderTagDialog(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(AppIconSize.s24),
+                        AppSpinner(
+                            size = AppSpinnerDefaults.MediumSize,
+                            strokeWidth = AppSpinnerDefaults.MediumStroke,
                             color = appColors.accent,
-                            strokeWidth = 2.dp,
+                            modifier = Modifier.semantics { contentDescription = loadingLabel },
                         )
                     }
                 }
@@ -413,7 +408,11 @@ private fun FolderTagRow(
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = stringResource(R.string.folder_tag_row_media_count, tag.mediaCount),
+                text = pluralStringResource(
+                    R.plurals.folder_tag_row_media_count,
+                    tag.mediaCount,
+                    tag.mediaCount,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )

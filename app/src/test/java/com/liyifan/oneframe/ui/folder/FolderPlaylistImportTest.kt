@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 ui.folder（PLAYLIST_IMPORT_CONFIRM_NOTE、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PendingPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、pendingPlaylistImportFor、playlistImportSummaryMessage、shouldConfirmPlaylistImport）；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
+[INPUT]: 依赖 JUnit 4；依赖主源码 ui.folder（PLAYLIST_IMPORT_CONFIRM_NOTE、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、isValidM3uDocument、PendingPlaylistImport、PlaylistImportQueue、matchPlaylistToLibrary、pendingPlaylistImportFor、playlistImportSummaryMessage、shouldConfirmPlaylistImport）；依赖 data.MediaItemEntity、domain.MediaType 与 domain.M3uPlaylistPolicy
 [OUTPUT]: 导出 FolderPlaylistImportTest（导入 MIME、上限与文案常量、确认条件、待确认数据转换、摘要文案、匹配媒体 id 队列顺序与解析集成测试）
-[POS]: ui/folder 的单元测试。锁定 M3U 播放列表导入的文件选择 MIME 列表、读取上限、无匹配/过大/失败提示、需确认条件（存在未匹配或重复跳过且已匹配非空）、摘要文案与播放列表到媒体 id 的顺序映射去重规则。
+[POS]: ui/folder 的单元测试。锁定 M3U 播放列表导入的文件选择 MIME 列表、读取上限、无匹配/过大/失败/无效提示、#EXTM3U 头校验、需确认条件、摘要文案与播放列表到媒体 id 的顺序映射去重规则。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,7 @@ class FolderPlaylistImportTest {
         assertEquals("读取播放列表失败，请重试", PLAYLIST_IMPORT_FAILED_MESSAGE)
         assertEquals("播放列表文件过大", PLAYLIST_IMPORT_TOO_LARGE_MESSAGE)
         assertEquals("播放列表中没有找到当前文件夹内的媒体", PLAYLIST_IMPORT_NO_MATCH_MESSAGE)
+        assertEquals("不是有效的 M3U/M3U8 播放列表", PLAYLIST_IMPORT_INVALID_MESSAGE)
     }
 
     @Test
@@ -148,5 +149,14 @@ class FolderPlaylistImportTest {
         assertEquals(2, queue.unmatchedCount)
         assertEquals(0, queue.duplicateCount)
         assertTrue(queue.mediaIds.isNotEmpty())
+    }
+
+    @Test
+    fun valid_m3u_document_requires_extm3u_header() {
+        assertTrue(isValidM3uDocument("#EXTM3U\n#EXTINF:1,A\ncontent://a"))
+        assertTrue(isValidM3uDocument("\uFEFF\n  #extm3u  \r\ncontent://a"))
+        assertFalse(isValidM3uDocument("content://a\ncontent://b"))
+        assertFalse(isValidM3uDocument(""))
+        assertFalse(isValidM3uDocument("#EXTINF:1,A\ncontent://a"))
     }
 }

@@ -2,7 +2,7 @@
 <resources>
     <string name="hidden_title">隐藏的媒体</string>
     <string name="hidden_empty_title">没有隐藏的媒体</string>
-    <string name="hidden_empty_description">在目录页多选、搜索结果、播放历史或收藏页中隐藏的媒体会出现在这里，可随时恢复显示。</string>
+    <string name="hidden_empty_description">在文件夹页多选、搜索结果、播放历史或收藏页中隐藏的媒体会出现在这里，可随时恢复显示。</string>
     <string name="hidden_unhide">取消隐藏</string>
     <string name="hidden_unhide_content_description">取消隐藏「%1$s」</string>
     <string name="hidden_unhide_success">已恢复显示「%1$s」</string>
@@ -12,6 +12,9 @@
     <string name="hidden_unhide_all_failed">恢复全部失败，请重试</string>
     <string name="hidden_unhide_all_partial_format">已恢复 %1$d 项，%2$d 项未恢复</string>
     <string name="hidden_unhide_all_confirm_title">恢复全部隐藏媒体？</string>
-    <string name="hidden_unhide_all_confirm_message">将恢复显示全部 %1$d 项隐藏媒体，它们会重新出现在目录、搜索与收藏中。</string>
+    <string name="hidden_unhide_all_confirm_message">将恢复显示全部 %1$d 项隐藏媒体，它们会重新出现在文件夹、搜索与收藏中。</string>
     <string name="hidden_unhide_all_confirm">全部恢复</string>
+    <string name="hidden_load_failed_title">加载隐藏媒体失败</string>
+    <string name="hidden_load_failed">无法读取隐藏媒体列表，请重试。</string>
+    <string name="hidden_retry">重试</string>
 </resources>

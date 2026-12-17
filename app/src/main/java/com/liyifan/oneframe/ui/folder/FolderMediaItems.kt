@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/形状）、Material3（Surface/Icon/IconButton/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、semantics（selected）、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppClickableSurface
+[INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行（子文件夹不参与多选）；媒体网格卡与列表行承载缩略图、时长角标、续播进度条、元信息、收藏星标（网格缩略图右上、列表行尾部）、长按多选与选中视觉（accent 描边 + Check 圆形标记、selected 语义），标题经 HighlightedText 按 highlightQuery 高亮命中片段（空串保持普通文本）。媒体列表行在现有副标题下按 sortField 经 folderListMetaText 追加排序依据小字，名称排序复用 FolderListMetaPolicy.nameMeta，其余标签词取自字符串资源并复用 FolderListMetaPolicy.formatAddedDate/progressPercent（传入 lastPlayedAt 识别自然播完归零为已看 100%）与 ImportSelectionPreviewPolicy.formatSelectionSize，观看状态徽标与列表进度元信息均按 MediaWatchStatusPolicy 与 lastPlayedAt 判定（非空且不与副标题重复时展示）；网格卡不展示排序依据。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,17 +28,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,29 +80,25 @@ import com.liyifan.oneframe.ui.theme.AppList
 internal fun SubfolderGridTile(
     subfolder: FolderDirectoryNode,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     AppClickableSurface(
         onClick = onClick,
+        enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
         border = BorderStroke(1.dp, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f),
     ) {
         Column(modifier = Modifier.padding(Spacing.s12)) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(appColors.surfaceElevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = AppIcons.FolderOpen,
-                    contentDescription = null,
-                    tint = appColors.textSecondary,
-                    modifier = Modifier.size(AppIconSize.s22),
-                )
-            }
+            Icon(
+                imageVector = AppIcons.FolderOpen,
+                contentDescription = null,
+                tint = appColors.textSecondary,
+                modifier = Modifier.size(AppIconSize.s28),
+            )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             Text(
                 text = subfolder.name,
@@ -105,8 +110,9 @@ internal fun SubfolderGridTile(
             Spacer(Modifier.height(Spacing.s4))
             Text(
                 text = subfolderMetaText(
-                    mediaCountText = stringResource(
-                        R.string.folder_subfolder_grid_media_count_format,
+                    mediaCountText = pluralStringResource(
+                        R.plurals.folder_subfolder_grid_media_count_format,
+                        subfolder.mediaCount,
                         subfolder.mediaCount,
                     ),
                     subfolderCount = subfolder.subfolderCount,
@@ -132,6 +138,7 @@ internal fun MediaGridTile(
     highlightQuery: String = "",
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
+    onRequestRename: (() -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -142,11 +149,11 @@ internal fun MediaGridTile(
     val clickLabel = stringResource(
         if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
     )
-    val longClickLabel = if (!isSelectionMode) {
-        stringResource(R.string.folder_action_enter_selection)
-    } else {
-        null
-    }
+    val longClickLabel = stringResource(
+        if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
+    )
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -161,7 +168,9 @@ internal fun MediaGridTile(
             .combinedClickable(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
-                onLongClick = onLongClick,
+                onLongClick = {
+                    if (isSelectionMode) onLongClick() else menuExpanded = true
+                },
                 onClick = onClick,
             )
             .semantics { if (isSelectionMode) selected = isSelected },
@@ -177,6 +186,7 @@ internal fun MediaGridTile(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = shape,
+                showBorder = false,
             )
             if (isSelectionMode) {
                 SelectionMarker(
@@ -241,36 +251,79 @@ internal fun MediaGridTile(
             MediaTagChips(tags = tags, onEditTags = onEditTags)
         }
     }
+    AppDropdownMenu(
+        expanded = menuExpanded,
+        onDismissRequest = { menuExpanded = false },
+    ) {
+        if (onRequestRename != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
+                onClick = {
+                    menuExpanded = false
+                    onRequestRename()
+                },
+            )
+        }
+        if (onEditTags != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_tags_content_description)) },
+                onClick = {
+                    menuExpanded = false
+                    onEditTags()
+                },
+            )
+        }
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (item.isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
+                    ),
+                )
+            },
+            onClick = {
+                menuExpanded = false
+                onToggleFavorite()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.folder_action_enter_selection)) },
+            onClick = {
+                menuExpanded = false
+                onLongClick()
+            },
+        )
+    }
+    }
 }
 
 @Composable
 internal fun SubfolderListRow(
     subfolder: FolderDirectoryNode,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .clickable(
+                enabled = enabled,
+                onClickLabel = stringResource(R.string.folder_action_open_folder),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(appColors.surfaceElevated),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = AppIcons.FolderOpen,
-                contentDescription = null,
-                tint = appColors.textSecondary,
-                modifier = Modifier.size(AppIconSize.s22),
-            )
-        }
+        Icon(
+            imageVector = AppIcons.FolderOpen,
+            contentDescription = null,
+            tint = appColors.textSecondary,
+            modifier = Modifier.size(AppIconSize.s22),
+        )
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -283,8 +336,9 @@ internal fun SubfolderListRow(
             Spacer(Modifier.height(Spacing.s4))
             Text(
                 text = subfolderMetaText(
-                    mediaCountText = stringResource(
-                        R.string.folder_subfolder_list_media_count_format,
+                    mediaCountText = pluralStringResource(
+                        R.plurals.folder_subfolder_list_media_count_format,
+                        subfolder.mediaCount,
                         subfolder.mediaCount,
                     ),
                     subfolderCount = subfolder.subfolderCount,
@@ -319,6 +373,7 @@ internal fun MediaListRow(
     sortField: MediaSortField = MediaSortField.NAME,
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
+    onRequestRename: (() -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -332,19 +387,17 @@ internal fun MediaListRow(
         addedAtMs = item.addedAt,
         positionMs = item.positionMs,
         durationMs = item.durationMs,
-        relativePath = item.relativePath,
-        fileName = item.fileName,
         lastPlayedAt = item.lastPlayedAt,
     )
     val shape = MaterialTheme.shapes.small
     val clickLabel = stringResource(
         if (isSelectionMode) R.string.folder_action_select else R.string.folder_action_play,
     )
-    val longClickLabel = if (!isSelectionMode) {
-        stringResource(R.string.folder_action_enter_selection)
-    } else {
-        null
-    }
+    val longClickLabel = stringResource(
+        if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
+    )
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -360,7 +413,9 @@ internal fun MediaListRow(
             .combinedClickable(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
-                onLongClick = onLongClick,
+                onLongClick = {
+                    if (isSelectionMode) onLongClick() else menuExpanded = true
+                },
                 onClick = onClick,
             )
             .semantics { if (isSelectionMode) selected = isSelected }
@@ -388,6 +443,7 @@ internal fun MediaListRow(
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
                 iconSize = 24.dp,
+                showBorder = false,
             )
             if (item.durationMs > 0L) {
                 DurationBadge(
@@ -450,6 +506,50 @@ internal fun MediaListRow(
             )
         }
     }
+    AppDropdownMenu(
+        expanded = menuExpanded,
+        onDismissRequest = { menuExpanded = false },
+    ) {
+        if (onRequestRename != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
+                onClick = {
+                    menuExpanded = false
+                    onRequestRename()
+                },
+            )
+        }
+        if (onEditTags != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_tags_content_description)) },
+                onClick = {
+                    menuExpanded = false
+                    onEditTags()
+                },
+            )
+        }
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (item.isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
+                    ),
+                )
+            },
+            onClick = {
+                menuExpanded = false
+                onToggleFavorite()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.folder_action_enter_selection)) },
+            onClick = {
+                menuExpanded = false
+                onLongClick()
+            },
+        )
+    }
+    }
 }
 
 @Composable
@@ -508,7 +608,11 @@ private fun subfolderMetaText(
     mediaCountText: String,
     subfolderCount: Int,
 ): String = if (subfolderCount > 0) {
-    mediaCountText + stringResource(R.string.folder_subfolder_children_suffix, subfolderCount)
+    mediaCountText + pluralStringResource(
+        R.plurals.folder_subfolder_children_suffix,
+        subfolderCount,
+        subfolderCount,
+    )
 } else {
     mediaCountText
 }
@@ -520,11 +624,9 @@ private fun folderListMetaText(
     addedAtMs: Long,
     positionMs: Long,
     durationMs: Long,
-    relativePath: String,
-    fileName: String,
     lastPlayedAt: Long?,
 ): String = when (sortField) {
-    MediaSortField.NAME -> FolderListMetaPolicy.nameMeta(relativePath = relativePath, fileName = fileName)
+    MediaSortField.NAME -> ""
 
     MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
         stringResource(R.string.folder_list_meta_added_unknown)

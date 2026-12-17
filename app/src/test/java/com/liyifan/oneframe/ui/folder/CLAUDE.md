@@ -7,6 +7,6 @@ members:
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键，10 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试（3 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退，2 个用例）
-  FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件与摘要，8 个用例）
+  FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验，9 个用例）
   FolderViewModelTest.kt: 目录 ViewModel 单测：偏好恢复与持久化、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、信息消息（9 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

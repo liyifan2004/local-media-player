@@ -2,5 +2,6 @@ module: ui/hidden/
 level: L2
 parent: ../CLAUDE.md
 members:
-  HiddenMediaScreen.kt: 隐藏管理页（AppTopBar「隐藏的媒体」与有隐藏项时的「全部恢复」动作；加载中展示 DelayedLoadingIndicator；empty/list 观察 LocalMediaRepository.observeHiddenItems；单条取消隐藏与批量恢复共享忙碌保护，全部恢复经 AppAlertDialog 确认后执行并在部分失败时提示数量；单条按钮 heightIn 最小 48dp；空态说明覆盖多选/搜索/历史/收藏隐藏来源；paneTitle；列表挂 focusRestorer；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮）
+  HiddenMediaViewModel.kt: 隐藏媒体状态持有者；注入 MediaRepository 观察 observeHiddenItems 输出 Loading/Error/List，retryLoad 重订阅；unhide 按 id 去重、unhideAll 批量恢复并比较受影响数提示部分失败；异常记录 AppLog 并转为资源化消息，消息经 Channel 一次性交付
+  HiddenMediaScreen.kt: 隐藏媒体页；HiddenMediaRoute 装配 HiddenMediaViewModel 并消费消息展示 Snackbar；HiddenMediaScreen 渲染加载/错误重试/空态/列表四态，操作忙碌时禁用取消隐藏与全部恢复，列表挂 focusRestorer 与 contentType，AppTopBar 带 paneTitle，全部恢复经 AppAlertDialog 确认
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

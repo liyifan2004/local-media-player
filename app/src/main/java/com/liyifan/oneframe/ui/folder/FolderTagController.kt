@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 R.string 的 folder_* 字符串资源；依赖 kotlinx.coroutines（CoroutineScope、Job、flow 更新与收集）；依赖 data.MediaRepository、TagWriteResult；依赖 domain（TagPolicy、TagSelection、TagNameError、TagSummary）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
 [OUTPUT]: 导出 FolderTagError 枚举、FolderTagUiState（含 error: FolderTagError?）与 internal FolderTagController（标签弹层状态、打开时加载标签与所选媒体映射、逐项三态切换与乐观更新、弹层内快速新建并自动关联、关闭与清理）
-[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，写库失败回滚并写入 FolderTagError；dismiss/reset 取消加载与在途写入/新建任务并清空临时状态，避免旧任务阻塞新弹层交互。
+[POS]: ui/folder 的多选批量打标签状态控制器。FolderViewModel 持有唯一实例并转发状态与操作；控制器收集标签摘要，按所选媒体集合用 TagPolicy 计算三态与切换目标，写库失败回滚并写入 FolderTagError；dismiss/reset 取消加载与在途写入/新建任务并清空临时状态，避免旧任务阻塞新弹层交互；快速新建后关联失败返回 ASSOCIATE_FAILED 并保留弹窗输入供重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ enum class FolderTagError {
     NOT_FOUND,
     CREATE_FAILED,
     UPDATE_FAILED,
+    ASSOCIATE_FAILED,
 }
 
 data class FolderTagUiState(
@@ -214,7 +215,7 @@ internal class FolderTagController(
             try {
                 when (val result = repository.tags.createTag(normalized)) {
                     is TagWriteResult.Success -> {
-                        try {
+                        val associateError = try {
                             repository.tags.addTagToMedia(result.tag.id, mediaIds)
                             val refreshed = repository.tags.getTagIdsForMedia(mediaIds)
                             _state.update { latest ->
@@ -224,19 +225,23 @@ internal class FolderTagController(
                                     latest
                                 }
                             }
+                            null
                         } catch (cancellation: CancellationException) {
                             throw cancellation
                         } catch (_: Exception) {
                             _state.update { latest ->
                                 if (latest.visible) {
-                                    latest.copy(error = FolderTagError.UPDATE_FAILED)
+                                    latest.copy(error = FolderTagError.ASSOCIATE_FAILED)
                                 } else {
                                     latest
                                 }
                             }
-                            messageSink(FolderMessage.LocalizedInfo(R.string.folder_tag_update_failed))
+                            messageSink(
+                                FolderMessage.LocalizedInfo(R.string.folder_tag_create_associate_failed),
+                            )
+                            FolderTagError.ASSOCIATE_FAILED
                         }
-                        onResult(null)
+                        onResult(associateError)
                     }
 
                     else -> onResult(

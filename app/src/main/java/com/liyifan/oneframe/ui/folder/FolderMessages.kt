@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、androidx.compose.material3（SnackbarHostState、SnackbarDuration、SnackbarResult）；依赖同包 FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable）
 [OUTPUT]: 导出内部常量 UNDO_ACTION_LABEL（非 Composable 默认中文回退）、挂起函数 showFolderMessage（传入 Context 解析资源化消息文案与 actionLabel）与 FolderMessage.resolveText
-[POS]: ui/folder 的 Snackbar 消息展示器。FolderRoute 以单一收集循环调用它显示 FolderMessage：普通消息显示短时消息，可撤销消息显示带「撤销」操作的长时消息并在操作触发时回调撤销；Localized 消息按当前语言资源渲染。
+[POS]: ui/folder 的 Snackbar 消息展示器。FolderRoute 以 collectLatest 调用它显示 FolderMessage，新消息取消尚未结束的上一条展示以降低提示延迟：普通消息显示短时消息，可撤销消息显示带「撤销」操作的长时消息并在操作触发时回调撤销；Localized 消息按当前语言资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 

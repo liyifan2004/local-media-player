@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、ui.focus.focusRestorer、data.MediaItemEntity、domain（HomeLibraryPolicy、MediaType）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus.focusRestorer、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时于元信息下展示可读的已看进度文本；最近播放卡片经 MediaWatchStatusPolicy 与 lastPlayedAt 判定观看中/已看完；两条 LazyRow 挂 focusRestorer；全部可见文案取自字符串资源。
+[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时展示已播放进度文本，卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 挂 focusRestorer 并区分 contentType；缩略图不叠双层描边；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -105,7 +107,11 @@ internal fun RecentRail(
             contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
-            items(count = items.size, key = { index -> items[index].id }) { index ->
+            items(
+                count = items.size,
+                key = { index -> items[index].id },
+                contentType = { "recent-card" },
+            ) { index ->
                 val item = items[index]
                 RecentCard(item = item, onClick = { onPlayItem(item.id) })
             }
@@ -124,7 +130,11 @@ internal fun FavoritesRail(
     Column {
         SectionHeader(
             title = stringResource(R.string.home_favorites),
-            meta = stringResource(R.string.home_favorites_count_format, items.size),
+            meta = pluralStringResource(
+                R.plurals.home_favorites_count_format,
+                items.size,
+                items.size,
+            ),
             trailing = {
                 AppTextButton(
                     onClick = onFavoritesClick,
@@ -147,7 +157,11 @@ internal fun FavoritesRail(
             contentPadding = PaddingValues(horizontal = AppSpacing.screenHorizontal),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
-            items(count = items.size, key = { index -> items[index].id }) { index ->
+            items(
+                count = items.size,
+                key = { index -> items[index].id },
+                contentType = { "favorite-card" },
+            ) { index ->
                 val item = items[index]
                 FavoriteCard(
                     item = item,
@@ -193,6 +207,7 @@ internal fun FavoriteCard(
             .clip(MaterialTheme.shapes.small)
             .clickable(
                 onClickLabel = stringResource(R.string.home_play_action),
+                role = Role.Button,
                 onClick = onClick,
             ),
     ) {
@@ -208,6 +223,7 @@ internal fun FavoriteCard(
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
                 iconSize = 24.dp,
+                showBorder = false,
             )
             if (item.durationMs > 0L) {
                 DurationBadge(
@@ -282,11 +298,16 @@ internal fun RecentCard(
         stringResource(R.string.home_recent_finished)
     }
     val cardWidth = ScreenLayoutPolicy.recentCardWidthDp(LocalDensity.current.fontScale)
+    val playLabel = stringResource(R.string.home_play_action)
     Column(
         modifier = Modifier
             .width(cardWidth.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
+            .clickable(
+                onClickLabel = playLabel,
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -300,6 +321,7 @@ internal fun RecentCard(
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
                 iconSize = 24.dp,
+                showBorder = false,
             )
             if (item.durationMs > 0L) {
                 DurationBadge(

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中/其他扫描中状态）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 仅由内部明确按钮触发播放与下一个，外层卡片不设整卡点击；FolderTile 更多菜单的整理入口与分组按钮统一使用「合并到「目标」」文案，其他文件夹扫描中时重新扫描项显示原因文案；EmptyHome 提供导入与播放网络媒体两个可发现动作；全部可见文案取自字符串资源。
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +63,8 @@ import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSpinner
+import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
@@ -134,6 +137,7 @@ internal fun ContinueHeroCard(
             modifier = Modifier.matchParentSize(),
             shape = shape,
             iconSize = 48.dp,
+            showBorder = false,
         )
         Box(
             modifier = Modifier
@@ -153,13 +157,6 @@ internal fun ContinueHeroCard(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(appColors.overlayAccent(darkBackground = true)),
-                )
-                Spacer(Modifier.width(AppSpacing.inlineGap))
                 Text(
                     text = heroLabel,
                     style = MaterialTheme.typography.labelLarge,
@@ -310,6 +307,7 @@ internal fun FolderTile(
     rescanEnabled: Boolean,
     onClick: () -> Unit,
     onRescanRequest: () -> Unit,
+    onCancelRescan: () -> Unit = {},
     onRenameRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
     onExpandRequest: (() -> Unit)? = null,
@@ -320,27 +318,32 @@ internal fun FolderTile(
         summary.folder.name,
         summary.folder.sourcePath,
     )
-    val videoLabel = stringResource(
-        R.string.home_footer_video_count_format,
+    val videoLabel = pluralStringResource(
+        R.plurals.home_footer_video_count_format,
+        summary.videoCount,
         summary.videoCount,
     )
-    val audioLabel = stringResource(
-        R.string.home_footer_audio_count_format,
+    val audioLabel = pluralStringResource(
+        R.plurals.home_footer_audio_count_format,
+        summary.audioCount,
         summary.audioCount,
     )
-    val folderLabel = stringResource(
-        R.string.home_footer_folder_count_format,
+    val folderLabel = pluralStringResource(
+        R.plurals.home_footer_folder_count_format,
+        summary.subfolderCount,
         summary.subfolderCount,
     )
+    val metaSeparator = stringResource(R.string.home_meta_separator)
     val footerText = buildList {
         if (summary.videoCount > 0) add(videoLabel)
         if (summary.audioCount > 0) add(audioLabel)
         if (summary.subfolderCount > 0) add(folderLabel)
-    }.joinToString(" · ")
+    }.joinToString(metaSeparator)
     val folderActionsLabel = stringResource(R.string.home_folder_actions)
     val scanningLabel = stringResource(R.string.home_scanning)
     val rescanLabel = stringResource(R.string.home_rescan_update)
     val rescanBusyLabel = stringResource(R.string.home_rescan_busy)
+    val cancelRescanLabel = stringResource(R.string.home_cancel_rescan)
     val renameLabel = stringResource(R.string.home_rename)
     val removeLabel = stringResource(R.string.home_remove_from_library)
     val internalStorageRootLabel = stringResource(R.string.home_internal_storage_root)
@@ -406,16 +409,16 @@ internal fun FolderTile(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            enabled = !isScanning && rescanEnabled,
+                            enabled = isScanning || rescanEnabled,
                             text = {
                                 Text(
                                     text = when {
-                                        isScanning -> scanningLabel
+                                        isScanning -> cancelRescanLabel
                                         !rescanEnabled -> rescanBusyLabel
                                         else -> rescanLabel
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isScanning || !rescanEnabled) {
+                                    color = if (!isScanning && !rescanEnabled) {
                                         appColors.textTertiary
                                     } else {
                                         appColors.textPrimary
@@ -424,10 +427,9 @@ internal fun FolderTile(
                             },
                             leadingIcon = {
                                 if (isScanning) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(AppIconSize.s20),
-                                        strokeWidth = 2.dp,
-                                        color = appColors.accent,
+                                    AppSpinner(
+                                        size = AppSpinnerDefaults.SmallSize,
+                                        strokeWidth = AppSpinnerDefaults.SmallStroke,
                                     )
                                 } else {
                                     Icon(
@@ -444,7 +446,7 @@ internal fun FolderTile(
                             },
                             onClick = {
                                 menuExpanded = false
-                                onRescanRequest()
+                                if (isScanning) onCancelRescan() else onRescanRequest()
                             },
                         )
                         if (summary.subfolderCount > 0 && onExpandRequest != null) {
@@ -579,10 +581,9 @@ internal fun FolderTile(
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 if (isScanning) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(AppIconSize.s12),
-                            strokeWidth = 1.5.dp,
-                            color = appColors.accent,
+                        AppSpinner(
+                            size = AppSpinnerDefaults.SmallSize,
+                            strokeWidth = AppSpinnerDefaults.SmallStroke,
                         )
                         Spacer(Modifier.width(AppSpacing.inlineGap))
                         Text(

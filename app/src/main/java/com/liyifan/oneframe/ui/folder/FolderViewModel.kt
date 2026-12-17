@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines（Dispatchers、flow.flowOn 及 flow 操作符）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）与消息发送入口 postInfoMessage
-[POS]: ui/folder 的状态持有者。初始化恢复偏好并观察文件夹、条目、标签关联与摘要，在后台线程计算子目录、筛选排序与多选目标；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口；批量收藏/隐藏/观看/移除/撤销沿用 batchJob 互斥与消息通道。
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow
+[POS]: ui/folder 的状态持有者。初始化恢复偏好并观察文件夹、条目、标签关联与摘要；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.FolderDirectoryNode
 import com.liyifan.oneframe.domain.FolderSearchPolicy
 import com.liyifan.oneframe.domain.MediaBrowsePolicy
 import com.liyifan.oneframe.domain.MediaTagPair
@@ -33,16 +34,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,6 +75,20 @@ private data class SelectionState(
     val mode: Boolean,
 )
 
+private data class FolderContent(
+    val folder: ImportedFolderEntity?,
+    val allItems: List<MediaItemEntity>,
+    val currentPath: String,
+    val normalizedPath: String,
+    val subfolders: List<FolderDirectoryNode>,
+    val directoryItemCount: Int,
+    val filteredItems: List<MediaItemEntity>,
+    val options: BrowseOptions,
+    val effectiveTagId: Long?,
+    val tags: List<TagSummary>,
+    val tagsByMediaId: Map<Long, List<TagSummary>>,
+)
+
 class FolderViewModel(
     private val repository: MediaRepository,
     private val folderId: Long,
@@ -96,7 +111,7 @@ class FolderViewModel(
     private val selectionState = combine(selectedIds, selectionModeEnabled) { ids, mode ->
         SelectionState(ids = ids, mode = mode)
     }
-    private val _messages = MutableSharedFlow<FolderMessage>(extraBufferCapacity = 8)
+    private val _messages = Channel<FolderMessage>(Channel.BUFFERED)
     private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val tagContext = combine(
@@ -110,12 +125,12 @@ class FolderViewModel(
     private var batchJob: Job? = null
     private val favoriteMutationsInFlight = mutableSetOf<Long>()
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
-        _messages.tryEmit(message)
+        postMessage(message)
     }
     private val titleController = FolderTitleController(
         repository = repository,
         scope = viewModelScope,
-        messageSink = { message -> _messages.tryEmit(message) },
+        messageSink = { message -> postMessage(message) },
         onRenamed = { clearSelection() },
     )
 
@@ -133,7 +148,7 @@ class FolderViewModel(
                         }
                     }
                     if (browseOptions.value.selectedTagId == null) {
-                        _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_tag_filter_removed))
+                        postMessage(FolderMessage.LocalizedInfo(R.string.folder_tag_filter_removed))
                     }
                 }
             }
@@ -141,7 +156,13 @@ class FolderViewModel(
     }
 
     /** 批量操作结果的单次提示消息，由目录页以 Snackbar 展示。 */
-    val messages: SharedFlow<FolderMessage> = _messages.asSharedFlow()
+    val messages: Flow<FolderMessage> = _messages.receiveAsFlow()
+
+    private fun postMessage(message: FolderMessage) {
+        if (_messages.trySend(message).isFailure) {
+            AppLog.w("Folder", "messageDropped: $message")
+        }
+    }
 
     /** 最近一次成功批量移除的撤销快照；仅保留最近一批，撤销成功或无移除结果时为空。 */
     val pendingUndo: StateFlow<MediaUndo?> = _pendingUndo.asStateFlow()
@@ -154,36 +175,36 @@ class FolderViewModel(
 
     /** 向目录页 Snackbar 消息通道发送一条普通提示。 */
     fun postInfoMessage(text: String) {
-        _messages.tryEmit(FolderMessage.Info(text))
+        postMessage(FolderMessage.Info(text))
     }
 
-    val uiState: StateFlow<FolderUiState> = combine(
+    /**
+     * 与选中集合无关的目录内容：仅在文件夹条目、路径、浏览选项或标签上下文变化时重算过滤排序与标签映射。
+     */
+    private val folderContent: Flow<FolderContent> = combine(
         folderItems,
         currentPath,
         browseOptions,
-        selectionState,
         tagContext,
-    ) { folderAndItems, path, options, rawSelection, tagContextValue ->
+    ) { folderAndItems, path, options, tagContextValue ->
         val folder = folderAndItems.folder
         val allItems = folderAndItems.items
         val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
             tagContextValue.tags.any { tag -> tag.id == tagId }
         }
         if (folder == null) {
-            FolderUiState(
-                isLoading = false,
-                notFound = true,
+            FolderContent(
+                folder = null,
+                allItems = allItems,
                 currentPath = path,
-                sortField = options.sortField,
-                sortDirection = options.sortDirection,
-                gridMode = options.gridMode,
-                playbackFilter = options.playbackFilter,
-                mediaTypeFilter = options.mediaTypeFilter,
-                onlyFavorites = options.onlyFavorites,
-                selectedTagId = effectiveTagId,
+                normalizedPath = RelativeFolderTree.normalizePath(path),
+                subfolders = emptyList(),
+                directoryItemCount = 0,
+                filteredItems = emptyList(),
+                options = options,
+                effectiveTagId = effectiveTagId,
                 tags = tagContextValue.tags,
-                searchQuery = options.searchQuery,
-                searchRecursive = options.searchRecursive,
+                tagsByMediaId = emptyMap(),
             )
         } else {
             val normalizedPath = RelativeFolderTree.normalizePath(path)
@@ -235,31 +256,69 @@ class FolderViewModel(
             val tagsByMediaId = tagContextValue.pairs.groupBy { it.mediaId }.mapValues { (_, pairs) ->
                 TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsById[pair.tagId] })
             }
-            val selectionTargets = filteredItems.map { it.toSelectionTarget() }
-            val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(
-                selectedIds = rawSelection.ids,
-                targets = selectionTargets,
+            FolderContent(
+                folder = folder,
+                allItems = allItems,
+                currentPath = path,
+                normalizedPath = normalizedPath,
+                subfolders = subfolders,
+                directoryItemCount = directoryItems.size,
+                filteredItems = filteredItems,
+                options = options,
+                effectiveTagId = effectiveTagId,
+                tags = tagContextValue.tags,
+                tagsByMediaId = tagsByMediaId,
             )
+        }
+    }.flowOn(computeDispatcher)
+
+    val uiState: StateFlow<FolderUiState> = combine(
+        folderContent,
+        selectionState,
+    ) { content, rawSelection ->
+        val options = content.options
+        if (content.folder == null) {
             FolderUiState(
                 isLoading = false,
-                folder = folder,
-                currentPath = normalizedPath,
-                subfolders = subfolders,
-                items = filteredItems,
-                allItems = allItems,
-                totalMediaCount = allItems.size,
+                notFound = true,
+                currentPath = content.currentPath,
                 sortField = options.sortField,
                 sortDirection = options.sortDirection,
                 gridMode = options.gridMode,
                 playbackFilter = options.playbackFilter,
                 mediaTypeFilter = options.mediaTypeFilter,
                 onlyFavorites = options.onlyFavorites,
-                selectedTagId = effectiveTagId,
-                tags = tagContextValue.tags,
-                tagsByMediaId = tagsByMediaId,
+                selectedTagId = content.effectiveTagId,
+                tags = content.tags,
                 searchQuery = options.searchQuery,
                 searchRecursive = options.searchRecursive,
-                mediaInDirectoryCount = directoryItems.size,
+            )
+        } else {
+            val selectionTargets = content.filteredItems.map { it.toSelectionTarget() }
+            val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(
+                selectedIds = rawSelection.ids,
+                targets = selectionTargets,
+            )
+            FolderUiState(
+                isLoading = false,
+                folder = content.folder,
+                currentPath = content.normalizedPath,
+                subfolders = content.subfolders,
+                items = content.filteredItems,
+                allItems = content.allItems,
+                totalMediaCount = content.allItems.size,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+                gridMode = options.gridMode,
+                playbackFilter = options.playbackFilter,
+                mediaTypeFilter = options.mediaTypeFilter,
+                onlyFavorites = options.onlyFavorites,
+                selectedTagId = content.effectiveTagId,
+                tags = content.tags,
+                tagsByMediaId = content.tagsByMediaId,
+                searchQuery = options.searchQuery,
+                searchRecursive = options.searchRecursive,
+                mediaInDirectoryCount = content.directoryItemCount,
                 selectedIds = visibleSelectedIds,
                 selectionMode = rawSelection.mode,
             )
@@ -363,7 +422,7 @@ class FolderViewModel(
                 throw cancellation
             } catch (error: Exception) {
                 AppLog.failure("Folder", "toggleFavorite", error, "mediaId=${item.id}")
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
+                postMessage(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
             } finally {
                 favoriteMutationsInFlight.remove(item.id)
             }
@@ -429,6 +488,12 @@ class FolderViewModel(
         titleController.open(mediaId = item.id, title = item.title, fileName = item.fileName)
     }
 
+    /** 直接为单个媒体打开标题编辑弹窗，不要求先进入多选；与批量编辑共用同一控制器。 */
+    fun openTitleEditorForMedia(mediaId: Long) {
+        val item = uiState.value.allItems.firstOrNull { it.id == mediaId } ?: return
+        titleController.open(mediaId = item.id, title = item.title, fileName = item.fileName)
+    }
+
     /** 关闭标题编辑弹窗并清理临时状态；保存中忽略关闭请求。 */
     fun dismissTitleEditor() = titleController.dismiss()
 
@@ -473,38 +538,53 @@ class FolderViewModel(
     /** 退出多选模式的语义别名，供系统返回键与关闭按钮调用。 */
     fun exitSelection() = clearSelection()
 
+    private fun selectedVisibleIds(state: FolderUiState): Set<Long> =
+        MediaSelectionPolicy.retainSelectable(
+            selectedIds = state.selectedIds,
+            targets = state.items.map { it.toSelectionTarget() },
+        )
+
+    /**
+     * 统一批量操作守卫：同一时间只运行一个批量任务；取消原样重抛；其他异常记录日志并发送 [failureMessage]。
+     */
+    private fun launchBatch(failureMessage: FolderMessage, block: suspend () -> Unit) {
+        if (batchJob?.isActive == true) return
+        batchJob = viewModelScope.launch {
+            try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Folder", "batchOperation", error)
+                postMessage(failureMessage)
+            }
+        }
+    }
+
     /**
      * 把当前可见选中项批量设为 [favorite]。
      * 成功后清空选择并发出结果消息；写库失败保留选择并提示重试。
      */
     fun setSelectedFavorite(favorite: Boolean) {
         val state = uiState.value
-        val targets = state.items.map { it.toSelectionTarget() }
-        val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(state.selectedIds, targets)
+        val visibleSelectedIds = selectedVisibleIds(state)
         if (visibleSelectedIds.isEmpty()) return
-        if (batchJob?.isActive == true) return
         val count = visibleSelectedIds.size
-        batchJob = viewModelScope.launch {
-            try {
-                repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
-                clearSelection()
-                val message = if (favorite) {
-                    FolderMessage.LocalizedInfo(
-                        R.string.folder_favorite_success_format,
-                        listOf(count),
-                    )
-                } else {
-                    FolderMessage.LocalizedInfo(
-                        R.string.folder_unfavorite_success_format,
-                        listOf(count),
-                    )
-                }
-                _messages.tryEmit(message)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed))
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_favorite_failed)) {
+            repository.setFavoriteBatch(ids = visibleSelectedIds, favorite = favorite)
+            clearSelection()
+            val message = if (favorite) {
+                FolderMessage.LocalizedInfo(
+                    R.string.folder_favorite_success_format,
+                    listOf(count),
+                )
+            } else {
+                FolderMessage.LocalizedInfo(
+                    R.string.folder_unfavorite_success_format,
+                    listOf(count),
+                )
             }
+            postMessage(message)
         }
     }
 
@@ -514,25 +594,18 @@ class FolderViewModel(
         val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
-        if (batchJob?.isActive == true) return
-        batchJob = viewModelScope.launch {
-            try {
-                val affected = repository.resetWatchedBatch(mediaIds)
-                if (affected > 0) {
-                    clearSelection()
-                    _messages.tryEmit(
-                        FolderMessage.LocalizedInfo(
-                            R.string.folder_mark_unwatched_success_format,
-                            listOf(affected),
-                        ),
-                    )
-                } else {
-                    _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed)) {
+            val affected = repository.resetWatchedBatch(mediaIds)
+            if (affected > 0) {
+                clearSelection()
+                postMessage(
+                    FolderMessage.LocalizedInfo(
+                        R.string.folder_mark_unwatched_success_format,
+                        listOf(affected),
+                    ),
+                )
+            } else {
+                postMessage(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_failed))
             }
         }
     }
@@ -543,42 +616,35 @@ class FolderViewModel(
         val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
-        if (batchJob?.isActive == true) return
         val expectedKnownCount = state.items.count { it.id in mediaIds && it.durationMs > 0L }
-        batchJob = viewModelScope.launch {
-            try {
-                val affected = repository.setWatchedBatch(mediaIds)
-                val skipped = (mediaIds.size - affected).coerceAtLeast(0)
-                when {
-                    affected > 0 && skipped > 0 -> {
-                        clearSelection()
-                        _messages.tryEmit(
-                            FolderMessage.LocalizedInfo(
-                                R.string.folder_mark_watched_partial_format,
-                                listOf(affected, skipped),
-                            ),
-                        )
-                    }
-                    affected > 0 -> {
-                        clearSelection()
-                        _messages.tryEmit(
-                            FolderMessage.LocalizedInfo(
-                                R.string.folder_mark_watched_success_format,
-                                listOf(affected),
-                            ),
-                        )
-                    }
-                    expectedKnownCount == 0 -> _messages.tryEmit(
-                        FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration),
-                    )
-                    else -> _messages.tryEmit(
-                        FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed),
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed)) {
+            val affected = repository.setWatchedBatch(mediaIds)
+            val skipped = (mediaIds.size - affected).coerceAtLeast(0)
+            when {
+                affected > 0 && skipped > 0 -> {
+                    clearSelection()
+                    postMessage(
+                        FolderMessage.LocalizedInfo(
+                            R.string.folder_mark_watched_partial_format,
+                            listOf(affected, skipped),
+                        ),
                     )
                 }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed))
+                affected > 0 -> {
+                    clearSelection()
+                    postMessage(
+                        FolderMessage.LocalizedInfo(
+                            R.string.folder_mark_watched_success_format,
+                            listOf(affected),
+                        ),
+                    )
+                }
+                expectedKnownCount == 0 -> postMessage(
+                    FolderMessage.LocalizedInfo(R.string.folder_mark_watched_unknown_duration),
+                )
+                else -> postMessage(
+                    FolderMessage.LocalizedInfo(R.string.folder_mark_watched_failed),
+                )
             }
         }
     }
@@ -589,29 +655,20 @@ class FolderViewModel(
      */
     fun hideSelectedMedia() {
         val state = uiState.value
-        val targets = state.items.map { it.toSelectionTarget() }
-        val visibleSelectedIds = MediaSelectionPolicy.retainSelectable(state.selectedIds, targets)
+        val visibleSelectedIds = selectedVisibleIds(state)
         if (visibleSelectedIds.isEmpty()) return
-        if (batchJob?.isActive == true) return
-        val count = visibleSelectedIds.size
-        batchJob = viewModelScope.launch {
-            try {
-                val affected = repository.setHiddenBatch(ids = visibleSelectedIds, hidden = true)
-                if (affected > 0) {
-                    clearSelection()
-                    _messages.tryEmit(
-                        FolderMessage.LocalizedInfo(
-                            R.string.folder_hide_success_format,
-                            listOf(affected),
-                        ),
-                    )
-                } else {
-                    _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_hide_failed)) {
+            val affected = repository.setHiddenBatch(ids = visibleSelectedIds, hidden = true)
+            if (affected > 0) {
+                clearSelection()
+                postMessage(
+                    FolderMessage.LocalizedInfo(
+                        R.string.folder_hide_success_format,
+                        listOf(affected),
+                    ),
+                )
+            } else {
+                postMessage(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
             }
         }
     }
@@ -625,20 +682,13 @@ class FolderViewModel(
         val targets = state.items.map { it.toSelectionTarget() }
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
-        if (batchJob?.isActive == true) return
-        batchJob = viewModelScope.launch {
-            try {
-                val result = repository.removeMediaByIds(mediaIds)
-                clearSelection()
-                val text = removalMessage(result)
-                val undo = mediaUndoFor(result, text)
-                _pendingUndo.value = undo
-                _messages.tryEmit(removalFolderMessage(result, undoable = undo != null))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_removal_failed))
-            }
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_removal_failed)) {
+            val result = repository.removeMediaByIds(mediaIds)
+            clearSelection()
+            val text = removalMessage(result)
+            val undo = mediaUndoFor(result, text)
+            _pendingUndo.value = undo
+            postMessage(removalFolderMessage(result, undoable = undo != null))
         }
     }
 
@@ -648,22 +698,15 @@ class FolderViewModel(
      */
     fun undoLastRemoval() {
         val undo = _pendingUndo.value ?: return
-        if (batchJob?.isActive == true) return
-        batchJob = viewModelScope.launch {
-            try {
-                repository.restoreMediaItems(undo.items)
-                _pendingUndo.value = null
-                _messages.tryEmit(
-                    FolderMessage.LocalizedInfo(
-                        R.string.folder_restore_success_format,
-                        listOf(undo.items.size),
-                    ),
-                )
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (_: Exception) {
-                _messages.tryEmit(FolderMessage.LocalizedInfo(R.string.folder_restore_failed))
-            }
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_restore_failed)) {
+            repository.restoreMediaItems(undo.items)
+            _pendingUndo.value = null
+            postMessage(
+                FolderMessage.LocalizedInfo(
+                    R.string.folder_restore_success_format,
+                    listOf(undo.items.size),
+                ),
+            )
         }
     }
 

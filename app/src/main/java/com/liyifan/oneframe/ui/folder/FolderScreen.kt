@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 FolderRoute 与 FolderScreen；文件内私有 buildBreadcrumbs 与 FolderScrollMemory
-[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集、标签/标题弹层与确认弹窗状态；系统返回键按弹层、多选、搜索、层级顺序处理；页面以 paneTitle 播报，关闭搜索后把焦点还给搜索按钮；根空目录提供「返回媒体库」动作，子目录空态提供「返回上一级」；顶栏常驻 PlayQueueMenu，筛选行与内容区展示标签缺失/无直属媒体空态说明；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
+[OUTPUT]: 导出 FolderRoute、internal FolderScreen 与 internal FolderUiActions（收敛目录页全部交互回调）；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
+[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用；页面以 paneTitle 播报，关闭搜索后把焦点还给搜索按钮；顶栏常驻 PlayQueueMenu；内容区不按 scrollKey 重建列表，滚动记忆按 key 保存并恢复；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -37,13 +36,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liyifan.oneframe.data.ImportedFolderEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -70,7 +74,7 @@ import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun FolderRoute(
@@ -88,7 +92,7 @@ fun FolderRoute(
     rememberFocusReturnOnDismiss(visible = tagState.visible)
 
     LaunchedEffect(viewModel, undoActionLabel, context) {
-        viewModel.messages.collect { message ->
+        viewModel.messages.collectLatest { message ->
             showFolderMessage(
                 context = context,
                 snackbarHostState = snackbarHostState,
@@ -115,7 +119,13 @@ fun FolderRoute(
         resetKey = uiState.folder?.id to uiState.currentPath,
     )
 
-    BackHandler {
+    val canHandleBack = playlistImport.pendingImport != null ||
+        titleEditState.visible ||
+        tagState.visible ||
+        uiState.selectionMode ||
+        (uiState.folder != null && (searchExpanded || uiState.isSearchActive)) ||
+        (uiState.folder != null && uiState.currentPath.isNotEmpty())
+    BackHandler(enabled = canHandleBack) {
         if (playlistImport.pendingImport != null) {
             playlistImport.onDismissPendingImport()
         } else if (titleEditState.visible) {
@@ -158,49 +168,52 @@ fun FolderRoute(
     FolderScreen(
         uiState = uiState,
         searchExpanded = searchExpanded,
-        snackbarHostState = snackbarHostState,
-        onToggleViewMode = { viewModel.setGridMode(!uiState.gridMode) },
-        onOpenSearch = { searchExpanded = true },
-        onCloseSearch = {
-            viewModel.clearSearch()
-            searchExpanded = false
-        },
-        onSearchQueryChange = viewModel::setSearchQuery,
-        onToggleSearchRecursive = viewModel::toggleSearchRecursive,
-        onClearSearch = viewModel::clearSearch,
-        onSortFieldChange = viewModel::setSortField,
-        onSortDirectionChange = viewModel::setSortDirection,
-        onPlaybackFilterChange = viewModel::setPlaybackFilter,
-        onMediaTypeFilterChange = viewModel::setMediaTypeFilter,
-        onOnlyFavoritesChange = viewModel::setOnlyFavorites,
-        onTagFilterChange = viewModel::setTagFilter,
-        onToggleFavorite = viewModel::toggleFavorite,
-        onEditMediaTags = viewModel::openTagDialogForMedia,
-        onClearFilters = viewModel::clearFilters,
-        onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
-        onOpenDirectory = viewModel::openDirectory,
-        onItemClick = { mediaId ->
-            PlaybackQueueHandoff.clear()
-            onItemClick(mediaId)
-        },
-        onPlayAll = { startVisiblePlayback(false) },
-        onShuffleAll = { startVisiblePlayback(true) },
-        onExportPlaylist = exportVisiblePlaylist,
-        isExportingPlaylist = playlistExport.isExporting,
-        onImportPlaylist = playlistImport.onImportRequested,
-        isImportingPlaylist = playlistImport.isImporting,
-        onEnterSelection = viewModel::enterSelectionMode,
-        onToggleSelection = viewModel::toggleSelection,
-        onSelectAll = viewModel::selectAll,
-        onClearSelection = viewModel::exitSelection,
-        onSetSelectedFavorite = viewModel::setSelectedFavorite,
-        onRequestRenameTitle = viewModel::openTitleEditor,
-        onRequestTags = viewModel::openTagDialog,
-        onMarkSelectedWatched = viewModel::markSelectedWatched,
-        onMarkSelectedUnwatched = viewModel::resetSelectedWatched,
-        onHideSelected = viewModel::hideSelectedMedia,
-        onRemoveSelected = viewModel::removeSelectedMedia,
-        onBack = onBack,
+        actions = FolderUiActions(
+            onToggleViewMode = { viewModel.setGridMode(!uiState.gridMode) },
+            onOpenSearch = { searchExpanded = true },
+            onCloseSearch = {
+                viewModel.clearSearch()
+                searchExpanded = false
+            },
+            onSearchQueryChange = viewModel::setSearchQuery,
+            onToggleSearchRecursive = viewModel::toggleSearchRecursive,
+            onClearSearch = viewModel::clearSearch,
+            onSortFieldChange = viewModel::setSortField,
+            onSortDirectionChange = viewModel::setSortDirection,
+            onPlaybackFilterChange = viewModel::setPlaybackFilter,
+            onMediaTypeFilterChange = viewModel::setMediaTypeFilter,
+            onOnlyFavoritesChange = viewModel::setOnlyFavorites,
+            onTagFilterChange = viewModel::setTagFilter,
+            onToggleFavorite = viewModel::toggleFavorite,
+            onEditMediaTags = viewModel::openTagDialogForMedia,
+            onClearFilters = viewModel::clearFilters,
+            onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
+            onOpenDirectory = viewModel::openDirectory,
+            onItemClick = { mediaId ->
+                PlaybackQueueHandoff.clear()
+                onItemClick(mediaId)
+            },
+            onPlayAll = { startVisiblePlayback(false) },
+            onShuffleAll = { startVisiblePlayback(true) },
+            onExportPlaylist = exportVisiblePlaylist,
+            isExportingPlaylist = playlistExport.isExporting,
+            onImportPlaylist = playlistImport.onImportRequested,
+            isImportingPlaylist = playlistImport.isImporting,
+            onEnterSelection = viewModel::enterSelectionMode,
+            onToggleSelection = viewModel::toggleSelection,
+            onSelectAll = viewModel::selectAll,
+            onClearSelection = viewModel::exitSelection,
+            onSetSelectedFavorite = viewModel::setSelectedFavorite,
+            onRequestRenameTitle = viewModel::openTitleEditor,
+            onRequestRenameItem = viewModel::openTitleEditorForMedia,
+            onRequestTags = viewModel::openTagDialog,
+            onMarkSelectedWatched = viewModel::markSelectedWatched,
+            onMarkSelectedUnwatched = viewModel::resetSelectedWatched,
+            onHideSelected = viewModel::hideSelectedMedia,
+            onRemoveSelected = viewModel::removeSelectedMedia,
+            onBack = onBack,
+        ),
+        snackbarHost = snackbarHost,
     )
     if (tagState.visible) {
         FolderTagDialog(
@@ -228,47 +241,49 @@ fun FolderRoute(
 }
 
 @Composable
-private fun FolderScreen(
+internal fun FolderScreen(
     uiState: FolderUiState,
     searchExpanded: Boolean,
-    snackbarHostState: SnackbarHostState,
-    onToggleViewMode: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onToggleSearchRecursive: () -> Unit,
-    onClearSearch: () -> Unit,
-    onSortFieldChange: (MediaSortField) -> Unit,
-    onSortDirectionChange: (SortDirection) -> Unit,
-    onPlaybackFilterChange: (PlaybackFilter) -> Unit,
-    onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
-    onOnlyFavoritesChange: (Boolean) -> Unit,
-    onTagFilterChange: (Long?) -> Unit,
-    onToggleFavorite: (MediaItemEntity) -> Unit,
-    onEditMediaTags: (Long) -> Unit,
-    onClearFilters: () -> Unit,
-    onNavigateUp: () -> Unit,
-    onOpenDirectory: (String) -> Unit,
-    onItemClick: (Long) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffleAll: () -> Unit,
-    onExportPlaylist: () -> Unit,
-    isExportingPlaylist: Boolean,
-    onImportPlaylist: () -> Unit,
-    isImportingPlaylist: Boolean,
-    onEnterSelection: () -> Unit,
-    onToggleSelection: (Long) -> Unit,
-    onSelectAll: () -> Unit,
-    onClearSelection: () -> Unit,
-    onSetSelectedFavorite: (Boolean) -> Unit,
-    onRequestRenameTitle: () -> Unit,
-    onRequestTags: () -> Unit,
-    onMarkSelectedWatched: () -> Unit,
-    onMarkSelectedUnwatched: () -> Unit,
-    onHideSelected: () -> Unit,
-    onRemoveSelected: () -> Unit,
-    onBack: () -> Unit,
+    actions: FolderUiActions,
+    snackbarHost: @Composable () -> Unit = {},
 ) {
+    val onToggleViewMode = actions.onToggleViewMode
+    val onOpenSearch = actions.onOpenSearch
+    val onCloseSearch = actions.onCloseSearch
+    val onSearchQueryChange = actions.onSearchQueryChange
+    val onToggleSearchRecursive = actions.onToggleSearchRecursive
+    val onClearSearch = actions.onClearSearch
+    val onSortFieldChange = actions.onSortFieldChange
+    val onSortDirectionChange = actions.onSortDirectionChange
+    val onPlaybackFilterChange = actions.onPlaybackFilterChange
+    val onMediaTypeFilterChange = actions.onMediaTypeFilterChange
+    val onOnlyFavoritesChange = actions.onOnlyFavoritesChange
+    val onTagFilterChange = actions.onTagFilterChange
+    val onToggleFavorite = actions.onToggleFavorite
+    val onEditMediaTags = actions.onEditMediaTags
+    val onClearFilters = actions.onClearFilters
+    val onNavigateUp = actions.onNavigateUp
+    val onOpenDirectory = actions.onOpenDirectory
+    val onItemClick = actions.onItemClick
+    val onPlayAll = actions.onPlayAll
+    val onShuffleAll = actions.onShuffleAll
+    val onExportPlaylist = actions.onExportPlaylist
+    val isExportingPlaylist = actions.isExportingPlaylist
+    val onImportPlaylist = actions.onImportPlaylist
+    val isImportingPlaylist = actions.isImportingPlaylist
+    val onEnterSelection = actions.onEnterSelection
+    val onToggleSelection = actions.onToggleSelection
+    val onSelectAll = actions.onSelectAll
+    val onClearSelection = actions.onClearSelection
+    val onSetSelectedFavorite = actions.onSetSelectedFavorite
+    val onRequestRenameTitle = actions.onRequestRenameTitle
+    val onRequestRenameItem = actions.onRequestRenameItem
+    val onRequestTags = actions.onRequestTags
+    val onMarkSelectedWatched = actions.onMarkSelectedWatched
+    val onMarkSelectedUnwatched = actions.onMarkSelectedUnwatched
+    val onHideSelected = actions.onHideSelected
+    val onRemoveSelected = actions.onRemoveSelected
+    val onBack = actions.onBack
     val folder = uiState.folder
     val notFoundShown = !uiState.isLoading && (uiState.notFound || folder == null)
     val emptyDirectoryShown = !uiState.isLoading &&
@@ -387,7 +402,11 @@ private fun FolderScreen(
                 } else {
                     val topBarTitle = folder?.name ?: stringResource(R.string.folder_title_fallback)
                     val topBarSubtitle = if (folder != null) {
-                        stringResource(R.string.folder_media_total_format, uiState.totalMediaCount)
+                        pluralStringResource(
+                            R.plurals.folder_media_total_format,
+                            uiState.totalMediaCount,
+                            uiState.totalMediaCount,
+                        )
                     } else {
                         null
                     }
@@ -555,7 +574,7 @@ private fun FolderScreen(
                 }
             }
         },
-        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = snackbarHost,
     ) { padding ->
         when {
             uiState.isLoading -> {
@@ -630,46 +649,48 @@ private fun FolderScreen(
             }
 
             else -> {
-                key(scrollKey) {
-                    val initialScroll = scrollMemory[scrollKey]
-                    val saveScroll: (Int, Int) -> Unit = { index, offset ->
-                        scrollMemory.put(scrollKey, index, offset)
-                    }
-                    if (uiState.gridMode) {
-                        FolderGridContent(
-                            uiState = uiState,
-                            onOpenDirectory = onOpenDirectory,
-                            onItemClick = onItemClick,
-                            onToggleFavorite = onToggleFavorite,
-                            onEditMediaTags = onEditMediaTags,
-                            onToggleSelection = onToggleSelection,
-                            onClearFilters = onClearFilters,
-                            onClearSearch = onClearSearch,
-                            initialScroll = initialScroll,
-                            onSaveScroll = saveScroll,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(padding)
-                                .then(contentFocusModifier),
-                        )
-                    } else {
-                        FolderListContent(
-                            uiState = uiState,
-                            onOpenDirectory = onOpenDirectory,
-                            onItemClick = onItemClick,
-                            onToggleFavorite = onToggleFavorite,
-                            onEditMediaTags = onEditMediaTags,
-                            onToggleSelection = onToggleSelection,
-                            onClearFilters = onClearFilters,
-                            onClearSearch = onClearSearch,
-                            initialScroll = initialScroll,
-                            onSaveScroll = saveScroll,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(padding)
-                                .then(contentFocusModifier),
-                        )
-                    }
+                val initialScroll = scrollMemory[scrollKey]
+                val saveScroll: (Int, Int) -> Unit = { index, offset ->
+                    scrollMemory.put(scrollKey, index, offset)
+                }
+                if (uiState.gridMode) {
+                    FolderGridContent(
+                        uiState = uiState,
+                        onOpenDirectory = onOpenDirectory,
+                        onItemClick = onItemClick,
+                        onToggleFavorite = onToggleFavorite,
+                        onEditMediaTags = onEditMediaTags,
+                        onRequestRenameItem = onRequestRenameItem,
+                        onToggleSelection = onToggleSelection,
+                        onClearFilters = onClearFilters,
+                        onClearSearch = onClearSearch,
+                        initialScroll = initialScroll,
+                        onSaveScroll = saveScroll,
+                        scrollKey = scrollKey,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                            .then(contentFocusModifier),
+                    )
+                } else {
+                    FolderListContent(
+                        uiState = uiState,
+                        onOpenDirectory = onOpenDirectory,
+                        onItemClick = onItemClick,
+                        onToggleFavorite = onToggleFavorite,
+                        onEditMediaTags = onEditMediaTags,
+                        onRequestRenameItem = onRequestRenameItem,
+                        onToggleSelection = onToggleSelection,
+                        onClearFilters = onClearFilters,
+                        onClearSearch = onClearSearch,
+                        initialScroll = initialScroll,
+                        onSaveScroll = saveScroll,
+                        scrollKey = scrollKey,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding)
+                            .then(contentFocusModifier),
+                    )
                 }
             }
         }
@@ -692,6 +713,107 @@ private fun FolderScreen(
                 onMarkSelectedUnwatched()
             },
             onDismiss = { showMarkUnwatchedDialog = false },
+        )
+    }
+}
+
+/** 目录页全部交互回调的收敛容器；FolderScreen 只读取状态与 actions，便于预览与无状态测试。 */
+internal data class FolderUiActions(
+    val onToggleViewMode: () -> Unit,
+    val onOpenSearch: () -> Unit,
+    val onCloseSearch: () -> Unit,
+    val onSearchQueryChange: (String) -> Unit,
+    val onToggleSearchRecursive: () -> Unit,
+    val onClearSearch: () -> Unit,
+    val onSortFieldChange: (MediaSortField) -> Unit,
+    val onSortDirectionChange: (SortDirection) -> Unit,
+    val onPlaybackFilterChange: (PlaybackFilter) -> Unit,
+    val onMediaTypeFilterChange: (MediaTypeFilter) -> Unit,
+    val onOnlyFavoritesChange: (Boolean) -> Unit,
+    val onTagFilterChange: (Long?) -> Unit,
+    val onToggleFavorite: (MediaItemEntity) -> Unit,
+    val onEditMediaTags: (Long) -> Unit,
+    val onClearFilters: () -> Unit,
+    val onNavigateUp: () -> Unit,
+    val onOpenDirectory: (String) -> Unit,
+    val onItemClick: (Long) -> Unit,
+    val onPlayAll: () -> Unit,
+    val onShuffleAll: () -> Unit,
+    val onExportPlaylist: () -> Unit,
+    val isExportingPlaylist: Boolean,
+    val onImportPlaylist: () -> Unit,
+    val isImportingPlaylist: Boolean,
+    val onEnterSelection: () -> Unit,
+    val onToggleSelection: (Long) -> Unit,
+    val onSelectAll: () -> Unit,
+    val onClearSelection: () -> Unit,
+    val onSetSelectedFavorite: (Boolean) -> Unit,
+    val onRequestRenameTitle: () -> Unit,
+    val onRequestRenameItem: (Long) -> Unit,
+    val onRequestTags: () -> Unit,
+    val onMarkSelectedWatched: () -> Unit,
+    val onMarkSelectedUnwatched: () -> Unit,
+    val onHideSelected: () -> Unit,
+    val onRemoveSelected: () -> Unit,
+    val onBack: () -> Unit,
+)
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun FolderScreenEmptyPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        FolderScreen(
+            uiState = FolderUiState(
+                isLoading = false,
+                folder = ImportedFolderEntity(
+                    id = 1L,
+                    name = "Movies",
+                    sourcePath = "/storage/emulated/0/Movies",
+                    importedAt = 0L,
+                ),
+                totalMediaCount = 0,
+                mediaInDirectoryCount = 0,
+            ),
+            searchExpanded = false,
+            actions = FolderUiActions(
+                onToggleViewMode = {},
+                onOpenSearch = {},
+                onCloseSearch = {},
+                onSearchQueryChange = {},
+                onToggleSearchRecursive = {},
+                onClearSearch = {},
+                onSortFieldChange = {},
+                onSortDirectionChange = {},
+                onPlaybackFilterChange = {},
+                onMediaTypeFilterChange = {},
+                onOnlyFavoritesChange = {},
+                onTagFilterChange = {},
+                onToggleFavorite = {},
+                onEditMediaTags = {},
+                onClearFilters = {},
+                onNavigateUp = {},
+                onOpenDirectory = {},
+                onItemClick = {},
+                onPlayAll = {},
+                onShuffleAll = {},
+                onExportPlaylist = {},
+                isExportingPlaylist = false,
+                onImportPlaylist = {},
+                isImportingPlaylist = false,
+                onEnterSelection = {},
+                onToggleSelection = {},
+                onSelectAll = {},
+                onClearSelection = {},
+                onSetSelectedFavorite = {},
+                onRequestRenameTitle = {},
+                onRequestRenameItem = {},
+                onRequestTags = {},
+                onMarkSelectedWatched = {},
+                onMarkSelectedUnwatched = {},
+                onHideSelected = {},
+                onRemoveSelected = {},
+                onBack = {},
+            ),
         )
     }
 }

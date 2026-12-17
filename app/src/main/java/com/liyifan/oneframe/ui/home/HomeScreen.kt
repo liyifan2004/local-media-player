@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents（ContinueHeroCard、FolderTile、EmptyHome）、HomeRails（RecentRail、FavoritesRail）、HomeDialogs（ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog）、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppIconButton、SectionHeader、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（FolderAliasPolicy、ScreenLayoutPolicy、HomeLibraryPolicy、HomeSection、NetworkMediaPolicy、ImportedFolderOrganizationPolicy）
-[OUTPUT]: 导出 HomeRoute；文件内私有可组合 HomeScreen；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页与 onOpenNetworkMedia 导航到播放页
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理（展开与合并确认）弹窗、网络媒体弹窗与 Snackbar；导入结果与扫描消息先消费再展示，避免重组重播；HomeScreen 以 paneTitle 标注页面，加载骨架挂 loading 描述与 polite liveRegion，expanded 宽度显示带文字的「播放网络媒体」操作，空态提供导入与播放网络媒体两个入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
+[OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描消息先消费再展示；HomeScreen 通过 snackbarHost 槽位与 TV 列数调整（TV 最小瓦片宽度 280dp）及 grid contentType 渲染，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,8 +31,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -40,6 +41,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -71,16 +75,19 @@ import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoute(
     viewModel: HomeViewModel,
     importResultMessage: String?,
+    importResultSourcePaths: List<String> = emptyList(),
     onImportResultMessageShown: () -> Unit,
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -102,24 +109,45 @@ fun HomeRoute(
     var showClearRecentDialog by remember { mutableStateOf(false) }
     var showNetworkMediaDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val snackbarScope = rememberCoroutineScope()
+    val latestUiState by rememberUpdatedState(uiState)
 
+    val importOpenLabel = stringResource(R.string.home_import_result_open_action)
     LaunchedEffect(importResultMessage) {
         val message = importResultMessage ?: return@LaunchedEffect
+        val sourcePaths = importResultSourcePaths
+        val targetFolder = (latestUiState as? HomeUiState.Ready)?.folders
+            ?.firstOrNull { summary -> summary.folder.sourcePath in sourcePaths }
+            ?.folder
         onImportResultMessageShown()
-        snackbarHostState.showSnackbar(message)
+        snackbarScope.launch {
+            val result = if (targetFolder != null) {
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = importOpenLabel,
+                    duration = SnackbarDuration.Long,
+                )
+            } else {
+                snackbarHostState.showSnackbar(message)
+                SnackbarResult.Dismissed
+            }
+            if (result == SnackbarResult.ActionPerformed && targetFolder != null) {
+                onFolderClick(targetFolder.id, "")
+            }
+        }
     }
 
     LaunchedEffect(rescanState.message, context) {
         val message = rescanState.message ?: return@LaunchedEffect
         val text = message.resolveText(context)
         viewModel.consumeRescanMessage()
-        snackbarHostState.showSnackbar(text)
+        snackbarScope.launch { snackbarHostState.showSnackbar(text) }
     }
 
     HomeScreen(
         uiState = uiState,
         scanningFolderId = rescanState.scanningFolderId,
-        snackbarHostState = snackbarHostState,
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         onImportClick = onImportClick,
         onSettingsClick = onSettingsClick,
         onSearchClick = onSearchClick,
@@ -128,6 +156,7 @@ fun HomeRoute(
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onRescanFolderRequest = { viewModel.rescanFolder(it) },
+        onCancelRescan = viewModel::cancelRescan,
         onExpandFolderRequest = { pendingExpand = it },
         onMergeGroupRequest = { pendingMergePath = it },
         onRenameFolderRequest = { pendingRename = it },
@@ -235,10 +264,10 @@ fun HomeRoute(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun HomeScreen(
+internal fun HomeScreen(
     uiState: HomeUiState,
     scanningFolderId: Long?,
-    snackbarHostState: SnackbarHostState,
+    snackbarHost: @Composable () -> Unit = {},
     onImportClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -247,6 +276,7 @@ private fun HomeScreen(
     onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
+    onCancelRescan: () -> Unit,
     onExpandFolderRequest: (FolderSummary) -> Unit,
     onMergeGroupRequest: (String) -> Unit,
     onRenameFolderRequest: (FolderSummary) -> Unit,
@@ -255,6 +285,7 @@ private fun HomeScreen(
     onNetworkMediaClick: () -> Unit,
 ) {
     val configuration = LocalConfiguration.current
+    val televisionDevice = rememberTelevisionDevice()
     val expandedLayout = ScreenLayoutPolicy.widthClass(
         configuration.screenWidthDp.toFloat(),
     ) == com.liyifan.oneframe.domain.ScreenWidthClass.EXPANDED
@@ -284,7 +315,7 @@ private fun HomeScreen(
     Scaffold(
         modifier = Modifier.semantics { paneTitle = homeTitle },
         containerColor = appColors.background,
-        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = snackbarHost,
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.home_title),
@@ -435,7 +466,6 @@ private fun HomeScreen(
                                 onHistoryClick = onHistoryClick,
                                 onFavoritesClick = onFavoritesClick,
                                 onSettingsClick = onSettingsClick,
-                                onImportClick = onImportClick,
                             )
                         }
                         Box(
@@ -454,7 +484,7 @@ private fun HomeScreen(
                 } else {
                     val homeColumns = ScreenLayoutPolicy.gridColumns(
                         configuration.screenWidthDp.toFloat(),
-                        180f,
+                        if (televisionDevice) 280f else 180f,
                     )
                     val expanded = expandedLayout
                     val folderNames = remember(state.folders) {
@@ -480,7 +510,6 @@ private fun HomeScreen(
                                 onHistoryClick = onHistoryClick,
                                 onFavoritesClick = onFavoritesClick,
                                 onSettingsClick = onSettingsClick,
-                                onImportClick = onImportClick,
                             )
                         }
                     LazyVerticalGrid(
@@ -505,6 +534,7 @@ private fun HomeScreen(
                                         item(
                                             key = "continue-hero",
                                             span = { GridItemSpan(maxLineSpan) },
+                                            contentType = "hero",
                                         ) {
                                             ContinueHeroCard(
                                                 card = card,
@@ -529,6 +559,7 @@ private fun HomeScreen(
                                     item(
                                         key = "recent-rail",
                                         span = { GridItemSpan(maxLineSpan) },
+                                        contentType = "recent-rail",
                                     ) {
                                         val rail: @Composable () -> Unit = {
                                             RecentRail(
@@ -552,6 +583,7 @@ private fun HomeScreen(
                                     item(
                                         key = "favorites-rail",
                                         span = { GridItemSpan(maxLineSpan) },
+                                        contentType = "favorites-rail",
                                     ) {
                                         val rail: @Composable () -> Unit = {
                                             FavoritesRail(
@@ -576,14 +608,20 @@ private fun HomeScreen(
                                     item(
                                         key = "folders-header",
                                         span = { GridItemSpan(maxLineSpan) },
+                                        contentType = "folders-header",
                                     ) {
                                         SectionHeader(
                                             title = stringResource(R.string.home_folders_section_title),
-                                            meta = stringResource(
-                                                R.string.home_folders_meta_format,
+                                            meta = pluralStringResource(
+                                                R.plurals.home_folders_meta_folders_format,
                                                 state.folders.size,
-                                                state.totalMediaCount,
-                                            ),
+                                                state.folders.size,
+                                            ) + stringResource(R.string.home_meta_separator) +
+                                                pluralStringResource(
+                                                    R.plurals.home_folders_meta_media_format,
+                                                    state.totalMediaCount,
+                                                    state.totalMediaCount,
+                                                ),
                                         )
                                     }
                                     val groups = if (state.folderGroups.isNotEmpty()) {
@@ -602,6 +640,7 @@ private fun HomeScreen(
                                             item(
                                                 key = "folder-group-${group.parentPath}",
                                                 span = { GridItemSpan(maxLineSpan) },
+                                                contentType = "folder-group-header",
                                             ) {
                                                 FolderGroupHeader(
                                                     title = group.title,
@@ -622,6 +661,7 @@ private fun HomeScreen(
                                                     if (singleFolder) maxLineSpan else 1,
                                                 )
                                             },
+                                            contentType = { "folder-tile" },
                                         ) { summary ->
                                             val parentPath =
                                                 ImportedFolderOrganizationPolicy.parentGroupKey(
@@ -636,6 +676,7 @@ private fun HomeScreen(
                                                 onRescanRequest = {
                                                     onRescanFolderRequest(summary.folder.id)
                                                 },
+                                                onCancelRescan = onCancelRescan,
                                                 onRenameRequest = { onRenameFolderRequest(summary) },
                                                 onDeleteRequest = { onDeleteFolderRequest(summary) },
                                                 onExpandRequest = {

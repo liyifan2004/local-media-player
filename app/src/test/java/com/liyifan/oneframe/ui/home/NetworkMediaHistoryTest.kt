@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 ui.home.NetworkMediaEntry、NetworkMediaHistoryPolicy、NetworkMediaHistoryCodec；依赖 domain.MediaType
 [OUTPUT]: 导出 NetworkMediaHistoryTest（网络媒体记录纯规则与编解码测试）
-[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、排序规则，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
+[POS]: ui/home 的单元测试。锁定 URL 规范化与去重键、最近记录置顶/上限/收藏保留、收藏切换、updateEntry 编辑保留收藏与拒绝重复、排序规则，以及单行转义编解码的往返、特殊字符、坏数据回退与上限截断。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -289,5 +289,52 @@ class NetworkMediaHistoryTest {
         )
         val decoded = NetworkMediaHistoryCodec.decode(encoded)
         assertEquals(NetworkMediaHistoryPolicy.MAX_TITLE_LENGTH, decoded.single().title.length)
+    }
+
+    @Test
+    fun updateEntry_edits_url_and_title_while_preserving_favorite() {
+        val favorite = entry(
+            url = "https://example.com/old.mp4",
+            title = "旧标题",
+            favorite = true,
+            lastUsedAt = 123L,
+        )
+        val other = entry(url = "https://example.com/other.mp4", title = "其它", lastUsedAt = 456L)
+        val updated = NetworkMediaHistoryPolicy.updateEntry(
+            entries = listOf(favorite, other),
+            originalUrl = "https://example.com/old.mp4",
+            newUrl = "https://cdn.example.com/new.mp4",
+            newTitle = "新标题",
+            fallbackTitle = "网络媒体",
+        )
+        val edited = updated?.first { it.url == "https://cdn.example.com/new.mp4" }
+        assertTrue(edited?.isFavorite == true)
+        assertEquals("新标题", edited?.title)
+        assertEquals(123L, edited?.lastUsedAt)
+        assertEquals(2, updated?.size)
+    }
+
+    @Test
+    fun updateEntry_rejects_invalid_or_duplicate_url() {
+        val existing = listOf(
+            entry(url = "https://example.com/one.mp4", title = "一", lastUsedAt = 10L),
+            entry(url = "https://example.com/two.mp4", title = "二", lastUsedAt = 20L),
+        )
+        assertNull(
+            NetworkMediaHistoryPolicy.updateEntry(
+                entries = existing,
+                originalUrl = "https://example.com/one.mp4",
+                newUrl = "http://insecure.example.com/one.mp4",
+                newTitle = "一",
+            ),
+        )
+        assertNull(
+            NetworkMediaHistoryPolicy.updateEntry(
+                entries = existing,
+                originalUrl = "https://example.com/one.mp4",
+                newUrl = "https://example.com/two.mp4",
+                newTitle = "一",
+            ),
+        )
     }
 }

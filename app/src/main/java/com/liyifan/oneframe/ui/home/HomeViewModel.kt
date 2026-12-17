@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow.flowOn 与其余 flow 操作符）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、HomeMessage.resolveText 与兼容纯文本映射 folderRenameErrorMessage
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目，并经 flowOn(Dispatchers.Default) 计算文件夹汇总、分组、最近播放、收藏与继续观看卡片；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入 RescanUiState.message；rescanFolder 扫描前校验媒体权限并区分权限缺失文案，同一时间只运行一个扫描任务；mergeFoldersIntoParent/expandFolderIntoChildren 结果经资源化 HomeMessage 反馈。
+[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,9 +36,12 @@ import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import com.liyifan.oneframe.ui.importflow.MediaPermissions
 import com.liyifan.oneframe.util.AppLog
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -128,6 +131,7 @@ class HomeViewModel(
     val renamingFolderId: StateFlow<Long?> = _renamingFolderId.asStateFlow()
 
     private var folderOperationJob: Job? = null
+    private var rescanJob: Job? = null
     private val deletingFolderIds = mutableSetOf<Long>()
     private var clearRecentInFlight = false
 
@@ -250,7 +254,7 @@ class HomeViewModel(
 
     /** 重新扫描已导入文件夹对应系统目录，增量补充新媒体文件；同一时间只允许一个扫描任务。 */
     fun rescanFolder(folderId: Long) {
-        if (_rescanState.value.scanningFolderId != null) return
+        if (_rescanState.value.scanningFolderId != null || rescanJob?.isActive == true) return
         val resolver = contentResolver
         if (resolver == null) {
             _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_failed)) }
@@ -261,18 +265,42 @@ class HomeViewModel(
             return
         }
         _rescanState.update { it.copy(scanningFolderId = folderId, message = null) }
-        viewModelScope.launch {
+        rescanJob = viewModelScope.launch {
+            val self = coroutineContext[Job]
             var message = HomeMessage(R.string.home_rescan_failed)
             try {
                 message = performRescan(folderId, resolver)
+                if (rescanJob == self) {
+                    _rescanState.update { it.copy(scanningFolderId = null) }
+                }
             } catch (error: CancellationException) {
+                if (rescanJob == self) {
+                    _rescanState.update { it.copy(scanningFolderId = null) }
+                }
                 throw error
             } catch (_: Exception) {
                 message = HomeMessage(R.string.home_rescan_failed)
-            } finally {
-                _rescanState.update { it.copy(scanningFolderId = null) }
+                if (rescanJob == self) {
+                    _rescanState.update { it.copy(scanningFolderId = null) }
+                }
             }
-            _rescanState.update { it.copy(message = message) }
+            if (rescanJob == self) {
+                _rescanState.update { it.copy(message = message) }
+            }
+        }
+    }
+
+    /** 取消正在进行的重新扫描；扫描在后台线程执行，取消后在安全检查点停止且不写入任何结果。 */
+    fun cancelRescan() {
+        val active = rescanJob?.isActive == true || _rescanState.value.scanningFolderId != null
+        if (!active) return
+        rescanJob?.cancel()
+        rescanJob = null
+        _rescanState.update {
+            it.copy(
+                scanningFolderId = null,
+                message = HomeMessage(R.string.home_rescan_cancelled),
+            )
         }
     }
 
@@ -284,7 +312,10 @@ class HomeViewModel(
     private suspend fun performRescan(folderId: Long, resolver: ContentResolver): HomeMessage {
         val folder = repository.getFolderById(folderId)
             ?: return HomeMessage(R.string.home_rescan_folder_missing)
-        val candidates = MediaStoreScanner.scan(resolver)
+        val candidates = withContext(Dispatchers.IO) {
+            MediaStoreScanner.scan(resolver)
+        }
+        coroutineContext.ensureActive()
         if (repository.getFolderById(folderId) == null) {
             return HomeMessage(R.string.home_rescan_folder_missing)
         }
@@ -397,14 +428,6 @@ internal fun rescanResultMessage(summary: ImportSummary): HomeMessage =
     } else {
         HomeMessage(R.string.home_rescan_up_to_date)
     }
-
-/** 旧纯文本映射，供既有纯逻辑测试与兼容保留；运行时展示改用 folderRenameResultMessage。 */
-internal fun folderRenameErrorMessage(result: FolderRenameResult): String? = when (result) {
-    FolderRenameResult.Success -> null
-    is FolderRenameResult.Invalid -> FolderAliasPolicy.aliasErrorMessage(result.error)
-    FolderRenameResult.NotFound -> FolderAliasPolicy.MESSAGE_FOLDER_MISSING
-    FolderRenameResult.Failure -> FolderAliasPolicy.MESSAGE_RENAME_FAILED
-}
 
 private fun MediaItemEntity.toContinueCandidate(): ContinueCandidate = ContinueCandidate(
     id = id,

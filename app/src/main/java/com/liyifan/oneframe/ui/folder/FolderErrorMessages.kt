@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose runtime 与 ui.res.stringResource 与 R.string 的 folder_*、tags_* 字符串资源；依赖 domain（FolderAliasPolicy、MediaTitlePolicy、TagPolicy、FolderAliasError）；依赖同包 FolderTitleError、FolderTagError
-[OUTPUT]: 导出可组合错误文案映射 folderAliasErrorMessage、folderTitleErrorMessage、folderTagErrorMessage
+[OUTPUT]: 导出可组合错误文案映射 folderAliasErrorMessage、folderTitleErrorMessage、folderTagErrorMessage（含 FolderTagError.ASSOCIATE_FAILED 映射到 folder_tag_create_associate_failed）
 [POS]: ui/folder 的输入校验错误资源映射层。RenameMediaDialog、FolderTagDialog 与首页重命名弹窗按错误枚举调用对应函数，把校验与结果错误按当前语言渲染为文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,4 +52,5 @@ internal fun folderTagErrorMessage(error: FolderTagError): String = when (error)
     FolderTagError.NOT_FOUND -> stringResource(R.string.tags_error_not_found)
     FolderTagError.CREATE_FAILED -> stringResource(R.string.tags_error_create_failed)
     FolderTagError.UPDATE_FAILED -> stringResource(R.string.folder_tag_update_failed)
+    FolderTagError.ASSOCIATE_FAILED -> stringResource(R.string.folder_tag_create_associate_failed)
 }

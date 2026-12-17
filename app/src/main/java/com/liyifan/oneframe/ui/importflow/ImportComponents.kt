@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
-[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览（多于 2 个显示前 2 个与数量）并可打开已选清单；CurrentFolderCard 与 FolderNodeRow 支持 enabled 禁用勾选与进入，FolderNodeRow 复选框带文件夹名 contentDescription 与 stateDescription；用户可见文案取自字符串资源，FolderNodeRow 的 ChevronRight 在 RTL 下水平镜像。
+[OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 与 importedFolderStatus（O(路径段数) 预归一化已导入判定）供单元测试
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；文件夹/媒体行使用内联图标（无着色方块瓦片）；CurrentFolderCard 与 FolderNodeRow 支持 enabled；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals，文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +56,7 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
+import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
@@ -80,6 +82,7 @@ internal fun ImportBottomBar(
     onImportClick: () -> Unit,
     selectedFolderNames: List<String> = emptyList(),
     onShowSelections: (() -> Unit)? = null,
+    importButtonModifier: Modifier = Modifier,
 ) {
     Surface(color = appColors.surface) {
         Column(
@@ -98,13 +101,21 @@ internal fun ImportBottomBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.import_selected_folders_format, folderCount),
+                        text = pluralStringResource(
+                            R.plurals.import_selected_folders_format,
+                            folderCount,
+                            folderCount,
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         color = appColors.textPrimary,
                     )
                     Spacer(Modifier.height(Spacing.s4))
                     Text(
-                        text = stringResource(R.string.import_selected_media_format, mediaCount),
+                        text = pluralStringResource(
+                            R.plurals.import_selected_media_format,
+                            mediaCount,
+                            mediaCount,
+                        ),
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = appColors.textSecondary,
                     )
@@ -167,7 +178,9 @@ internal fun ImportBottomBar(
                 onClick = onImportClick,
                 enabled = folderCount > 0 && !isImporting,
                 loading = isImporting,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(importButtonModifier),
             )
         }
     }
@@ -212,6 +225,28 @@ internal fun LimitedAccessBanner(
 }
 
 private val GroupedCornerRadius = 12.dp
+
+/**
+ * 判定文件夹相对已归一化已导入路径集合的标记状态。
+ * 先按归一化路径精确匹配，再沿父路径逐段检查祖先是否已导入，避免每行重新归一化整个集合。
+ */
+internal fun importedFolderStatus(
+    nodePath: String,
+    normalizedImportedPaths: Set<String>,
+): ImportedFolderStatus {
+    val normalizedNode = MediaFolderTree.normalizePath(nodePath)
+    if (normalizedNode in normalizedImportedPaths) return ImportedFolderStatus.EXACT
+    var prefix = normalizedNode
+    while (prefix.isNotEmpty()) {
+        val slash = prefix.lastIndexOf('/')
+        prefix = if (slash < 0) "" else prefix.substring(0, slash)
+        if (prefix in normalizedImportedPaths) return ImportedFolderStatus.ANCESTOR_IMPORTED
+    }
+    return ImportedFolderStatus.NONE
+}
+
+internal fun normalizeImportedFolderPaths(importedSourcePaths: Set<String>): Set<String> =
+    ImportedFolderMarkerPolicy.normalizeImportedPaths(importedSourcePaths)
 
 internal fun folderSelectionStateDescription(
     selected: Boolean,
@@ -422,9 +457,17 @@ internal fun FolderNodeRow(
     val checkboxEnabled = enabled && !coveredByAncestor
     val selectionStateDescription = folderSelectionStateDescriptionText(selected, coveredByAncestor)
     val selectDescription = stringResource(R.string.import_folder_select_content_description, node.name)
-    val mediaText = stringResource(R.string.import_folder_meta_media_format, node.recursiveMediaCount)
+    val mediaText = pluralStringResource(
+        R.plurals.import_folder_meta_media_format,
+        node.recursiveMediaCount,
+        node.recursiveMediaCount,
+    )
     val childrenSuffix = if (node.children.isNotEmpty()) {
-        stringResource(R.string.import_folder_meta_children_suffix, node.children.size)
+        pluralStringResource(
+            R.plurals.import_folder_meta_children_suffix,
+            node.children.size,
+            node.children.size,
+        )
     } else {
         ""
     }
@@ -485,22 +528,12 @@ internal fun FolderNodeRow(
                 .padding(vertical = Spacing.s12, horizontal = Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(
-                        if (checked) appColors.accent.copy(alpha = 0.16f) else appColors.surfaceElevated,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = AppIcons.FolderOpen,
-                    contentDescription = null,
-                    tint = appColors.accent,
-                    modifier = Modifier.size(AppIconSize.s22),
-                )
-            }
+            Icon(
+                imageVector = AppIcons.FolderOpen,
+                contentDescription = null,
+                tint = if (checked) appColors.accent else appColors.textSecondary,
+                modifier = Modifier.size(AppIconSize.s22),
+            )
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -544,28 +577,20 @@ internal fun DirectMediaRow(candidate: MediaCandidate) {
             .padding(horizontal = Spacing.s12, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(appColors.surfaceElevated),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (candidate.mediaType == MediaType.VIDEO) {
-                    AppIcons.Movie
-                } else {
-                    AppIcons.MusicNote
-                },
-                contentDescription = if (candidate.mediaType == MediaType.VIDEO) {
-                    stringResource(R.string.import_media_type_video)
-                } else {
-                    stringResource(R.string.import_media_type_audio)
-                },
-                tint = appColors.textSecondary,
-                modifier = Modifier.size(AppIconSize.s16),
-            )
-        }
+        Icon(
+            imageVector = if (candidate.mediaType == MediaType.VIDEO) {
+                AppIcons.Movie
+            } else {
+                AppIcons.MusicNote
+            },
+            contentDescription = if (candidate.mediaType == MediaType.VIDEO) {
+                stringResource(R.string.import_media_type_video)
+            } else {
+                stringResource(R.string.import_media_type_audio)
+            },
+            tint = appColors.textSecondary,
+            modifier = Modifier.size(AppIconSize.s18),
+        )
         Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
         Text(
             text = candidate.title,

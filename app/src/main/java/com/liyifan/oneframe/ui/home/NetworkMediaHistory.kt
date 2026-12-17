@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.util.Locale；依赖 domain（MediaType、NaturalOrder、NetworkMediaPolicy）
-[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/clearRecentKeepFavorites/sortEntries 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
-[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本 v1|数量|url|标题|类型|收藏|时间戳... 写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
+[OUTPUT]: 导出 NetworkMediaEntry、NetworkMediaHistoryPolicy（normalizeUrl/urlKey/updateRecent/toggleFavorite/removeEntry/updateEntry/clearRecentKeepFavorites/sortEntries 与上限常量）、NetworkMediaHistoryCodec（encode/decode 与上限常量）
+[POS]: ui/home 的网络媒体历史纯规则与编解码层。标题回退函数接受可选本地化 fallbackTitle；updateEntry 支持编辑链接与标题并保留收藏/最近使用时间，非法或重复链接拒绝。收藏条目始终置顶并独立于最近 10 条上限，最近记录按使用时间倒序；单行转义文本写入 SharedPreferences，坏数据回退空列表，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -171,6 +171,45 @@ object NetworkMediaHistoryPolicy {
             lastUsedAt = 0L,
         )
         return prune(cleaned + created, MAX_RECENT)
+    }
+
+    /**
+     * 编辑既有条目的链接与标题，保留原收藏标记与最近使用时间。
+     * 新链接非法或与其它条目重复时返回 null；仅修改标题时 URL 可保持不变。
+     */
+    fun updateEntry(
+        entries: List<NetworkMediaEntry>,
+        originalUrl: String,
+        newUrl: String,
+        newTitle: String,
+        fallbackTitle: String = NetworkMediaPolicy.FALLBACK_TITLE,
+    ): List<NetworkMediaEntry>? {
+        val cleaned = dedupe(entries, fallbackTitle)
+        val originalKey = urlKey(normalizeUrl(originalUrl) ?: originalUrl.trim())
+        val original = cleaned.firstOrNull { urlKey(it.url) == originalKey } ?: return null
+        val normalizedNewUrl = normalizeUrl(newUrl) ?: return null
+        val newKey = urlKey(normalizedNewUrl)
+        val duplicate = cleaned.any { entry ->
+            val key = urlKey(entry.url)
+            key == newKey && key != originalKey
+        }
+        if (duplicate) return null
+        val trimmedTitle = newTitle.trim()
+        val title = trimmedTitle.ifEmpty {
+            NetworkMediaPolicy.titleFromUrl(normalizedNewUrl, fallbackTitle)
+        }
+        val safeTitle = if (title.length <= MAX_TITLE_LENGTH) title else title.take(MAX_TITLE_LENGTH)
+        val updated = original.copy(
+            url = normalizedNewUrl,
+            title = safeTitle,
+            mediaType = NetworkMediaPolicy.mediaTypeFromUrl(normalizedNewUrl),
+        )
+        return sortEntries(
+            cleaned.map { entry ->
+                if (urlKey(entry.url) == originalKey) updated else entry
+            },
+            fallbackTitle,
+        )
     }
 
     /** 按规范化 URL 去重键移除单条记录。 */

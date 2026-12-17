@@ -14,4 +14,7 @@
     <string name="hidden_unhide_all_confirm_title">Unhide all hidden media?</string>
     <string name="hidden_unhide_all_confirm_message">All %1$d hidden items will be restored and appear again in folders, search, and favorites.</string>
     <string name="hidden_unhide_all_confirm">Unhide all</string>
+    <string name="hidden_load_failed_title">Failed to load hidden media</string>
+    <string name="hidden_load_failed">Could not read the hidden media list. Try again.</string>
+    <string name="hidden_retry">Retry</string>
 </resources>

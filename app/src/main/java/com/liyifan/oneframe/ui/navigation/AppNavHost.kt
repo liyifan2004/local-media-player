@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 import_result_*、shortcut_continue_empty、external_media_unsupported、deep_link_invalid 字符串资源；依赖 应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ImportSummary、ContinueWatchingPolicy、ResumeHistoryEntry、ExternalFilePolicy、DeepLinkPolicy 与 DeepLinkTarget
-[OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 search、history、favorites、tags 与 about 路由）、ShortcutActions 快捷 action 常量（search、import、continue_watching）与 AppShortcut 快捷方式枚举（route 仅搜索/导入有值，continue_watching 走播放历史）
-[POS]: ui/navigation 的导航唯一入口。装配首页、搜索、播放历史、收藏、设置、标签、关于、导入、目录、播放器、隐藏媒体等页面与转场；消费快捷方式、外部媒体与深链载荷（外部媒体按顺序解析全部受支持 URI，经 ExternalFilePolicy 生成标题与类型写入一次性交接；深链解析 Player/Folder 目标）；播放器路由只收集 resumeRewindSeconds（map + distinctUntilChanged）构建 ViewModel，避免其他设置变更触发重组；导入完成经 savedStateHandle 传回格式化汇总并返回首页。
+[INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 shortcut_continue_empty/external_media_unsupported/home_deep_link_invalid_* 字符串资源；依赖应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ContinueWatchingPolicy、ResumeHistoryEntry、ExternalFilePolicy、DeepLinkPolicy 与 DeepLinkTarget
+[OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场；消费快捷方式、外部媒体与深链载荷（无效深链按链接格式错误或目标失效分别提示下一步）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -60,6 +60,7 @@ import com.liyifan.oneframe.ui.home.HomeRoute
 import com.liyifan.oneframe.ui.home.HomeViewModel
 import com.liyifan.oneframe.ui.importflow.ImportRoute
 import com.liyifan.oneframe.ui.importflow.ImportViewModel
+import com.liyifan.oneframe.ui.importflow.formatImportSummary
 import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaItem
@@ -113,6 +114,7 @@ object Routes {
     const val FOLDER = "folder/{folderId}?path={path}"
     const val PLAYER = "player/{mediaId}"
     const val KEY_IMPORT_RESULT = "import_result"
+    const val KEY_IMPORT_SOURCES = "import_sources"
     const val ARG_FOLDER_ID = "folderId"
     const val ARG_PATH = "path"
     const val ARG_MEDIA_ID = "mediaId"
@@ -191,13 +193,18 @@ fun AppNavHost(
             val importResultMessage by backStackEntry.savedStateHandle
                 .getStateFlow<String?>(Routes.KEY_IMPORT_RESULT, null)
                 .collectAsStateWithLifecycle()
+            val importResultSources by backStackEntry.savedStateHandle
+                .getStateFlow<ArrayList<String>?>(Routes.KEY_IMPORT_SOURCES, null)
+                .collectAsStateWithLifecycle()
             HomeRoute(
                 viewModel = viewModel(
                     factory = HomeViewModel.factory(dependencies.repository),
                 ),
                 importResultMessage = importResultMessage,
+                importResultSourcePaths = importResultSources.orEmpty(),
                 onImportResultMessageShown = {
                     backStackEntry.savedStateHandle[Routes.KEY_IMPORT_RESULT] = null
+                    backStackEntry.savedStateHandle[Routes.KEY_IMPORT_SOURCES] = null
                 },
                 onImportClick = { navController.navigate(Routes.IMPORT) },
                 onSettingsClick = { navController.navigate(Routes.SETTINGS) },
@@ -301,11 +308,11 @@ fun AppNavHost(
                     ),
                 ),
                 onBack = { navController.popBackStack() },
-                onImported = { summary ->
-                    navController.previousBackStackEntry?.savedStateHandle?.set(
-                        Routes.KEY_IMPORT_RESULT,
-                        formatImportResult(context, summary),
-                    )
+                onImported = { summary, sourcePaths ->
+                    navController.previousBackStackEntry?.savedStateHandle?.let { handle ->
+                        handle[Routes.KEY_IMPORT_RESULT] = formatImportSummary(context, summary)
+                        handle[Routes.KEY_IMPORT_SOURCES] = ArrayList(sourcePaths)
+                    }
                     navController.popBackStack()
                 },
             )
@@ -445,7 +452,15 @@ private fun openDeepLink(
 ) {
     val target = DeepLinkPolicy.parseDeepLink(pending.raw)
     if (target == null) {
-        Toast.makeText(context, R.string.deep_link_invalid, Toast.LENGTH_SHORT).show()
+        val messageRes = if (
+            pending.raw.startsWith("oneframe://player/") ||
+            pending.raw.startsWith("oneframe://folder/")
+        ) {
+            R.string.home_deep_link_invalid_target
+        } else {
+            R.string.home_deep_link_invalid_format
+        }
+        Toast.makeText(context, messageRes, Toast.LENGTH_LONG).show()
         return
     }
     val currentRoute = navController.currentDestination?.route
@@ -595,37 +610,4 @@ private suspend fun openContinueWatchingShortcut(
         }
     }
     Toast.makeText(context, R.string.shortcut_continue_empty, Toast.LENGTH_SHORT).show()
-}
-
-private fun formatImportResult(context: Context, summary: ImportSummary): String {
-    val folderPart = when {
-        summary.foldersImported > 0 && summary.foldersReused > 0 -> context.getString(
-            R.string.import_result_folders_imported_and_reused,
-            summary.foldersImported,
-            summary.foldersReused,
-        )
-        summary.foldersImported > 0 -> context.getString(
-            R.string.import_result_folders_imported,
-            summary.foldersImported,
-        )
-        summary.foldersReused > 0 -> context.getString(R.string.import_result_folders_reused)
-        else -> return context.getString(R.string.import_result_no_media)
-    }
-    val filePart = when {
-        summary.filesImported > 0 && summary.filesSkipped > 0 -> context.getString(
-            R.string.import_result_file_imported_and_skipped,
-            summary.filesImported,
-            summary.filesSkipped,
-        )
-        summary.filesImported > 0 -> context.getString(
-            R.string.import_result_file_imported,
-            summary.filesImported,
-        )
-        summary.filesSkipped > 0 -> context.getString(
-            R.string.import_result_file_skipped,
-            summary.filesSkipped,
-        )
-        else -> return folderPart
-    }
-    return folderPart + context.getString(R.string.import_result_separator) + filePart
 }

@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 Compose foundation（Box/Row/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree、ImportedFolderMarkerPolicy；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
-[OUTPUT]: 导出内部可组合函数 FolderSearchResults（搜索结果列表与无结果空态）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。按 FolderTreeSearchPolicy.visibleRows 的扁平行渲染并保留缩进，命中行复用 FolderNodeRow 并可整体禁用；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
+[INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
+[OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片）与 FolderSearchContextRow（祖先上下文行）
+[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；已导入判定按预归一化集合 O(路径段数) 计算；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -38,7 +40,6 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
-import com.liyifan.oneframe.domain.ImportedFolderMarkerPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
@@ -47,8 +48,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.AppLayout
-
-private const val MAX_SEARCH_INDENT_DEPTH = 6
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -85,7 +84,12 @@ internal fun FolderSearchResults(
         }
         return
     }
-    val matchedCount = remember(rows) { rows.count { it.matched } }
+    val matchedRows = remember(rows) { rows.filter { it.matched } }
+    val rootLabel = remember(rows) { rows.firstOrNull()?.node?.name.orEmpty() }
+    val normalizedImportedPaths = remember(importedSourcePaths) {
+        normalizeImportedFolderPaths(importedSourcePaths)
+    }
+    val pathSeparator = stringResource(R.string.import_search_path_separator)
     LazyColumn(
         modifier = modifier.focusRestorer(),
         contentPadding = PaddingValues(
@@ -96,33 +100,54 @@ internal fun FolderSearchResults(
         ),
     ) {
         if (limitedAccess) {
-            item(key = "search-limited-banner") {
+            item(key = "search-limited-banner", contentType = "banner") {
                 LimitedAccessBanner(
                     onOpenSettings = onOpenSettings,
                     modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                 )
             }
         }
-        item(key = "search-header") {
+        item(key = "search-header", contentType = "header") {
             SectionHeader(
                 title = stringResource(R.string.import_search_results_title),
-                meta = stringResource(R.string.import_search_results_meta_format, matchedCount),
+                meta = pluralStringResource(
+                    R.plurals.import_search_results_meta_format,
+                    matchedRows.size,
+                    matchedRows.size,
+                ),
                 modifier = Modifier
                     .padding(start = Spacing.s8, end = Spacing.s8, top = AppSpacing.screenTop)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         itemsIndexed(
-            items = rows,
+            items = matchedRows,
             key = { _, row -> "search:" + row.node.path },
-        ) { index, row ->
-            val indent = Spacing.s12 * minOf(row.depth, MAX_SEARCH_INDENT_DEPTH)
-            Box(modifier = Modifier.padding(start = indent)) {
-                GroupedRowContainer(
-                    isFirst = index == 0,
-                    isLast = index == rows.lastIndex,
-                ) {
-                    if (row.matched) {
+            contentType = { _, _ -> "search-result" },
+        ) { _, row ->
+            val pathSegments = buildList {
+                if (rootLabel.isNotEmpty()) add(rootLabel)
+                addAll(row.node.path.split('/').filter { it.isNotEmpty() })
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = pathSegments.joinToString(separator = pathSeparator),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        start = Spacing.s12,
+                        end = Spacing.s12,
+                        top = AppSpacing.cardGap,
+                        bottom = Spacing.s4,
+                    ),
+                )
+                Box(modifier = Modifier.padding(horizontal = Spacing.s8)) {
+                    GroupedRowContainer(
+                        isFirst = true,
+                        isLast = true,
+                    ) {
                         FolderNodeRow(
                             node = row.node,
                             selected = row.node.path in selectedPaths,
@@ -132,14 +157,12 @@ internal fun FolderSearchResults(
                             ),
                             onEnter = { onEnterDirectory(row.node.path) },
                             onToggleSelection = { onToggleSelection(row.node.path) },
-                            importedStatus = ImportedFolderMarkerPolicy.importedStatus(
+                            importedStatus = importedFolderStatus(
                                 row.node.path,
-                                importedSourcePaths,
+                                normalizedImportedPaths,
                             ),
                             enabled = enabled,
                         )
-                    } else {
-                        FolderSearchContextRow(node = row.node)
                     }
                 }
             }
