@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（DropdownMenu、MaterialTheme、LocalContentColor、MenuDefaults）、runtime（Composable、CompositionLocalProvider、LaunchedEffect、remember、withFrameNanos）、foundation（LocalIndication、clickable、interaction.MutableInteractionSource、layout）、ui（Modifier、focus.FocusDirection/FocusRequester、platform.LocalFocusManager、semantics.Role、unit.Dp、res.stringResource）、ui.theme（AppComponentTokens、AppFocusDefaults、AppIconSize、Spacing、appColors、rememberAppFocusIndication、rememberAppFocusIndicationForShape）与同包 rememberFocusReturnOnDismiss、rememberTelevisionOrKeyboardInput、initialFocusGroup
+[INPUT]: 依赖 Compose Material3（DropdownMenu、MaterialTheme、LocalContentColor、MenuDefaults）、runtime（Composable、CompositionLocalProvider、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、foundation（LocalIndication、clickable、interaction.MutableInteractionSource、layout）、ui（Modifier、focus.FocusRequester、focus.onFocusChanged、platform.LocalFocusManager、semantics.Role、unit.Dp、res.stringResource）、ui.theme（AppComponentTokens、AppFocusDefaults、AppIconSize、Spacing、appColors、rememberAppFocusIndication、rememberAppFocusIndicationForShape）与同包 rememberFocusReturnOnDismiss、rememberTelevisionOrKeyboardInput、initialFocusGroup、moveFocusOrClear
 [OUTPUT]: 导出 AppDropdownMenu（主题化下拉菜单容器，可选 returnFocusRequester 与 focusCornerRadius；省略时按 shapes.medium 经 AppFocusDefaults.cornerRadiusFor 推导）与 AppDropdownMenuItem（菜单项唯一入口：共享 MutableInteractionSource + AppFocusIndication 焦点环、Role.Button、72dp/48dp 触达、支持 leadingIcon/trailingIcon/enabled/contentPadding）
-[POS]: ui/components 的下拉菜单容器与菜单项组件。统一 surfaceElevated 容器、medium 圆角与 AppComponentTokens.MenuShadowElevation 低阴影，各页面菜单复用保持九套主题一致；内部经 LocalIndication 提供按菜单 shape 推导圆角的 AppFocusIndication，菜单项 AppDropdownMenuItem 显式以 rememberAppFocusIndicationForShape(shapes.medium) 绘制焦点环并保留按压覆盖层，避免 Material3 DropdownMenuItem 内置 ripple 绕过聚焦视觉；TV/键盘输入下展开后等待一帧将焦点移入菜单首个可聚焦项（失败重试并 moveFocus(Next) 兜底），关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点，未提供时保留调用方自身聚焦逻辑不抢占焦点。
+[POS]: ui/components 的下拉菜单容器与菜单项组件。统一 surfaceElevated 容器、medium 圆角与 AppComponentTokens.MenuShadowElevation 低阴影，各页面菜单复用保持九套主题一致；内部经 LocalIndication 提供按菜单 shape 推导圆角的 AppFocusIndication，菜单项 AppDropdownMenuItem 显式以 rememberAppFocusIndicationForShape(shapes.medium) 绘制焦点环并保留按压覆盖层，避免 Material3 DropdownMenuItem 内置 ripple 绕过聚焦视觉；TV/键盘输入下展开后等待一帧将焦点移入菜单首个可聚焦项，以菜单容器 onFocusChanged 的 FocusState.hasFocus 判定成败（失败重试一次并 moveFocusOrClear 兜底），关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点，未提供时保留调用方自身聚焦逻辑不抢占焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,12 +27,15 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -67,23 +70,31 @@ fun AppDropdownMenu(
     val menuFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    var menuHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(expanded, televisionOrKeyboardInput) {
         if (!expanded || !televisionOrKeyboardInput) return@LaunchedEffect
+        menuHasFocus = false
         withFrameNanos { }
-        var focused = runCatching { menuFocusRequester.requestFocus() }.isSuccess
+        runCatching { menuFocusRequester.requestFocus() }
+        withFrameNanos { }
+        var focused = menuHasFocus
         if (!focused) {
             withFrameNanos { }
-            focused = runCatching { menuFocusRequester.requestFocus() }.isSuccess
+            runCatching { menuFocusRequester.requestFocus() }
+            withFrameNanos { }
+            focused = menuHasFocus
         }
         if (!focused) {
-            runCatching { focusManager.moveFocus(FocusDirection.Next) }
+            focusManager.moveFocusOrClear()
         }
     }
     CompositionLocalProvider(LocalIndication provides menuFocusIndication) {
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
-            modifier = modifier.initialFocusGroup(menuFocusRequester),
+            modifier = modifier
+                .onFocusChanged { menuHasFocus = it.hasFocus }
+                .initialFocusGroup(menuFocusRequester),
             shape = menuShape,
             containerColor = appColors.surfaceElevated,
             tonalElevation = AppComponentTokens.NoElevation,

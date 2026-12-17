@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.CreateDocument、Compose rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext、runtime.saveable（Saver、rememberSaveable）；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 kotlinx.coroutines（Dispatchers.IO、launch、withContext）
-[OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3uPlaylistExportResult、M3uPlaylistExportPayload、M3uPlaylistExportController、rememberM3uPlaylistExport、M3uPlaylistExportPayloadSaver 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、createM3uPlaylistExportPayload、encodeM3uPlaylistExportPayload、decodeM3uPlaylistExportPayload
-[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。导出时经字符串资源传入本地化回退标题与文件名主干。rememberM3uPlaylistExport 持有 CreateDocument 文件选择器、经 rememberSaveable + M3uPlaylistExportPayloadSaver 编码保存的待写入条目快照（标题、URI、时长与建议文件名，配置重建后恢复）与导出中状态；调用方按来源名或给定文件名启动导出，回调 Uri 后在 IO 线程写 UTF-8 M3U 文本并经 onResult 回传成功条目数或失败；取消选择不回调，若 Uri 非空但待写入快照缺失则回调 Failure 避免静默。不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
+[OUTPUT]: 导出 M3U_PLAYLIST_EXPORT_MIME_TYPE、M3U_EXPORT_MAX_ENTRY_COUNT、M3U_EXPORT_MAX_PAYLOAD_BYTES、M3uPlaylistExportResult、M3uPlaylistExportPayload、M3uPlaylistExportRejection、M3uPlaylistExportPlan、M3uPlaylistExportSavedState、M3uPlaylistExportSessionStore、M3uPlaylistExportController、rememberM3uPlaylistExport、M3uPlaylistExportSavedStateSaver 与纯函数 exportableM3uEntries、suggestedM3uPlaylistExportFileName、m3uPlaylistExportPayloadSizeBytes、planM3uPlaylistExport、createM3uPlaylistExportPayload、encodeM3uPlaylistExportSavedState、decodeM3uPlaylistExportSavedState
+[POS]: ui/components 的可复用 M3U8 播放列表导出控制器。条目数上限 M3uPlaylistPolicy.MAX_ENTRY_COUNT、快照字节上限 512KiB 经 planM3uPlaylistExport 校验：空条目静默不启动，超限回调 Failure 拒绝导出。待写入完整条目快照仅保存在进程内有界 M3uPlaylistExportSessionStore（最多 4 份，逐出最旧），rememberSaveable 经 M3uPlaylistExportSavedStateSaver 只保存 token 与条目数/字节数元数据；配置重建后凭 token 取回快照，进程重建 token 丢失时回调 Failure 不静默。Uri 写入在 IO 线程以 UTF-8 buildM3u 完成，取消选择不回调；不依赖具体页面，目录/收藏/历史导出层仅负责条目映射与结果文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,7 +14,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
@@ -23,12 +22,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
+import java.util.LinkedHashMap
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal const val M3U_PLAYLIST_EXPORT_MIME_TYPE = "audio/x-mpegurl"
+
+/** 单次导出最多条目数，与 M3uPlaylistPolicy 解析上限一致。 */
+internal const val M3U_EXPORT_MAX_ENTRY_COUNT: Int = M3uPlaylistPolicy.MAX_ENTRY_COUNT
+
+/** 待写入快照 UTF-8 字节上限（512 KiB），防止超大播放列表占用内存或突破事务限制。 */
+internal const val M3U_EXPORT_MAX_PAYLOAD_BYTES: Int = 512 * 1024
+
+private const val M3U_EXPORT_MAX_SESSIONS: Int = 4
+private const val M3U_EXPORT_STATE_FORMAT_VERSION: String = "m3u-export-state-v1"
+private const val M3U_EXPORT_STATE_FIELD_COUNT: Int = 4
 
 internal sealed interface M3uPlaylistExportResult {
     data class Success(val entryCount: Int) : M3uPlaylistExportResult
@@ -40,58 +50,104 @@ internal data class M3uPlaylistExportPayload(
     val suggestedFileName: String,
 )
 
-private const val M3U_EXPORT_PAYLOAD_FORMAT_VERSION = "m3u-export-v1"
-private const val M3U_EXPORT_PAYLOAD_HEADER_SIZE = 3
-private const val M3U_EXPORT_ENTRY_FIELD_COUNT = 3
+internal enum class M3uPlaylistExportRejection {
+    EMPTY,
+    ENTRY_COUNT_LIMIT,
+    PAYLOAD_BYTE_LIMIT,
+}
 
-/** 将待导出载荷编码为平铺字符串列表（版本、建议文件名、条目数、逐条标题/URI/时长），供 rememberSaveable 保存。 */
-internal fun encodeM3uPlaylistExportPayload(payload: M3uPlaylistExportPayload): List<String> {
-    val encoded = ArrayList<String>(
-        M3U_EXPORT_PAYLOAD_HEADER_SIZE + payload.entries.size * M3U_EXPORT_ENTRY_FIELD_COUNT,
-    )
-    encoded += M3U_EXPORT_PAYLOAD_FORMAT_VERSION
-    encoded += payload.suggestedFileName
-    encoded += payload.entries.size.toString()
+internal sealed interface M3uPlaylistExportPlan {
+    data class Ready(val payload: M3uPlaylistExportPayload) : M3uPlaylistExportPlan
+    data class Rejected(val reason: M3uPlaylistExportRejection) : M3uPlaylistExportPlan
+}
+
+/** rememberSaveable 保存的轻量待导出状态：仅 token 与上限元数据，不携带条目标题/URI。 */
+internal data class M3uPlaylistExportSavedState(
+    val token: String,
+    val entryCount: Int,
+    val payloadBytes: Long,
+)
+
+internal fun m3uPlaylistExportPayloadSizeBytes(payload: M3uPlaylistExportPayload): Long {
+    var total = payload.suggestedFileName.toByteArray(Charsets.UTF_8).size.toLong()
     for (entry in payload.entries) {
-        encoded += entry.title
-        encoded += entry.uri
-        encoded += entry.durationMs.toString()
+        total += entry.title.toByteArray(Charsets.UTF_8).size
+        total += entry.uri.toByteArray(Charsets.UTF_8).size
+        total += entry.durationMs.toString().toByteArray(Charsets.UTF_8).size
     }
-    return encoded
+    return total
 }
 
-/** 从平铺字符串列表恢复待导出载荷；格式版本不符、字段缺失、数量不符或条目无效时返回 null。 */
-internal fun decodeM3uPlaylistExportPayload(encoded: List<String>): M3uPlaylistExportPayload? {
-    if (encoded.size < M3U_EXPORT_PAYLOAD_HEADER_SIZE) return null
-    if (encoded[0] != M3U_EXPORT_PAYLOAD_FORMAT_VERSION) return null
+/** 将轻量保存状态编码为平铺字符串列表（版本、token、条目数、字节数），供 Saver 保存。 */
+internal fun encodeM3uPlaylistExportSavedState(state: M3uPlaylistExportSavedState): List<String> =
+    listOf(
+        M3U_EXPORT_STATE_FORMAT_VERSION,
+        state.token,
+        state.entryCount.toString(),
+        state.payloadBytes.toString(),
+    )
+
+/** 从平铺字符串列表恢复轻量保存状态；版本、字段数、token 或元数据越界时返回 null。 */
+internal fun decodeM3uPlaylistExportSavedState(encoded: List<String>): M3uPlaylistExportSavedState? {
+    if (encoded.size != M3U_EXPORT_STATE_FIELD_COUNT) return null
+    if (encoded[0] != M3U_EXPORT_STATE_FORMAT_VERSION) return null
+    val token = encoded[1]
+    if (token.isBlank()) return null
     val entryCount = encoded[2].toIntOrNull() ?: return null
-    if (entryCount <= 0) return null
-    val expectedSize = M3U_EXPORT_PAYLOAD_HEADER_SIZE + entryCount * M3U_EXPORT_ENTRY_FIELD_COUNT
-    if (encoded.size != expectedSize) return null
-    val entries = ArrayList<M3uEntry>(entryCount)
-    for (index in 0 until entryCount) {
-        val offset = M3U_EXPORT_PAYLOAD_HEADER_SIZE + index * M3U_EXPORT_ENTRY_FIELD_COUNT
-        val title = encoded[offset]
-        val uri = encoded[offset + 1]
-        val durationMs = encoded[offset + 2].toLongOrNull() ?: return null
-        if (M3uPlaylistPolicy.sanitizeUri(uri) == null) return null
-        entries += M3uEntry(
-            title = title,
-            uri = uri,
-            durationMs = durationMs,
-        )
-    }
-    return M3uPlaylistExportPayload(
-        entries = entries,
-        suggestedFileName = encoded[1],
+    if (entryCount !in 1..M3U_EXPORT_MAX_ENTRY_COUNT) return null
+    val payloadBytes = encoded[3].toLongOrNull() ?: return null
+    if (payloadBytes !in 0L..M3U_EXPORT_MAX_PAYLOAD_BYTES.toLong()) return null
+    return M3uPlaylistExportSavedState(
+        token = token,
+        entryCount = entryCount,
+        payloadBytes = payloadBytes,
     )
 }
 
-internal val M3uPlaylistExportPayloadSaver: Saver<M3uPlaylistExportPayload?, ArrayList<String>> =
+internal val M3uPlaylistExportSavedStateSaver: Saver<M3uPlaylistExportSavedState?, ArrayList<String>> =
     Saver(
-        save = { payload -> payload?.let { ArrayList(encodeM3uPlaylistExportPayload(it)) } },
-        restore = { saved -> decodeM3uPlaylistExportPayload(saved) },
+        save = { state -> state?.let { ArrayList(encodeM3uPlaylistExportSavedState(it)) } },
+        restore = { saved -> decodeM3uPlaylistExportSavedState(saved) },
     )
+
+/** 进程内有界待导出快照缓存：token 指向完整条目快照，超出容量逐出最旧快照。 */
+internal class M3uPlaylistExportSessionStore(
+    private val maxSessions: Int = M3U_EXPORT_MAX_SESSIONS,
+) {
+    private val lock = Any()
+    private var nextToken: Long = 0L
+    private val sessions = LinkedHashMap<String, M3uPlaylistExportPayload>()
+
+    fun put(payload: M3uPlaylistExportPayload): M3uPlaylistExportSavedState {
+        val payloadBytes = m3uPlaylistExportPayloadSizeBytes(payload)
+        synchronized(lock) {
+            nextToken += 1L
+            val token = "m3u-$nextToken"
+            while (sessions.size >= maxSessions) {
+                val oldestToken = sessions.keys.firstOrNull() ?: break
+                sessions.remove(oldestToken)
+            }
+            sessions[token] = payload
+            return M3uPlaylistExportSavedState(
+                token = token,
+                entryCount = payload.entries.size,
+                payloadBytes = payloadBytes,
+            )
+        }
+    }
+
+    fun take(token: String): M3uPlaylistExportPayload? = synchronized(lock) {
+        sessions.remove(token)
+    }
+
+    fun discard(token: String) {
+        synchronized(lock) {
+            sessions.remove(token)
+        }
+    }
+}
+
+private val SharedM3uPlaylistExportStore = M3uPlaylistExportSessionStore()
 
 internal fun exportableM3uEntries(entries: List<M3uEntry>): List<M3uEntry> =
     entries.filter { entry -> M3uPlaylistPolicy.sanitizeUri(entry.uri) != null }
@@ -108,17 +164,33 @@ internal fun suggestedM3uPlaylistExportFileName(
     fallbackStem = fallbackStem,
 )
 
-internal fun createM3uPlaylistExportPayload(
+/** 校验可导出条目为空与条目数/字节上限，返回可直接写入或拒绝原因。 */
+internal fun planM3uPlaylistExport(
     entries: List<M3uEntry>,
     suggestedFileName: String,
-): M3uPlaylistExportPayload? {
+): M3uPlaylistExportPlan {
     val validEntries = exportableM3uEntries(entries)
-    if (validEntries.isEmpty()) return null
-    return M3uPlaylistExportPayload(
+    if (validEntries.isEmpty()) {
+        return M3uPlaylistExportPlan.Rejected(M3uPlaylistExportRejection.EMPTY)
+    }
+    if (validEntries.size > M3U_EXPORT_MAX_ENTRY_COUNT) {
+        return M3uPlaylistExportPlan.Rejected(M3uPlaylistExportRejection.ENTRY_COUNT_LIMIT)
+    }
+    val payload = M3uPlaylistExportPayload(
         entries = validEntries,
         suggestedFileName = suggestedFileName,
     )
+    if (m3uPlaylistExportPayloadSizeBytes(payload) > M3U_EXPORT_MAX_PAYLOAD_BYTES.toLong()) {
+        return M3uPlaylistExportPlan.Rejected(M3uPlaylistExportRejection.PAYLOAD_BYTE_LIMIT)
+    }
+    return M3uPlaylistExportPlan.Ready(payload)
 }
+
+internal fun createM3uPlaylistExportPayload(
+    entries: List<M3uEntry>,
+    suggestedFileName: String,
+): M3uPlaylistExportPayload? =
+    (planM3uPlaylistExport(entries, suggestedFileName) as? M3uPlaylistExportPlan.Ready)?.payload
 
 internal class M3uPlaylistExportController(
     val isExporting: Boolean,
@@ -143,16 +215,17 @@ internal fun rememberM3uPlaylistExport(
     val fallbackStem = context.getString(com.liyifan.oneframe.R.string.playlist_fallback_file_stem)
     val scope = rememberCoroutineScope()
     val latestOnResult by rememberUpdatedState(onResult)
-    var isExporting by remember { mutableStateOf(false) }
-    var pendingExport by rememberSaveable(stateSaver = M3uPlaylistExportPayloadSaver) {
-        mutableStateOf<M3uPlaylistExportPayload?>(null)
+    var isExporting by rememberSaveable { mutableStateOf(false) }
+    var pendingSavedState by rememberSaveable(stateSaver = M3uPlaylistExportSavedStateSaver) {
+        mutableStateOf<M3uPlaylistExportSavedState?>(null)
     }
 
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(M3U_PLAYLIST_EXPORT_MIME_TYPE),
     ) { uri ->
-        val pending = pendingExport
-        pendingExport = null
+        val savedState = pendingSavedState
+        pendingSavedState = null
+        val pending = savedState?.let { state -> SharedM3uPlaylistExportStore.take(state.token) }
         if (uri == null) {
             isExporting = false
             return@rememberLauncherForActivityResult
@@ -179,39 +252,42 @@ internal fun rememberM3uPlaylistExport(
         }
     }
 
-    fun startExport(createPayload: () -> M3uPlaylistExportPayload?) {
+    fun startExport(entries: List<M3uEntry>, suggestedFileName: String) {
         if (isExporting) return
-        val payload = createPayload() ?: return
-        pendingExport = payload
-        isExporting = true
-        val launched = runCatching { launcher.launch(payload.suggestedFileName) }
-        if (launched.isFailure) {
-            pendingExport = null
-            isExporting = false
-            latestOnResult(M3uPlaylistExportResult.Failure)
+        when (val plan = planM3uPlaylistExport(entries, suggestedFileName)) {
+            is M3uPlaylistExportPlan.Rejected -> {
+                if (plan.reason != M3uPlaylistExportRejection.EMPTY) {
+                    latestOnResult(M3uPlaylistExportResult.Failure)
+                }
+            }
+            is M3uPlaylistExportPlan.Ready -> {
+                val savedState = SharedM3uPlaylistExportStore.put(plan.payload)
+                pendingSavedState = savedState
+                isExporting = true
+                val launched = runCatching { launcher.launch(plan.payload.suggestedFileName) }
+                if (launched.isFailure) {
+                    SharedM3uPlaylistExportStore.discard(savedState.token)
+                    pendingSavedState = null
+                    isExporting = false
+                    latestOnResult(M3uPlaylistExportResult.Failure)
+                }
+            }
         }
     }
 
     return M3uPlaylistExportController(
         isExporting = isExporting,
         launchWithSourceName = { entries, sourceName ->
-            startExport {
-                createM3uPlaylistExportPayload(
-                    entries = entries,
-                    suggestedFileName = suggestedM3uPlaylistExportFileName(
-                        sourceName = sourceName,
-                        fallbackStem = fallbackStem,
-                    ),
-                )
-            }
+            startExport(
+                entries = entries,
+                suggestedFileName = suggestedM3uPlaylistExportFileName(
+                    sourceName = sourceName,
+                    fallbackStem = fallbackStem,
+                ),
+            )
         },
         launchWithSuggestedFileName = { entries, suggestedName ->
-            startExport {
-                createM3uPlaylistExportPayload(
-                    entries = entries,
-                    suggestedFileName = suggestedName,
-                )
-            }
+            startExport(entries = entries, suggestedFileName = suggestedName)
         },
     )
 }

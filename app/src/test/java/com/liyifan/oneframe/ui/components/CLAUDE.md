@@ -2,13 +2,13 @@ module: test/ui/components/
 level: L2
 parent: ../CLAUDE.md
 members:
-  M3uPlaylistExportControllerTest.kt: 公共 M3U 导出控制器纯函数测试与源码门禁（条目过滤、空载荷、数量顺序、建议文件名与时区规则、rememberSaveable 编码往返、损坏编码回退 null、pendingExport 经 Saver 保存及 Uri 非空载荷缺失回调 Failure）
+  M3uPlaylistExportControllerTest.kt: 公共 M3U 导出控制器纯函数与进程内缓存测试及源码门禁（条目过滤、空载荷、数量顺序、建议文件名与时区规则、条目数上限边界 M3U_EXPORT_MAX_ENTRY_COUNT 与超限拒绝、字节上限边界 M3U_EXPORT_MAX_PAYLOAD_BYTES 与超限拒绝、轻量保存状态 encode/decode 往返与损坏回退、快照字节统计、进程内 token 恢复与消费/缺失、最多 4 份逐出最旧与 discard、rememberSaveable 仅存 token 元数据及 Rejected/缺失 token 回调 Failure，11 个用例）
   AppHapticsTest.kt: AppHaptics 语义触觉映射与禁用过滤测试（2 个用例）
-  AppTopBarFontScaleTest.kt: AppTopBar 大字号换行阈值边界与顶栏高度纯规则测试（FontScaleOption.XLARGE.scale=1.3 触发，1.299/1.25/1.15 不触发，1.31/1.4/2.0 持续触发；普通字号恒取最小高度、大字号无副标题只预留两行标题、有副标题增加两行副标题、不低于最小高度）
+  AppTopBarFontScaleTest.kt: AppTopBar 大字号换行阈值边界与顶栏高度纯规则测试（FontScaleOption.XLARGE.scale=1.3 触发，1.299/1.25/1.15 不触发，1.31/1.4/2.0 持续触发；普通字号恒取最小高度、大字号无副标题只预留两行标题、有副标题增加两行副标题、不低于最小高度；AppTopBar 与 appTopBarHeight 同源共用 computeAppTopBarExpandedHeight 源码门禁）
   PlayerSeekBarSemanticsTest.kt: PlayerSeekBar 纯逻辑单测（SemanticProgressThrottle 1 秒差值/拖动实时/松手节流、clampSeekBubbleOffset 两端夹取、ScrubBubbleWidth 最小宽与 ProgressSeparatorWidth token 断言）
   WatchStatusBadgeVisibilityTest.kt: WatchStatusBadge 可见性纯规则测试（未看返回 null 隐藏、观看中与片尾阈值已看完返回状态、零进度有播放时间按已看完判定）
   MediaBadgesTest.kt: 续播进度条叠加轨纯规则测试（透明与同色 ProgressTrack 叠加轨不绘制避免双重轨道、异色叠加轨绘制）
-  AppDropdownMenuFocusGateTest.kt: 菜单与导航焦点环源码门禁（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 豁免）、AppDropdownMenuItem 必须有 AppFocusIndication 与 Role.Button、AppDropdownMenu 展开时 TV/键盘聚焦首项并保留关闭归还、首页 NavigationRail/NavigationBar 导航项必须使用 appFocusRing 与共享 interactionSource，4 个用例）
+  AppDropdownMenuFocusGateTest.kt: 菜单与导航焦点环及焦点判定源码门禁（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 豁免）、AppDropdownMenuItem 必须有 AppFocusIndication 与 Role.Button、AppDropdownMenu 展开时 TV/键盘以 onFocusChanged 实际 hasFocus 判定聚焦首项并保留关闭归还、首页 NavigationRail/NavigationBar 导航项必须使用 appFocusRing 与共享 interactionSource、ui/components 禁止用 runCatching 的 isSuccess/isFailure 判定 requestFocus 成败、共享焦点组件必须以 onFocusChanged/FocusObservationRegistry 实际 hasFocus 与 moveFocus Boolean 回退，6 个用例）
   ChipFocusGateTest.kt: 芯片与焦点环源码门禁（appFocusRingForShape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 形状焦点环与 48dp 宽高、TagFilterChip Button 角色与焦点归还、页面筛选控件复用共享芯片且禁止重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重）
   WatchStatusTerminologyTest.kt: 观看状态术语资源门禁（WATCHED 统一已播完/Finished、IN_PROGRESS 统一播放中/N% played，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

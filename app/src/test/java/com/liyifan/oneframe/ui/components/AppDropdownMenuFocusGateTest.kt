@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下聚焦首项并保留关闭归还、首页导航项必须使用 appFocusRing）
-[POS]: test/ui/components 的焦点环源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项或丢失首页 NavigationRail/NavigationBar 焦点环。
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、AppDropdownMenu 展开时在 TV/键盘输入下以 onFocusChanged 实际焦点判定并保留关闭归还、ui/components 禁止用 requestFocus 的 runCatching isSuccess/isFailure 判定焦点结果且共享焦点组件使用实际 hasFocus 追踪与 moveFocus 兜底、首页导航项必须使用 appFocusRing，6 个用例）
+[POS]: test/ui/components 的焦点环与焦点判定源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项、丢失首页 NavigationRail/NavigationBar 焦点环，或回到 Compose 1.7 requestFocus() 返回 Unit 却以 runCatching isSuccess/isFailure 判定焦点成败的错误模式。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -107,13 +107,92 @@ class AppDropdownMenuFocusGateTest {
                 menuCode.contains("menuFocusRequester.requestFocus()"),
         )
         assertTrue(
-            "AppDropdownMenu 首次聚焦失败必须 moveFocus(Next) 兜底",
-            menuCode.contains("moveFocus(FocusDirection.Next)"),
+            "AppDropdownMenu 必须以菜单容器 onFocusChanged 的真实 hasFocus 判定聚焦成败",
+            menuCode.contains(".onFocusChanged { menuHasFocus = it.hasFocus }") &&
+                menuCode.contains("var focused = menuHasFocus"),
+        )
+        assertTrue(
+            "AppDropdownMenu 首次聚焦失败必须 moveFocusOrClear/moveFocus(Next) 兜底",
+            menuCode.contains("moveFocusOrClear()") ||
+                menuCode.contains("moveFocus(FocusDirection.Next)"),
         )
         assertTrue(
             "AppDropdownMenu 必须保留关闭后 returnFocusRequester 归还",
             menuCode.contains("rememberFocusReturnOnDismiss") &&
                 menuCode.contains("returnFocusRequester"),
+        )
+    }
+
+    @Test
+    fun components_do_not_judge_request_focus_by_run_catching_result() {
+        val forbiddenPatterns = listOf(
+            Regex("""runCatching\s*\{[^}]*requestFocus\(\)[^}]*\}\s*\??\.\s*(?:isSuccess|isFailure)\b"""),
+            Regex("""requestFocus\(\)\s*\}\s*\.\s*(?:isSuccess|isFailure)\b"""),
+        )
+        val violations = kotlinSources()
+            .filter { relativePath(it).startsWith("ui/components/") }
+            .flatMap { file ->
+                val path = relativePath(file)
+                val raw = file.readText(Charsets.UTF_8)
+                val content = KotlinSourceScanner.maskNonCode(raw)
+                forbiddenPatterns.flatMap { pattern ->
+                    pattern.findAll(content).map { match ->
+                        "$path:${KotlinSourceScanner.lineOf(raw, match.range.first)}: ${match.value.trim()}"
+                    }.toList()
+                }
+            }
+        assertTrue(
+            "requestFocus() 在 Compose 1.7 返回 Unit，ui/components 禁止用 runCatching 的 isSuccess/isFailure 判定焦点成败：\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun shared_focus_components_track_real_focus_state_with_retry_and_fallback() {
+        val dialog = codeOnly(kotlinSources().first { relativePath(it) == "ui/components/AppAlertDialog.kt" })
+        assertTrue(
+            "AppAlertDialog 初始聚焦必须以确认/取消按钮容器 onFocusChanged 的真实 hasFocus 判定",
+            dialog.contains(".onFocusChanged { confirmButtonHasFocus = it.hasFocus }") &&
+                dialog.contains(".onFocusChanged { dismissButtonHasFocus = it.hasFocus }") &&
+                dialog.contains("var focused = preferredHasFocus()") &&
+                dialog.contains("focused = preferredHasFocus()") &&
+                dialog.contains("if (!fallbackHasFocus())") &&
+                dialog.contains("focusManager.moveFocusOrClear()"),
+        )
+        assertTrue(
+            "AppAlertDialog 关闭归还必须经 restoreFocusOrFallback 以 moveFocus 返回 Boolean 判定并清焦点兜底",
+            dialog.contains("focusManager.restoreFocusOrFallback(currentReturnFocusRequester)"),
+        )
+        assertTrue(
+            "rememberFocusReturnOnDismiss 必须以 FocusObservationRegistry 真实 hasFocus 判定并重试一次，失败 moveFocusOrClear",
+            dialog.contains("FocusObservationRegistry.isObserved(requester)") &&
+                dialog.contains("restored = FocusObservationRegistry.hasFocus(requester)") &&
+                dialog.contains("requester.requestFocusBestEffort()") &&
+                dialog.contains("focusManager.moveFocusOrClear()"),
+        )
+
+        val inputFocus = codeOnly(kotlinSources().first { relativePath(it) == "ui/components/InputDeviceFocus.kt" })
+        assertTrue(
+            "initialFocusGroup 必须以 onFocusChanged 记录实际 hasFocus 到 FocusObservationRegistry",
+            inputFocus.contains(".onFocusChanged { FocusObservationRegistry.update(requester, it.hasFocus) }"),
+        )
+        assertTrue(
+            "rememberInitialScreenFocusRequester 必须以实际 hasFocus 判定并在失败时 moveFocusOrClear 回退",
+            inputFocus.contains("FocusObservationRegistry.hasFocus(focusRequester)") &&
+                inputFocus.contains("focusManager.moveFocusOrClear()") &&
+                inputFocus.contains("requestFocusBestEffort()"),
+        )
+        assertTrue(
+            "moveFocusOrClear 必须以 moveFocus 返回 Boolean 判定并在失败时 clearFocus",
+            inputFocus.contains("val moved = runCatching { moveFocus(direction) }.getOrDefault(false)") &&
+                inputFocus.contains("if (!moved)") &&
+                inputFocus.contains("runCatching { clearFocus() }"),
+        )
+        assertTrue(
+            "restoreFocusOrFallback 必须在归还请求抛出时回退 moveFocusOrClear",
+            inputFocus.contains("internal fun FocusManager.restoreFocusOrFallback(requester: FocusRequester?)") &&
+                inputFocus.contains("return moveFocusOrClear()"),
         )
     }
 

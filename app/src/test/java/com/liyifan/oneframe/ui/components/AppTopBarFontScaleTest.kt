@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖 Compose ui.unit.dp；依赖主源码 domain.FontScaleOption 与 ui.components（shouldWrapAppTopBarText、computeAppTopBarExpandedHeight、APP_TOP_BAR_VERTICAL_TEXT_PADDING）
-[OUTPUT]: 导出 AppTopBarFontScaleTest（顶栏换行阈值在 1.3× XLARGE 边界触发与 1.29×/1.15× 不触发的 4 个用例，以及普通字号恒取最小高度、大字号无副标题只预留两行标题、大字号有副标题增加两行副标题、结果不低于最小高度的 4 个高度计算用例）
-[POS]: test/ui/components 的顶栏换行阈值与高度纯规则单测。锁定应用最大档字体倍率 1.3× 必须触发两行换行，并锁定 appTopBarHeight 与 AppTopBar 共用的 expandedHeight 在有无副标题时的差异。
+[INPUT]: 依赖 JUnit 4；依赖 Compose ui.unit.dp；依赖主源码 domain.FontScaleOption、ui.components（shouldWrapAppTopBarText、computeAppTopBarExpandedHeight、APP_TOP_BAR_VERTICAL_TEXT_PADDING）与 test/testing.KotlinSourceScanner 读取 AppTopBar/AppWindowInsets/AppTopBarMetrics 源码
+[OUTPUT]: 导出 AppTopBarFontScaleTest（顶栏换行阈值在 1.3× XLARGE 边界触发与 1.29×/1.15× 不触发的 4 个用例，普通字号恒取最小高度、大字号无副标题只预留两行标题、大字号有副标题增加两行副标题、结果不低于最小高度的 4 个高度计算用例，以及 AppTopBar 与 appTopBarHeight 同源共用 computeAppTopBarExpandedHeight 的源码门禁用例）
+[POS]: test/ui/components 的顶栏换行阈值与高度纯规则单测。锁定应用最大档字体倍率 1.3× 必须触发两行换行，并锁定 appTopBarHeight 与 AppTopBar 共用的 expandedHeight 在有无副标题时的差异与同源实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.components
 
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.FontScaleOption
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -118,6 +120,35 @@ class AppTopBarFontScaleTest {
                 subtitleLineHeight = 10.dp,
                 minHeight = minHeight,
             ),
+        )
+    }
+
+    @Test
+    fun app_top_bar_and_banner_offset_share_metrics_source() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        fun codeOf(path: String): String {
+            val file = KotlinSourceScanner.kotlinSources(mainJavaDir)
+                .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            return KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+        }
+        val metrics = codeOf("ui/components/AppTopBarMetrics.kt")
+        assertTrue(
+            "AppTopBarMetrics 必须是顶栏高度纯规则唯一来源",
+            metrics.contains("internal fun computeAppTopBarExpandedHeight("),
+        )
+        val topBar = codeOf("ui/components/AppTopBar.kt")
+        assertTrue(
+            "AppTopBar 必须经 computeAppTopBarExpandedHeight 按 subtitle != null 计算 expandedHeight",
+            topBar.contains("computeAppTopBarExpandedHeight(") &&
+                topBar.contains("hasSubtitle = subtitle != null"),
+        )
+        val insets = codeOf("ui/components/AppWindowInsets.kt")
+        assertTrue(
+            "appTopBarHeight 必须与 AppTopBar 同源经 computeAppTopBarExpandedHeight 计算并透传 hasSubtitle",
+            insets.contains("internal fun appTopBarHeight(hasSubtitle: Boolean = false): Dp") &&
+                insets.contains("computeAppTopBarExpandedHeight(") &&
+                insets.contains("hasSubtitle = hasSubtitle"),
         )
     }
 }
