@@ -1,13 +1,15 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.FontScaleOption 与 ui.components.shouldWrapAppTopBarText
-[OUTPUT]: 导出 AppTopBarFontScaleTest（顶栏换行阈值在 1.3× XLARGE 边界触发与 1.29×/1.15× 不触发的 4 个用例）
-[POS]: test/ui/components 的顶栏大字号换行阈值边界单测。锁定应用最大档字体倍率 1.3× 必须触发两行换行，避免用 > 漏掉边界。
+[INPUT]: 依赖 JUnit 4；依赖 Compose ui.unit.dp；依赖主源码 domain.FontScaleOption 与 ui.components（shouldWrapAppTopBarText、computeAppTopBarExpandedHeight、APP_TOP_BAR_VERTICAL_TEXT_PADDING）
+[OUTPUT]: 导出 AppTopBarFontScaleTest（顶栏换行阈值在 1.3× XLARGE 边界触发与 1.29×/1.15× 不触发的 4 个用例，以及普通字号恒取最小高度、大字号无副标题只预留两行标题、大字号有副标题增加两行副标题、结果不低于最小高度的 4 个高度计算用例）
+[POS]: test/ui/components 的顶栏换行阈值与高度纯规则单测。锁定应用最大档字体倍率 1.3× 必须触发两行换行，并锁定 appTopBarHeight 与 AppTopBar 共用的 expandedHeight 在有无副标题时的差异。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.FontScaleOption
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,5 +37,87 @@ class AppTopBarFontScaleTest {
         assertTrue(shouldWrapAppTopBarText(1.31f))
         assertTrue(shouldWrapAppTopBarText(1.4f))
         assertTrue(shouldWrapAppTopBarText(2.0f))
+    }
+
+    @Test
+    fun normal_font_scale_always_uses_minimum_top_bar_height() {
+        val minHeight = 64.dp
+        assertEquals(
+            minHeight,
+            computeAppTopBarExpandedHeight(
+                fontScale = 1.0f,
+                hasSubtitle = false,
+                titleLineHeight = 26.dp,
+                subtitleLineHeight = 17.dp,
+                minHeight = minHeight,
+            ),
+        )
+        assertEquals(
+            minHeight,
+            computeAppTopBarExpandedHeight(
+                fontScale = 1.299f,
+                hasSubtitle = true,
+                titleLineHeight = 26.dp,
+                subtitleLineHeight = 17.dp,
+                minHeight = minHeight,
+            ),
+        )
+    }
+
+    @Test
+    fun wrapped_top_bar_without_subtitle_reserves_only_two_title_lines() {
+        val height = computeAppTopBarExpandedHeight(
+            fontScale = 1.3f,
+            hasSubtitle = false,
+            titleLineHeight = 26.dp,
+            subtitleLineHeight = 17.dp,
+            minHeight = 64.dp,
+        )
+        assertEquals(26.dp * 2 + APP_TOP_BAR_VERTICAL_TEXT_PADDING, height)
+    }
+
+    @Test
+    fun wrapped_top_bar_with_subtitle_adds_two_subtitle_lines() {
+        val withoutSubtitle = computeAppTopBarExpandedHeight(
+            fontScale = 1.3f,
+            hasSubtitle = false,
+            titleLineHeight = 26.dp,
+            subtitleLineHeight = 17.dp,
+            minHeight = 64.dp,
+        )
+        val withSubtitle = computeAppTopBarExpandedHeight(
+            fontScale = 1.3f,
+            hasSubtitle = true,
+            titleLineHeight = 26.dp,
+            subtitleLineHeight = 17.dp,
+            minHeight = 64.dp,
+        )
+        assertEquals(26.dp * 2 + 17.dp * 2 + APP_TOP_BAR_VERTICAL_TEXT_PADDING, withSubtitle)
+        assertEquals(17.dp * 2, withSubtitle - withoutSubtitle)
+    }
+
+    @Test
+    fun wrapped_top_bar_height_never_below_minimum_height() {
+        val minHeight = 120.dp
+        assertEquals(
+            minHeight,
+            computeAppTopBarExpandedHeight(
+                fontScale = 1.3f,
+                hasSubtitle = false,
+                titleLineHeight = 10.dp,
+                subtitleLineHeight = 10.dp,
+                minHeight = minHeight,
+            ),
+        )
+        assertEquals(
+            minHeight,
+            computeAppTopBarExpandedHeight(
+                fontScale = 1.3f,
+                hasSubtitle = true,
+                titleLineHeight = 10.dp,
+                subtitleLineHeight = 10.dp,
+                minHeight = minHeight,
+            ),
+        )
     }
 }

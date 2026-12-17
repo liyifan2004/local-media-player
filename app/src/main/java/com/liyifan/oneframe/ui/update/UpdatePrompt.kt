@@ -297,7 +297,7 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(appTopSafeInsets())
-            .padding(top = appTopBarHeight())
+            .padding(top = appTopBarHeight(hasSubtitle = false))
             .padding(horizontal = AppLayout.screenHorizontal, vertical = Spacing.s8),
         contentAlignment = Alignment.TopCenter,
     ) {
