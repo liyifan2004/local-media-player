@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖同包 MediaType、MediaBrowsePolicy、MediaWatchStatusPolicy、MediaSortField、SortDirection、MediaSortKey 与 Kotlin/Java 标准库 Locale
 [OUTPUT]: 导出 MatchRange（UTF-16 char 半开命中区间）与 MediaSearchFilter（全部/视频/音频/未看完/仅收藏）及 MediaSearchPolicy（查询规范化与 MAX_QUERY_LENGTH=200 截断、词元拆分 tokenizeQuery 与 MAX_QUERY_TOKENS=8、LIKE 转义、查询匹配、关键词匹配区间 matchRanges、单项与组合筛选判定、目录位置标签、搜索历史规范化/长度上限/去重/限制条数/删除与转义编解码（总长 MAX_HISTORY_STORAGE_LENGTH=4096）、默认排序常量 DEFAULT_SORT_FIELD/DEFAULT_SORT_DIRECTION 与排序纯函数 sortSearchResults）
-[POS]: domain 层的搜索规则纯函数。isUnfinished 委托 MediaWatchStatusPolicy 统一未看完语义。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，MediaRepository 用 tokenizeQuery 拆分多词 AND 查询并对每词生成 LIKE 模式，用单项与组合 matchesFilter 叠加类型、未看完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
+[POS]: domain 层的搜索规则纯函数。isUnfinished 委托 MediaWatchStatusPolicy 表示仅观看中；搜索筛选 UNFINISHED 排除已看完并包含未看零进度条目。SearchViewModel 用 normalizeQuery 与 buildLikePattern 构造查询，MediaRepository 用 tokenizeQuery 拆分多词 AND 查询并对每词生成 LIKE 模式，用单项与组合 matchesFilter 叠加类型、未播完、仅收藏与标签筛选结果，经 sortSearchResults 先筛选后按目录浏览规则排序，用 buildLocationLabel 生成结果路径标签，用搜索历史规则维护最近搜索；HighlightedText 用 matchRanges 高亮标题与文件名命中片段；matchesQuery 按词元 AND 语义判定标题或文件名命中；无 Android 依赖，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -206,18 +206,23 @@ object MediaSearchPolicy {
         lastPlayedAt: Long? = null,
     ): Boolean = MediaWatchStatusPolicy.isUnfinished(positionMs, durationMs, lastPlayedAt)
 
-    /** 单项筛选：FAVORITES 只匹配已收藏；其余维度互斥单选。 */
+    /**
+     * 单项筛选：FAVORITES 只匹配已收藏；其余维度互斥单选。
+     * UNFINISHED 表示「未播完」：包含未看零进度与观看中条目，排除已达片尾阈值或自然播完归零的已看完条目。
+     */
     fun matchesFilter(
         mediaType: MediaType,
         positionMs: Long,
         durationMs: Long,
         filter: MediaSearchFilter,
         isFavorite: Boolean = false,
+        lastPlayedAt: Long? = null,
     ): Boolean = when (filter) {
         MediaSearchFilter.ALL -> true
         MediaSearchFilter.VIDEO -> mediaType == MediaType.VIDEO
         MediaSearchFilter.AUDIO -> mediaType == MediaType.AUDIO
-        MediaSearchFilter.UNFINISHED -> isUnfinished(positionMs, durationMs)
+        MediaSearchFilter.UNFINISHED ->
+            !MediaWatchStatusPolicy.isWatched(positionMs, durationMs, lastPlayedAt)
         MediaSearchFilter.FAVORITES -> isFavorite
     }
 
@@ -234,8 +239,20 @@ object MediaSearchPolicy {
         filter: MediaSearchFilter,
         favoritesOnly: Boolean = false,
         allowedMediaIds: Set<Long>? = null,
+        lastPlayedAt: Long? = null,
     ): Boolean {
-        if (!matchesFilter(mediaType, positionMs, durationMs, filter, isFavorite)) return false
+        if (
+            !matchesFilter(
+                mediaType = mediaType,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                filter = filter,
+                isFavorite = isFavorite,
+                lastPlayedAt = lastPlayedAt,
+            )
+        ) {
+            return false
+        }
         if (favoritesOnly && !isFavorite) return false
         return MediaBrowsePolicy.matchesTag(mediaId, allowedMediaIds)
     }

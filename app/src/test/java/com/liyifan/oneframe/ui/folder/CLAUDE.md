@@ -3,7 +3,7 @@ level: L2
 parent: ../CLAUDE.md
 members:
   FolderSelectionModeTest.kt: 多选模式显式标志与空选中状态测试（2 个用例）
-  FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换、结果默认快照与 FolderMessage 文本）
+  FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换与标签关联快照、结果默认快照与 FolderMessage 文本）
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键，10 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试（3 个用例）
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退，2 个用例）

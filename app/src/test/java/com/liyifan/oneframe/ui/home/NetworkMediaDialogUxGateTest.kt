@@ -70,6 +70,14 @@ class NetworkMediaDialogUxGateTest {
     }
 
     @Test
+    fun row_actions_stack_at_large_font_scale_or_narrow_width() {
+        assertTrue(shouldStackNetworkMediaRowActions(availableWidthDp = 307.9f, fontScale = 1f))
+        assertFalse(shouldStackNetworkMediaRowActions(availableWidthDp = 308f, fontScale = 1f))
+        assertTrue(shouldStackNetworkMediaRowActions(availableWidthDp = 600f, fontScale = 1.3f))
+        assertFalse(shouldStackNetworkMediaRowActions(availableWidthDp = 600f, fontScale = 1.29f))
+    }
+
+    @Test
     fun clear_recent_confirm_uses_error_color_for_destructive_action() {
         val dialog = codeOf("ui/home/NetworkMediaDialog.kt")
         val anchor = dialog.indexOf("NetworkMediaHistoryPolicy.clearRecentKeepFavorites")

@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary、ScreenLayoutPolicy
 [OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
 [POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅与无媒体空态的「选择更多视频 / 去设置」入口（主浏览与搜索态均传入），权限页与全屏空态/错误态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不再叠加 imePadding；底栏保留独立 imePadding 避让键盘），扫描失败错误条左右统一 16dp 栅格（safeStart/End + groupedInset + rowContentInset），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，PermissionContent Scaffold 声明 contentWindowInsets = WindowInsets.safeDrawing 并 consumeWindowInsets 避让显示开孔，业务 key（currentPath）变化时重新请求首项焦点并以 onFocusChanged 实际焦点状态判定成功、失败 moveFocus 兜底并滚到列表首项，返回页面无焦点时回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态取消扫描按钮挂 focusRequester 承接首次扫描期间 TV/键盘初始焦点（key「loading-cancel」），扫描结束切到内容首项或取消/空/错误态主按钮，纯导入无目录树态不抢占焦点，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已选文件夹清单弹窗行与移除读屏描述使用相对根路径（如 Movies / 2024）并允许两行省略，底栏预览保留短名；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -71,8 +73,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +86,7 @@ import com.liyifan.oneframe.domain.FolderTreeSearchPolicy
 import com.liyifan.oneframe.domain.ImportedFolderStatus
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
@@ -219,10 +224,15 @@ fun ImportRoute(
             ),
     ) {
         when {
+            uiState.currentPath.isNotEmpty() -> viewModel.navigateUp()
             uiState.searchQuery.isNotEmpty() -> viewModel.clearSearch()
             searchExpanded -> searchExpanded = false
-            else -> viewModel.navigateUp()
+            else -> onBack()
         }
+    }
+    val enterDirectory: (String) -> Unit = { path ->
+        viewModel.enterDirectory(path)
+        searchExpanded = false
     }
 
     val requestMediaPermissions = {
@@ -257,7 +267,7 @@ fun ImportRoute(
             onSearchQueryChange = viewModel::setSearchQuery,
             onClearSearch = viewModel::clearSearch,
             onSubmitSearch = viewModel::showSearchResults,
-            onEnterDirectory = viewModel::enterDirectory,
+            onEnterDirectory = enterDirectory,
             onToggleSelection = viewModel::toggleSelection,
             onImportClick = viewModel::importSelected,
         )
@@ -461,6 +471,7 @@ private fun ImportContent(
     }
     val searchButtonFocusRequester = remember { FocusRequester() }
     val importButtonFocusRequester = remember { FocusRequester() }
+    val selectionsButtonFocusRequester = remember { FocusRequester() }
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
         if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && hasMedia) {
@@ -521,26 +532,41 @@ private fun ImportContent(
             )
         },
         bottomBar = {
-            if (hasMedia && folderCount > 0) {
-                Box(
+            if (hasMedia && folderCount > 0 && !uiState.isLoading) {
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                         )
                         .imePadding(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    ImportBottomBar(
-                        folderCount = folderCount,
-                        mediaCount = uiState.selectedMediaCount,
-                        totalSizeBytes = uiState.selectedTotalSizeBytes,
-                        isImporting = uiState.isImporting,
-                        errorMessage = if (errorMessage is ImportError.ImportFailed) errorMessageText else null,
-                        onImportClick = onImportClick,
-                        selectedFolderNames = selectedFolderEntries.map { it.name },
-                        onShowSelections = { showSelectedFoldersDialog = true },
-                        importButtonModifier = Modifier.focusRequester(importButtonFocusRequester),
-                    )
+                    val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+                    Box(
+                        modifier = Modifier
+                            .then(
+                                if (maxContentWidth != null) {
+                                    Modifier.widthIn(max = maxContentWidth.dp)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .fillMaxWidth(),
+                    ) {
+                        ImportBottomBar(
+                            folderCount = folderCount,
+                            mediaCount = uiState.selectedMediaCount,
+                            totalSizeBytes = uiState.selectedTotalSizeBytes,
+                            isImporting = uiState.isImporting,
+                            errorMessage = if (errorMessage is ImportError.ImportFailed) errorMessageText else null,
+                            onImportClick = onImportClick,
+                            selectedFolderNames = selectedFolderEntries.map { it.name },
+                            onShowSelections = { showSelectedFoldersDialog = true },
+                            importButtonModifier = Modifier.focusRequester(importButtonFocusRequester),
+                            selectionsButtonModifier = Modifier.focusRequester(selectionsButtonFocusRequester),
+                        )
+                    }
                 }
             }
         },
@@ -760,20 +786,35 @@ private fun ImportContent(
                                 .padding(start = safeStart, end = safeEnd),
                         )
                     } else {
-                        LazyColumn(
-                            state = contentListState,
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f)
-                                .focusRestorer()
-                                .then(
-                                    if (initialFocusKey?.startsWith("content") == true) {
-                                        Modifier.initialFocusGroup(initialFocusRequester)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            contentPadding = PaddingValues(
+                                .weight(1f),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+                            LazyColumn(
+                                state = contentListState,
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .then(
+                                        if (maxContentWidth != null) {
+                                            Modifier
+                                                .widthIn(max = maxContentWidth.dp)
+                                                .fillMaxWidth()
+                                        } else {
+                                            Modifier.fillMaxSize()
+                                        },
+                                    )
+                                    .focusRestorer()
+                                    .then(
+                                        if (initialFocusKey?.startsWith("content") == true) {
+                                            Modifier.initialFocusGroup(initialFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                contentPadding = PaddingValues(
                                 start = safeStart + AppLayout.groupedInset,
                                 end = safeEnd + AppLayout.groupedInset,
                                 top = AppSpacing.screenTop,
@@ -885,6 +926,7 @@ private fun ImportContent(
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -896,6 +938,7 @@ private fun ImportContent(
         AppAlertDialog(
             onDismissRequest = { showSelectedFoldersDialog = false },
             initialFocus = AlertDialogInitialFocus.DISMISS,
+            returnFocusRequester = selectionsButtonFocusRequester,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
@@ -908,6 +951,7 @@ private fun ImportContent(
                         selectedFolderEntries.size,
                     ),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {

@@ -26,6 +26,18 @@ class FolderSearchStatePolicyTest {
     }
 
     @Test
+    fun recursive_search_subpath_only_shown_for_nested_hits() {
+        val active = FolderUiState(searchQuery = "ep", searchRecursive = true, currentPath = "Season")
+        assertEquals("Season/Extras", searchSubpathFor(active, "Season/Extras"))
+        assertEquals("", searchSubpathFor(active, "Season"))
+        assertEquals("", searchSubpathFor(active, ""))
+        val nonRecursive = active.copy(searchRecursive = false)
+        assertEquals("", searchSubpathFor(nonRecursive, "Season/Extras"))
+        val inactive = active.copy(searchQuery = "  ")
+        assertEquals("", searchSubpathFor(inactive, "Season/Extras"))
+    }
+
+    @Test
     fun folder_route_remembers_search_expansion_and_last_path() {
         val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
             KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/folder/FolderScreen.kt"

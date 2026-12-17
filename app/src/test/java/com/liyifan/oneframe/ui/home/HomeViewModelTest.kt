@@ -175,6 +175,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
         val state = fixture.viewModel.rescanState.value
         assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
+        assertEquals(true, state.message?.openSettingsAction)
         assertNull(state.scanningFolderId)
     }
 
@@ -192,6 +193,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
         val state = fixture.viewModel.rescanState.value
         assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
+        assertEquals(true, state.message?.openSettingsAction)
         assertNull(state.scanningFolderId)
     }
 

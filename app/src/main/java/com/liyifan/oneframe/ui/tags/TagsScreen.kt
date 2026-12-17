@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +85,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
@@ -186,6 +188,9 @@ private fun TagsScreen(
     var editingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
     var mergingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
     var deletingTagId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
+    var deletingTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
+    var clearSearchFocusPending by remember { mutableStateOf(false) }
     val initialFocusKey = when {
         loadStatus == TagsLoadStatus.LOADING -> null
         loadStatus == TagsLoadStatus.ERROR -> "error"
@@ -198,6 +203,39 @@ private fun TagsScreen(
         key = initialFocusKey,
         hasFocus = { rootHasFocus },
     )
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeFocusScope = rememberCoroutineScope()
+    val currentInitialFocusKey by rememberUpdatedState(initialFocusKey)
+    LifecycleResumeEffect(televisionOrKeyboardInput, loadStatus) {
+        if (televisionOrKeyboardInput && loadStatus != TagsLoadStatus.LOADING && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus && currentInitialFocusKey != null) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(
+        visibleTags.isNotEmpty(),
+        isSearchActive,
+        televisionOrKeyboardInput,
+        clearSearchFocusPending,
+    ) {
+        if (!clearSearchFocusPending || !televisionOrKeyboardInput) return@LaunchedEffect
+        if (isSearchActive || visibleTags.isEmpty()) return@LaunchedEffect
+        clearSearchFocusPending = false
+        withFrameNanos { }
+        runCatching { initialFocusRequester.requestFocus() }
+        withFrameNanos { }
+        if (!currentRootHasFocus) {
+            withFrameNanos { }
+            runCatching { initialFocusRequester.requestFocus() }
+        }
+    }
     val liveValidationError = if (newTagName.isBlank()) {
         null
     } else {
@@ -398,7 +436,10 @@ private fun TagsScreen(
                 if (visibleTags.isEmpty()) {
                     TagsSearchEmptyState(
                         query = searchQuery,
-                        onClearSearch = onClearSearch,
+                        onClearSearch = {
+                            clearSearchFocusPending = true
+                            onClearSearch()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -435,8 +476,14 @@ private fun TagsScreen(
                             TagRow(
                                 tag = tag,
                                 enabled = !busy,
-                                onEdit = { editingTagId = tag.id },
-                                onDelete = { deletingTagId = tag.id },
+                                onEdit = { requester ->
+                                    editingTriggerRequester = requester
+                                    editingTagId = tag.id
+                                },
+                                onDelete = { requester ->
+                                    deletingTriggerRequester = requester
+                                    deletingTagId = tag.id
+                                },
                             )
                         }
                     }
@@ -458,6 +505,7 @@ private fun TagsScreen(
                 editingTagId = null
                 mergingTagId = tagToEdit.id
             },
+            returnFocusRequester = editingTriggerRequester,
         )
     }
     val tagToMerge = mergingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
@@ -468,6 +516,7 @@ private fun TagsScreen(
             busy = busy,
             onDismiss = { mergingTagId = null },
             onMerge = onMergeTags,
+            returnFocusRequester = editingTriggerRequester,
         )
     }
     val tagToDelete = deletingTagId?.let { id -> tags.firstOrNull { tag -> tag.id == id } }
@@ -480,6 +529,7 @@ private fun TagsScreen(
                 deletingTagId = null
                 onDeleteTag(tagToDelete.id)
             },
+            returnFocusRequester = deletingTriggerRequester,
         )
     }
 }
@@ -524,6 +574,7 @@ private fun EditTagDialog(
     onDismiss: () -> Unit,
     onRename: (Long, String, (TagsError?) -> Unit) -> Unit,
     onMerge: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     var name by rememberSaveable(tag.id) { mutableStateOf(tag.name) }
     var editError by rememberSaveable(tag.id) { mutableStateOf<TagsError?>(null) }
@@ -552,6 +603,7 @@ private fun EditTagDialog(
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         initialFocus = AlertDialogInitialFocus.NONE,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -644,12 +696,12 @@ private fun MergeTagDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onMerge: (Long, Long, String, (TagsError?) -> Unit) -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val targets = remember(tags, sourceTag.id) { TagPolicy.mergeTargets(tags, sourceTag.id) }
     var selectedTargetId by rememberSaveable(sourceTag.id) { mutableStateOf<Long?>(null) }
     var error by rememberSaveable(sourceTag.id) { mutableStateOf<TagsError?>(null) }
     var searchQuery by rememberSaveable(sourceTag.id) { mutableStateOf("") }
-    val selectedTarget = targets.firstOrNull { target -> target.id == selectedTargetId }
     val normalizedSearch = TagPolicy.normalizeName(searchQuery)
     val visibleTargets = remember(targets, normalizedSearch) {
         if (normalizedSearch.isEmpty()) {
@@ -658,10 +710,12 @@ private fun MergeTagDialog(
             targets.filter { target -> target.name.contains(normalizedSearch, ignoreCase = true) }
         }
     }
+    val selectedTarget = visibleTargets.firstOrNull { target -> target.id == selectedTargetId }
 
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -819,10 +873,12 @@ private fun DeleteTagDialog(
     busy: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,

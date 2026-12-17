@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
@@ -78,6 +80,7 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -124,7 +127,7 @@ internal fun FolderTagDialog(
     val loadingLabel = stringResource(R.string.folder_tag_loading)
     val initialFocusRequester = rememberInitialScreenFocusRequester(
         isReady = !state.loading,
-        key = state.selectedMediaIds,
+        key = "folder-tag-dialog",
     )
     val interactionEnabled = !state.loading && !state.creating && state.pendingTagIds.isEmpty()
     val createErrorText = when (val error = createError) {
@@ -432,28 +435,25 @@ private fun TagPresetChip(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.small
-    val contentColor = if (selected) appColors.onAccent else appColors.textSecondary
-    Box(
+    ChoiceChip(
+        selected = selected,
+        onClick = { if (enabled) onClick() },
         modifier = Modifier
-            .clip(shape)
-            .background(if (selected) appColors.accent else appColors.surfaceElevated)
-            .then(if (selected) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .widthIn(min = AppComponentTokens.ChipMinWidth)
-            .heightIn(min = AppComponentTokens.ChipMinHeight)
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
-        contentAlignment = Alignment.Center,
+            .alpha(if (enabled) 1f else 0.38f)
+            .semantics { if (!enabled) disabled() },
+        role = Role.Button,
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
-            color = contentColor,
+            color = if (selected) {
+                appColors.onAccent
+            } else if (enabled) {
+                appColors.textSecondary
+            } else {
+                appColors.textTertiary
+            },
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

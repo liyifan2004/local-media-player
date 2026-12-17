@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -311,10 +312,11 @@ internal fun PlayQueueMenu(
     onImportPlaylist: () -> Unit,
     exportInProgress: Boolean = false,
     importInProgress: Boolean = false,
+    triggerFocusRequester: FocusRequester? = null,
 ) {
     val hasMedia = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
-    val menuTriggerRequester = remember { FocusRequester() }
+    val menuTriggerRequester = triggerFocusRequester ?: remember { FocusRequester() }
     val queueStateDescription = pluralStringResource(
         R.plurals.folder_play_queue_state_description,
         mediaCount,
@@ -488,6 +490,9 @@ internal fun SelectionActionBar(
     onRequestRemove: () -> Unit,
     selectAllFocusRequester: FocusRequester? = null,
     tagsFocusRequester: FocusRequester? = null,
+    moreActionsFocusRequester: FocusRequester? = null,
+    removeFocusRequester: FocusRequester? = null,
+    renameFocusRequester: FocusRequester? = null,
 ) {
     val renameStateDescription = stringResource(R.string.folder_rename_selected_state_description)
     val renameContentDescription = stringResource(R.string.folder_rename_title_content_description)
@@ -528,7 +533,7 @@ internal fun SelectionActionBar(
         summary.selectedCount,
     )
     var moreExpanded by remember { mutableStateOf(false) }
-    val moreMenuTriggerRequester = remember { FocusRequester() }
+    val moreMenuTriggerRequester = moreActionsFocusRequester ?: remember { FocusRequester() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -601,6 +606,13 @@ internal fun SelectionActionBar(
                     onClick = onRequestRename,
                     modifier = Modifier
                         .size(AppComponentTokens.IconButtonSize)
+                        .then(
+                            if (renameFocusRequester != null) {
+                                Modifier.focusRequester(renameFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .semantics {
                             stateDescription = renameStateDescription
                         },
@@ -732,9 +744,17 @@ internal fun SelectionActionBar(
         AppFocusIconButton(
             onClick = onRequestRemove,
             enabled = summary.selectedCount > 0,
-            modifier = Modifier.semantics {
-                stateDescription = removeStateDescription
-            },
+            modifier = Modifier
+                .then(
+                    if (removeFocusRequester != null) {
+                        Modifier.focusRequester(removeFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                )
+                .semantics {
+                    stateDescription = removeStateDescription
+                },
         ) {
             Icon(
                 imageVector = AppIcons.DeleteOutline,
@@ -750,6 +770,7 @@ internal fun RemoveSelectedMediaDialog(
     selectedCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val dialogTitle = stringResource(R.string.folder_remove_dialog_title)
     val dialogMessage = pluralStringResource(
@@ -767,6 +788,7 @@ internal fun RemoveSelectedMediaDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -775,6 +797,7 @@ internal fun RemoveSelectedMediaDialog(
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {
@@ -807,6 +830,7 @@ internal fun MarkUnwatchedConfirmDialog(
     selectedCount: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val dialogTitle = stringResource(R.string.folder_mark_unwatched_dialog_title)
     val dialogMessage = pluralStringResource(
@@ -824,6 +848,7 @@ internal fun MarkUnwatchedConfirmDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -832,6 +857,7 @@ internal fun MarkUnwatchedConfirmDialog(
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {

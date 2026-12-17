@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +46,7 @@ internal fun PlaylistImportConfirmDialog(
     pending: PendingPlaylistImport,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val title = if (pending.unmatchedCount > 0) {
         stringResource(R.string.folder_playlist_import_partial_title)
@@ -119,6 +122,7 @@ internal fun PlaylistImportConfirmDialog(
     AppAlertDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.CONFIRM,
+        returnFocusRequester = returnFocusRequester,
         modifier = Modifier.semantics { paneTitle = paneTitleText },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
@@ -128,6 +132,7 @@ internal fun PlaylistImportConfirmDialog(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {

@@ -1,12 +1,16 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点，onPlay 回传完整 NetworkMediaEntry 经 playbackFor 保留保存标题/媒体类型并仅缺失回退推导）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，Scaffold 显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后（展开宽度 Rail 自行消费 start 安全区且 windowInsets 归零，内容区不重复叠加 start 安全区），支持 Loading/Error/Ready 三态、错误重试、错误态与空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页按状态 key 变化（loading/error/empty/区块）请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，以 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey，失败重试并 moveFocus(Next) 回退，返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点，onPlay 回传完整 NetworkMediaEntry 经 playbackFor 保留保存标题/媒体类型并仅缺失回退推导）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作，缺权限消息提供「去设置」动作；HomeRoute 在 RESUMED 期间监听后台导入任务终态并以一次性消息提示完成或失败；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存并在关闭后归还触发控件焦点，最近清空与文件夹弹窗均接入持久焦点 requester；更多操作菜单关闭后焦点归还触发按钮，Scaffold 显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后（展开宽度 Rail 自行消费 start 安全区且 windowInsets 归零，内容区不重复叠加 start 安全区），支持 Loading/Error/Ready 三态、错误重试、错误态与空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页按状态 key 变化（loading/error/empty/区块）请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，以 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey，失败重试并 moveFocus(Next) 回退，返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +88,8 @@ import com.liyifan.oneframe.domain.HomeSection
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.ui.importflow.formatImportNotice
+import com.liyifan.oneframe.ui.importflow.importTaskStateNotice
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -102,6 +108,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
@@ -132,14 +139,28 @@ fun HomeRoute(
     var showNetworkMediaDialog by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbarScope = rememberCoroutineScope()
+    val importNoticeScope = rememberCoroutineScope()
     val latestUiState by rememberUpdatedState(uiState)
     val rootFolderLabel = stringResource(R.string.home_internal_storage)
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val networkMediaTriggerRequester = remember { FocusRequester() }
+    val clearRecentTriggerRequester = remember { FocusRequester() }
+    var folderDialogTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
     rememberFocusReturnOnDismiss(
         visible = showNetworkMediaDialog,
         restoreRequester = networkMediaTriggerRequester,
     )
+    LifecycleResumeEffect(viewModel, context) {
+        val job = importNoticeScope.launch {
+            viewModel.importTaskState.collect { state ->
+                val notice = importTaskStateNotice(state) ?: return@collect
+                if (!viewModel.consumeImportTaskState(state)) return@collect
+                val text = formatImportNotice(context, notice)
+                viewModel.showHomeMessage(HomeMessage(rawText = text))
+            }
+        }
+        onPauseOrDispose { job.cancel() }
+    }
 
     val importOpenLabel = stringResource(R.string.home_import_result_open_action)
     val readyFolders = (uiState as? HomeUiState.Ready)?.folders
@@ -179,23 +200,36 @@ fun HomeRoute(
     }
 
     val undoLabel = stringResource(R.string.home_undo)
-    LaunchedEffect(rescanState.message, context, undoLabel) {
+    val settingsActionLabel = stringResource(R.string.home_rescan_permission_settings_action)
+    LaunchedEffect(rescanState.message, context, undoLabel, settingsActionLabel) {
         val message = rescanState.message ?: return@LaunchedEffect
         val text = message.resolveText(context)
         val undoable = message.undoable
+        val openSettings = message.openSettingsAction
         viewModel.consumeRescanMessage()
         snackbarScope.launch {
-            if (undoable) {
-                val result = snackbarHostState.showSnackbar(
-                    message = text,
-                    actionLabel = undoLabel,
-                    duration = SnackbarDuration.Long,
-                )
-                if (result == SnackbarResult.ActionPerformed) {
-                    viewModel.undoClearRecentlyPlayed()
+            when {
+                undoable -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = text,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.undoClearRecentlyPlayed()
+                    }
                 }
-            } else {
-                snackbarHostState.showSnackbar(text)
+                openSettings -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = text,
+                        actionLabel = settingsActionLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        context.openAppSettings()
+                    }
+                }
+                else -> snackbarHostState.showSnackbar(text)
             }
         }
     }
@@ -220,7 +254,9 @@ fun HomeRoute(
         onClearRecentRequest = { showClearRecentDialog = true },
         onNetworkMediaClick = { showNetworkMediaDialog = true },
         onRetryLoad = viewModel::retryLoad,
-        networkMediaTriggerModifier = Modifier.focusRequester(networkMediaTriggerRequester),
+        networkMediaTriggerRequester = networkMediaTriggerRequester,
+        clearRecentFocusRequester = clearRecentTriggerRequester,
+        onFolderDialogTrigger = { requester -> folderDialogTriggerRequester = requester },
     )
 
     NetworkMediaDialog(
@@ -249,6 +285,7 @@ fun HomeRoute(
                 showClearRecentDialog = false
             },
             onDismiss = { showClearRecentDialog = false },
+            returnFocusRequester = clearRecentTriggerRequester,
         )
     }
 
@@ -270,6 +307,7 @@ fun HomeRoute(
                 pendingDeleteId = null
             },
             onDismiss = { pendingDeleteId = null },
+            returnFocusRequester = folderDialogTriggerRequester,
         )
     }
 
@@ -281,6 +319,7 @@ fun HomeRoute(
                 viewModel.renameFolder(summary.folder.id, newName, onResult)
             },
             onDismiss = { pendingRenameId = null },
+            returnFocusRequester = folderDialogTriggerRequester,
         )
     }
 
@@ -303,6 +342,7 @@ fun HomeRoute(
                 pendingExpandId = null
             },
             onDismiss = { pendingExpandId = null },
+            returnFocusRequester = folderDialogTriggerRequester,
         )
     }
 
@@ -331,6 +371,7 @@ fun HomeRoute(
                     pendingMergePath = null
                 },
                 onDismiss = { pendingMergePath = null },
+                returnFocusRequester = folderDialogTriggerRequester,
             )
         }
     }
@@ -358,7 +399,9 @@ internal fun HomeScreen(
     onClearRecentRequest: () -> Unit,
     onNetworkMediaClick: () -> Unit,
     onRetryLoad: () -> Unit = {},
-    networkMediaTriggerModifier: Modifier = Modifier,
+    networkMediaTriggerRequester: FocusRequester? = null,
+    clearRecentFocusRequester: FocusRequester? = null,
+    onFolderDialogTrigger: (FocusRequester) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val widthDp = maxWidth.value
@@ -421,7 +464,11 @@ internal fun HomeScreen(
             icon = AppIcons.Link,
             label = stringResource(R.string.home_network_media),
             onClick = onNetworkMediaClick,
-            modifier = networkMediaTriggerModifier,
+            modifier = if (networkMediaTriggerRequester != null) {
+                Modifier.focusRequester(networkMediaTriggerRequester)
+            } else {
+                Modifier
+            },
         ),
     )
     Scaffold(
@@ -464,12 +511,13 @@ internal fun HomeScreen(
                             }
                         }
                     } else {
+                        val compactMenuTriggerRequester = networkMediaTriggerRequester ?: moreMenuTriggerRequester
                         Box {
                             AppFocusIconButton(
                                 onClick = { moreExpanded = true },
                                 modifier = Modifier
                                     .size(AppComponentTokens.IconButtonSize)
-                                    .focusRequester(moreMenuTriggerRequester),
+                                    .focusRequester(compactMenuTriggerRequester),
                             ) {
                                 Icon(
                                     imageVector = AppIcons.MoreVert,
@@ -480,7 +528,7 @@ internal fun HomeScreen(
                             AppDropdownMenu(
                                 expanded = moreExpanded,
                                 onDismissRequest = { moreExpanded = false },
-                                returnFocusRequester = moreMenuTriggerRequester,
+                                returnFocusRequester = compactMenuTriggerRequester,
                             ) {
                                 headerActions.forEach { action ->
                                     AppDropdownMenuItem(
@@ -493,7 +541,6 @@ internal fun HomeScreen(
                                                 modifier = Modifier.size(AppIconSize.s20),
                                             )
                                         },
-                                        modifier = action.modifier,
                                         onClick = {
                                             moreExpanded = false
                                             action.onClick()
@@ -699,7 +746,7 @@ internal fun HomeScreen(
                             bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
                         ),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                     ) {
                         sections.forEach { section ->
                             when (section) {
@@ -742,6 +789,7 @@ internal fun HomeScreen(
                                                 onPlayItem = onPlayItem,
                                                 onHistoryClick = onHistoryClick,
                                                 onClearRequest = onClearRecentRequest,
+                                                clearFocusRequester = clearRecentFocusRequester,
                                             )
                                         }
                                         if (initialFocusKey == "recent") {
@@ -862,6 +910,7 @@ internal fun HomeScreen(
                                                 } else {
                                                     null
                                                 },
+                                                onMenuActionTrigger = onFolderDialogTrigger,
                                                 cardModifier = if (
                                                     initialFocusKey == "folders" &&
                                                     summary.folder.id == firstFolderId
@@ -886,6 +935,15 @@ internal fun HomeScreen(
     }
 }
 
+
+private fun Context.openAppSettings() {
+    startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        ),
+    )
+}
 
 private data class HomeHeaderAction(
     val icon: ImageVector,

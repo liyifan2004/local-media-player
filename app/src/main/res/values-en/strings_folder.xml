@@ -95,6 +95,11 @@
         <item quantity="other">Hidden %1$d items. Restore them in settings &gt; library &gt; hidden media.</item>
     </plurals>
     <string name="folder_hide_failed">Failed to hide items. Try again.</string>
+    <plurals name="folder_unhide_success_format">
+        <item quantity="one">Restored %1$d item to view</item>
+        <item quantity="other">Restored %1$d items to view</item>
+    </plurals>
+    <string name="folder_unhide_failed">Failed to restore items. Try again.</string>
     <plurals name="folder_remove_selected_state_description">
         <item quantity="one">Remove %1$d selected item from the library</item>
         <item quantity="other">Remove %1$d selected items from the library</item>

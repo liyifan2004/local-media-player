@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
 [OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult 与 scanCancelled）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入或返回目录时清空搜索词并显示目录列表；首次扫描或任意刷新经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -262,9 +262,7 @@ class ImportViewModel(
                 }
                 val restored = report.state
                 if (generation != scanGeneration) return@launch
-                val droppedNotice = if (
-                    restoredOnFirstScan != null && report.droppedSelectionCount > 0
-                ) {
+                val droppedNotice = if (report.droppedSelectionCount > 0) {
                     ImportNotice.DroppedSelections(report.droppedSelectionCount)
                 } else {
                     null
@@ -311,24 +309,34 @@ class ImportViewModel(
         }
     }
 
+    /** 进入目录时清空搜索词并显示目录列表，避免旧关键词与隐藏结果残留。 */
     fun enterDirectory(path: String) {
         if (_uiState.value.isImporting) return
         val root = _uiState.value.root ?: return
         val node = MediaFolderTree.findNode(root, path) ?: return
-        _uiState.update { it.copy(currentPath = node.path, searchResultsVisible = false) }
+        _uiState.update {
+            it.copy(
+                currentPath = node.path,
+                searchQuery = "",
+                searchResultsVisible = true,
+            )
+        }
+        savedStateHandle?.set(STATE_SEARCH_QUERY, "")
         persistBrowseState()
     }
 
-    /** 返回上一级系统目录；已在存储根目录时返回 false。保留搜索词与展开状态。 */
+    /** 返回上一级系统目录；已在存储根目录时返回 false。同步清空搜索词。 */
     fun navigateUp(): Boolean {
         val current = _uiState.value.currentPath
         if (current.isEmpty()) return false
         _uiState.update {
             it.copy(
                 currentPath = MediaFolderTree.parentDirectory(current),
-                searchResultsVisible = false,
+                searchQuery = "",
+                searchResultsVisible = true,
             )
         }
+        savedStateHandle?.set(STATE_SEARCH_QUERY, "")
         persistBrowseState()
         return true
     }

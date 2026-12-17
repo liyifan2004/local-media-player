@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus.focusRestorer、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus（FocusRequester、focusRequester、focusRestorer）、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」在常规字号下标题权重自适应、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 heading 语义；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」（清空按钮可接外部焦点 requester）在常规字号下标题权重自适应、字号倍率 ≥1.3 时操作移至标题下方，按钮单行不压缩并保留 48dp 热区与标题 heading 语义；收藏卡片在续播时展示已播放位置文本（总时长只保留时长角标，避免重复），卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,7 +31,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus（FocusRequester、focusRequester、focusRestorer）
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +69,7 @@ internal fun RecentRail(
     onPlayItem: (Long) -> Unit,
     onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
+    clearFocusRequester: FocusRequester? = null,
 ) {
     val stackHeaderActions = LocalDensity.current.fontScale >= LargeRecentHeaderFontScaleThreshold
     Column {
@@ -85,6 +88,7 @@ internal fun RecentRail(
                         hasItems = items.isNotEmpty(),
                         onHistoryClick = onHistoryClick,
                         onClearRequest = onClearRequest,
+                        clearFocusRequester = clearFocusRequester,
                     )
                 }
             }
@@ -138,6 +142,7 @@ private fun RecentRailActions(
     hasItems: Boolean,
     onHistoryClick: () -> Unit,
     onClearRequest: () -> Unit,
+    clearFocusRequester: FocusRequester? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -158,7 +163,15 @@ private fun RecentRailActions(
         if (hasItems) {
             AppTextButton(
                 onClick = onClearRequest,
-                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                modifier = Modifier
+                    .heightIn(min = AppComponentTokens.TouchTarget)
+                    .then(
+                        if (clearFocusRequester != null) {
+                            Modifier.focusRequester(clearFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
                 Text(
                     text = stringResource(R.string.home_clear),

@@ -37,7 +37,7 @@
     <string name="home_recent_watched_format">Played to %1$s</string>
     <string name="home_recent_finished">Finished</string>
     <string name="home_clear_recent_dialog_title">Clear recently played?</string>
-    <string name="home_clear_recent_dialog_message">Progress will be kept. Only the recently played list is cleared; continue playing, shortcuts, and widgets will show other resumable media.</string>
+    <string name="home_clear_recent_dialog_message">Playback progress is kept, but the recently played list is cleared. Continue playing, shortcuts, and widgets will have nothing to resume until you play something again.</string>
     <string name="home_clear_confirm">Clear</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_delete_folder_dialog_title">Remove imported folder</string>
@@ -105,6 +105,7 @@
     <string name="home_delete_folder_failed">Could not remove the folder. Try again.</string>
     <string name="home_clear_recently_played_failed">Could not clear recently played. Try again.</string>
     <string name="home_rescan_permission_required">Media access permission is required to rescan. Allow media access in system settings.</string>
+    <string name="home_rescan_permission_settings_action">Open settings</string>
     <string name="home_rescan_busy">Another folder is being scanned</string>
     <string name="home_expand_confirm_title">Split into subfolders?</string>
     <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept; original files on this device are not changed.</string>

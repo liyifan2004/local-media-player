@@ -409,6 +409,10 @@ class FolderViewModelTest {
         viewModel.awaitUi { it.selectedIds == setOf(1L, 2L) && it.selectionMode }
         viewModel.selectAll()
         viewModel.awaitUi { it.selectedIds == setOf(1L, 2L, 3L) }
+        viewModel.deselectAll()
+        viewModel.awaitUi { it.selectedIds.isEmpty() && it.selectionMode }
+        viewModel.selectAll()
+        viewModel.awaitUi { it.selectedIds == setOf(1L, 2L, 3L) }
         viewModel.toggleSelection(2L)
         viewModel.awaitUi { it.selectedIds == setOf(1L, 3L) }
         viewModel.clearSelection()
@@ -463,13 +467,33 @@ class FolderViewModelTest {
                 it.items.ids() == listOf(3L)
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_hide_success_format, listOf(2), quantity = 2)),
+            listOf<FolderMessage>(
+                FolderMessage.LocalizedUndoable(
+                    R.plurals.folder_hide_success_format,
+                    listOf(2),
+                    quantity = 2,
+                    undoAction = FolderUndoAction.HIDE,
+                ),
+            ),
             fixture.messages,
         )
         val itemsById = fixture.mediaDao.currentItems().associateBy { it.id }
         assertTrue(itemsById.getValue(1L).isHidden)
         assertTrue(itemsById.getValue(2L).isHidden)
         assertFalse(itemsById.getValue(3L).isHidden)
+
+        fixture.messages.clear()
+        viewModel.undoLastHide()
+        viewModel.awaitUi {
+            it.items.ids().containsAll(listOf(1L, 2L)) &&
+                fixture.mediaDao.currentItems()
+                    .filter { item -> item.id == 1L || item.id == 2L }
+                    .none { item -> item.isHidden }
+        }
+        assertEquals(
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_unhide_success_format, listOf(2), quantity = 2)),
+            fixture.messages,
+        )
     }
 
     @Test
@@ -542,6 +566,10 @@ class FolderViewModelTest {
         val undo = viewModel.pendingUndo.value
         assertNotNull(undo)
         assertEquals(listOf(1L, 2L), undo?.items?.map { item -> item.id })
+        assertEquals(
+            mapOf(1L to setOf(5L), 2L to setOf(5L)),
+            undo?.tagIdsByMedia,
+        )
         assertEquals(
             listOf<FolderMessage>(FolderMessage.LocalizedUndoable(R.plurals.folder_removal_success_format, listOf(2), quantity = 2)),
             fixture.messages,

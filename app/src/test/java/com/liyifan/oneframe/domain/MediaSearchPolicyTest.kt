@@ -139,7 +139,7 @@ class MediaSearchPolicyTest {
     }
 
     @Test
-    fun matchesFilter_selects_unfinished_items_only() {
+    fun matchesFilter_unfinished_includes_unwatched_and_in_progress_but_excludes_watched() {
         assertTrue(
             MediaSearchPolicy.matchesFilter(
                 MediaType.VIDEO,
@@ -148,7 +148,7 @@ class MediaSearchPolicyTest {
                 filter = MediaSearchFilter.UNFINISHED,
             ),
         )
-        assertFalse(
+        assertTrue(
             MediaSearchPolicy.matchesFilter(
                 MediaType.VIDEO,
                 positionMs = 0L,
@@ -162,6 +162,23 @@ class MediaSearchPolicyTest {
                 positionMs = 10_000L,
                 durationMs = 10_000L,
                 filter = MediaSearchFilter.UNFINISHED,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 9_000L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.UNFINISHED,
+            ),
+        )
+        assertFalse(
+            MediaSearchPolicy.matchesFilter(
+                MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                filter = MediaSearchFilter.UNFINISHED,
+                lastPlayedAt = 1_700_000_000_000L,
             ),
         )
     }
@@ -513,6 +530,18 @@ class MediaSearchPolicyTest {
                 allowedMediaIds = allowed,
             ),
         )
+        assertTrue(
+            MediaSearchPolicy.matchesFilter(
+                mediaId = 2L,
+                mediaType = MediaType.VIDEO,
+                positionMs = 0L,
+                durationMs = 10_000L,
+                isFavorite = true,
+                filter = MediaSearchFilter.UNFINISHED,
+                favoritesOnly = true,
+                allowedMediaIds = allowed,
+            ),
+        )
         assertFalse(
             MediaSearchPolicy.matchesFilter(
                 mediaId = 2L,
@@ -523,6 +552,7 @@ class MediaSearchPolicyTest {
                 filter = MediaSearchFilter.UNFINISHED,
                 favoritesOnly = true,
                 allowedMediaIds = allowed,
+                lastPlayedAt = 1_700_000_000_000L,
             ),
         )
         assertTrue(

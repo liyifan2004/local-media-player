@@ -81,6 +81,21 @@ class FolderRemovalUndoTest {
     }
 
     @Test
+    fun media_undo_keeps_tag_snapshot_for_removed_items_only() {
+        val removed = listOf(item(1L))
+        val undo = mediaUndoFor(
+            result = MediaRemovalResult(
+                requestedCount = 2,
+                removedCount = 1,
+                removedItems = removed,
+            ),
+            message = "已从媒体库移除 1 项媒体",
+            tagIdsByMedia = mapOf(1L to setOf(5L), 9L to setOf(7L)),
+        )
+        assertEquals(mapOf(1L to setOf(5L)), undo?.tagIdsByMedia)
+    }
+
+    @Test
     fun restored_message_reports_restored_count() {
         assertEquals("已恢复 3 项媒体", restoredMessage(3))
     }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状、heightIn）、Material3（Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.platform.LocalDensity、ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 与 stackActions 参数）、shouldStackFolderMediaRowActions 纯规则；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡标题按 titleSmall 两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；非多选态提供可见 48dp 更多操作按钮且保留长按快捷方式，菜单统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标（网格卡底部操作行与更多按钮作为整卡 combinedClickable 的同级叠加节点，避免遮挡左上角观看状态徽标与嵌套点击热区）、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（标志由列表容器经 shouldStackFolderMediaRowActions 计算传入，行内不再 BoxWithConstraints；RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡标题按 titleSmall 两行行高预留最小高度并支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；非多选态提供可见 48dp 更多操作按钮且保留长按快捷方式，菜单统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标（网格卡底部操作行与更多按钮作为整卡 combinedClickable 的同级叠加节点，避免遮挡左上角观看状态徽标与嵌套点击热区）、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（标志由列表容器经 shouldStackFolderMediaRowActions 计算传入，行内不再 BoxWithConstraints；RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定；递归搜索命中子目录媒体时在标题下展示其相对目录路径。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -149,6 +149,7 @@ internal fun MediaGridTile(
     onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     highlightQuery: String = "",
+    searchSubpath: String = "",
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
     onRequestRename: (() -> Unit)? = null,
@@ -254,6 +255,16 @@ internal fun MediaGridTile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (searchSubpath.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = searchSubpath,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(Spacing.s4))
         MediaMetaText(item = item)
         if (!isSelectionMode) {
@@ -410,6 +421,7 @@ internal fun MediaListRow(
     onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     highlightQuery: String = "",
+    searchSubpath: String = "",
     sortField: MediaSortField = MediaSortField.NAME,
     tags: List<TagSummary> = emptyList(),
     onEditTags: (() -> Unit)? = null,
@@ -489,6 +501,7 @@ internal fun MediaListRow(
                         isSelected = isSelected,
                         progress = progress,
                         highlightQuery = highlightQuery,
+                        searchSubpath = searchSubpath,
                         baseMetaText = baseMetaText,
                         sortMetaText = sortMetaText,
                         tags = tags,
@@ -540,6 +553,7 @@ internal fun MediaListRow(
                         isSelected = isSelected,
                         progress = progress,
                         highlightQuery = highlightQuery,
+                        searchSubpath = searchSubpath,
                         baseMetaText = baseMetaText,
                         sortMetaText = sortMetaText,
                         tags = tags,
@@ -639,6 +653,7 @@ private fun RowScope.MediaListRowBody(
     isSelected: Boolean,
     progress: Float,
     highlightQuery: String,
+    searchSubpath: String,
     baseMetaText: String,
     sortMetaText: String,
     tags: List<TagSummary>,
@@ -690,6 +705,16 @@ private fun RowScope.MediaListRowBody(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (searchSubpath.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = searchSubpath,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Spacer(Modifier.height(Spacing.s4))
         MediaMetaText(item = item)
         Spacer(Modifier.height(Spacing.s4))

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
 [OUTPUT]: 导出 HiddenMediaRoute、HiddenMediaScreen 与 internal shouldStackHiddenRowActions 纯规则
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行卡片经 AppCardContainer 渲染，宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，以 onFocusChanged 实际焦点状态判定成功，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行采用无卡片平铺行（AppList 112×63 缩略图与行内边距，与搜索/历史/收藏一致），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，以 onFocusChanged 实际焦点状态判定成功，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,7 +101,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppList
 
@@ -114,9 +115,10 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var showUnhideAllConfirm by rememberSaveable { mutableStateOf(false) }
+    val unhideAllTriggerRequester = remember { FocusRequester() }
 
     LaunchedEffect(viewModel) {
-        viewModel.messages.collect { message ->
+        viewModel.messages.collectLatest { message ->
             val quantity = message.quantity
             val text = when {
                 quantity != null -> context.resources.getQuantityString(
@@ -127,6 +129,7 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 message.args.isEmpty() -> context.getString(message.resId)
                 else -> context.getString(message.resId, *message.args.toTypedArray())
             }
+            snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(text)
         }
     }
@@ -149,12 +152,14 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 showUnhideAllConfirm = true
             }
         },
+        unhideAllFocusRequester = unhideAllTriggerRequester,
     )
     if (showUnhideAllConfirm) {
         val ids = uiState.items.map { it.id }
         AppAlertDialog(
             onDismissRequest = { showUnhideAllConfirm = false },
             initialFocus = AlertDialogInitialFocus.DISMISS,
+            returnFocusRequester = unhideAllTriggerRequester,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
@@ -163,6 +168,7 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
                 Text(
                     text = stringResource(R.string.hidden_unhide_all_confirm_title),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {
@@ -218,6 +224,7 @@ internal fun HiddenMediaScreen(
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     operationBusy: Boolean = false,
+    unhideAllFocusRequester: FocusRequester? = null,
 ) {
     val initialFocusKey = when {
         isLoading -> "loading"
@@ -263,7 +270,15 @@ internal fun HiddenMediaScreen(
                         AppTextButton(
                             onClick = onUnhideAll,
                             enabled = !operationBusy,
-                            modifier = Modifier.heightIn(min = Spacing.s48),
+                            modifier = Modifier
+                                .heightIn(min = Spacing.s48)
+                                .then(
+                                    if (unhideAllFocusRequester != null) {
+                                        Modifier.focusRequester(unhideAllFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
                             Text(
                                 text = stringResource(R.string.hidden_unhide_all),
@@ -455,46 +470,50 @@ private fun HiddenMediaRow(
     stackActions: Boolean,
 ) {
     val unhideDescription = stringResource(R.string.hidden_unhide_content_description, item.title)
-    AppCardContainer(padding = Spacing.none) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (stackActions) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(Spacing.s12),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HiddenMediaRowInfo(item = item)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = Spacing.s12,
-                                end = Spacing.s12,
-                                bottom = Spacing.s8,
-                            ),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        HiddenMediaUnhideButton(
-                            enabled = enabled,
-                            description = unhideDescription,
-                            onUnhide = onUnhide,
-                        )
-                    }
-                }
-            } else {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (stackActions) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.padding(Spacing.s12),
+                    modifier = Modifier.padding(
+                        horizontal = AppList.rowPaddingHorizontal,
+                        vertical = AppList.rowPaddingVertical,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HiddenMediaRowInfo(item = item)
-                    Spacer(Modifier.width(AppSpacing.inlineGap))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = AppList.rowPaddingHorizontal,
+                            end = AppList.rowPaddingHorizontal,
+                            bottom = Spacing.s8,
+                        ),
+                    horizontalArrangement = Arrangement.End,
+                ) {
                     HiddenMediaUnhideButton(
                         enabled = enabled,
                         description = unhideDescription,
                         onUnhide = onUnhide,
                     )
                 }
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(
+                    horizontal = AppList.rowPaddingHorizontal,
+                    vertical = AppList.rowPaddingVertical,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HiddenMediaRowInfo(item = item)
+                Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
+                HiddenMediaUnhideButton(
+                    enabled = enabled,
+                    description = unhideDescription,
+                    onUnhide = onUnhide,
+                )
             }
         }
     }
@@ -505,7 +524,9 @@ private fun RowScope.HiddenMediaRowInfo(item: MediaItemEntity) {
     MediaThumbnail(
         uri = item.uri,
         mediaType = item.mediaType,
-        modifier = Modifier.size(width = AppList.compactThumbWidth, height = AppList.compactThumbHeight),
+        modifier = Modifier
+            .width(AppList.mediaThumbWidth)
+            .height(AppList.mediaThumbHeight),
         shape = MaterialTheme.shapes.small,
         showBorder = false,
     )

@@ -95,6 +95,11 @@
         <item quantity="other">已隐藏 %1$d 项，可在 设置 &gt; 媒体库 &gt; 隐藏的媒体 中恢复</item>
     </plurals>
     <string name="folder_hide_failed">隐藏操作失败，请重试</string>
+    <plurals name="folder_unhide_success_format">
+        <item quantity="one">已恢复显示 %1$d 项</item>
+        <item quantity="other">已恢复显示 %1$d 项</item>
+    </plurals>
+    <string name="folder_unhide_failed">恢复显示失败，请重试</string>
     <plurals name="folder_remove_selected_state_description">
         <item quantity="one">从媒体库移除所选 %1$d 项</item>
         <item quantity="other">从媒体库移除所选 %1$d 项</item>

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,6 +59,7 @@ internal fun RenameMediaDialog(
     onConfirm: (String) -> Unit,
     onInputChange: () -> Unit,
     onDismiss: () -> Unit,
+    returnFocusRequester: FocusRequester? = null,
 ) {
     val mediaId = state.mediaId ?: return
     var title by rememberSaveable(mediaId) { mutableStateOf(state.initialTitle) }
@@ -118,6 +120,7 @@ internal fun RenameMediaDialog(
     AppAlertDialog(
         onDismissRequest = { if (!state.busy) onDismiss() },
         initialFocus = AlertDialogInitialFocus.NONE,
+        returnFocusRequester = returnFocusRequester,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
@@ -126,6 +129,7 @@ internal fun RenameMediaDialog(
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
             )
         },
         text = {

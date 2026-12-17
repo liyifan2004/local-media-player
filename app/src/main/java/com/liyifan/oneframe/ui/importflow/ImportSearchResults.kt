@@ -1,22 +1,25 @@
 /*
 [INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues/verticalScroll/rememberScrollState）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片，支持传入本地化 rootLabel）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；标题、路径与卡片统一叠加 groupedInset 与 rowContentInset 形成 16dp 栅格；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数（SectionHeader 合并子节点）与无结果空态由 EmptyState 统一播报 polite liveRegion，无结果空态可滚动并消费 bottomInset/IME 避免键盘遮挡清除按钮；空态与计数文案取自字符串资源。
+[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；标题、路径与卡片统一叠加 groupedInset 与 rowContentInset 形成 16dp 栅格；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数（SectionHeader 合并子节点）与无结果空态由 EmptyState 统一播报 polite liveRegion，无结果空态可滚动并消费 bottomInset/IME 避免键盘遮挡清除按钮；空态与计数文案取自字符串资源；列表与空态按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,12 +40,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderTreeSearchRow
 import com.liyifan.oneframe.domain.ImportFolderTreeNode
 import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
@@ -68,32 +73,6 @@ internal fun FolderSearchResults(
     enabled: Boolean = true,
     bottomInset: Dp = Spacing.none,
 ) {
-    if (rows.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = AppSpacing.screenHorizontal,
-                    end = AppSpacing.screenHorizontal,
-                    bottom = bottomInset,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            EmptyState(
-                icon = AppIcons.Search,
-                title = stringResource(R.string.import_search_no_results_title),
-                description = stringResource(R.string.import_search_no_results_description),
-                action = {
-                    AppPrimaryButton(
-                        text = stringResource(R.string.import_clear_search),
-                        onClick = onClearSearch,
-                    )
-                },
-            )
-        }
-        return
-    }
     val matchedRows = remember(rows) { rows.filter { it.matched } }
     val fallbackRootLabel = remember(rows) { rows.firstOrNull()?.node?.name.orEmpty() }
     val resolvedRootLabel = rootLabel.ifEmpty { fallbackRootLabel }
@@ -101,9 +80,46 @@ internal fun FolderSearchResults(
         normalizeImportedFolderPaths(importedSourcePaths)
     }
     val pathSeparator = stringResource(R.string.import_search_path_separator)
-    LazyColumn(
-        modifier = modifier.focusRestorer(),
-        contentPadding = PaddingValues(
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+        val contentModifier = if (maxContentWidth != null) {
+            Modifier
+                .fillMaxHeight()
+                .widthIn(max = maxContentWidth.dp)
+                .fillMaxWidth()
+        } else {
+            Modifier.fillMaxSize()
+        }
+        if (rows.isEmpty()) {
+            Box(
+                modifier = contentModifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = AppSpacing.screenHorizontal,
+                        end = AppSpacing.screenHorizontal,
+                        bottom = bottomInset,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyState(
+                    icon = AppIcons.Search,
+                    title = stringResource(R.string.import_search_no_results_title),
+                    description = stringResource(R.string.import_search_no_results_description),
+                    action = {
+                        AppPrimaryButton(
+                            text = stringResource(R.string.import_clear_search),
+                            onClick = onClearSearch,
+                        )
+                    },
+                )
+            }
+        } else {
+        LazyColumn(
+            modifier = contentModifier.focusRestorer(),
+            contentPadding = PaddingValues(
             start = AppLayout.groupedInset,
             end = AppLayout.groupedInset,
             top = AppSpacing.screenTop,
@@ -176,6 +192,8 @@ internal fun FolderSearchResults(
                     )
                 }
             }
+        }
+        }
         }
     }
 }

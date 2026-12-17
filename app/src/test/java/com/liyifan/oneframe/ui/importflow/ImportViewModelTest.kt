@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.importflow
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.domain.MediaType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +161,26 @@ class ImportViewModelTest {
         )
         assertEquals(ImportNotice.Failed("io"), failedLeft.pendingNotice)
         assertNull(failedLeft.errorMessage)
+    }
+
+    @Test
+    fun import_task_state_maps_terminal_states_to_notices_only() {
+        val summary = ImportSummary(
+            foldersImported = 1,
+            foldersReused = 0,
+            filesImported = 2,
+            filesSkipped = 1,
+        )
+        assertNull(importTaskStateNotice(ImportTaskState.Idle))
+        assertNull(importTaskStateNotice(ImportTaskState.Running))
+        assertEquals(
+            ImportNotice.Succeeded(summary),
+            importTaskStateNotice(ImportTaskState.Succeeded(summary, setOf("Movies"))),
+        )
+        assertEquals(
+            ImportNotice.Failed("io"),
+            importTaskStateNotice(ImportTaskState.Failed("io")),
+        )
     }
 
     private fun candidate(

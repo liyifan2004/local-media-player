@@ -17,6 +17,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,7 +57,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -68,6 +73,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaType
@@ -77,19 +84,29 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 仅在弹窗首次打开时判定是否自动聚焦主输入框：TV/键盘始终聚焦，触屏仅首次打开且确无历史时聚焦。 */
 internal fun shouldAutoFocusNetworkMediaInput(
     televisionOrKeyboardInput: Boolean,
     entriesEmptyAtOpen: Boolean,
 ): Boolean = televisionOrKeyboardInput || entriesEmptyAtOpen
+
+/** 行宽低于阈值或大字号时把网络媒体行的编辑/收藏/删除按钮移至信息下方。 */
+internal fun shouldStackNetworkMediaRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
+    availableWidthDp < CompactNetworkRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
+
+private val CompactNetworkRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
+private const val LargeFontScaleThreshold = 1.3f
 
 @Composable
 internal fun networkUrlErrorMessage(error: NetworkUrlError): String =
@@ -105,7 +122,7 @@ internal fun networkUrlErrorMessageRes(error: NetworkUrlError): Int = when (erro
     NetworkUrlError.MISSING_HOST -> R.string.home_network_error_missing_host
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun NetworkMediaDialog(
     onPlay: (NetworkMediaEntry) -> Unit,
@@ -123,10 +140,10 @@ internal fun NetworkMediaDialog(
         }
     }
     var url by rememberSaveable { mutableStateOf("") }
-    val trimmed = url.trim()
-    val validation = if (trimmed.isEmpty()) null else NetworkMediaPolicy.validateNetworkUrl(url)
-    val errorMessage = validation?.let { networkUrlErrorMessage(it) }
-    val canPlay = trimmed.isNotEmpty() && validation == null
+    var showUrlError by rememberSaveable { mutableStateOf(false) }
+    var urlTouched by remember { mutableStateOf(false) }
+    val validation = NetworkMediaPolicy.validateNetworkUrl(url)
+    val errorMessage = if (showUrlError) validation?.let { networkUrlErrorMessage(it) } else null
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
@@ -135,16 +152,14 @@ internal fun NetworkMediaDialog(
         SharedPreferencesNetworkMediaHistoryStore(context.applicationContext)
     }
     var entries by remember(historyStore, networkFallbackTitle) {
-        mutableStateOf(
-            NetworkMediaHistoryPolicy.sortEntries(
-                historyStore.load(),
-                fallbackTitle = networkFallbackTitle,
-            ),
-        )
+        mutableStateOf(emptyList<NetworkMediaEntry>())
     }
+    var entriesLoaded by remember(historyStore, networkFallbackTitle) { mutableStateOf(false) }
     var limitNotice by rememberSaveable { mutableStateOf<String?>(null) }
     var showClearRecentConfirm by rememberSaveable { mutableStateOf(false) }
     var editingEntryUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingTriggerRequester by remember { mutableStateOf<FocusRequester?>(null) }
+    val clearRecentTriggerRequester = remember { FocusRequester() }
     val editingEntry = editingEntryUrl?.let { url ->
         entries.firstOrNull { entry -> NetworkMediaHistoryPolicy.urlKey(entry.url) == NetworkMediaHistoryPolicy.urlKey(url) }
     }
@@ -212,11 +227,17 @@ internal fun NetworkMediaDialog(
         }
     }
     val submit = {
-        val checked = NetworkMediaPolicy.validateNetworkUrl(url)
-        if (checked == null) {
-            val normalized = url.trim()
-            val saved = NetworkMediaHistoryPolicy.savedMetadataFor(entries, normalized)
-            playUrl(normalized, saved?.title, saved?.mediaType)
+        if (entriesLoaded) {
+            val checked = NetworkMediaPolicy.validateNetworkUrl(url)
+            if (checked == null) {
+                showUrlError = false
+                val normalized = url.trim()
+                val saved = NetworkMediaHistoryPolicy.savedMetadataFor(entries, normalized)
+                playUrl(normalized, saved?.title, saved?.mediaType)
+            } else {
+                showUrlError = true
+                runCatching { focusRequester.requestFocus() }
+            }
         }
     }
     val hasRecent = entries.any { !it.isFavorite }
@@ -226,9 +247,29 @@ internal fun NetworkMediaDialog(
     LaunchedEffect(rendered) {
         if (!rendered) {
             entriesEmptyAtOpen.value = null
+            entries = emptyList()
+            entriesLoaded = false
+            url = ""
+            showUrlError = false
+            urlTouched = false
+            limitNotice = null
+            showClearRecentConfirm = false
+            editingEntryUrl = null
+            editingTriggerRequester = null
+            snackbarHostState.currentSnackbarData?.dismiss()
             return@LaunchedEffect
         }
-        val initialEmpty = entriesEmptyAtOpen.value ?: entries.isEmpty().also {
+        showUrlError = false
+        urlTouched = false
+        val loaded = withContext(Dispatchers.IO) {
+            NetworkMediaHistoryPolicy.sortEntries(
+                historyStore.load(),
+                fallbackTitle = networkFallbackTitle,
+            )
+        }
+        entries = loaded
+        entriesLoaded = true
+        val initialEmpty = entriesEmptyAtOpen.value ?: loaded.isEmpty().also {
             entriesEmptyAtOpen.value = it
         }
         if (!shouldAutoFocusNetworkMediaInput(televisionOrKeyboardInput, initialEmpty)) {
@@ -269,9 +310,19 @@ internal fun NetworkMediaDialog(
             Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             AppOutlinedTextField(
                 value = url,
-                onValueChange = { url = it },
+                onValueChange = {
+                    url = it
+                    showUrlError = false
+                },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        if (state.isFocused) {
+                            urlTouched = true
+                        } else if (urlTouched) {
+                            showUrlError = true
+                        }
+                    }
                     .focusRequester(focusRequester)
                     .semantics {
                         if (errorMessage != null) error(errorMessage)
@@ -287,9 +338,12 @@ internal fun NetworkMediaDialog(
                 ),
                 keyboardActions = KeyboardActions(
                     onDone = {
-                        if (canPlay) {
+                        if (NetworkMediaPolicy.validateNetworkUrl(url) == null && entriesLoaded) {
                             submit()
                             focusManager.clearFocus()
+                        } else {
+                            showUrlError = true
+                            runCatching { focusRequester.requestFocus() }
                         }
                     },
                 ),
@@ -308,10 +362,10 @@ internal fun NetworkMediaDialog(
                 color = appColors.textTertiary,
             )
             Spacer(Modifier.height(Spacing.s12))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(Spacing.s8),
             ) {
                 AppTextButton(
                     onClick = onDismiss,
@@ -327,84 +381,110 @@ internal fun NetworkMediaDialog(
                 AppPrimaryButton(
                     text = stringResource(R.string.home_play_action),
                     onClick = submit,
-                    enabled = canPlay,
+                    enabled = entriesLoaded,
+                    modifier = Modifier.padding(start = Spacing.s8),
                 )
             }
             Spacer(Modifier.height(Spacing.s12))
-            if (entries.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.home_network_empty_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_network_history_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = appColors.textPrimary,
+            when {
+                !entriesLoaded -> {
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() },
-                    )
-                    if (hasRecent) {
-                        AppTextButton(
-                            onClick = { showClearRecentConfirm = true },
-                            modifier = Modifier.heightIn(min = Spacing.s48),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_network_clear_recent),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = appColors.textSecondary,
-                            )
-                        }
+                            .fillMaxWidth()
+                            .heightIn(min = Spacing.s96),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        DelayedLoadingIndicator()
                     }
                 }
-                Text(
-                    text = stringResource(R.string.home_network_history_limit_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    modifier = Modifier.padding(bottom = Spacing.s4),
-                )
-                if (limitNotice != null) {
-                    AppStatusMessage(
-                        text = limitNotice.orEmpty(),
-                        severity = AppMessageSeverity.WARNING,
-                        modifier = Modifier.padding(bottom = Spacing.s4),
+                entries.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.home_network_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
                     )
                 }
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    entries.forEach { entry ->
-                        NetworkMediaHistoryRow(
-                            entry = entry,
-                            onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
-                            onToggleFavorite = {
-                                val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
-                                val wasFavorite = entries.firstOrNull {
-                                    NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
-                                }?.isFavorite == true
-                                val updated = NetworkMediaHistoryPolicy.toggleFavorite(
-                                    entries,
-                                    entry.url,
-                                    fallbackTitle = networkFallbackTitle,
-                                )
-                                persistHistory(updated)
-                                val nowFavorite = updated.any {
-                                    NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
-                                        it.isFavorite
-                                }
-                                limitNotice = if (!wasFavorite && !nowFavorite) {
-                                    favoriteLimitNotice
-                                } else {
-                                    null
-                                }
-                            },
-                            onEdit = { editingEntryUrl = entry.url },
-                            onRemove = { removeEntry(entry) },
+                else -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.home_network_history_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = appColors.textPrimary,
+                            modifier = Modifier.semantics { heading() },
                         )
+                        if (hasRecent) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                AppTextButton(
+                                    onClick = { showClearRecentConfirm = true },
+                                    modifier = Modifier
+                                        .heightIn(min = Spacing.s48)
+                                        .focusRequester(clearRecentTriggerRequester),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.home_network_clear_recent),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = appColors.textSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.home_network_history_limit_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                        modifier = Modifier.padding(bottom = Spacing.s4),
+                    )
+                    if (limitNotice != null) {
+                        AppStatusMessage(
+                            text = limitNotice.orEmpty(),
+                            severity = AppMessageSeverity.WARNING,
+                            modifier = Modifier.padding(bottom = Spacing.s4),
+                        )
+                    }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackActions = shouldStackNetworkMediaRowActions(
+                            availableWidthDp = maxWidth.value,
+                            fontScale = LocalDensity.current.fontScale,
+                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            entries.forEach { entry ->
+                                NetworkMediaHistoryRow(
+                                    entry = entry,
+                                    stackActions = stackActions,
+                                    onPlay = { playUrl(entry.url, entry.title, entry.mediaType) },
+                                    onToggleFavorite = {
+                                        val entryKey = NetworkMediaHistoryPolicy.urlKey(entry.url)
+                                        val wasFavorite = entries.firstOrNull {
+                                            NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey
+                                        }?.isFavorite == true
+                                        val updated = NetworkMediaHistoryPolicy.toggleFavorite(
+                                            entries,
+                                            entry.url,
+                                            fallbackTitle = networkFallbackTitle,
+                                        )
+                                        persistHistory(updated)
+                                        val nowFavorite = updated.any {
+                                            NetworkMediaHistoryPolicy.urlKey(it.url) == entryKey &&
+                                                it.isFavorite
+                                        }
+                                        limitNotice = if (!wasFavorite && !nowFavorite) {
+                                            favoriteLimitNotice
+                                        } else {
+                                            null
+                                        }
+                                    },
+                                    onEdit = { requester ->
+                                        editingTriggerRequester = requester
+                                        editingEntryUrl = entry.url
+                                    },
+                                    onRemove = { removeEntry(entry) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -421,6 +501,7 @@ internal fun NetworkMediaDialog(
         AppAlertDialog(
             onDismissRequest = { showClearRecentConfirm = false },
             initialFocus = AlertDialogInitialFocus.DISMISS,
+            returnFocusRequester = clearRecentTriggerRequester,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
@@ -489,6 +570,7 @@ internal fun NetworkMediaDialog(
         AppAlertDialog(
             onDismissRequest = { editingEntryUrl = null },
             initialFocus = AlertDialogInitialFocus.NONE,
+            returnFocusRequester = editingTriggerRequester,
             shape = MaterialTheme.shapes.extraLarge,
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
@@ -600,9 +682,10 @@ internal fun NetworkMediaDialog(
 @Composable
 private fun NetworkMediaHistoryRow(
     entry: NetworkMediaEntry,
+    stackActions: Boolean,
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (FocusRequester) -> Unit,
     onRemove: () -> Unit,
 ) {
     val fallbackTitle = stringResource(R.string.media_fallback_network)
@@ -610,55 +693,121 @@ private fun NetworkMediaHistoryRow(
     val displayTitle = entry.title.ifBlank {
         NetworkMediaPolicy.titleFromUrl(entry.url, fallbackTitle)
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = Spacing.s48),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = Spacing.s48)
-                .clickable(
-                    onClickLabel = playLabel,
-                    role = Role.Button,
-                    onClick = onPlay,
-                )
-                .padding(vertical = Spacing.s4),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(
-                        if (entry.isFavorite) R.string.home_network_favorite else R.string.home_network_recent,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (entry.isFavorite) appColors.accent else appColors.textTertiary,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.width(Spacing.s4))
-                Text(
-                    text = displayTitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = appColors.textPrimary,
-                    fontWeight = if (entry.isFavorite) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+    val editTriggerRequester = remember { FocusRequester() }
+    if (stackActions) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            NetworkMediaHistoryInfo(
+                entry = entry,
+                displayTitle = displayTitle,
+                playLabel = playLabel,
+                onPlay = onPlay,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NetworkMediaHistoryActions(
+                    entry = entry,
+                    displayTitle = displayTitle,
+                    editTriggerRequester = editTriggerRequester,
+                    onEdit = { onEdit(editTriggerRequester) },
+                    onToggleFavorite = onToggleFavorite,
+                    onRemove = onRemove,
                 )
             }
-            Text(
-                text = entry.url,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Spacing.s48),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NetworkMediaHistoryInfo(
+                entry = entry,
+                displayTitle = displayTitle,
+                playLabel = playLabel,
+                onPlay = onPlay,
+                modifier = Modifier.weight(1f),
+            )
+            NetworkMediaHistoryActions(
+                entry = entry,
+                displayTitle = displayTitle,
+                editTriggerRequester = editTriggerRequester,
+                onEdit = { onEdit(editTriggerRequester) },
+                onToggleFavorite = onToggleFavorite,
+                onRemove = onRemove,
             )
         }
+    }
+}
+
+@Composable
+private fun NetworkMediaHistoryInfo(
+    entry: NetworkMediaEntry,
+    displayTitle: String,
+    playLabel: String,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .heightIn(min = Spacing.s48)
+            .clickable(
+                onClickLabel = playLabel,
+                role = Role.Button,
+                onClick = onPlay,
+            )
+            .padding(vertical = Spacing.s4),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(
+                    if (entry.isFavorite) R.string.home_network_favorite else R.string.home_network_recent,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (entry.isFavorite) appColors.accent else appColors.textTertiary,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.width(Spacing.s4))
+            Text(
+                text = displayTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = appColors.textPrimary,
+                fontWeight = if (entry.isFavorite) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            text = entry.url,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textTertiary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun NetworkMediaHistoryActions(
+    entry: NetworkMediaEntry,
+    displayTitle: String,
+    editTriggerRequester: FocusRequester,
+    onEdit: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         AppFocusIconButton(
             onClick = onEdit,
-            modifier = Modifier.size(Spacing.s48),
+            modifier = Modifier
+                .size(Spacing.s48)
+                .focusRequester(editTriggerRequester),
         ) {
             Icon(
                 imageVector = AppIcons.Edit,

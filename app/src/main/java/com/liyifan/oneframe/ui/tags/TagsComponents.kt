@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、键盘选项/动作、verticalScroll/rememberScrollState）、Material3（Icon、MaterialTheme、Text）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppCardContainer、AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 TagRow（标签行，经 AppCardContainer 渲染）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）与 TagsSearchEmptyState（无匹配空态）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、可滚动并消费 bottomInset/IME 的无匹配搜索空态（标题说明由 EmptyState 统一播报）与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称。
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框，TV/键盘 Back 先释放焦点）、可滚动并消费 bottomInset/IME 的无匹配搜索空态（标题说明由 EmptyState 统一播报）与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框与编辑弹窗统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@
 package com.liyifan.oneframe.ui.tags
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.releaseFocusOnBack
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,12 +60,19 @@ internal fun TagsSearchField(
     modifier: Modifier = Modifier,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val focusRequester = remember { FocusRequester() }
     AppOutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
+            .releaseFocusOnBack(
+                enabled = televisionOrKeyboardInput,
+                focusManager = focusManager,
+                keyboardController = keyboardController,
+            )
             .focusRequester(focusRequester),
         label = stringResource(R.string.tags_search_placeholder),
         placeholder = stringResource(R.string.tags_search_placeholder_hint),
@@ -133,9 +143,11 @@ internal fun TagsSearchEmptyState(
 internal fun TagRow(
     tag: TagSummary,
     enabled: Boolean,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onEdit: (FocusRequester) -> Unit,
+    onDelete: (FocusRequester) -> Unit,
 ) {
+    val editFocusRequester = remember { FocusRequester() }
+    val deleteFocusRequester = remember { FocusRequester() }
     AppCardContainer(padding = Spacing.none) {
         Row(
             modifier = Modifier.padding(
@@ -165,7 +177,11 @@ internal fun TagRow(
                     color = appColors.textTertiary,
                 )
             }
-            AppFocusIconButton(onClick = onEdit, enabled = enabled) {
+            AppFocusIconButton(
+                onClick = { onEdit(editFocusRequester) },
+                enabled = enabled,
+                modifier = Modifier.focusRequester(editFocusRequester),
+            ) {
                 Icon(
                     imageVector = AppIcons.Edit,
                     contentDescription = stringResource(
@@ -175,7 +191,11 @@ internal fun TagRow(
                     tint = if (enabled) appColors.textSecondary else appColors.textTertiary,
                 )
             }
-            AppFocusIconButton(onClick = onDelete, enabled = enabled) {
+            AppFocusIconButton(
+                onClick = { onDelete(deleteFocusRequester) },
+                enabled = enabled,
+                modifier = Modifier.focusRequester(deleteFocusRequester),
+            ) {
                 Icon(
                     imageVector = AppIcons.DeleteOutline,
                     contentDescription = stringResource(

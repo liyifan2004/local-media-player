@@ -181,7 +181,7 @@ class SearchSortPolicyTest {
             field = MediaSortField.DURATION,
             direction = SortDirection.DESC,
         ) { it }
-        assertEquals(listOf(3L, 2L), sorted.map { it.id })
+        assertEquals(listOf(1L, 3L, 2L), sorted.map { it.id })
     }
 
     @Test

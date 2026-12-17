@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation 无、androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentCoroutinesApi、flow 操作符含 flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
-[POS]: ui/folder 的状态持有者。初始化恢复偏好并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/deselectAll/removeSelectedMedia/undoLastRemoval/undoLastHide/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath 与 internal 常量 FOLDER_STATE_CURRENT_PATH（folder_current_path）
+[POS]: ui/folder 的状态持有者。初始化恢复偏好并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，创建即把当前路径写入 FOLDER_STATE_CURRENT_PATH（供导航层读取目录条目真实路径），后续写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 保存隐藏 id 快照并发出带「撤销」消息，undoLastHide 恢复显示；removeSelectedMedia 移除前快照标签关联，undoLastRemoval 恢复条目与标签关联；deselectAll 只清空选择保持多选。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -158,6 +158,7 @@ class FolderViewModel(
     }
     private val _messages = Channel<FolderMessage>(Channel.BUFFERED)
     private val _pendingUndo = MutableStateFlow<MediaUndo?>(null)
+    private var pendingHideUndoIds: List<Long> = emptyList()
     private val tagSummaries = MutableStateFlow<List<TagSummary>>(emptyList())
     private val tagContext = combine(
         repository.tags.observeMediaTagPairs(),
@@ -583,6 +584,11 @@ class FolderViewModel(
         selectedIds.value = MediaSelectionPolicy.selectAll(targets)
     }
 
+    /** 只清空已选条目并保持多选模式，供操作栏「取消全选」使用。 */
+    fun deselectAll() {
+        selectedIds.value = emptySet()
+    }
+
     /** 清空多选集合并退出多选模式，同时关闭打标签与编辑标题弹层并清理临时状态。 */
     fun clearSelection() {
         selectedIds.value = emptySet()
@@ -781,16 +787,39 @@ class FolderViewModel(
         launchBatch(FolderMessage.LocalizedInfo(R.string.folder_hide_failed)) {
             val affected = repository.setHiddenBatch(ids = visibleSelectedIds, hidden = true)
             if (affected > 0) {
+                pendingHideUndoIds = visibleSelectedIds.toList()
                 clearSelection()
                 postMessage(
-                    FolderMessage.LocalizedInfo(
+                    FolderMessage.LocalizedUndoable(
                         R.plurals.folder_hide_success_format,
+                        listOf(affected),
+                        quantity = affected,
+                        undoAction = FolderUndoAction.HIDE,
+                    ),
+                )
+            } else {
+                postMessage(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
+            }
+        }
+    }
+
+    /** 撤销最近一次批量隐藏：按快照恢复显示；无快照或批量操作进行中直接返回，失败保留快照并提示重试。 */
+    fun undoLastHide() {
+        val ids = pendingHideUndoIds
+        if (ids.isEmpty()) return
+        launchBatch(FolderMessage.LocalizedInfo(R.string.folder_unhide_failed)) {
+            val affected = repository.setHiddenBatch(ids = ids, hidden = false)
+            if (affected > 0) {
+                pendingHideUndoIds = emptyList()
+                postMessage(
+                    FolderMessage.LocalizedInfo(
+                        R.plurals.folder_unhide_success_format,
                         listOf(affected),
                         quantity = affected,
                     ),
                 )
             } else {
-                postMessage(FolderMessage.LocalizedInfo(R.string.folder_hide_failed))
+                postMessage(FolderMessage.LocalizedInfo(R.string.folder_unhide_failed))
             }
         }
     }
@@ -805,10 +834,11 @@ class FolderViewModel(
         val mediaIds = MediaSelectionPolicy.selectedMediaIds(state.selectedIds, targets)
         if (mediaIds.isEmpty()) return
         launchBatch(FolderMessage.LocalizedInfo(R.string.folder_removal_failed)) {
+            val tagSnapshot = repository.tags.getTagIdsForMedia(mediaIds)
             val result = repository.removeMediaByIds(mediaIds)
             clearSelection()
             val text = removalMessage(result)
-            val undo = mediaUndoFor(result, text)
+            val undo = mediaUndoFor(result, text, tagSnapshot)
             _pendingUndo.value = undo
             postMessage(removalFolderMessage(result, undoable = undo != null))
         }
@@ -822,6 +852,11 @@ class FolderViewModel(
         val undo = _pendingUndo.value ?: return
         launchBatch(FolderMessage.LocalizedInfo(R.string.folder_restore_failed)) {
             repository.restoreMediaItems(undo.items)
+            undo.tagIdsByMedia.forEach { (mediaId, tagIds) ->
+                if (tagIds.isNotEmpty()) {
+                    repository.tags.setTagsForMedia(listOf(mediaId), tagIds)
+                }
+            }
             _pendingUndo.value = null
             postMessage(
                 FolderMessage.LocalizedInfo(

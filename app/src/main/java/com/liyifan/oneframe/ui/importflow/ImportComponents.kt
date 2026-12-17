@@ -85,6 +85,7 @@ internal fun ImportBottomBar(
     selectedFolderNames: List<String> = emptyList(),
     onShowSelections: (() -> Unit)? = null,
     importButtonModifier: Modifier = Modifier,
+    selectionsButtonModifier: Modifier = Modifier,
 ) {
     Surface(color = appColors.surface) {
         Column(
@@ -158,7 +159,9 @@ internal fun ImportBottomBar(
                             if (onShowSelections != null) {
                                 AppTextButton(
                                     onClick = onShowSelections,
-                                    modifier = Modifier.heightIn(min = Spacing.s48),
+                                    modifier = Modifier
+                                        .heightIn(min = Spacing.s48)
+                                        .then(selectionsButtonModifier),
                                 ) {
                                     Text(
                                         text = stringResource(R.string.import_selected_folders_manage),

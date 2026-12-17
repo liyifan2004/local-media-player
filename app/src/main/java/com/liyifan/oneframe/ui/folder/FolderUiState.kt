@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
-[OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
+[OUTPUT]: 导出 toSelectionTarget、MediaUndo（含标签关联快照）、FolderUndoAction、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable，可撤销消息携带撤销动作）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
 [POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,17 +28,28 @@ internal fun MediaItemEntity.toSelectionTarget(): MediaSelectionTarget = MediaSe
     durationMs = durationMs,
 )
 
-/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用。 */
+/** 最近一次成功批量移除的完整实体快照，供撤销恢复使用；标签关联按媒体 id 一并快照。 */
 data class MediaUndo(
     val items: List<MediaItemEntity>,
     val message: String,
+    val tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
 )
+
+/** Snackbar「撤销」操作对应的动作类型。 */
+enum class FolderUndoAction {
+    REMOVAL,
+    HIDE,
+}
 
 /** 目录页一次性提示消息；Undoable/LocalizedUndoable 由页面展示带「撤销」操作的 Snackbar。 */
 sealed interface FolderMessage {
     /** 纯文本消息内容；Localized 消息由 resolveText 按当前语言资源解析。 */
     val text: String
         get() = ""
+
+    /** 撤销动作类型；仅可撤销消息有意义，默认恢复移除。 */
+    val undoAction: FolderUndoAction
+        get() = FolderUndoAction.REMOVAL
 
     data class Info(override val text: String) : FolderMessage
 
@@ -54,17 +65,26 @@ sealed interface FolderMessage {
         val resId: Int,
         val args: List<Any> = emptyList(),
         val quantity: Int? = null,
+        override val undoAction: FolderUndoAction = FolderUndoAction.REMOVAL,
     ) : FolderMessage
 }
 
 internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"
 internal const val RESTORE_FAILED_MESSAGE = "恢复失败，请重试"
 
-internal fun mediaUndoFor(result: MediaRemovalResult, message: String): MediaUndo? =
+internal fun mediaUndoFor(
+    result: MediaRemovalResult,
+    message: String,
+    tagIdsByMedia: Map<Long, Set<Long>> = emptyMap(),
+): MediaUndo? =
     if (result.removedItems.isEmpty()) {
         null
     } else {
-        MediaUndo(items = result.removedItems, message = message)
+        MediaUndo(
+            items = result.removedItems,
+            message = message,
+            tagIdsByMedia = tagIdsByMedia.filterKeys { id -> result.removedItems.any { it.id == id } },
+        )
     }
 
 internal fun removalMessage(result: MediaRemovalResult): String = when {
