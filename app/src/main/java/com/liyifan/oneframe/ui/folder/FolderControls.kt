@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（AlertDialog/DropdownMenu/DropdownMenuItem/IconButton/TextButton/Text/Icon）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）
-[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel（非 Composable 中文映射，保留给纯逻辑）、可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」「导出 M3U 播放列表」与「导入 M3U 播放列表」，导出项在导出进行中禁用、导入项在导入进行中禁用并附语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗，只接受状态与回调，不持有业务状态。
+[OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel（非 Composable 中文映射，保留给纯逻辑）、可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[POS]: ui/folder 的页头与批量操作控件层。排序菜单项、顶栏 48dp 强调色 PlayArrow 播放入口 PlayQueueMenu（当前可见媒体非空时显示，下拉菜单提供 48dp 的「播放全部」「随机播放」「导出 M3U 播放列表」与「导入 M3U 播放列表」，导出项在导出进行中禁用、导入项在导入进行中禁用并附语义描述）、横向滚动筛选芯片行（观看状态/媒体类型/仅收藏/标签筛选入口与下拉菜单，标签芯片显示「标签：名称」并含 48dp 触达与语义描述）、多选批量操作栏（全选切换、固定「全选」按钮与可横向滚动操作区防窄屏裁剪、按选中项收藏状态切换的收藏操作、仅选中单个媒体时显示的 48dp 编辑标题入口、位于收藏与移除之间的 48dp 标签入口与错误色移除入口）与移除所选媒体确认弹窗、标记为未观看确认弹窗（说明清零所选 N 项进度并移出播放历史且不可撤销，取消/错误色确认按钮与 48dp 高度），只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -708,6 +708,65 @@ internal fun RemoveSelectedMediaDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
+                Text(cancelText, color = appColors.textSecondary)
+            }
+        },
+    )
+}
+
+@Composable
+internal fun MarkUnwatchedConfirmDialog(
+    selectedCount: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dialogTitle = stringResource(R.string.folder_mark_unwatched_dialog_title)
+    val dialogMessage = stringResource(
+        R.string.folder_mark_unwatched_dialog_message,
+        selectedCount,
+    )
+    val confirmStateDescription = stringResource(
+        R.string.folder_mark_unwatched_dialog_confirm_state_description,
+        selectedCount,
+    )
+    val confirmText = stringResource(R.string.folder_mark_unwatched_confirm)
+    val cancelText = stringResource(R.string.folder_cancel)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = dialogTitle,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        text = {
+            Text(
+                text = dialogMessage,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                modifier = Modifier
+                    .heightIn(min = Spacing.s48)
+                    .semantics {
+                        stateDescription = confirmStateDescription
+                    },
+            ) {
+                Text(confirmText, color = appColors.error, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = Spacing.s48),
+            ) {
                 Text(cancelText, color = appColors.textSecondary)
             }
         },

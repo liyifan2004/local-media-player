@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext；依赖 data.AppSettingsRepository 与 data.MediaRepository；依赖 domain.AppSettingsBackup、domain.LibraryBackup 与 domain.BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 Dispatchers.IO、launch、withContext 与 ByteArrayOutputStream
-[OUTPUT]: 导出 SettingsBackupControls（含备份结果文案、媒体库备份可用性开关与四个导出/导入回调）、rememberSettingsBackupControls 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；解码失败按 BackupDecodeError 与可选 fieldName/position 映射中英资源，未知类型回退原 message；媒体库备份导出经 MediaRepository.backup.exportLibraryBackupEntries、导入经 MediaRepository.backup.importLibraryBackup；导出/导入文案涵盖进度、收藏与标签，并在导入结果中追加新增标签关联数与标签失败数提示。
+[INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（AlertDialog、MaterialTheme、Text、TextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、Dispatchers.IO、combine、first、launch 与 withContext
+[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen，SettingsScreen 在页面外挂载 BackupImportConfirmDialog；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源；解码失败按 BackupDecodeError 与可选 fieldName/position 映射中英资源，未知类型回退原 message；设置与媒体库导入解码成功后均只保存待确认数据（媒体库同时基于现有可见与隐藏媒体 URI 经 LibraryBackup.mergeIntoExisting 计算覆盖与跳过预览），确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库：设置经 AppSettingsRepository.applyBackup，媒体库经 MediaRepository.backup.importLibraryBackup 并回传新增标签关联数与标签失败数；取消或返回键仅清空待确认数据不写库；导出经 MediaRepository.backup.exportLibraryBackupEntries。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,22 +11,42 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AppSettingsBackup
 import com.liyifan.oneframe.domain.BackupDecodeError
 import com.liyifan.oneframe.domain.LibraryBackup
+import com.liyifan.oneframe.domain.LibraryBackupEntry
+import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.appColors
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,6 +54,18 @@ private const val BACKUP_FILE_NAME = "oneframe-settings.json"
 private const val LIBRARY_BACKUP_FILE_NAME = "oneframe-library-backup.json"
 private const val SETTINGS_BACKUP_LIMIT_LABEL = "64KB"
 private const val LIBRARY_BACKUP_LIMIT_LABEL = "512KB"
+
+internal sealed interface PendingBackupImport {
+    data class SettingsImport(val settings: AppSettings) : PendingBackupImport
+
+    data class LibraryImport(
+        val entries: List<LibraryBackupEntry>,
+        val totalCount: Int,
+        val matchedCount: Int,
+        val skippedCount: Int,
+        val taggedCount: Int,
+    ) : PendingBackupImport
+}
 
 internal class SettingsBackupControls(
     val backupMessage: String?,
@@ -43,6 +75,10 @@ internal class SettingsBackupControls(
     val onImportSettings: () -> Unit,
     val onExportLibrary: () -> Unit,
     val onImportLibrary: () -> Unit,
+    val pendingImport: PendingBackupImport? = null,
+    val importInProgress: Boolean = false,
+    val onConfirmPendingImport: () -> Unit = {},
+    val onDismissPendingImport: () -> Unit = {},
 )
 
 @Composable
@@ -55,6 +91,8 @@ internal fun rememberSettingsBackupControls(
     val scope = rememberCoroutineScope()
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var libraryBackupMessage by remember { mutableStateOf<String?>(null) }
+    var pendingImport by remember { mutableStateOf<PendingBackupImport?>(null) }
+    var importInProgress by remember { mutableStateOf(false) }
 
     val reportMessage: (String, (String) -> Unit) -> Unit = { message, applyMessage ->
         applyMessage(message)
@@ -114,8 +152,9 @@ internal fun rememberSettingsBackupControls(
                     onSuccess = { decoded ->
                         when (decoded) {
                             is AppSettingsBackup.DecodeResult.Success -> {
-                                repository.applyBackup(decoded.settings)
-                                reportBackupResult(context.getString(R.string.settings_backup_import_success))
+                                if (pendingImport == null && !importInProgress) {
+                                    pendingImport = PendingBackupImport.SettingsImport(decoded.settings)
+                                }
                             }
                             is AppSettingsBackup.DecodeResult.Failure -> {
                                 reportBackupResult(settingsBackupErrorMessage(context, decoded))
@@ -186,49 +225,49 @@ internal fun rememberSettingsBackupControls(
                     onSuccess = { result ->
                         when (result) {
                             is LibraryBackup.DecodeResult.Success -> {
-                                val imported = withContext(Dispatchers.IO) {
-                                    runCatching { target.backup.importLibraryBackup(result.entries) }
-                                }
-                                imported.fold(
-                                    onSuccess = { stats ->
-                                        val tagSummary = buildString {
-                                            if (stats.tagsAdded > 0) {
-                                                append(
-                                                    context.getString(
-                                                        R.string.settings_library_backup_tags_added_format,
-                                                        stats.tagsAdded,
-                                                    ),
-                                                )
-                                            }
-                                            if (stats.tagFailures > 0) {
-                                                append(
-                                                    context.getString(
-                                                        R.string.settings_library_backup_tags_failed_format,
-                                                        stats.tagFailures,
-                                                    ),
-                                                )
-                                            }
+                                if (pendingImport == null && !importInProgress) {
+                                    val preview = try {
+                                        withContext(Dispatchers.IO) {
+                                            val existingUris = combine(
+                                                target.observeAllItems(),
+                                                target.observeHiddenItems(),
+                                            ) { visible, hidden ->
+                                                HashSet<String>(visible.size + hidden.size).apply {
+                                                    visible.forEach { item -> add(item.uri) }
+                                                    hidden.forEach { item -> add(item.uri) }
+                                                }
+                                            }.first()
+                                            val plan = LibraryBackup.mergeIntoExisting(
+                                                result.entries,
+                                                existingUris,
+                                            )
+                                            PendingBackupImport.LibraryImport(
+                                                entries = result.entries,
+                                                totalCount = result.entries.size,
+                                                matchedCount = plan.stats.updated,
+                                                skippedCount = plan.stats.skipped,
+                                                taggedCount = result.entries.count { entry ->
+                                                    entry.tags.isNotEmpty()
+                                                },
+                                            )
                                         }
-                                        reportLibraryBackupResult(
-                                            context.getString(
-                                                R.string.settings_library_backup_import_success_format,
-                                                stats.updated,
-                                                stats.skipped,
-                                                tagSummary,
-                                            ),
-                                        )
-                                    },
-                                    onFailure = { error ->
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
                                         reportLibraryBackupResult(
                                             context.getString(
                                                 R.string.settings_backup_import_failed_format,
                                                 error.message ?: context.getString(
-                                                    R.string.settings_library_backup_error_write_library,
+                                                    R.string.settings_backup_error_read_file,
                                                 ),
                                             ),
                                         )
-                                    },
-                                )
+                                        null
+                                    }
+                                    if (preview != null) {
+                                        pendingImport = preview
+                                    }
+                                }
                             }
                             is LibraryBackup.DecodeResult.Failure -> {
                                 reportLibraryBackupResult(libraryBackupErrorMessage(context, result))
@@ -248,17 +287,224 @@ internal fun rememberSettingsBackupControls(
         }
     }
 
+    val onConfirmPendingImport: () -> Unit = {
+        val pending = pendingImport
+        if (pending != null && !importInProgress) {
+            importInProgress = true
+            scope.launch {
+                when (pending) {
+                    is PendingBackupImport.SettingsImport -> {
+                        val failure = try {
+                            repository.applyBackup(pending.settings)
+                            null
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            error.message ?: context.getString(R.string.settings_backup_error_write_file)
+                        }
+                        pendingImport = null
+                        importInProgress = false
+                        reportBackupResult(
+                            if (failure == null) {
+                                context.getString(R.string.settings_backup_import_success)
+                            } else {
+                                context.getString(R.string.settings_backup_import_failed_format, failure)
+                            },
+                        )
+                    }
+                    is PendingBackupImport.LibraryImport -> {
+                        val target = mediaRepository
+                        if (target == null) {
+                            pendingImport = null
+                            importInProgress = false
+                            reportLibraryBackupResult(
+                                context.getString(
+                                    R.string.settings_backup_import_failed_format,
+                                    context.getString(R.string.settings_library_backup_error_write_library),
+                                ),
+                            )
+                        } else {
+                            val imported = withContext(Dispatchers.IO) {
+                                runCatching { target.backup.importLibraryBackup(pending.entries) }
+                            }
+                            pendingImport = null
+                            importInProgress = false
+                            imported.fold(
+                                onSuccess = { stats ->
+                                    val tagSummary = buildString {
+                                        if (stats.tagsAdded > 0) {
+                                            append(
+                                                context.getString(
+                                                    R.string.settings_library_backup_tags_added_format,
+                                                    stats.tagsAdded,
+                                                ),
+                                            )
+                                        }
+                                        if (stats.tagFailures > 0) {
+                                            append(
+                                                context.getString(
+                                                    R.string.settings_library_backup_tags_failed_format,
+                                                    stats.tagFailures,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                    reportLibraryBackupResult(
+                                        context.getString(
+                                            R.string.settings_library_backup_import_success_format,
+                                            stats.updated,
+                                            stats.skipped,
+                                            tagSummary,
+                                        ),
+                                    )
+                                },
+                                onFailure = { error ->
+                                    reportLibraryBackupResult(
+                                        context.getString(
+                                            R.string.settings_backup_import_failed_format,
+                                            error.message ?: context.getString(
+                                                R.string.settings_library_backup_error_write_library,
+                                            ),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val onDismissPendingImport: () -> Unit = {
+        if (!importInProgress) {
+            pendingImport = null
+        }
+    }
+
     return SettingsBackupControls(
         backupMessage = backupMessage,
         libraryBackupMessage = libraryBackupMessage,
         libraryBackupEnabled = mediaRepository != null,
         onExportSettings = { exportLauncher.launch(BACKUP_FILE_NAME) },
         onImportSettings = {
-            importLauncher.launch(arrayOf("application/json", "text/plain"))
+            if (!importInProgress && pendingImport == null) {
+                importLauncher.launch(arrayOf("application/json", "text/plain"))
+            }
         },
         onExportLibrary = { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) },
         onImportLibrary = {
-            libraryImportLauncher.launch(arrayOf("*/*"))
+            if (!importInProgress && pendingImport == null) {
+                libraryImportLauncher.launch(arrayOf("*/*"))
+            }
+        },
+        pendingImport = pendingImport,
+        importInProgress = importInProgress,
+        onConfirmPendingImport = onConfirmPendingImport,
+        onDismissPendingImport = onDismissPendingImport,
+    )
+}
+
+@Composable
+internal fun BackupImportConfirmDialog(
+    pending: PendingBackupImport,
+    importInProgress: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val title: String
+    val message: String
+    val confirmAction: String
+    val confirmStateDescription: String
+    when (pending) {
+        is PendingBackupImport.SettingsImport -> {
+            title = stringResource(R.string.settings_backup_confirm_title)
+            message = stringResource(R.string.settings_backup_confirm_message)
+            confirmAction = stringResource(R.string.settings_backup_confirm_action)
+            confirmStateDescription = stringResource(
+                R.string.settings_backup_confirm_action_state_description,
+            )
+        }
+        is PendingBackupImport.LibraryImport -> {
+            title = stringResource(R.string.settings_library_backup_confirm_title)
+            val summaryLine = stringResource(
+                R.string.settings_library_backup_confirm_summary_format,
+                pending.totalCount,
+                pending.matchedCount,
+                pending.skippedCount,
+            )
+            val tagsLine = if (pending.taggedCount > 0) {
+                stringResource(
+                    R.string.settings_library_backup_confirm_tags_format,
+                    pending.taggedCount,
+                )
+            } else {
+                null
+            }
+            val warningLine = stringResource(R.string.settings_library_backup_confirm_warning)
+            message = listOfNotNull(summaryLine, tagsLine, warningLine).joinToString("\n\n")
+            confirmAction = stringResource(R.string.settings_library_backup_confirm_action)
+            confirmStateDescription = stringResource(
+                R.string.settings_library_backup_confirm_action_state_description,
+                pending.matchedCount,
+            )
+        }
+    }
+    val progressActionText = stringResource(R.string.settings_backup_import_in_progress_action)
+    val progressStateDescription = stringResource(
+        R.string.settings_backup_import_in_progress_description,
+    )
+    val cancelText = stringResource(R.string.settings_cancel)
+    AlertDialog(
+        onDismissRequest = { if (!importInProgress) onDismiss() },
+        modifier = Modifier.semantics { paneTitle = title },
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        text = {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !importInProgress,
+                modifier = Modifier
+                    .heightIn(min = Spacing.s48)
+                    .semantics {
+                        stateDescription = if (importInProgress) {
+                            progressStateDescription
+                        } else {
+                            confirmStateDescription
+                        }
+                    },
+            ) {
+                Text(
+                    text = if (importInProgress) progressActionText else confirmAction,
+                    color = if (importInProgress) appColors.textTertiary else appColors.error,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !importInProgress,
+                modifier = Modifier.heightIn(min = Spacing.s48),
+            ) {
+                Text(cancelText, color = appColors.textSecondary)
+            }
         },
     )
 }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、Spacing、AppSpacing、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描、重命名与移除菜单及扫描中状态）、FolderCoverMosaic 与 EmptyHome（均可接收外部焦点 modifier）
 [POS]: ui/home 的独立展示卡片层。HomeScreen 组装主视觉继续观看卡、文件夹封面拼图卡与空态；全部可见文案取自字符串资源 res/values/strings_home.xml（values-en 提供英文翻译）；FolderTile 更多菜单提供「重新扫描更新」、「重命名」与「从媒体库移除」，扫描中禁用重新扫描项并在卡片底部显示进度指示，标题经 FolderAliasPolicy.displayName 展示；不含轨道列表与弹窗。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -74,6 +74,7 @@ internal fun ContinueHeroCard(
     card: ContinueCardState,
     onPlayItem: (Long) -> Unit,
     onOpenDirectory: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val primary = card.primaryItem
     val lastPlayed = card.lastPlayedItem
@@ -116,9 +117,9 @@ internal fun ContinueHeroCard(
     val openFolderLabel = stringResource(R.string.home_open_containing_folder)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(if (isLandscape) 168.dp else 184.dp)
+            .heightIn(min = if (isLandscape) 168.dp else 184.dp)
             .clip(shape)
             .clickable(onClickLabel = primaryLabel) { onPlayItem(primary.id) },
     ) {
@@ -145,7 +146,7 @@ internal fun ContinueHeroCard(
         )
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(Spacing.s12),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -274,6 +275,7 @@ internal fun FolderTile(
     onDeleteRequest: () -> Unit,
     onExpandRequest: (() -> Unit)? = null,
     onMergeToParentRequest: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val displayName = FolderAliasPolicy.displayName(
         summary.folder.name,
@@ -310,7 +312,7 @@ internal fun FolderTile(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
         border = BorderStroke(1.dp, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column {
             Box(
@@ -639,7 +641,10 @@ internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
 }
 
 @Composable
-internal fun EmptyHome(onImportClick: () -> Unit) {
+internal fun EmptyHome(
+    onImportClick: () -> Unit,
+    actionModifier: Modifier = Modifier,
+) {
     EmptyState(
         icon = AppIcons.FolderOpen,
         title = stringResource(R.string.home_empty_title),
@@ -649,6 +654,7 @@ internal fun EmptyHome(onImportClick: () -> Unit) {
                 text = stringResource(R.string.home_import_folder),
                 onClick = onImportClick,
                 leadingIcon = AppIcons.Add,
+                modifier = actionModifier,
             )
         },
     )

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、Text、TextButton）、foundation LazyColumn/布局、lifecycle-runtime-compose collectAsStateWithLifecycle、rememberCoroutineScope、ui.res.stringResource、LocalContext、R.string.hidden_* 与 settings_hidden_* 资源；依赖 ui.settings.LocalMediaRepository、ui.components（AppTopBar、AppSecondaryButton、EmptyState、MediaThumbnail）、ui.theme、ui.formatDuration、domain.MediaType
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、Text、TextButton）、foundation LazyColumn/布局、lifecycle-runtime-compose collectAsStateWithLifecycle、rememberCoroutineScope、ui.res.stringResource、LocalContext、R.string.hidden_* 与 settings_hidden_* 资源；依赖 ui.settings.LocalMediaRepository、ui.components（AppTopBar、AppSecondaryButton、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、ui.formatDuration、domain.MediaType
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。隐藏管理页观察 MediaRepository.observeHiddenItems 列出全部已隐藏媒体，单条点击「取消隐藏」写回 isHidden=false 并 Snackbar 提示，空态引导回到目录页多选隐藏；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入。
+[POS]: ui/hidden 的唯一页面。隐藏管理页观察 MediaRepository.observeHiddenItems 列出全部已隐藏媒体，单条点击「取消隐藏」写回 isHidden=false 并 Snackbar 提示，空态引导回到目录页多选隐藏；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,6 +50,8 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -108,12 +110,22 @@ internal fun HiddenMediaScreen(
     onUnhide: (MediaItemEntity) -> Unit,
     onUnhideAll: () -> Unit = {},
 ) {
+    val initialFocusKey = if (items.isEmpty()) "empty" else "list"
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = true,
+        key = initialFocusKey,
+    )
     Scaffold(
         containerColor = appColors.background,
         topBar = {
             AppTopBar(
                 title = stringResource(R.string.hidden_title),
                 onBack = onBack,
+                modifier = if (initialFocusKey == "empty") {
+                    Modifier.initialFocusGroup(initialFocusRequester)
+                } else {
+                    Modifier
+                },
                 actions = {
                     if (items.isNotEmpty()) {
                         TextButton(onClick = onUnhideAll) {
@@ -147,7 +159,14 @@ internal fun HiddenMediaScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
+                    .then(
+                        if (initialFocusKey == "list") {
+                            Modifier.initialFocusGroup(initialFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    ),
                 contentPadding = PaddingValues(
                     start = AppSpacing.screenHorizontal,
                     end = AppSpacing.screenHorizontal,

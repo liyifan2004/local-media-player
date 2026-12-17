@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose、ui.focus.focusRequester、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态与备份/缓存回调，主界面为分类入口概览（外观/播放/手势与触控/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），点击进入二级页面并由系统返回键或顶栏返回概览；外观页含主题网格（跟随系统时按当前系统明暗归一化选中与点选）、跟随系统与字体四档；播放页含方向/自动下一集/常驻标题进度条；手势页含双击步长与手势触觉开关；字幕页含大小/位置/背景/颜色；屏幕与后台含亮屏/后台/自动画中画；媒体库页含标签/隐藏/统计/失效媒体/缓存；高级设置页收拢首选音轨字幕语言、续播回退、长按倍速、无痕播放、仅离线模式；关于与数据页含关于、设置/媒体库备份与恢复默认；全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态、备份待确认导入状态与备份/缓存回调，主界面为分类入口概览（外观/播放/手势与触控/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），点击进入二级页面并由系统返回键或顶栏返回概览；外观页含主题网格（跟随系统时按当前系统明暗归一化选中与点选）、跟随系统与字体四档；播放页含方向/自动下一集/常驻标题进度条；手势页含双击步长与手势触觉开关；字幕页含大小/位置/背景/颜色；屏幕与后台含亮屏/后台/自动画中画；媒体库页含标签/隐藏/统计/失效媒体/缓存；高级设置页收拢首选音轨字幕语言、续播回退、长按倍速、无痕播放、仅离线模式；关于与数据页含关于、设置/媒体库备份与恢复默认，页面外按待确认导入状态挂载 BackupImportConfirmDialog 并转发确认/取消回调；全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt；TV/键盘输入下概览聚焦首个分类行、二级页聚焦首项交互控件、返回概览恢复上次进入的分类行，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
@@ -86,6 +87,8 @@ import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppSettingsLayout
@@ -202,6 +205,10 @@ fun SettingsRoute(
         libraryBackupEnabled = backupControls.libraryBackupEnabled,
         onExportLibrary = backupControls.onExportLibrary,
         onImportLibrary = backupControls.onImportLibrary,
+        pendingBackupImport = backupControls.pendingImport,
+        backupImportInProgress = backupControls.importInProgress,
+        onConfirmPendingBackupImport = backupControls.onConfirmPendingImport,
+        onDismissPendingBackupImport = backupControls.onDismissPendingImport,
         thumbnailCacheState = thumbnailCacheControls.state,
         onClearThumbnailCache = thumbnailCacheControls.onClear,
         libraryStatsState = libraryStatsState,
@@ -255,6 +262,10 @@ private fun SettingsScreen(
     libraryBackupEnabled: Boolean,
     onExportLibrary: () -> Unit,
     onImportLibrary: () -> Unit,
+    pendingBackupImport: PendingBackupImport?,
+    backupImportInProgress: Boolean,
+    onConfirmPendingBackupImport: () -> Unit,
+    onDismissPendingBackupImport: () -> Unit,
     thumbnailCacheState: ThumbnailCacheUiState,
     onClearThumbnailCache: () -> Unit,
     libraryStatsState: LibraryStatsUiState?,
@@ -263,6 +274,20 @@ private fun SettingsScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
+    var lastOpenedPage by remember { mutableStateOf<SettingsPage?>(null) }
+    val overviewFocusTarget = lastOpenedPage ?: SettingsPage.APPEARANCE
+    val overviewFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = page == SettingsPage.OVERVIEW,
+        key = overviewFocusTarget,
+    )
+    val subPageFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = page != SettingsPage.OVERVIEW,
+        key = page,
+    )
+    val openPage: (SettingsPage) -> Unit = { target ->
+        lastOpenedPage = target
+        page = target
+    }
     val overviewListState = rememberLazyListState()
     BackHandler(enabled = page != SettingsPage.OVERVIEW) { page = SettingsPage.OVERVIEW }
     val pageTitle = stringResource(
@@ -345,49 +370,84 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Settings,
                                     title = stringResource(R.string.settings_section_appearance),
-                                    onClick = { page = SettingsPage.APPEARANCE },
+                                    modifier = if (overviewFocusTarget == SettingsPage.APPEARANCE) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.APPEARANCE) },
                                 )
                             }
                             item(key = "cat-playback") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.PlayArrow,
                                     title = stringResource(R.string.settings_section_playback),
-                                    onClick = { page = SettingsPage.PLAYBACK },
+                                    modifier = if (overviewFocusTarget == SettingsPage.PLAYBACK) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.PLAYBACK) },
                                 )
                             }
                             item(key = "cat-gestures") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.FastForward,
                                     title = stringResource(R.string.settings_section_gestures),
-                                    onClick = { page = SettingsPage.GESTURES },
+                                    modifier = if (overviewFocusTarget == SettingsPage.GESTURES) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.GESTURES) },
                                 )
                             }
                             item(key = "cat-subtitles") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.Subtitles,
                                     title = stringResource(R.string.settings_section_subtitles),
-                                    onClick = { page = SettingsPage.SUBTITLES },
+                                    modifier = if (overviewFocusTarget == SettingsPage.SUBTITLES) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.SUBTITLES) },
                                 )
                             }
                             item(key = "cat-screen") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.PictureInPictureAlt,
                                     title = stringResource(R.string.settings_section_screen_background),
-                                    onClick = { page = SettingsPage.SCREEN },
+                                    modifier = if (overviewFocusTarget == SettingsPage.SCREEN) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.SCREEN) },
                                 )
                             }
                             item(key = "cat-library") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.FolderOpen,
                                     title = stringResource(R.string.settings_section_library),
-                                    onClick = { page = SettingsPage.LIBRARY },
+                                    modifier = if (overviewFocusTarget == SettingsPage.LIBRARY) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.LIBRARY) },
                                 )
                             }
                             item(key = "cat-advanced") {
                                 SettingsCategoryRow(
                                     icon = AppIcons.Lock,
                                     title = stringResource(R.string.settings_section_advanced),
-                                    onClick = { page = SettingsPage.ADVANCED },
+                                    modifier = if (overviewFocusTarget == SettingsPage.ADVANCED) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.ADVANCED) },
                                 )
                             }
                             if (updateManager != null) {
@@ -395,7 +455,12 @@ private fun SettingsScreen(
                                     SettingsCategoryRow(
                                         icon = AppIcons.Refresh,
                                         title = stringResource(R.string.settings_section_updates),
-                                        onClick = { page = SettingsPage.UPDATES },
+                                        modifier = if (overviewFocusTarget == SettingsPage.UPDATES) {
+                                            Modifier.focusRequester(overviewFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                        onClick = { openPage(SettingsPage.UPDATES) },
                                     )
                                 }
                             }
@@ -403,27 +468,38 @@ private fun SettingsScreen(
                                 SettingsCategoryRow(
                                     icon = AppIcons.Info,
                                     title = stringResource(R.string.settings_section_about_data),
-                                    onClick = { page = SettingsPage.ABOUT },
+                                    modifier = if (overviewFocusTarget == SettingsPage.ABOUT) {
+                                        Modifier.focusRequester(overviewFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                    onClick = { openPage(SettingsPage.ABOUT) },
                                 )
                             }
                         }
 
                         SettingsPage.APPEARANCE -> {
                             item(key = "theme-grid") {
-                                val effectiveTheme = StartupThemePolicy.resolve(
-                                    storedThemeKey = settings.themeId.storageKey,
-                                    followSystemTheme = settings.followSystemTheme,
-                                    systemDark = systemDark,
-                                )
-                                ThemeGrid(
-                                    selectedTheme = effectiveTheme,
-                                    onThemeSelect = { chosen ->
-                                        if (settings.followSystemTheme) {
-                                            onFollowSystemThemeChange(false)
-                                        }
-                                        onThemeSelect(chosen)
-                                    },
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
+                                    val effectiveTheme = StartupThemePolicy.resolve(
+                                        storedThemeKey = settings.themeId.storageKey,
+                                        followSystemTheme = settings.followSystemTheme,
+                                        systemDark = systemDark,
+                                    )
+                                    ThemeGrid(
+                                        selectedTheme = effectiveTheme,
+                                        onThemeSelect = { chosen ->
+                                            if (settings.followSystemTheme) {
+                                                onFollowSystemThemeChange(false)
+                                            }
+                                            onThemeSelect(chosen)
+                                        },
+                                    )
+                                }
                             }
                             item(key = "follow-system-theme") {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
@@ -455,11 +531,17 @@ private fun SettingsScreen(
 
                         SettingsPage.PLAYBACK -> {
                             item(key = "player-orientation") {
-                                SettingsCard {
-                                    PlayerOrientationSection(
-                                        selectedOption = settings.playerOrientation,
-                                        onOrientationSelect = onPlayerOrientationSelect,
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
+                                    SettingsCard {
+                                        PlayerOrientationSection(
+                                            selectedOption = settings.playerOrientation,
+                                            onOrientationSelect = onPlayerOrientationSelect,
+                                        )
+                                    }
                                 }
                             }
                             item(key = "auto-play-next-card") {
@@ -486,6 +568,11 @@ private fun SettingsScreen(
 
                         SettingsPage.GESTURES -> {
                             item(key = "gestures-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
                                     Column {
                                         SettingLabel(
@@ -518,11 +605,17 @@ private fun SettingsScreen(
                                         )
                                     }
                                 }
+                                }
                             }
                         }
 
                         SettingsPage.SUBTITLES -> {
                             item(key = "subtitle-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard {
                                     SettingLabel(
                                         title = stringResource(R.string.settings_subtitle_size_title),
@@ -570,11 +663,17 @@ private fun SettingsScreen(
                                         onColorSelect = onSubtitleTextColorSelect,
                                     )
                                 }
+                                }
                             }
                         }
 
                         SettingsPage.SCREEN -> {
                             item(key = "screen-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
                                     SwitchRow(
                                         title = stringResource(R.string.settings_keep_screen_on_title),
@@ -597,17 +696,24 @@ private fun SettingsScreen(
                                         onCheckedChange = onAutoPipEnabledChange,
                                     )
                                 }
+                                }
                             }
                         }
 
                         SettingsPage.LIBRARY -> {
                             item(key = "tags-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
                                     Column {
                                         TagsEntryRow(tagCount = tagCount, onClick = onTagsClick)
                                         HorizontalDivider(color = appColors.borderSubtle)
                                         HiddenMediaEntryRow(hiddenCount = hiddenCount, onClick = onHiddenClick)
                                     }
+                                }
                                 }
                             }
                             libraryStatsState?.let { statsState ->
@@ -639,6 +745,11 @@ private fun SettingsScreen(
 
                         SettingsPage.ADVANCED -> {
                             item(key = "language-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard {
                                     LanguagePreferenceSection(
                                         title = stringResource(R.string.settings_preferred_audio_title),
@@ -653,6 +764,7 @@ private fun SettingsScreen(
                                         selectedCode = settings.preferredSubtitleLanguage,
                                         onSelect = onPreferredSubtitleLanguageSelect,
                                     )
+                                }
                                 }
                             }
                             item(key = "advanced-playback-card") {
@@ -710,13 +822,24 @@ private fun SettingsScreen(
                         SettingsPage.UPDATES -> {
                             if (updateManager != null) {
                                 item(key = "update-card") {
-                                    UpdateSettingsCard(updateManager)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .initialFocusGroup(subPageFocusRequester),
+                                    ) {
+                                        UpdateSettingsCard(updateManager)
+                                    }
                                 }
                             }
                         }
 
                         SettingsPage.ABOUT -> {
                             item(key = "about-card") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .initialFocusGroup(subPageFocusRequester),
+                                ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
                                     AboutEntryRow(onClick = onAboutClick)
                                     HorizontalDivider(color = appColors.borderSubtle)
@@ -743,6 +866,7 @@ private fun SettingsScreen(
                                         onExport = onExportLibrary,
                                         onImport = onImportLibrary,
                                     )
+                                }
                                 }
                             }
                             item(key = "reset-card") {
@@ -775,6 +899,14 @@ private fun SettingsScreen(
                     onDismiss = resetControls.onDismissDialog,
                 )
             }
+            pendingBackupImport?.let { pending ->
+                BackupImportConfirmDialog(
+                    pending = pending,
+                    importInProgress = backupImportInProgress,
+                    onConfirm = onConfirmPendingBackupImport,
+                    onDismiss = onDismissPendingBackupImport,
+                )
+            }
         }
     }
 }
@@ -797,6 +929,7 @@ private fun SettingsCategoryRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current ==
         androidx.compose.ui.unit.LayoutDirection.Rtl
@@ -808,7 +941,7 @@ private fun SettingsCategoryRow(
             AppComponentTokens.CardBorderWidth,
             appColors.borderSubtle,
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = AppSettingsLayout.menuRowMinHeight),
     ) {

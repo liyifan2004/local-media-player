@@ -61,6 +61,10 @@
     <string name="folder_mark_unwatched_content_description">标记为未观看</string>
     <string name="folder_mark_unwatched_success_format">已将 %1$d 项标记为未观看</string>
     <string name="folder_mark_unwatched_failed">重置观看状态失败，请重试</string>
+    <string name="folder_mark_unwatched_dialog_title">标记为未观看？</string>
+    <string name="folder_mark_unwatched_dialog_message">将清零所选 %1$d 项的观看进度，并将这些条目移出播放历史。此操作不可撤销。</string>
+    <string name="folder_mark_unwatched_dialog_confirm_state_description">清零所选 %1$d 项进度并移出播放历史，不可撤销</string>
+    <string name="folder_mark_unwatched_confirm">标记为未观看</string>
     <string name="folder_mark_watched_selected_state_description">将所选 %1$d 项标记为已看完</string>
     <string name="folder_mark_watched_content_description">标记为已看完</string>
     <string name="folder_mark_watched_success_format">已将 %1$d 项标记为已看完</string>
@@ -80,7 +84,7 @@
     <string name="folder_filter_empty_description">当前观看状态、媒体类型或收藏筛选下没有匹配项，清除筛选可查看全部媒体。</string>
     <string name="folder_filter_empty_title">没有符合条件的媒体</string>
     <string name="folder_clear_filters">清除筛选</string>
-    <string name="folder_search_empty_recursive_description">已搜索当前文件夹及所有子文件夹，没有匹配「%1$s」的媒体。可关闭「包含子文件夹」缩小范围、检查标签、观看、类型或收藏筛选，或清除搜索返回目录。</string>
+    <string name="folder_search_empty_recursive_description">已搜索当前文件夹及所有子文件夹，没有匹配「%1$s」的媒体。可检查标签、观看、类型或收藏筛选，或清除搜索返回目录（关闭「包含子文件夹」只会进一步缩小范围）。</string>
     <string name="folder_search_empty_description">当前文件夹中没有匹配「%1$s」的媒体。可开启「包含子文件夹」扩大范围、检查标签或其他筛选条件，或清除搜索返回目录。</string>
     <string name="folder_search_empty_title">未找到匹配的媒体</string>
     <string name="folder_clear_search">清除搜索</string>

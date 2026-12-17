@@ -365,6 +365,7 @@ internal class PlayerScreenActions(
             speed = PlaybackSpeedPolicy.effectiveSpeed(nextSpeed, false),
             title = item.title,
             displayTitle = item.title,
+            mediaId = item.id,
         )
         ui.backgroundPreparedItemId = item.id
         ui.backgroundPreparedPlayRequestId = playRequestId

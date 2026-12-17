@@ -61,6 +61,10 @@
     <string name="folder_mark_unwatched_content_description">Mark unwatched</string>
     <string name="folder_mark_unwatched_success_format">Marked %1$d items as unwatched</string>
     <string name="folder_mark_unwatched_failed">Failed to update watched state. Try again.</string>
+    <string name="folder_mark_unwatched_dialog_title">Mark as Unwatched?</string>
+    <string name="folder_mark_unwatched_dialog_message">Clears playback progress for %1$d selected items and removes them from playback history. This action cannot be undone.</string>
+    <string name="folder_mark_unwatched_dialog_confirm_state_description">Clear progress for %1$d selected items and remove them from playback history; cannot be undone</string>
+    <string name="folder_mark_unwatched_confirm">Mark Unwatched</string>
     <string name="folder_mark_watched_selected_state_description">Mark %1$d selected items as watched</string>
     <string name="folder_mark_watched_content_description">Mark watched</string>
     <string name="folder_mark_watched_success_format">Marked %1$d items as watched</string>
@@ -80,7 +84,7 @@
     <string name="folder_filter_empty_description">No items match the current watch status, media type, or favorites filters. Clear filters to see all media.</string>
     <string name="folder_filter_empty_title">No Matching Media</string>
     <string name="folder_clear_filters">Clear Filters</string>
-    <string name="folder_search_empty_recursive_description">Searched this folder and all subfolders. No media matches “%1$s”. Turn off “Include Subfolders” to narrow the scope, check the tags, watch status, type, or favorites filters, or clear the search to return to the folder.</string>
+    <string name="folder_search_empty_recursive_description">Searched this folder and all subfolders. No media matches “%1$s”. Check the tags, watch status, type, or favorites filters, or clear the search to return to the folder (turning off “Include Subfolders” only narrows the search further).</string>
     <string name="folder_search_empty_description">No media in this folder matches “%1$s”. Turn on “Include Subfolders” to widen the search, check the tags or other filters, or clear the search to return to the folder.</string>
     <string name="folder_search_empty_title">No Matching Media Found</string>
     <string name="folder_clear_search">Clear Search</string>

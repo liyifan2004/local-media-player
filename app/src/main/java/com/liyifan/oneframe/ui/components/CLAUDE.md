@@ -27,4 +27,5 @@ PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   AppStatusMessage.kt: 内联状态提示原子（AppMessageSeverity ERROR/WARNING；错误带 ErrorOutline 图标、警告带 WarningAmber 图标，颜色+形状双重编码与 polite liveRegion），供表单校验与提示区复用
   AppFocusIconButton.kt: 保留 Material3 ripple 的 IconButton 焦点环包装（共享 interactionSource；支持 tooltip/tooltipDescription 长按提示）
   AppTooltip.kt: AppTooltip 统一长按提示包装（Material3 TooltipBox + PlainTooltip，显示按钮名称与可选简要说明）
+  InputDeviceFocus.kt: 统一 TV/非触控/键盘输入判定 isTelevisionUi(context, configuration) 与 rememberTelevisionOrKeyboardInput()，以及 rememberInitialScreenFocusRequester(isReady, key, enabled) 和 Modifier.initialFocusGroup(requester) 确定性初始焦点辅助（触屏手机不请求焦点）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

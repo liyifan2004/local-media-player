@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes）、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
+[INPUT]: 依赖 Compose Material3、图标、foundation.lazy、activity-result、ui.focus.focusRequester、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 导入页资源；依赖同包 ImportViewModel（ImportUiState 的 selectedTotalSizeBytes）、MediaPermissions、ImportComponents、ImportSearchBar（ImportSearchInput）、ImportSearchResults（FolderSearchResults）；依赖 ui.findActivity、ui.theme；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportedFolderMarkerPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute 与 ImportScreen 可组合函数（内部含 importErrorMessageText）
-[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 的 ImportError 经 importErrorMessageText 按当前语言模板渲染原始 detail 或未知错误。
+[POS]: ui/importflow 的导入页面主体。处理媒体读取权限（兼容 Android 14 部分授权）与请求/永久拒绝/部分授权状态；授权后装配顶栏（搜索入口 + 重新扫描）、可展开搜索框、状态分支（加载/扫描失败/无媒体/正常）、搜索态扁平结果列表或正常目录 LazyColumn，行组件由 ImportComponents.kt 与 ImportSearchResults.kt 提供；按 state.importedSourcePaths 为当前文件夹、子文件夹与搜索结果传入已导入标记状态；返回键优先清空搜索词或收起搜索面板，再逐级上移；全部页面文案取自字符串资源（values 默认中文、values-en 英文），ViewModel 的 ImportError 经 importErrorMessageText 按当前语言模板渲染原始 detail 或未知错误；TV/键盘输入下权限页与错误/空态聚焦主按钮、正常浏览聚焦内容首项（焦点组落到首个条目），搜索展开时不抢焦点，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +63,8 @@ import com.liyifan.oneframe.ui.components.BreadcrumbBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -175,6 +178,7 @@ private fun PermissionContent(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val initialFocusRequester = rememberInitialScreenFocusRequester(isReady = true)
     Scaffold(
         containerColor = appColors.background,
         topBar = {
@@ -197,7 +201,9 @@ private fun PermissionContent(
                         AppPrimaryButton(
                             text = stringResource(R.string.import_allow_media_access),
                             onClick = onRequestPermission,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(initialFocusRequester),
                         )
                         if (permanentlyDenied) {
                             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
@@ -251,6 +257,17 @@ private fun ImportContent(
         importErrorMessageText(errorMessage)
     }
     val importedStatusForPath: (String) -> ImportedFolderStatus = { path -> ImportedFolderMarkerPolicy.importedStatus(path, uiState.importedSourcePaths) }
+    val initialFocusKey: String? = when {
+        uiState.isLoading -> null
+        root == null && uiState.errorMessage != null -> "error"
+        root == null || !hasMedia -> "empty"
+        searchExpanded || searchActive -> null
+        else -> "content:${uiState.currentPath}"
+    }
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = initialFocusKey != null,
+        key = initialFocusKey,
+    )
 
     Scaffold(
         containerColor = appColors.background,
@@ -345,6 +362,7 @@ private fun ImportContent(
                             AppSecondaryButton(
                                 text = stringResource(R.string.import_retry),
                                 onClick = onRefresh,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
                             )
                         },
                     )
@@ -366,6 +384,7 @@ private fun ImportContent(
                             AppSecondaryButton(
                                 text = stringResource(R.string.import_rescan),
                                 onClick = onRefresh,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
                             )
                         },
                     )
@@ -407,7 +426,14 @@ private fun ImportContent(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
+                                .weight(1f)
+                                .then(
+                                    if (initialFocusKey?.startsWith("content") == true) {
+                                        Modifier.initialFocusGroup(initialFocusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                             contentPadding = PaddingValues(
                                 start = AppLayout.groupedInset,
                                 end = AppLayout.groupedInset,

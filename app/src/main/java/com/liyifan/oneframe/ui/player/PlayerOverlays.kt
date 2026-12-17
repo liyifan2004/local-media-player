@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime.Composable、ui（Alignment、Modifier、graphics.Color）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.theme（Spacing、appColors）、R.string.player_incognito_badge；依赖同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
-[OUTPUT]: 导出 PlayerTopBarOverlay 与 PlayerHudOverlay 可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们；顶栏按可见条件与 hasPlaybackError 淡入淡出并提供返回、定时、画面比例、音轨字幕、画中画与播放队列入口，防误触锁定期间整体隐藏，外部媒体条目（isExternalMediaId 为真）隐藏打开目录入口，无痕播放开启时在顶栏下方显示「无痕播放中」标识（取字符串资源）；HUD 在非 PiP 可见时居中偏上淡入并渲染 PlayerHudPill。
+[OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier 作用于内容容器供焦点观察）与 PlayerHudOverlay 可组合函数（BoxScope 扩展）
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点；顶栏按可见条件与 hasPlaybackError 淡入淡出并提供返回、定时、画面比例、音轨字幕、画中画与播放队列入口，防误触锁定期间整体隐藏，外部媒体条目（isExternalMediaId 为真）隐藏打开目录入口，无痕播放开启时在顶栏下方显示「无痕播放中」标识（取字符串资源）；HUD 在非 PiP 可见时居中偏上淡入并渲染 PlayerHudPill。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,6 +48,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
     actions: PlayerScreenActions,
     isLocked: Boolean = false,
     isLandscape: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val topBarVisible = !isInPip &&
         !isLocked &&
@@ -59,7 +60,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
         enter = fadeIn(tween(MotionDuration.Comfortable)),
         exit = fadeOut(tween(MotionDuration.Standard)),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth().then(modifier)) {
             val showDirectory = !isExternalMediaId(item.id)
             TopBarOverlay(
                 item = item,

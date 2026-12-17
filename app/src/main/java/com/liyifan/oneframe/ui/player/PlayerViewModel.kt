@@ -229,11 +229,18 @@ class PlayerViewModel(
     /** 播放器上报当前位置；durationMs 未知（<= 0）时忽略本次上报。 */
     fun recordPosition(positionMs: Long, durationMs: Long) {
         val current = _uiState.value.item ?: return
-        if (current.id <= 0L) return
+        recordPositionForItem(current.id, positionMs, durationMs)
+    }
+
+    /** 按播放源条目 id 落盘进度，避免切集瞬间把旧播放源进度写入新条目。 */
+    fun recordPositionForItem(sourceItemId: Long, positionMs: Long, durationMs: Long) {
+        if (sourceItemId == 0L) return
         if (durationMs <= 0L) return
         val persistable = PlaybackResumePolicy.persistablePositionMs(positionMs, durationMs)
-        latestPositions[current.id] = persistable
-        repository.saveProgressInBackground(current.id, persistable)
+        latestPositions[sourceItemId] = persistable
+        if (sourceItemId > 0L) {
+            repository.saveProgressInBackground(sourceItemId, persistable)
+        }
     }
 
     fun setRepeatMode(mode: RepeatMode) {

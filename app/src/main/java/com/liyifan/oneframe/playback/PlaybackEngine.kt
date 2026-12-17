@@ -275,8 +275,12 @@ class PlaybackEngine(context: Context) {
         speed: Float,
         title: String? = null,
         displayTitle: String? = null,
+        mediaId: Long? = null,
     ) {
         val mediaItemBuilder = MediaItem.Builder().setUri(uri)
+        if (mediaId != null) {
+            mediaItemBuilder.setMediaId(mediaId.toString())
+        }
         if (title != null || displayTitle != null) {
             val metadataBuilder = MediaMetadata.Builder()
             if (title != null) metadataBuilder.setTitle(title)
@@ -307,8 +311,10 @@ class PlaybackEngine(context: Context) {
             .setLabel(label)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
             .build()
+        val previousExternal = externalSubtitleConfig
         externalSubtitleConfig = subtitleConfig
         val existing = currentItem.localConfiguration?.subtitleConfigurations.orEmpty()
+            .filterNot { previousExternal != null && it.matches(previousExternal) }
         val updatedItem = currentItem.buildUpon()
             .setSubtitleConfigurations(existing + subtitleConfig)
             .build()

@@ -130,7 +130,7 @@
     <string name="settings_auto_pip_title">Auto Picture-in-Picture</string>
     <string name="settings_auto_pip_subtitle">Enter Picture-in-Picture automatically when pressing Home or switching to another app during video playback</string>
     <string name="settings_offline_mode_title">Offline Mode Only</string>
-    <string name="settings_offline_mode_subtitle">Stops update checks and downloads and makes no network requests</string>
+    <string name="settings_offline_mode_subtitle">Stops update checks and downloads; playing network media manually still uses the network</string>
 
     <string name="settings_hidden_entry_title">Hidden media</string>
     <string name="settings_hidden_entry_subtitle">Manage hidden items and restore them anytime</string>
@@ -226,6 +226,18 @@
     <string name="settings_library_backup_tags_failed_format">, %1$d tags failed to restore</string>
     <string name="settings_library_backup_import_success_format">Restored %1$d, skipped %2$d%3$s</string>
     <string name="settings_library_backup_error_write_library">Cannot write to the media library</string>
+    <string name="settings_backup_confirm_title">Import Settings Backup?</string>
+    <string name="settings_backup_confirm_message">Replaces all current settings with the backup, including theme, font size, gestures, preferred languages, offline and incognito modes, auto picture-in-picture, subtitles, equalizer, player orientation, and app icon style. This action cannot be undone.</string>
+    <string name="settings_backup_confirm_action">Import &amp; Overwrite</string>
+    <string name="settings_backup_confirm_action_state_description">Overwrite all current settings; cannot be undone</string>
+    <string name="settings_library_backup_confirm_title">Import Library Backup?</string>
+    <string name="settings_library_backup_confirm_summary_format">Backup contains %1$d records: %2$d existing records will be overwritten and %3$d unmatched records will be skipped.</string>
+    <string name="settings_library_backup_confirm_tags_format">Of these, %1$d records include tags, which will be merged into matching media without removing existing tags.</string>
+    <string name="settings_library_backup_confirm_warning">Confirming overwrites playback progress, last played time, favorites, and hidden status for matching records. This action cannot be undone.</string>
+    <string name="settings_library_backup_confirm_action">Import &amp; Overwrite</string>
+    <string name="settings_library_backup_confirm_action_state_description">Overwrite %1$d existing media records; cannot be undone</string>
+    <string name="settings_backup_import_in_progress_action">Importing…</string>
+    <string name="settings_backup_import_in_progress_description">Importing backup</string>
 
     <string name="settings_reset_title">Reset to Defaults</string>
     <string name="settings_reset_subtitle">Resets all settings including theme, playback, subtitles, equalizer, and gestures; does not affect the media library or playback progress</string>

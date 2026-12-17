@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、LazyColumn、items、item）、图标 AppIcons.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
+[INPUT]: 依赖 Compose Material3（Scaffold、AlertDialog、SnackbarHost、SnackbarHostState、IconButton、Icon、TextButton、Text、MaterialTheme）、foundation（clickable、border、background、LazyColumn、itemsIndexed、item）、图标 AppIcons.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar、rememberInitialScreenFocusRequester）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与清空确认 AlertDialog；筛选芯片与标签下拉控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息（不打断撤销与失败提示）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions：48dp 清空文本按钮与 48dp 导出图标按钮，导出中或可见条目为空时禁用导出）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoRemove，资源化消息按当前语言解析），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息（不打断撤销与失败提示）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions：48dp 清空文本按钮与 48dp 导出图标按钮，导出中或可见条目为空时禁用导出）下方为统计摘要卡片（总条数/已看完/观看中/累计观看/收藏，等宽数字）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AlertDialog 确认且保留观看进度；TV/键盘输入下就绪后聚焦空态主按钮或首条历史行，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,7 @@ import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -196,6 +198,16 @@ private fun HistoryScreen(
 ) {
     val ready = uiState as? HistoryUiState.Ready
     val hasEntries = ready != null && ready.allEntryCount > 0
+    val initialFocusKey: String? = when {
+        ready == null -> null
+        ready.allEntryCount == 0 -> "empty"
+        ready.entries.isEmpty() -> "filtered-empty"
+        else -> "list"
+    }
+    val initialFocusRequester = rememberInitialScreenFocusRequester(
+        isReady = initialFocusKey != null,
+        key = initialFocusKey,
+    )
     Scaffold(
         containerColor = appColors.background,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
@@ -240,6 +252,7 @@ private fun HistoryScreen(
                             AppPrimaryButton(
                                 text = stringResource(R.string.history_back_to_library),
                                 onClick = onBrowseLibrary,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
                             )
                         },
                     )
@@ -312,6 +325,7 @@ private fun HistoryScreen(
                                         AppPrimaryButton(
                                             text = stringResource(R.string.history_view_all),
                                             onClick = onClearFilters,
+                                            modifier = Modifier.focusRequester(initialFocusRequester),
                                         )
                                     },
                                 )
@@ -325,6 +339,7 @@ private fun HistoryScreen(
                                 onResetProgress = onResetProgress,
                                 onRemoveEntry = onRemoveEntry,
                                 onHideEntry = onHideEntry,
+                                firstEntryFocusModifier = Modifier.focusRequester(initialFocusRequester),
                             )
                         }
                     }
@@ -382,6 +397,7 @@ private fun HistoryList(
     onResetProgress: (HistoryEntry) -> Unit,
     onRemoveEntry: (Long) -> Unit,
     onHideEntry: (HistoryEntry) -> Unit,
+    firstEntryFocusModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
 ) {
     val entriesById = remember(entries) { entries.associateBy { it.item.id } }
@@ -407,7 +423,7 @@ private fun HistoryList(
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        groups.forEachIndexed { index, group ->
+        groups.forEachIndexed { groupIndex, group ->
             item(
                 key = "history-date-${group.dateKey}",
                 contentType = "history-date-header",
@@ -417,7 +433,7 @@ private fun HistoryList(
                         HistoryGroupingPolicy.dateLabel(group.dateKey, nowMs),
                     ),
                     count = group.count,
-                    modifier = if (index == 0) {
+                    modifier = if (groupIndex == 0) {
                         Modifier
                     } else {
                         Modifier.padding(top = Spacing.s8)
@@ -425,11 +441,11 @@ private fun HistoryList(
                 )
             }
             val groupEntries = group.entries.mapNotNull { key -> entriesById[key.id] }
-            items(
+            itemsIndexed(
                 items = groupEntries,
-                key = { it.item.id },
-                contentType = { "history-row" },
-            ) { entry ->
+                key = { _, entry -> entry.item.id },
+                contentType = { _, _ -> "history-row" },
+            ) { entryIndex, entry ->
                 HistoryRow(
                     entry = entry,
                     onClick = { onPlayItem(entry.item.id) },
@@ -438,6 +454,11 @@ private fun HistoryList(
                     onResetProgress = { onResetProgress(entry) },
                     onHide = { onHideEntry(entry) },
                     onRemove = { onRemoveEntry(entry.item.id) },
+                    modifier = if (groupIndex == 0 && entryIndex == 0) {
+                        firstEntryFocusModifier
+                    } else {
+                        Modifier
+                    },
                 )
             }
         }
@@ -453,6 +474,7 @@ private fun HistoryRow(
     onResetProgress: () -> Unit,
     onHide: () -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val item = entry.item
     val durationMs = item.durationMs
@@ -488,7 +510,7 @@ private fun HistoryRow(
     }
     var menuExpanded by remember { mutableStateOf(false) }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
             .clickable(

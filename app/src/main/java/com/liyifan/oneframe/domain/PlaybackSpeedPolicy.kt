@@ -40,8 +40,11 @@ object PlaybackSpeedPolicy {
         }
     }
 
-    fun effectiveSpeed(baseSpeed: Float, isLongPressHolding: Boolean): Float =
-        if (isLongPressHolding) LONG_PRESS_SPEED else clamp(baseSpeed)
+    fun effectiveSpeed(
+        baseSpeed: Float,
+        isLongPressHolding: Boolean,
+        longPressSpeed: Float = LONG_PRESS_SPEED,
+    ): Float = if (isLongPressHolding) clamp(longPressSpeed) else clamp(baseSpeed)
 
     fun format(speed: Float): String {
         val rounded = clamp(speed)

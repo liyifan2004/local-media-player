@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components.PlayerSeekBar、ui.components.DurationBadge、ui.components.appFocusRing、ui.components.AppFocusIconButton、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。顶栏只保留返回、视频横竖屏切换（Fullscreen/ExitFullscreen）、画中画与设置图标，标题显示视频文件名与完整相对路径并可点击打开所在目录；中心控制组支持透明背景（视频使用），所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口并收缩时间区避免 320dp 溢出；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
+[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls（新增可选 modifier 作用于整行、primaryButtonModifier 作用于主播放/暂停键，用于焦点观察与 FocusRequester）、PlayerBottomControls（接受 hapticsEnabled 默认 true）、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。顶栏只保留返回、视频横竖屏切换（Fullscreen/ExitFullscreen）、画中画与设置图标，标题显示视频文件名与完整相对路径并可点击打开所在目录；中心控制组支持透明背景（视频使用），modifier 挂载焦点观察，primaryButtonModifier 供播放器把 FocusRequester 绑定到主播放/暂停键，所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口并收缩时间区避免 320dp 溢出；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -389,11 +389,14 @@ fun PlayerCenterControls(
     controlBackground: Color,
     foreground: Color = Color.White,
     transparentBackground: Boolean = false,
+    modifier: Modifier = Modifier,
+    primaryButtonModifier: Modifier = Modifier,
 ) {
     val stepSeconds = stepMs / 1000L
     val buttonBackground = if (transparentBackground) Color.Transparent else controlBackground
     val primaryBackground = if (transparentBackground) Color.White.copy(alpha = 0.82f) else Color.White
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
     ) {
@@ -421,7 +424,8 @@ fun PlayerCenterControls(
                 .size(72.dp)
                 .clip(CircleShape)
                 .background(primaryBackground)
-                .border(1.dp, if (appColors.isLight && !transparentBackground) appColors.outline else Color.Transparent, CircleShape),
+                .border(1.dp, if (appColors.isLight && !transparentBackground) appColors.outline else Color.Transparent, CircleShape)
+                .then(primaryButtonModifier),
             focusCornerRadius = 36.dp,
             tooltip = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
             tooltipDescription = stringResource(R.string.player_play_pause_hint),
@@ -689,7 +693,10 @@ fun PlayerHudPill(
 }
 
 @Composable
-fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
+fun LongPressSpeedBanner(
+    modifier: Modifier = Modifier,
+    longPressSpeed: Float = PlaybackSpeedPolicy.LONG_PRESS_SPEED,
+) {
     Surface(
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         color = Color.Black.copy(alpha = 0.76f),
@@ -709,7 +716,7 @@ fun LongPressSpeedBanner(modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(
                     R.string.player_long_press_speed_banner,
-                    PlaybackSpeedPolicy.format(PlaybackSpeedPolicy.LONG_PRESS_SPEED),
+                    PlaybackSpeedPolicy.format(longPressSpeed),
                 ),
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = Color.White,

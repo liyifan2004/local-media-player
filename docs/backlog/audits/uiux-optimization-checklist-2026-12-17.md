@@ -162,6 +162,8 @@
 - 现状与影响：系统字体 2.0× 与应用倍率 1.3× 叠加后，标题 `headlineSmall` 与标签、按钮同步放大，Column `fillMaxSize` 在固定高度内只能挤压或裁切，底部按钮/进度可能被截断；这是设计文档 §9.1 自认待补的「固定高度卡片截断检查」场景。
 - 优化建议：把 Hero 改为 `heightIn(min = 184.dp)` 或使用 `BoxWithConstraints`/自适应高度；大字号下将按钮行改为 `FlowRow`，标题 `maxLines` 与阴影/遮罩同步适配；为 2.0× 添加 Compose 截图/布局测试。
 - 技能依据：material-3 references/typography-and-shape.md（typescale 与动态字体）；accessibility-audit Pass 1「Text resized to 200% and reflow without loss of content」；design-system-adoption 组件变体清单。
+- 状态：已修复（v0.9.0）
+
 
 ## [DS-10] 主题卡标题与「浅色/深色」标注在大字号下重叠或断词
 - 合并记录：已合并去重重复条目 RT-12
@@ -1599,6 +1601,8 @@
 - 优化建议：把 `AppContainer` 改为懒加载：`PlaybackEngine` 首次需要播放时创建（或放到 `PlaybackService` 生命周期持有，Worker/Widget 不触发 ExoPlayer）；`MediaLibraryDatabase` 使用 Room lazy 打开（避免主线程构造）；`UpdateManager` 的 `File.exists/loadInitialState` 移到 IO 初始化并延后注册网络回调；`AppIconManager.apply` 仅在设置变化/用户触发时执行而非每个进程启动；`UpdateScheduler.schedulePeriodic` 延迟到首帧后或使用 WorkManager 初始化提供者/独立进程配置，避免每进程重复调度；用 Startup Profiles/StrictMode/Perfetto 验证冷启动与后台唤醒主线程耗时。
 - 技能依据：`anr-audit-and-fix`（主线程 I/O/慢初始化）、`android-profiler`（启动 trace）、`jetpack-compose-performance`（启动前提）
 - 复核备注：P0 依据静态阅读推断，需补主线程 trace/启动耗时实测（R1E/R2A）。
+- 状态：已修复（v0.9.0）
+
 
 ## [AND-60] ScreenRecordingService 在主线程同步执行 MediaRecorder 启停与 MediaStore 读写
 - 合并记录：已合并去重重复条目 ENG-31, PL-35
@@ -1610,6 +1614,8 @@
 - 技能依据：`anr-audit-and-fix`（Step 1–3 主线程阻塞证明：服务生命周期回调 + ContentResolver/MediaRecorder 同步 IO）、`android-profiler`（ANR trace 分析）
 - 复核补回（R2A）：来源 ENG-31——录屏失败原因被折叠丢失，需保留可诊断错误。
 - 复核备注：P0 依据静态阅读推断，需补 MediaRecorder/MediaStore 主线程耗时或 ANR 复现证据（R1E/R2A）。
+- 状态：已修复（v0.9.0）
+
 
 ## [AND-61] MainActivity 生命周期回调在主线程做多个 binder IPC 与共享偏好读取
 - 优先级：P2
@@ -1745,6 +1751,8 @@
 - 现状与影响：视频播放时控制层显示后 3500ms 自动隐藏，计时只依赖 `interactionTick`，而 D-pad 在按钮间移动焦点不会递增 `interactionTick`。遥控器用户还在逐项浏览顶栏/中心/底部按钮时控制层突然淡出，焦点节点被移除，必须重新按键唤出，10-foot 导航体验被频繁打断。
 - 优化建议：在控制层焦点容器上用 `onFocusChanged` 每次获得/移动焦点时调用 `touchControls()` 续期；或向 `AutoHideControlsEffect` 传入 `hasFocus`，焦点在控制层内时不自动隐藏，焦点离开后再开始 3.5 秒计时。
 - 技能依据：compose-focus-navigation「Focus is stateful UI behavior / 用 onFocusChanged 观察焦点」；leanback-to-compose-tv-migration「D-pad 导航 + 无焦点陷阱」。
+- 状态：已修复（v0.9.0）
+
 
 ## [TV-02] 视频控制层唤出后没有确定性焦点落点
 - 合并记录：已合并去重重复条目 AND-29
@@ -1754,6 +1762,8 @@
 - 现状与影响：控制层隐藏时根 `Box` 持有焦点；按方向键/确认键后 `onShowControlsByKey` 只把 `controlsVisible = true` 并消费本次按键，焦点仍停在无点击行为的根 `Box` 上，确认键第二次按下不会播放/暂停，方向键落点依赖空间搜索猜测。首次进入视频播放页时控制层初始可见，根焦点 `LaunchedEffect` 不触发，也没有任何控件主动请求焦点。
 - 优化建议：控制层变为可见时用 `FocusRequester` 把焦点确定地移到主播放键（或上次聚焦的按钮），并为根 `Box` 的确认键/空格增加直接切换播放暂停的行为；音频页同理给主播放键初始焦点。
 - 技能依据：leanback-to-compose-tv-migration「Initial focus：每个屏幕主交互元素用 FocusRequester 在 LaunchedEffect 中请求焦点」；compose-focus-navigation「Programmatic initial/restored focus：Key 到目标可用性」。
+- 状态：已修复（v0.9.0）
+
 
 ## [TV-03] 各主页面缺少确定性初始焦点与空态主按钮聚焦
 - 合并记录：已合并去重重复条目 AND-25
@@ -1763,6 +1773,8 @@
 - 现状与影响：全项目仅搜索框、输入框、播放器终态/锁定浮层使用 `FocusRequester`，首页、目录、设置、历史、收藏、标签、隐藏媒体、关于、导入主页均无初始焦点策略。TV 启动后焦点落点依赖系统默认（可能落在顶栏返回/操作图标或无处落点）；空库首页、导入权限页、播放器加载失败页的单个主按钮也不会自动聚焦，遥控器首按方向键可能无响应。
 - 优化建议：为每个一级/二级页面在内容就绪后（Loading→Ready 键控）请求第一主元素焦点：首页「继续观看」主按钮或首个轨道卡片、目录首个网格条目、设置首个分类行、历史/收藏/标签首行、导入页首个节点或权限主按钮；空态 `EmptyState` 的 `action` 按钮加 `focusRequester`。建立统一 `rememberInitialFocus(isReady)` 辅助函数。
 - 技能依据：leanback-to-compose-tv-migration「Initial focus：每一屏必须显式指定主交互元素初始焦点」；compose-focus-navigation「LaunchedEffect keyed to target availability / 加载后键控请求」。
+- 状态：已修复（v0.9.0）
+
 
 ## [TV-04] 文本输入自动弹出 IME 且未拦截返回键退出输入态
 - 合并记录：已合并去重重复条目 AND-26
@@ -1855,6 +1867,8 @@
 - 现状与影响：音频播放页 `isVideo=false`，`AutoHideControlsEffect` 不会隐藏控制层（条件要求 `isVideo`），`controlsVisible` 始终为 true，因此根焦点 `LaunchedEffect` 永不执行；同时布局内没有任何 `FocusRequester` 把焦点给中心主播放键。进入音频播放页后焦点落点不确定，遥控器首次确认/方向操作可能无效或落到意外控件。
 - 优化建议：音频页在 `LaunchedEffect` 中把焦点放到主播放/暂停按钮，并给中心控制组设置 `focusGroup` 与左右顺序；收起/恢复控制栏时保持焦点返回主键。
 - 技能依据：leanback-to-compose-tv-migration「Initial focus：每屏主交互元素显式请求焦点」；compose-focus-navigation「LaunchedEffect keyed to target availability」。
+- 状态：已修复（v0.9.0）
+
 
 ## [TV-18] AlertDialog 缺少显式初始焦点与关闭后焦点归还
 - 优先级：P1
@@ -1880,6 +1894,8 @@
 - 现状与影响：全项目没有任何 `UiModeManager`/`hasSystemFeature` 判断，TV 与手机走完全相同的字号、边距、弹窗、设置页、手势提示与播放器控制逻辑。上面 TV-04/09/10/11/16/21/28/36 等都需要一个统一的「当前是否 TV/非触屏」事实源才能落地，否则只能全局改坏手机体验或永远不修。
 - 优化建议：在 `domain/` 新增 `DeviceClassPolicy`/`isTelevision`（`UiModeManager.currentModeType == UI_MODE_TYPE_TELEVISION` 或 `FEATURE_LEANBACK` 或 `FEATURE_TELEVISION` 且无 `FEATURE_TOUCHSCREEN`），经 CompositionLocal 注入 `LocalDeviceClass`，让主题、布局、设置可见性、初始焦点与按键行为统一读取；为此事实源补充单测。
 - 技能依据：adaptive「适配不同 Android 设备（phones/tablets/TV/desktop）、检测设备形态」；leanback-to-compose-tv-migration「10-foot UI 与移动端布局分离」。
+- 状态：已修复（v0.9.0）
+
 
 ## [TV-21] 防误触锁定与 3 秒解锁浮层在 TV 遥控器场景造成焦点弹跳
 - 优先级：P1
@@ -2482,6 +2498,8 @@
 - 现状与影响：设置页「长按倍速」可选 1.5x/2x/3x 并写入 `settings.longPressSpeed`，但播放页长按固定调用 `PlaybackSpeedPolicy.effectiveSpeed`（恒为常量 2x），提示条也固定显示 2x。用户选择 1.5x/3x 后毫无变化，属于可感知的功能失效与信任损失。
 - 优化建议：将 `settings.longPressSpeed` 传入 `PlayerGestureHost` 与 `LongPressSpeedBanner`，长按起止与恢复提示均按该值计算；补一条覆盖 1.5x/3x 的仪器或单测。
 - 技能依据：ux-review（Copy / 承诺与行为一致）、mobile-app-ux-auditor（任务成功与信任）
+- 状态：已修复（v0.9.0）
+
 
 ## [UX-02] 多选「标记为未观看」无确认、无撤销即清空进度并移出历史
 - 合并记录：已合并去重重复条目 FT-22
@@ -2491,6 +2509,8 @@
 - 现状与影响：多选操作栏的 Replay 图标「标记为未观看」点按即批量重置播放进度并把条目移出播放历史，无二次确认、无撤销（同页「移除」有确认 + 撤销）。用户误触不可恢复。
 - 优化建议：二选一——(a) 加入 Snackbar「撤销」（记录被重置条目的原 position/lastPlayedAt 快照）；(b) 弹确认框说明「将清零 N 项进度并移出播放历史」，按钮写「标记为未观看」。
 - 技能依据：unhappy-paths（危险操作与恢复）、ux-review（确认框后果）
+- 状态：已修复（v0.9.0）
+
 
 ## [UX-03] 媒体库备份导入直接覆盖现有进度/收藏/标签，无确认
 - 合并记录：已合并去重重复条目 FT-69（媒体库分支）；设置备份分支见 R2B-01（原 UX-04）
@@ -2501,6 +2521,8 @@
 - 优化建议：解码成功后先弹确认框：展示「将覆盖 X 条现有记录、跳过 Y 条，不可撤销」及备份摘要（条目数/是否含标签），确认后再写库；或写库前保留快照支持一次性撤销。
 - 技能依据：unhappy-paths（破坏性操作）、ux-writing（Cautious 语气）
 - 复核修订（R3）：合并记录中的设置备份分支已单列为 R2B-01（原 UX-04 设置分支）；本条只管媒体库备份。
+- 状态：已修复（v0.9.0）
+
 
 ## [UX-06] 进入多选只能靠长按，界面无任何可见提示
 - 合并记录：已合并去重重复条目 TV-16
@@ -2527,6 +2549,8 @@
 - 现状与影响：开关副标题与更新状态写「不发起任何网络请求」，但 `offlineMode` 只传给 `UpdateManager`，首页「播放网络媒体」仍会发起 HTTPS 请求且无提示。用户在飞机/省流量场景会意外联网。
 - 优化建议：要么在离线模式下禁用网络媒体入口并解释原因；要么把文案改为「仅停止更新检查与下载，本地媒体播放不联网；网络媒体播放由你主动发起」。
 - 技能依据：ux-writing（Clear / 承诺一致）、mobile-app-ux-auditor（Trust）
+- 状态：已修复（v0.9.0）
+
 
 ## [UX-11] 设置分类入口只有标题，不显示当前值摘要
 - 合并记录：已合并去重重复条目 FT-78
@@ -2643,6 +2667,8 @@
 - 现状与影响：已递归搜索全部子文件夹仍无结果时，文案建议关闭递归来缩小范围——缩小范围不可能找到结果，误导用户；同段还堆叠了 4 个排查项。
 - 优化建议：改为「可检查标签/观看/类型/收藏筛选，或清除搜索返回目录」；去掉关闭递归的建议；长文案拆成主次按钮。
 - 技能依据：ux-writing（Clear / 可执行建议）、unhappy-paths（恢复路径）
+- 状态：已修复（v0.9.0）
+
 
 ## [UX-25] 目录筛选行出现两个同名「全部」芯片
 - 优先级：P2
@@ -3108,6 +3134,8 @@
 - 现状与影响：应用已支持 HTTPS 网络媒体播放与 GitHub 仓库外链，但隐私说明仍写「以及未来用户主动发起的在线能力」，内容已过期；用户无法确认网络媒体播放的联网与数据范围。
 - 优化建议：更新为「网络仅用于：检查更新与从 GitHub 下载安装包、打开 GitHub 仓库，以及你主动输入并播放的 HTTPS 网络媒体直链」；并说明直链不写入媒体库、不记录进度。
 - 技能依据：ux-writing（Trust / 准确）、mobile-app-ux-auditor（Privacy）
+- 状态：已修复（v0.9.0）
+
 
 ## [COPY-04] 关于页隐私说明的本地存储范围不完整
 - 优先级：P2
@@ -3656,6 +3684,8 @@
 - 优化建议：将语义 label 绑定到同一个可编辑节点（`Modifier.semantics { contentDescription = ... }` 或 `TextField` 的 label/semantics 合并），不要拆成同 rect 兄弟节点；用 `agent-device audit` 回归。
 - 技能依据：`agent-device`（accessibility）/ `dogfood`
 - 复核修订（R1D）：当前 APK 仍报 `text-field missing-name`；`contentDescription` 落在 EditText 子节点而非可编辑节点，需合并语义到 EditText 本身并用 agent-device audit 回归。
+- 状态：已修复（v0.9.0）
+
 
 ## [RT-02] 网络播放弹窗 URL 输入框无可访问名称（上轮修复未生效）
 - 优先级：P1
@@ -3665,6 +3695,8 @@
 - 优化建议：把 `Network media URL` 作为 TextField 的语义名称合并到可编辑节点，错误提示与 helper 通过 `error`/`supportingText` 提供。
 - 技能依据：`agent-device`（accessibility）/ `dogfood`
 - 复核修订（R1D）：仍报 `text-field missing-name`，原因同 RT-01（名称落在子节点）；软键盘弹出与 Gboard 场景同样复现。
+- 状态：已修复（v0.9.0）
+
 
 ## [RT-04] 文件夹搜索左上角返回按钮被命名为 Clear/Close Search，且与清除按钮重名
 - 优先级：P2
@@ -3824,6 +3856,8 @@
 - 优化建议：在 `MainActivity.onCreate/onResume/onDestroy` 以 `isInPictureInPictureMode` 校准写入 `PipModeState.setInPip(...)`，并在 `PipModeState` 提供 `reset()`；播放页使用 `isInPictureInPictureMode` 与 flow 的合并值作为唯一判据。
 - 技能依据：compose-expert media3-compose（生命周期边界与状态所有权）；mobile-app-ux-auditor（中断/恢复一致性）。
 - 复核备注：静态推断，需补复现步骤/录屏后再评估是否升 P0（R1E/R2A）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-02] 进度落盘使用 ViewModel 当前条目而非播放源条目，切集瞬间会写错条目进度
 - 优先级：P1
@@ -3832,6 +3866,8 @@
 - 现状与影响：`recordPosition` 以 `_uiState.value.item` 作为写入 id，不接收播放器当前媒体或 `playRequestId`。`switchToIndex` 先改状态再等 Compose 重组取消旧 `LaunchedEffect`，旧媒体的 200ms 轮询若在窗口内触发，会把旧媒体的 `player.currentPosition` 写入新条目的 `positionMs`，造成续播进度污染；离开播放页的 `onDisposeCleanup` 同样存在该竞态。
 - 优化建议：把 `recordPosition(itemId, positionMs, durationMs)` 改为显式传入快照所属 itemId（轮询闭包固定捕获 `itemId`），落盘前校验 `playRequestId` 与 `player.currentMediaItem` 一致；为切集竞态补单测。
 - 技能依据：mobile-app-ux-auditor（进程/网络/中断恢复与数据一致性）；compose-expert media3-compose（观察 Player 合同）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-03] 外部媒体/网络直链重试后从头播放
 - 优先级：P1
@@ -3840,6 +3876,8 @@
 - 现状与影响：`recordPosition` 对 `current.id <= 0L` 直接返回，`latestPositions` 从不记录外部条目（负 id 的网络直链与系统分享文件）。`retryCurrent` 优先读 `latestPositions`，取不到时回退到 `state.startPositionMs`（外部条目初始化恒为 0），网络抖动重试时用户已经看了很久的进度被清零。
 - 优化建议：所有条目都更新内存 `latestPositions`，仅把数据库写入限制在 `id > 0`；外部条目同时保存内存级 `durationMs` 供 `retryCurrent` 使用。
 - 技能依据：mobile-app-ux-auditor（网络丢失后恢复）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-04] 外挂字幕异步附加/恢复无 generation 与条目校验，切集时可能挂到错误媒体
 - 合并记录（R2）：已合并 CP-33（R2E：外挂字幕恢复无 generation 同源）
@@ -3849,6 +3887,8 @@
 - 现状与影响：选文件后先 IO 探测可读再调用 `engine.attachExternalSubtitle`，全程没有类似 `PlayerLyricsController.generation` 的令牌，也不校验当前 `itemId/playRequestId`。用户在探测期间切到下一集，字幕会被附加到新媒体，但 `subtitleStore.put` 仍写到旧 `mediaUri`，同时 `source` 标签与 UI 状态错位；`restoreForItem` 在快速连续切集时也可能把旧条目的恢复结果挂到新媒体。
 - 优化建议：引入 `generation`（在 `resetForItem` 递增）并在 `attachExternalSubtitle` 前捕获 `player.currentMediaItem` 与条目 id，不匹配即放弃；存储/提示改用本次捕获的 `mediaUri`，为切集竞态补测试。
 - 技能依据：mobile-app-ux-auditor（媒体生命周期与恢复）；compose-expert media3-compose（UI 只观察共享 Player 合同）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-05] 连续更换外挂字幕会累积旧 SubtitleConfiguration，移除只能删最新一条
 - 优先级：P1
@@ -3857,6 +3897,8 @@
 - 现状与影响：`attachExternalSubtitle` 用新的 `subtitleConfig` 覆盖 `externalSubtitleConfig`，却把 `existing + subtitleConfig` 追加到当前媒体项；旧外挂字幕仍留在 `localConfiguration.subtitleConfigurations` 里。`clearExternalSubtitle` 只移除与最新配置匹配的一条，旧配置成为永久无法移除的“幽灵字幕轨”并出现在音轨/字幕弹层中，选择它后移除外挂字幕也不会消失。
 - 优化建议：附加前按“非内置/非当前 external”过滤掉旧的 `externalSubtitleConfig`（或记录所有外挂 URI 集合统一删除）；`clearExternalSubtitle` 移除全部外挂配置；补“连续更换两次再移除”的单元测试。
 - 技能依据：compose-expert media3-compose（媒体项与字幕配置一致）；mobile-app-ux-auditor（单一字幕呈现）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-06] 视频首次缓冲/网络缓冲时缓冲指示器被隐藏，黑屏无反馈
 - 优先级：P1
@@ -3865,6 +3907,8 @@
 - 现状与影响：缓冲指示器条件是 `ui.isBuffering && (!isVideo || !ui.controlsVisible)`；视频进入时 `controlsVisible=true`，而 `AutoHideControlsEffect` 要求 `isPlaying=true` 才倒计时隐藏。因此首次打开本地大文件或网络流时控制层不会自动隐藏、转圈也被抑制，用户只看到黑屏与控件，误以为卡死。
 - 优化建议：缓冲指示器只与 `isBuffering && !isEnded && !isInPip` 挂钩（或把控件区已显示时改为按钮内进度/顶部提示），并让首次缓冲期间也允许控制层按交互计时隐藏。
 - 技能依据：mobile-app-ux-auditor（加载、慢网、首屏反馈）；compose-expert accessibility（状态可感知）。
+- 状态：已修复（v0.9.0）
+
 
 ## [PL-07] 离开播放页的清理无条件 stopAndClear，前往设置/目录/配置重建都会中断播放
 - 合并记录：已合并去重重复条目 AND-44
@@ -5737,6 +5781,8 @@
 - 优化建议：设置备份解码成功后先展示确认摘要（如「将覆盖当前画面与播放设置，包括主题、字体、手势、语言、离线模式与图标样式，不可撤销」），确认后再 `applyBackup`；或写入前保存一份当前设置快照支持一次性撤销。与媒体库备份导入复用同一确认弹窗组件。
 - 技能依据：unhappy-paths（Destructive action 确认与可逆性）；ux-writing（Cautious 语气与后果说明）；ux-review（一致行为）。
 - 复核修订（R3）：设置备份分支独立成条，不再引用旧合并台账（原 UX-04 设置分支）。
+- 状态：已修复（v0.9.0）
+
 
 ## [R2B-02] 动态快捷方式只在 onResume 刷新，清空历史、标记看完或改名后仍显示旧条目
 - 优先级：P3

@@ -144,16 +144,21 @@ internal fun NetworkMediaDialog(
         },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                val fieldDescription = stringResource(R.string.home_network_url_accessibility)
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .semantics { contentDescription = fieldDescription },
+                        .focusRequester(focusRequester),
                     singleLine = true,
                     isError = errorMessage != null,
+                    label = {
+                        Text(
+                            text = stringResource(R.string.home_network_url_accessibility),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = appColors.textTertiary,
+                        )
+                    },
                     placeholder = {
                         Text(
                             text = stringResource(R.string.home_network_dialog_placeholder),
@@ -187,6 +192,8 @@ internal fun NetworkMediaDialog(
                         errorBorderColor = appColors.error,
                         cursorColor = appColors.accent,
                         errorCursorColor = appColors.error,
+                        focusedLabelColor = appColors.textSecondary,
+                        unfocusedLabelColor = appColors.textTertiary,
                         focusedPlaceholderColor = appColors.textTertiary,
                         unfocusedPlaceholderColor = appColors.textTertiary,
                     ),

@@ -190,9 +190,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        runCatching { PipModeState.setInPip(isInPictureInPictureMode) }
         runCatching { (application as? OneFrameApplication)?.container?.updateManager?.onHostResumed() }
         runCatching { ContinueWatchingWidgetProvider.updateAll(applicationContext) }
         refreshDynamicShortcuts()
+    }
+
+    override fun onDestroy() {
+        runCatching { PipModeState.setInPip(false) }
+        super.onDestroy()
     }
 
     /** 读取播放历史刷新动态快捷方式；DB 读取失败或协程取消时不写入，避免误清已有快捷方式。 */

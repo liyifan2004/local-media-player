@@ -56,6 +56,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     val label: String?
         get() = source?.let { localizedSubtitleLabel(context, it.fileName, it.language) }
     private var restoreHandledItemId by mutableStateOf<Long?>(null)
+    private var generation = 0
     private var pickerLauncher: (() -> Unit)? = null
 
     fun pickFile() {
@@ -67,6 +68,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     suspend fun resetForItem() {
+        generation++
         runCatching { engine.clearExternalSubtitle() }
         source = null
         restoreHandledItemId = null
@@ -97,12 +99,14 @@ internal class PlayerExternalSubtitleController internal constructor(
             pickedSource.fileName,
             pickedSource.language,
         )
+        val requestGeneration = ++generation
         coroutineScope.launch {
             val readable = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { true } ?: false
                 }.getOrDefault(false)
             }
+            if (requestGeneration != generation) return@launch
             if (!readable) {
                 showHud(
                     PlayerHud(
@@ -113,6 +117,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                 return@launch
             }
             val attached = runCatching {
+                check(requestGeneration == generation) { "字幕请求已过期" }
                 check(player.currentMediaItem != null) { "没有正在播放的媒体" }
                 engine.attachExternalSubtitle(
                     uri = uri.toString(),
@@ -160,6 +165,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     fun remove(mediaUri: String) {
+        generation++
         val removed = runCatching { engine.clearExternalSubtitle() }
         if (removed.isSuccess) {
             source = null
@@ -187,6 +193,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     suspend fun restoreForItem(itemId: Long, mediaUri: String) {
         if (restoreHandledItemId == itemId) return
         restoreHandledItemId = itemId
+        val requestGeneration = generation
         val restored = withContext(Dispatchers.IO) {
             val association = runCatching { subtitleStore.get(mediaUri) }.getOrNull()
                 ?: return@withContext null
@@ -201,7 +208,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                 association
             }
         }
-        if (restored != null && currentCoroutineContext().isActive) {
+        if (restored != null && currentCoroutineContext().isActive && requestGeneration == generation) {
             val restoredSource = restoredSubtitleSource(context, restored)
             val restoredLabel = localizedSubtitleLabel(
                 context,
@@ -209,6 +216,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                 restoredSource.language,
             )
             val attached = runCatching {
+                check(requestGeneration == generation) { "字幕恢复请求已过期" }
                 engine.attachExternalSubtitle(
                     uri = restored.uri,
                     mimeType = restored.mimeType,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Service、android.content（Context、Intent）、android.content.pm.PackageManager、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.ContextCompat；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications
+[INPUT]: 依赖 android.Manifest、android.app.Service、android.content（Context、Intent）、android.content.pm.PackageManager、android.hardware.display（DisplayManager、VirtualDisplay）、android.media（MediaRecorder）、android.media.projection（MediaProjection、MediaProjectionManager）、android.os（Build、Handler、IBinder、Looper）、android.util.Log、android.view.Display、androidx.core.app.ServiceCompat、androidx.core.content.ContextCompat、kotlinx.coroutines（CancellationException、Channel、CoroutineScope、Dispatchers、SupervisorJob、launch、withContext）；依赖同包 ScreenRecordingPolicy、ScreenRecordingState、ScreenRecordingOutcome、ScreenRecordingError、RecordingDimensions、ScreenRecordingDevice、ScreenRecordingOutputTarget、RecordingSavedSegment、RecordingLibraryImporter、ScreenRecordingNotifications
 [OUTPUT]: 导出 ScreenRecordingService（ACTION_START 授权结果启动前台录屏、ACTION_STOP 停止并保存；companion startIntent/stopIntent）
-[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃。
+[POS]: recording 包的屏幕录制前台服务。Activity 屏幕捕获授权回调经 startIntent 启动（EXTRA_RECORD_AUDIO 默认 false）；onStartCommand 在后台命令队列执行状态机，主线程仅处理 Service 生命周期、前台通知 startForeground/stopForeground/stopSelf、MediaProjection 与 VirtualDisplay 调用及 Handler 回调编排。单一串行后台队列按入队顺序执行 MediaRecorder 创建/配置/prepare/start/stop/reset/release、MediaStore insert/update/query/delete 与输出描述符关闭等阻塞 I/O，命令之间可经 Main.immediate 回主线程完成投影与虚拟屏操作。onStartCommand 先经 ScreenRecordingNotifications 按 ScreenRecordingPolicy.foregroundMode 以 mediaProjection 或 mediaProjection|microphone 前台服务类型 startForeground（组合类型启动失败时降级为仅 mediaProjection；通知低优先级、不可取消、含「停止录制」Action，录音频时显示含麦克风提示文案），再获取 MediaProjection、注册 Callback、经 ScreenRecordingDevice 配置 H264 MP4（可选 MIC AAC 单声道）MediaRecorder 并绑定 VirtualDisplay；麦克风配置失败时丢弃当前输出、重建描述符并自动降级为仅视频，后续分段保持降级态；API 29+ 经 MediaStore 写入 Movies/OneFrame（IS_PENDING 1→0），API 26–28 写入应用专属 Movies/OneFrame；录制中经 DisplayListener 与 API 34 onCapturedContentResize 检测旋转/尺寸变化，安全收尾当前片段后保留 MediaProjection，复用 VirtualDisplay resize/setSurface 并新建 MediaRecorder 以新尺寸继续分段录制（分段文件名带序号，成功录音频后各分段沿用音频配置），每个 API 29+ 成功保存分段的 MediaStore 元数据收集为 RecordingSavedSegment，停止或系统结束投影时保存全部已成功片段、置录屏状态与结果（含分段数）并以进程级 IO 协程经 RecordingLibraryImporter 将已收集分段静默导入媒体库「录屏」文件夹（导入失败不影响保存结果，旧版应用专属目录不导入），失败一律清理资源不崩溃并记录日志；onDestroy 入队收尾清理后关闭命令通道并取消协程作用域，不泄漏线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,21 +22,35 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.view.Display
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ScreenRecordingService : Service() {
     private val device: ScreenRecordingDevice by lazy { ScreenRecordingDevice(this) }
     private val notifications: ScreenRecordingNotifications by lazy {
         ScreenRecordingNotifications(this)
     }
+    private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val commands = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    @Volatile
+    private var destroyed: Boolean = false
     private var mediaProjection: MediaProjection? = null
     private var projectionCallbackRegistered: Boolean = false
     private var virtualDisplay: VirtualDisplay? = null
     private var mediaRecorder: MediaRecorder? = null
     private var recorderStarted: Boolean = false
     private var outputTarget: ScreenRecordingOutputTarget? = null
+    @Volatile
     private var recordingActive: Boolean = false
     private var activeDimensions: RecordingDimensions? = null
     private var activeDensityDpi: Int = 0
@@ -50,23 +64,26 @@ class ScreenRecordingService : Service() {
     private var audioRecordingEnabled: Boolean = false
     private var displayListenerRegistered: Boolean = false
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val resizeCheckRunnable = Runnable { runResizeCheck() }
+    private val resizeCheckRunnable = Runnable { enqueue { runResizeCheck() } }
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
 
         override fun onDisplayRemoved(displayId: Int) = Unit
 
         override fun onDisplayChanged(displayId: Int) {
-            if (displayId != Display.DEFAULT_DISPLAY || !recordingActive) return
-            val info = device.resolveDisplayInfo() ?: return
-            if (info.rotation != activeRotation) {
-                scheduleResizeCheck()
+            if (displayId != Display.DEFAULT_DISPLAY) return
+            enqueue {
+                if (!recordingActive) return@enqueue
+                val info = device.resolveDisplayInfo() ?: return@enqueue
+                if (info.rotation != activeRotation) {
+                    scheduleResizeCheck()
+                }
             }
         }
     }
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
-            mainHandler.post {
+            enqueue {
                 if (recordingActive) {
                     finishRecording(success = true)
                     stopSelfAndNotification()
@@ -76,11 +93,30 @@ class ScreenRecordingService : Service() {
 
         override fun onCapturedContentResize(width: Int, height: Int) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-            mainHandler.post {
-                if (!recordingActive) return@post
-                val dimensions = ScreenRecordingPolicy.scaleEven(width, height) ?: return@post
+            enqueue {
+                if (!recordingActive) return@enqueue
+                val dimensions = ScreenRecordingPolicy.scaleEven(width, height) ?: return@enqueue
                 pendingCapturedDimensions = dimensions
                 scheduleResizeCheck()
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        workerScope.launch {
+            try {
+                for (command in commands) {
+                    try {
+                        command()
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        Log.e(TAG, "录屏后台命令执行失败", error)
+                    }
+                }
+            } finally {
+                workerScope.cancel()
             }
         }
     }
@@ -89,14 +125,21 @@ class ScreenRecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> handleStart(intent)
-            ACTION_STOP -> {
+            ACTION_START -> {
+                if (intent != null) {
+                    val request = prepareForegroundStart(intent)
+                    if (request != null) {
+                        enqueue { handleStart(request) }
+                    }
+                }
+            }
+            ACTION_STOP -> enqueue {
                 if (recordingActive) {
                     finishRecording(success = true)
                 }
                 stopSelfAndNotification()
             }
-            else -> {
+            else -> enqueue {
                 if (!recordingActive) stopSelfAndNotification()
             }
         }
@@ -104,44 +147,56 @@ class ScreenRecordingService : Service() {
     }
 
     override fun onDestroy() {
-        if (recordingActive) {
-            finishRecording(success = true)
-        } else {
-            if (outputTarget != null || mediaRecorder != null) {
-                finalizeCurrentSegment(stopRecorder = false)
-            }
-            stopResizeObservation()
-            releaseVirtualDisplay()
-            releaseProjection()
-        }
-        importSavedSegmentsToLibrary()
+        destroyed = true
         mainHandler.removeCallbacksAndMessages(null)
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            .onFailure { Log.w(TAG, "停止录屏前台通知失败", it) }
+        val sent = commands.trySend { runDestroyCleanup() }
+        commands.close()
+        if (sent.isFailure) {
+            Log.w(TAG, "入队列录屏销毁清理失败", sent.exceptionOrNull())
+            workerScope.cancel()
+        }
         super.onDestroy()
     }
 
-    private fun handleStart(intent: Intent) {
-        if (recordingActive) return
-        val requestedAudio = intent.getBooleanExtra(EXTRA_RECORD_AUDIO, false)
+    private fun enqueue(command: suspend () -> Unit) {
+        if (destroyed) return
+        val result = commands.trySend(command)
+        if (result.isFailure) {
+            Log.w(TAG, "入队列录屏命令失败", result.exceptionOrNull())
+        }
+    }
+
+    private fun prepareForegroundStart(intent: Intent): StartRequest? {
+        if (recordingActive) return null
         var recordAudio = ScreenRecordingPolicy.shouldRecordAudio(
-            requested = requestedAudio,
+            requested = intent.getBooleanExtra(EXTRA_RECORD_AUDIO, false),
             permissionGranted = hasRecordAudioPermission(),
         )
         val foregroundStarted = runCatching {
             notifications.startForeground(recordAudio)
-        }.isSuccess || (recordAudio && runCatching {
+        }.onFailure { Log.w(TAG, "启动录屏前台通知失败", it) }.isSuccess || (recordAudio && runCatching {
             recordAudio = false
             notifications.startForeground(recordAudio)
-        }.isSuccess)
+        }.onFailure { Log.w(TAG, "降级启动录屏前台通知失败", it) }.isSuccess)
         if (!foregroundStarted) {
             ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
             stopSelf()
-            return
+            return null
         }
-        audioRecordingEnabled = recordAudio
-        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
-        val resultData = readResultData(intent)
-        if (resultCode != Activity.RESULT_OK || resultData == null) {
+        return StartRequest(
+            recordAudio = recordAudio,
+            resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED),
+            resultData = readResultData(intent),
+        )
+    }
+
+    private suspend fun handleStart(request: StartRequest) {
+        if (recordingActive) return
+        audioRecordingEnabled = request.recordAudio
+        val resultData = request.resultData
+        if (request.resultCode != Activity.RESULT_OK || resultData == null) {
             failStart(ScreenRecordingError.PERMISSION_DENIED)
             return
         }
@@ -171,39 +226,52 @@ class ScreenRecordingService : Service() {
         val recorder = segment.recorder
         outputTarget = target
         mediaRecorder = recorder
-
+        val recorderSurface = runCatching { recorder.surface }
+            .onFailure { Log.w(TAG, "获取 MediaRecorder Surface 失败", it) }
+            .getOrNull()
         val projectionManager = getSystemService(MediaProjectionManager::class.java)
-        val projection = runCatching {
-            projectionManager?.getMediaProjection(resultCode, resultData)
-        }.getOrNull()
+        val setup = withContext(Dispatchers.Main.immediate) {
+            val projection = runCatching {
+                projectionManager?.getMediaProjection(request.resultCode, resultData)
+            }.onFailure { Log.w(TAG, "获取 MediaProjection 失败", it) }.getOrNull()
+                ?: return@withContext ProjectionSetup(null, false, null)
+            val callbackRegistered = runCatching {
+                projection.registerCallback(projectionCallback, mainHandler)
+            }.onFailure { Log.w(TAG, "注册 MediaProjection 回调失败", it) }.isSuccess
+            val display = if (recorderSurface == null) {
+                null
+            } else {
+                runCatching {
+                    projection.createVirtualDisplay(
+                        VIRTUAL_DISPLAY_NAME,
+                        dimensions.width,
+                        dimensions.height,
+                        displayInfo.densityDpi,
+                        DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                        recorderSurface,
+                        null,
+                        null,
+                    )
+                }.onFailure { Log.w(TAG, "创建 VirtualDisplay 失败", it) }.getOrNull()
+            }
+            ProjectionSetup(projection, callbackRegistered, display)
+        }
+        val projection = setup.projection
         if (projection == null) {
             failStart(ScreenRecordingError.PROJECTION_UNAVAILABLE)
             return
         }
         mediaProjection = projection
-        projectionCallbackRegistered = runCatching {
-            projection.registerCallback(projectionCallback, mainHandler)
-        }.isSuccess
-
-        val display = runCatching {
-            projection.createVirtualDisplay(
-                VIRTUAL_DISPLAY_NAME,
-                dimensions.width,
-                dimensions.height,
-                displayInfo.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                recorder.surface,
-                null,
-                null,
-            )
-        }.getOrNull()
+        projectionCallbackRegistered = setup.callbackRegistered
+        val display = setup.virtualDisplay
         if (display == null) {
             failStart(ScreenRecordingError.PROJECTION_UNAVAILABLE)
             return
         }
         virtualDisplay = display
 
-        val started = runCatching { recorder.start() }.isSuccess
+        val started = runCatching { recorder.start() }
+            .onFailure { Log.w(TAG, "MediaRecorder 启动失败", it) }.isSuccess
         if (!started) {
             failStart(ScreenRecordingError.RECORDING_FAILED)
             return
@@ -224,7 +292,7 @@ class ScreenRecordingService : Service() {
         mainHandler.postDelayed(resizeCheckRunnable, RESIZE_SETTLE_DELAY_MS)
     }
 
-    private fun runResizeCheck() {
+    private suspend fun runResizeCheck() {
         if (!recordingActive) return
         val info = device.resolveDisplayInfo() ?: return
         val displayDimensions = ScreenRecordingPolicy.scaleEven(info.widthPixels, info.heightPixels)
@@ -241,7 +309,7 @@ class ScreenRecordingService : Service() {
         restartSegment(targetDimensions, info.densityDpi, info.rotation)
     }
 
-    private fun restartSegment(
+    private suspend fun restartSegment(
         targetDimensions: RecordingDimensions,
         densityDpi: Int,
         rotation: Int,
@@ -261,20 +329,27 @@ class ScreenRecordingService : Service() {
         val recorder = segment.recorder
         outputTarget = segment.target
         mediaRecorder = recorder
-        val display = virtualDisplay
-        if (display == null) {
-            abortAfterSegmentFailure(ScreenRecordingError.PROJECTION_UNAVAILABLE)
-            return
+        val recorderSurface = runCatching { recorder.surface }
+            .onFailure { Log.w(TAG, "获取分段 MediaRecorder Surface 失败", it) }
+            .getOrNull()
+        val rebound = if (recorderSurface == null) {
+            false
+        } else {
+            withContext(Dispatchers.Main.immediate) {
+                val display = virtualDisplay
+                if (display == null) return@withContext false
+                runCatching {
+                    display.resize(targetDimensions.width, targetDimensions.height, densityDpi)
+                    display.setSurface(recorderSurface)
+                }.onFailure { Log.w(TAG, "调整 VirtualDisplay 尺寸失败", it) }.isSuccess
+            }
         }
-        val rebound = runCatching {
-            display.resize(targetDimensions.width, targetDimensions.height, densityDpi)
-            display.setSurface(recorder.surface)
-        }.isSuccess
         if (!rebound) {
             abortAfterSegmentFailure(ScreenRecordingError.PROJECTION_UNAVAILABLE)
             return
         }
-        val started = runCatching { recorder.start() }.isSuccess
+        val started = runCatching { recorder.start() }
+            .onFailure { Log.w(TAG, "分段 MediaRecorder 启动失败", it) }.isSuccess
         if (!started) {
             abortAfterSegmentFailure(ScreenRecordingError.RECORDING_FAILED)
             return
@@ -286,7 +361,7 @@ class ScreenRecordingService : Service() {
         pendingCapturedDimensions = null
     }
 
-    private fun finishRecording(
+    private suspend fun finishRecording(
         success: Boolean,
         fallbackOutcome: ScreenRecordingOutcome = ScreenRecordingOutcome.FAILED,
     ) {
@@ -304,6 +379,20 @@ class ScreenRecordingService : Service() {
         importSavedSegmentsToLibrary()
     }
 
+    private suspend fun runDestroyCleanup() {
+        if (recordingActive) {
+            finishRecording(success = true)
+        } else {
+            if (outputTarget != null || mediaRecorder != null) {
+                finalizeCurrentSegment(stopRecorder = false)
+            }
+            stopResizeObservation()
+            releaseVirtualDisplay()
+            releaseProjection()
+        }
+        importSavedSegmentsToLibrary()
+    }
+
     private fun importSavedSegmentsToLibrary() {
         if (libraryImportRequested) return
         val segments = savedSegments.toList()
@@ -311,15 +400,17 @@ class ScreenRecordingService : Service() {
         libraryImportRequested = true
         runCatching {
             RecordingLibraryImporter.importSavedSegments(application, segments)
-        }
+        }.onFailure { Log.w(TAG, "发起录屏自动入库失败", it) }
     }
 
-    private fun abortAfterSegmentFailure(error: ScreenRecordingError) {
+    private suspend fun abortAfterSegmentFailure(error: ScreenRecordingError) {
+        Log.w(TAG, "录屏分段失败：$error")
         finishRecording(success = false, fallbackOutcome = error.toOutcome())
         stopSelfAndNotification()
     }
 
-    private fun failStart(error: ScreenRecordingError) {
+    private suspend fun failStart(error: ScreenRecordingError) {
+        Log.w(TAG, "录屏启动失败：$error")
         recordingActive = false
         audioRecordingEnabled = false
         stopResizeObservation()
@@ -338,13 +429,16 @@ class ScreenRecordingService : Service() {
         val target = outputTarget
         outputTarget = null
         runCatching { target?.descriptor?.close() }
+            .onFailure { Log.w(TAG, "关闭输出描述符失败", it) }
         if (target == null) return false
         val saved = stopRecorder && recorderStopped && device.commitOutput(target)
         if (saved) {
             savedSegmentCount += 1
             lastSavedToMediaStore = target.savedToMediaStore
             if (target.savedToMediaStore) {
-                runCatching { device.readSavedSegment(target) }.getOrNull()
+                runCatching { device.readSavedSegment(target) }
+                    .onFailure { Log.w(TAG, "读取已保存分段元数据失败", it) }
+                    .getOrNull()
                     ?.let { savedSegments += it }
             }
         } else {
@@ -372,29 +466,43 @@ class ScreenRecordingService : Service() {
         mediaRecorder = null
         if (recorder != null) {
             if (stopRecorder && recorderStarted) {
-                recorderStopped = runCatching { recorder.stop() }.isSuccess
+                recorderStopped = runCatching { recorder.stop() }
+                    .onFailure { Log.w(TAG, "MediaRecorder 停止失败", it) }.isSuccess
             }
             runCatching { recorder.reset() }
+                .onFailure { Log.w(TAG, "MediaRecorder 重置失败", it) }
             runCatching { recorder.release() }
+                .onFailure { Log.w(TAG, "MediaRecorder 释放失败", it) }
         }
         recorderStarted = false
         return recorderStopped
     }
 
-    private fun releaseVirtualDisplay() {
-        runCatching { virtualDisplay?.release() }
+    private suspend fun releaseVirtualDisplay() {
+        val display = virtualDisplay
         virtualDisplay = null
+        if (display != null) {
+            withContext(Dispatchers.Main.immediate) {
+                runCatching { display.release() }
+                    .onFailure { Log.w(TAG, "释放 VirtualDisplay 失败", it) }
+            }
+        }
     }
 
-    private fun releaseProjection() {
+    private suspend fun releaseProjection() {
         val projection = mediaProjection
+        val callbackRegistered = projectionCallbackRegistered
         mediaProjection = null
+        projectionCallbackRegistered = false
         if (projection != null) {
-            if (projectionCallbackRegistered) {
-                runCatching { projection.unregisterCallback(projectionCallback) }
-                projectionCallbackRegistered = false
+            withContext(Dispatchers.Main.immediate) {
+                if (callbackRegistered) {
+                    runCatching { projection.unregisterCallback(projectionCallback) }
+                        .onFailure { Log.w(TAG, "注销 MediaProjection 回调失败", it) }
+                }
+                runCatching { projection.stop() }
+                    .onFailure { Log.w(TAG, "停止 MediaProjection 失败", it) }
             }
-            runCatching { projection.stop() }
         }
     }
 
@@ -403,7 +511,7 @@ class ScreenRecordingService : Service() {
         val displayManager = getSystemService(DisplayManager::class.java) ?: return
         displayListenerRegistered = runCatching {
             displayManager.registerDisplayListener(displayListener, mainHandler)
-        }.isSuccess
+        }.onFailure { Log.w(TAG, "注册显示监听失败", it) }.isSuccess
     }
 
     private fun stopResizeObservation() {
@@ -411,10 +519,23 @@ class ScreenRecordingService : Service() {
         if (displayListenerRegistered) {
             val displayManager = getSystemService(DisplayManager::class.java)
             runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+                .onFailure { Log.w(TAG, "注销显示监听失败", it) }
             displayListenerRegistered = false
         }
         pendingCapturedDimensions = null
     }
+
+    private data class StartRequest(
+        val recordAudio: Boolean,
+        val resultCode: Int,
+        val resultData: Intent?,
+    )
+
+    private data class ProjectionSetup(
+        val projection: MediaProjection?,
+        val callbackRegistered: Boolean,
+        val virtualDisplay: VirtualDisplay?,
+    )
 
     private sealed class SegmentRecorderResult {
         data class Ready(
@@ -430,9 +551,13 @@ class ScreenRecordingService : Service() {
         dimensions: RecordingDimensions,
     ): SegmentRecorderResult {
         val target = device.prepareOutput(fileName)
-            ?: return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
+        if (target == null) {
+            Log.w(TAG, "准备录屏输出目标失败")
+            return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
+        }
         if (audioRecordingEnabled) {
-            val audioRecorder = runCatching { device.createRecorder() }.getOrNull()
+            val audioRecorder = runCatching { device.createRecorder() }
+                .onFailure { Log.w(TAG, "创建音频 MediaRecorder 失败", it) }.getOrNull()
             if (audioRecorder != null) {
                 val configured = runCatching {
                     device.configureRecorder(
@@ -441,18 +566,23 @@ class ScreenRecordingService : Service() {
                         dimensions,
                         includeAudio = true,
                     )
-                }.isSuccess
+                }.onFailure { Log.w(TAG, "配置音频 MediaRecorder 失败", it) }.isSuccess
                 if (configured) {
                     return SegmentRecorderResult.Ready(recorder = audioRecorder, target = target)
                 }
                 runCatching { audioRecorder.reset() }
+                    .onFailure { Log.w(TAG, "重置音频 MediaRecorder 失败", it) }
                 runCatching { audioRecorder.release() }
+                    .onFailure { Log.w(TAG, "释放音频 MediaRecorder 失败", it) }
             }
             discardOutputTarget(target)
             audioRecordingEnabled = false
             notifications.update(recordAudio = false)
             val fallbackTarget = device.prepareOutput(fileName)
-                ?: return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
+            if (fallbackTarget == null) {
+                Log.w(TAG, "准备降级录屏输出目标失败")
+                return SegmentRecorderResult.Failed(ScreenRecordingError.STORAGE_UNAVAILABLE)
+            }
             return configureVideoOnlyRecorder(fallbackTarget, dimensions)
         }
         return configureVideoOnlyRecorder(target, dimensions)
@@ -462,17 +592,20 @@ class ScreenRecordingService : Service() {
         target: ScreenRecordingOutputTarget,
         dimensions: RecordingDimensions,
     ): SegmentRecorderResult {
-        val recorder = runCatching { device.createRecorder() }.getOrNull()
+        val recorder = runCatching { device.createRecorder() }
+            .onFailure { Log.w(TAG, "创建 MediaRecorder 失败", it) }.getOrNull()
         if (recorder == null) {
             discardOutputTarget(target)
             return SegmentRecorderResult.Failed(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
         }
         val configured = runCatching {
             device.configureRecorder(recorder, target.descriptor, dimensions, includeAudio = false)
-        }.isSuccess
+        }.onFailure { Log.w(TAG, "配置 MediaRecorder 失败", it) }.isSuccess
         if (!configured) {
             runCatching { recorder.reset() }
+                .onFailure { Log.w(TAG, "重置 MediaRecorder 失败", it) }
             runCatching { recorder.release() }
+                .onFailure { Log.w(TAG, "释放 MediaRecorder 失败", it) }
             discardOutputTarget(target)
             return SegmentRecorderResult.Failed(ScreenRecordingError.RECORDER_CONFIGURATION_FAILED)
         }
@@ -481,6 +614,7 @@ class ScreenRecordingService : Service() {
 
     private fun discardOutputTarget(target: ScreenRecordingOutputTarget) {
         runCatching { target.descriptor.close() }
+            .onFailure { Log.w(TAG, "关闭输出描述符失败", it) }
         device.discardOutput(target)
     }
 
@@ -488,9 +622,16 @@ class ScreenRecordingService : Service() {
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun stopSelfAndNotification() {
-        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-        stopSelf()
+    private suspend fun stopSelfAndNotification() {
+        withContext(Dispatchers.Main.immediate) {
+            runCatching {
+                ServiceCompat.stopForeground(
+                    this@ScreenRecordingService,
+                    ServiceCompat.STOP_FOREGROUND_REMOVE,
+                )
+            }.onFailure { Log.w(TAG, "停止录屏前台通知失败", it) }
+            stopSelf()
+        }
     }
 
     private fun readResultData(intent: Intent): Intent? =
@@ -502,6 +643,7 @@ class ScreenRecordingService : Service() {
         }
 
     companion object {
+        private const val TAG: String = "ScreenRecordingService"
         const val ACTION_START: String = "com.liyifan.oneframe.action.SCREEN_RECORDING_START"
         const val ACTION_STOP: String = "com.liyifan.oneframe.action.SCREEN_RECORDING_STOP"
         private const val EXTRA_RESULT_CODE: String = "extra_screen_recording_result_code"

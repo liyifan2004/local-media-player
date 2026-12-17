@@ -44,6 +44,7 @@ internal fun PlayerGestureHost(
     gestureDoubleTapSeekEnabled: Boolean = true,
     gestureLongPressSpeedEnabled: Boolean = true,
     hapticsEnabled: Boolean = true,
+    longPressSpeed: Float = PlaybackSpeedPolicy.LONG_PRESS_SPEED,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -113,7 +114,9 @@ internal fun PlayerGestureHost(
                 if (PlayerGesturePolicy.shouldEnterLongPressSpeed(gestureLongPressSpeedEnabled)) {
                     performPlayerHaptic(haptic, hapticsEnabled, HapticFeedbackType.LongPress)
                     ui.longPressHolding = true
-                    player.setPlaybackSpeed(PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true))
+                    player.setPlaybackSpeed(
+                        PlaybackSpeedPolicy.effectiveSpeed(itemUi.speed, true, longPressSpeed),
+                    )
                     ui.interactionTick++
                 }
             },
