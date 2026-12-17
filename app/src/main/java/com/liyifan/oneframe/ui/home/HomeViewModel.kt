@@ -40,6 +40,7 @@ import com.liyifan.oneframe.ui.importflow.MediaPermissions
 import com.liyifan.oneframe.util.AppLog
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -130,6 +131,8 @@ class HomeViewModel(
     private val hasMediaPermission: () -> Boolean = { true },
     private val rootFolderName: String = MediaFolderTree.STORAGE_ROOT_NAME,
     private val unnamedFolderName: String = FolderAliasPolicy.FALLBACK_NAME,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val reloadTrigger = MutableStateFlow(0)
 
@@ -145,7 +148,7 @@ class HomeViewModel(
                 AppLog.failure("Home", "observeLibrary", error)
                 emit(HomeUiState.Error)
             }
-        }.flowOn(Dispatchers.Default).stateIn(
+        }.flowOn(computationDispatcher).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HomeUiState.Loading,
@@ -320,16 +323,19 @@ class HomeViewModel(
         clearRecentInFlight = true
         viewModelScope.launch {
             try {
-                val snapshot = repository.observeHistory().first().mapNotNull { item ->
-                    val playedAt = item.lastPlayedAt
-                    if (playedAt == null || playedAt <= 0L) {
-                        null
-                    } else {
-                        RemovedHistoryEntry(
-                            mediaId = item.id,
-                            title = item.title,
-                            previousLastPlayedAt = playedAt,
-                        )
+                val historySnapshot = repository.observeHistory().first()
+                val snapshot = withContext(computationDispatcher) {
+                    historySnapshot.mapNotNull { item ->
+                        val playedAt = item.lastPlayedAt
+                        if (playedAt == null || playedAt <= 0L) {
+                            null
+                        } else {
+                            RemovedHistoryEntry(
+                                mediaId = item.id,
+                                title = item.title,
+                                previousLastPlayedAt = playedAt,
+                            )
+                        }
                     }
                 }
                 repository.clearRecentlyPlayed()
@@ -443,18 +449,20 @@ class HomeViewModel(
     private suspend fun performRescan(folderId: Long, resolver: ContentResolver): HomeMessage {
         val folder = repository.getFolderById(folderId)
             ?: return HomeMessage(R.string.home_rescan_folder_missing)
-        val candidates = withContext(Dispatchers.IO) {
+        val candidates = withContext(ioDispatcher) {
             MediaStoreScanner.scan(resolver)
         }
         coroutineContext.ensureActive()
         if (repository.getFolderById(folderId) == null) {
             return HomeMessage(R.string.home_rescan_folder_missing)
         }
-        val plan = FolderRescanPolicy.buildPlan(
-            importedSourcePath = folder.sourcePath,
-            importedName = folder.name,
-            candidates = candidates,
-        ) ?: return HomeMessage(R.string.home_rescan_no_media)
+        val plan = withContext(computationDispatcher) {
+            FolderRescanPolicy.buildPlan(
+                importedSourcePath = folder.sourcePath,
+                importedName = folder.name,
+                candidates = candidates,
+            )
+        } ?: return HomeMessage(R.string.home_rescan_no_media)
         val summary = repository.importFolders(listOf(plan))
         return rescanResultMessage(summary)
     }

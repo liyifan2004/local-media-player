@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/DropdownMenuItem/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.theme（MediaOverlayTokens.ProgressTrack、appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条与类型元信息（总时长只保留角标，进度文字仅由观看状态徽标承担），主体行点击声明 Role.Button，尾部单一 48dp 更多操作菜单收纳收藏与隐藏，标题与位置允许两行；行宽低于约 308dp 或字体倍率 ≥1.3 时操作按钮移至正文下方保证文字列可读，观看状态与标签芯片使用 FlowRow 换行，不持有业务状态；无障碍标签与元信息文案取自字符串资源。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条与类型元信息（总时长只保留角标，进度文字仅由观看状态徽标承担），主体行点击声明 Role.Button，尾部单一 48dp 更多操作菜单（AppDropdownMenuItem）收纳收藏与隐藏，标题与位置允许两行；行宽低于约 308dp 或字体倍率 ≥1.3 时操作按钮移至正文下方保证文字列可读，观看状态与标签芯片使用 FlowRow 换行，不持有业务状态；无障碍标签与元信息文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -147,7 +147,7 @@ private fun SearchResultRow(
                 onDismissRequest = { menuExpanded = false },
                 returnFocusRequester = menuTriggerRequester,
             ) {
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(
@@ -169,7 +169,7 @@ private fun SearchResultRow(
                         onToggleFavorite()
                     },
                 )
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(

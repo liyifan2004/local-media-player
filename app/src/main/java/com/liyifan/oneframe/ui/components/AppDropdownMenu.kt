@@ -1,25 +1,44 @@
 /*
-[INPUT]: 依赖 Compose Material3（DropdownMenu、MaterialTheme）、runtime（Composable、CompositionLocalProvider）、foundation.LocalIndication、ui.Modifier、ui.focus.FocusRequester、ui.unit.Dp、ui.theme（AppComponentTokens、AppFocusDefaults、appColors、rememberAppFocusIndication）与同包 rememberFocusReturnOnDismiss
-[OUTPUT]: 导出 AppDropdownMenu 可组合函数（主题化下拉菜单容器，可选 returnFocusRequester 与 focusCornerRadius；省略时按 shapes.medium 经 AppFocusDefaults.cornerRadiusFor 推导）
-[POS]: ui/components 的下拉菜单容器。统一 surfaceElevated 容器、medium 圆角与 AppComponentTokens.MenuShadowElevation 低阴影，各页面菜单复用保持九套主题一致；内部经 LocalIndication 提供按菜单 shape 推导圆角的 AppFocusIndication，使菜单项焦点环贴合菜单圆角；TV/键盘输入下关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点，未提供时保留调用方自身聚焦逻辑不抢占焦点。
+[INPUT]: 依赖 Compose Material3（DropdownMenu、MaterialTheme、LocalContentColor、MenuDefaults）、runtime（Composable、CompositionLocalProvider、remember）、foundation（LocalIndication、clickable、interaction.MutableInteractionSource、layout）、ui（Modifier、focus.FocusRequester、semantics.Role、unit.Dp、res.stringResource）、ui.theme（AppComponentTokens、AppFocusDefaults、AppIconSize、Spacing、appColors、rememberAppFocusIndication、rememberAppFocusIndicationForShape）与同包 rememberFocusReturnOnDismiss
+[OUTPUT]: 导出 AppDropdownMenu（主题化下拉菜单容器，可选 returnFocusRequester 与 focusCornerRadius；省略时按 shapes.medium 经 AppFocusDefaults.cornerRadiusFor 推导）与 AppDropdownMenuItem（菜单项唯一入口：共享 MutableInteractionSource + AppFocusIndication 焦点环、Role.Button、72dp/48dp 触达、支持 leadingIcon/trailingIcon/enabled/contentPadding）
+[POS]: ui/components 的下拉菜单容器与菜单项组件。统一 surfaceElevated 容器、medium 圆角与 AppComponentTokens.MenuShadowElevation 低阴影，各页面菜单复用保持九套主题一致；内部经 LocalIndication 提供按菜单 shape 推导圆角的 AppFocusIndication，菜单项 AppDropdownMenuItem 显式以 rememberAppFocusIndicationForShape(shapes.medium) 绘制焦点环并保留按压覆盖层，避免 Material3 DropdownMenuItem 内置 ripple 绕过聚焦视觉；TV/键盘输入下关闭后仅在显式 returnFocusRequester 请求失败时回退到下一个可聚焦节点，未提供时保留调用方自身聚焦逻辑不抢占焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppFocusDefaults
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
+import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 @Composable
 fun AppDropdownMenu(
@@ -52,5 +71,72 @@ fun AppDropdownMenu(
             shadowElevation = AppComponentTokens.MenuShadowElevation,
             content = content,
         )
+    }
+}
+
+/**
+ * 统一菜单项：语义保持 Role.Button 菜单项，聚焦时绘制 AppFocusIndication 焦点环（含 TV 外圈增强与按压覆盖层），
+ * 最小触达 48dp；页面不得再直接调用 Material3 DropdownMenuItem。
+ */
+@Composable
+fun AppDropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focusIndication = rememberAppFocusIndicationForShape(
+        shape = MaterialTheme.shapes.medium,
+        drawPressOverlay = true,
+    )
+    val contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary
+    val iconColor = if (enabled) appColors.textSecondary else appColors.textTertiary
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = focusIndication,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                .padding(contentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingIcon != null) {
+                CompositionLocalProvider(LocalContentColor provides iconColor) {
+                    Box(
+                        modifier = Modifier.size(AppIconSize.s24),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        leadingIcon()
+                    }
+                }
+                Spacer(Modifier.width(Spacing.s12))
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalContentColor provides contentColor) {
+                    text()
+                }
+            }
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(Spacing.s12))
+                CompositionLocalProvider(LocalContentColor provides iconColor) {
+                    Box(
+                        modifier = Modifier.size(AppIconSize.s24),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        trailingIcon()
+                    }
+                }
+            }
+        }
     }
 }

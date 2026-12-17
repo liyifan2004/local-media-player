@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader、AppFocusIconButton）、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random、domain.QueuePlaybackPolicy；依赖同包 FavoritesTagFilterChip
+[INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader、AppFocusIconButton）、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random、domain.QueuePlaybackPolicy；标签筛选复用 ui.components 共享 TagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数（行内操作收进更多菜单并在窄宽度或大字号时换行放置） flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
 [POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，进度条底轨取 MediaOverlayTokens.ProgressTrack；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列；收藏行以主体 Role.Button 行加 48dp 更多操作菜单（取消收藏/隐藏）组成，窄行或字体倍率 ≥1.3 时动作按钮移至正文下方，保证 320/360dp 与 2.0× 字体下文字列宽度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.favorites
 import androidx.compose.ui.unit.Dp
 
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.TagFilterChip
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,7 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -96,7 +97,7 @@ internal fun FavoritesFilterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (tags.isNotEmpty() || selectedTagId != null) {
-            FavoritesTagFilterChip(
+            TagFilterChip(
                 tags = tags,
                 selectedTagId = selectedTagId,
                 onTagFilterChange = onTagFilterChange,
@@ -227,7 +228,7 @@ private fun FavoriteRow(
                 onDismissRequest = { menuExpanded = false },
                 returnFocusRequester = menuTriggerRequester,
             ) {
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(
@@ -249,7 +250,7 @@ private fun FavoriteRow(
                         onRemoveFavorite()
                     },
                 )
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(

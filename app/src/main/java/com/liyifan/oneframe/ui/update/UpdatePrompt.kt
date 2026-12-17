@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
 [POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -469,8 +469,6 @@ private fun UpdateStatusBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.s4),
-                    trackColor = appColors.surfaceHigh,
-                    progressColor = appColors.accent,
                 )
             }
         }
@@ -518,8 +516,6 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                 AppLinearProgress(
                     progress = clampedProgress,
                     modifier = Modifier.fillMaxWidth(),
-                    trackColor = appColors.surfaceHigh,
-                    progressColor = appColors.accent,
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(

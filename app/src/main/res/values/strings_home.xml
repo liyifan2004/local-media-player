@@ -37,7 +37,7 @@
     <string name="home_recent_watched_format">已播放到 %1$s</string>
     <string name="home_recent_finished">已播完</string>
     <string name="home_clear_recent_dialog_title">清空最近播放记录？</string>
-    <string name="home_clear_recent_dialog_message">进度仍会保留，只清除最近播放列表；首页「继续观看」、桌面快捷方式与小组件会改为显示其他可续播内容。</string>
+    <string name="home_clear_recent_dialog_message">进度仍会保留，只清除最近播放列表；首页「继续播放」、桌面快捷方式与小组件会改为显示其他可续播内容。</string>
     <string name="home_clear_confirm">清空</string>
     <string name="home_cancel">取消</string>
     <string name="home_delete_folder_dialog_title">移除导入的文件夹</string>
@@ -178,8 +178,8 @@
     </plurals>
 
     <plurals name="home_delete_folder_dialog_message">
-        <item quantity="one">将从媒体库移除「%1$s」及其中的 %2$d 个媒体条目。该文件夹内媒体的收藏、标签关联与隐藏记录也会一并移除，原文件不会被删除；重新导入同一路径可恢复观看记录。</item>
-        <item quantity="other">将从媒体库移除「%1$s」及其中的 %2$d 个媒体条目。该文件夹内媒体的收藏、标签关联与隐藏记录也会一并移除，原文件不会被删除；重新导入同一路径可恢复观看记录。</item>
+        <item quantity="one">将从媒体库移除「%1$s」及其中的 %2$d 个媒体条目。该文件夹内媒体的收藏、标签关联与隐藏记录也会一并移除，原文件不会被删除；重新导入同一路径可恢复播放记录。</item>
+        <item quantity="other">将从媒体库移除「%1$s」及其中的 %2$d 个媒体条目。该文件夹内媒体的收藏、标签关联与隐藏记录也会一并移除，原文件不会被删除；重新导入同一路径可恢复播放记录。</item>
     </plurals>
 
     <plurals name="home_folder_group_title_format">

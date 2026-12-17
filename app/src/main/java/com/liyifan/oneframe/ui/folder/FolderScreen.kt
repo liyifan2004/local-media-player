@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute、internal FolderScreen 与 internal FolderUiActions（收敛目录页全部交互回调）；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选进入/退出聚焦操作栏/内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；首次就绪才请求初始焦点；排序菜单关闭后焦点归还触发按钮；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
+[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选进入/退出聚焦操作栏/内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；首次就绪才请求初始焦点；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；首次焦点请求成功才置 consumed 并带回退；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,7 +14,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -227,7 +231,12 @@ fun FolderRoute(
             onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
             onOpenDirectory = viewModel::openDirectory,
             onItemClick = { mediaId ->
-                PlaybackQueueHandoff.clear()
+                val visibleIds = uiState.items.map { item -> item.id }
+                if (visibleIds.isNotEmpty() && mediaId in visibleIds) {
+                    PlaybackQueueHandoff.set(visibleIds, initialMediaId = mediaId)
+                } else {
+                    PlaybackQueueHandoff.clear()
+                }
                 onItemClick(mediaId)
             },
             onPlayAll = { startVisiblePlayback(false) },
@@ -279,6 +288,7 @@ fun FolderRoute(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FolderScreen(
     uiState: FolderUiState,
@@ -427,7 +437,11 @@ internal fun FolderScreen(
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            Column {
+            Column(
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                ),
+            ) {
                 if (uiState.selectionMode) {
                     val selectedTitle = pluralStringResource(
                         R.plurals.folder_selected_count_title,
@@ -951,16 +965,21 @@ private fun rememberFirstEntryFocusRequester(
     key: Any? = Unit,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var consumed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(enabled, isReady, key) {
         if (!enabled || !isReady || consumed) return@LaunchedEffect
         withFrameNanos { }
-        if (runCatching { requester.requestFocus() }.isFailure) {
+        var focused = runCatching { requester.requestFocus() }.isSuccess
+        if (!focused) {
             withFrameNanos { }
-            runCatching { requester.requestFocus() }
+            focused = runCatching { requester.requestFocus() }.isSuccess
         }
-        consumed = true
+        if (!focused) {
+            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+        }
+        if (focused) consumed = true
     }
     return requester
 }

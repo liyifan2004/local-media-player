@@ -1,14 +1,17 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（Hero 聚焦主播放按钮、返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，请求成功才置 consumed，失败重试并 moveFocus(Next) 回退，返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -48,11 +51,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,6 +84,7 @@ import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.AppTopBar
+import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
@@ -211,24 +218,23 @@ fun HomeRoute(
         networkMediaTriggerModifier = Modifier.focusRequester(networkMediaTriggerRequester),
     )
 
-    if (showNetworkMediaDialog) {
-        NetworkMediaDialog(
-            onPlay = { rawUrl ->
-                ExternalMediaHandoff.set(
-                    ExternalMediaRequest(
-                        uri = rawUrl.trim(),
-                        title = NetworkMediaPolicy.titleFromUrl(
-                            rawUrl,
-                            context.getString(R.string.media_fallback_network),
-                        ),
-                        mediaType = NetworkMediaPolicy.mediaTypeFromUrl(rawUrl),
+    NetworkMediaDialog(
+        visible = showNetworkMediaDialog,
+        onPlay = { rawUrl ->
+            ExternalMediaHandoff.set(
+                ExternalMediaRequest(
+                    uri = rawUrl.trim(),
+                    title = NetworkMediaPolicy.titleFromUrl(
+                        rawUrl,
+                        context.getString(R.string.media_fallback_network),
                     ),
-                )
-                onOpenNetworkMedia()
-            },
-            onDismiss = { showNetworkMediaDialog = false },
-        )
-    }
+                    mediaType = NetworkMediaPolicy.mediaTypeFromUrl(rawUrl),
+                ),
+            )
+            onOpenNetworkMedia()
+        },
+        onDismiss = { showNetworkMediaDialog = false },
+    )
 
     if (showClearRecentDialog) {
         ClearRecentDialog(
@@ -363,14 +369,17 @@ internal fun HomeScreen(
             folderCount = state.folders.size,
         )
     }
+    val firstVisibleSection = readySections?.firstOrNull()
     val initialFocusKey = when {
         uiState is HomeUiState.Error -> "error"
         readyState == null -> "loading"
-        readySections.isNullOrEmpty() -> "empty"
-        readyState.continueCard != null -> "hero"
-        readyState.folders.isNotEmpty() -> "folders"
-        readyState.recentlyPlayed.isNotEmpty() -> "recent"
-        else -> "favorites"
+        firstVisibleSection == null -> "empty"
+        else -> when (firstVisibleSection) {
+            HomeSection.CONTINUE_HERO -> "hero"
+            HomeSection.RECENTLY_PLAYED -> "recent"
+            HomeSection.FAVORITES -> "favorites"
+            HomeSection.FOLDERS -> "folders"
+        }
     }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = readyState != null || uiState is HomeUiState.Error,
@@ -448,7 +457,7 @@ internal fun HomeScreen(
                                 returnFocusRequester = moreMenuTriggerRequester,
                             ) {
                                 headerActions.forEach { action ->
-                                    DropdownMenuItem(
+                                    AppDropdownMenuItem(
                                         text = { Text(action.label) },
                                         leadingIcon = {
                                             Icon(
@@ -473,6 +482,10 @@ internal fun HomeScreen(
         },
         bottomBar = {
             if (!expandedLayout) {
+                val libraryInteractionSource = remember { MutableInteractionSource() }
+                val historyInteractionSource = remember { MutableInteractionSource() }
+                val favoritesInteractionSource = remember { MutableInteractionSource() }
+                val settingsInteractionSource = remember { MutableInteractionSource() }
                 NavigationBar(containerColor = appColors.surface) {
                     NavigationBarItem(
                         selected = true,
@@ -486,6 +499,10 @@ internal fun HomeScreen(
                             unselectedIconColor = appColors.textSecondary,
                             unselectedTextColor = appColors.textSecondary,
                         ),
+                        modifier = Modifier.appFocusRing(
+                            interactionSource = libraryInteractionSource,
+                        ),
+                        interactionSource = libraryInteractionSource,
                     )
                     NavigationBarItem(
                         selected = false,
@@ -496,6 +513,10 @@ internal fun HomeScreen(
                             unselectedIconColor = appColors.textSecondary,
                             unselectedTextColor = appColors.textSecondary,
                         ),
+                        modifier = Modifier.appFocusRing(
+                            interactionSource = historyInteractionSource,
+                        ),
+                        interactionSource = historyInteractionSource,
                     )
                     NavigationBarItem(
                         selected = false,
@@ -506,6 +527,10 @@ internal fun HomeScreen(
                             unselectedIconColor = appColors.textSecondary,
                             unselectedTextColor = appColors.textSecondary,
                         ),
+                        modifier = Modifier.appFocusRing(
+                            interactionSource = favoritesInteractionSource,
+                        ),
+                        interactionSource = favoritesInteractionSource,
                     )
                     NavigationBarItem(
                         selected = false,
@@ -516,12 +541,19 @@ internal fun HomeScreen(
                             unselectedIconColor = appColors.textSecondary,
                             unselectedTextColor = appColors.textSecondary,
                         ),
+                        modifier = Modifier.appFocusRing(
+                            interactionSource = settingsInteractionSource,
+                        ),
+                        interactionSource = settingsInteractionSource,
                     )
                 }
             }
         },
     ) { padding ->
         Row(modifier = Modifier.fillMaxSize()) {
+            val layoutDirection = LocalLayoutDirection.current
+            val safeStart = padding.calculateStartPadding(layoutDirection)
+            val safeEnd = padding.calculateEndPadding(layoutDirection)
             if (expandedLayout) {
                 HomeNavigationRail(
                     onSearchClick = onSearchClick,
@@ -529,6 +561,8 @@ internal fun HomeScreen(
                     onFavoritesClick = onFavoritesClick,
                     onSettingsClick = onSettingsClick,
                     modifier = Modifier.padding(
+                        start = safeStart,
+                        end = safeEnd,
                         top = padding.calculateTopPadding(),
                         bottom = padding.calculateBottomPadding(),
                     ),
@@ -623,8 +657,8 @@ internal fun HomeScreen(
                             .fillMaxSize()
                             .focusRestorer(),
                         contentPadding = PaddingValues(
-                            start = AppSpacing.screenHorizontal,
-                            end = AppSpacing.screenHorizontal,
+                            start = safeStart + AppSpacing.screenHorizontal,
+                            end = safeEnd + AppSpacing.screenHorizontal,
                             top = AppSpacing.screenTop + padding.calculateTopPadding(),
                             bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
                         ),
@@ -831,16 +865,21 @@ private fun rememberFirstEntryFocusRequester(
     key: Any? = Unit,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var consumed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(enabled, isReady, key) {
         if (!enabled || !isReady || consumed) return@LaunchedEffect
         withFrameNanos { }
-        if (runCatching { requester.requestFocus() }.isFailure) {
+        var focused = runCatching { requester.requestFocus() }.isSuccess
+        if (!focused) {
             withFrameNanos { }
-            runCatching { requester.requestFocus() }
+            focused = runCatching { requester.requestFocus() }.isSuccess
         }
-        consumed = true
+        if (!focused) {
+            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+        }
+        if (focused) consumed = true
     }
     return requester
 }

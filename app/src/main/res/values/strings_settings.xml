@@ -258,6 +258,7 @@
     <string name="settings_backup_error_entry_missing_uri_format">备份条目缺少 uri：第 %1$d 条</string>
     <string name="settings_backup_error_entry_empty_uri_format">备份条目 uri 为空：第 %1$d 条</string>
     <string name="settings_backup_error_entry_structure">备份条目格式错误</string>
+    <string name="settings_library_backup_export_too_large">媒体库备份超过 512KB 导入上限，无法生成可用备份文件；请先减少收藏、标签或播放记录后再导出</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">已导出 %1$d 条媒体记录（进度、收藏、隐藏状态与标签）</item>
         <item quantity="other">已导出 %1$d 条媒体记录（进度、收藏、隐藏状态与标签）</item>
@@ -362,7 +363,7 @@
     <string name="settings_help_backup_cleanup_title">备份与清理</string>
     <string name="settings_help_backup_cleanup_body">「设置 → 关于与数据」可导出或导入设置备份，以及进度、收藏、标签与隐藏状态备份；「设置 → 媒体库」可检查并清理失效媒体、查看统计与清除缩略图缓存。</string>
     <string name="settings_help_system_title">网络媒体、更新与系统入口</string>
-    <string name="settings_help_system_body">首页可打开网络媒体直链播放；「设置 → 软件更新」可检查更新、忽略版本或使用移动网络下载。长按桌面应用图标可打开继续观看快捷方式，桌面小组件与快捷设置磁贴也可控制播放。</string>
+    <string name="settings_help_system_body">首页可打开网络媒体直链播放；「设置 → 软件更新」可检查更新、忽略版本或使用移动网络下载。长按桌面应用图标可打开继续播放快捷方式，桌面小组件与快捷设置磁贴也可控制播放。</string>
     <string name="about_open_github_failed">无法打开浏览器</string>
     <string name="about_copy_github_repo">复制仓库地址</string>
     <string name="about_github_repo_copied">已复制仓库地址</string>

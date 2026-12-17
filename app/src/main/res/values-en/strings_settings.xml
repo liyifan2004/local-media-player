@@ -258,6 +258,7 @@
     <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
     <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
     <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
+    <string name="settings_library_backup_export_too_large">The library backup exceeds the 512 KB import limit, so a usable backup file cannot be created. Reduce favorites, tags, or playback records and try again.</string>
     <plurals name="settings_library_backup_export_success_format">
         <item quantity="one">Exported %1$d media record (progress, favorites, hidden state, and tags)</item>
         <item quantity="other">Exported %1$d media records (progress, favorites, hidden state, and tags)</item>
@@ -362,7 +363,7 @@
     <string name="settings_help_backup_cleanup_title">Backup &amp; cleanup</string>
     <string name="settings_help_backup_cleanup_body">Settings → About &amp; data exports or imports settings backups and progress, favorites, tags, and hidden-state backups. Settings → Media library checks and cleans up missing media, shows stats, and clears the thumbnail cache.</string>
     <string name="settings_help_system_title">Network media, updates &amp; system entry points</string>
-    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-watching shortcuts; the home widget and quick-settings tile also control playback.</string>
+    <string name="settings_help_system_body">Open a network media URL from the home screen. Settings → Software update checks for updates, skips versions, or downloads over mobile data. Long-press the launcher icon for continue-playing shortcuts; the home widget and quick-settings tile also control playback.</string>
     <string name="about_open_github_failed">Unable to open a browser</string>
     <string name="about_copy_github_repo">Copy repository URL</string>
     <string name="about_github_repo_copied">Repository URL copied</string>

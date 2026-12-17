@@ -230,6 +230,7 @@
     <string name="folder_mark_watched_unknown_duration">所选媒体时长未知，无法标记为已播完</string>
     <string name="folder_tag_preset_create_format">＋ %1$s（新建）</string>
     <string name="folder_more_actions">更多操作</string>
+    <string name="folder_more_actions_title_format">「%1$s」的更多操作</string>
     <string name="folder_tag_loading">正在加载标签</string>
     <string name="folder_action_open_folder">打开文件夹</string>
     <string name="folder_playlist_import_invalid">不是有效的 M3U/M3U8 播放列表，请选择包含 #EXTM3U 头的文件</string>

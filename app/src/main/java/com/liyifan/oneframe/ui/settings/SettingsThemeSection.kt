@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 selectableCardBorder 共用选中描边动画、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 ThemeGrid 可组合函数；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，在 BoxWithConstraints 内按约束宽度交给 ScreenLayoutPolicy.themeGridColumns 首帧即计算列数（无 onSizeChanged 状态回写）；每个明暗分组的 Column 挂 selectableGroup 与分组标题描述，ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边，焦点环经 rememberAppFocusIndicationForShape 按 12dp 形状推导对齐、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，在 BoxWithConstraints 内按约束宽度交给 ScreenLayoutPolicy.themeGridColumns 首帧即计算列数（无 onSizeChanged 状态回写）；每个明暗分组的 Column 挂 selectableGroup 与分组标题描述，同行 Row 使用 height(IntrinsicSize.Max) 使 ThemeCard 等高并 fillMaxHeight，标题单行、描述两行省略；ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边，焦点环经 rememberAppFocusIndicationForShape 按 12dp 形状推导对齐、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -86,7 +88,12 @@ internal fun ThemeGrid(
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                 ) {
                     groupThemes.chunked(columns).forEach { rowThemes ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                        ) {
                             rowThemes.forEach { theme ->
                                 ThemeCard(
                                     theme = theme,
@@ -94,7 +101,9 @@ internal fun ThemeGrid(
                                     description = stringResource(themeDescriptionRes(theme)),
                                     selected = theme == selectedTheme,
                                     onClick = { onThemeSelect(theme) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
                                 )
                             }
                             repeat(columns - rowThemes.size) {
@@ -163,6 +172,8 @@ private fun ThemeCard(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(
@@ -170,13 +181,15 @@ private fun ThemeCard(
                 ),
                 style = MaterialTheme.typography.labelSmall,
                 color = appColors.textTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

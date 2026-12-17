@@ -132,7 +132,12 @@ class SearchViewModelTest {
         val historyStore = FakeHistoryStore(history)
         val sessionStore = FakeSessionStore(session)
         return Fixture(
-            viewModel = SearchViewModel(repository, historyStore, sessionStore),
+            viewModel = SearchViewModel(
+                repository = repository,
+                historyStore = historyStore,
+                sessionStore = sessionStore,
+                computationDispatcher = UnconfinedTestDispatcher(mainDispatcherRule.testDispatcher.scheduler),
+            ),
             mediaDao = mediaDao,
             historyStore = historyStore,
             sessionStore = sessionStore,
@@ -242,20 +247,25 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         viewModel.onFilterSelect(MediaSearchFilter.VIDEO)
+        advanceUntilIdle()
         assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
 
         viewModel.setFavoritesOnly(true)
+        advanceUntilIdle()
         assertEquals(listOf(1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
 
         viewModel.clearFilters()
+        advanceUntilIdle()
         assertEquals(3, (viewModel.uiState.value.phase as SearchPhase.Results).items.size)
 
         viewModel.setTagFilter(5L)
+        advanceUntilIdle()
         assertEquals(listOf(1L, 3L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
 
         viewModel.setTagFilter(null)
         viewModel.setSortField(MediaSortField.SIZE)
         viewModel.toggleSortDirection()
+        advanceUntilIdle()
         // 默认名称升序，切换降序后结果按大小降序：id 3 (3000) 在首位。
         assertEquals(listOf(3L, 2L, 1L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
         assertEquals(SortDirection.DESC, viewModel.uiState.value.sortDirection)

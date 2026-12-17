@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose Material3（DropdownMenu、DropdownMenuItem、Icon、IconButton、MaterialTheme、Text）、foundation（Box、size、heightIn）、图标 AppIcons.MoreVert/Star/StarBorder/Check/Replay/DeleteOutline/VisibilityOff、semantics（contentDescription、stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.theme（appColors、tabular）；依赖同包 canMarkWatched、canResetProgress、rowProgressKind、HistoryRowProgressKind；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 internal 可组合函数 HistoryRowMenu（48dp 更多操作按钮 + 展开的 48dp 项菜单）
+[OUTPUT]: 导出 internal 可组合函数 HistoryRowMenu（48dp 更多操作按钮 + 展开的 48dp AppDropdownMenuItem 菜单）
 [POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载收藏/取消收藏、 「标记为已播完」（已播完禁用）、「重置进度并移出历史」（无进度且未播完禁用）、「隐藏此媒体」（VisibilityOff）与错误色「从历史中移除」；按钮可访问名称带媒体标题与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后经 returnFocusRequester 归还触发按钮并回调对应动作，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -83,7 +83,7 @@ internal fun HistoryRowMenu(
             onDismissRequest = { onExpandedChange(false) },
             returnFocusRequester = triggerFocusRequester,
         ) {
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                 text = {
                     Text(
@@ -111,7 +111,7 @@ internal fun HistoryRowMenu(
                     onToggleFavorite()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = {
                     Text(
                         text = stringResource(R.string.history_mark_watched),
@@ -142,7 +142,7 @@ internal fun HistoryRowMenu(
                     onMarkWatched()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = {
                     Text(
                         text = stringResource(R.string.history_reset_progress),
@@ -173,7 +173,7 @@ internal fun HistoryRowMenu(
                     onResetProgress()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = {
                     Text(
                         text = stringResource(R.string.history_hide_media),
@@ -195,7 +195,7 @@ internal fun HistoryRowMenu(
                     onHide()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = {
                     Text(
                         text = stringResource(R.string.history_remove_from_history),

@@ -34,7 +34,7 @@
     <string name="search_filter_all">全部</string>
     <string name="search_filter_video">视频</string>
     <string name="search_filter_audio">音频</string>
-    <string name="search_filter_unfinished">未看完</string>
+    <string name="search_filter_unfinished">未播完</string>
     <string name="search_filter_favorites">收藏</string>
     <string name="search_favorites_state_on">收藏筛选已开启，点按关闭</string>
     <string name="search_favorites_state_off">收藏筛选未开启，点按开启</string>

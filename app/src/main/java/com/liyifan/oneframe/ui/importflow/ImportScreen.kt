@@ -17,20 +17,26 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -56,6 +62,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -336,7 +343,7 @@ private fun PermissionContent(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ImportContent(
     uiState: ImportUiState,
@@ -465,7 +472,14 @@ private fun ImportContent(
         },
         bottomBar = {
             if (hasMedia && folderCount > 0) {
-                Box(modifier = Modifier.fillMaxWidth().imePadding()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                        )
+                        .imePadding(),
+                ) {
                     ImportBottomBar(
                         folderCount = folderCount,
                         mediaCount = uiState.selectedMediaCount,
@@ -481,6 +495,9 @@ private fun ImportContent(
             }
         },
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val safeStart = padding.calculateStartPadding(layoutDirection)
+        val safeEnd = padding.calculateEndPadding(layoutDirection)
         val importingWithoutTree = !uiState.isLoading && uiState.isImporting && root == null
         when {
             uiState.isLoading || importingWithoutTree -> {
@@ -596,8 +613,8 @@ private fun ImportContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    start = AppLayout.rowContentInset,
-                                    end = AppSpacing.screenHorizontal,
+                                    start = safeStart + AppLayout.rowContentInset,
+                                    end = safeEnd + AppSpacing.screenHorizontal,
                                     top = Spacing.s8,
                                     bottom = Spacing.s8,
                                 ),
@@ -628,6 +645,7 @@ private fun ImportContent(
                             onClearQuery = onClearSearch,
                             onSubmitSearch = onSubmitSearch,
                             enabled = !uiState.isImporting,
+                            modifier = Modifier.padding(start = safeStart, end = safeEnd),
                         )
                     }
                     if (searchActive) {
@@ -649,7 +667,8 @@ private fun ImportContent(
                             bottomInset = padding.calculateBottomPadding(),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
+                                .weight(1f)
+                                .padding(start = safeStart, end = safeEnd),
                         )
                     } else {
                         LazyColumn(
@@ -665,8 +684,8 @@ private fun ImportContent(
                                     },
                                 ),
                             contentPadding = PaddingValues(
-                                start = AppLayout.groupedInset,
-                                end = AppLayout.groupedInset,
+                                start = safeStart + AppLayout.groupedInset,
+                                end = safeEnd + AppLayout.groupedInset,
                                 top = AppSpacing.screenTop,
                                 bottom = AppLayout.screenBottom + padding.calculateBottomPadding(),
                             ),

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
 [OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
-[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；注入 computationDispatcher（默认 Dispatchers.Default），结果筛选/排序与标签索引构建经 withContext 移出主线程并以 resultsRevision 阻止过期回写；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称与 sourcePath 生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹 sourcePath 为空且相对路径 parentPath 为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,6 +27,8 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SearchResultItem(
     val item: MediaItemEntity,
@@ -218,11 +221,14 @@ class SearchViewModel(
     private val repository: MediaRepository,
     private val historyStore: SearchHistoryStore,
     private val sessionStore: SearchSessionStore = SearchSessionStore.None,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var rebuildJob: Job? = null
+    private var resultsRevision: Long = 0L
     private var lastRequestedQuery: String = ""
     private var rawResults: List<MediaItemEntity> = emptyList()
     private var folderNames: Map<Long, String> = emptyMap()
@@ -250,9 +256,13 @@ class SearchViewModel(
         }
         viewModelScope.launch {
             repository.observeFolders().collect { folders ->
-                folderNames = folders.associate { it.id to it.name }
-                folderSourcePaths = folders.associate { it.id to it.sourcePath }
-                rebuildResultsIfNeeded()
+                folderNames = withContext(computationDispatcher) {
+                    folders.associate { it.id to it.name }
+                }
+                folderSourcePaths = withContext(computationDispatcher) {
+                    folders.associate { it.id to it.sourcePath }
+                }
+                refreshResultsInCurrentCoroutine()
             }
         }
         viewModelScope.launch {
@@ -265,14 +275,14 @@ class SearchViewModel(
                     state.copy(tags = summaries, selectedTagId = selectedTagId)
                 }
                 rebuildTagIndex()
-                rebuildResultsIfNeeded()
+                refreshResultsInCurrentCoroutine()
             }
         }
         viewModelScope.launch {
             repository.tags.observeMediaTagPairs().collect { pairs ->
                 tagPairs = pairs
                 rebuildTagIndex()
-                rebuildResultsIfNeeded()
+                refreshResultsInCurrentCoroutine()
             }
         }
     }
@@ -403,7 +413,10 @@ class SearchViewModel(
         val current = rawResults.firstOrNull { it.id == item.id } ?: return
         if (!inFlightFavorites.add(current.id)) return
         val target = !current.isFavorite
-        applyFavorite(current.id, target)
+        rawResults = rawResults.map { item ->
+            if (item.id == current.id) item.copy(isFavorite = target) else item
+        }
+        rebuildResultsInBackground()
         viewModelScope.launch {
             try {
                 repository.setFavorite(current.id, target)
@@ -429,7 +442,7 @@ class SearchViewModel(
                     val index = rawResults.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
                     lastHidden = HiddenSnapshot(item = current, index = index)
                     rawResults = rawResults.filterNot { it.id == current.id }
-                    rebuildResultsIfNeeded()
+                    refreshResultsInCurrentCoroutine()
                     _uiState.update { it.copy(message = SearchMessage.Hidden(current.title)) }
                 } else {
                     _uiState.update { it.copy(message = SearchMessage.HideFailed) }
@@ -457,7 +470,7 @@ class SearchViewModel(
                     val restoredItems = rawResults.filterNot { it.id == snapshot.item.id }.toMutableList()
                     restoredItems.add(snapshot.index.coerceIn(0, restoredItems.size), snapshot.item)
                     rawResults = restoredItems
-                    rebuildResultsIfNeeded()
+                    refreshResultsInCurrentCoroutine()
                     _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
                 } else {
                     _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
@@ -478,38 +491,26 @@ class SearchViewModel(
     }
 
     fun onFilterSelect(filter: MediaSearchFilter) {
-        _uiState.update { state ->
-            if (state.filter == filter) return@update state
-            state.copy(
-                filter = filter,
-                phase = rebuildPhaseIfResults(state, filter = filter),
-            )
-        }
+        if (_uiState.value.filter == filter) return
+        _uiState.update { state -> state.copy(filter = filter) }
         persistSession()
+        rebuildResultsInBackground()
     }
 
     /** 切换排序字段并即时重排当前结果；不重新查库，不改写搜索历史。 */
     fun setSortField(field: MediaSortField) {
         if (_uiState.value.sortField == field) return
-        _uiState.update { state ->
-            state.copy(
-                sortField = field,
-                phase = rebuildPhaseIfResults(state, sortField = field),
-            )
-        }
+        _uiState.update { state -> state.copy(sortField = field) }
         persistSession()
+        rebuildResultsInBackground()
     }
 
     /** 切换升序/降序并即时重排当前结果；不重新查库，不改写搜索历史。 */
     fun setSortDirection(direction: SortDirection) {
         if (_uiState.value.sortDirection == direction) return
-        _uiState.update { state ->
-            state.copy(
-                sortDirection = direction,
-                phase = rebuildPhaseIfResults(state, sortDirection = direction),
-            )
-        }
+        _uiState.update { state -> state.copy(sortDirection = direction) }
         persistSession()
+        rebuildResultsInBackground()
     }
 
     fun toggleSortDirection() {
@@ -528,8 +529,8 @@ class SearchViewModel(
     fun setFavoritesOnly(enabled: Boolean) {
         if (_uiState.value.favoritesOnly == enabled) return
         _uiState.update { state -> state.copy(favoritesOnly = enabled) }
-        rebuildResultsIfNeeded()
         persistSession()
+        rebuildResultsInBackground()
     }
 
     /** 选择标签筛选；传入 null 或标签列表中已不存在的 id 时取消标签筛选。 */
@@ -537,8 +538,8 @@ class SearchViewModel(
         val validTagId = tagId?.takeIf { id -> _uiState.value.tags.any { it.id == id } }
         if (_uiState.value.selectedTagId == validTagId) return
         _uiState.update { state -> state.copy(selectedTagId = validTagId) }
-        rebuildResultsIfNeeded()
         persistSession()
+        rebuildResultsInBackground()
     }
 
     fun clearTagFilter() {
@@ -554,8 +555,8 @@ class SearchViewModel(
                 selectedTagId = null,
             )
         }
-        rebuildResultsIfNeeded()
         persistSession()
+        rebuildResultsInBackground()
     }
 
     fun retry() {
@@ -573,6 +574,9 @@ class SearchViewModel(
 
     private fun resetToIdle() {
         searchJob?.cancel()
+        rebuildJob?.cancel()
+        rebuildJob = null
+        resultsRevision++
         lastRequestedQuery = ""
         rawResults = emptyList()
         _uiState.update { it.copy(phase = SearchPhase.Idle) }
@@ -585,22 +589,55 @@ class SearchViewModel(
             currentCoroutineContext().ensureActive()
             if (!isCurrentQuery(normalizedQuery)) return
             rawResults = results
+            resultsRevision++
+            val revision = resultsRevision
+            var snapshot = _uiState.value
+            var allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
             val tagsSnapshot = tagsByMedia
             val folderSnapshot = folderNames
             val folderSourceSnapshot = folderSourcePaths
-            _uiState.update { state ->
-                val phase = buildResultsPhase(
+            var phase = withContext(computationDispatcher) {
+                buildResultsPhase(
                     results = results,
-                    filter = state.filter,
-                    favoritesOnly = state.favoritesOnly,
-                    allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
-                    sortField = state.sortField,
-                    sortDirection = state.sortDirection,
+                    filter = snapshot.filter,
+                    favoritesOnly = snapshot.favoritesOnly,
+                    allowedMediaIds = allowedIds,
+                    sortField = snapshot.sortField,
+                    sortDirection = snapshot.sortDirection,
                     tagsByMedia = tagsSnapshot,
                     folderNames = folderSnapshot,
                     folderSourcePaths = folderSourceSnapshot,
                 )
-                state.copy(phase = phase)
+            }
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentQuery(normalizedQuery)) return
+            val latest = _uiState.value
+            if (
+                latest.filter != snapshot.filter ||
+                latest.favoritesOnly != snapshot.favoritesOnly ||
+                latest.selectedTagId != snapshot.selectedTagId ||
+                latest.sortField != snapshot.sortField ||
+                latest.sortDirection != snapshot.sortDirection
+            ) {
+                snapshot = latest
+                allowedIds = allowedMediaIdsFor(snapshot.selectedTagId)
+                phase = withContext(computationDispatcher) {
+                    buildResultsPhase(
+                        results = results,
+                        filter = snapshot.filter,
+                        favoritesOnly = snapshot.favoritesOnly,
+                        allowedMediaIds = allowedIds,
+                        sortField = snapshot.sortField,
+                        sortDirection = snapshot.sortDirection,
+                        tagsByMedia = tagsSnapshot,
+                        folderNames = folderSnapshot,
+                        folderSourcePaths = folderSourceSnapshot,
+                    )
+                }
+            }
+            if (revision != resultsRevision) return
+            _uiState.update { state ->
+                if (!isCurrentQuery(normalizedQuery)) state else state.copy(phase = phase)
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -652,40 +689,50 @@ class SearchViewModel(
         _uiState.update { it.copy(history = updated) }
     }
 
-    private fun applyFavorite(mediaId: Long, favorite: Boolean) {
+    private suspend fun applyFavorite(mediaId: Long, favorite: Boolean) {
         rawResults = rawResults.map { item ->
             if (item.id == mediaId) item.copy(isFavorite = favorite) else item
         }
-        rebuildResultsIfNeeded()
+        refreshResultsInCurrentCoroutine()
     }
 
     private fun isCurrentQuery(normalizedQuery: String): Boolean =
         MediaSearchPolicy.normalizeQuery(_uiState.value.query) == normalizedQuery
 
-    private fun rebuildResultsIfNeeded() {
-        _uiState.update { state ->
-            state.copy(phase = rebuildPhaseIfResults(state))
+    private fun rebuildResultsInBackground() {
+        rebuildJob?.cancel()
+        rebuildJob = viewModelScope.launch {
+            refreshResultsInCurrentCoroutine()
         }
     }
 
-    private fun rebuildPhaseIfResults(
-        state: SearchUiState,
-        filter: MediaSearchFilter = state.filter,
-        sortField: MediaSortField = state.sortField,
-        sortDirection: SortDirection = state.sortDirection,
-    ): SearchPhase {
-        if (state.phase !is SearchPhase.Results) return state.phase
-        return buildResultsPhase(
-            results = rawResults,
-            filter = filter,
-            favoritesOnly = state.favoritesOnly,
-            allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
-            sortField = sortField,
-            sortDirection = sortDirection,
-            tagsByMedia = tagsByMedia,
-            folderNames = folderNames,
-            folderSourcePaths = folderSourcePaths,
-        )
+    private suspend fun refreshResultsInCurrentCoroutine() {
+        val state = _uiState.value
+        if (state.phase !is SearchPhase.Results) return
+        resultsRevision++
+        val revision = resultsRevision
+        val rawSnapshot = rawResults
+        val allowedMediaIds = allowedMediaIdsFor(state.selectedTagId)
+        val tagsSnapshot = tagsByMedia
+        val folderSnapshot = folderNames
+        val folderSourceSnapshot = folderSourcePaths
+        val phase = withContext(computationDispatcher) {
+            buildResultsPhase(
+                results = rawSnapshot,
+                filter = state.filter,
+                favoritesOnly = state.favoritesOnly,
+                allowedMediaIds = allowedMediaIds,
+                sortField = state.sortField,
+                sortDirection = state.sortDirection,
+                tagsByMedia = tagsSnapshot,
+                folderNames = folderSnapshot,
+                folderSourcePaths = folderSourceSnapshot,
+            )
+        }
+        if (revision != resultsRevision) return
+        _uiState.update { current ->
+            if (current.phase is SearchPhase.Results) current.copy(phase = phase) else current
+        }
     }
 
     private fun allowedMediaIdsFor(tagId: Long?): Set<Long>? =
@@ -700,10 +747,14 @@ class SearchViewModel(
         positionMs = positionMs,
     )
 
-    private fun rebuildTagIndex() {
-        val groupedPairs = tagPairs.groupBy { pair -> pair.mediaId }
-        tagsByMedia = groupedPairs.mapValues { (_, pairs) ->
-            TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsById[pair.tagId] })
+    private suspend fun rebuildTagIndex() {
+        val pairsSnapshot = tagPairs
+        val tagsSnapshot = tagsById
+        tagsByMedia = withContext(computationDispatcher) {
+            pairsSnapshot.groupBy { pair -> pair.mediaId }
+                .mapValues { (_, pairs) ->
+                    TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsSnapshot[pair.tagId] })
+                }
         }
     }
 

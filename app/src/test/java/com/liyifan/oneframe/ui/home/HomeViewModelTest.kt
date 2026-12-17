@@ -102,7 +102,11 @@ class HomeViewModelTest {
             tagDao = FakeTagDao(),
         )
         return Fixture(
-            viewModel = HomeViewModel(repository),
+            viewModel = HomeViewModel(
+                repository = repository,
+                computationDispatcher = mainDispatcherRule.testDispatcher,
+                ioDispatcher = mainDispatcherRule.testDispatcher,
+            ),
             folderDao = folderDao,
             mediaDao = mediaDao,
         )

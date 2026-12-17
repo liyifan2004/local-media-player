@@ -230,6 +230,7 @@
     <string name="folder_mark_watched_unknown_duration">Cannot mark as finished because the duration is unknown</string>
     <string name="folder_tag_preset_create_format">+ %1$s (new)</string>
     <string name="folder_more_actions">More actions</string>
+    <string name="folder_more_actions_title_format">More actions for “%1$s”</string>
     <string name="folder_tag_loading">Loading tags</string>
     <string name="folder_action_open_folder">Open folder</string>
     <string name="folder_playlist_import_invalid">Not a valid M3U/M3U8 playlist. Choose a file that starts with #EXTM3U.</string>

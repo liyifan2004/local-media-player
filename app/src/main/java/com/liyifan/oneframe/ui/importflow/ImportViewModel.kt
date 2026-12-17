@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
 [OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice 与 scanCancelled）、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -109,6 +109,7 @@ class ImportViewModel(
     private val browseStateStore: ImportBrowseStateStore =
         SharedPreferencesImportBrowseStateStore(application),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val savedStateHandle: SavedStateHandle? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
@@ -118,6 +119,7 @@ class ImportViewModel(
     )
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
+    private var importRequestInFlight: Boolean = false
 
     private val restoredBrowseState = CompletableDeferred<ImportBrowseState>()
     private var pendingRestoredState: ImportBrowseState = ImportBrowseState()
@@ -162,30 +164,36 @@ class ImportViewModel(
                 val candidates = withContext(ioDispatcher) {
                     MediaStoreScanner.scan(application.contentResolver)
                 }
-                val root = MediaFolderTree.build(
-                    candidates = candidates,
-                    rootName = application.getString(R.string.home_internal_storage),
-                )
+                val rootName = application.getString(R.string.home_internal_storage)
+                val root = withContext(computationDispatcher) {
+                    MediaFolderTree.build(
+                        candidates = candidates,
+                        rootName = rootName,
+                    )
+                }
                 val restoredOnFirstScan = if (hasRestoredBrowseState) {
                     null
                 } else {
                     hasRestoredBrowseState = true
                     if (pendingRestoredStateModified) pendingRestoredState else loadedBrowseState
                 }
+                val currentState = _uiState.value
+                val seed = restoredOnFirstScan ?: ImportBrowseState(
+                    currentPath = currentState.currentPath,
+                    selectedPaths = currentState.selectedPaths,
+                )
+                val report = withContext(computationDispatcher) {
+                    ImportBrowseRestorePolicy.restoreWithReport(seed, root)
+                }
+                val restored = report.state
+                val droppedNotice = if (
+                    restoredOnFirstScan != null && report.droppedSelectionCount > 0
+                ) {
+                    ImportNotice.DroppedSelections(report.droppedSelectionCount)
+                } else {
+                    null
+                }
                 _uiState.update { state ->
-                    val seed = restoredOnFirstScan ?: ImportBrowseState(
-                        currentPath = state.currentPath,
-                        selectedPaths = state.selectedPaths,
-                    )
-                    val report = ImportBrowseRestorePolicy.restoreWithReport(seed, root)
-                    val restored = report.state
-                    val droppedNotice = if (
-                        restoredOnFirstScan != null && report.droppedSelectionCount > 0
-                    ) {
-                        ImportNotice.DroppedSelections(report.droppedSelectionCount)
-                    } else {
-                        null
-                    }
                     state.copy(
                         isLoading = false,
                         root = root,
@@ -287,16 +295,24 @@ class ImportViewModel(
     fun importSelected(onDone: (ImportSummary) -> Unit) {
         val state = _uiState.value
         val root = state.root ?: return
-        if (state.isImporting) return
-        val plans = MediaFolderTree.planImport(root, state.selectedPaths)
-        if (plans.isEmpty()) return
-
-        pendingOnDone = onDone
-        if (!repository.startImportFolders(plans)) {
-            pendingOnDone = null
-            return
+        if (state.isImporting || importRequestInFlight) return
+        importRequestInFlight = true
+        viewModelScope.launch {
+            try {
+                val plans = withContext(computationDispatcher) {
+                    MediaFolderTree.planImport(root, state.selectedPaths)
+                }
+                if (plans.isEmpty() || _uiState.value.isImporting) return@launch
+                pendingOnDone = onDone
+                if (!repository.startImportFolders(plans)) {
+                    pendingOnDone = null
+                    return@launch
+                }
+                _uiState.update { it.copy(isImporting = true, errorMessage = null) }
+            } finally {
+                importRequestInFlight = false
+            }
         }
-        _uiState.update { it.copy(isImporting = true, errorMessage = null) }
     }
 
     /** 消费已展示的后台导入结果通知。 */
@@ -377,11 +393,11 @@ class ImportViewModel(
             while (true) {
                 val snapshot = pendingBrowseSave ?: break
                 pendingBrowseSave = null
-                val browseState = ImportBrowseState(
-                    currentPath = snapshot.currentPath,
-                    selectedPaths = MediaFolderTree.normalizeSelection(snapshot.selectedPaths),
-                )
                 withContext(ioDispatcher) {
+                    val browseState = ImportBrowseState(
+                        currentPath = snapshot.currentPath,
+                        selectedPaths = MediaFolderTree.normalizeSelection(snapshot.selectedPaths),
+                    )
                     runCatching { browseStateStore.save(browseState) }
                 }
             }

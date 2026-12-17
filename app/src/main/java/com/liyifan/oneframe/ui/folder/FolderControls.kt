@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
-[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立收藏开关芯片复用 FolderToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片使用 Button 角色并排在筛选行首位且 stateDescription 仅保留操作提示，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,7 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.FilterToggleChip
+import com.liyifan.oneframe.ui.components.TagFilterChip
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaSelectionSummary
@@ -114,7 +116,7 @@ internal fun SortMenuOption(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    AppDropdownMenuItem(
         text = {
             Text(
                 text = text,
@@ -139,119 +141,6 @@ internal fun SortMenuOption(
         },
         onClick = onClick,
     )
-}
-
-@Composable
-private fun TagFilterMenuOption(
-    text: String,
-    trailingText: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-        text = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (selected) appColors.accent else appColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (trailingText != null) {
-                    Spacer(Modifier.width(Spacing.s8))
-                    Text(
-                        text = trailingText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
-                    )
-                }
-            }
-        },
-        leadingIcon = {
-            Box(
-                modifier = Modifier.size(AppIconSize.s20),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = stringResource(R.string.folder_selected),
-                        tint = appColors.accent,
-                        modifier = Modifier.size(AppIconSize.s18),
-                    )
-                }
-            }
-        },
-        onClick = onClick,
-    )
-}
-
-@Composable
-private fun TagFilterChip(
-    tags: List<TagSummary>,
-    selectedTagId: Long?,
-    onTagFilterChange: (Long?) -> Unit,
-) {
-    if (tags.isEmpty() && selectedTagId == null) return
-    val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
-    var menuExpanded by remember { mutableStateOf(false) }
-    val menuTriggerRequester = remember { FocusRequester() }
-    val chipText = if (selectedTag != null) {
-        stringResource(R.string.folder_tag_chip_with_name, selectedTag.name)
-    } else {
-        stringResource(R.string.folder_tag_chip_empty)
-    }
-    val chipStateDescription = stringResource(R.string.folder_tag_state_hint)
-    Box {
-        ChoiceChip(
-            text = chipText,
-            selected = selectedTag != null,
-            onClick = { menuExpanded = true },
-            role = Role.Button,
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .focusRequester(menuTriggerRequester)
-                .semantics {
-                    stateDescription = chipStateDescription
-                },
-        )
-        AppDropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = menuTriggerRequester,
-        ) {
-            TagFilterMenuOption(
-                text = stringResource(R.string.folder_all_tags),
-                trailingText = null,
-                selected = selectedTagId == null,
-                onClick = {
-                    menuExpanded = false
-                    onTagFilterChange(null)
-                },
-            )
-            tags.forEach { tag ->
-                TagFilterMenuOption(
-                    text = tag.name,
-                    trailingText = pluralStringResource(
-                        R.plurals.folder_count_format,
-                        tag.mediaCount,
-                        tag.mediaCount,
-                    ),
-                    selected = tag.id == selectedTagId,
-                    onClick = {
-                        menuExpanded = false
-                        onTagFilterChange(tag.id)
-                    },
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -342,50 +231,10 @@ internal fun FilterChipsRow(
                 .height(Spacing.s20)
                 .background(appColors.borderSubtle),
         )
-        FolderToggleChip(
-            label = stringResource(R.string.folder_filter_favorites),
+        FilterToggleChip(
+            text = stringResource(R.string.folder_filter_favorites),
             checked = onlyFavorites,
             onCheckedChange = onOnlyFavoritesChange,
-        )
-    }
-}
-
-@Composable
-internal fun FolderToggleChip(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = MaterialTheme.shapes.small
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (checked) appColors.accent else appColors.surfaceElevated)
-            .then(
-                if (checked) {
-                    Modifier
-                } else {
-                    Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)
-                },
-            )
-            .toggleable(
-                value = checked,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
-            )
-            .widthIn(min = AppComponentTokens.ChipMinWidth)
-            .heightIn(min = AppComponentTokens.ChipMinHeight)
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (checked) appColors.onAccent else appColors.textSecondary,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -509,7 +358,7 @@ internal fun PlayQueueMenu(
             onDismissRequest = { menuExpanded = false },
             returnFocusRequester = menuTriggerRequester,
         ) {
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 enabled = hasMedia,
                 modifier = Modifier
                     .heightIn(min = AppComponentTokens.TouchTarget)
@@ -534,7 +383,7 @@ internal fun PlayQueueMenu(
                     onPlayAll()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 enabled = hasMedia,
                 modifier = Modifier
                     .heightIn(min = AppComponentTokens.TouchTarget)
@@ -559,7 +408,7 @@ internal fun PlayQueueMenu(
                     onShuffleAll()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 enabled = hasMedia && !exportInProgress,
                 modifier = Modifier
                     .heightIn(min = AppComponentTokens.TouchTarget)
@@ -588,7 +437,7 @@ internal fun PlayQueueMenu(
                     onExportPlaylist()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 enabled = !importInProgress,
                 modifier = Modifier
                     .heightIn(min = AppComponentTokens.TouchTarget)
@@ -774,7 +623,7 @@ internal fun SelectionActionBar(
                     onDismissRequest = { moreExpanded = false },
                     returnFocusRequester = moreMenuTriggerRequester,
                 ) {
-                    DropdownMenuItem(
+                    AppDropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
                             .heightIn(min = AppComponentTokens.TouchTarget)
@@ -799,7 +648,7 @@ internal fun SelectionActionBar(
                             onRequestMarkWatched()
                         },
                     )
-                    DropdownMenuItem(
+                    AppDropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
                             .heightIn(min = AppComponentTokens.TouchTarget)
@@ -824,7 +673,7 @@ internal fun SelectionActionBar(
                             onRequestMarkUnwatched()
                         },
                     )
-                    DropdownMenuItem(
+                    AppDropdownMenuItem(
                         enabled = hasSelection,
                         modifier = Modifier
                             .heightIn(min = AppComponentTokens.TouchTarget)

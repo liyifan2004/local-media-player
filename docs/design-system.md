@@ -119,6 +119,7 @@ omitted: []
 | `MediaOverlayTokens.OverlayPrimaryBackground` / `OverlayPrimaryContent` | 媒体暗遮罩上的主按钮配色（固定纯白底 + `PlayIconInk` 深墨内容） |
 | `MediaOverlayTokens.OverlayPlayButtonBackground` / `PlayIconInk` | 视频透明覆盖层 72dp 主播放键（82% 白底 + 深墨图标） |
 | `MediaOverlayTokens.ProgressTrack` / `ProgressFill` | 媒体缩略图进度条（55% 黑底轨 + 固定白填充） |
+| `AppLinearProgress` 默认轨道 | 表面场景使用 `inactiveTrack` + 1dp `inactiveTrackSeparator` 高对比轨道/分隔带；更新下载进度条不得覆写 `trackColor`/`progressColor` |
 | `mediaPrimaryButtonColors(onMediaOverlay)` | 播放器 72dp 主播放键三色解析：覆盖层白圆，主题表面 `accent` 底 + `onAccent` 图标 |
 
 ### 2.2 对比度与用色规则
@@ -129,6 +130,7 @@ omitted: []
 - 浅色主题靠 `borderSubtle` 1dp 发丝描边 + 表面色阶分层；深色主题同样保留 1dp `borderSubtle` 描边，维持 shadcn 式的清晰边界。
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
 - 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
+- 首页 `NavigationRail`/`NavigationBar` 导航项、所有下拉菜单项（`AppDropdownMenuItem`）与弹窗首个输入控件必须具备统一可见焦点环；`AppDropdownMenuItem` 以共享 `InteractionSource` + `AppFocusIndication` 绘制，禁止裸用 Material3 `DropdownMenuItem`。
 - 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
 - `themes.xml` 的九套主题在 `values-v27` 与 `values-v31` 均有完整覆盖：`windowBackground` 指向 `@color/startup_*`，`windowLightNavigationBar` 按浅深主题设置，`values-v31` 的 `windowSplashScreenBackground` 与窗口底色一致；纯黑 OLED 的启动背景、导航栏与 `colorEdgeEffect` 均为纯黑/深色，不回落到浅色父主题。导航栏图标运行时仍由 `enableEdgeToEdge` 与 `MainActivity` 同步。
 
@@ -220,6 +222,8 @@ omitted: []
 | `ChoiceChip.kt` | `ChoiceChip` | 单选芯片/分段选项；选中 `accent` 实色 + `onAccent`，未选 `surfaceElevated` + `textSecondary`；默认 `shapes.small`；`Role.RadioButton` 语义；最小高度 48dp |
 | `MediaThumbnail.kt` | `MediaThumbnail` | 内存首帧 + 异步加载淡入；`surfaceElevated` 占位与类型图标；1dp `borderSubtle` 发丝描边 |
 | `MediaBadges.kt` | `DurationBadge` / `PlaybackProgressBar` | 黑底 64% 白字等宽时长；4dp 进度条，可指定轨道色 |
+| `AppDropdownMenu.kt` | `AppDropdownMenu` / `AppDropdownMenuItem` | 菜单项统一入口：共享 `MutableInteractionSource` + `AppFocusIndication` 焦点环、`Role.Button`、最小 48dp 触达；页面禁止裸用 Material3 `DropdownMenuItem` |
+| `FilterChips.kt` | `FilterToggleChip` / `TagFilterChip` | 跨页面共享筛选芯片（Switch/Button 角色、48dp 触达、焦点环）；搜索/历史/收藏/目录筛选均复用 |
 | `PlayerSeekBar.kt` | `PlayerSeekBar` | 48dp 热区；已播/缓冲/底轨；拖动时轨道 6dp、滑块 8dp + 光晕；两端 1.2% 磁吸；起步与吸附端点轻触觉反馈；指针取消回滚；76dp 纯时间气泡，含 176×99dp 帧预览时扩展为 188dp（`AppComponentTokens.ScrubBubbleWidth` / `ScrubBubblePreviewWidth` / `ScrubPreviewWidth` / `ScrubPreviewHeight`）；「播放进度」内容描述、`stateDescription` 当前/总时长与前进/后退 10 秒、跳转首尾自定义 TalkBack 动作 |
 | `PlayerGestures.kt` | `PlayerGestureLayer` | 单击抬起立即响应（无 300ms 延迟与按压死区）、系统 `doubleTapTimeout` 双击窗口、长按、横纵拖动、取消回调；`touchSlop` 轴锁定；左右半屏亮度/音量；TalkBack 触摸探索开启时禁用手势层 |
 | `DelayedLoadingIndicator.kt` | `DelayedLoadingIndicator` | 延迟 180ms 后才淡入转圈；本地数据快速返回时不闪现加载态；首页、目录、导入、播放器加载态共用 |
@@ -252,7 +256,7 @@ omitted: []
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
 - 二级分组：`SettingsPage` 共 11 个状态（概览 + 10 个二级页）：外观、播放、手势与触控、字幕、屏幕与后台、媒体库、高级设置、软件更新（存在更新管理器时显示）、关于与数据、帮助与功能说明；分类入口与二级页内分组使用统一标题层级与 `selectableGroup` 语义。
-- **主题选择**：按浅色/深色两段分组展示九套主题卡，按宽度自适应 2 列（宽屏 4 列）；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。
+- **主题选择**：按浅色/深色两段分组展示九套主题卡，按宽度自适应 2 列（宽屏 4 列）；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。 同行主题卡以 `Row.height(IntrinsicSize.Max)` + 卡片 `fillMaxHeight()` 等高，标题单行、描述最多两行省略。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `toggleable(role = Role.Switch)`；分隔线用 `borderSubtle`。
@@ -283,6 +287,8 @@ omitted: []
 
 ### 6.7 底部弹层
 - 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区。
+- 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画。
+- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；空态/错误态容器叠加底部/IME 安全区避免键盘遮挡按钮。
 - 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
 

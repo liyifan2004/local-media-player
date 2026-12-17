@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle/FileDownload）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 internal FavoritesTagFilterChip、FavoritesSortMenu、FavoritesPlayQueueMenu（Compose 文案取自 favorites_* 字符串资源），保留非 Composable 排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
-[POS]: ui/favorites 的标签筛选、排序与播放菜单控件层。FavoritesTagFilterChip 是 48dp Role.Button 标签下拉芯片（选中显示「标签：名称」，stateDescription 仅保留「点按打开标签菜单」操作提示，菜单含全部标签与各标签复数媒体数、Check 高亮、无标签时隐藏，经 returnFocusRequester 归还焦点）；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），可见文案与无障碍描述取自 favorites_* 字符串资源；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」「导出 M3U 播放列表」「清除全部收藏」DropdownMenu（导出中禁用并更新 stateDescription，带当前可见数量语义；按 libraryCount 判断渲染，可见收藏为空时隐藏播放/随机/导出但保留清除全部收藏）；各下拉菜单关闭后把焦点归还触发芯片或图标按钮；只接受状态与回调，不持有业务状态。
+[INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/HorizontalDivider/Icon/IconButton/MaterialTheme/Text）、图标（Check/Sort/PlayArrow/PlaylistPlay/Shuffle/FileDownload）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components.ChoiceChip、ui.theme（Spacing、appColors）、domain（MediaSortField、SortDirection、TagSummary）；排序与队列菜单项统一 AppDropdownMenuItem 叠加 AppFocusIndication 焦点环；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出 internal FavoritesSortMenu、FavoritesPlayQueueMenu（Compose 文案取自 favorites_* 字符串资源），保留非 Composable 排序文案函数 sortFieldLabel、sortDirectionLabel、sortStateDescription
+[POS]: ui/favorites 的排序与播放菜单控件层。标签筛选迁移至 ui.components 的共享 TagFilterChip；FavoritesSortMenu 是 48dp 排序图标按钮与五字段加升降序 DropdownMenu（Check 高亮、48dp 项高、stateDescription 描述当前排序），可见文案与无障碍描述取自 favorites_* 字符串资源；FavoritesPlayQueueMenu 是顶栏 48dp 强调色 PlayArrow 入口与「播放全部」「随机播放」「导出 M3U 播放列表」「清除全部收藏」DropdownMenu（导出中禁用并更新 stateDescription，带当前可见数量语义；按 libraryCount 判断渲染，可见收藏为空时隐藏播放/随机/导出但保留清除全部收藏）；各下拉菜单关闭后把焦点归还触发芯片或图标按钮；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +54,7 @@ internal fun sortFieldLabel(field: MediaSortField): String = when (field) {
     MediaSortField.ADDED_AT -> "添加时间"
     MediaSortField.DURATION -> "时长"
     MediaSortField.SIZE -> "文件大小"
-    MediaSortField.PROGRESS -> "观看进度"
+    MediaSortField.PROGRESS -> "播放进度"
 }
 
 internal fun sortDirectionLabel(direction: SortDirection): String = when (direction) {
@@ -85,120 +85,6 @@ private fun sortDirectionLabelText(direction: SortDirection): String = stringRes
 )
 
 
-
-@Composable
-internal fun FavoritesTagFilterChip(
-    tags: List<TagSummary>,
-    selectedTagId: Long?,
-    onTagFilterChange: (Long?) -> Unit,
-) {
-    if (tags.isEmpty() && selectedTagId == null) return
-    val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
-    var menuExpanded by remember { mutableStateOf(false) }
-    val triggerFocusRequester = remember { FocusRequester() }
-    val chipText = if (selectedTag != null) {
-        stringResource(R.string.favorites_tag_chip_label_with_name, selectedTag.name)
-    } else {
-        stringResource(R.string.favorites_tag_chip_label)
-    }
-    val chipStateDescription = stringResource(R.string.favorites_tag_state_hint)
-    Box {
-        ChoiceChip(
-            text = chipText,
-            selected = selectedTag != null,
-            onClick = { menuExpanded = true },
-            role = Role.Button,
-            modifier = Modifier
-                .heightIn(min = AppComponentTokens.TouchTarget)
-                .focusRequester(triggerFocusRequester)
-                .semantics {
-                    stateDescription = chipStateDescription
-                },
-            shape = MaterialTheme.shapes.small,
-        )
-        AppDropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = triggerFocusRequester,
-        ) {
-            FavoritesTagMenuOption(
-                text = stringResource(R.string.favorites_all_tags),
-                trailingText = null,
-                selected = selectedTagId == null,
-                onClick = {
-                    menuExpanded = false
-                    onTagFilterChange(null)
-                },
-            )
-            tags.forEach { tag ->
-                FavoritesTagMenuOption(
-                    text = tag.name,
-                    trailingText = pluralStringResource(
-                        R.plurals.favorites_tag_item_count,
-                        tag.mediaCount,
-                        tag.mediaCount,
-                    ),
-                    selected = tag.id == selectedTagId,
-                    onClick = {
-                        menuExpanded = false
-                        onTagFilterChange(tag.id)
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FavoritesTagMenuOption(
-    text: String,
-    trailingText: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-        text = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (selected) appColors.accent else appColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (trailingText != null) {
-                    Spacer(Modifier.width(Spacing.s8))
-                    Text(
-                        text = trailingText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textTertiary,
-                    )
-                }
-            }
-        },
-        leadingIcon = {
-            Box(
-                modifier = Modifier.size(AppIconSize.s20),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = AppIcons.Check,
-                        contentDescription = stringResource(R.string.favorites_selected),
-                        tint = appColors.accent,
-                        modifier = Modifier.size(AppIconSize.s18),
-                    )
-                }
-            }
-        },
-        onClick = onClick,
-    )
-}
 
 @Composable
 internal fun FavoritesSortMenu(
@@ -267,7 +153,7 @@ private fun FavoritesSortMenuOption(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    AppDropdownMenuItem(
         modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(
@@ -364,7 +250,7 @@ internal fun FavoritesPlayQueueMenu(
             returnFocusRequester = triggerFocusRequester,
         ) {
             if (hasVisibleFavorites) {
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier
                         .heightIn(min = AppComponentTokens.TouchTarget)
                         .semantics { stateDescription = playAllStateDescription },
@@ -388,7 +274,7 @@ internal fun FavoritesPlayQueueMenu(
                         onPlayAll()
                     },
                 )
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier
                         .heightIn(min = AppComponentTokens.TouchTarget)
                         .semantics { stateDescription = shuffleAllStateDescription },
@@ -412,7 +298,7 @@ internal fun FavoritesPlayQueueMenu(
                         onShuffleAll()
                     },
                 )
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     enabled = !exportInProgress,
                     modifier = Modifier
                         .heightIn(min = AppComponentTokens.TouchTarget)
@@ -453,7 +339,7 @@ internal fun FavoritesPlayQueueMenu(
                         color = appColors.borderSubtle,
                     )
                 }
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
                     text = {
                         Text(

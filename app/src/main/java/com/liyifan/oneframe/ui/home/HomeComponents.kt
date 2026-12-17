@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -445,7 +445,7 @@ internal fun FolderTile(
                         onDismissRequest = { menuExpanded = false },
                         returnFocusRequester = menuTriggerRequester,
                     ) {
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             enabled = isScanning || rescanEnabled,
                             text = {
                                 Text(
@@ -487,7 +487,7 @@ internal fun FolderTile(
                             },
                         )
                         if (summary.subfolderCount > 0 && onExpandRequest != null) {
-                            DropdownMenuItem(
+                            AppDropdownMenuItem(
                                 text = {
                                     Text(
                                         text = stringResource(R.string.home_folder_action_expand_subfolders),
@@ -517,7 +517,7 @@ internal fun FolderTile(
                                 ),
                                 rootFolderName,
                             )
-                            DropdownMenuItem(
+                            AppDropdownMenuItem(
                                 text = {
                                     Text(
                                         text = stringResource(
@@ -543,7 +543,7 @@ internal fun FolderTile(
                                 },
                             )
                         }
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             text = {
                                 Text(
                                     text = renameLabel,
@@ -565,7 +565,7 @@ internal fun FolderTile(
                                 onRenameRequest()
                             },
                         )
-                        DropdownMenuItem(
+                        AppDropdownMenuItem(
                             text = {
                                 Text(
                                     text = removeLabel,

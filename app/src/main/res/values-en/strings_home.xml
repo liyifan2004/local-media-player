@@ -37,7 +37,7 @@
     <string name="home_recent_watched_format">Played %1$s</string>
     <string name="home_recent_finished">Finished</string>
     <string name="home_clear_recent_dialog_title">Clear recently played?</string>
-    <string name="home_clear_recent_dialog_message">Progress will be kept. Only the recently played list is cleared; continue watching, shortcuts, and widgets will show other resumable media.</string>
+    <string name="home_clear_recent_dialog_message">Progress will be kept. Only the recently played list is cleared; continue playing, shortcuts, and widgets will show other resumable media.</string>
     <string name="home_clear_confirm">Clear</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_delete_folder_dialog_title">Remove imported folder</string>
@@ -178,8 +178,8 @@
     </plurals>
 
     <plurals name="home_delete_folder_dialog_message">
-        <item quantity="one">This removes “%1$s” and its %2$d media entry from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</item>
-        <item quantity="other">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</item>
+        <item quantity="one">This removes “%1$s” and its %2$d media entry from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores playback history.</item>
+        <item quantity="other">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores playback history.</item>
     </plurals>
 
     <plurals name="home_folder_group_title_format">

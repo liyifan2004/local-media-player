@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；长按操作菜单关闭后焦点归还行节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行与隐藏媒体行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel，媒体卡/列表行 combinedClickable 声明 Role.Button；非多选态提供可见 48dp 更多操作按钮且保留长按快捷方式，菜单统一 AppDropdownMenuItem 并在关闭后把焦点归还触发节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、类型元信息（时长只保留角标、进度文字仅由 WatchStatusBadge 承担）、仅在已收藏时显示收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮并允许两行；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮在已收藏时移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区，其可访问名称带媒体标题；列表行与隐藏媒体行在行宽低于约 308dp 或字体倍率 ≥1.3 时把尾部操作移至正文下方（RowScope 共享 MediaListRowBody），观看状态徽标与标签芯片使用 FlowRow 自动换行避免标签被挤没；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -161,7 +161,9 @@ internal fun MediaGridTile(
         if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
     )
     var menuExpanded by remember { mutableStateOf(false) }
-    val menuTriggerRequester = remember { FocusRequester() }
+    var menuOpenedFromButton by remember { mutableStateOf(false) }
+    val rowMenuTriggerRequester = remember { FocusRequester() }
+    val moreButtonRequester = remember { FocusRequester() }
     Box(modifier = Modifier.fillMaxWidth()) {
     Column(
         modifier = Modifier
@@ -174,13 +176,18 @@ internal fun MediaGridTile(
                     Modifier
                 },
             )
-            .focusRequester(menuTriggerRequester)
+            .focusRequester(rowMenuTriggerRequester)
             .combinedClickable(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
                 role = Role.Button,
                 onLongClick = {
-                    if (isSelectionMode) onLongClick() else menuExpanded = true
+                    if (isSelectionMode) {
+                        onLongClick()
+                    } else {
+                        menuOpenedFromButton = false
+                        menuExpanded = true
+                    }
                 },
                 onClick = onClick,
             )
@@ -249,27 +256,50 @@ internal fun MediaGridTile(
             MediaTagChips(tags = tags, onEditTags = null)
         }
     }
-    if (!isSelectionMode && item.isFavorite) {
-        FavoriteToggleButton(
-            title = item.title,
-            isFavorite = item.isFavorite,
-            onClick = onToggleFavorite,
+    if (!isSelectionMode) {
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(Spacing.s4)
-                .background(
+                .padding(Spacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item.isFavorite) {
+                FavoriteToggleButton(
+                    title = item.title,
+                    isFavorite = item.isFavorite,
+                    onClick = onToggleFavorite,
+                    modifier = Modifier
+                        .background(
+                            color = appColors.surface.copy(alpha = 0.85f),
+                            shape = CircleShape,
+                        ),
+                )
+            }
+            MediaMoreActionsButton(
+                title = item.title,
+                onClick = {
+                    menuOpenedFromButton = true
+                    menuExpanded = true
+                },
+                focusRequester = moreButtonRequester,
+                modifier = Modifier.background(
                     color = appColors.surface.copy(alpha = 0.85f),
                     shape = CircleShape,
                 ),
-        )
+            )
+        }
     }
     AppDropdownMenu(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
-        returnFocusRequester = menuTriggerRequester,
+        returnFocusRequester = if (menuOpenedFromButton) {
+            moreButtonRequester
+        } else {
+            rowMenuTriggerRequester
+        },
     ) {
         if (onRequestRename != null) {
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
                 onClick = {
                     menuExpanded = false
@@ -278,7 +308,7 @@ internal fun MediaGridTile(
             )
         }
         if (onEditTags != null) {
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = { Text(stringResource(R.string.folder_tags_content_description)) },
                 onClick = {
                     menuExpanded = false
@@ -286,7 +316,7 @@ internal fun MediaGridTile(
                 },
             )
         }
-        DropdownMenuItem(
+        AppDropdownMenuItem(
             text = {
                 Text(
                     stringResource(
@@ -299,7 +329,7 @@ internal fun MediaGridTile(
                 onToggleFavorite()
             },
         )
-        DropdownMenuItem(
+        AppDropdownMenuItem(
             text = { Text(stringResource(R.string.folder_action_enter_selection)) },
             onClick = {
                 menuExpanded = false
@@ -410,7 +440,9 @@ internal fun MediaListRow(
         if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
     )
     var menuExpanded by remember { mutableStateOf(false) }
-    val menuTriggerRequester = remember { FocusRequester() }
+    var menuOpenedFromButton by remember { mutableStateOf(false) }
+    val rowMenuTriggerRequester = remember { FocusRequester() }
+    val moreButtonRequester = remember { FocusRequester() }
     val surfaceModifier = Modifier
         .fillMaxWidth()
         .clip(shape)
@@ -423,13 +455,18 @@ internal fun MediaListRow(
             },
         )
     val interactionModifier = Modifier
-        .focusRequester(menuTriggerRequester)
+        .focusRequester(rowMenuTriggerRequester)
         .combinedClickable(
             onClickLabel = clickLabel,
             onLongClickLabel = longClickLabel,
             role = Role.Button,
             onLongClick = {
-                if (isSelectionMode) onLongClick() else menuExpanded = true
+                if (isSelectionMode) {
+                    onLongClick()
+                } else {
+                    menuOpenedFromButton = false
+                    menuExpanded = true
+                }
             },
             onClick = onClick,
         )
@@ -461,7 +498,7 @@ internal fun MediaListRow(
                         tags = tags,
                     )
                 }
-                if (!isSelectionMode && item.isFavorite) {
+                if (!isSelectionMode) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -470,12 +507,25 @@ internal fun MediaListRow(
                                 end = AppList.rowPaddingHorizontal,
                                 bottom = Spacing.s4,
                             ),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(
+                            Spacing.s4,
+                            Alignment.End,
+                        ),
                     ) {
-                        FavoriteToggleButton(
+                        if (item.isFavorite) {
+                            FavoriteToggleButton(
+                                title = item.title,
+                                isFavorite = item.isFavorite,
+                                onClick = onToggleFavorite,
+                            )
+                        }
+                        MediaMoreActionsButton(
                             title = item.title,
-                            isFavorite = item.isFavorite,
-                            onClick = onToggleFavorite,
+                            onClick = {
+                                menuOpenedFromButton = true
+                                menuExpanded = true
+                            },
+                            focusRequester = moreButtonRequester,
                         )
                     }
                 }
@@ -498,27 +548,53 @@ internal fun MediaListRow(
                         sortMetaText = sortMetaText,
                         tags = tags,
                     )
-                    if (!isSelectionMode && item.isFavorite) {
-                        Spacer(Modifier.width(Spacing.s48))
+                    if (!isSelectionMode) {
+                        Spacer(
+                            Modifier.width(
+                                if (item.isFavorite) {
+                                    AppComponentTokens.TouchTarget + AppComponentTokens.TouchTarget
+                                } else {
+                                    AppComponentTokens.TouchTarget
+                                },
+                            ),
+                        )
                     }
                 }
-                if (!isSelectionMode && item.isFavorite) {
-                    FavoriteToggleButton(
-                        title = item.title,
-                        isFavorite = item.isFavorite,
-                        onClick = onToggleFavorite,
+                if (!isSelectionMode) {
+                    Row(
                         modifier = Modifier.align(Alignment.CenterEnd),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (item.isFavorite) {
+                            FavoriteToggleButton(
+                                title = item.title,
+                                isFavorite = item.isFavorite,
+                                onClick = onToggleFavorite,
+                            )
+                        }
+                        MediaMoreActionsButton(
+                            title = item.title,
+                            onClick = {
+                                menuOpenedFromButton = true
+                                menuExpanded = true
+                            },
+                            focusRequester = moreButtonRequester,
+                        )
+                    }
                 }
             }
         }
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
-            returnFocusRequester = menuTriggerRequester,
+            returnFocusRequester = if (menuOpenedFromButton) {
+                moreButtonRequester
+            } else {
+                rowMenuTriggerRequester
+            },
         ) {
             if (onRequestRename != null) {
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
                     onClick = {
                         menuExpanded = false
@@ -527,7 +603,7 @@ internal fun MediaListRow(
                 )
             }
             if (onEditTags != null) {
-                DropdownMenuItem(
+                AppDropdownMenuItem(
                     text = { Text(stringResource(R.string.folder_tags_content_description)) },
                     onClick = {
                         menuExpanded = false
@@ -535,7 +611,7 @@ internal fun MediaListRow(
                     },
                 )
             }
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = {
                     Text(
                         stringResource(
@@ -548,7 +624,7 @@ internal fun MediaListRow(
                     onToggleFavorite()
                 },
             )
-            DropdownMenuItem(
+            AppDropdownMenuItem(
                 text = { Text(stringResource(R.string.folder_action_enter_selection)) },
                 onClick = {
                     menuExpanded = false
@@ -678,6 +754,30 @@ private fun SelectionMarker(
                 modifier = Modifier.size(AppIconSize.s16),
             )
         }
+    }
+}
+
+@Composable
+private fun MediaMoreActionsButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+) {
+    val description = stringResource(R.string.folder_more_actions_title_format, title)
+    AppFocusIconButton(
+        onClick = onClick,
+        modifier = if (focusRequester != null) {
+            modifier.focusRequester(focusRequester)
+        } else {
+            modifier
+        },
+    ) {
+        Icon(
+            imageVector = AppIcons.MoreVert,
+            contentDescription = description,
+            tint = appColors.textSecondary,
+        )
     }
 }
 
