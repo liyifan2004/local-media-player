@@ -198,6 +198,9 @@ val NightBerryPalette = AppColors(
 
 /** 媒体播放遮罩上的固定色 token，不随浅色主题反转为近白。 */
 object MediaOverlayTokens {
+    /** 字幕实时预览的固定深色底。 */
+    val SubtitlePreviewBackground = Color.Black
+
     /** 白色主播放圆上的深色图标。 */
     val PlayIconInk = Color(0xFF14120F)
 

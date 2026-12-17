@@ -40,6 +40,7 @@ import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.domain.SubtitleTextColor
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -85,7 +86,7 @@ internal fun SubtitlePreviewSection(
                 .fillMaxWidth()
                 .height(PREVIEW_HEIGHT_DP.dp)
                 .clip(MaterialTheme.shapes.medium)
-                .background(Color.Black)
+                .background(MediaOverlayTokens.SubtitlePreviewBackground)
                 .semantics {
                     contentDescription = previewDescription
                     liveRegion = LiveRegionMode.Polite
