@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost、shouldStartInitialScreenFocus）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
-[OUTPUT]: 导出 HiddenMediaRoute、HiddenMediaScreen 与 internal shouldStackHiddenRowActions 纯规则
-[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行采用无卡片平铺行（AppList 112×63 缩略图与行内边距，与搜索/历史/收藏一致），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定成功，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
+[INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、SnackbarHostState、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaListRow、MediaRowStackPolicy、initialFocusGroup、AppPrimaryButton、AppSecondaryButton、AppSnackbarHost、shouldStartInitialScreenFocus）、ui.theme、domain（ScreenLayoutPolicy）
+[OUTPUT]: 导出 HiddenMediaRoute 与 internal HiddenMediaScreen（内部 HiddenMediaRow 经共享 MediaListRow 渲染，尾部为取消隐藏按钮）
+[POS]: ui/hidden 的唯一页面。错误态与空态全屏容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding）。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，紧凑标志由页面容器经 MediaRowStackPolicy 计算传入，行经共享 MediaListRow 渲染无描边缩略图、标题、相对路径副标题与尾部取消隐藏按钮（紧凑时按钮移至正文下方），宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留且标题带 heading 语义、关闭归还顶栏入口焦点，消息以 collectLatest 替换当前 Snackbar；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回设置操作（由设置页入口进入，回调实际返回设置页，文案与导航一致）；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式、同一 key 只请求一次，以 onFocusChanged 实际焦点状态判定成功，LifecycleResume 以状态 key 注册并经 rememberUpdatedState 读取输入模式，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,23 +16,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -68,7 +60,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -81,7 +72,6 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
-import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -89,21 +79,18 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.components.MediaListRow
+import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.initialFocusGroup
-import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.components.shouldStartInitialScreenFocus
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 fun HiddenMediaRoute(onBack: () -> Unit) {
@@ -376,7 +363,7 @@ internal fun HiddenMediaScreen(
                             padding.calculateEndPadding(layoutDirection).value -
                             AppSpacing.screenHorizontal.value * 2f
                         ).coerceAtLeast(0f)
-                    val stackActions = shouldStackHiddenRowActions(
+                    val stackActions = MediaRowStackPolicy.shouldStackActions(
                         availableWidthDp = availableRowWidthDp,
                         fontScale = LocalDensity.current.fontScale,
                     )
@@ -476,88 +463,36 @@ private fun HiddenMediaRow(
     stackActions: Boolean,
 ) {
     val unhideDescription = stringResource(R.string.hidden_unhide_content_description, item.title)
-    Box(modifier = Modifier.fillMaxWidth()) {
-        if (stackActions) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = AppList.rowPaddingHorizontal,
-                        vertical = AppList.rowPaddingVertical,
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    HiddenMediaRowInfo(item = item)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = AppList.rowPaddingHorizontal,
-                            end = AppList.rowPaddingHorizontal,
-                            bottom = Spacing.s8,
-                        ),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    HiddenMediaUnhideButton(
-                        enabled = enabled,
-                        description = unhideDescription,
-                        onUnhide = onUnhide,
-                    )
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.padding(
-                    horizontal = AppList.rowPaddingHorizontal,
-                    vertical = AppList.rowPaddingVertical,
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HiddenMediaRowInfo(item = item)
-                Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-                HiddenMediaUnhideButton(
-                    enabled = enabled,
-                    description = unhideDescription,
-                    onUnhide = onUnhide,
-                )
-            }
-        }
+    val durationMs = item.durationMs
+    val progress = if (durationMs > 0L) {
+        (item.positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
     }
-}
-
-@Composable
-private fun RowScope.HiddenMediaRowInfo(item: MediaItemEntity) {
-    MediaThumbnail(
+    MediaListRow(
+        title = item.title,
         uri = item.uri,
         mediaType = item.mediaType,
-        modifier = Modifier
-            .width(AppList.mediaThumbWidth)
-            .height(AppList.mediaThumbHeight),
-        shape = MaterialTheme.shapes.small,
-        showBorder = false,
+        durationMs = durationMs,
+        progressFraction = progress,
+        stackActions = stackActions,
+        subtitle = {
+            Text(
+                text = item.relativePath,
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailing = {
+            HiddenMediaUnhideButton(
+                enabled = enabled,
+                description = unhideDescription,
+                onUnhide = onUnhide,
+            )
+        },
     )
-    Spacer(Modifier.width(AppSpacing.inlineGap))
-    Column(modifier = Modifier.weight(1f)) {
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(AppSpacing.tightGap))
-        Text(
-            text = if (item.durationMs > 0L) {
-                formatDuration(item.durationMs)
-            } else {
-                item.relativePath
-            },
-            style = MaterialTheme.typography.bodySmall.tabular(),
-            color = appColors.textTertiary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 @Composable
@@ -580,13 +515,6 @@ private fun HiddenMediaUnhideButton(
         )
     }
 }
-
-/** 行宽低于约 308dp 或大字号时把取消隐藏按钮移至正文下方；由页面容器计算一次，避免每行子组合。 */
-internal fun shouldStackHiddenRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
-    availableWidthDp < CompactRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
-
-private val CompactRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
-private const val LargeFontScaleThreshold = 1.3f
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)
 @Composable

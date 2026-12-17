@@ -13,4 +13,5 @@ members:
   WatchStatusTerminologyTest.kt: 观看状态术语资源门禁（WATCHED 统一已播完/Finished、IN_PROGRESS 统一播放中/N% played，2 个用例）
   ComponentRound11GateTest.kt: 组件交互与无障碍源码门禁（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppAlertDialog 默认 24dp extraLarge 形状与 appColors 语义色 token 及显式覆盖透传、AppSnackbarHost 合并 liveRegion 与 AppTextButton 操作、ChoiceChip 禁用色、HighlightedText 无内联字重、输入模式不重跑首焦且 LaunchedEffect 仅 isReady/key 为键、TV 判定仅按 UI 模式/Leanback/电视特性不误判无触屏桌面、MediaStatusIndicators 已有标签添加入口使用 AppIcons.Add、TV 弹层过扫描与设置图标卡禁用/等高/图标尺寸，10 个用例）
   InitialScreenFocusPolicyTest.kt: 首焦请求准入纯 JVM 测试（未就绪/触屏不请求、同 key 只请求一次、状态 key 变化重新请求，3 个用例）
+  MediaRowStackPolicyTest.kt: 共享媒体行紧凑阈值纯 JVM 测试（307/308/309dp 与 1.29/1.3/1.31× 边界切换、宽行普通字号不堆叠，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

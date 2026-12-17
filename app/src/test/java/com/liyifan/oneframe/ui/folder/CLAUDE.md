@@ -15,7 +15,7 @@ members:
   FolderPathFallbackTest.kt: 深链初始相对路径校验单测（有效嵌套路径保留、缺失/空路径/空目录集合回落根目录，2 个用例）
   FolderAddedDateTest.kt: 列表添加日期本地化纯函数测试（时区分解、中文年月日与英文 M/D/YYYY 格式、非正时间戳回退未知，3 个用例）
   FolderScrollPolicyTest.kt: 目录滚动恢复纯规则与源码门禁（仅 scrollKey 变化时滚动、配置重建由 LazyState Saver 恢复、snapshotFlow 持续写回，2 个用例）
-  FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值与字体倍率切换纯规则测试（2 个用例）
+  FolderRowLayoutPolicyTest.kt: 目录媒体列表行紧凑阈值委托共享 MediaRowStackPolicy 的纯规则与源码门禁（2 个用例）
   FolderTagDialogStructureTest.kt: 标签弹层单一 LazyColumn、无嵌套滚动/限高与保留 IME/焦点恢复、预设芯片复用 ChoiceChip enabled 与媒体计数等宽数字门禁（3 个用例）
   FolderControlsStructureTest.kt: 目录筛选 FlowRow 换行与顶栏布局结构门禁（PlaybackFilter/MediaTypeFilter selectableGroup 带分组标题 contentDescription、面包屑/筛选摘要/筛选芯片移入 Lazy 列表 header 首项而非 topBar，3 个用例）
   FolderGridTileHeightTest.kt: 子文件夹网格卡标题按 titleSmall 两行行高预留最小高度使同行卡片等高与禁用态无手写透明度门禁（2 个用例）

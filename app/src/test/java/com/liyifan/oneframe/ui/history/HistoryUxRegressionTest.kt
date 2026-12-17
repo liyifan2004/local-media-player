@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryRowMenu.kt 与 strings_history 中英资源
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/history/HistoryScreen.kt、HistoryMediaItemRow.kt、HistoryRowMenu.kt 与 strings_history 中英资源
 [OUTPUT]: 导出 HistoryUxRegressionTest（历史摘要与筛选移入 LazyColumn 头部、重置进度确认弹窗与焦点归还、清空弹窗范围/数量与 watched 语义文案、行内收藏星标与成功反馈文案、中英资源键完整性源码门禁，2 个用例）
-[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见。
+[POS]: test/ui/history 的交互与无障碍回归门禁。锁定 200% 横屏头部可滚动、重置进度需确认、清空范围明确与收藏反馈可见；历史行提取至 HistoryMediaItemRow.kt 后仍保留行内星标与重置确认焦点归还。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,6 +33,7 @@ class HistoryUxRegressionTest {
     @Test
     fun history_headers_scroll_and_reset_clear_confirmations_are_explicit() {
         val screen = source("ui/history/HistoryScreen.kt")
+        val row = source("ui/history/HistoryMediaItemRow.kt")
         assertTrue(
             "统计摘要与筛选芯片必须移入 LazyColumn 头部避免 200% 横屏挤占列表",
             screen.contains("item(key = \"history-header\", contentType = \"history-header\")") &&
@@ -46,19 +47,21 @@ class HistoryUxRegressionTest {
         )
         assertTrue(
             "重置进度必须经确认弹窗且归还行菜单触发按钮焦点",
-            screen.contains("history_reset_progress_dialog_title") &&
-                screen.contains("returnFocusRequester = rowMenuTriggerRequester") &&
-                screen.contains("showResetConfirm = true") &&
-                screen.contains("history_reset_progress_dialog_message"),
+            row.contains("history_reset_progress_dialog_title") &&
+                row.contains("returnFocusRequester = rowMenuTriggerRequester") &&
+                row.contains("showResetConfirm = true") &&
+                row.contains("history_reset_progress_dialog_message"),
         )
         assertTrue(
             "行标题在收藏时显示星标",
-            screen.contains("imageVector = AppIcons.Star") &&
-                screen.contains("R.string.history_favorite_indicator"),
+            row.contains("imageVector = AppIcons.Star") &&
+                row.contains("R.string.history_favorite_indicator"),
         )
         assertTrue(
             "清空与重置确认弹窗标题均具备 heading 语义",
-            Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""").findAll(screen).count() >= 2,
+            Regex("""modifier = Modifier\.semantics \{ heading\(\) \}""")
+                .findAll(screen + row)
+                .count() >= 2,
         )
         val menu = source("ui/history/HistoryRowMenu.kt")
         assertTrue(

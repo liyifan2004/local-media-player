@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.hidden.shouldStackHiddenRowActions 及 HiddenMediaScreen.kt 源码
-[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体行紧凑阈值与字体倍率切换纯规则 2 个用例与输入模式翻转不重跑首焦/补焦源码门禁 1 个用例）
-[POS]: test/ui/hidden 的隐藏媒体行自适应纯规则与焦点源码测试。锁定页面容器计算的紧凑标志边界，首焦与 LifecycleResume 仅按状态 key 注册。
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与 ui.hidden.HiddenMediaScreen 源码
+[OUTPUT]: 导出 HiddenRowLayoutPolicyTest（隐藏媒体页迁移共享 MediaListRow/MediaRowStackPolicy、保留恢复按钮、输入模式翻转不重跑首焦/补焦源码门禁的 3 个用例）
+[POS]: test/ui/hidden 的隐藏媒体行演化与焦点源码测试。锁定页面复用共享无描边媒体行与紧凑规则、尾部取消隐藏按钮保留，且首焦与 LifecycleResume 仅按状态 key 注册。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,26 +14,46 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HiddenRowLayoutPolicyTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun hiddenSource(): String = KotlinSourceScanner.kotlinSources(mainJavaDir)
+        .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/hidden/HiddenMediaScreen.kt" }
+        .readText(Charsets.UTF_8)
+
+    private fun hiddenCode(): String = KotlinSourceScanner.maskNonCode(hiddenSource())
+
     @Test
-    fun row_stacks_actions_below_width_threshold() {
-        assertTrue(shouldStackHiddenRowActions(availableWidthDp = 307.9f, fontScale = 1f))
-        assertFalse(shouldStackHiddenRowActions(availableWidthDp = 308f, fontScale = 1f))
+    fun hidden_rows_use_shared_media_row_and_stack_policy() {
+        val code = hiddenCode()
+        assertTrue(
+            "隐藏页必须经共享 MediaRowStackPolicy 计算紧凑标志",
+            code.contains("MediaRowStackPolicy.shouldStackActions("),
+        )
+        assertTrue(
+            "隐藏行必须复用共享 MediaListRow 并保留取消隐藏按钮插槽",
+            code.contains("MediaListRow(") && code.contains("HiddenMediaUnhideButton("),
+        )
+        assertFalse(
+            "隐藏页不得保留私有阈值副本",
+            code.contains("CompactRowWidthThreshold") || code.contains("LargeFontScaleThreshold"),
+        )
     }
 
     @Test
-    fun row_stacks_actions_at_large_font_scale() {
-        assertTrue(shouldStackHiddenRowActions(availableWidthDp = 600f, fontScale = 1.3f))
-        assertFalse(shouldStackHiddenRowActions(availableWidthDp = 600f, fontScale = 1.29f))
+    fun hidden_rows_keep_unhide_button_wired_to_accessible_description() {
+        val source = hiddenSource()
+        assertTrue(
+            "取消隐藏按钮必须保留带标题的资源化可访问描述",
+            source.contains("R.string.hidden_unhide_content_description") &&
+                source.contains("contentDescription = description"),
+        )
     }
 
     @Test
     fun focus_effects_ignore_input_mode_flip() {
-        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
-        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
-        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
-            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/hidden/HiddenMediaScreen.kt"
-        }.readText(Charsets.UTF_8)
-        val code = KotlinSourceScanner.maskNonCode(source)
+        val source = hiddenSource()
+        val code = hiddenCode()
         assertTrue(
             "首焦 LaunchedEffect 仅以 isReady/key 为键并经 rememberUpdatedState 读取输入模式",
             code.contains("val currentEnabled by rememberUpdatedState(enabled)") &&
@@ -52,5 +72,6 @@ class HiddenRowLayoutPolicyTest {
             "LifecycleResumeEffect 不得以输入模式为 key",
             code.contains("LifecycleResumeEffect(televisionOrKeyboardInput"),
         )
+        assertTrue(source.isNotEmpty())
     }
 }

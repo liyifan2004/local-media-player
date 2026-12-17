@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、IconButton、Icon、Text、MaterialTheme）、foundation（verticalScroll、imePadding）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（clickable、border、background、BoxWithConstraints、LazyColumn、itemsIndexed、item）、图标 AppIcons.History、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect 与 delay、runtime.produceState 与 rememberUpdatedState、ui.platform.LocalContext、ui.res.stringResource/pluralStringResource 与 R.string 的 history_* 字符串资源、ui.semantics.heading；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppCardContainer、AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar、rememberInitialScreenFocusRequester）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 HistoryRoute、internal shouldStackHistoryRowActions 纯规则与 HistoryScreen（内部含 HistorySummaryCard、HistoryList、HistoryRow 与经 AppAlertDialog 包装的清空确认弹窗（标题 heading 语义、按是否筛选复数说明清空范围与总数、默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）、重置进度确认弹窗（标题 heading、归还行菜单按钮焦点）；统计摘要与筛选芯片作为 LazyColumn 头部随列表滚动；行内收藏显示星标；筛选芯片与标签下拉控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。错误态/空历史/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度；重置进度先经确认弹窗再写库；清空弹窗按筛选状态说明可见条数与全部总数，并澄清未播完进度保留而已看完标记可能丢失；行标题在收藏时显示星标。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、底部系统栏内边距经 HistoryList bottomInset 进入 contentPadding、进度条底轨取 MediaOverlayTokens.ProgressTrack、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准每分钟刷新以跨午夜更新今天/昨天）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗（rememberSaveable 保留可见性）；根目录由结构化 isRootLocation 判定（非比较本地化文案），其余位置经 MediaSearchPolicy.buildLocationLabel 生成；单条点播把当前可见历史列表写入 PlaybackQueueHandoff 作为播放队列；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标，行点击 Role.Button，标题/位置两行且收藏行标题旁显示星标，尾部长按菜单收纳收藏/标记/重置（经确认弹窗）/隐藏/移除，行宽低于约 308dp 或字体倍率 ≥1.3 时菜单移至正文下方（紧凑标志由 HistoryList 容器经 shouldStackHistoryRowActions 计算传入，行内不再 BoxWithConstraints）保证文字列可读。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState、Text、MaterialTheme）、foundation（verticalScroll、BoxWithConstraints、LazyColumn、itemsIndexed、item、布局）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、ui.focus.focusRestorer、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect 与 delay、runtime（rememberUpdatedState/rememberSaveable/withFrameNanos）、ui.platform（LocalContext/LocalDensity/LocalFocusManager）、ui.res.stringResource/pluralStringResource 与 R.string.history_* 资源、ui.semantics（paneTitle/heading）、图标 AppIcons.History 与 ErrorOutline；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRow（HistoryMediaItemRow.kt）、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AlertDialogInitialFocus、AppAlertDialog、AppCardContainer、AppPrimaryButton、AppSnackbarHost、AppTextButton、AppTopBar、DelayedLoadingIndicator、EmptyState、MediaRowStackPolicy、rememberTelevisionOrKeyboardInput）、ui.formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryStats、ScreenLayoutPolicy）
+[OUTPUT]: 导出 HistoryRoute 与 HistoryScreen（内部含 HistorySummaryCard、HistoryList 与经 AppAlertDialog 包装的清空确认弹窗（标题 heading 语义、按是否筛选复数说明清空范围与总数、默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）；统计摘要与筛选芯片作为 LazyColumn 头部随列表滚动；历史行在 HistoryMediaItemRow.kt，筛选控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
+[POS]: ui/history 的播放历史页。错误态/空历史/筛选无结果空态容器可滚动，底部/IME 安全区由 Scaffold safeDrawing 内边距单次提供（不叠加 imePadding），标题说明由 EmptyState 统一播报；统计摘要卡片与筛选芯片移入 LazyColumn 头部避免 200% 横屏头部挤占列表高度；清空弹窗按筛选状态说明可见条数与全部总数，并澄清未播完进度保留而已看完标记可能丢失。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle 并显式 contentWindowInsets = WindowInsets.safeDrawing 避让显示开孔，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（AppCardContainer elevated，三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、底部系统栏内边距经 HistoryList bottomInset 进入 contentPadding、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准每分钟刷新以跨午夜更新今天/昨天）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗（rememberSaveable 保留可见性）；HistoryList 经共享 MediaRowStackPolicy 计算行紧凑标志传入 HistoryRow；TV/键盘输入下按状态 key 变化（error↔content、filtered-empty↔list）聚焦空态主按钮或首条历史行，输入模式经 rememberUpdatedState 读取且不在 LaunchedEffect/LifecycleResumeEffect 键中（触屏首按硬件键盘不重跑首焦或抢焦点），经 onFocusChanged 实际焦点状态判定成功后才记录 lastRequestedKey 并在失败时 moveFocus(Next) 回退（返回页面保留焦点记忆且页面无焦点时回落请求初始焦点，触屏手机不主动请求；空态与筛选空态由 EmptyState 统一播报 polite liveRegion 且容器可滚动，空态按钮消失重新就绪时重置 lastRequestedKey 补焦目标）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,16 +9,12 @@
 package com.liyifan.oneframe.ui.history
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,17 +29,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,16 +54,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -80,39 +70,31 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.HistoryDateLabel
 import com.liyifan.oneframe.domain.HistoryFilter
 import com.liyifan.oneframe.domain.HistoryGroupKey
 import com.liyifan.oneframe.domain.HistoryGroupingPolicy
-import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryStats
-import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
-import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.EmptyState
-import com.liyifan.oneframe.ui.components.MediaThumbnail
-import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.MediaRowStackPolicy
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
-import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
-import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
-import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 fun HistoryRoute(
@@ -623,7 +605,7 @@ private fun HistoryList(
         val availableWidthDp = (
             maxWidth.value - AppSpacing.screenHorizontal.value * 2f
             ).coerceAtLeast(0f)
-        val stackActions = shouldStackHistoryRowActions(
+        val stackActions = MediaRowStackPolicy.shouldStackActions(
             availableWidthDp = availableWidthDp,
             fontScale = LocalDensity.current.fontScale,
         )
@@ -686,245 +668,6 @@ private fun HistoryList(
         }
     }
 }
-
-@Composable
-private fun HistoryRow(
-    entry: HistoryEntry,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onMarkWatched: () -> Unit,
-    onResetProgress: () -> Unit,
-    onHide: () -> Unit,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-    firstEntryFocusModifier: Modifier = Modifier,
-    stackActions: Boolean = false,
-) {
-    val item = entry.item
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showResetConfirm by remember { mutableStateOf(false) }
-    val rowMenuTriggerRequester = remember { FocusRequester() }
-    val actionsMenu: @Composable () -> Unit = {
-        HistoryRowMenu(
-            title = item.title,
-            positionMs = item.positionMs,
-            durationMs = item.durationMs,
-            expanded = menuExpanded,
-            onExpandedChange = { menuExpanded = it },
-            isFavorite = item.isFavorite,
-            onToggleFavorite = onToggleFavorite,
-            onMarkWatched = onMarkWatched,
-            onResetProgress = { showResetConfirm = true },
-            onHide = onHide,
-            onRemove = onRemove,
-            triggerFocusRequester = rowMenuTriggerRequester,
-        )
-    }
-    Box(modifier = modifier.fillMaxWidth()) {
-        if (stackActions) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HistoryRowMain(
-                    entry = entry,
-                    onClick = onClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(firstEntryFocusModifier),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    actionsMenu()
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HistoryRowMain(
-                    entry = entry,
-                    onClick = onClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(firstEntryFocusModifier),
-                )
-                actionsMenu()
-            }
-        }
-    }
-    if (showResetConfirm) {
-        AppAlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            initialFocus = AlertDialogInitialFocus.DISMISS,
-            returnFocusRequester = rowMenuTriggerRequester,
-            shape = MaterialTheme.shapes.extraLarge,
-            containerColor = appColors.surfaceElevated,
-            titleContentColor = appColors.textPrimary,
-            textContentColor = appColors.textSecondary,
-            title = {
-                Text(
-                    text = stringResource(R.string.history_reset_progress_dialog_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.history_reset_progress_dialog_message,
-                        item.title,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                AppTextButton(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetProgress()
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_reset_progress_confirm),
-                        color = appColors.error,
-                    )
-                }
-            },
-            dismissButton = {
-                AppTextButton(onClick = { showResetConfirm = false }) {
-                    Text(
-                        text = stringResource(R.string.history_cancel),
-                        color = appColors.textSecondary,
-                    )
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun HistoryRowMain(
-    entry: HistoryEntry,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val item = entry.item
-    val durationMs = item.durationMs
-    val progressKind = rowProgressKind(item.positionMs, durationMs)
-    val progress = HistoryPolicy.progressFraction(item.positionMs, durationMs)
-    val locationLabel = if (entry.isRootLocation) {
-        stringResource(R.string.history_location_root)
-    } else {
-        MediaSearchPolicy.buildLocationLabel(entry.folderName, item.parentPath)
-    }
-    val progressLabel = when (progressKind) {
-        HistoryRowProgressKind.IN_PROGRESS -> stringResource(
-            R.string.history_progress_watched,
-            formatDuration(item.positionMs),
-        )
-
-        HistoryRowProgressKind.FINISHED -> stringResource(R.string.history_progress_finished)
-
-        HistoryRowProgressKind.PLAYED -> stringResource(R.string.history_progress_played)
-    }
-    Row(
-        modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(
-                onClickLabel = stringResource(R.string.history_play_action),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(
-                horizontal = AppList.rowPaddingHorizontal,
-                vertical = AppList.rowPaddingVertical,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(AppList.mediaThumbWidth)
-                .height(AppList.mediaThumbHeight)
-                .clip(MaterialTheme.shapes.small),
-        ) {
-            MediaThumbnail(
-                uri = item.uri,
-                mediaType = item.mediaType,
-                modifier = Modifier.matchParentSize(),
-                shape = MaterialTheme.shapes.small,
-                iconSize = AppIconSize.s24,
-            )
-            if (durationMs > 0L) {
-                DurationBadge(
-                    durationMs = durationMs,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(Spacing.s4),
-                )
-            }
-            if (progress > 0f) {
-                PlaybackProgressBar(
-                    progress = progress,
-                    trackColor = MediaOverlayTokens.ProgressTrack,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
-            }
-        }
-        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (item.isFavorite) {
-                    Spacer(Modifier.width(Spacing.s4))
-                    Icon(
-                        imageVector = AppIcons.Star,
-                        contentDescription = stringResource(R.string.history_favorite_indicator),
-                        tint = appColors.accent,
-                        modifier = Modifier.size(AppIconSize.s16),
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = locationLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = progressLabel,
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = if (progressKind == HistoryRowProgressKind.IN_PROGRESS) {
-                    appColors.textSecondary
-                } else {
-                    appColors.textTertiary
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** 行宽低于约 308dp 或大字号时，尾部菜单移至正文下方；由列表容器计算一次，避免每行子组合。 */
-internal fun shouldStackHistoryRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
-    availableWidthDp < CompactRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
-
-private val CompactRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
-private const val LargeFontScaleThreshold = 1.3f
 
 /** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆。 */
 @Composable

@@ -1,0 +1,172 @@
+/*
+[INPUT]: 依赖 Compose foundation（background、border、布局）、Material3（Icon、Text）、runtime.Composable、ui.focus（FocusRequester/focusRequester）、ui.res.stringResource 与 R.string.folder_* 资源、ui.semantics.selected、图标 AppIcons（Check/MoreVert/Star/StarBorder）、ui.components（AppDropdownMenu、AppDropdownMenuItem、AppFocusIconButton）、ui.theme（appColors、AppIconSize、AppComponentTokens）、data.MediaItemEntity
+[OUTPUT]: 导出 internal FolderMediaActionsMenu、SelectionMarker、MediaMoreActionsButton 与 FavoriteToggleButton
+[POS]: ui/folder 的媒体条目操作原子层。FolderMediaGridTile 与 FolderMediaItems 的 MediaListRow 共用 FolderMediaActionsMenu 呈现重命名标题/编辑标签/收藏切换/进入多选菜单（统一 AppDropdownMenuItem 与关闭后归还触发节点），并复用选中标记、更多操作按钮与收藏星标按钮；不持有业务状态。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.appColors
+
+@Composable
+internal fun FolderMediaActionsMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    item: MediaItemEntity,
+    returnFocusRequester: FocusRequester,
+    onRename: (() -> Unit)?,
+    onEditTags: (() -> Unit)?,
+    onToggleFavorite: () -> Unit,
+    onEnterSelection: () -> Unit,
+) {
+    AppDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        returnFocusRequester = returnFocusRequester,
+    ) {
+        if (onRename != null) {
+            AppDropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_rename_title_content_description)) },
+                onClick = {
+                    onDismissRequest()
+                    onRename()
+                },
+            )
+        }
+        if (onEditTags != null) {
+            AppDropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_tags_content_description)) },
+                onClick = {
+                    onDismissRequest()
+                    onEditTags()
+                },
+            )
+        }
+        AppDropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (item.isFavorite) R.string.folder_favorite_remove else R.string.folder_favorite_add,
+                    ),
+                )
+            },
+            onClick = {
+                onDismissRequest()
+                onToggleFavorite()
+            },
+        )
+        AppDropdownMenuItem(
+            text = { Text(stringResource(R.string.folder_action_enter_selection)) },
+            onClick = {
+                onDismissRequest()
+                onEnterSelection()
+            },
+        )
+    }
+}
+
+@Composable
+internal fun SelectionMarker(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(AppComponentTokens.CheckboxSize)
+            .clip(CircleShape)
+            .background(
+                if (isSelected) appColors.accent else appColors.surface.copy(alpha = 0.9f),
+            )
+            .border(
+                width = AppComponentTokens.CheckboxBorderWidth,
+                color = if (isSelected) appColors.accent else appColors.textSecondary,
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = AppIcons.Check,
+                contentDescription = null,
+                tint = appColors.onAccent,
+                modifier = Modifier.size(AppIconSize.s16),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MediaMoreActionsButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
+) {
+    val description = stringResource(R.string.folder_more_actions_title_format, title)
+    AppFocusIconButton(
+        onClick = onClick,
+        modifier = if (focusRequester != null) {
+            modifier.focusRequester(focusRequester)
+        } else {
+            modifier
+        },
+    ) {
+        Icon(
+            imageVector = AppIcons.MoreVert,
+            contentDescription = description,
+            tint = appColors.textSecondary,
+        )
+    }
+}
+
+@Composable
+internal fun FavoriteToggleButton(
+    title: String,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val favoriteDescription = stringResource(
+        if (isFavorite) {
+            R.string.folder_favorite_remove_title_format
+        } else {
+            R.string.folder_favorite_add_title_format
+        },
+        title,
+    )
+    AppFocusIconButton(
+        onClick = onClick,
+        modifier = modifier.semantics { selected = isFavorite },
+    ) {
+        Icon(
+            imageVector = if (isFavorite) AppIcons.Star else AppIcons.StarBorder,
+            contentDescription = favoriteDescription,
+            tint = if (isFavorite) appColors.accent else appColors.textTertiary,
+        )
+    }
+}
