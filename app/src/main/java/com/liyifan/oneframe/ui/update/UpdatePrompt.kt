@@ -203,6 +203,15 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     onClick = updateManager::startInstall,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            } else if (state.hasError && state.availableVersionName != null && !state.offlineMode) {
+                val retryStateDescription = stringResource(R.string.update_retry_download)
+                AppPrimaryButton(
+                    text = stringResource(R.string.update_retry_download),
+                    onClick = updateManager::retryDownload,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { stateDescription = retryStateDescription },
+                )
             } else if (state.waitingForWifi && !state.offlineMode) {
                 val mobileStateDescription = stringResource(R.string.update_download_on_mobile)
                 AppSecondaryButton(

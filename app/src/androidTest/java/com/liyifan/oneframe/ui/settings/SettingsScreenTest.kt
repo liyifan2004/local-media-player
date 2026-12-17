@@ -106,6 +106,9 @@ class SettingsScreenTest {
         }
         val zincLightTitle = context.getString(R.string.settings_theme_zinc_light_title)
         val inkGiltTitle = context.getString(R.string.settings_theme_ink_gilt_title)
+        val appearanceTitle = context.getString(R.string.settings_section_appearance)
+        composeRule.onNodeWithText(appearanceTitle).performClick()
+        composeRule.waitForIdle()
         composeRule.onNode(hasText(zincLightTitle) and isSelectable()).assertIsSelected()
         composeRule.onNodeWithText("OTHER_THEME").assertIsDisplayed()
 
@@ -135,6 +138,8 @@ class SettingsScreenTest {
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val lightGroup = context.getString(R.string.settings_theme_group_light)
+        composeRule.onNodeWithText(appearanceTitle).performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
 
@@ -162,6 +167,8 @@ class SettingsScreenTest {
         }
         val appearanceTitle = context.getString(R.string.settings_section_appearance)
         val lightGroup = context.getString(R.string.settings_theme_group_light)
+        composeRule.onNodeWithText(appearanceTitle).performClick()
+        composeRule.waitForIdle()
         composeRule.onAllNodesWithText(appearanceTitle).onFirst().assertIsDisplayed()
         composeRule.onNodeWithText(lightGroup).assertIsDisplayed()
     }

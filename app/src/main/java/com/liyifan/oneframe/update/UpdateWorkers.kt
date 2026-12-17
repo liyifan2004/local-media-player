@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.work（CoroutineWorker、Constraints、NetworkType、PeriodicWorkRequestBuilder、OneTimeWorkRequestBuilder、ExistingPeriodicWorkPolicy、ExistingWorkPolicy、BackoffPolicy、WorkManager、WorkerParameters）、domain.SettingsCodec 与同包 UpdateManager
-[OUTPUT]: 导出 UpdateScheduler（schedulePeriodic、enqueueDownload、cancelDownload）、UpdateCheckWorker 与 UpdateDownloadWorker
-[POS]: update 包的后台调度与 Worker。Periodic 检查约每 15 分钟执行一次（联网约束）；发现新版本但不计费网络不可用时，以 UNMETERED 约束排队下载；Worker 复用进程内 UpdateManager 单例更新状态流；仅离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，避免无限重试。
+[OUTPUT]: 导出 UpdateScheduler（schedulePeriodic、enqueueDownload(requireUnmetered)、cancelDownload）、UpdateCheckWorker 与 UpdateDownloadWorker
+[POS]: update 包的后台调度与 Worker。Periodic 检查约每 15 分钟执行一次（联网约束）；发现新版本但不计费网络不可用时，默认以 UNMETERED 约束排队下载（手动移动网络下载传 requireUnmetered=false 使用 CONNECTED 约束，后台/进程重启仍由 WorkManager 维持）；Worker 复用进程内 UpdateManager 单例更新状态流；仅离线模式开启时不排队下载、取消未完成下载并让 Worker 直接成功返回，避免无限重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,10 +39,10 @@ object UpdateScheduler {
         )
     }
 
-    fun enqueueDownload(context: Context) {
+    fun enqueueDownload(context: Context, requireUnmetered: Boolean = true) {
         if (isOfflineModeEnabled(context)) return
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.UNMETERED)
+            .setRequiredNetworkType(if (requireUnmetered) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .build()
         val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
             .setConstraints(constraints)
@@ -50,7 +50,7 @@ object UpdateScheduler {
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             DOWNLOAD_NAME,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             request,
         )
     }

@@ -71,6 +71,7 @@
 - v0.4.15 已发布：继续观看桌面小组件、音频均衡器预设（平坦/摇滚/流行/古典/低音增强）。
 - v0.4.16 已发布：离开视频自动画中画设置、桌面小组件在前后台切换时刷新、PlayerSheets 拆分为 7 个文件。
 - v0.5.73 已发布：完善现有 .github/workflows/android-ci.yml（新增 compileDebugAndroidTestKotlin 步骤）、新增 .github/pull_request_template.md（设计评审检查清单，核销 VIS-F16）并补充 CONTRIBUTING.md 设计系统与视觉回归约定；releases/latest 重定向指向 v0.5.73。
+- v0.7.2 已发布：设置页改为分类入口概览 + 二级页面（外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），高级设置收拢首选语言、续播回退、长按倍速、无痕与离线；移除无效顶部快捷索引；更新模块新增 ConnectivityManager 默认网络回调实时唤醒等待下载、下载默认交由 WorkManager 后台/进程重启续传、手动移动网络下载用 CONNECTED 约束、失败后「重试下载」按钮；releases/latest 重定向指向 v0.7.2。
 - v0.7.1 已发布：新增 MediaWatchStatusPolicy 与 WatchStatusBadge（未看/观看中%/已看完，片尾 3 秒判定），目录网格/列表、搜索结果、收藏行显示观看状态与自定义标签 MediaTagChips；目录卡片标签区可直接打开单条标签弹层（openTagDialogForMedia），标签弹层新增「精选/重要/稍后看/待处理」预设标签芯片（不存在时一键创建并关联），并保留自定义输入新建；releases/latest 重定向指向 v0.7.1。
 - v0.7.0 已发布：设置页信息架构重构（分组快速跳转索引、播放/手势拆分、紧凑卡片与字号、倍速作用域迁入倍速弹层）并修正跟随系统主题选中/点选归一化逻辑；更新等待 Wi-Fi 时提供「使用移动网络下载」；首页继续观看卡新增进入所在目录按钮；目录多选新增批量标记已看完/未观看；左右双击区域调整为 25%/50%/25%；播放器顶栏按系统栏安全区适配、竖屏标题独立成行完整显示、中央控制组下移至底部、遮罩更通透；新增竖屏视频横屏放大按钮与「常驻显示标题与进度条」设置；进度条拖动显示帧缩略图；图标体系全量迁移至 Lucide（AppIcons，移除 material-icons-extended）并刷新 42 张巡检基线；releases/latest 重定向指向 v0.7.0。
 - v0.6.5 已发布：生成 docs/design-assets/store/ 素材（icon-512、暖纸/深墨 Feature Graphic 1024×500、手机截图模板）；新增 docs/decision-log.md 记录剩余设计候选的取舍决策；核销 VIS-A24/B28/B29 并归档其余 P2/P3 评估结论；releases/latest 重定向指向 v0.6.5。
@@ -214,4 +215,4 @@
 ## 首次安装说明
 
 - 在手机浏览器打开 `https://github.com/liyifan2004/oneframe-player/releases/latest`，下载 `app-release.apk` 安装（或从 Mac 传输一次）。
-- 当前版本为 `versionCode=164 / versionName=0.7.1`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。
+- 当前版本为 `versionCode=165 / versionName=0.7.2`（包名 `com.liyifan.oneframe`）；旧包名 `com.liyifan.localmediaplayer` 的 v0.2.0 需先卸载再安装新版。以后每个 Release 的 `versionCode` 递增，应用即可识别为更新。

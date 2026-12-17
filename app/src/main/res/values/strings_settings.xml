@@ -8,6 +8,7 @@
     <string name="settings_state_unselected">未选中</string>
 
     <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_advanced">高级设置</string>
     <string name="settings_section_playback">播放</string>
     <string name="settings_section_gestures">手势与触控</string>
     <string name="settings_section_playback_gestures">播放与手势</string>

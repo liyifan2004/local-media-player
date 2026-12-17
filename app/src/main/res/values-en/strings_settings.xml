@@ -8,6 +8,7 @@
     <string name="settings_state_unselected">Not selected</string>
 
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_advanced">Advanced Settings</string>
     <string name="settings_section_playback">Playback</string>
     <string name="settings_section_gestures">Gestures &amp; touch</string>
     <string name="settings_section_playback_gestures">Playback &amp; Gestures</string>
