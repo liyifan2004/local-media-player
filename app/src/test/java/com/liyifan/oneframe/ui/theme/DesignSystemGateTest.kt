@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets 的源码扫描门禁）
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
 [POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -136,6 +136,36 @@ class DesignSystemGateTest {
         assertTrue(
             "AppTopBar 必须显式使用 appTopSafeInsets()",
             stripComments(topBar.readText(Charsets.UTF_8)).contains("appTopSafeInsets()"),
+        )
+    }
+
+    @Test
+    fun page_layout_tokens_are_used_for_shared_row_and_inset_specs() {
+        val uiSources = kotlinSources().filter { relativePath(it).startsWith("ui/") }
+        val rawRowDims = Regex("""\.(width|height)\((112|63)\.dp\)""")
+        val insetSubtraction = Regex("""screenHorizontal\s*-""")
+        val violations = uiSources.flatMap { file ->
+            val path = relativePath(file)
+            val content = stripComments(file.readText(Charsets.UTF_8))
+            content.lineSequence().mapIndexedNotNull { index, line ->
+                if (rawRowDims.containsMatchIn(line) || insetSubtraction.containsMatchIn(line)) {
+                    "$path:${index + 1}: ${line.trim()}"
+                } else {
+                    null
+                }
+            }.toList()
+        }
+        assertTrue(
+            "页面布局出现散落尺寸或边距减法，请引用 AppList/AppLayout 语义 token：\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+        val settingsScreen = kotlinSources().first { relativePath(it) == "ui/settings/SettingsScreen.kt" }
+        val settingsSource = stripComments(settingsScreen.readText(Charsets.UTF_8))
+        assertTrue(
+            "设置页一级菜单必须引用 AppSettingsLayout 与 AppLayout token",
+            settingsSource.contains("AppSettingsLayout.menuRowMinHeight") &&
+                settingsSource.contains("AppSettingsLayout.menuRowPaddingHorizontal") &&
+                settingsSource.contains("AppLayout.topBarDividerGap"),
         )
     }
 

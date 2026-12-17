@@ -42,7 +42,7 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
-private val AppButtonCornerRadius = 10.dp
+private val AppButtonCornerRadius = AppComponentTokens.ButtonCornerRadius
 
 @Composable
 fun AppPrimaryButton(

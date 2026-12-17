@@ -325,4 +325,7 @@
 
     <string name="player_hud_playing">开始播放</string>
     <string name="player_hud_paused">已暂停</string>
+
+    <string name="player_hud_landscape">横屏</string>
+    <string name="player_hud_portrait">竖屏</string>
 </resources>

@@ -48,6 +48,7 @@ class AppContainer(context: Context) : AppDependencies {
         lyricsAssociationStore = lyricsAssociationStore,
         tagDao = database.tagDao(),
         mediaAccessChecker = ContentResolverMediaAccessChecker(context),
+        resumeStateDao = database.mediaResumeStateDao(),
     )
 
     override val settingsRepository: AppSettingsRepository = AppSettingsRepository(context)

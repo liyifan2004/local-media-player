@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.LrcLine
 import com.liyifan.oneframe.ui.components.MediaThumbnail
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
@@ -52,7 +53,7 @@ fun AudioPlayerLayout(
                 .fillMaxSize()
                 .windowInsetsPadding(appTopSafeInsets()),
         ) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(AppPlayerLayout.topClearance))
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -70,7 +71,7 @@ fun AudioPlayerLayout(
                     Column(
                         modifier = Modifier
                             .weight(0.44f)
-                            .padding(start = Spacing.s24, end = Spacing.s8),
+                            .padding(start = AppPlayerLayout.contentHorizontal, end = Spacing.s8),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AudioArtwork(
@@ -112,7 +113,7 @@ fun AudioPlayerLayout(
                 .windowInsetsPadding(appTopSafeInsets())
                 .navigationBarsPadding(),
         ) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(AppPlayerLayout.topClearance))
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -127,7 +128,7 @@ fun AudioPlayerLayout(
                         item = item,
                         artworkSizeDp = artworkSizeDp,
                         isLandscape = false,
-                        modifier = Modifier.padding(horizontal = Spacing.s24),
+                        modifier = Modifier.padding(horizontal = AppPlayerLayout.contentHorizontal),
                     )
                     if (lyricsLines.isNotEmpty()) {
                         Spacer(Modifier.height(Spacing.s16))
@@ -136,7 +137,7 @@ fun AudioPlayerLayout(
                             positionMs = lyricsPositionMs,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = Spacing.s24),
+                                .padding(horizontal = AppPlayerLayout.contentHorizontal),
                         )
                     }
                     if (controlsShown) {

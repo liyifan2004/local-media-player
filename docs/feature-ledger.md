@@ -1,7 +1,7 @@
 # 功能账簿（Feature Ledger）
 
 > 与代码同步维护。每次提交前更新状态、测试覆盖与待办；状态说明：✅ 已完成（有测试/验证） · 🧪 已实现（待自动化 UI 测试或真机细化） · ⬜ 待办。
-> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1080** 个单元测试 + **64** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 64/64 通过），全部通过。
+> 单元测试运行命令：`./gradlew testDebugUnitTest`；当前共 **1089** 个单元测试 + **67** 个 Compose UI / 端到端仪器测试（`connectedDebugAndroidTest` 67/67 通过），全部通过。
 
 ## 1. 工程与环境
 
@@ -89,7 +89,7 @@
 | TDD 流程：功能先写失败测试再实现 | 本轮任务 3 | ✅ | 新增 6 个测试类 + 1 个扩展（共 58 用例），红灯→绿灯记录于开发过程 | 为 Compose UI 交互补充仪器测试（androidTest） |
 | 功能账簿 | 本轮任务 2 | ✅ | 本文档 | 每次提交同步 |
 | 统一设计系统规范（YAML 参数头 + 五段正文 + 设计禁令 + 速查卡，八套主题、AA 三级文字、等宽数字、4dp 间距、6/10/12/16/24 圆角、1dp 发丝描边） | 本轮任务 4 + 整体设计优化 | ✅ | `docs/design-system.md`；`PaletteContrastTest` | 新页面按检查清单评审 |
-| 动效 Token 与源码门禁：`MotionDuration` 六档时长、`MotionEasing.Emphasized` 统一转场/浮层/缩略图/选中变色；源码扫描禁止 `ui/theme` 外硬编码颜色与数字 tween 曲线；图形色 ≥3:1 对比度测试 | 设计系统架构落盘（VIS-F5/F6/F12/A18） | ✅ | `DesignSystemGateTest`（3）、`PaletteContrastTest` 非文本对比度；1080 单测 + 64 仪器测试通过 | HUD 缩放入场与更多动效后续按需治理 |
+| 动效 Token 与源码门禁：`MotionDuration` 六档时长、`MotionEasing.Emphasized` 统一转场/浮层/缩略图/选中变色；源码扫描禁止 `ui/theme` 外硬编码颜色与数字 tween 曲线；图形色 ≥3:1 对比度测试 | 设计系统架构落盘（VIS-F5/F6/F12/A18） | ✅ | `DesignSystemGateTest`（3）、`PaletteContrastTest` 非文本对比度；1089 单测 + 67 仪器测试通过 | HUD 缩放入场与更多动效后续按需治理 |
 | UI/UX 系统性重构：通用组件库（AppTopBar/按钮/区块标题/面包屑/空态/ChoiceChip/时长角标与进度条）并重构首页/目录/导入/设置/播放器 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器竖屏/横屏、极光/暖琥珀截图；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 通过 | 补充 Compose UI 截图测试；其余两套主题人工巡检 |
 | 播放器拆分与交互修复：`PlayerRoute`/`PlayerScreen`/`PlayerScreenEffects`/`PlayerAudioLayout`/`PlayerControls`/`PlayerSheets`/`PlayerStateViews`（最大文件 ≤800 行）；音频单击不隐藏控件、拖动/纵向手势暂停自动隐藏、进度条 48dp 热区与拖动时间气泡、弹层关闭提交设置 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证拖动时间气泡、长按提示、播完弹层、音频横竖屏 | 补充手势自动化测试 |
 | 导入页信息减法：根目录隐藏面包屑、文件夹与直属媒体分组容器、底部操作栏仅在有选中项时出现 | 本轮 UI/UX 审查升级 | 🧪 | 模拟器验证根目录/选中态/子目录面包屑 | — |
@@ -106,6 +106,8 @@
 | v0.8.0 播放体验收敛：横竖屏放大可逆切换、缩略图放大加速与缓存、核心图标精简（音量/倍速/锁定/小窗）与进阶功能收进播放设置弹层、中心按钮透明且操作时自动隐藏、标题文件名+完整相对路径、统一长按提示、设置说明折叠、播放队列精简、A-B 循环迁至高级设置默认关闭、播放中打标签、首页 Hero 与文件夹卡片紧凑化、根背景与 PlayerView 保留内容防黑屏 | 用户反馈 2026-12-17 | ✅ | `testDebugUnitTest` 1079、`connectedDebugAndroidTest` 60、`lintDebug`、主题巡检 42 张 RMSE=0 | 真机继续观察偶发黑屏 |
 
 | v0.8.1 操作逻辑与安全区：单击延迟到双击窗口后切换控件、双击仅执行快退/快进/播放暂停并显示瞬时 HUD（不切换控件）；顶部安全区统一 appTopSafeInsets（忽略系统栏显隐+横屏开孔）并覆盖全部顶栏、播放器浮层与 8 个底部弹层；返回播放页恢复会话位置、系统返回先收起控制层、切集关闭全部弹层并保留锁定态、自动恢复、宽屏首页去重、多选态交互修复、跟随系统选主题直接生效 | 用户反馈 2026-12-17 | ✅ | `testDebugUnitTest` 1080、`connectedDebugAndroidTest` 64、`lintDebug`、主题巡检 42 张 RMSE=0 | 真机继续观察极端分屏/大字体场景 |
+
+| v0.8.2 体验与架构：缩略图进入视频页即后台预加载 20 帧并写入磁盘/内存 LRU，拖动先展示最近缓存再精确抽取；统一 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout token 并门禁；路由分层横向/播放器缩放转场、设置二级页 AnimatedContent、顶栏标题与主题卡/说明动画、横竖屏旋转图标与 HUD；首页按父路径分组并支持合并到父级/按子文件夹展开；数据库 v5 移除快照账本按路径继承进度/收藏/隐藏/标签；更新冷启动自动检查、Wi-Fi 检查后内联下载、网络恢复续下、下载完成/回前台自动请求安装、后台检查失败重试 | 用户反馈 2026-12-17 | ✅ | `testDebugUnitTest` 1089、`connectedDebugAndroidTest` 67、`lintDebug`、主题巡检 42 张 RMSE=0 | 真机验证自动更新安装与超长视频缩略图 |
 
 ## 8. 明确待办（后续迭代）
 

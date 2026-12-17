@@ -54,7 +54,7 @@ val LocalUpdateManager = staticCompositionLocalOf<UpdateManager?> { null }
 fun UpdateLifecycleEffect(updateManager: UpdateManager) {
     LifecycleResumeEffect(updateManager) {
         updateManager.onHostResumed()
-        onPauseOrDispose { }
+        onPauseOrDispose { updateManager.onHostPaused() }
     }
 }
 

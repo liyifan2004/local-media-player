@@ -41,6 +41,7 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppLayout
 
 private const val MAX_SEARCH_INDENT_DEPTH = 6
 
@@ -79,17 +80,17 @@ internal fun FolderSearchResults(
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = AppSpacing.screenHorizontal - Spacing.s8,
-            end = AppSpacing.screenHorizontal - Spacing.s8,
+            start = AppLayout.groupedInset,
+            end = AppLayout.groupedInset,
             top = AppSpacing.screenTop,
-            bottom = AppSpacing.cardPadding,
+            bottom = AppLayout.screenBottom,
         ),
     ) {
         if (limitedAccess) {
             item(key = "search-limited-banner") {
                 LimitedAccessBanner(
                     onOpenSettings = onOpenSettings,
-                    modifier = Modifier.padding(horizontal = Spacing.s8),
+                    modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                 )
             }
         }

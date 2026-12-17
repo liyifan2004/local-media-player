@@ -25,6 +25,9 @@ interface ImportedFolderDao {
     @Query("SELECT * FROM imported_folders WHERE id = :id")
     suspend fun getById(id: Long): ImportedFolderEntity?
 
+    @Query("SELECT * FROM imported_folders ORDER BY importedAt DESC, id DESC")
+    suspend fun getAll(): List<ImportedFolderEntity>
+
     @Query("SELECT * FROM imported_folders WHERE sourcePath = :sourcePath LIMIT 1")
     suspend fun getBySourcePath(sourcePath: String): ImportedFolderEntity?
 

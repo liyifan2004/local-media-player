@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -271,6 +272,8 @@ internal fun FolderTile(
     onRescanRequest: () -> Unit,
     onRenameRequest: () -> Unit,
     onDeleteRequest: () -> Unit,
+    onExpandRequest: (() -> Unit)? = null,
+    onMergeToParentRequest: (() -> Unit)? = null,
 ) {
     val displayName = FolderAliasPolicy.displayName(
         summary.folder.name,
@@ -398,6 +401,54 @@ internal fun FolderTile(
                                 onRescanRequest()
                             },
                         )
+                        if (summary.subfolderCount > 0 && onExpandRequest != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.home_folder_action_expand_subfolders),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = appColors.textPrimary,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = AppIcons.FolderOpen,
+                                        contentDescription = null,
+                                        tint = appColors.textSecondary,
+                                        modifier = Modifier.size(AppIconSize.s20),
+                                    )
+                                },
+                                modifier = Modifier.heightIn(min = Spacing.s48),
+                                onClick = {
+                                    menuExpanded = false
+                                    onExpandRequest()
+                                },
+                            )
+                        }
+                        if (onMergeToParentRequest != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.home_folder_action_merge_parent),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = appColors.textPrimary,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = AppIcons.Merge,
+                                        contentDescription = null,
+                                        tint = appColors.textSecondary,
+                                        modifier = Modifier.size(AppIconSize.s20),
+                                    )
+                                },
+                                modifier = Modifier.heightIn(min = Spacing.s48),
+                                onClick = {
+                                    menuExpanded = false
+                                    onMergeToParentRequest()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -497,6 +548,57 @@ internal fun FolderTile(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FolderGroupHeader(
+    title: String,
+    folderCount: Int,
+    mergeTargetName: String,
+    onMergeClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = appColors.surfaceElevated,
+        border = BorderStroke(1.dp, appColors.borderSubtle),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = Spacing.s12, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.FolderOpen,
+                contentDescription = null,
+                tint = appColors.accent,
+                modifier = Modifier.size(AppIconSize.s18),
+            )
+            Spacer(Modifier.width(AppSpacing.inlineGap))
+            Text(
+                text = stringResource(
+                    R.string.home_folder_group_title_format,
+                    title,
+                    folderCount,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                color = appColors.textPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(
+                onClick = onMergeClick,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_merge_to_parent_format, mergeTargetName),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = appColors.accent,
+                )
             }
         }
     }

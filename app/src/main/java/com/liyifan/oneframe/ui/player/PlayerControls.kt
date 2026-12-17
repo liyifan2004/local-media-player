@@ -7,6 +7,8 @@
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +70,8 @@ import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -131,6 +137,11 @@ fun TopBarOverlay(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
     val stackTitleBelow = showTitle && isPortrait
+    val fullscreenRotation by animateFloatAsState(
+        targetValue = if (isLandscape) 90f else 0f,
+        animationSpec = tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
+        label = "fullscreen-icon-rotation",
+    )
 
     fun actionButtons(): @Composable () -> Unit = {
         if (item.mediaType == MediaType.VIDEO) {
@@ -149,6 +160,7 @@ fun TopBarOverlay(
                         imageVector = if (isLandscape) AppIcons.ExitFullscreen else AppIcons.Fullscreen,
                         contentDescription = fullscreenLabel,
                         tint = actionTint,
+                        modifier = Modifier.graphicsLayer { rotationZ = fullscreenRotation },
                     )
                 }
             }

@@ -15,8 +15,10 @@ import android.widget.Toast
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -145,13 +147,19 @@ fun AppNavHost(
         startDestination = Routes.HOME,
         enterTransition = {
             fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
-                slideInVertically(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { it / 24 }
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { it / 12 }
         },
-        exitTransition = { fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) },
-        popEnterTransition = { fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) },
+        exitTransition = {
+            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { -it / 24 }
+        },
+        popEnterTransition = {
+            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { -it / 12 }
+        },
         popExitTransition = {
-            fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
-                slideOutVertically(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) { it / 24 }
+            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { it / 24 }
         },
     ) {
         composable(Routes.HOME) { backStackEntry ->
@@ -308,6 +316,34 @@ fun AppNavHost(
         composable(
             route = Routes.PLAYER,
             arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
+            enterTransition = {
+                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                    scaleIn(
+                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        initialScale = 0.92f,
+                    )
+            },
+            exitTransition = {
+                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                    scaleOut(
+                        tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+                        targetScale = 0.96f,
+                    )
+            },
+            popEnterTransition = {
+                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                    scaleIn(
+                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        initialScale = 0.96f,
+                    )
+            },
+            popExitTransition = {
+                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                    scaleOut(
+                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        targetScale = 0.92f,
+                    )
+            },
         ) { backStackEntry ->
             val mediaId = backStackEntry.arguments?.getLong(Routes.ARG_MEDIA_ID) ?: 0L
             val settings by dependencies.settingsRepository.settings.collectAsStateWithLifecycle()

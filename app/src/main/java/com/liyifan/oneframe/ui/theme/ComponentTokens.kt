@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ChipMinHeight 44dp、IconButtonSize 48dp、CardBorderWidth 1dp、BadgeRadius 6dp）
+[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ButtonCornerRadius 10dp、ChipMinHeight 44dp、IconButtonSize 48dp、CardBorderWidth 1dp、BadgeRadius 6dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局保留尺寸）
 [POS]: ui/theme 的组件级 token 真相源。按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,4 +25,56 @@ object AppComponentTokens {
 
     /** 角标与小容器圆角。 */
     val BadgeRadius: Dp = 6.dp
+
+    /** 按钮圆角（与 MaterialTheme.shapes.small 的 10dp 一致）。 */
+    val ButtonCornerRadius: Dp = 10.dp
+}
+
+/** 页面级布局基线。 */
+object AppLayout {
+    val screenHorizontal: Dp = AppSpacing.screenHorizontal
+    val screenBottom: Dp = AppSpacing.screenBottom
+    val topBarDividerGap: Dp = Spacing.s8
+    val groupedInset: Dp = Spacing.s8
+    val rowContentInset: Dp = Spacing.s8
+}
+
+/** 列表与媒体行统一尺寸。 */
+object AppList {
+    val rowMinHeight: Dp = 52.dp
+    val rowPaddingHorizontal: Dp = Spacing.s8
+    val rowPaddingVertical: Dp = Spacing.s8
+    val rowGapCompact: Dp = Spacing.s4
+    val rowGapCard: Dp = AppSpacing.cardGap
+    val mediaThumbWidth: Dp = 112.dp
+    val mediaThumbHeight: Dp = 63.dp
+    val compactThumbWidth: Dp = 84.dp
+    val compactThumbHeight: Dp = 48.dp
+}
+
+/** 卡片统一内边距。 */
+object AppCard {
+    val padding: Dp = AppSpacing.cardPadding
+    val paddingDense: Dp = AppSpacing.cardPaddingCompact
+    val rowPaddingHorizontal: Dp = Spacing.s16
+    val rowPaddingVertical: Dp = Spacing.s12
+}
+
+/** 设置页列表与入口行统一尺寸。 */
+object AppSettingsLayout {
+    val menuRowMinHeight: Dp = 56.dp
+    val menuRowPaddingHorizontal: Dp = Spacing.s16
+    val menuRowPaddingVertical: Dp = Spacing.s12
+    val menuRowGap: Dp = AppSpacing.cardGap
+    val entryRowMinHeight: Dp = 52.dp
+    val entryRowPaddingVertical: Dp = Spacing.s12
+    val entryRowPaddingHorizontal: Dp = Spacing.s16
+}
+
+/** 播放器专用布局保留尺寸。 */
+object AppPlayerLayout {
+    val topClearance: Dp = 56.dp
+    val contentHorizontal: Dp = 24.dp
+    val bottomReserved: Dp = 148.dp
+    val topControlsClearance: Dp = 44.dp
 }

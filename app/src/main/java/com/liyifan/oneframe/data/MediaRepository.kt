@@ -8,6 +8,9 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaTitleError
 import com.liyifan.oneframe.domain.MediaTitlePolicy
@@ -60,6 +63,14 @@ sealed interface MediaTitleRenameResult {
     data object Failure : MediaTitleRenameResult
 }
 
+/** 文件夹合并/拆分结果：变更的文件夹数、移动的媒体数与目标显示名。 */
+data class FolderOrganizationResult(
+    val foldersChanged: Int = 0,
+    val itemsMoved: Int = 0,
+    val targetName: String? = null,
+    val success: Boolean = true,
+)
+
 class MediaRepository(
     private val folderDao: ImportedFolderDao,
     private val mediaItemDao: MediaItemDao,
@@ -69,6 +80,7 @@ class MediaRepository(
     private val lyricsAssociationStore: LyricsAssociationStore? = null,
     private val tagDao: TagDao? = null,
     private val mediaAccessChecker: MediaAccessChecker? = null,
+    private val resumeStateDao: MediaResumeStateDao? = null,
 ) {
     /** 标签读写边界：摘要与关联对观察、标签校验与合并、媒体批量关联。 */
     val tags: MediaTagRepository = MediaTagRepository(tagDao)
@@ -194,6 +206,29 @@ class MediaRepository(
             val importedCount = rowIds.count { it != -1L }
             filesImported += importedCount
             filesSkipped += entities.size - importedCount
+            if (resumeStateDao != null) {
+                val keys = entities.map { entity ->
+                    ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath)
+                }
+                val restoredStates = loadResumeStates(keys)
+                entities.forEachIndexed { index, entity ->
+                    val rowId = rowIds.getOrNull(index) ?: -1L
+                    if (rowId == -1L) return@forEachIndexed
+                    val state = restoredStates[
+                        ImportedFolderOrganizationPolicy.pathKey(plan.sourcePath, entity.relativePath)
+                    ] ?: return@forEachIndexed
+                    runCatching {
+                        mediaItemDao.applyResumeState(
+                            id = rowId,
+                            positionMs = state.positionMs,
+                            lastPlayedAt = state.lastPlayedAt,
+                            isFavorite = state.isFavorite,
+                            isHidden = state.isHidden,
+                        )
+                        restoreTagNames(rowId, state.tagNames, nowMs)
+                    }
+                }
+            }
         }
         return ImportSummary(
             foldersImported = foldersImported,
@@ -201,6 +236,63 @@ class MediaRepository(
             filesImported = filesImported,
             filesSkipped = filesSkipped,
         )
+    }
+
+    private suspend fun loadResumeStates(keys: List<String>): Map<String, MediaResumeStateEntity> {
+        val dao = resumeStateDao ?: return emptyMap()
+        val distinct = keys.distinct().filter { it.isNotBlank() }
+        if (distinct.isEmpty()) return emptyMap()
+        val result = HashMap<String, MediaResumeStateEntity>()
+        distinct.chunked(400).forEach { chunk ->
+            dao.getByPathKeys(chunk).forEach { result[it.pathKey] = it }
+        }
+        return result
+    }
+
+    private suspend fun restoreTagNames(mediaId: Long, rawTagNames: String, nowMs: Long) {
+        val dao = tagDao ?: return
+        val names = rawTagNames.split('\n')
+            .map { TagPolicy.normalizeName(it) }
+            .filter { it.isNotEmpty() && TagPolicy.isValidName(it) }
+            .distinct()
+        if (names.isEmpty()) return
+        names.forEach { name ->
+            val existing = dao.getByName(name)
+            val tagId = existing?.id ?: dao.insertTag(
+                TagEntity(name = name, createdAt = nowMs),
+            ).takeIf { it != -1L } ?: dao.getByName(name)?.id
+            if (tagId != null && tagId > 0L) {
+                dao.insertCrossRefs(listOf(MediaTagCrossRef(mediaId = mediaId, tagId = tagId)))
+            }
+        }
+    }
+
+    private suspend fun persistResumeStates(items: List<MediaItemEntity>, nowMs: Long) {
+        val dao = resumeStateDao ?: return
+        if (items.isEmpty()) return
+        val foldersById = items.map { it.folderId }.distinct().associateWith { folderId ->
+            folderDao.getById(folderId)?.sourcePath.orEmpty()
+        }
+        val tagNamesByMedia = tagDao?.let { dao ->
+            runCatching { dao.getAllMediaTagNames() }.getOrDefault(emptyList())
+                .groupBy({ it.mediaId }, { it.name })
+        } ?: emptyMap()
+        val states = items.mapNotNull { item ->
+            val sourcePath = foldersById[item.folderId].orEmpty()
+            val key = ImportedFolderOrganizationPolicy.pathKey(sourcePath, item.relativePath)
+            if (key.isBlank()) return@mapNotNull null
+            MediaResumeStateEntity(
+                pathKey = key,
+                positionMs = item.positionMs,
+                lastPlayedAt = item.lastPlayedAt,
+                isFavorite = item.isFavorite,
+                isHidden = item.isHidden,
+                tagNames = tagNamesByMedia[item.id].orEmpty().joinToString("\n"),
+                updatedAt = nowMs,
+            )
+        }
+        if (states.isEmpty()) return
+        runCatching { dao.upsertAll(states) }
     }
 
     /** 立即写入进度，调用方挂起等待结果。 */
@@ -325,7 +417,142 @@ class MediaRepository(
     }
 
     suspend fun deleteFolder(folderId: Long) {
+        val items = mediaItemDao.getByFolder(folderId)
+        persistResumeStates(items, System.currentTimeMillis())
+        val uris = items.map { it.uri }.distinct()
+        if (uris.isNotEmpty()) {
+            thumbnailStore?.remove(uris)
+            subtitleAssociationStore?.removeAll(uris)
+            lyricsAssociationStore?.removeAll(uris)
+        }
         folderDao.deleteFolderWithItems(folderId)
+    }
+
+    /**
+     * 把同一父路径下的已导入文件夹合并到父级文件夹：创建/复用父级 folder，把子文件夹条目的
+     * relativePath/parentPath 加上前缀后迁入父级，仅删除子文件夹记录，不触碰原始文件与进度。
+     */
+    suspend fun mergeGroupIntoParent(
+        parentSourcePath: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): FolderOrganizationResult {
+        return try {
+            val parentPath = MediaFolderTree.normalizePath(parentSourcePath)
+            val allFolders = folderDao.getAll()
+            val children = allFolders.filter { folder ->
+                val source = MediaFolderTree.normalizePath(folder.sourcePath)
+                source.isNotEmpty() && ImportedFolderOrganizationPolicy.parentGroupKey(source) == parentPath
+            }
+            if (children.isEmpty()) return FolderOrganizationResult()
+            val parentFolder = allFolders.firstOrNull {
+                MediaFolderTree.normalizePath(it.sourcePath) == parentPath
+            } ?: run {
+                val targetName = ImportedFolderOrganizationPolicy.mergeTargetName(parentPath)
+                val insertedId = folderDao.insert(
+                    ImportedFolderEntity(name = targetName, sourcePath = parentPath, importedAt = nowMs),
+                )
+                if (insertedId != -1L) {
+                    ImportedFolderEntity(id = insertedId, name = targetName, sourcePath = parentPath, importedAt = nowMs)
+                } else {
+                    folderDao.getBySourcePath(parentPath)
+                }
+            } ?: return FolderOrganizationResult(success = false)
+            var moved = 0
+            children.forEach { child ->
+                val childItems = mediaItemDao.getByFolder(child.id)
+                childItems.forEach { item ->
+                    val (newRelative, newParent) = ImportedFolderOrganizationPolicy.mergedItemPaths(
+                        parentSourcePath = parentPath,
+                        childSourcePath = child.sourcePath,
+                        relativePath = item.relativePath,
+                        parentPath = item.parentPath,
+                    )
+                    mediaItemDao.moveToFolder(
+                        id = item.id,
+                        folderId = parentFolder.id,
+                        relativePath = newRelative,
+                        parentPath = newParent,
+                    )
+                    moved++
+                }
+                folderDao.deleteFolderRow(child.id)
+            }
+            FolderOrganizationResult(
+                foldersChanged = children.size,
+                itemsMoved = moved,
+                targetName = parentFolder.name,
+                success = true,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FolderOrganizationResult(success = false)
+        }
+    }
+
+    /**
+     * 把已导入父文件夹按第一层子目录拆分为多个独立导入文件夹：每个子目录复用/新建文件夹并迁入其条目，
+     * 父文件夹根目录直属条目保持不动；父文件夹搬空后删除空记录。不触碰原始文件与进度。
+     */
+    suspend fun expandFolderIntoChildren(
+        folderId: Long,
+        nowMs: Long = System.currentTimeMillis(),
+    ): FolderOrganizationResult {
+        return try {
+            val folder = folderDao.getById(folderId)
+                ?: return FolderOrganizationResult(success = false)
+            val items = mediaItemDao.getByFolder(folderId)
+            val childNames = ImportedFolderOrganizationPolicy.directChildSubfolderNames(
+                items.map { it.relativePath },
+            )
+            if (childNames.isEmpty()) return FolderOrganizationResult()
+            var createdOrReused = 0
+            var moved = 0
+            childNames.forEach { childName ->
+                val childSourcePath = ImportedFolderOrganizationPolicy.pathKey(
+                    folder.sourcePath,
+                    childName,
+                )
+                val existing = folderDao.getBySourcePath(childSourcePath)
+                val childFolderId = existing?.id ?: run {
+                    val inserted = folderDao.insert(
+                        ImportedFolderEntity(
+                            name = childName,
+                            sourcePath = childSourcePath,
+                            importedAt = nowMs,
+                        ),
+                    )
+                    if (inserted != -1L) inserted else folderDao.getBySourcePath(childSourcePath)?.id
+                } ?: return@forEach
+                createdOrReused++
+                items.forEach { item ->
+                    val split = ImportedFolderOrganizationPolicy.splitItemPaths(
+                        childName = childName,
+                        relativePath = item.relativePath,
+                        parentPath = item.parentPath,
+                    ) ?: return@forEach
+                    mediaItemDao.moveToFolder(
+                        id = item.id,
+                        folderId = childFolderId,
+                        relativePath = split.first,
+                        parentPath = split.second,
+                    )
+                    moved++
+                }
+            }
+            if (mediaItemDao.getByFolder(folderId).isEmpty()) {
+                folderDao.deleteFolderRow(folderId)
+            }
+            FolderOrganizationResult(
+                foldersChanged = createdOrReused,
+                itemsMoved = moved,
+                success = true,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FolderOrganizationResult(success = false)
+        }
     }
 
     /**
@@ -383,6 +610,7 @@ class MediaRepository(
         if (items.isEmpty()) {
             return MediaRemovalResult(requestedCount = uniqueIds.size, removedCount = 0)
         }
+        persistResumeStates(items, System.currentTimeMillis())
         val removedCount = mediaItemDao.deleteByIds(items.map { it.id })
         val removedUris = items.map { it.uri }.distinct()
         thumbnailStore?.remove(removedUris)

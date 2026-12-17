@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4、MediaItemDao）与 domain.MediaType
-[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→2→3→4 全链迁移保留数据且新列回退默认值）
-[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1 表结构与一行媒体数据，打开 Room v4 触发器验证迁移 SQL 与预期 schema 一致。
+[INPUT]: 依赖 android.database.sqlite.SQLiteDatabase、androidx.room.Room、androidx.test.core.app.ApplicationProvider；依赖 data（MediaLibraryDatabase、MIGRATION_1_2/2_3/3_4/4_5、MediaItemDao、MediaResumeStateDao）与 domain.MediaType
+[OUTPUT]: 导出 MigrationInstrumentedTest（v1 数据库经 1→2→3→4→5 全链迁移保留数据、默认标记并回填移除恢复账本）
+[POS]: androidTest 数据层的 Room 迁移链路测试。手工构造 v1 表结构与一行媒体数据，打开 Room v5 触发器验证迁移 SQL 与预期 schema 一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -81,13 +81,14 @@ class MigrationInstrumentedTest {
     }
 
     @Test
-    fun migrating_from_v1_to_v4_preserves_rows_and_defaults_new_flags() = runBlocking {
+    fun migrating_from_v1_to_v5_preserves_rows_defaults_new_flags_and_backfills_resume_state() = runBlocking {
         createVersionOneDatabase()
         val opened = Room.databaseBuilder(context, MediaLibraryDatabase::class.java, databaseName)
             .addMigrations(
                 MediaLibraryDatabase.MIGRATION_1_2,
                 MediaLibraryDatabase.MIGRATION_2_3,
                 MediaLibraryDatabase.MIGRATION_3_4,
+                MediaLibraryDatabase.MIGRATION_4_5,
             )
             .allowMainThreadQueries()
             .build()
@@ -99,5 +100,10 @@ class MigrationInstrumentedTest {
         assertFalse(item?.isFavorite ?: true)
         assertFalse(item?.isHidden ?: true)
         assertEquals(1, opened.importedFolderDao().getById(1L)?.let { 1 } ?: 0)
+        val resume = opened.mediaResumeStateDao().getByPathKey("Movies/Test/老视频.mp4")
+        assertEquals(1200L, resume?.positionMs)
+        assertEquals(200L, resume?.lastPlayedAt)
+        assertFalse(resume?.isFavorite ?: true)
+        assertFalse(resume?.isHidden ?: true)
     }
 }

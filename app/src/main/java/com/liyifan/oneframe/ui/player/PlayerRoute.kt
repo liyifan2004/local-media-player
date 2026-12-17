@@ -8,6 +8,11 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
 
 @Composable
@@ -37,8 +44,23 @@ fun PlayerRoute(
     } else {
         stringResource(playerLoadErrorMessageRes(loadError))
     }
-    when {
-        state.isLoading -> {
+    val contentKey = when {
+        state.isLoading -> "loading"
+        loadError != null || state.errorMessage != null || state.item == null -> "error"
+        else -> "player"
+    }
+    AnimatedContent(
+        targetState = contentKey,
+        transitionSpec = {
+            fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
+                .togetherWith(
+                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                )
+        },
+        label = "player-route-transition",
+    ) { targetKey ->
+    when (targetKey) {
+        "loading" -> {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -49,7 +71,7 @@ fun PlayerRoute(
             }
         }
 
-        loadError != null || state.errorMessage != null || state.item == null -> {
+        "error" -> {
             PlayerErrorContent(
                 message = loadErrorMessage ?: state.errorMessage ?: fallbackErrorMessage,
                 onBack = onBack,
@@ -65,6 +87,7 @@ fun PlayerRoute(
                 onOpenSettings = onOpenSettings,
             )
         }
+    }
     }
 }
 

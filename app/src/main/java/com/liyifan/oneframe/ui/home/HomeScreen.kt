@@ -42,6 +42,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
@@ -103,6 +104,8 @@ fun HomeRoute(
         onFolderClick = onFolderClick,
         onPlayItem = onPlayItem,
         onRescanFolderRequest = { viewModel.rescanFolder(it) },
+        onExpandFolderRequest = { viewModel.expandFolderIntoChildren(it) },
+        onMergeGroupRequest = { viewModel.mergeFoldersIntoParent(it) },
         onRenameFolderRequest = { pendingRename = it },
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
@@ -171,6 +174,8 @@ private fun HomeScreen(
     onFolderClick: (folderId: Long, path: String) -> Unit,
     onPlayItem: (Long) -> Unit,
     onRescanFolderRequest: (Long) -> Unit,
+    onExpandFolderRequest: (Long) -> Unit,
+    onMergeGroupRequest: (String) -> Unit,
     onRenameFolderRequest: (FolderSummary) -> Unit,
     onDeleteFolderRequest: (FolderSummary) -> Unit,
     onClearRecentRequest: () -> Unit,
@@ -361,30 +366,70 @@ private fun HomeScreen(
                                             ),
                                         )
                                     }
-                                    items(
-                                        items = state.folders,
-                                        key = { it.folder.id },
-                                        span = {
-                                            GridItemSpan(
-                                                if (singleFolder) maxLineSpan else 1,
-                                            )
-                                        },
-                                    ) { summary ->
-                                        FolderTile(
-                                            summary = summary,
-                                            wide = singleFolder,
-                                            isScanning = scanningFolderId == summary.folder.id,
-                                            rescanEnabled = scanningFolderId == null,
-                                            onClick = { onFolderClick(summary.folder.id, "") },
-                                            onRescanRequest = {
-                                                onRescanFolderRequest(summary.folder.id)
-                                            },
-                                            onRenameRequest = { onRenameFolderRequest(summary) },
-                                            onDeleteRequest = { onDeleteFolderRequest(summary) },
+                                    val groups = if (state.folderGroups.isNotEmpty()) {
+                                        state.folderGroups
+                                    } else {
+                                        listOf(
+                                            FolderGroupSummary(
+                                                parentPath = "",
+                                                title = "",
+                                                folders = state.folders,
+                                            ),
                                         )
                                     }
-                                }
-                            }
+                                    groups.forEach { group ->
+                                        if (group.folders.size > 1) {
+                                            item(
+                                                key = "folder-group-${group.parentPath}",
+                                                span = { GridItemSpan(maxLineSpan) },
+                                            ) {
+                                                FolderGroupHeader(
+                                                    title = group.title,
+                                                    folderCount = group.folders.size,
+                                                    mergeTargetName = group.title,
+                                                    onMergeClick = {
+                                                        onMergeGroupRequest(group.parentPath)
+                                                    },
+                                                    modifier = Modifier.padding(top = AppSpacing.controlGap),
+                                                )
+                                            }
+                                        }
+                                        items(
+                                            items = group.folders,
+                                            key = { it.folder.id },
+                                            span = {
+                                                GridItemSpan(
+                                                    if (singleFolder) maxLineSpan else 1,
+                                                )
+                                            },
+                                        ) { summary ->
+                                            val parentPath =
+                                                ImportedFolderOrganizationPolicy.parentGroupKey(
+                                                    summary.folder.sourcePath,
+                                                )
+                                            FolderTile(
+                                                summary = summary,
+                                                wide = singleFolder,
+                                                isScanning = scanningFolderId == summary.folder.id,
+                                                rescanEnabled = scanningFolderId == null,
+                                                onClick = { onFolderClick(summary.folder.id, "") },
+                                                onRescanRequest = {
+                                                    onRescanFolderRequest(summary.folder.id)
+                                                },
+                                                onRenameRequest = { onRenameFolderRequest(summary) },
+                                                onDeleteRequest = { onDeleteFolderRequest(summary) },
+                                                onExpandRequest = {
+                                                    onExpandFolderRequest(summary.folder.id)
+                                                },
+                                                onMergeToParentRequest = if (parentPath.isNotEmpty()) {
+                                                    { onMergeGroupRequest(parentPath) }
+                                                } else {
+                                                    null
+                                                },
+                                            )
+                                        }
+                                    }
+                                }                            }
                         }
                     }
                     }

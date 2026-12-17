@@ -64,6 +64,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 internal fun SubfolderGridTile(
@@ -360,7 +361,10 @@ internal fun MediaListRow(
                 onClick = onClick,
             )
             .semantics { if (isSelectionMode) selected = isSelected }
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+            .padding(
+                horizontal = AppList.rowPaddingHorizontal,
+                vertical = AppList.rowPaddingVertical,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isSelectionMode) {
@@ -371,8 +375,8 @@ internal fun MediaListRow(
         }
         Box(
             modifier = Modifier
-                .width(112.dp)
-                .height(63.dp)
+                .width(AppList.mediaThumbWidth)
+                .height(AppList.mediaThumbHeight)
                 .clip(MaterialTheme.shapes.small),
         ) {
             MediaThumbnail(

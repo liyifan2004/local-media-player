@@ -61,6 +61,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.random.Random
+import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 internal fun FavoritesFilterRow(
@@ -203,13 +204,16 @@ private fun FavoriteRow(
                     onClick = onClick,
                 )
                 .semantics(mergeDescendants = true) {}
-                .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+                .padding(
+                    horizontal = AppList.rowPaddingHorizontal,
+                    vertical = AppList.rowPaddingVertical,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .width(112.dp)
-                    .height(63.dp)
+                    .width(AppList.mediaThumbWidth)
+                    .height(AppList.mediaThumbHeight)
                     .clip(MaterialTheme.shapes.small),
             ) {
                 MediaThumbnail(

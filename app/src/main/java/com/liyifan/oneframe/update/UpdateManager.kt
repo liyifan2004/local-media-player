@@ -14,6 +14,8 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -67,15 +69,26 @@ class UpdateManager private constructor(context: Context) {
         runCatching { connectivityManager?.registerDefaultNetworkCallback(networkCallback) }
     }
 
-    /** 网络恢复或切换到不计费网络时立即唤醒等待中的下载，无需退出重进应用。 */
+    /** 网络恢复或切换到不计费网络时立即继续等待中的下载，并在尚无下载时自动检查更新。 */
     private fun onNetworkEnvironmentChanged() {
         if (isOfflineActive()) return
-        if (!isOnUnmeteredNetwork()) return
         val state = _state.value
-        if (!state.waitingForWifi || state.downloading || state.availableVersionName == null) return
-        UpdateScheduler.enqueueDownload(appContext, requireUnmetered = true)
-        _state.update {
-            it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false).withoutUpdateError()
+        if (isOnUnmeteredNetwork() &&
+            state.waitingForWifi &&
+            !state.downloading &&
+            state.availableVersionName != null
+        ) {
+            UpdateScheduler.cancelDownload(appContext)
+            _state.update {
+                it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false)
+                    .withoutUpdateError()
+            }
+            checkJob?.cancel()
+            checkJob = scope.launch { checkInternal(manual = false, forceDownload = true) }
+            return
+        }
+        if (!state.downloading && state.readyVersionName == null) {
+            checkOnForeground()
         }
     }
 
@@ -88,6 +101,14 @@ class UpdateManager private constructor(context: Context) {
 
     @Volatile
     private var lastForegroundCheckElapsedMs: Long = 0L
+
+    @Volatile
+    private var hostResumed: Boolean = false
+
+    @Volatile
+    private var autoInstallAttemptedVersion: String? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private fun updatesDirectory(): File = File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
 
@@ -155,7 +176,9 @@ class UpdateManager private constructor(context: Context) {
             UpdateScheduler.cancelDownload(appContext)
             applyOfflineState()
         } else {
+            lastForegroundCheckElapsedMs = 0L
             _state.update { it.copy(offlineMode = false) }
+            checkOnForeground()
         }
     }
 
@@ -205,12 +228,12 @@ class UpdateManager private constructor(context: Context) {
         checkJob = scope.launch { checkInternal(manual = true, forceDownload = false) }
     }
 
-    suspend fun backgroundCheck() {
+    suspend fun backgroundCheck(): Boolean {
         if (isOfflineActive()) {
             applyOfflineState()
-            return
+            return true
         }
-        checkInternal(manual = false, forceDownload = false)
+        return checkInternal(manual = false, forceDownload = false)
     }
 
     /** 非 Wi-Fi 下等待自动下载时，用户主动选择使用当前网络（移动数据）立即下载。 */
@@ -328,7 +351,11 @@ class UpdateManager private constructor(context: Context) {
                     lastCheckedAtMs = checkedAt,
                 ).withoutUpdateError()
             }
-            if (forceDownload) {
+            if (skippedForLatest != null && !forceDownload) {
+                return true
+            }
+            val autoUnmeteredDownload = !forceDownload && isOnUnmeteredNetwork()
+            if (forceDownload || autoUnmeteredDownload) {
                 _state.update {
                     it.copy(downloading = true, downloadProgress = 0f, waitingForWifi = false)
                 }
@@ -365,6 +392,9 @@ class UpdateManager private constructor(context: Context) {
                             skippedVersion = skippedOnComplete,
                             needsInstallPermission = !canRequestInstall(),
                         ).withoutUpdateError()
+                    }
+                    if (skippedOnComplete == null) {
+                        postAutoRequestInstall(latest.versionName)
                     }
                     return true
                 } catch (error: CancellationException) {
@@ -561,6 +591,7 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun onHostResumed() {
+        hostResumed = true
         val canInstall = canRequestInstall()
         if (_state.value.needsInstallPermission != !canInstall) {
             _state.update { it.copy(needsInstallPermission = !canInstall) }
@@ -581,7 +612,40 @@ class UpdateManager private constructor(context: Context) {
                 return
             }
         }
+        val state = _state.value
+        val readyVersion = state.readyVersionName
+        if (readyVersion != null &&
+            state.readyApkPath != null &&
+            !state.promptSuspended &&
+            !state.promptDismissed &&
+            state.skippedVersion != readyVersion &&
+            autoInstallAttemptedVersion != readyVersion
+        ) {
+            maybeAutoRequestInstall(readyVersion)
+            return
+        }
         checkOnForeground()
+    }
+
+    /** 宿主进入后台时停止自动拉起安装器，改为回到前台后继续。 */
+    fun onHostPaused() {
+        hostResumed = false
+    }
+
+    /** 下载完成后若应用在前台且未暂缓/忽略，自动发起一次安装请求（系统仍会要求用户确认）。 */
+    private fun postAutoRequestInstall(versionName: String) {
+        mainHandler.post { maybeAutoRequestInstall(versionName) }
+    }
+
+    private fun maybeAutoRequestInstall(versionName: String) {
+        if (!hostResumed) return
+        val state = _state.value
+        if (state.promptSuspended) return
+        if (state.readyVersionName != versionName || state.readyApkPath == null) return
+        if (state.skippedVersion == versionName) return
+        if (autoInstallAttemptedVersion == versionName) return
+        autoInstallAttemptedVersion = versionName
+        startInstall()
     }
 
     private fun clearReadyState(

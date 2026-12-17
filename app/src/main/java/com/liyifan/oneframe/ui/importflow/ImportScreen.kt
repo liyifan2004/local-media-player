@@ -66,6 +66,7 @@ import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppLayout
 
 @Composable
 fun ImportRoute(
@@ -408,10 +409,10 @@ private fun ImportContent(
                                 .fillMaxWidth()
                                 .weight(1f),
                             contentPadding = PaddingValues(
-                                start = AppSpacing.screenHorizontal - Spacing.s8,
-                                end = AppSpacing.screenHorizontal - Spacing.s8,
+                                start = AppLayout.groupedInset,
+                                end = AppLayout.groupedInset,
                                 top = AppSpacing.screenTop,
-                                bottom = AppSpacing.cardPadding,
+                                bottom = AppLayout.screenBottom,
                             ),
                         ) {
                             var hasPrecedingSection = false
@@ -422,7 +423,7 @@ private fun ImportContent(
                                 item(key = "limited-banner") {
                                     LimitedAccessBanner(
                                         onOpenSettings = onOpenSettings,
-                                        modifier = Modifier.padding(horizontal = Spacing.s8),
+                                        modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                                     )
                                 }
                                 hasPrecedingSection = true
@@ -446,7 +447,7 @@ private fun ImportContent(
                                     selectedPaths = selectedPaths,
                                     onToggleSelection = { onToggleSelection(uiState.currentPath) },
                                     importedStatus = importedStatusForPath(uiState.currentPath),
-                                    modifier = currentFolderSpacing.padding(horizontal = Spacing.s8),
+                                    modifier = currentFolderSpacing.padding(horizontal = AppLayout.rowContentInset),
                                 )
                             }
                             hasPrecedingSection = true
@@ -459,7 +460,7 @@ private fun ImportContent(
                                             R.string.import_subfolders_meta_format,
                                             currentNode.children.size,
                                         ),
-                                        modifier = headerSpacing.padding(horizontal = Spacing.s8),
+                                        modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
                                     )
                                 }
                                 itemsIndexed(
@@ -494,7 +495,7 @@ private fun ImportContent(
                                             R.string.import_section_media_meta_format,
                                             currentNode.directMedia.size,
                                         ),
-                                        modifier = headerSpacing.padding(horizontal = Spacing.s8),
+                                        modifier = headerSpacing.padding(horizontal = AppLayout.rowContentInset),
                                     )
                                 }
                                 itemsIndexed(

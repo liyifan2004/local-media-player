@@ -68,6 +68,7 @@ import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -146,6 +147,7 @@ internal fun PlayerScreenLayout(
         uri = item.uri,
         positionMs = displayedPositionMs,
         active = ui.isDraggingSeek && isVideo,
+        durationMs = ui.durationMs.takeIf { it > 0L } ?: item.durationMs,
     )
     val timerEndOfCurrentLabel = stringResource(R.string.player_timer_end_of_current_short)
     val videoControlBackground = Color.Transparent
@@ -349,7 +351,7 @@ internal fun PlayerScreenLayout(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(appTopSafeInsets())
-                .padding(top = Spacing.s44),
+                .padding(top = AppPlayerLayout.topControlsClearance),
             enter = fadeIn(tween(MotionDuration.Micro)),
             exit = fadeOut(tween(MotionDuration.Standard)),
         ) {
@@ -378,7 +380,7 @@ internal fun PlayerScreenLayout(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 148.dp)
+                        .padding(bottom = AppPlayerLayout.bottomReserved)
                 },
                 enter = fadeIn(tween(MotionDuration.Standard)) + scaleIn(tween(MotionDuration.Comfortable), initialScale = 0.92f),
                 exit = fadeOut(tween(MotionDuration.Fast)) + scaleOut(tween(MotionDuration.Fast), targetScale = 0.94f),

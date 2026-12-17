@@ -94,6 +94,14 @@ internal class PlayerScreenActions(
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
+        showHud(
+            PlayerHud(
+                icon = if (isLandscape) AppIcons.ExitFullscreen else AppIcons.Fullscreen,
+                text = context.getString(
+                    if (isLandscape) R.string.player_hud_portrait else R.string.player_hud_landscape,
+                ),
+            ),
+        )
         touchControls()
         closeSettingsSheet()
     }

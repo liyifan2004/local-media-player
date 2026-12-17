@@ -7,6 +7,11 @@
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -27,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
 
@@ -46,13 +53,24 @@ fun AppTopBar(
             windowInsets = appTopSafeInsets(),
             title = {
                 Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = appColors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    AnimatedContent(
+                        targetState = title,
+                        transitionSpec = {
+                            fadeIn(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized))
+                                .togetherWith(
+                                    fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+                                )
+                        },
+                        label = "app-top-bar-title",
+                    ) { animatedTitle ->
+                        Text(
+                            text = animatedTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = appColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (subtitle != null) {
                         Text(
                             text = subtitle,

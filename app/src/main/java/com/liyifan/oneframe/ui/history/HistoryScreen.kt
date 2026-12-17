@@ -75,6 +75,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
+import com.liyifan.oneframe.ui.theme.AppList
 
 private val ROOT_LOCATION_LABEL_RAW = MediaSearchPolicy.buildLocationLabel(
     folderName = "",
@@ -494,13 +495,16 @@ private fun HistoryRow(
                 onClickLabel = stringResource(R.string.history_play_action),
                 onClick = onClick,
             )
-            .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
+            .padding(
+                horizontal = AppList.rowPaddingHorizontal,
+                vertical = AppList.rowPaddingVertical,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .width(112.dp)
-                .height(63.dp)
+                .width(AppList.mediaThumbWidth)
+                .height(AppList.mediaThumbHeight)
                 .clip(MaterialTheme.shapes.small),
         ) {
             MediaThumbnail(

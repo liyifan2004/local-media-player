@@ -8,6 +8,15 @@
 package com.liyifan.oneframe.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,6 +82,11 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppCard
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.AppSettingsLayout
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
@@ -87,7 +101,7 @@ internal fun TagsEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = Spacing.s12),
@@ -140,7 +154,7 @@ internal fun HiddenMediaEntryRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = Spacing.s12),
@@ -190,9 +204,10 @@ internal fun AboutEntryRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.s8),
+            .padding(vertical = AppSettingsLayout.entryRowPaddingVertical),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -333,13 +348,20 @@ private fun ThemeCard(
 ) {
     val palette = theme.toPalette()
     val shape = MaterialTheme.shapes.medium
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "theme-card-border-color",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "theme-card-border-width",
+    )
     Surface(
         shape = shape,
         color = appColors.surface,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) appColors.accent else appColors.borderSubtle,
-        ),
+        border = BorderStroke(width = borderWidth, color = borderColor),
         modifier = modifier
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
@@ -476,13 +498,13 @@ private fun ThemeMiniPreview(palette: com.liyifan.oneframe.ui.theme.AppColors) {
 
 @Composable
 internal fun SettingsCard(
-    contentPadding: PaddingValues = PaddingValues(Spacing.s12),
+    contentPadding: PaddingValues = PaddingValues(AppCard.paddingDense),
     content: @Composable () -> Unit,
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(contentPadding)) {
@@ -522,13 +544,23 @@ internal fun SettingLabel(title: String, subtitle: String) {
                 )
             }
         }
-        if (expanded) {
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(
+                tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
+            ) + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
+            exit = shrinkVertically(
+                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+            ) + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+        ) {
+            Column {
+                Spacer(Modifier.height(AppSpacing.tightGap))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+            }
         }
     }
 }
@@ -654,7 +686,8 @@ internal fun SwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.s8),
+            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
+            .padding(vertical = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -671,13 +704,23 @@ internal fun SwitchRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
-            if (expanded) {
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                )
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
+                ) + fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)),
+                exit = shrinkVertically(
+                    tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+                ) + fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)),
+            ) {
+                Column {
+                    Spacer(Modifier.height(AppSpacing.tightGap))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                    )
+                }
             }
         }
         AppFocusIconButton(

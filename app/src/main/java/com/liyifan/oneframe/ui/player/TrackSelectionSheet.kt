@@ -43,6 +43,7 @@ import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 fun TrackSelectionSheetContent(
@@ -165,7 +166,7 @@ fun TrackSelectionSheetContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp),
+                    .heightIn(min = AppList.rowMinHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -213,7 +214,7 @@ fun TrackSelectionSheetContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp),
+                    .heightIn(min = AppList.rowMinHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -276,7 +277,7 @@ private fun TrackOptionRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraSmall)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 52.dp)
+            .heightIn(min = AppList.rowMinHeight)
             .padding(vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {

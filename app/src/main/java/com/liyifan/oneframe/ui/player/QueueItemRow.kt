@@ -41,6 +41,7 @@ import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
 internal fun QueueItemRow(
@@ -63,7 +64,7 @@ internal fun QueueItemRow(
                 onClickLabel = stringResource(R.string.player_queue_play_this),
                 onClick = onClick,
             )
-            .heightIn(min = 52.dp)
+            .heightIn(min = AppList.rowMinHeight)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

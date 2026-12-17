@@ -150,7 +150,14 @@ omitted: []
 
 卡片密度提供两档内边距：标准 `cardPadding`（16dp）与紧凑 `cardPaddingCompact`（12dp），分别用于主要卡片与列表行/紧凑卡片；按钮/芯片尺寸由 `ComponentTokens` 统一。
 
-组件级 Token 见 `ui/theme/ComponentTokens.kt`（`ButtonHeight 48dp`、`ChipMinHeight 44dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`）。
+组件级与页面级 Token 统一在 `ui/theme/ComponentTokens.kt`：
+- `AppComponentTokens`：`ButtonHeight 48dp`、`ButtonCornerRadius 10dp`、`ChipMinHeight 44dp`、`IconButtonSize 48dp`、`CardBorderWidth 1dp`、`BadgeRadius 6dp`。
+- `AppLayout`：`screenHorizontal 16dp`、`screenBottom 32dp`、`topBarDividerGap 8dp`、`groupedInset 8dp`、`rowContentInset 8dp`。
+- `AppList`：`rowMinHeight 52dp`、`rowPaddingHorizontal/Vertical 8dp`、`rowGapCompact 4dp`、`rowGapCard 12dp`、`mediaThumbWidth 112dp`、`mediaThumbHeight 63dp`。
+- `AppCard`：`padding 16dp`、`paddingDense 12dp`、`rowPaddingHorizontal 16dp`、`rowPaddingVertical 12dp`。
+- `AppSettingsLayout`：`menuRowMinHeight 56dp`、`menuRowPaddingHorizontal 16dp`、`menuRowPaddingVertical 12dp`、`menuRowGap 12dp`、`entryRowMinHeight 52dp`。
+- `AppPlayerLayout`：`topClearance 56dp`、`contentHorizontal 24dp`、`bottomReserved 148dp`、`topControlsClearance 44dp`。
+`DesignSystemGateTest` 禁止页面散落媒体缩略图硬编码尺寸与 `screenHorizontal -` 边距减法，并要求设置一级菜单引用对应语义 token。
 
 ### 4.1 间距（`ui/theme/Spacing.kt`）
 
@@ -275,7 +282,7 @@ omitted: []
 | 磁吸档位 | 进度条 0%/100% ±1.2%；倍速预设 ±0.02x；音量 0%/100%/200% ±0.02；规则在 `domain` 纯函数并有单测 |
 | 图标尺寸 | 统一引用 `AppIconSize`（12/14/16/18/20/22/24/28/32/36/44dp 与 inline/compact/standard/large/extraLarge 语义别名）；`DesignSystemGateTest` 禁止界面散落数字 dp 图标尺寸 |
 | 按压覆盖层 | 全局 `AppFocusIndication` 叠加 16% accent + 12% onAccent 圆角覆盖层；浅色锌白与深色主题下按压反馈清晰可辨 |
-| 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；页面进入 220ms、退出 140ms；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s |
+| 动效时长 | 统一引用 `ui/theme/Motion.kt` 的 `MotionDuration`：Micro 120 / Fast 140 / Standard 160 / Comfortable 180 / Entrance 220 / Slow 320ms；路由前进横向轻推 220ms+淡入、退出 160ms 淡出；播放器路由缩放淡入 0.92→1；设置一级/二级页 `AnimatedContent` 横向推入与返回；顶栏标题淡入淡出；主题卡边框与说明展开动画；横竖屏切换图标 0/90° 旋转并显示 HUD；控制层淡入 180ms / 淡出 160ms；HUD 显示 1.1s；自动隐藏 3.5s |
 | 缓动 | 统一引用 `MotionEasing.Emphasized` 强减速曲线与 `MotionSpring.Snappy/Smooth` 弹簧 (0.23, 1, 0.32, 1)；不使用 ease-in 做界面进入；HUD 缩放入场从 0.9 起；`DesignSystemGateTest` 门禁禁止界面散落数字 tween 与自定义曲线 |
 | 可中断与连续性 | 全部使用 Compose 动画 API（`AnimatedVisibility`/`tween`/`animate*AsState`）与系统 `ModalBottomSheet` 手势；弹簧/过渡可中断，不手写关键帧 |
 | 减弱动态效果 | Compose 动画自动遵循系统动画时长缩放（设为 0 时跳过动画）；不使用自定义无限装饰动画 |
@@ -343,4 +350,5 @@ omitted: []
 | 版本 | 阶段 | 内容 |
 |---|---|---|
 | 2.0 | draft | 八套无蓝主题、4dp 间距、圆角与组件规范初版 |
+| 2.2 | verified | 建立 AppLayout/AppList/AppCard/AppSettingsLayout/AppPlayerLayout 页面语义 token 与门禁；新增路由分层转场、设置二级页转场、播放器路由过渡与横竖屏旋转反馈；缩略图时间轴预加载与磁盘/内存缓存；首页文件夹分组/合并/展开与移除重导入继承账本；自动更新冷启动检查/自动下载/安装请求 |
 | 2.1 | verified | 收敛 Motion/IconSize/ControlColors/MediaOverlayTokens，补充非文本对比度、图标白名单与无障碍门禁；验收清单补齐动态字号、主题巡检、非文本对比、图标对比；新增系统辅助功能适配说明；补充 §9.4 平面层次、阴影例外与替代手法库，新增 §1.4 Token 三层架构说明与 §9.5 空态/小字号/多窗口说明与 §9.6 技术选型评估记录 |

@@ -325,4 +325,7 @@
 
     <string name="player_hud_playing">Playing</string>
     <string name="player_hud_paused">Paused</string>
+
+    <string name="player_hud_landscape">Landscape</string>
+    <string name="player_hud_portrait">Portrait</string>
 </resources>

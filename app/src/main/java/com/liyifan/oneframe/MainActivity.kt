@@ -189,6 +189,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        runCatching { (application as? OneFrameApplication)?.container?.updateManager?.onHostResumed() }
         runCatching { ContinueWatchingWidgetProvider.updateAll(applicationContext) }
         refreshDynamicShortcuts()
     }

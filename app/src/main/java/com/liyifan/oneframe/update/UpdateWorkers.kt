@@ -72,8 +72,7 @@ class UpdateCheckWorker(
     override suspend fun doWork(): Result {
         val manager = UpdateManager.getInstance(applicationContext)
         if (manager.isOfflineModeEnabled()) return Result.success()
-        manager.backgroundCheck()
-        return Result.success()
+        return if (manager.backgroundCheck()) Result.success() else Result.retry()
     }
 }
 

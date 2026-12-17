@@ -20,6 +20,7 @@ import com.liyifan.oneframe.data.FolderRenameResult
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.FolderOrganizationResult
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
@@ -31,8 +32,10 @@ import com.liyifan.oneframe.domain.HomePlayedKey
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
+import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.RelativeFolderTree
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +54,12 @@ data class FolderSummary(
     val coverItems: List<MediaItemEntity>,
 )
 
+data class FolderGroupSummary(
+    val parentPath: String,
+    val title: String,
+    val folders: List<FolderSummary>,
+)
+
 data class ContinueCardState(
     val primaryItem: MediaItemEntity,
     val nextItem: MediaItemEntity?,
@@ -62,6 +71,7 @@ sealed interface HomeUiState {
     data object Loading : HomeUiState
     data class Ready(
         val folders: List<FolderSummary>,
+        val folderGroups: List<FolderGroupSummary> = emptyList(),
         val continueCard: ContinueCardState?,
         val recentlyPlayed: List<MediaItemEntity>,
         val favorites: List<MediaItemEntity>,
@@ -112,6 +122,8 @@ class HomeViewModel(
     private val _renamingFolderId = MutableStateFlow<Long?>(null)
     val renamingFolderId: StateFlow<Long?> = _renamingFolderId.asStateFlow()
 
+    private var folderOperationJob: Job? = null
+
     fun deleteFolder(folderId: Long) {
         viewModelScope.launch {
             repository.deleteFolder(folderId)
@@ -143,6 +155,56 @@ class HomeViewModel(
             )
             _rescanState.update { it.copy(message = message) }
             onResult(error)
+        }
+    }
+
+    /** 把同一父级下的已导入文件夹合并归入父级文件夹。 */
+    fun mergeFoldersIntoParent(parentSourcePath: String) {
+        if (folderOperationJob?.isActive == true) return
+        folderOperationJob = viewModelScope.launch {
+            val result = try {
+                repository.mergeGroupIntoParent(parentSourcePath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                FolderOrganizationResult(success = false)
+            }
+            val message = when {
+                !result.success -> HomeMessage(R.string.home_folder_operation_failed)
+                result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
+                else -> HomeMessage(
+                    R.string.home_merge_success_format,
+                    listOf(
+                        result.foldersChanged,
+                        result.itemsMoved,
+                        result.targetName ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentSourcePath),
+                    ),
+                )
+            }
+            _rescanState.update { it.copy(message = message) }
+        }
+    }
+
+    /** 把已导入父文件夹按子目录拆分成多个独立文件夹。 */
+    fun expandFolderIntoChildren(folderId: Long) {
+        if (folderOperationJob?.isActive == true) return
+        folderOperationJob = viewModelScope.launch {
+            val result = try {
+                repository.expandFolderIntoChildren(folderId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                FolderOrganizationResult(success = false)
+            }
+            val message = when {
+                !result.success -> HomeMessage(R.string.home_folder_operation_failed)
+                result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
+                else -> HomeMessage(
+                    R.string.home_expand_success_format,
+                    listOf(result.foldersChanged),
+                )
+            }
+            _rescanState.update { it.copy(message = message) }
         }
     }
 
@@ -233,8 +295,18 @@ class HomeViewModel(
         val recentlyPlayed = HomeLibraryPolicy
             .recentlyPlayedIds(items.map { HomePlayedKey(id = it.id, lastPlayedAt = it.lastPlayedAt) })
             .mapNotNull { itemsById[it] }
+        val folderGroups = ImportedFolderOrganizationPolicy
+            .groupIndices(folders.map { it.sourcePath })
+            .map { group ->
+                FolderGroupSummary(
+                    parentPath = group.parentPath,
+                    title = ImportedFolderOrganizationPolicy.mergeTargetName(group.parentPath),
+                    folders = group.indices.map { summaries[it] },
+                )
+            }
         return HomeUiState.Ready(
             folders = summaries,
+            folderGroups = folderGroups,
             continueCard = continueCard,
             recentlyPlayed = recentlyPlayed,
             favorites = favorites,

@@ -28,6 +28,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -77,6 +85,11 @@ import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.LocalThumbnailStore
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.AppLayout
+import com.liyifan.oneframe.ui.theme.AppSettingsLayout
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.MotionDuration
+import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
@@ -242,12 +255,6 @@ private fun SettingsScreen(
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
     val overviewListState = rememberLazyListState()
-    val pageListState = rememberLazyListState()
-    LaunchedEffect(page) {
-        if (page != SettingsPage.OVERVIEW) {
-            pageListState.scrollToItem(0)
-        }
-    }
     BackHandler(enabled = page != SettingsPage.OVERVIEW) { page = SettingsPage.OVERVIEW }
     val pageTitle = stringResource(
         when (page) {
@@ -276,15 +283,36 @@ private fun SettingsScreen(
             },
             snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         ) { padding ->
-            BoxWithConstraints(
+            AnimatedContent(
+                targetState = page,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val direction = if (forward) 1 else -1
+                    (
+                        fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                            slideInHorizontally(
+                                tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                            ) { width -> direction * width / 10 }
+                        ).togetherWith(
+                        fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                            slideOutHorizontally(
+                                tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+                            ) { width -> -direction * width / 20 },
+                    )
+                },
+                label = "settings-page-transition",
+            ) { currentPage ->
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+                val subPageListState = rememberLazyListState()
                 LazyColumn(
-                    state = if (page == SettingsPage.OVERVIEW) overviewListState else pageListState,
+                    state = if (currentPage == SettingsPage.OVERVIEW) overviewListState else subPageListState,
                     modifier = Modifier
                         .fillMaxHeight()
                         .then(
@@ -295,14 +323,14 @@ private fun SettingsScreen(
                             },
                         ),
                     contentPadding = PaddingValues(
-                        start = AppSpacing.screenHorizontal,
-                        end = AppSpacing.screenHorizontal,
-                        top = AppSpacing.screenTop,
-                        bottom = AppSpacing.screenBottom,
+                        start = AppLayout.screenHorizontal,
+                        end = AppLayout.screenHorizontal,
+                        top = AppLayout.topBarDividerGap,
+                        bottom = AppLayout.screenBottom,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    verticalArrangement = Arrangement.spacedBy(AppSettingsLayout.menuRowGap),
                 ) {
-                    when (page) {
+                    when (currentPage) {
                         SettingsPage.OVERVIEW -> {
                             item(key = "cat-appearance") {
                                 SettingsCategoryRow(
@@ -712,6 +740,7 @@ private fun SettingsScreen(
                     }
                 }
             }
+            }
             val pendingMissing = missingMediaControls?.state?.pendingMissing
             if (missingMediaControls != null && pendingMissing != null) {
                 MissingMediaConfirmDialog(
@@ -758,11 +787,19 @@ private fun SettingsCategoryRow(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(
+            AppComponentTokens.CardBorderWidth,
+            appColors.borderSubtle,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppSettingsLayout.menuRowMinHeight),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s12),
+            modifier = Modifier.padding(
+                horizontal = AppSettingsLayout.menuRowPaddingHorizontal,
+                vertical = AppSettingsLayout.menuRowPaddingVertical,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

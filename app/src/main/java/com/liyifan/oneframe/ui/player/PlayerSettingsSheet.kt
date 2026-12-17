@@ -55,6 +55,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.ui.theme.AppList
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -348,7 +349,7 @@ private fun PlayerSettingsRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp)
+                .heightIn(min = AppList.rowMinHeight)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(vertical = Spacing.s8),

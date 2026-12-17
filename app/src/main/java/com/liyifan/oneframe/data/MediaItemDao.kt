@@ -34,6 +34,27 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE id = :id")
     suspend fun getById(id: Long): MediaItemEntity?
 
+    @Query("SELECT * FROM media_items WHERE folderId = :folderId ORDER BY id ASC")
+    suspend fun getByFolder(folderId: Long): List<MediaItemEntity>
+
+    @Query(
+        "UPDATE media_items SET folderId = :folderId, relativePath = :relativePath, " +
+            "parentPath = :parentPath WHERE id = :id",
+    )
+    suspend fun moveToFolder(id: Long, folderId: Long, relativePath: String, parentPath: String)
+
+    @Query(
+        "UPDATE media_items SET positionMs = :positionMs, lastPlayedAt = :lastPlayedAt, " +
+            "isFavorite = :isFavorite, isHidden = :isHidden WHERE id = :id",
+    )
+    suspend fun applyResumeState(
+        id: Long,
+        positionMs: Long,
+        lastPlayedAt: Long?,
+        isFavorite: Boolean,
+        isHidden: Boolean,
+    )
+
     /** 按 id 列表查询条目；调用方保证 ids 非空。 */
     @Query("SELECT * FROM media_items WHERE id IN (:ids)")
     suspend fun getByIds(ids: List<Long>): List<MediaItemEntity>

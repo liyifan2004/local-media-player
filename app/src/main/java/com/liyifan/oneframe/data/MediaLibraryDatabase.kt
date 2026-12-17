@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.room RoomDatabase、TypeConverter；依赖同包的 ImportedFolderEntity、MediaItemEntity、TagEntity、MediaTagCrossRef、三个 DAO 与 domain.MediaType
 [OUTPUT]: 导出 MediaLibraryDatabase（单例 Room 数据库）与 MediaTypeConverter
-[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 4，包含 imported_folders、media_items、tags 与 media_tags 四张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列。由 AppContainer 持有唯一实例。
+[POS]: data 层的持久化入口，数据库名 local_media_library.db，当前 version 5，包含 imported_folders、media_items、tags、media_tags 与 media_resume_states 五张表；MIGRATION_1_2 为 media_items 增加 isFavorite 列，MIGRATION_2_3 新建 tags 与 media_tags 表及其索引，MIGRATION_3_4 为 media_items 增加 isHidden 列，MIGRATION_4_5 新建 media_resume_states 移除快照账本并从现有条目回填。由 AppContainer 持有唯一实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,8 +23,9 @@ import com.liyifan.oneframe.domain.MediaType
         MediaItemEntity::class,
         TagEntity::class,
         MediaTagCrossRef::class,
+        MediaResumeStateEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(MediaTypeConverter::class)
@@ -34,6 +35,8 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
     abstract fun mediaItemDao(): MediaItemDao
 
     abstract fun tagDao(): TagDao
+
+    abstract fun mediaResumeStateDao(): MediaResumeStateDao
 
     companion object {
         private const val DATABASE_NAME = "local_media_library.db"
@@ -82,12 +85,37 @@ abstract class MediaLibraryDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `media_resume_states` (" +
+                        "`pathKey` TEXT NOT NULL, " +
+                        "`positionMs` INTEGER NOT NULL, " +
+                        "`lastPlayedAt` INTEGER, " +
+                        "`isFavorite` INTEGER NOT NULL, " +
+                        "`isHidden` INTEGER NOT NULL, " +
+                        "`tagNames` TEXT NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`pathKey`))",
+                )
+                db.execSQL(
+                    "INSERT OR REPLACE INTO `media_resume_states` " +
+                        "(`pathKey`, `positionMs`, `lastPlayedAt`, `isFavorite`, `isHidden`, `tagNames`, `updatedAt`) " +
+                        "SELECT CASE WHEN f.`sourcePath` = '' THEN m.`relativePath` " +
+                        "ELSE f.`sourcePath` || '/' || m.`relativePath` END, " +
+                        "m.`positionMs`, m.`lastPlayedAt`, m.`isFavorite`, m.`isHidden`, '', " +
+                        "COALESCE(m.`lastPlayedAt`, m.`addedAt`) " +
+                        "FROM `media_items` m INNER JOIN `imported_folders` f ON f.`id` = m.`folderId`",
+                )
+            }
+        }
+
         fun create(context: Context): MediaLibraryDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 MediaLibraryDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
     }
 }
 
