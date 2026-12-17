@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 java.io.ByteArrayOutputStream、java.net（URI、URISyntaxException）、java.util.Locale；依赖同包 MediaType、MediaTitlePolicy、NetworkMediaPolicy
 [OUTPUT]: 导出 ExternalFilePolicy（MAX_URI_LENGTH、MAX_TITLE_CODE_POINTS、FALLBACK_TITLE、SHARED_FALLBACK_TITLE、isSupportedIncomingUri、supportedIncomingUris、selectIncomingUris 截断结果与丢弃计数、firstSupportedIncomingUri、displayTitleFromUri（接受可选 fallbackTitle/sharedFallbackTitle）、mediaTypeFromMime）
-[POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；不依赖 Android 类，可直接单元测试。
+[POS]: domain 层的系统「打开方式」与分享音视频纯规则。MainActivity 校验 URI 并筛选多文件；AppNavHost 查询 displayName 与 MIME 后调用本规则生成标题与媒体类型并写入 ExternalMediaHandoff；content:// 要求非空 authority，file:// 仅接受共享存储根（/sdcard/、/storage/、/mnt/sdcard/）下的绝对路径并拒绝 authority、查询/片段、. 与 .. 路径段及编码穿越，防止读取任意应用私有路径；不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,13 @@ object ExternalFilePolicy {
 
     private const val CONTENT_PREFIX = "content://"
     private const val FILE_PREFIX = "file://"
+
+    /** file:// 仅允许共享存储根下的绝对文件路径，拒绝应用私有目录与系统目录。 */
+    private val FILE_URI_ALLOWED_ROOTS = listOf(
+        "/sdcard/",
+        "/storage/",
+        "/mnt/sdcard/",
+    )
 
     private val VIDEO_APPLICATION_MIME_TYPES = setOf(
         "application/x-matroska",
@@ -43,12 +50,33 @@ object ExternalFilePolicy {
                 authority.isNotEmpty() && authority.none { it.isWhitespace() }
             }
 
-            lower.startsWith(FILE_PREFIX) -> {
-                val remainder = trimmed.substring(FILE_PREFIX.length)
-                remainder.isNotEmpty() && remainder != "/"
-            }
+            lower.startsWith(FILE_PREFIX) -> isSafeFileUri(trimmed)
 
             else -> false
+        }
+    }
+
+    /**
+     * 校验 file:// URI：必须为共享存储根下的绝对路径，禁止远程/本地 authority、查询与片段，
+     * 拒绝「.」「..」路径段（含百分号编码穿越），避免通过外部打开读取任意应用私有或系统文件。
+     */
+    private fun isSafeFileUri(trimmed: String): Boolean {
+        val parsed = try {
+            URI(trimmed)
+        } catch (_: URISyntaxException) {
+            return false
+        }
+        if (!"file".equals(parsed.scheme, ignoreCase = true)) return false
+        if (!parsed.authority.isNullOrEmpty()) return false
+        if (parsed.rawQuery != null || parsed.rawFragment != null) return false
+        val path = parsed.path ?: return false
+        if (!path.startsWith("/")) return false
+        val segments = path.split('/')
+        if (segments.any { segment -> segment == "." || segment == ".." }) return false
+        return FILE_URI_ALLOWED_ROOTS.any { root ->
+            path.startsWith(root) &&
+                path.length > root.length &&
+                path.substring(root.length).trim('/').isNotEmpty()
         }
     }
 

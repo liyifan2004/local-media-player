@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerExternalMediaProvenance/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误（本地文件与网络直链区分）、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除、系统回收后台页面保留共享睡眠定时会话）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,9 @@ package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.RepeatMode
@@ -33,6 +36,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -558,6 +563,66 @@ class PlayerViewModelTest {
         assertTrue(withTimeout(5_000L) { result.await() })
         assertNull(fixture.mediaDao.currentItems().firstOrNull { it.id == 1L })
         assertTrue(fixture.mediaDao.currentItems().any { it.id == 2L })
+    }
+
+    @Test
+    fun cleared_viewmodel_keeps_shared_session_on_system_reclaim_and_releases_on_finish() = withPlayer(
+        mediaId = 1L,
+    ) { fixture ->
+        PlaybackSessionHolder.resetForTest()
+        try {
+            fun newStoreViewModel(store: ViewModelStore): PlayerViewModel {
+                val factory = object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                        PlayerViewModel(repository = fixture.repository, mediaId = 1L) as T
+                }
+                return ViewModelProvider(store, factory)[PlayerViewModel::class.java]
+            }
+            fun acquireSleepTimer(owner: Any) = PlaybackSessionHolder.acquireSleepTimer(
+                owner = owner,
+                storage = NoOpSleepTimerStorage,
+                restoreDispatcher = Dispatchers.Unconfined,
+            )
+
+            val reclaimStore = ViewModelStore()
+            val reclaimViewModel = newStoreViewModel(reclaimStore)
+            reclaimViewModel.awaitLoaded()
+            val sharedCoordinator = reclaimViewModel.sleepTimer
+            reclaimViewModel.recordHostActivityDestroyState(
+                isChangingConfigurations = false,
+                isFinishing = false,
+            )
+            reclaimStore.clear()
+            val probeOwner = Any()
+            val probedCoordinator = acquireSleepTimer(probeOwner)
+            assertSame(
+                "系统回收后台 Activity 未 finish，共享睡眠定时协调器必须保留",
+                sharedCoordinator,
+                probedCoordinator,
+            )
+            PlaybackSessionHolder.releaseSleepTimer(probeOwner, keepSession = true)
+
+            val finishStore = ViewModelStore()
+            val finishViewModel = newStoreViewModel(finishStore)
+            finishViewModel.awaitLoaded()
+            val finishingCoordinator = finishViewModel.sleepTimer
+            finishViewModel.recordHostActivityDestroyState(
+                isChangingConfigurations = false,
+                isFinishing = true,
+            )
+            finishStore.clear()
+            val afterFinishOwner = Any()
+            val afterFinishCoordinator = acquireSleepTimer(afterFinishOwner)
+            assertNotSame(
+                "Activity 真正 finish 时必须释放共享睡眠定时会话",
+                finishingCoordinator,
+                afterFinishCoordinator,
+            )
+            PlaybackSessionHolder.releaseSleepTimer(afterFinishOwner)
+        } finally {
+            PlaybackSessionHolder.resetForTest()
+        }
     }
 
     @Test

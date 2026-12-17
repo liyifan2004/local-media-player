@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（Dispatchers）、kotlinx.coroutines.test（UnconfinedTestDispatcher）、domain（SleepTimerOption、SleepTimerState）、playback.PlaybackSessionLifecycle、主源码同包 PlaybackSessionHolder/StoredSleepTimer/SleepTimerStorage 与 testing.MainDispatcherRule
-[OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、服务会话结束广播清除定时、新会话不恢复旧记录）
+[OUTPUT]: 导出 PlaybackSessionHolderTest（多 owner 共享唯一协调器实例与状态、最后一个释放清理持久化与任务、keepSession 保留会话供系统回收后台页面后复用、服务会话结束广播清除定时、新会话不恢复旧记录）
 [POS]: test/ui/player 共享睡眠定时会话持有器单元测试。确认多播放页 ViewModel 共用同一 StateFlow 与唯一任务，退出/服务停止时清理持久化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -97,6 +97,37 @@ class PlaybackSessionHolderTest {
         )
         assertNotSame(first, third)
         assertFalse(third.isEndOfCurrent())
+    }
+
+    @Test
+    fun keep_session_release_preserves_coordinator_and_storage_for_next_owner() {
+        val storage = FakeStorage()
+        val firstOwner = Any()
+        val coordinator = PlaybackSessionHolder.acquireSleepTimer(
+            owner = firstOwner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
+        coordinator.applyTimerState(SleepTimerState(option = SleepTimerOption.END_OF_CURRENT), null)
+        assertTrue(storage.stored != null)
+
+        PlaybackSessionHolder.releaseSleepTimer(firstOwner, keepSession = true)
+
+        assertTrue(coordinator.isEndOfCurrent())
+        assertEquals(SleepTimerOption.END_OF_CURRENT.name, storage.stored?.optionKey)
+
+        val secondOwner = Any()
+        val reused = PlaybackSessionHolder.acquireSleepTimer(
+            owner = secondOwner,
+            storage = storage,
+            restoreDispatcher = Dispatchers.Unconfined,
+        )
+        assertSame(coordinator, reused)
+        assertEquals(1, storage.loadCount)
+
+        PlaybackSessionHolder.releaseSleepTimer(secondOwner)
+        assertFalse(reused.isEndOfCurrent())
+        assertNull(storage.stored)
     }
 
     @Test

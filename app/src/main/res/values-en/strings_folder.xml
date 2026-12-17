@@ -221,6 +221,8 @@
     <string name="folder_tag_load_failed">Failed to load tags. Try again.</string>
     <string name="folder_tag_update_failed">Failed to update tags. Try again.</string>
     <string name="folder_playlist_export_failed">Failed to export playlist. Try again.</string>
+    <string name="folder_playlist_export_too_many_entries">Too many entries to export (limit %1$d)</string>
+    <string name="folder_playlist_export_too_large">Playlist is too large to export (limit %1$d KB)</string>
     <plurals name="folder_playlist_export_success_format">
         <item quantity="one">Exported %1$d item to playlist</item>
         <item quantity="other">Exported %1$d items to playlist</item>

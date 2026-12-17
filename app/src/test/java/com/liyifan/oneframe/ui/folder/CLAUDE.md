@@ -6,7 +6,7 @@ members:
   FolderRemovalUndoTest.kt: 目录页批量移除撤销纯逻辑测试（移除/缺失/恢复提示文案、可撤销快照转换与标签关联快照、结果默认快照与 FolderMessage 文本）
   FolderPreferencesTest.kt: 目录偏好编解码/默认回退测试（默认值、所有枚举往返、大小写空白、空/未知/异常值、网格解析与单键损坏保留其余键，10 个用例）
   FolderTitleRenameFeedbackTest.kt: 媒体标题重命名结果文案映射测试（3 个用例）
-  FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退，2 个用例）
+  FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退、条目过多/文件过大拒绝文案映射与不引导重试、控制器 onRejected 与目录适配层接线源码门禁，4 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验，9 个用例）
   FolderViewModelTest.kt: 目录 ViewModel 单测：偏好恢复与持久化、当前路径写入 SavedStateHandle 供导航复用、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、信息消息（10 个用例）
   FolderPendingPlaylistImportCodecTest.kt: 待确认播放列表导入 rememberSaveable 编解码测试（空值、含分隔符与中文标题往返、损坏文本回退 null，3 个用例）

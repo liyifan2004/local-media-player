@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain（ExternalFilePolicy、MediaType）
 [OUTPUT]: 导出 ExternalFilePolicyTest（外部 URI 校验、多文件全部筛选与首项选择、selectIncomingUris 上限截断与丢弃计数、标题提取与截断、MIME 媒体类型推断测试）
-[POS]: domain 层系统「打开方式」与分享音视频纯规则的单元测试。锁定 content/file 协议白名单、displayName 与路径末段清洗、回退标题与 80 码点截断、MIME 与扩展名回退。
+[POS]: domain 层系统「打开方式」与分享音视频纯规则的单元测试。锁定 content/file 协议白名单、file:// 共享存储根路径校验与穿越拒绝、displayName 与路径末段清洗、回退标题与 80 码点截断、MIME 与扩展名回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,6 +52,35 @@ class ExternalFilePolicyTest {
         assertFalse(ExternalFilePolicy.isSupportedIncomingUri("file:///"))
         assertFalse(ExternalFilePolicy.isSupportedIncomingUri("content://media/a\u0000b.mp4"))
         assertFalse(ExternalFilePolicy.isSupportedIncomingUri("file:///sdcard/a\nb.mp4"))
+    }
+
+    @Test
+    fun isSupportedIncomingUri_rejects_unsafe_or_traversal_file_uris() {
+        listOf(
+            "file:///data/data/com.liyifan.oneframe/files/secret.mp4",
+            "file:///data/user/0/com.liyifan.oneframe/databases/a.mp3",
+            "file:///etc/passwd",
+            "file:///proc/self/maps",
+            "file:///system/etc/hosts",
+            "file:///sdcard/../data/data/com.liyifan.oneframe/files/a.mp4",
+            "file:///storage/emulated/0/%2e%2e/%2e%2e/data/data/a.mp4",
+            "file:///storage/emulated/0/Movies/./a.mp4",
+            "file://evil.example/sdcard/a.mp4",
+            "file://localhost/sdcard/a.mp4",
+            "file:///sdcard/song.mp3?token=1",
+            "file:///sdcard/song.mp3#frag",
+            "file:///sdcard/",
+            "file:///storage/",
+            "file:///storage/emulated/0/..",
+        ).forEach { uri ->
+            assertFalse("不安全的 file:// 必须被拒绝: $uri", ExternalFilePolicy.isSupportedIncomingUri(uri))
+        }
+        assertTrue(
+            ExternalFilePolicy.isSupportedIncomingUri("file:///storage/1234-5678/Movies/song.mp3"),
+        )
+        assertTrue(
+            ExternalFilePolicy.isSupportedIncomingUri("file:///mnt/sdcard/Movies/a.mp4"),
+        )
     }
 
     @Test

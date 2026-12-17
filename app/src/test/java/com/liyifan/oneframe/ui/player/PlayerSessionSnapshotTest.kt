@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、内部媒体恢复以库进度覆盖旧快照位置、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
-[POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态。
+[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、有界编码上限与当前项降级/跳过、超大队列写入 SavedStateHandle 自动降级并可安全恢复、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、内部媒体恢复以库进度覆盖旧快照位置、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
+[POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态，以及快照编码不超过 64KiB 上限、超限降级仅保存当前条目避免 TransactionTooLargeException。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -225,6 +225,131 @@ class PlayerSessionSnapshotTest {
 
             val cleared = PlayerViewModel(fixture.repository, mediaId = 2L, savedStateHandle = handle)
             assertNull(cleared.orientationOverride.value)
+        } finally {
+            fixture.externalScope.cancel()
+        }
+    }
+
+    @Test
+    fun bounded_encode_keeps_full_snapshot_under_limit_and_degrades_huge_queue_to_current_item() {
+        val small = PlayerSessionSnapshot(
+            external = false,
+            internalIds = listOf(1L, 2L, 3L),
+            originalInternalIds = listOf(1L, 2L, 3L),
+            currentIndex = 1,
+            positionMs = 15_000L,
+            repeatMode = RepeatMode.ALL,
+            shuffleEnabled = true,
+            wasPlaying = false,
+        )
+        val full = PlayerSessionSnapshotCodec.encodeBounded(small)
+        assertTrue(full is PlayerSessionSnapshotEncoding.Full)
+        assertEquals(small, PlayerSessionSnapshotCodec.decode((full as PlayerSessionSnapshotEncoding.Full).encoded))
+
+        val hugeExternalItems = List(200) { index ->
+            ExternalSessionItem(
+                id = -1L - index,
+                uri = "https://example.com/media/$index/" + "a".repeat(2_000),
+                title = "标题 $index",
+                mediaType = MediaType.VIDEO,
+            )
+        }
+        val huge = PlayerSessionSnapshot(
+            external = true,
+            externalItems = hugeExternalItems,
+            originalExternalItems = hugeExternalItems,
+            currentIndex = 77,
+            positionMs = 42_000L,
+            repeatMode = RepeatMode.ONE,
+            shuffleEnabled = true,
+            wasPlaying = true,
+        )
+        assertTrue(PlayerSessionSnapshotCodec.encode(huge).toByteArray(Charsets.UTF_8).size > PlayerSessionSnapshotCodec.MAX_ENCODED_BYTES)
+        val degraded = PlayerSessionSnapshotCodec.encodeBounded(huge)
+        assertTrue(degraded is PlayerSessionSnapshotEncoding.Degraded)
+        val encoded = (degraded as PlayerSessionSnapshotEncoding.Degraded).encoded
+        assertTrue(encoded.toByteArray(Charsets.UTF_8).size <= PlayerSessionSnapshotCodec.MAX_ENCODED_BYTES)
+        val decoded = PlayerSessionSnapshotCodec.decode(encoded)
+        assertEquals(listOf(hugeExternalItems[77]), decoded?.externalItems)
+        assertEquals(listOf(hugeExternalItems[77]), decoded?.originalExternalItems)
+        assertEquals(0, decoded?.currentIndex)
+        assertEquals(42_000L, decoded?.positionMs)
+        assertEquals(RepeatMode.ONE, decoded?.repeatMode)
+        assertEquals(true, decoded?.shuffleEnabled)
+        assertEquals(true, decoded?.wasPlaying)
+    }
+
+    @Test
+    fun bounded_encode_skips_when_single_degraded_item_still_exceeds_limit() {
+        val oversizedItem = ExternalSessionItem(
+            id = -1L,
+            uri = "https://example.com/" + "x".repeat(PlayerSessionSnapshotCodec.MAX_ENCODED_BYTES + 1),
+            title = "Big",
+            mediaType = MediaType.VIDEO,
+        )
+        val snapshot = PlayerSessionSnapshot(
+            external = true,
+            externalItems = listOf(oversizedItem),
+            originalExternalItems = listOf(oversizedItem),
+            currentIndex = 0,
+            positionMs = 0L,
+            repeatMode = RepeatMode.OFF,
+            shuffleEnabled = false,
+            wasPlaying = true,
+        )
+        assertEquals(
+            PlayerSessionSnapshotEncoding.Skipped,
+            PlayerSessionSnapshotCodec.encodeBounded(snapshot),
+        )
+        val degraded = PlayerSessionSnapshot(
+            external = false,
+            internalIds = listOf(1L, 2L, 3L),
+            originalInternalIds = listOf(1L, 2L, 3L),
+            currentIndex = 2,
+            positionMs = 5_000L,
+            repeatMode = RepeatMode.OFF,
+            shuffleEnabled = false,
+            wasPlaying = true,
+        ).degradedToCurrentItem()
+        assertEquals(listOf(3L), degraded?.internalIds)
+        assertEquals(listOf(3L), degraded?.originalInternalIds)
+        assertEquals(0, degraded?.currentIndex)
+    }
+
+    @Test
+    fun huge_external_queue_degrades_in_saved_state_and_restores_current_item_safely() = runBlocking {
+        val fixture = buildRepository(internalItems())
+        try {
+            val handle = SavedStateHandle()
+            val items = List(80) { index ->
+                ExternalMediaItem(
+                    uri = "https://example.com/$index/" + "b".repeat(2_000),
+                    title = "Media $index",
+                    mediaType = MediaType.VIDEO,
+                )
+            }
+            val startIndex = 35
+            ExternalMediaHandoff.set(ExternalMediaRequest(items = items, startIndex = startIndex))
+            val first = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            val loaded = first.awaitLoaded()
+            val current = loaded.item!!
+            assertEquals(items[startIndex].uri, current.uri)
+            val encoded = handle.get<String>("player_session_snapshot_v1")
+            assertTrue(encoded != null)
+            assertTrue(
+                "写入 SavedStateHandle 的快照不得超过上限",
+                encoded!!.toByteArray(Charsets.UTF_8).size <= PlayerSessionSnapshotCodec.MAX_ENCODED_BYTES,
+            )
+            first.recordPositionForItem(current.id, 12_000L, 60_000L)
+
+            ExternalMediaHandoff.clear()
+            val restored = PlayerViewModel(fixture.repository, EXTERNAL_MEDIA_ID, savedStateHandle = handle)
+            val state = restored.awaitLoaded()
+            assertEquals(listOf(current.id), state.siblings.map { it.id })
+            assertEquals(current.uri, state.item?.uri)
+            assertEquals(0, state.currentIndex)
+            assertEquals(12_000L, state.startPositionMs)
+            assertTrue(state.resumePaused)
         } finally {
             fixture.externalScope.cancel()
         }

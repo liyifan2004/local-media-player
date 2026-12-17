@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud、markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 AppInitiatedRequestPermissionContract
-[OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
-[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；录屏分段结果文案经 plurals 资源；麦克风权限请求经 AppInitiatedRequestPermissionContract 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记抑制自动画中画，MediaProjection 授权 Intent 经 markAppInitiatedExternalIntent 叠加该标志并经 launchAppInitiatedExternalActivity 启动，授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberCoroutineScope、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包、util.AppLog、kotlinx.coroutines（Dispatchers、launch、withContext）与同包 PlayerHud、markAppInitiatedExternalIntent、launchAppInitiatedExternalActivity 与 AppInitiatedRequestPermissionContract
+[OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器、rememberScreenRecordingResultEffect 结果 HUD 副作用与纯规则 shouldShowRecordingResult
+[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 rememberAppFocusIndicationForShape(small) 按形状绘制焦点环并以 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog 使用 rememberSaveable 抵抗 Activity 重建，recordWithMic 以轻量 rememberSaveable 初值并在 Dispatchers.IO 异步读取 player_recording_prefs，避免首次磁盘 XML 解析阻塞主线程，用户修改后不被迟到读取覆盖且写入在 IO 协程执行；录屏分段结果文案经 plurals 资源；麦克风权限请求经 AppInitiatedRequestPermissionContract 叠加 FLAG_ACTIVITY_NO_USER_ACTION 并经 launchAppInitiatedExternalActivity 标记抑制自动画中画，MediaProjection 授权 Intent 经 markAppInitiatedExternalIntent 叠加该标志并经 launchAppInitiatedExternalActivity 启动，授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用在 Dispatchers.IO 读取并写回 player_recording_prefs 的 last_shown_result_id，读取完成前不重复提示，离开播放页期间产生的保存/失败结果在返回后只提示一次且不被丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,10 +58,15 @@ import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val RECORDING_PREFERENCES_NAME = "player_recording_prefs"
 private const val KEY_RECORD_WITH_MIC = "record_with_mic"
 private const val KEY_LAST_SHOWN_RESULT_ID = "last_shown_result_id"
+private const val TAG = "PlayerScreenRecording"
 
 @Stable
 internal class ScreenRecordingController(
@@ -72,6 +78,13 @@ private fun hasRecordAudioPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
 
+/** 是否展示录屏结果 HUD：异步读取已完成且该结果 id 尚未展示过。 */
+internal fun shouldShowRecordingResult(
+    currentResultId: Long,
+    lastShownResultId: Long,
+    preferencesLoaded: Boolean,
+): Boolean = preferencesLoaded && currentResultId != lastShownResultId
+
 @Composable
 internal fun rememberScreenRecordingController(
     context: Context,
@@ -82,11 +95,21 @@ internal fun rememberScreenRecordingController(
         appContext.getSharedPreferences(RECORDING_PREFERENCES_NAME, 0)
     }
     val isRecording = ScreenRecordingState.isRecording.collectAsStateWithLifecycle()
+    val ioScope = rememberCoroutineScope()
     var consentPending by rememberSaveable { mutableStateOf(false) }
     var pendingRecordAudio by rememberSaveable { mutableStateOf(false) }
     var showAudioChoiceDialog by rememberSaveable { mutableStateOf(false) }
-    var recordWithMic by rememberSaveable {
-        mutableStateOf(preferences.getBoolean(KEY_RECORD_WITH_MIC, false))
+    var recordWithMic by rememberSaveable { mutableStateOf(false) }
+    var recordWithMicEdited by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(preferences) {
+        val stored = withContext(Dispatchers.IO) {
+            runCatching { preferences.getBoolean(KEY_RECORD_WITH_MIC, false) }
+                .onFailure { AppLog.w(TAG, "读取录屏麦克风偏好失败", it) }
+                .getOrDefault(false)
+        }
+        if (!recordWithMicEdited) {
+            recordWithMic = stored
+        }
     }
     val projectionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -148,8 +171,10 @@ internal fun rememberScreenRecordingController(
     }
     val startRecordingWithChoice: (Boolean) -> Unit = { includeMic ->
         showAudioChoiceDialog = false
-        runCatching {
-            preferences.edit().putBoolean(KEY_RECORD_WITH_MIC, includeMic).apply()
+        ioScope.launch(Dispatchers.IO) {
+            runCatching {
+                preferences.edit().putBoolean(KEY_RECORD_WITH_MIC, includeMic).apply()
+            }.onFailure { AppLog.w(TAG, "保存录屏麦克风偏好失败", it) }
         }
         consentPending = true
         if (!includeMic) {
@@ -174,14 +199,16 @@ internal fun rememberScreenRecordingController(
                 ScreenRecordingState.publishOutcome(ScreenRecordingOutcome.FAILED)
             }
         } else if (!consentPending) {
-            recordWithMic = preferences.getBoolean(KEY_RECORD_WITH_MIC, false)
             showAudioChoiceDialog = true
         }
     }
     if (showAudioChoiceDialog) {
         PlayerRecordingAudioChoiceDialog(
             recordWithMic = recordWithMic,
-            onRecordWithMicChange = { recordWithMic = it },
+            onRecordWithMicChange = {
+                recordWithMic = it
+                recordWithMicEdited = true
+            },
             onConfirm = { startRecordingWithChoice(recordWithMic) },
             onDismiss = { showAudioChoiceDialog = false },
         )
@@ -298,20 +325,32 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
         resultSegmentCount,
     )
     val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
     val preferences = remember(context.applicationContext) {
         context.applicationContext.getSharedPreferences(RECORDING_PREFERENCES_NAME, 0)
     }
-    var lastShownResultId by remember(preferences) {
-        mutableStateOf(
-            runCatching { preferences.getLong(KEY_LAST_SHOWN_RESULT_ID, 0L) }.getOrDefault(0L),
-        )
+    var lastShownResultId by rememberSaveable { mutableStateOf(0L) }
+    var persistedResultId by remember { mutableStateOf(0L) }
+    var persistedResultIdLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(preferences) {
+        persistedResultId = withContext(Dispatchers.IO) {
+            runCatching { preferences.getLong(KEY_LAST_SHOWN_RESULT_ID, 0L) }
+                .onFailure { AppLog.w(TAG, "读取录屏结果提示记录失败", it) }
+                .getOrDefault(0L)
+        }
+        persistedResultIdLoaded = true
     }
-    LaunchedEffect(result?.id) {
+    LaunchedEffect(result?.id, persistedResultIdLoaded) {
         val current = result ?: return@LaunchedEffect
-        if (current.id == lastShownResultId) return@LaunchedEffect
+        val baselineResultId = maxOf(persistedResultId, lastShownResultId)
+        if (!shouldShowRecordingResult(current.id, baselineResultId, persistedResultIdLoaded)) {
+            return@LaunchedEffect
+        }
         lastShownResultId = current.id
-        runCatching {
-            preferences.edit().putLong(KEY_LAST_SHOWN_RESULT_ID, current.id).apply()
+        ioScope.launch(Dispatchers.IO) {
+            runCatching {
+                preferences.edit().putLong(KEY_LAST_SHOWN_RESULT_ID, current.id).apply()
+            }.onFailure { AppLog.w(TAG, "写入录屏结果提示记录失败", it) }
         }
         val segmented = current.isSegmented || current.segmentCount > 1
         val (icon, text) = when (current.outcome) {

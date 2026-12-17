@@ -1,12 +1,14 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 PlayerMediaSharePolicy/PlayerMediaShareActions
-[OUTPUT]: 导出 PlayerMediaSharePolicyTest（http/https 网络直链与 content/file/自定义 scheme 本地媒体的动作分流断言）
+[INPUT]: 依赖 JUnit 4、java.io.File、test.testing.KotlinSourceScanner 与主源码同包 PlayerMediaSharePolicy/PlayerMediaShareActions/MediaShareUriKind
+[OUTPUT]: 导出 PlayerMediaSharePolicyTest（http/https 网络直链与 content/file/自定义 scheme 本地媒体的动作分流断言、分享 URI 类型分类与 file:// 经 MediaStore 转换不外露门禁）
 [POS]: test/ui/player 的媒体外部动作纯规则单元测试；锁定 R1B-01 网络直链不得走文件分享与媒体 MIME 外部打开。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +48,62 @@ class PlayerMediaSharePolicyTest {
             assertFalse(actions.shareLink)
             assertFalse(actions.openInBrowser)
         }
+    }
+
+    @Test
+    fun classifyMediaShareUri_marks_content_direct_file_for_conversion_and_other_unsupported() {
+        assertEquals(
+            MediaShareUriKind.CONTENT,
+            PlayerMediaSharePolicy.classifyMediaShareUri("content://media/external/video/media/7"),
+        )
+        assertEquals(
+            MediaShareUriKind.CONTENT,
+            PlayerMediaSharePolicy.classifyMediaShareUri("  CONTENT://com.example.provider/a.mp4  "),
+        )
+        assertEquals(
+            MediaShareUriKind.FILE,
+            PlayerMediaSharePolicy.classifyMediaShareUri("file:///sdcard/Movies/a.mp4"),
+        )
+        assertEquals(
+            MediaShareUriKind.UNSUPPORTED,
+            PlayerMediaSharePolicy.classifyMediaShareUri("unsupported:opaque"),
+        )
+        assertEquals(
+            MediaShareUriKind.UNSUPPORTED,
+            PlayerMediaSharePolicy.classifyMediaShareUri("https://example.com/a.mp4"),
+        )
+    }
+
+    @Test
+    fun media_file_actions_convert_file_uris_and_never_expose_raw_file_scheme() {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val actions = KotlinSourceScanner.maskNonCode(
+            File(mainJavaDir, "com/liyifan/oneframe/ui/player/PlayerMediaFileActions.kt")
+                .readText(Charsets.UTF_8),
+        )
+        assertTrue(
+            "分享与外部打开必须先经 resolveShareableMediaUri 净化 URI",
+            actions.contains("resolveShareableMediaUri(context, uri) ?: return MediaFileActionOutcome.FAILED") &&
+                actions.contains("MediaShareUriKind.FILE -> resolveFileUriAsContentUri(context, uri)"),
+        )
+        assertTrue(
+            "file:// 必须经 ContentResolver 查询 MediaStore 转为 content://",
+            actions.contains("context.contentResolver.query(") &&
+                actions.contains("MediaStore.Files.getContentUri(") &&
+                actions.contains("ContentUris.withAppendedId("),
+        )
+        assertTrue(
+            "ACTION_SEND 与 ACTION_VIEW 必须使用净化后的 shareableUri 与 ClipData",
+            actions.contains("putExtra(Intent.EXTRA_STREAM, shareableUri)") &&
+                actions.contains("setDataAndType(shareableUri, mimeType)") &&
+                Regex("ClipData\\.newRawUri\\(MEDIA_CLIP_LABEL, shareableUri\\)").findAll(actions).count() >= 2,
+        )
+        assertFalse("不得使用 Uri.fromFile 暴露 file://", actions.contains("Uri.fromFile("))
+        assertTrue(
+            "无法转换时返回 FAILED 而非继续启动",
+            actions.contains("MediaShareUriKind.UNSUPPORTED -> null"),
+        )
     }
 
     @Test

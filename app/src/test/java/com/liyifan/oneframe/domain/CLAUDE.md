@@ -18,7 +18,7 @@ members:
   FrameStepPolicyTest.kt: 逐帧步进纯规则测试（帧率清洗/帧时长/正负与 0 方向/多帧/边界夹取/未知时长/溢出，10 个用例）
   DynamicShortcutPolicyTest.kt: 动态快捷方式纯规则测试（空/无效/已完成过滤、3 秒边界、倒序去重、上限、标题清洗回退截断、深链一致性、签名与确定性，15 个用例）
   DeepLinkPolicyTest.kt: DeepLink 纯规则测试（player/folder 有效与无效 id/大小写/路径编解码/控制字符/超长/userinfo/端口/片段/畸形 URI/编码往返，12 个用例）
-  ExternalFilePolicyTest.kt: 外部文件接收纯规则测试：URI scheme 校验/首个有效与 supportedIncomingUris 顺序去重、selectIncomingUris 上限截断与丢弃计数、displayName 清洗与 URI 解码回退截断、MIME/扩展名类型推断（13 个用例）
+  ExternalFilePolicyTest.kt: 外部文件接收纯规则测试：URI scheme 校验（content:// 非空 authority；file:// 仅共享存储根绝对路径并拒绝 /data、/etc、/proc 私有系统路径、.. 与编码穿越、authority、查询片段）、首个有效与 supportedIncomingUris 顺序去重、selectIncomingUris 上限截断与丢弃计数、displayName 清洗与 URI 解码回退截断、MIME/扩展名类型推断（14 个用例）
   NetworkMediaPolicyTest.kt: 网络媒体 URL 纯规则测试：空/超长/格式/http/ftp/缺主机、合法 HTTPS 查询片段端口 IPv6 中文、标题解码回退截断与音视频类型识别（13 个用例）
   M3uPlaylistPolicyTest.kt: M3U 播放列表纯规则测试：build 空/单/多条目、标题清洗与 emoji 截断、URI 跳过、时长转换、文件名净化；parse 标准 EXTINF/BOM/CRLF/注释/无 EXTINF/负与小数时长/坏行/超长行/2000 上限/往返；matchEntries 顺序/空库/trim/大小写/重复去重与计数（33 个用例）
   HistoryGroupingPolicyTest.kt: 历史日期分组纯规则测试：今天/昨天/同月/跨月/跨年、闰年、午夜边界、时区差异、空列表、非法时间与组内保序（9 个用例）

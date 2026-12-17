@@ -14,7 +14,7 @@ members:
   ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则（经 MediaWatchStatusPolicy.isUnfinished 判定未看完，手动标记已播完或进入片尾阈值时推进同目录下一项并回退最近未看完；快捷方式未看完筛选同源）
   DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验（Player/PlayerSession/Folder；oneframe://player/external 会话深链与 playerSessionDeepLink）
   DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
-  ExternalFilePolicy.kt: 外部打开/分享 URI 校验、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
+  ExternalFilePolicy.kt: 外部打开/分享 URI 校验（content:// 要求非空 authority；file:// 仅接受 /sdcard/、/storage/、/mnt/sdcard/ 共享存储根下的绝对路径并拒绝 authority、查询/片段与 .、.. 路径段含编码穿越）、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
   FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
   FolderAliasPolicy.kt: 文件夹显示名规范化与校验（displayName 支持本地化回退名、isRootFolder 判定空路径根文件夹）
   FolderListMetaPolicy.kt: 目录列表元信息格式化（日期/大小/回退/百分比，进度元信息使用「未播放」「已播放 N%」）

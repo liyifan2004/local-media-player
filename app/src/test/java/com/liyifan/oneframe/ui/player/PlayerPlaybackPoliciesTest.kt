@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusTracker、PlayerPrimaryFocusReason、playerLoadErrorPrimaryAction、PlayerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、PlayerLoadError、incognitoBadgePlacement 与 IncognitoBadgePlacement、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
-[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与后台准备失效重准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫、恢复完成后置位与选择代际快照校验、主播放键焦点触发矩阵、媒体加载失败页主操作（含本地外部文件缺失）与无痕徽标布局归属、定时播完 HUD 保留、离开播放页停播原因、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行）
+[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation、MediaAssociationRestoreTracker、isMediaAssociationPickStillCurrent、PlayerPrimaryFocusTracker、PlayerPrimaryFocusReason、playerLoadErrorPrimaryAction、PlayerLoadErrorPrimaryAction、resolveExternalMediaMissingLoadError、PlayerLoadError、incognitoBadgePlacement 与 IncognitoBadgePlacement、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、shouldReleasePlaybackSessionOnCleared、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting、shouldStackBottomControls，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
+[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与后台准备失效重准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫、恢复完成后置位与选择代际快照校验、主播放键焦点触发矩阵、媒体加载失败页主操作（含本地外部文件缺失）与无痕徽标布局归属、定时播完 HUD 保留、离开播放页停播原因、ViewModel 清理释放会话判定、恢复起点库进度优先与续播回退实时读取、画面比例仅视频、底栏大字号或窄宽拆行）
 [POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、后台已准备引擎在 IDLE/错误后必须重新准备、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫及选择快照校验、主播放键焦点在首次进入/遮罩关闭/控制层唤出/切集/页面恢复与弹层阻塞时的判定、本地与网络外部媒体缺失主操作分流、无痕徽标布局流归属、定时播完 HUD 保留、打开目录停播判定、恢复起点与实时续播回退、画面比例仅视频、底栏大字号或窄宽拆行，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -651,6 +651,38 @@ class PlayerPlaybackPoliciesTest {
         assertTrue(shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_DIRECTORY))
         assertFalse(shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_SETTINGS))
         assertFalse(shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.CONFIGURATION_CHANGE))
+    }
+
+    @Test
+    fun viewModelClearedReleasesSessionOnlyOnUserExitOrFinishingActivity() {
+        assertFalse(
+            shouldReleasePlaybackSessionOnCleared(
+                exitRequested = false,
+                isChangingConfigurations = false,
+                isFinishing = false,
+            ),
+        )
+        assertFalse(
+            shouldReleasePlaybackSessionOnCleared(
+                exitRequested = false,
+                isChangingConfigurations = true,
+                isFinishing = true,
+            ),
+        )
+        assertTrue(
+            shouldReleasePlaybackSessionOnCleared(
+                exitRequested = true,
+                isChangingConfigurations = false,
+                isFinishing = false,
+            ),
+        )
+        assertTrue(
+            shouldReleasePlaybackSessionOnCleared(
+                exitRequested = false,
+                isChangingConfigurations = false,
+                isFinishing = true,
+            ),
+        )
     }
 
     @Test
