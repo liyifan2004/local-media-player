@@ -249,7 +249,7 @@ internal fun HiddenMediaScreen(
                         title = stringResource(R.string.hidden_load_failed_title),
                         description = errorMessage.orEmpty(),
                         iconTint = appColors.error,
-                        iconContainer = appColors.error.copy(alpha = 0.12f),
+                        iconContainer = MaterialTheme.colorScheme.errorContainer,
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.hidden_retry),

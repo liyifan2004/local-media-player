@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、androidx.core.graphics.drawable.IconCompat、androidx.core.content.pm（ShortcutManagerCompat、ShortcutInfoCompat）、R.drawable.ic_launcher_foreground、MainActivity、domain.DynamicShortcutEntry 与 DynamicShortcutPolicy、kotlinx.coroutines（Dispatchers、withContext、sync.Mutex）
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、androidx.core.graphics.drawable.IconCompat、androidx.core.content.pm（ShortcutManagerCompat、ShortcutInfoCompat）、R.mipmap.ic_launcher、MainActivity、domain.DynamicShortcutEntry 与 DynamicShortcutPolicy、kotlinx.coroutines（Dispatchers、withContext、sync.Mutex）
 [OUTPUT]: 导出 DynamicShortcutUpdater（update 刷新动态快捷方式，清空目标时移除全部动态快捷方式）
-[POS]: ui/navigation 的动态快捷方式写入薄层。MainActivity.onResume 读取播放历史后调用 update；它调用 DynamicShortcutPolicy 生成最多 3 个最近未看完目标，内存记录上次成功写入的签名以跳过重复写入，静态快捷方式不受 setDynamicShortcuts 影响继续共存；所有系统调用包裹 runCatching，失败不崩溃且不更新签名以便下次重试。
+[POS]: ui/navigation 的动态快捷方式写入薄层。MainActivity.onResume 读取播放历史后调用 update；它调用 DynamicShortcutPolicy 生成最多 3 个最近未看完目标，内存记录上次成功写入的签名以跳过重复写入，静态快捷方式不受 setDynamicShortcuts 影响继续共存；动态快捷方式图标与静态快捷方式一致使用 @mipmap/ic_launcher 带底色自适应图标；所有系统调用包裹 runCatching，失败不崩溃且不更新签名以便下次重试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -83,7 +83,7 @@ object DynamicShortcutUpdater {
         return ShortcutInfoCompat.Builder(context, "$SHORTCUT_ID_PREFIX${target.mediaId}")
             .setShortLabel(target.shortLabel)
             .setLongLabel(target.longLabel)
-            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_launcher_foreground))
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             .setIntent(launchIntent)
             .setRank(rank)
             .build()

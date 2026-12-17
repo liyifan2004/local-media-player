@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute、internal FolderScreen 与 internal FolderUiActions（收敛目录页全部交互回调）；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，关闭搜索后把焦点还给搜索按钮；多选标题与筛选摘要使用复数/资源化文案，激活筛选时在标题栏下方常驻可一键清除的摘要胶囊行；加载失败展示错误态与重试；顶栏常驻 PlayQueueMenu；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
+[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，关闭搜索后把焦点还给搜索按钮；多选标题与筛选摘要使用复数/资源化文案，激活筛选时在标题栏下方常驻可一键清除的摘要胶囊行；加载失败展示错误态与重试；顶栏常驻 PlayQueueMenu；排序菜单关闭后焦点归还触发按钮；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -346,6 +346,7 @@ internal fun FolderScreen(
         append(':').append(uiState.searchQuery)
     }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val sortMenuTriggerRequester = remember { FocusRequester() }
     var showRemoveDialog by remember { mutableStateOf(false) }
     var showMarkUnwatchedDialog by remember { mutableStateOf(false) }
     LaunchedEffect(selectedMediaIds.isEmpty()) {
@@ -461,7 +462,10 @@ internal fun FolderScreen(
                                 }
                             }
                             Box {
-                                AppFocusIconButton(onClick = { sortMenuExpanded = true }) {
+                                AppFocusIconButton(
+                                    onClick = { sortMenuExpanded = true },
+                                    modifier = Modifier.focusRequester(sortMenuTriggerRequester),
+                                ) {
                                     Icon(
                                         imageVector = AppIcons.Sort,
                                         contentDescription = stringResource(R.string.folder_sort_content_description),
@@ -471,6 +475,7 @@ internal fun FolderScreen(
                                 AppDropdownMenu(
                                     expanded = sortMenuExpanded,
                                     onDismissRequest = { sortMenuExpanded = false },
+                                    returnFocusRequester = sortMenuTriggerRequester,
                                 ) {
                                     MediaSortField.entries.forEach { field ->
                                         SortMenuOption(
@@ -615,7 +620,7 @@ internal fun FolderScreen(
                         title = stringResource(R.string.folder_load_failed_title),
                         description = stringResource(R.string.folder_load_failed_description),
                         iconTint = appColors.error,
-                        iconContainer = appColors.error.copy(alpha = 0.12f),
+                        iconContainer = MaterialTheme.colorScheme.errorContainer,
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.folder_retry),

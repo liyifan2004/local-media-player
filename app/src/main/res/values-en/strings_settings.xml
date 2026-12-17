@@ -261,6 +261,7 @@
     <string name="settings_app_icon_default">Light icon</string>
     <string name="settings_app_icon_inverted">Inverted dark icon</string>
     <string name="settings_app_icon_black_frame">Black frame, white center</string>
+    <string name="settings_app_icon_apply_failed">Could not change the app icon. Restored the previous style. Try again later.</string>
 
     <string name="settings_category_summary_format">%1$s, %2$s</string>
     <string name="settings_summary_on">On</string>

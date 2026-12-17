@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验错误以 error 语义关联字段，仅无历史时自动聚焦；编辑弹窗内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
+[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验错误以 error 语义关联字段，仅无历史时自动聚焦；编辑弹窗内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -515,6 +515,9 @@ private fun NetworkMediaHistoryRow(
 ) {
     val fallbackTitle = stringResource(R.string.media_fallback_network)
     val playLabel = stringResource(R.string.home_play_action)
+    val displayTitle = entry.title.ifBlank {
+        NetworkMediaPolicy.titleFromUrl(entry.url, fallbackTitle)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -544,9 +547,7 @@ private fun NetworkMediaHistoryRow(
                 )
                 Spacer(Modifier.width(Spacing.s4))
                 Text(
-                    text = entry.title.ifBlank {
-                        NetworkMediaPolicy.titleFromUrl(entry.url, fallbackTitle)
-                    },
+                    text = displayTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textPrimary,
                     fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
@@ -569,7 +570,10 @@ private fun NetworkMediaHistoryRow(
         ) {
             Icon(
                 imageVector = AppIcons.Edit,
-                contentDescription = stringResource(R.string.home_network_edit_entry),
+                contentDescription = stringResource(
+                    R.string.home_network_edit_entry_format,
+                    displayTitle,
+                ),
                 tint = appColors.textSecondary,
             )
         }
@@ -580,7 +584,12 @@ private fun NetworkMediaHistoryRow(
             Icon(
                 imageVector = if (entry.isFavorite) AppIcons.Star else AppIcons.StarBorder,
                 contentDescription = stringResource(
-                    if (entry.isFavorite) R.string.home_network_unfavorite else R.string.home_network_favorite,
+                    if (entry.isFavorite) {
+                        R.string.home_network_unfavorite_entry_format
+                    } else {
+                        R.string.home_network_favorite_entry_format
+                    },
+                    displayTitle,
                 ),
                 tint = if (entry.isFavorite) appColors.accent else appColors.textSecondary,
             )
@@ -591,7 +600,10 @@ private fun NetworkMediaHistoryRow(
         ) {
             Icon(
                 imageVector = AppIcons.DeleteOutline,
-                contentDescription = stringResource(R.string.home_network_remove_entry),
+                contentDescription = stringResource(
+                    R.string.home_network_remove_entry_format,
+                    displayTitle,
+                ),
                 tint = appColors.textSecondary,
             )
         }

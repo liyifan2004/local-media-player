@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel；长按操作菜单关闭后焦点归还行节点；列表「添加于」经 formatFolderAddedDate 渲染与历史页一致的本地化日期；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -154,6 +156,7 @@ internal fun MediaGridTile(
         if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
     )
     var menuExpanded by remember { mutableStateOf(false) }
+    val menuTriggerRequester = remember { FocusRequester() }
     Box(modifier = Modifier.fillMaxWidth()) {
     Column(
         modifier = Modifier
@@ -166,6 +169,7 @@ internal fun MediaGridTile(
                     Modifier
                 },
             )
+            .focusRequester(menuTriggerRequester)
             .combinedClickable(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
@@ -255,6 +259,7 @@ internal fun MediaGridTile(
     AppDropdownMenu(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
+        returnFocusRequester = menuTriggerRequester,
     ) {
         if (onRequestRename != null) {
             DropdownMenuItem(
@@ -398,6 +403,7 @@ internal fun MediaListRow(
         if (!isSelectionMode) R.string.folder_more_actions else R.string.folder_action_select,
     )
     var menuExpanded by remember { mutableStateOf(false) }
+    val menuTriggerRequester = remember { FocusRequester() }
     Box(modifier = Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
@@ -411,6 +417,7 @@ internal fun MediaListRow(
                     Modifier
                 },
             )
+            .focusRequester(menuTriggerRequester)
             .combinedClickable(
                 onClickLabel = clickLabel,
                 onLongClickLabel = longClickLabel,
@@ -514,6 +521,7 @@ internal fun MediaListRow(
     AppDropdownMenu(
         expanded = menuExpanded,
         onDismissRequest = { menuExpanded = false },
+        returnFocusRequester = menuTriggerRequester,
     ) {
         if (onRequestRename != null) {
             DropdownMenuItem(
@@ -636,9 +644,15 @@ private fun folderListMetaText(
     MediaSortField.ADDED_AT -> if (addedAtMs <= 0L) {
         stringResource(R.string.folder_list_meta_added_unknown)
     } else {
+        val fullDateFormat = stringResource(R.string.folder_list_meta_full_date_format)
+        val unknownDate = stringResource(R.string.folder_list_meta_added_unknown)
         stringResource(
             R.string.folder_list_meta_added_format,
-            FolderListMetaPolicy.formatAddedDate(addedAtMs),
+            formatFolderAddedDate(
+                epochMs = addedAtMs,
+                fullDateFormat = fullDateFormat,
+                unknownText = unknownDate,
+            ),
         )
     }
 

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers.IO/withContext）、androidx.navigation.NavHostController、R.string 的 external_media_unsupported/external_media_no_progress/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
-[OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal suspend resolveExternalMediaItems 与 internal isGenericMimeType
-[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；整队列写入一次性交接后重建播放页。
+[OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal ExternalMediaResolution/resolveExternalMediaItemsWithFailures、internal resolveExternalMediaItems 与 internal isGenericMimeType
+[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与通配 MIME 等通用 MIME 后回退到意图 MIME 或由扩展名推断；记录被忽略的 URI 数量并在部分失败时 Toast 告知用户；整队列写入一次性交接后重建播放页。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -33,16 +33,26 @@ internal suspend fun openIncomingExternalMedia(
         Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
         return
     }
-    val items = withContext(Dispatchers.IO) {
-        resolveExternalMediaItems(
+    val resolution = withContext(Dispatchers.IO) {
+        resolveExternalMediaItemsWithFailures(
             context = context,
             pendingMimeType = pending.mimeType,
             uriStrings = supportedUris,
         )
     }
+    val items = resolution.items
     if (items.isEmpty()) {
         Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
         return
+    }
+    val ignoredCount = (pending.uris.size - supportedUris.size).coerceAtLeast(0) +
+        resolution.failedCount
+    if (ignoredCount > 0) {
+        Toast.makeText(
+            context,
+            context.getString(R.string.external_media_ignored_format, ignoredCount),
+            Toast.LENGTH_LONG,
+        ).show()
     }
     ExternalMediaHandoff.set(
         ExternalMediaRequest(
@@ -60,14 +70,43 @@ internal suspend fun openIncomingExternalMedia(
     Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
 }
 
-/** 批量解析外部 URI；单条查询失败时跳过该条，不阻塞其余条目。 */
+/** 外部 URI 批量解析结果：成功条目与因查询/解析失败被忽略的条目数。 */
+internal data class ExternalMediaResolution(
+    val items: List<ExternalMediaItem>,
+    val failedCount: Int,
+)
+
+/** 批量解析外部 URI；单条查询失败时跳过该条并计数，不阻塞其余条目。 */
+internal fun resolveExternalMediaItemsWithFailures(
+    context: Context,
+    pendingMimeType: String?,
+    uriStrings: List<String>,
+): ExternalMediaResolution {
+    val items = mutableListOf<ExternalMediaItem>()
+    var failedCount = 0
+    uriStrings.forEach { uriString ->
+        val resolved = runCatching {
+            resolveExternalMediaItem(context, pendingMimeType, uriString)
+        }.getOrNull()
+        if (resolved != null) {
+            items += resolved
+        } else {
+            failedCount++
+        }
+    }
+    return ExternalMediaResolution(items = items, failedCount = failedCount)
+}
+
+/** 批量解析外部 URI 的兼容入口，只返回成功条目。 */
 internal fun resolveExternalMediaItems(
     context: Context,
     pendingMimeType: String?,
     uriStrings: List<String>,
-): List<ExternalMediaItem> = uriStrings.mapNotNull { uriString ->
-    runCatching { resolveExternalMediaItem(context, pendingMimeType, uriString) }.getOrNull()
-}
+): List<ExternalMediaItem> = resolveExternalMediaItemsWithFailures(
+    context = context,
+    pendingMimeType = pendingMimeType,
+    uriStrings = uriStrings,
+).items
 
 internal fun resolveExternalMediaItem(
     context: Context,

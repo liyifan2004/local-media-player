@@ -11,4 +11,5 @@ members:
   FolderViewModelTest.kt: 目录 ViewModel 单测：偏好恢复与持久化、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、信息消息（9 个用例）
   FolderPlaylistFallbackTest.kt: M3U 导入文件名兜底匹配单测（文件名/标题二级匹配、精确 URI 不计兜底、关闭兜底、重复条目去重、未匹配标题摘要与待确认字段传递，5 个用例）
   FolderPathFallbackTest.kt: 深链初始相对路径校验单测（有效嵌套路径保留、缺失/空路径/空目录集合回落根目录，2 个用例）
+  FolderAddedDateTest.kt: 列表添加日期本地化纯函数测试（时区分解、中文年月日与英文 M/D/YYYY 格式、非正时间戳回退未知，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

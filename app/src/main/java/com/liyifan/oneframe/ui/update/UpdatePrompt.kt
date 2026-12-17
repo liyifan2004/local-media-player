@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.update
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.animation.AnimatedVisibility
@@ -460,15 +461,9 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
             onDismiss = { confirmMobileDownload = false },
         )
     }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(AppSpacing.cardPadding)) {
-            Text(
-                text = stringResource(R.string.update_current_version, state.currentVersionName),
+    AppCardContainer(padding = AppSpacing.cardPadding) {
+        Text(
+            text = stringResource(R.string.update_current_version, state.currentVersionName),
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
@@ -582,7 +577,6 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     modifier = buttonModifier,
                 )
             }
-        }
     }
 }
 

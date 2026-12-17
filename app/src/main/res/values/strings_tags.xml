@@ -7,7 +7,7 @@
     <string name="tags_name_counter_format">%1$d/%2$d</string>
     <string name="tags_create">新建</string>
     <string name="tags_empty_title">还没有标签</string>
-    <string name="tags_empty_description">创建标签后，可在目录多选里为媒体归类。</string>
+    <string name="tags_empty_description">创建标签后，可在文件夹多选里为媒体归类。</string>
     <string name="tags_search_result_count_format">找到 %1$d 个标签</string>
     <string name="tags_search_placeholder">搜索标签</string>
     <string name="tags_search_placeholder_hint">输入标签名称</string>

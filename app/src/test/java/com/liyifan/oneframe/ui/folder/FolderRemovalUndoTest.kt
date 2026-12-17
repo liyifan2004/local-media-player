@@ -40,11 +40,11 @@ class FolderRemovalUndoTest {
             removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 0)),
         )
         assertEquals(
-            "已移除 1 项，另有 1 项未找到",
+            "已移除 1 项媒体，另有 1 项未找到",
             removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 1)),
         )
         assertEquals(
-            "已从媒体库移除 2 项",
+            "已从媒体库移除 2 项媒体",
             removalMessage(MediaRemovalResult(requestedCount = 2, removedCount = 2)),
         )
     }
@@ -64,10 +64,10 @@ class FolderRemovalUndoTest {
                 removedCount = 2,
                 removedItems = removed,
             ),
-            message = "已从媒体库移除 2 项",
+            message = "已从媒体库移除 2 项媒体",
         )
         assertEquals(removed, undo?.items)
-        assertEquals("已从媒体库移除 2 项", undo?.message)
+        assertEquals("已从媒体库移除 2 项媒体", undo?.message)
     }
 
     @Test
@@ -82,12 +82,12 @@ class FolderRemovalUndoTest {
 
     @Test
     fun restored_message_reports_restored_count() {
-        assertEquals("已恢复 3 项", restoredMessage(3))
+        assertEquals("已恢复 3 项媒体", restoredMessage(3))
     }
 
     @Test
     fun undoable_message_carries_text() {
-        val message: FolderMessage = FolderMessage.Undoable("已从媒体库移除 1 项")
-        assertEquals("已从媒体库移除 1 项", message.text)
+        val message: FolderMessage = FolderMessage.Undoable("已从媒体库移除 1 项媒体")
+        assertEquals("已从媒体库移除 1 项媒体", message.text)
     }
 }

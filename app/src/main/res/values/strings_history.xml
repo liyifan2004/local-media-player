@@ -48,7 +48,7 @@
     <string name="history_mark_watched">标记为已播完</string>
     <string name="history_reset_progress">重置进度并移出历史</string>
     <string name="history_hide_media">隐藏此媒体</string>
-    <string name="history_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="history_message_hidden_format">已隐藏「%1$s」，可在 设置 &gt; 隐藏的媒体 中恢复</string>
     <string name="history_message_unhidden_format">已恢复显示「%1$s」</string>
     <string name="history_message_unhide_failed">恢复显示失败，请重试</string>
     <string name="history_message_hide_failed">隐藏失败，请重试</string>
@@ -60,7 +60,7 @@
     <string name="history_date_full_date_format">%1$d年%2$d月%3$d日</string>
     <string name="history_date_header_count">%1$d 条</string>
     <string name="history_date_header_pane_title">%1$s，%2$d 条</string>
-    <string name="history_location_root">根目录</string>
+    <string name="history_location_root">根文件夹</string>
     <string name="history_undo">撤销</string>
     <string name="history_message_mark_watched">已标记为已播完</string>
     <string name="history_message_reset_progress">已重置进度并移出历史</string>

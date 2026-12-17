@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 与 SwitchRow 的说明常显，标题带 heading 语义；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 与 SwitchRow 的说明常显，标题带 heading 语义；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -89,6 +89,8 @@ import com.liyifan.oneframe.domain.SubtitlePosition
 import com.liyifan.oneframe.domain.SubtitleSize
 import com.liyifan.oneframe.domain.SubtitleTextColor
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import com.liyifan.oneframe.ui.components.AppCardContainer
+import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -113,12 +115,19 @@ internal fun SettingsEntryRow(
     verticalPadding: Dp = Spacing.s12,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    AppClickableSurface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.small,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = appColors.textPrimary,
+        focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = AppSettingsLayout.entryRowMinHeight),
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -159,6 +168,7 @@ internal fun SettingsEntryRow(
             tint = appColors.textTertiary,
             modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
         )
+    }
     }
 }
 
@@ -265,11 +275,7 @@ internal fun SettingsCard(
     contentPadding: PaddingValues = PaddingValues(AppCard.paddingDense),
     content: @Composable () -> Unit,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    AppCardContainer(padding = Spacing.none) {
         Column(modifier = Modifier.padding(contentPadding)) {
             content()
         }
@@ -352,6 +358,26 @@ internal fun LongPressInfoRow(
     }
 }
 
+/** 可选卡片（主题、应用图标样式）共用的选中态描边动画：accent/2dp 与 borderSubtle/1dp 之间过渡。 */
+@Composable
+internal fun selectableCardBorder(selected: Boolean): BorderStroke {
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "selectable-card-border-color",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) {
+            AppComponentTokens.SelectionBorderWidth
+        } else {
+            AppComponentTokens.CardBorderWidth
+        },
+        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+        label = "selectable-card-border-width",
+    )
+    return BorderStroke(width = borderWidth, color = borderColor)
+}
+
 @Composable
 internal fun AppIconStyleSection(
     selectedStyle: AppIconStyle,
@@ -401,20 +427,10 @@ private fun AppIconStyleCard(
         AppIconStyle.INVERTED -> R.string.settings_app_icon_inverted
         AppIconStyle.BLACK_FRAME -> R.string.settings_app_icon_black_frame
     }
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "app-icon-card-border",
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "app-icon-card-border-width",
-    )
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = appColors.surface,
-        border = BorderStroke(borderWidth, borderColor),
+        border = selectableCardBorder(selected),
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),

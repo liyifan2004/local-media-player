@@ -1,12 +1,14 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；offlineMode 仅由 LaunchedEffect 单点同步 UpdateManager，应用图标仅在样式值变化后应用；主界面为分类入口概览，每行显示当前值摘要；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；offlineMode 仅由 LaunchedEffect 单点同步 UpdateManager，应用图标仅在样式值变化后应用，切换失败时回滚上次样式并 Snackbar 提示；主界面为分类入口概览，每行显示当前值摘要；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 
 package com.liyifan.oneframe.ui.settings
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
 
 import com.liyifan.oneframe.ui.components.AppClickableSurface
 import android.content.Intent
@@ -118,6 +120,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
+import com.liyifan.oneframe.system.AppIconApplyResult
 import com.liyifan.oneframe.system.AppIconManager
 import com.liyifan.oneframe.update.UpdateManager
 
@@ -148,15 +151,24 @@ fun SettingsRoute(
     LaunchedEffect(settings.offlineMode) {
         updateManager?.setOfflineMode(settings.offlineMode)
     }
-    var appIconEffectStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(settings.appIconStyle) {
-        if (!appIconEffectStarted) {
-            appIconEffectStarted = true
-            return@LaunchedEffect
-        }
-        AppIconManager.apply(context, settings.appIconStyle)
-    }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val appIconFailedMessage = stringResource(R.string.settings_app_icon_apply_failed)
+    var lastAppliedIconStyle by remember { mutableStateOf(settings.appIconStyle) }
+    LaunchedEffect(settings.appIconStyle) {
+        val requested = settings.appIconStyle
+        if (requested == lastAppliedIconStyle) return@LaunchedEffect
+        when (AppIconManager.apply(context, requested)) {
+            AppIconApplyResult.Success -> lastAppliedIconStyle = requested
+            is AppIconApplyResult.Failure -> {
+                repository.setAppIconStyle(lastAppliedIconStyle)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(appIconFailedMessage)
+                }
+            }
+        }
+    }
     val backupControls = rememberSettingsBackupControls(
         repository = repository,
         mediaRepository = mediaRepository,
@@ -437,11 +449,17 @@ private fun SettingsScreen(
             },
             snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         ) { padding ->
+            val layoutDirection = LocalLayoutDirection.current
+            val bottomInset = padding.calculateBottomPadding()
             AnimatedContent(
                 targetState = page,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(
+                        start = padding.calculateStartPadding(layoutDirection),
+                        end = padding.calculateEndPadding(layoutDirection),
+                        top = padding.calculateTopPadding(),
+                    ),
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
                     val direction = (if (forward) 1 else -1) * rtlSign
@@ -475,7 +493,7 @@ private fun SettingsScreen(
                         start = AppLayout.screenHorizontal,
                         end = AppLayout.screenHorizontal,
                         top = AppLayout.topBarDividerGap,
-                        bottom = AppLayout.screenBottom,
+                        bottom = AppLayout.screenBottom + bottomInset,
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppSettingsLayout.menuRowGap),
                 ) {

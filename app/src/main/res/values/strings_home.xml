@@ -72,6 +72,10 @@
     <string name="home_network_favorite">收藏</string>
     <string name="home_network_unfavorite">取消收藏</string>
     <string name="home_network_remove_entry">删除这条记录</string>
+    <string name="home_network_edit_entry_format">编辑「%1$s」的链接与标题</string>
+    <string name="home_network_favorite_entry_format">收藏「%1$s」</string>
+    <string name="home_network_unfavorite_entry_format">取消收藏「%1$s」</string>
+    <string name="home_network_remove_entry_format">从最近中移除「%1$s」</string>
     <string name="home_network_clear_recent">清空最近</string>
     <string name="home_network_empty_hint">播放过的网络地址会显示在这里，可收藏常用地址。</string>
 
@@ -88,7 +92,7 @@
     <string name="home_rescan_permission_required">需要媒体读取权限才能重新扫描，请到系统设置中允许访问媒体</string>
     <string name="home_rescan_busy">另一个文件夹正在扫描</string>
     <string name="home_expand_confirm_title">按子文件夹展开？</string>
-    <string name="home_expand_confirm_message">将把「%1$s」按子文件夹拆分为多个独立文件夹，其中的媒体与播放进度会保留。</string>
+    <string name="home_expand_confirm_message">将把「%1$s」按子文件夹拆分为多个独立文件夹，其中的媒体与播放进度会保留；不会改动设备上的原文件。</string>
     <string name="home_expand_confirm_action">展开</string>
     <string name="home_merge_confirm_title">合并到「%1$s」？</string>
 
@@ -96,6 +100,7 @@
     <string name="home_import_result_open_action">打开</string>
     <string name="home_deep_link_invalid_format">链接格式不正确，无法打开。请返回首页重新选择媒体。</string>
     <string name="home_deep_link_invalid_target">链接指向的内容已失效或不在媒体库中。请返回首页重新选择媒体。</string>
+    <string name="external_media_ignored_format">已忽略 %1$d 个无法读取或不支持的文件</string>
     <string name="home_network_clear_recent_confirm_title">清空最近记录？</string>
     <string name="home_network_clear_recent_confirm_message">将移除未收藏的最近记录，收藏条目会保留。</string>
     <string name="home_network_edit_entry">编辑链接与标题</string>
@@ -162,7 +167,7 @@
     </plurals>
 
     <plurals name="home_merge_confirm_message">
-        <item quantity="one">将把 %1$d 个子文件夹及其中的 %2$d 个媒体合并到「%3$s」，合并后按原文件夹层级归类。</item>
-        <item quantity="other">将把 %1$d 个子文件夹及其中的 %2$d 个媒体合并到「%3$s」，合并后按原文件夹层级归类。</item>
+        <item quantity="one">将把 %1$d 个子文件夹及其中的 %2$d 个媒体合并到「%3$s」，合并后按原文件夹层级归类；不会改动设备上的原文件。</item>
+        <item quantity="other">将把 %1$d 个子文件夹及其中的 %2$d 个媒体合并到「%3$s」，合并后按原文件夹层级归类；不会改动设备上的原文件。</item>
     </plurals>
 </resources>

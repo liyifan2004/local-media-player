@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
 [OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗经 AppAlertDialog 并显式设置 containerColor，保留 liveRegion 与 stateDescription。
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗经 AppAlertDialog 并显式设置 containerColor，保留 liveRegion 与 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -194,6 +196,7 @@ private fun TagFilterChip(
     if (tags.isEmpty() && selectedTagId == null) return
     val selectedTag = tags.firstOrNull { tag -> tag.id == selectedTagId }
     var menuExpanded by remember { mutableStateOf(false) }
+    val menuTriggerRequester = remember { FocusRequester() }
     val chipText = if (selectedTag != null) {
         stringResource(R.string.folder_tag_chip_with_name, selectedTag.name)
     } else {
@@ -212,6 +215,7 @@ private fun TagFilterChip(
             role = Role.Button,
             modifier = Modifier
                 .heightIn(min = AppComponentTokens.TouchTarget)
+                .focusRequester(menuTriggerRequester)
                 .semantics {
                     stateDescription = chipStateDescription
                 },
@@ -219,6 +223,7 @@ private fun TagFilterChip(
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = menuTriggerRequester,
         ) {
             TagFilterMenuOption(
                 text = stringResource(R.string.folder_all_tags),
@@ -412,6 +417,7 @@ internal fun PlayQueueMenu(
 ) {
     val hasMedia = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
+    val menuTriggerRequester = remember { FocusRequester() }
     val queueStateDescription = pluralStringResource(
         R.plurals.folder_play_queue_state_description,
         mediaCount,
@@ -447,6 +453,7 @@ internal fun PlayQueueMenu(
             onClick = { menuExpanded = true },
             modifier = Modifier
                 .size(AppComponentTokens.IconButtonSize)
+                .focusRequester(menuTriggerRequester)
                 .semantics {
                     stateDescription = queueStateDescription
                 },
@@ -460,6 +467,7 @@ internal fun PlayQueueMenu(
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = menuTriggerRequester,
         ) {
             DropdownMenuItem(
                 enabled = hasMedia,
@@ -612,6 +620,7 @@ internal fun SelectionActionBar(
     val removeContentDescription = stringResource(R.string.folder_remove_content_description)
     val moreActionsContentDescription = stringResource(R.string.folder_more_actions)
     var moreExpanded by remember { mutableStateOf(false) }
+    val moreMenuTriggerRequester = remember { FocusRequester() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -690,6 +699,7 @@ internal fun SelectionActionBar(
                 AppFocusIconButton(
                     onClick = { moreExpanded = true },
                     enabled = hasSelection,
+                    modifier = Modifier.focusRequester(moreMenuTriggerRequester),
                 ) {
                     Icon(
                         imageVector = AppIcons.MoreVert,
@@ -700,6 +710,7 @@ internal fun SelectionActionBar(
                 AppDropdownMenu(
                     expanded = moreExpanded,
                     onDismissRequest = { moreExpanded = false },
+                    returnFocusRequester = moreMenuTriggerRequester,
                 ) {
                     DropdownMenuItem(
                         enabled = hasSelection,

@@ -1,11 +1,12 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（MediaOverlayTokens.ProgressTrack、appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.search
+import androidx.compose.ui.unit.Dp
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
@@ -33,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -51,6 +51,7 @@ import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
@@ -64,6 +65,7 @@ internal fun SearchResultList(
     onPlayItem: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
+    bottomInset: Dp = Spacing.none,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -73,7 +75,7 @@ internal fun SearchResultList(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,
             top = Spacing.s4,
-            bottom = AppSpacing.screenBottom,
+            bottom = AppSpacing.screenBottom + bottomInset,
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
@@ -178,7 +180,7 @@ private fun SearchResultRow(
             if (hasProgress) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    trackColor = MediaOverlayTokens.ProgressTrack,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

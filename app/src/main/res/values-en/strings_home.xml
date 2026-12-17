@@ -72,6 +72,10 @@
     <string name="home_network_favorite">Favorite</string>
     <string name="home_network_unfavorite">Remove favorite</string>
     <string name="home_network_remove_entry">Remove this entry</string>
+    <string name="home_network_edit_entry_format">Edit link and title for %1$s</string>
+    <string name="home_network_favorite_entry_format">Favorite %1$s</string>
+    <string name="home_network_unfavorite_entry_format">Remove %1$s from favorites</string>
+    <string name="home_network_remove_entry_format">Remove %1$s from recent</string>
     <string name="home_network_clear_recent">Clear recent</string>
     <string name="home_network_empty_hint">Played network addresses appear here so you can reuse or favorite them.</string>
 
@@ -88,7 +92,7 @@
     <string name="home_rescan_permission_required">Media access permission is required to rescan. Allow media access in system settings.</string>
     <string name="home_rescan_busy">Another folder is being scanned</string>
     <string name="home_expand_confirm_title">Split into subfolders?</string>
-    <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept.</string>
+    <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept; original files on this device are not changed.</string>
     <string name="home_expand_confirm_action">Split</string>
     <string name="home_merge_confirm_title">Merge into “%1$s”?</string>
 
@@ -96,6 +100,7 @@
     <string name="home_import_result_open_action">Open</string>
     <string name="home_deep_link_invalid_format">Invalid link format. Go back to the home screen and choose media again.</string>
     <string name="home_deep_link_invalid_target">The linked content is no longer available. Go back to the home screen and choose media again.</string>
+    <string name="external_media_ignored_format">Ignored %1$d unreadable or unsupported files</string>
     <string name="home_network_clear_recent_confirm_title">Clear recent entries?</string>
     <string name="home_network_clear_recent_confirm_message">Non-favorite recent entries will be removed. Favorites are kept.</string>
     <string name="home_network_edit_entry">Edit link and title</string>
@@ -162,7 +167,7 @@
     </plurals>
 
     <plurals name="home_merge_confirm_message">
-        <item quantity="one">%1$d subfolder and its %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</item>
-        <item quantity="other">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</item>
+        <item quantity="one">%1$d subfolder and its %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy; original files on this device are not changed.</item>
+        <item quantity="other">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy; original files on this device are not changed.</item>
     </plurals>
 </resources>

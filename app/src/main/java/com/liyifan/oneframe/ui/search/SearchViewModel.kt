@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
-[POS]: ui/search 的状态持有者。构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹名/相对路径是否均为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、visibleSearchPlaybackIds 可见结果队列纯函数、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem（含结构化 isRootLocation）、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField、sortDirection、libraryEmpty 与 message）
+[POS]: ui/search 的状态持有者。visibleSearchPlaybackIds 供 SearchRoute 在打开播放页前按当前筛选排序结果写入 PlaybackQueueHandoff；构造阶段以 viewModelScope 协程异步加载最近搜索与会话快照（loadPersistedState，用户已输入时不覆盖当前查询），并观察 observeLibraryStats 维护 libraryEmpty；接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态，并按文件夹名/相对路径是否均为空写入结构化 isRootLocation；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,6 +75,13 @@ sealed interface SearchPhase {
     ) : SearchPhase
 
     data class Error(val error: SearchError) : SearchPhase
+}
+
+/** 搜索结果当前可见顺序（已应用筛选与排序）；点击的媒体不在结果中时返回 null。 */
+internal fun visibleSearchPlaybackIds(phase: SearchPhase, mediaId: Long): List<Long>? {
+    val items = (phase as? SearchPhase.Results)?.items ?: return null
+    val ids = items.map { it.item.id }
+    return if (mediaId in ids) ids else null
 }
 
 /** 最近搜索持久化边界：只存取规范化后的查询列表，不依赖 Android。 */

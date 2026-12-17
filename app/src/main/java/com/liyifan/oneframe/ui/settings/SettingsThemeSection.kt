@@ -1,16 +1,12 @@
 /*
-[INPUT]: 依赖 Compose animation（animateColorAsState、animateDpAsState、tween）、foundation（background、border、布局、selectable/selectableGroup、CircleShape）、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
+[INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 selectableCardBorder 共用选中描边动画、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 ThemeGrid 可组合函数；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，使用 onSizeChanged 记录实际宽度并交给 ScreenLayoutPolicy.themeGridColumns 计算列数（避免根级 BoxWithConstraints 子组合开销）；ThemeCard 使用 shapes.medium 与选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，使用 onSizeChanged 记录实际宽度并交给 ScreenLayoutPolicy.themeGridColumns 计算列数（避免根级 BoxWithConstraints 子组合开销）；ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,8 +48,6 @@ import com.liyifan.oneframe.ui.theme.AppColors
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppSpacing
-import com.liyifan.oneframe.ui.theme.MotionDuration
-import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.toPalette
@@ -128,20 +122,10 @@ private fun ThemeCard(
 ) {
     val palette = theme.toPalette()
     val shape = MaterialTheme.shapes.medium
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) appColors.accent else appColors.borderSubtle,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "theme-card-border-color",
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) AppComponentTokens.SelectionBorderWidth else AppComponentTokens.CardBorderWidth,
-        animationSpec = tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
-        label = "theme-card-border-width",
-    )
     Surface(
         shape = shape,
         color = appColors.surface,
-        border = BorderStroke(width = borderWidth, color = borderColor),
+        border = selectableCardBorder(selected),
         modifier = modifier
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),

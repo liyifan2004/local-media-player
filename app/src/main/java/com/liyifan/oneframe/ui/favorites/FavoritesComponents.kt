@@ -1,11 +1,12 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader、AppFocusIconButton）、ui.formatDuration、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random、domain.QueuePlaybackPolicy；依赖同包 FavoritesTagFilterChip
 [OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
-[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
+[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，进度条底轨取 MediaOverlayTokens.ProgressTrack；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.favorites
+import androidx.compose.ui.unit.Dp
 
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
@@ -35,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +58,7 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.random.Random
@@ -138,6 +139,7 @@ internal fun FavoritesGroupList(
     onPlayItem: (Long) -> Unit,
     onRemoveFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
+    bottomInset: Dp = Spacing.none,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -146,7 +148,7 @@ internal fun FavoritesGroupList(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,
             top = Spacing.s4,
-            bottom = AppSpacing.screenBottom,
+            bottom = AppSpacing.screenBottom + bottomInset,
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
@@ -245,7 +247,7 @@ private fun FavoriteRow(
                 if (progress > 0f) {
                     PlaybackProgressBar(
                         progress = progress,
-                        trackColor = Color.Black.copy(alpha = 0.4f),
+                        trackColor = MediaOverlayTokens.ProgressTrack,
                         modifier = Modifier.align(Alignment.BottomStart),
                     )
                 }

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、搜索历史增删清空、会话恢复与清空）
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、搜索历史增删清空、会话恢复与清空、可见结果播放队列顺序）
 [POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -346,5 +346,27 @@ class SearchViewModelTest {
         viewModel.clearHistory()
         assertEquals(emptyList<String>(), viewModel.uiState.value.history)
         assertEquals(emptyList<String>(), fixture.historyStore.stored)
+    }
+
+    @Test
+    fun visible_search_playback_ids_follow_visible_result_order() {
+        val results = SearchPhase.Results(
+            items = listOf(
+                SearchResultItem(
+                    item = makeMediaItem(id = 3L, folderId = 1L, title = "Gamma", fileName = "gamma.mp4"),
+                    locationLabel = "",
+                ),
+                SearchResultItem(
+                    item = makeMediaItem(id = 1L, folderId = 1L, title = "Alpha", fileName = "alpha.mp4"),
+                    locationLabel = "",
+                ),
+            ),
+            unfilteredCount = 4,
+        )
+
+        assertEquals(listOf(3L, 1L), visibleSearchPlaybackIds(results, mediaId = 1L))
+        assertNull(visibleSearchPlaybackIds(results, mediaId = 2L))
+        assertNull(visibleSearchPlaybackIds(SearchPhase.Loading, mediaId = 1L))
+        assertNull(visibleSearchPlaybackIds(SearchPhase.Idle, mediaId = 1L))
     }
 }

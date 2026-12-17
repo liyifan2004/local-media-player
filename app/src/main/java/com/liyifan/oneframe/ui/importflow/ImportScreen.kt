@@ -515,7 +515,7 @@ private fun ImportContent(
                         title = stringResource(R.string.import_scan_failed_title),
                         description = errorMessageText.orEmpty(),
                         iconTint = appColors.error,
-                        iconContainer = appColors.error.copy(alpha = 0.12f),
+                        iconContainer = MaterialTheme.colorScheme.errorContainer,
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.import_retry),

@@ -109,7 +109,7 @@ class TagsViewModelTest {
     }
 
     @Test
-    fun rename_tag_sets_not_found_message_and_releases_busy() = runTest(mainDispatcherRule.testDispatcher) {
+    fun rename_tag_reports_not_found_only_through_callback_and_releases_busy() = runTest(mainDispatcherRule.testDispatcher) {
         val tagDao = FakeTagDao(initialTags = listOf(TagEntity(id = 1L, name = "Alpha", createdAt = 1L)))
         val viewModel = TagsViewModel(createRepository(tagDao, backgroundScope))
         var result: TagsError? = null
@@ -118,10 +118,8 @@ class TagsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(TagsError.NOT_FOUND, result)
-        assertEquals(TagsMessage.Error(TagsError.NOT_FOUND), viewModel.message.value)
-        assertFalse(viewModel.busy.value)
-        viewModel.consumeMessage()
         assertNull(viewModel.message.value)
+        assertFalse(viewModel.busy.value)
     }
 
     @Test

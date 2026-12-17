@@ -100,6 +100,7 @@
     <string name="folder_media_type_audio">Audio</string>
     <string name="folder_list_meta_added_format">Added %1$s</string>
     <string name="folder_list_meta_added_unknown">Date added unknown</string>
+    <string name="folder_list_meta_full_date_format">%2$d/%3$d/%1$d</string>
     <string name="folder_list_meta_size_format">Size %1$s</string>
     <string name="folder_list_meta_unwatched">Not played</string>
     <string name="folder_list_meta_progress_format">Played %1$d%%</string>
@@ -151,10 +152,10 @@
     <string name="folder_rename_title_error_failed">Failed to update title. Try again.</string>
     <string name="folder_title_renamed">Title updated</string>
     <string name="folder_removal_none_found">Selected media are no longer in the library</string>
-    <string name="folder_removal_partial_format">Removed %1$d items; %2$d more not found</string>
-    <string name="folder_removal_success_format">Removed %1$d items from the library</string>
+    <string name="folder_removal_partial_format">Removed %1$d media items; %2$d more not found</string>
+    <string name="folder_removal_success_format">Removed %1$d media items from the library</string>
     <string name="folder_removal_failed">Failed to remove items. Try again.</string>
-    <string name="folder_restore_success_format">Restored %1$d items</string>
+    <string name="folder_restore_success_format">Restored %1$d media items</string>
     <string name="folder_restore_failed">Failed to restore items. Try again.</string>
     <string name="folder_favorite_success_format">Added %1$d items to favorites</string>
     <string name="folder_unfavorite_success_format">Removed %1$d items from favorites</string>

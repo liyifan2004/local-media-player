@@ -12,7 +12,7 @@
     <string name="search_error_failed">Search failed. Check storage access and try again.</string>
     <string name="search_favorite_update_failed">Failed to update favorites. Try again.</string>
     <string name="search_hide_media">Hide this media</string>
-    <string name="search_message_hidden_format">Hid “%1$s”</string>
+    <string name="search_message_hidden_format">Hid “%1$s”. Restore it in Settings &gt; Hidden media.</string>
     <string name="search_message_restored_format">Restored “%1$s”</string>
     <string name="search_message_hide_failed">Failed to hide. Try again.</string>
     <string name="search_message_undo_failed">Failed to restore. Try again.</string>

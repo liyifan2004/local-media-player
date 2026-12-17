@@ -1,15 +1,19 @@
 /*
-[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、图标（Merge、Sell）、semantics（liveRegion、Role、error、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（selectable、selectableGroup、verticalScroll、rememberScrollState、BoxWithConstraints、布局 WindowInsets/safeDrawing/consumeWindowInsets、LazyColumn、KeyboardActions/KeyboardOptions）、Material3（Icon、MaterialTheme、OutlinedTextField、RadioButton、Scaffold、SnackbarHost、SnackbarHostState、SnackbarDuration、SnackbarResult、Text）、ui.focus（FocusRequester、focusRestorer、focusRequester）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton）、LocalLayoutDirection 与 PaddingValues 起止内边距扩展、imePadding、图标（Merge、Sell）、semantics（liveRegion、Role、error、paneTitle、semantics）、ui.theme.appRadioButtonColors、lifecycle-runtime-compose、ui.res.stringResource 与 R.string 的 tags_* 字符串资源；依赖同包 TagsViewModel、TagsUiState、TagsError、TagsMessage、tagsErrorMessage、tagsMessageText、TagRow、TagsSearchField、TagsSearchEmptyState、tagFieldColors；依赖 ui.components（AppTopBar、AppPrimaryButton、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、domain（ScreenLayoutPolicy、TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 TagsRoute 可组合函数；文件内私有 TagsScreen、EditTagDialog、MergeTagDialog 与 DeleteTagDialog
-[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏、新建输入（持久 label、IME 完成键提交、实时校验与字数计数、错误以 semantics.error 关联字段并在写库失败时聚焦输入框）与按钮、标签搜索框与命中数提示、空态或无匹配空态或标签列表；Scaffold 设置页面 paneTitle；重命名弹窗打开时自动聚焦并全选标签名，失败后将 semantics.error 关联输入框并回焦输入框；合并弹窗列出目标标签单选列表（可搜索过滤）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下聚焦空态主按钮、首个标签行或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
+[POS]: ui/tags 的标签管理页入口与界面。TagsRoute 收集 TagsUiState、忙碌态与 TagsMessage 并经 tagsMessageText 按当前语言展示 Snackbar；TagsScreen 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并按 ScreenLayoutPolicy 宽屏限宽居中，组装顶栏、新建输入（AppOutlinedTextField、持久 label、IME 完成键提交、实时校验与字数计数、错误以 semantics.error 关联字段并在写库失败时聚焦输入框）与按钮、标签搜索框与命中数提示、空态或无匹配空态或标签列表；Scaffold 设置页面 paneTitle；重命名弹窗（滚动 + imePadding）打开时自动聚焦并全选标签名，失败后将 semantics.error 关联输入框并回焦输入框；合并弹窗列出目标标签单选列表（AppOutlinedTextField 搜索过滤、imePadding）并说明合并行为，合并成功 Snackbar 提供「撤销」经 undoMerge 恢复来源标签与关联；删除弹窗默认聚焦取消；TV/键盘输入下聚焦空态主按钮、首个标签行或搜索空态清除按钮，触屏手机不主动请求；全部 Compose 文案经中英字符串资源渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 
 package com.liyifan.oneframe.ui.tags
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -218,10 +223,11 @@ private fun TagsScreen(
         },
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
     ) { padding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val bottomInset = padding.calculateBottomPadding()
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .consumeWindowInsets(padding),
             contentAlignment = Alignment.TopCenter,
         ) {
@@ -229,6 +235,7 @@ private fun TagsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
+                    .padding(top = padding.calculateTopPadding())
                     .then(
                         if (maxContentWidth != null) {
                             Modifier.widthIn(max = maxContentWidth.dp)
@@ -236,7 +243,10 @@ private fun TagsScreen(
                             Modifier.fillMaxWidth()
                         },
                     )
-                    .padding(horizontal = AppSpacing.screenHorizontal),
+                    .padding(
+                        start = padding.calculateStartPadding(layoutDirection) + AppSpacing.screenHorizontal,
+                        end = padding.calculateEndPadding(layoutDirection) + AppSpacing.screenHorizontal,
+                    ),
             ) {
             Spacer(Modifier.height(AppSpacing.screenTop))
             Row(
@@ -244,7 +254,7 @@ private fun TagsScreen(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = newTagName,
                     onValueChange = {
                         newTagName = it
@@ -258,34 +268,16 @@ private fun TagsScreen(
                         },
                     singleLine = true,
                     enabled = !busy,
-                    label = {
-                        Text(
-                            text = stringResource(R.string.tags_new_label),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.tags_new_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textTertiary,
-                        )
-                    },
-                    supportingText = {
-                        Text(
-                            text = stringResource(
-                                R.string.tags_name_counter_format,
-                                newTagName.codePointCount(0, newTagName.length),
-                                TagPolicy.MAX_NAME_CODE_POINTS,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = appColors.textTertiary,
-                        )
-                    },
+                    label = stringResource(R.string.tags_new_label),
+                    placeholder = stringResource(R.string.tags_new_placeholder),
+                    supportingText = stringResource(
+                        R.string.tags_name_counter_format,
+                        newTagName.codePointCount(0, newTagName.length),
+                        TagPolicy.MAX_NAME_CODE_POINTS,
+                    ),
                     isError = displayedError != null,
                     shape = MaterialTheme.shapes.small,
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = tagFieldColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
                 )
@@ -371,7 +363,7 @@ private fun TagsScreen(
                                     Modifier
                                 },
                             ),
-                        contentPadding = PaddingValues(bottom = AppSpacing.screenBottom),
+                        contentPadding = PaddingValues(bottom = AppSpacing.screenBottom + bottomInset),
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                     ) {
                         items(
@@ -470,7 +462,11 @@ private fun EditTagDialog(
             )
         },
         text = {
-            Column {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -590,7 +586,7 @@ private fun MergeTagDialog(
             )
         },
         text = {
-            Column {
+            Column(modifier = Modifier.imePadding()) {
                 Text(
                     text = stringResource(
                         R.string.tags_merge_description_format,
@@ -607,28 +603,16 @@ private fun MergeTagDialog(
                         color = appColors.textTertiary,
                     )
                 } else {
-                    OutlinedTextField(
+                    AppOutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         enabled = !busy,
-                        label = {
-                            Text(
-                                text = stringResource(R.string.tags_merge_search_label),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.tags_merge_search_placeholder),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = appColors.textTertiary,
-                            )
-                        },
+                        label = stringResource(R.string.tags_merge_search_label),
+                        placeholder = stringResource(R.string.tags_merge_search_placeholder),
                         shape = MaterialTheme.shapes.small,
                         textStyle = MaterialTheme.typography.bodyMedium,
-                        colors = tagFieldColors(),
                     )
                     Spacer(Modifier.height(Spacing.s8))
                     if (visibleTargets.isEmpty()) {

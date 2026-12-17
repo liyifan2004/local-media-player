@@ -2,7 +2,7 @@
 <resources>
     <string name="favorites_title">我的收藏</string>
     <string name="favorites_empty_title">还没有收藏</string>
-    <string name="favorites_empty_description">在目录或播放历史里点亮星标的视频和音频会集中显示在这里。</string>
+    <string name="favorites_empty_description">在文件夹或播放历史里点亮星标的视频和音频会集中显示在这里。</string>
     <string name="favorites_back_to_library">返回媒体库</string>
     <string name="favorites_filtered_empty_title">当前筛选下没有收藏</string>
     <string name="favorites_filtered_empty_by_filter">没有符合「%1$s」的收藏。</string>
@@ -54,7 +54,7 @@
     <string name="favorites_message_undo_failed">恢复失败，请重试</string>
     <string name="favorites_undo">撤销</string>
     <string name="favorites_hide_media">隐藏此媒体</string>
-    <string name="favorites_message_hidden_format">已隐藏「%1$s」</string>
+    <string name="favorites_message_hidden_format">已隐藏「%1$s」，可在 设置 &gt; 隐藏的媒体 中恢复</string>
     <string name="favorites_message_hide_failed">隐藏失败，请重试</string>
     <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
     <string name="favorites_clear_all_action">清除全部收藏</string>

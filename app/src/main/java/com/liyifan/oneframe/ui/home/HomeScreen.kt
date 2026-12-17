@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与加载骨架 liveRegion，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与加载骨架 liveRegion，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -336,6 +337,7 @@ internal fun HomeScreen(
         key = initialFocusKey,
     )
     var moreExpanded by remember { mutableStateOf(false) }
+    val moreMenuTriggerRequester = remember { FocusRequester() }
     val homeTitle = stringResource(R.string.home_title)
     Scaffold(
         modifier = Modifier.semantics { paneTitle = homeTitle },
@@ -379,7 +381,9 @@ internal fun HomeScreen(
                         Box {
                             AppFocusIconButton(
                                 onClick = { moreExpanded = true },
-                                modifier = Modifier.size(AppComponentTokens.IconButtonSize),
+                                modifier = Modifier
+                                    .size(AppComponentTokens.IconButtonSize)
+                                    .focusRequester(moreMenuTriggerRequester),
                             ) {
                                 Icon(
                                     imageVector = AppIcons.MoreVert,
@@ -390,6 +394,7 @@ internal fun HomeScreen(
                             AppDropdownMenu(
                                 expanded = moreExpanded,
                                 onDismissRequest = { moreExpanded = false },
+                                returnFocusRequester = moreMenuTriggerRequester,
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_import_folder)) },
@@ -490,7 +495,7 @@ internal fun HomeScreen(
                         title = stringResource(R.string.home_load_failed_title),
                         description = stringResource(R.string.home_load_failed_description),
                         iconTint = appColors.error,
-                        iconContainer = appColors.error.copy(alpha = 0.12f),
+                        iconContainer = MaterialTheme.colorScheme.errorContainer,
                         action = {
                             AppPrimaryButton(
                                 text = stringResource(R.string.home_retry),
