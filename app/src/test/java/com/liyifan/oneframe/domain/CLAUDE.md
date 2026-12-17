@@ -13,7 +13,7 @@ members:
   ContinueWatchingPolicyTest.kt: 首页继续观看建议规则测试（8 个用例）
   HomeLibraryPolicyTest.kt: 首页区块顺序、可见区块过滤、空态判断、最近播放排序截断与兜底、收藏目录/类型标签与按文件夹分组、收藏筛选与类型计数、标签过滤与叠加、组内排序升降序与稳定兜底、按位置分组测试（29 个用例）
   LyricsPolicyTest.kt: LRC 歌词解析纯规则测试（各种时间格式/多标签/offset 正负与夹取/BOM/元数据/坏行/间奏空行/当前行与下一行边界，16 个用例）
-  TileStatePolicyTest.kt: 快速设置磁贴纯规则测试（三态判定、active/opensApp、本地化 label 优先与空白/null 回退、默认标签互异，8 个用例）
+  TileStatePolicyTest.kt: 快速设置磁贴纯规则测试（三态判定、仅播放中激活、PLAY/PAUSE/APP 图标互异、opensApp、本地化 label 优先与空白/null 回退、默认标签互异，9 个用例）
   FrameStepPolicyTest.kt: 逐帧步进纯规则测试（帧率清洗/帧时长/正负与 0 方向/多帧/边界夹取/未知时长/溢出，10 个用例）
   DynamicShortcutPolicyTest.kt: 动态快捷方式纯规则测试（空/无效/已完成过滤、3 秒边界、倒序去重、上限、标题清洗回退截断、深链一致性、签名与确定性，15 个用例）
   DeepLinkPolicyTest.kt: DeepLink 纯规则测试（player/folder 有效与无效 id/大小写/路径编解码/控制字符/超长/userinfo/端口/片段/畸形 URI/编码往返，12 个用例）
@@ -26,7 +26,7 @@ members:
   RelativeFolderTreeTest.kt: 导入文件夹内部相对目录索引与计数测试（4 个用例）
   ImportedFolderMarkerPolicyTest.kt: 导入页已导入标记纯规则测试：精确匹配、祖先导入包含多层子目录、上级目录不匹配、相似前缀排除、大小写一致、根目录、首尾斜杠、多文件夹与空集合（10 个用例）
   LocalizedFallbackPolicyTest.kt: 网络/外部/M3U/分享回退标题可注入本地化值测试（4 个用例）
-  MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 去空白与空值回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（9 个用例）
+  MediaFileSharePolicyTest.kt: 媒体文件分享纯规则测试：MIME 规范化、空白/`*/*`/`application/octet-stream` 回退、标题/文件名回退、空白折叠、80 码点截断与 emoji 代理对安全（10 个用例）
   StartupThemePolicyTest.kt: 启动主题纯规则测试：已存主题直用、跟随系统按明暗配对解析、缺失/非法键回退默认（3 个用例）
   AppIconStylePolicyTest.kt: 应用图标样式存储键解析、大小写空白归一与非法回退默认（3 个用例）
   ImportedFolderOrganizationPolicyTest.kt: 文件夹整理纯规则测试（pathKey 合并/拆分稳定、根路径、分组顺序、子目录提取与自然序，4 个用例）
@@ -50,7 +50,7 @@ members:
   SpeedScopePolicyTest.kt: 倍速作用域切换与持久化规则测试（2 个用例）
   PlaybackTrackPolicyTest.kt: 语言代码中文映射与未知回退、语言标签归一、等价与偏好匹配（空偏好不覆盖默认）、偏好标签、声道标签、音轨/字幕标签组合、排序去重与重名后缀、关闭字幕选项、设置语言偏好解析与 id 解析测试（16 个用例）
   SubtitleFilePolicyTest.kt: 外挂字幕文件规则测试：MIME/语言/标签推断、关联编解码边界、UTF-8/UTF-16/GB18030 编码识别与 SRT/VTT/SSA/TTML 结构校验（23 个用例）
-  ScreenLayoutPolicyTest.kt: 横竖屏判断、自适应列数与音频封面尺寸测试（3 个用例）
+  ScreenLayoutPolicyTest.kt: 横竖屏判断、扣除页面内边距与列间距的自适应列数（含 1280dp 6 列与最小瓦片校验）与音频封面尺寸测试（4 个用例）
   SettingsCodecTest.kt: 九套主题键、旧主题/未知值回落、跟随系统深浅、长按倍速选项、倍速作用域/双击步长/布尔与速度/应用内音量解析回退测试（8 个用例）
   AutoPipPolicyTest.kt: 自动画中画纯规则测试：进入条件与各否决条件（含配置重建）、API 31+ 旧回调边界、宽高比回退与夹取（11 个用例）
   BackupJsonTest.kt: 共享手写 JSON 解析器测试（嵌套对象/数组/标量、转义与 Unicode 代理对、长字符串、重复键、深度上限、畸形输入与 parseObject 根类型，8 个用例）

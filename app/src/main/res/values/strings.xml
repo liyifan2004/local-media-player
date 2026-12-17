@@ -7,9 +7,9 @@
     <string name="shortcut_import_short">导入文件夹</string>
     <string name="shortcut_import_long">导入文件夹</string>
     <string name="shortcut_import_disabled">当前设备无法打开导入文件夹快捷方式</string>
-    <string name="shortcut_continue_short">继续观看</string>
-    <string name="shortcut_continue_long">继续观看</string>
-    <string name="shortcut_continue_disabled">当前设备无法打开继续观看快捷方式</string>
+    <string name="shortcut_continue_short">继续播放</string>
+    <string name="shortcut_continue_long">继续播放</string>
+    <string name="shortcut_continue_disabled">当前设备无法打开继续播放快捷方式</string>
     <string name="shortcut_continue_empty">没有可继续播放的记录</string>
     <string name="media_fallback_untitled">未命名媒体</string>
     <string name="media_fallback_network">网络媒体</string>
@@ -18,16 +18,17 @@
     <string name="external_media_no_progress">外部打开的媒体为临时播放，不记录播放进度</string>
     <string name="external_media_unsupported">无法打开：仅支持本地视频或音频文件</string>
     <string name="deep_link_invalid">无法打开链接</string>
-    <string name="widget_continue_watching_label">继续观看</string>
+    <string name="widget_continue_watching_label">继续播放</string>
     <string name="widget_continue_watching_description">显示最近未看完的媒体与播放进度，点击打开一格</string>
     <string name="widget_continue_watching_empty_title">还没有播放记录</string>
     <string name="widget_continue_watching_empty_subtitle">点此打开一格</string>
-    <string name="widget_content_description_format">继续观看：%1$s，%2$s</string>
+    <string name="widget_content_description_format">继续播放：%1$s，%2$s</string>
     <string name="tile_playback_label">播放控制</string>
     <string name="tile_state_play">继续播放</string>
     <string name="tile_state_pause">暂停播放</string>
     <string name="tile_state_open_app">打开一格</string>
     <string name="tile_state_open_app_description">打开一格选择媒体</string>
+    <string name="tile_playback_failed">播放控制失败，请打开一格重试</string>
 
     <string name="about_title">关于一格</string>
     <string name="about_brand_name">一格 OneFrame</string>

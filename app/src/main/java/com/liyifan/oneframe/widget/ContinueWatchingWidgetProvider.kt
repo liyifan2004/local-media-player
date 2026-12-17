@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（含 withTimeoutOrNull）
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合主线程直读的播放器 isPlaying/mediaItemCount 解析（不再使用 CountDownLatch），有可播放媒体时显示播放/暂停 ImageButton（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/进度色，API 31+ 同时设置进度 tint，values/widget_colors.xml 与 values-night/widget_colors.xml 作为默认回退；更新入口 updateAll 做 600ms 防抖合并，onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带私有 SharedPreferences 中的随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新）。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册不导出的 receiver 后由用户重加/调整挂件、系统广播或应用内事件触发 onUpdate（widget info updatePeriodMillis=0，不再 30 分钟周期唤醒）；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程调用 MediaRepository.getRecentHistory(20) 取有界历史，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合主线程直读的播放器 isPlaying/mediaItemCount 解析（不再使用 CountDownLatch），有可播放媒体时显示播放/暂停 ImageButton（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/进度色，API 31+ 同时设置进度 tint，values/widget_colors.xml 与 values-night/widget_colors.xml 作为默认回退；更新入口 updateAll 做 600ms 防抖合并，onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带私有 SharedPreferences 中的随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新）。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,7 +43,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -296,7 +295,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     ): WidgetSnapshot {
         val application = context.applicationContext as? OneFrameApplication
             ?: return emptySnapshot(context, playback)
-        val history = application.container.repository.observeHistory().first()
+        val history = application.container.repository.getRecentHistory(HISTORY_QUERY_LIMIT)
         val target = resumableTarget(history) ?: return emptySnapshot(context, playback)
         val action = WidgetPlaybackPolicy.resolveAction(
             isPlaying = playback.isPlaying,
@@ -316,7 +315,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
 
     private suspend fun queryResumableTarget(context: Context): MediaItemEntity? {
         val application = context.applicationContext as? OneFrameApplication ?: return null
-        val history = application.container.repository.observeHistory().first()
+        val history = application.container.repository.getRecentHistory(HISTORY_QUERY_LIMIT)
         return resumableTarget(history)
     }
 
@@ -645,6 +644,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         private const val ERROR_DISPLAY_MS = 4_000L
         private const val ERROR_CLEAR_GRACE_MS = 250L
         private const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
+        private const val HISTORY_QUERY_LIMIT = 20
         private const val SEPARATOR = "\u0000"
         private const val SECURITY_PREFERENCES = "widget_security"
         private const val KEY_TOGGLE_TOKEN = "toggle_token"

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ComponentName/Context、android.content.pm.PackageManager、domain.AppIconStyle、util.AppLog
-[OUTPUT]: 导出 AppIconManager.apply(context, style)（切换三个 activity-alias 的启用状态）
-[POS]: system 包的桌面图标切换器。通过启用目标图标别名并停用其余别名实现免重启换图标，切换异常记录 AppLog，持久化值由 AppSettingsRepository 管理。
+[OUTPUT]: 导出 AppIconApplyResult（Success / Failure(error)）与 AppIconManager.apply(context, style)（切换三个 activity-alias 的启用状态并校验结果）
+[POS]: system 包的桌面图标切换器。通过启用目标图标别名并停用其余别名实现免重启换图标；切换后读取组件状态确认仅目标别名启用，异常或校验不匹配记录 AppLog 并返回 Failure 供调用方提示与回滚，持久化值由 AppSettingsRepository 管理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import com.liyifan.oneframe.domain.AppIconStyle
 import com.liyifan.oneframe.util.AppLog
+
+/** 桌面图标切换结果：成功或带原始异常（可空）的失败。 */
+sealed interface AppIconApplyResult {
+    data object Success : AppIconApplyResult
+
+    /** 切换失败；error 为系统抛出的异常，校验不匹配时为 null。 */
+    data class Failure(val error: Throwable? = null) : AppIconApplyResult
+}
 
 object AppIconManager {
     private const val DEFAULT_ALIAS = "com.liyifan.oneframe.MainActivityDefault"
@@ -24,9 +32,9 @@ object AppIconManager {
         AppIconStyle.BLACK_FRAME to BLACK_FRAME_ALIAS,
     )
 
-    /** 启用选中样式别名并停用其余图标别名；状态一致时不触碰系统组件状态。 */
-    fun apply(context: Context, style: AppIconStyle) {
-        try {
+    /** 启用选中样式别名并停用其余图标别名；状态一致时不触碰系统组件状态，完成后校验最终启用集合。 */
+    fun apply(context: Context, style: AppIconStyle): AppIconApplyResult {
+        return try {
             val packageManager = context.packageManager
             val selectedAlias = aliasByStyle[style] ?: DEFAULT_ALIAS
             val selectedComponent = ComponentName(context.packageName, selectedAlias)
@@ -48,8 +56,21 @@ object AppIconManager {
                     )
                 }
             }
+            val applied = isEnabled(packageManager, selectedComponent, selectedAlias) &&
+                aliasByStyle.values
+                    .filter { it != selectedAlias }
+                    .none { alias ->
+                        isEnabled(packageManager, ComponentName(context.packageName, alias), alias)
+                    }
+            if (applied) {
+                AppIconApplyResult.Success
+            } else {
+                AppLog.e(TAG, "切换应用图标后校验未生效 style=$style")
+                AppIconApplyResult.Failure()
+            }
         } catch (error: Exception) {
             AppLog.e(TAG, "切换应用图标失败 style=$style", error)
+            AppIconApplyResult.Failure(error)
         }
     }
 

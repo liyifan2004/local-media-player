@@ -1,20 +1,33 @@
 /*
 [INPUT]: 无外部依赖（纯 Kotlin）
-[OUTPUT]: 导出 TilePlaybackState（PLAY / PAUSE / OPEN_APP，含 active 与中文默认标签）与 TileStatePolicy（resolveTileState、activeState、opensApp、label）
-[POS]: domain 层的快速设置磁贴状态纯规则唯一入口。PlaybackTileService 通过它根据播放器 isPlaying 与是否有媒体项解析磁贴激活态、展示标签与点击动作；不依赖 Android，也不接触 R 与播放器实现。
+[OUTPUT]: 导出 TilePlaybackIcon（PLAY / PAUSE / APP 图标语义）、TilePlaybackState（PLAY / PAUSE / OPEN_APP，含 active、icon 与中文默认标签）、TileStatePolicy（resolveTileState、activeState、icon、opensApp、label）
+[POS]: domain 层的快速设置磁贴状态纯规则唯一入口。PlaybackTileService 通过它根据播放器 isPlaying 与是否有媒体项解析磁贴激活态、图标语义、展示标签与点击动作；仅 PAUSE（正在播放）为激活态，PLAY（已暂停）为非激活态以便收起态一眼区分；不依赖 Android，也不接触 R 与播放器实现。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.domain
 
+/** 快速设置磁贴图标语义：PLAY/PAUSE 为可切换态图标，APP 为无媒体时打开应用的图标。 */
+enum class TilePlaybackIcon {
+    PLAY,
+    PAUSE,
+    APP,
+}
+
 /** 快速设置磁贴的展示与点击语义：PLAY/PAUSE 为可切换态，OPEN_APP 为无媒体时的回退态。 */
 enum class TilePlaybackState(
     val active: Boolean,
+    val icon: TilePlaybackIcon,
     val defaultLabel: String,
 ) {
-    PLAY(active = true, defaultLabel = "继续播放"),
-    PAUSE(active = true, defaultLabel = "暂停播放"),
-    OPEN_APP(active = false, defaultLabel = "打开一格"),
+    /** 已暂停且队列有媒体：点击继续播放，磁贴保持非激活态。 */
+    PLAY(active = false, icon = TilePlaybackIcon.PLAY, defaultLabel = "继续播放"),
+
+    /** 正在播放：点击暂停播放，磁贴以激活态与暂停图标标识当前状态。 */
+    PAUSE(active = true, icon = TilePlaybackIcon.PAUSE, defaultLabel = "暂停播放"),
+
+    /** 无已加载媒体：点击打开应用选择媒体。 */
+    OPEN_APP(active = false, icon = TilePlaybackIcon.APP, defaultLabel = "打开一格"),
 }
 
 object TileStatePolicy {
@@ -25,8 +38,11 @@ object TileStatePolicy {
         else -> TilePlaybackState.OPEN_APP
     }
 
-    /** 磁贴激活态：PLAY 与 PAUSE 均为 true，OPEN_APP 为 false。 */
+    /** 磁贴激活态：仅正在播放（PAUSE 动作态）为 true，已暂停与打开应用均为 false。 */
     fun activeState(state: TilePlaybackState): Boolean = state.active
+
+    /** 磁贴图标语义：PLAY 态显示播放三角，PAUSE 态显示暂停双竖线，OPEN_APP 显示应用图标。 */
+    fun icon(state: TilePlaybackState): TilePlaybackIcon = state.icon
 
     /** 点击是否打开应用主界面（仅无媒体回退态）。 */
     fun opensApp(state: TilePlaybackState): Boolean = state == TilePlaybackState.OPEN_APP

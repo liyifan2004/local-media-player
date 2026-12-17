@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4；依赖主源码 domain.TileStatePolicy 与 domain.TilePlaybackState
-[OUTPUT]: 导出 TileStatePolicyTest（磁贴状态判定、激活态、打开应用判定与标签回退测试）
-[POS]: domain 层快速设置磁贴纯规则单元测试。锁定播放中优先 PAUSE、有媒体未播放 PLAY、无媒体 OPEN_APP 与标签兜底行为。
+[INPUT]: 依赖 JUnit 4；依赖主源码 domain.TileStatePolicy、domain.TilePlaybackState 与 domain.TilePlaybackIcon
+[OUTPUT]: 导出 TileStatePolicyTest（磁贴状态判定、仅播放中激活、图标语义映射、打开应用判定与标签回退测试）
+[POS]: domain 层快速设置磁贴纯规则单元测试。锁定播放中优先 PAUSE、有媒体未播放 PLAY、无媒体 OPEN_APP、播放中唯一激活态、三态图标互异与标签兜底行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,10 +46,21 @@ class TileStatePolicyTest {
     }
 
     @Test
-    fun activeState_is_true_for_play_and_pause_only() {
-        assertTrue(TileStatePolicy.activeState(TilePlaybackState.PLAY))
+    fun activeState_is_true_only_while_playing() {
+        assertFalse(TileStatePolicy.activeState(TilePlaybackState.PLAY))
         assertTrue(TileStatePolicy.activeState(TilePlaybackState.PAUSE))
         assertFalse(TileStatePolicy.activeState(TilePlaybackState.OPEN_APP))
+    }
+
+    @Test
+    fun icon_distinguishes_play_pause_and_open_app() {
+        assertEquals(TilePlaybackIcon.PLAY, TileStatePolicy.icon(TilePlaybackState.PLAY))
+        assertEquals(TilePlaybackIcon.PAUSE, TileStatePolicy.icon(TilePlaybackState.PAUSE))
+        assertEquals(TilePlaybackIcon.APP, TileStatePolicy.icon(TilePlaybackState.OPEN_APP))
+        assertEquals(
+            TilePlaybackState.entries.size,
+            TilePlaybackState.entries.map { TileStatePolicy.icon(it) }.toSet().size,
+        )
     }
 
     @Test

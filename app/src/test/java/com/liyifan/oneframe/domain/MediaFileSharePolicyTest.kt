@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.MediaFileSharePolicy 与 domain.MediaType
-[OUTPUT]: 导出 MediaFileSharePolicyTest（MIME 解析与分享主题测试：有效/去空白/空值回退视频与音频、标题回退文件名与未命名、空白折叠、超长按码点截断、emoji 不切坏、常量）
+[OUTPUT]: 导出 MediaFileSharePolicyTest（MIME 解析与分享主题测试：有效/规范化/通用 MIME 与空值回退视频与音频、标题回退文件名与未命名、空白折叠、超长按码点截断、emoji 不切坏、常量）
 [POS]: domain 层媒体文件分享纯规则的单元测试。锁定 MIME 回退与主题文案边界。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,8 +23,28 @@ class MediaFileSharePolicyTest {
             MediaFileSharePolicy.resolveMimeType("  audio/flac  ", MediaType.AUDIO),
         )
         assertEquals(
-            "application/octet-stream",
+            "video/mp4",
+            MediaFileSharePolicy.resolveMimeType("Video/MP4; charset=binary", MediaType.VIDEO),
+        )
+    }
+
+    @Test
+    fun generic_mime_types_fall_back_by_media_type() {
+        assertEquals(
+            "video/*",
             MediaFileSharePolicy.resolveMimeType("application/octet-stream", MediaType.VIDEO),
+        )
+        assertEquals(
+            "audio/*",
+            MediaFileSharePolicy.resolveMimeType("APPLICATION/OCTET-STREAM", MediaType.AUDIO),
+        )
+        assertEquals(
+            "video/*",
+            MediaFileSharePolicy.resolveMimeType("*/*", MediaType.VIDEO),
+        )
+        assertEquals(
+            "audio/*",
+            MediaFileSharePolicy.resolveMimeType("*/*", MediaType.AUDIO),
         )
     }
 

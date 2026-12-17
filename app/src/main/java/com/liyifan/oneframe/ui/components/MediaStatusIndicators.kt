@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppIconSize、Spacing、appColors）
+[INPUT]: 依赖 Compose foundation 布局/background/clickable、Material3（Surface、Icon、Text、MaterialTheme、minimumInteractiveComponentSize）、语义（Role、contentDescription、semantics）、runtime Composable、ui.res.stringResource、R.string 的 media_* 与 components_* 资源；依赖 domain（MediaWatchStatus、MediaWatchStatusPolicy、TagSummary）、ui.theme（tabular、AppComponentTokens、AppIconSize、Spacing、appColors）
 [OUTPUT]: 导出 WatchStatusBadge、MediaTagChips 与 watchStatusLabel 可组合函数（均接受可选 lastPlayedAt 委托 MediaWatchStatusPolicy）
 [POS]: ui/components 的媒体状态标注原子。目录、搜索、收藏与首页卡片统一用它按 MediaWatchStatusPolicy 与可选 lastPlayedAt 显示「未看/观看中 N%/已看完」等宽数字徽标与最多 2 个自定义标签，点击标签区打开直接打标签弹层；可点击标签的 onClickLabel 说明「编辑标签：{标签名}」，「+」入口可访问名称为「添加标签」，外层热区 ≥48dp 且相邻可点控件间距 8dp。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -36,6 +36,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.MediaWatchStatus
 import com.liyifan.oneframe.domain.MediaWatchStatusPolicy
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.controlBorder
@@ -82,7 +83,11 @@ fun WatchStatusBadge(
         shape = MaterialTheme.shapes.extraSmall,
         color = container,
         contentColor = content,
-        border = if (status == MediaWatchStatus.WATCHED) null else BorderStroke(1.dp, appColors.controlBorder),
+        border = if (status == MediaWatchStatus.WATCHED) {
+            null
+        } else {
+            BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder)
+        },
         modifier = modifier,
     ) {
         Row(
@@ -177,7 +182,7 @@ fun MediaTagChips(
                     shape = MaterialTheme.shapes.extraSmall,
                     color = appColors.surfaceElevated,
                     contentColor = appColors.textSecondary,
-                    border = BorderStroke(1.dp, appColors.controlBorder),
+                    border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = Spacing.s4, vertical = 2.dp),
@@ -203,7 +208,7 @@ fun MediaTagChips(
                     shape = CircleShape,
                     color = appColors.surfaceElevated,
                     contentColor = appColors.textSecondary,
-                    border = BorderStroke(1.dp, appColors.controlBorder),
+                    border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.controlBorder),
                 ) {
                     Text(
                         text = "+",

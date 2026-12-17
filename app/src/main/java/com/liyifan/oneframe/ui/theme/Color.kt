@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack、ScrubBufferedTrack、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比）
+[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack、ScrubBufferedTrack、ScrubThumbHaloAlpha、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比）
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -215,6 +215,9 @@ object MediaOverlayTokens {
 
     /** 视频进度条深色缓冲轨道：36% 白。 */
     val ScrubBufferedTrack = Color.White.copy(alpha = 0.36f)
+
+    /** 拖动时滑块外圈光晕透明度：24% 当前遮罩强调色，由调用方着色。 */
+    const val ScrubThumbHaloAlpha: Float = 0.24f
 
     /** 媒体遮罩上的主文字与次级文字固定色。 */
     val OverlayTextPrimary = Color.White

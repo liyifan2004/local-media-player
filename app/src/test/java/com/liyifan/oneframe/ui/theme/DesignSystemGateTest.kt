@@ -1,57 +1,36 @@
 /*
-[INPUT]: 依赖 JUnit 4 与 java.io.File；读取 app/src/main/java 下全部 Kotlin 源文件
-[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
-[POS]: test/ui/theme 的设计系统形式化约束门禁。防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 下全部 Kotlin 源文件
+[OUTPUT]: 导出 DesignSystemGateTest（硬编码颜色字面量仅允许在 ui/theme、图标尺寸必须引用 AppIconSize（含 requiredSize）、动画时长/缓动/弹簧只允许引用 Motion.kt、禁止模糊/玻璃效果、顶部安全区必须使用 appTopSafeInsets、页面布局必须引用 AppLayout/AppList/AppSettingsLayout token 的源码扫描门禁）
+[POS]: test/ui/theme 的设计系统形式化约束门禁。经 KotlinSourceScanner 词法遮蔽注释与字符串后扫描，防止新代码在主题外写死颜色或继续散落 tween 数字与 CubicBezierEasing 曲线。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.theme
 
+import com.liyifan.oneframe.testing.KotlinSourceScanner
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class DesignSystemGateTest {
     private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
 
-    private fun resolveMainJavaDir(): File {
-        val candidates = buildList {
-            add(File(workingDir, "src/main/java"))
-            add(File(workingDir, "app/src/main/java"))
-            var cursor: File? = workingDir
-            while (cursor != null) {
-                add(File(cursor, "src/main/java"))
-                add(File(cursor, "app/src/main/java"))
-                cursor = cursor.parentFile
-            }
-        }.distinct()
-        return candidates.firstOrNull { it.isDirectory } ?: throw AssertionError(
-            "找不到主源码目录。当前工作目录：${workingDir.absolutePath}",
-        )
-    }
-
-    private fun kotlinSources(): List<File> =
-        resolveMainJavaDir().walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
-
-    private fun stripComments(source: String): String {
-        val withoutBlockComments = source.replace(Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL), "")
-        return withoutBlockComments.lineSequence()
-            .filterNot { it.trimStart().startsWith("//") }
-            .joinToString("\n")
-    }
+    private fun kotlinSources(): List<File> = KotlinSourceScanner.kotlinSources(mainJavaDir)
 
     private fun relativePath(file: File): String =
-        file.relativeTo(resolveMainJavaDir()).invariantSeparatorsPath
-            .removePrefix("com/liyifan/oneframe/")
+        KotlinSourceScanner.relativePath(file, mainJavaDir)
+
+    private fun codeOnly(file: File): String =
+        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
 
     @Test
     fun hardcoded_color_literals_only_allowed_in_theme_package() {
-        val colorLiteral = Regex("""Color\(\s*0x[0-9A-Fa-f_]+\s*\)""")
+        val colorLiteral = Regex("""Color\(\s*0x[0-9A-Fa-f_]+\s*\)""", RegexOption.IGNORE_CASE)
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
             if (path.startsWith("ui/theme/")) return@flatMap emptyList()
-            val content = stripComments(file.readText(Charsets.UTF_8))
-            content.lineSequence().mapIndexedNotNull { index, line ->
+            codeOnly(file).lineSequence().mapIndexedNotNull { index, line ->
                 if (colorLiteral.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
             }.toList()
         }
@@ -69,8 +48,7 @@ class DesignSystemGateTest {
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
             if (path == "ui/theme/Motion.kt") return@flatMap emptyList()
-            val content = stripComments(file.readText(Charsets.UTF_8))
-            content.lineSequence().mapIndexedNotNull { index, line ->
+            codeOnly(file).lineSequence().mapIndexedNotNull { index, line ->
                 if (numericTween.containsMatchIn(line) || easingCurve.containsMatchIn(line) || rawSpring.containsMatchIn(line)) {
                     "$path:${index + 1}: ${line.trim()}"
                 } else {
@@ -86,12 +64,11 @@ class DesignSystemGateTest {
 
     @Test
     fun icon_sizes_use_app_icon_size_tokens() {
-        val rawIconSize = Regex("""Modifier\.size\((12|14|16|18|20|22|24|28|32|36|44)\.dp\)""")
+        val rawIconSize = Regex("""Modifier\.(?:size|requiredSize)\((12|14|16|18|20|22|24|28|32|36|44)\.dp\)""")
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
             if (path.startsWith("ui/theme/")) return@flatMap emptyList()
-            val content = stripComments(file.readText(Charsets.UTF_8))
-            content.lineSequence().mapIndexedNotNull { index, line ->
+            codeOnly(file).lineSequence().mapIndexedNotNull { index, line ->
                 if (rawIconSize.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
             }.toList()
         }
@@ -106,7 +83,7 @@ class DesignSystemGateTest {
         val forbidden = Regex("""\.blur\s*\(|RenderEffect|BlurEffect|glassmorphism""", RegexOption.IGNORE_CASE)
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
-            val content = stripComments(file.readText(Charsets.UTF_8))
+            val content = codeOnly(file)
             content.lineSequence().mapIndexedNotNull { index, line ->
                 if (forbidden.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
             }.toList()
@@ -123,7 +100,7 @@ class DesignSystemGateTest {
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
             if (!path.startsWith("ui/") || path == "ui/components/AppWindowInsets.kt") return@flatMap emptyList()
-            val content = stripComments(file.readText(Charsets.UTF_8))
+            val content = codeOnly(file)
             content.lineSequence().mapIndexedNotNull { index, line ->
                 if (rawTopInset.containsMatchIn(line)) "$path:${index + 1}: ${line.trim()}" else null
             }.toList()
@@ -135,7 +112,7 @@ class DesignSystemGateTest {
         val topBar = kotlinSources().first { relativePath(it) == "ui/components/AppTopBar.kt" }
         assertTrue(
             "AppTopBar 必须显式使用 appTopSafeInsets()",
-            stripComments(topBar.readText(Charsets.UTF_8)).contains("appTopSafeInsets()"),
+            KotlinSourceScanner.stripComments(topBar.readText(Charsets.UTF_8)).contains("appTopSafeInsets()"),
         )
     }
 
@@ -146,7 +123,7 @@ class DesignSystemGateTest {
         val insetSubtraction = Regex("""screenHorizontal\s*-""")
         val violations = uiSources.flatMap { file ->
             val path = relativePath(file)
-            val content = stripComments(file.readText(Charsets.UTF_8))
+            val content = codeOnly(file)
             content.lineSequence().mapIndexedNotNull { index, line ->
                 if (rawRowDims.containsMatchIn(line) || insetSubtraction.containsMatchIn(line)) {
                     "$path:${index + 1}: ${line.trim()}"
@@ -160,7 +137,7 @@ class DesignSystemGateTest {
             violations.isEmpty(),
         )
         val settingsScreen = kotlinSources().first { relativePath(it) == "ui/settings/SettingsScreen.kt" }
-        val settingsSource = stripComments(settingsScreen.readText(Charsets.UTF_8))
+        val settingsSource = KotlinSourceScanner.stripComments(settingsScreen.readText(Charsets.UTF_8))
         assertTrue(
             "设置页一级菜单必须引用 AppSettingsLayout 与 AppLayout token",
             settingsSource.contains("AppSettingsLayout.menuRowMinHeight") &&

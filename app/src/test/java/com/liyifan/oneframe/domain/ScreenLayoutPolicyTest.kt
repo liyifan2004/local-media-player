@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.ScreenLayoutPolicy
-[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、宽屏内容限宽、横向卡片宽度随字号、横竖屏判断、自适应网格列数与音频封面尺寸测试）
+[OUTPUT]: 导出 ScreenLayoutPolicyTest（断点分类、主题网格列数、宽屏内容限宽、横向卡片宽度随字号、横竖屏判断、扣除内边距与间距的自适应网格列数、音频封面尺寸测试）
 [POS]: domain 层屏幕布局规则的单元测试。锁定横竖屏阈值、最小两列与横屏紧凑封面尺寸。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,6 +24,22 @@ class ScreenLayoutPolicyTest {
         assertEquals(2, ScreenLayoutPolicy.gridColumns(411f, 180f))
         assertEquals(4, ScreenLayoutPolicy.gridColumns(891f, 180f))
         assertEquals(2, ScreenLayoutPolicy.gridColumns(320f, 180f))
+    }
+
+    @Test
+    fun grid_columns_subtract_page_padding_and_gutter_to_respect_min_tile_width() {
+        // 1280dp 扣两侧 32dp 与 6 个 12dp 间距后 6 列每列约 198dp；旧公式会给出 7 列（约 168dp < 180dp）。
+        assertEquals(6, ScreenLayoutPolicy.gridColumns(1280f, 180f))
+        // 每列实际宽度反推不低于最小瓦片宽度。
+        val width = 1280f
+        val columns = ScreenLayoutPolicy.gridColumns(width, 180f)
+        val usable = (width - ScreenLayoutPolicy.GRID_HORIZONTAL_PADDING_DP -
+            (columns - 1) * ScreenLayoutPolicy.GRID_SPACING_DP) / columns
+        assertTrue(usable >= 180f)
+        // 自定义内边距/间距与非法最小宽度回退。
+        assertEquals(2, ScreenLayoutPolicy.gridColumns(400f, 0f))
+        assertEquals(2, ScreenLayoutPolicy.gridColumns(20f, 180f))
+        assertEquals(3, ScreenLayoutPolicy.gridColumns(600f, 180f))
     }
 
     @Test

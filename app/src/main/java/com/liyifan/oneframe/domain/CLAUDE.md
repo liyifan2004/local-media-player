@@ -35,7 +35,7 @@ members:
   MediaBrowsePolicy.kt: 目录浏览筛选、排序与进度归一规则
   MediaCandidate.kt: 媒体扫描候选与导入汇总值对象
   MediaCapturePolicy.kt: 视频截图文件名、尺寸缩放与格式规则
-  MediaFileSharePolicy.kt: 媒体分享/外部打开 MIME 与主题文案规则
+  MediaFileSharePolicy.kt: 媒体分享/外部打开 MIME 规范化与通用 MIME（空白、`*/*`、`application/octet-stream`）按类型回退及主题文案规则
   MediaFolderTree.kt: 系统文件夹树构建、面包屑与导入计划
   MediaInfoPolicy.kt: 媒体大小/时长/编码/声道与技术行展示规则
   MediaSearchPolicy.kt: 搜索纯规则（isUnfinished 委托 MediaWatchStatusPolicy；tokenizeQuery 按空白拆词/大小写不敏感去重/最多 8 词，matchesQuery 多词 AND 跨标题与文件名匹配；MediaSearchFilter 全部/视频/音频/未看完/仅收藏；matchesFilter 兼容重载与组合筛选（单选 filter + favoritesOnly + allowedMediaIds 标签集合）；sortSearchResults 复用 MediaBrowsePolicy.compareMedia 按字段与方向排序（默认名称自然升序、兜底稳定）；matchRanges 多词忽略大小写匹配区间合并用于高亮；MatchRange 半开区间与 matchRanges 将查询按空白拆词、Locale.ROOT 大小写不敏感匹配所有不重叠出现、按 start 排序合并重叠与相邻区间且保持码点边界；normalizeQuery 去首尾空白、escapeLikePattern 转义 %/_/\\、buildLikePattern 生成前后通配模式、matchesQuery 标题/文件名不区分大小写匹配、matchesFilter 按类型与未看完进度筛选、buildLocationLabel 组装文件夹与相对目录标签；搜索历史规则 MAX_QUERY_LENGTH=200/MAX_HISTORY_STORAGE_LENGTH=4096、normalizeQuery 与 normalizeHistoryQuery 截断超长输入、normalizeHistoryQuery 空白返回 null、updateHistory 置顶/大小写不敏感去重/截断默认 10 条、removeHistory 忽略大小写删除、encodeHistory/decodeHistory 转义文本单行编解码），供 SearchViewModel、MediaRepository、HighlightedText 与 FolderMediaItems 使用
@@ -59,7 +59,7 @@ members:
   PlayerLockPolicy.kt: 播放页触控锁定拦截与解锁规则
   QueuePlaybackPolicy.kt: 目录可见列表播放顺序、洗牌与起始媒体解析
   RelativeFolderTree.kt: 相对目录树索引与计数
-  ScreenLayoutPolicy.kt: 屏幕宽度断点、自适应列数与音频封面尺寸规则
+  ScreenLayoutPolicy.kt: 屏幕宽度断点、扣除 32dp 水平内边距与 12dp 列间距的自适应列数与音频封面尺寸规则
   SeekPreviewPolicy.kt: 进度条缩略图时间桶与预加载采样规则
   SleepTimerPolicy.kt: 定时停止截止、倒计时、渐弱与自定义分钟规则
   SpeedScopePolicy.kt: 倍速作用域与持久化规则
@@ -67,7 +67,7 @@ members:
   SubtitleFilePolicy.kt: 外挂字幕 MIME/语言/标签、关联编解码、BOM/UTF-8/UTF-16/GB18030 内容解码与 SRT/VTT/SSA/TTML 结构校验
   SubtitleStylePolicy.kt: 字幕字号、背景、文字颜色组合与对比度规则
   TagPolicy.kt: 媒体标签校验、匹配、切换与合并规则
-  TileStatePolicy.kt: 快速设置磁贴状态与文案规则
+  TileStatePolicy.kt: 快速设置磁贴状态、仅播放中激活、PLAY/PAUSE/APP 图标语义与文案规则
   VolumeGainPolicy.kt: 0–200% 应用音量映射、PCM16/Float 增益与软限幅规则
   WidgetPlaybackPolicy.kt: 桌面小组件播放按钮状态与动作规则
   WidgetPolicy.kt: 桌面小组件展示纯规则；displayTitle 折叠空白并按码点截断标题（默认总长 18 含省略号，空白回退未命名媒体）、progressPercent 夹取 0–100、isResumable 判断正进度且距片尾超过 3 秒、formatClock 与 progressLabel 生成「已播放 42% · 剩余 12:34」（未知时长回退时长未知）、formatUpdatedLabel 生成刚刚/分钟/小时/天前播放相对文案、emptyTitle/emptySubtitle 空态文案（「还没有播放记录」/「点此打开一格」），不依赖 Android

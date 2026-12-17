@@ -2,7 +2,7 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutDisabledMessage="@string/shortcut_search_disabled"
         android:shortcutId="search"
         android:shortcutLongLabel="@string/shortcut_search_long"
@@ -15,7 +15,7 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutDisabledMessage="@string/shortcut_import_disabled"
         android:shortcutId="import"
         android:shortcutLongLabel="@string/shortcut_import_long"
@@ -28,7 +28,7 @@
     </shortcut>
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@mipmap/ic_launcher"
         android:shortcutDisabledMessage="@string/shortcut_continue_disabled"
         android:shortcutId="continue_watching"
         android:shortcutLongLabel="@string/shortcut_continue_long"

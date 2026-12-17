@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、Surface、background、padding、size、height、fillMaxWidth、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppOutlinedTextField、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、SkeletonPlaceholder）
-[OUTPUT]: 导出九套主题与 1.4 倍大字号下的设计系统组件画廊预览（DesignSystemPreviewZincLight 等 10 个 @Preview），供 Android Studio 与 android preview render 无设备出图
-[POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面。
+[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、background、padding、height、fillMaxWidth、fillMaxSize、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppCardContainer、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、SkeletonPlaceholder）
+[OUTPUT]: 导出九套主题、1.4 倍/2.0 倍大字号、组件状态（加载/危险按钮/卡片/芯片）、RTL 与确认对话框预览（共 14 个 @Preview），供 Android Studio 与 android preview render 无设备出图
+[POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面；组件状态与对话框预览用于评审加载、危险操作、错误输入与弹层焦点态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,19 +17,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppCardContainer
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.DurationBadge
@@ -99,17 +101,8 @@ private fun DesignSystemPreviewContent(
                     text = "还有 3 个媒体文件未找到。",
                     severity = AppMessageSeverity.WARNING,
                 )
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = appColors.surface,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(AppCard.padding),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap),
-                    ) {
+                AppCardContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
                         Text(
                             text = "示例媒体 · 第 1 集",
                             style = MaterialTheme.typography.titleSmall,
@@ -210,4 +203,118 @@ fun DesignSystemPreviewAmoledBlack() {
 @Composable
 fun DesignSystemPreviewZincLightLargeText() {
     DesignSystemPreviewContent(AppThemeId.ZINC_LIGHT, fontScale = 1.4f)
+}
+
+@Preview(name = "Zinc Light Two X Text", group = "font-scale", widthDp = 360, heightDp = 900, showBackground = true, fontScale = 2.0f)
+@Composable
+fun DesignSystemPreviewZincLightTwoXText() {
+    DesignSystemPreviewContent(AppThemeId.ZINC_LIGHT, fontScale = 2.0f)
+}
+
+@Composable
+private fun ComponentStatePreviewContent(themeId: AppThemeId) {
+    OneFrameTheme(themeId = themeId, followSystemTheme = false, fontScale = 1f) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(appColors.background)
+                .padding(AppLayout.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.blockGap),
+        ) {
+            SectionHeader(title = "组件状态")
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                ChoiceChip(selected = true, onClick = {}) {
+                    Text(
+                        text = "已选",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = appColors.onAccent,
+                    )
+                }
+                ChoiceChip(
+                    selected = false,
+                    onClick = {},
+                    role = androidx.compose.ui.semantics.Role.Checkbox,
+                ) {
+                    Text(
+                        text = "未选",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = appColors.textSecondary,
+                    )
+                }
+            }
+            AppCardContainer(elevated = true) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.inlineGap)) {
+                    Text(
+                        text = "elevated 卡片",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = appColors.textPrimary,
+                    )
+                    Text(
+                        text = "统一圆角、描边与内边距",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textSecondary,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                AppPrimaryButton(text = "处理中", onClick = {}, loading = true)
+                AppSecondaryButton(text = "恢复默认", onClick = {}, destructive = true)
+            }
+            AppOutlinedTextField(
+                value = "invalid",
+                onValueChange = {},
+                modifier = Modifier.fillMaxWidth(),
+                isError = true,
+                label = "媒体地址",
+                errorMessage = "仅支持 HTTPS 链接",
+            )
+        }
+    }
+}
+
+@Preview(name = "Component States", group = "components", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+fun DesignSystemPreviewComponentStates() {
+    ComponentStatePreviewContent(AppThemeId.ZINC_DARK)
+}
+
+@Preview(name = "Component States RTL", group = "components", widthDp = 360, heightDp = 640, showBackground = true, locale = "ar")
+@Composable
+fun DesignSystemPreviewComponentStatesRtl() {
+    ComponentStatePreviewContent(AppThemeId.PAPER_CINNABAR)
+}
+
+@Preview(name = "Confirm Dialog", group = "overlays", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+fun DesignSystemPreviewConfirmDialog() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT, followSystemTheme = false, fontScale = 1f) {
+        AppAlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(
+                    text = "移除导入的文件夹",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = appColors.textPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "原文件不会被删除，重新导入同一路径可恢复观看记录。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = appColors.textSecondary,
+                )
+            },
+            confirmButton = {
+                AppTextButton(onClick = {}) {
+                    Text(text = "移除", color = appColors.error)
+                }
+            },
+            dismissButton = {
+                AppTextButton(onClick = {}) {
+                    Text(text = "取消", color = appColors.textPrimary)
+                }
+            },
+            initialFocus = AlertDialogInitialFocus.DISMISS,
+        )
+    }
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Surface、MaterialTheme、contentColorFor、foundation（BorderStroke、indication、interaction.MutableInteractionSource）、runtime（Composable、remember）、ui.Modifier、graphics（Color、Shape、RectangleShape）、unit.Dp；依赖 ui.theme（AppFocusDefaults、rememberAppFocusIndication）
+[INPUT]: 依赖 Compose Material3 Surface、MaterialTheme、contentColorFor、foundation（BorderStroke、indication、interaction.MutableInteractionSource）、runtime（Composable、remember）、ui.Modifier、graphics（Color、Shape、RectangleShape）、semantics（Role.Button）、unit.Dp；依赖 ui.theme（AppFocusDefaults、rememberAppFocusIndication）
 [OUTPUT]: 导出 AppClickableSurface(onClick, modifier, enabled, shape, color, contentColor, border, focusCornerRadius, content) 组合函数
-[POS]: ui/components 的可点击 Material3 Surface 焦点包装。保留 Surface 原色/形状/边框/启用态与内置 ripple，通过共享 InteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点环；供文件夹卡、Hero 次级按钮、设置分类行与重置入口等须可被 D-pad/键盘聚焦的卡片复用。
+[POS]: ui/components 的可点击 Material3 Surface 焦点包装。保留 Surface 原色/形状/边框/启用态与内置 ripple，显式声明 Role.Button 语义，通过共享 InteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点环；供文件夹卡、Hero 次级按钮、设置分类行与重置入口等须可被 D-pad/键盘聚焦的卡片复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.theme.AppFocusDefaults
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndication
@@ -42,7 +45,9 @@ fun AppClickableSurface(
     )
     Surface(
         onClick = onClick,
-        modifier = modifier.indication(interactionSource, focusIndication),
+        modifier = modifier
+            .indication(interactionSource, focusIndication)
+            .semantics { role = Role.Button },
         enabled = enabled,
         shape = shape,
         color = color,

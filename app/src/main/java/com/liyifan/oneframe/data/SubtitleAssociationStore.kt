@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/SharedPreferences、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）与 domain.SubtitleAssociation
+[INPUT]: 依赖 android.content.Context、util.AppLog；依赖 domain.SubtitleFilePolicy（associationKey、encodeAssociation、decodeAssociation）、domain.SubtitleAssociation 与同包 AppPreferences
 [OUTPUT]: 导出 SubtitleAssociationStore（get、put、remove、removeAll）
-[POS]: data 层的外挂字幕关联持久化入口。使用 SharedPreferences 的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联；PlayerScreen 添加字幕时写入，移除或自动恢复发现文件不可读时删除，进入播放页时读取并在 IO 线程校验可读性；MediaRepository 批量移除媒体条目时调用 removeAll 清理对应关联；损坏条目清理与读写失败均记录 AppLog 后安全回退。
+[POS]: data 层的外挂字幕关联持久化入口。使用 AppPreferences 封装的 subtitle_associations 文件，按媒体 URI 的转义键保存单个外挂字幕关联；PlayerScreen 添加字幕时写入，移除或自动恢复发现文件不可读时删除，进入播放页时读取并在 IO 线程校验可读性；MediaRepository 批量移除媒体条目时调用 removeAll 清理对应关联；损坏条目清理与读写失败均记录 AppLog 后安全回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,19 +13,12 @@ import com.liyifan.oneframe.domain.SubtitleFilePolicy
 import com.liyifan.oneframe.util.AppLog
 
 class SubtitleAssociationStore(context: Context) {
-    private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = AppPreferences(context, PREFERENCES_NAME, TAG)
 
     /** 读取媒体 URI 对应的外挂字幕关联；缺失、损坏或非法条目返回 null，损坏条目会被静默清理。 */
     fun get(mediaUri: String): SubtitleAssociation? {
         val key = SubtitleFilePolicy.associationKey(mediaUri) ?: return null
-        val raw = try {
-            preferences.getString(key, null)
-        } catch (error: Exception) {
-            AppLog.w(TAG, "读取字幕关联失败 length=${mediaUri.length}", error)
-            return null
-        }
-        if (raw == null) return null
+        val raw = preferences.getString(key, "读取字幕关联失败 length=${mediaUri.length}") ?: return null
         val decoded = SubtitleFilePolicy.decodeAssociation(raw)
         if (decoded == null) {
             AppLog.w(TAG, "清理损坏字幕关联 length=${mediaUri.length}")
@@ -43,13 +36,7 @@ class SubtitleAssociationStore(context: Context) {
             language = association.language,
             label = association.label,
         ) ?: return false
-        return try {
-            preferences.edit().putString(key, encoded).apply()
-            true
-        } catch (error: Exception) {
-            AppLog.w(TAG, "保存字幕关联失败 length=${mediaUri.length}", error)
-            false
-        }
+        return preferences.putString(key, encoded, "保存字幕关联失败 length=${mediaUri.length}")
     }
 
     /** 删除媒体 URI 对应的外挂字幕关联；缺失键或写入失败静默忽略，不抛出异常。 */
@@ -62,15 +49,7 @@ class SubtitleAssociationStore(context: Context) {
             .distinct()
             .toList()
         if (keys.isEmpty()) return
-        try {
-            val editor = preferences.edit()
-            for (key in keys) {
-                editor.remove(key)
-            }
-            editor.apply()
-        } catch (error: Exception) {
-            AppLog.w(TAG, "批量删除字幕关联失败 count=${keys.size}", error)
-        }
+        preferences.removeAll(keys, "批量删除字幕关联失败 count=${keys.size}")
     }
 
     private companion object {

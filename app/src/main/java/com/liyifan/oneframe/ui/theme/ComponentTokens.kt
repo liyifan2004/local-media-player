@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.ui.unit.dp 与 Dp
-[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ButtonCornerRadius 10dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp、IconButtonSize 48dp、CardBorderWidth 1dp、BadgeRadius 6dp、ProgressHeight 4dp、ProgressThinHeight 2dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局保留尺寸）
+[OUTPUT]: 导出 AppComponentTokens（ButtonHeight 48dp、ButtonCornerRadius 10dp、FieldLeadingIconSize 20dp、ChipMinHeight 48dp、IconButtonSize 48dp、CardBorderWidth 1dp、SelectionBorderWidth 2dp、BadgeRadius 6dp、ProgressHeight 4dp、ProgressThinHeight 2dp、MenuShadowElevation 3dp、Spinner 小/中/大三档尺寸与线宽、ScrubBubbleWidth 76dp/ScrubBubblePreviewWidth 188dp/ScrubPreviewWidth 176dp/ScrubPreviewHeight 99dp/ScrubPreviewLift 140dp）、AppLayout（页面左右/底部基线、顶栏分隔线间距、分组 inset）、AppList（列表行最小高度/内边距/行距/媒体缩略图尺寸）、AppCard（卡片内边距与行内边距）、AppSettingsLayout（设置一级菜单与入口行尺寸）、AppPlayerLayout（播放器布局保留尺寸）
 [POS]: ui/theme 的组件级 token 真相源。按钮、芯片、图标按钮、描边与角标尺寸统一引用，避免界面散落魔法常量。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,6 +22,9 @@ object AppComponentTokens {
 
     /** 卡片/控件 1dp 边框宽度。 */
     val CardBorderWidth: Dp = 1.dp
+
+    /** 选中态强调边框宽度（跨页面统一的选中描边）。 */
+    val SelectionBorderWidth: Dp = 2.dp
 
     /** 角标与小容器圆角。 */
     val BadgeRadius: Dp = 6.dp
@@ -52,6 +55,19 @@ object AppComponentTokens {
     /** 页面级加载指示器。 */
     val SpinnerLargeSize: Dp = 40.dp
     val SpinnerLargeStroke: Dp = 3.dp
+
+    /** 进度条拖动时间气泡宽度（纯时间文案）。 */
+    val ScrubBubbleWidth: Dp = 76.dp
+
+    /** 含帧预览时的时间气泡宽度。 */
+    val ScrubBubblePreviewWidth: Dp = 188.dp
+
+    /** 帧预览缩略图尺寸。 */
+    val ScrubPreviewWidth: Dp = 176.dp
+    val ScrubPreviewHeight: Dp = 99.dp
+
+    /** 含帧预览气泡相对进度条的上移距离。 */
+    val ScrubPreviewLift: Dp = 140.dp
 }
 
 /** 页面级布局基线。 */

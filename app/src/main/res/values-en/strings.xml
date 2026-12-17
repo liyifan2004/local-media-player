@@ -8,8 +8,8 @@
     <string name="shortcut_import_long">Import folder</string>
     <string name="shortcut_import_disabled">This device cannot open the Import Folder shortcut</string>
     <string name="shortcut_continue_short">Continue</string>
-    <string name="shortcut_continue_long">Continue watching</string>
-    <string name="shortcut_continue_disabled">This device cannot open the Continue Watching shortcut</string>
+    <string name="shortcut_continue_long">Continue playing</string>
+    <string name="shortcut_continue_disabled">This device cannot open the Continue Playing shortcut</string>
     <string name="shortcut_continue_empty">No unfinished media to continue</string>
     <string name="media_fallback_untitled">Untitled media</string>
     <string name="media_fallback_network">Network media</string>
@@ -18,16 +18,17 @@
     <string name="external_media_no_progress">Media opened from another app plays temporarily and does not save playback progress</string>
     <string name="external_media_unsupported">Unable to open: only local video or audio files are supported</string>
     <string name="deep_link_invalid">Unable to open link</string>
-    <string name="widget_continue_watching_label">Continue watching</string>
+    <string name="widget_continue_watching_label">Continue playing</string>
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
     <string name="widget_continue_watching_empty_title">No playback history yet</string>
     <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame</string>
-    <string name="widget_content_description_format">Continue watching: %1$s, %2$s</string>
+    <string name="widget_content_description_format">Continue playing: %1$s, %2$s</string>
     <string name="tile_playback_label">Playback control</string>
     <string name="tile_state_play">Play</string>
     <string name="tile_state_pause">Pause</string>
     <string name="tile_state_open_app">Open OneFrame</string>
     <string name="tile_state_open_app_description">Open OneFrame to pick media</string>
+    <string name="tile_playback_failed">Playback control failed. Open OneFrame to try again.</string>
 
     <string name="about_title">About OneFrame</string>
     <string name="about_brand_name">OneFrame</string>

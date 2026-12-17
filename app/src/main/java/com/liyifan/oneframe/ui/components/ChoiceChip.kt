@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role；依赖 material3.Text、MaterialTheme；依赖 ui.theme
-[OUTPUT]: 导出 ChoiceChip 选项组件（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、统一 48dp 最小高度、可配置 role 语义、文字最多两行不截断）
-[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供）。
+[INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role；依赖 material3.Text、MaterialTheme；依赖 ui.theme（AppComponentTokens、Spacing、appColors、controlBorder）
+[OUTPUT]: 导出 ChoiceChip 文本简写与内容槽两个重载（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、统一 48dp 最小高度、可配置 role 语义、文字简写最多两行不截断、内容槽支持图标/计数等自定义内容）
+[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供）；需要图标或计数时使用 content 槽重载。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.appColors
@@ -41,12 +40,69 @@ fun ChoiceChip(
     expand: Boolean = false,
     role: Role = Role.RadioButton,
 ) {
-    val contentColor = if (selected) appColors.onAccent else appColors.textSecondary
+    ChoiceChipContent(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        expand = expand,
+        role = role,
+        content = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) appColors.onAccent else appColors.textSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
+}
+
+@Composable
+fun ChoiceChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.small,
+    expand: Boolean = false,
+    role: Role = Role.RadioButton,
+    content: @Composable () -> Unit,
+) {
+    ChoiceChipContent(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        expand = expand,
+        role = role,
+        content = content,
+    )
+}
+
+@Composable
+private fun ChoiceChipContent(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    shape: Shape,
+    expand: Boolean,
+    role: Role,
+    content: @Composable () -> Unit,
+) {
     Box(
         modifier = modifier
             .clip(shape)
             .background(if (selected) appColors.accent else appColors.surfaceElevated)
-            .then(if (selected) Modifier else Modifier.border(1.dp, appColors.controlBorder, shape))
+            .then(
+                if (selected) {
+                    Modifier
+                } else {
+                    Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)
+                },
+            )
             .selectable(
                 selected = selected,
                 role = role,
@@ -57,14 +113,6 @@ fun ChoiceChip(
             .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = contentColor,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        content()
     }
 }

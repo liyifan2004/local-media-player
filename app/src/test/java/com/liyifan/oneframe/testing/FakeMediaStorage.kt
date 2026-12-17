@@ -196,6 +196,12 @@ class FakeMediaItemDao(
                 .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
         }
 
+    override suspend fun getRecentHistory(limit: Int): List<MediaItemEntity> =
+        items.value
+            .filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
+            .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
+            .take(limit.coerceAtLeast(0))
+
     override fun observeFavorites(): Flow<List<MediaItemEntity>> =
         items.map { list ->
             list.filter { it.isFavorite && !it.isHidden }

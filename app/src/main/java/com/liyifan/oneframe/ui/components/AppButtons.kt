@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Surface、Icon、Text、MaterialTheme，foundation（BorderStroke、indication、interaction.MutableInteractionSource）、布局与 semantics（stateDescription、liveRegion）、runtime（Composable、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（Spacing、appColors、rememberAppFocusIndication）
+[INPUT]: 依赖 Compose Material3 Surface、Icon、Text、MaterialTheme，foundation（BorderStroke、indication、interaction.MutableInteractionSource）、布局与 semantics（Role.Button、stateDescription、liveRegion）、runtime（Composable、remember）、ui.res.stringResource 与 R.string.components_processing；依赖 ui.theme（Spacing、AppComponentTokens、appColors、rememberAppFocusIndication）
 [OUTPUT]: 导出 AppPrimaryButton（实色强调主按钮，支持加载态、前置图标与「正在处理」无障碍播报）与 AppSecondaryButton（描边次按钮，支持 destructive 危险语义变体）
-[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一最小高度 48dp（heightIn(min = height)，大字号随内容撑高不裁切文字，垂直内边距 8dp、内容居中对齐）、10dp 圆角与禁用/加载态配色；加载中保持强调色底与 onAccent 的 AppSpinner Small 指示器以保证对比度。两者保留 Material3 Surface 内置 ripple，并通过共享 MutableInteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点描边（圆角 10dp，与 shapes.small 一致）。
+[POS]: ui/components 的按钮统一组件。首页空态与主卡片、导入确认、目录空态、播放器弹层与播完/错误弹层共用，统一最小高度 48dp（heightIn(min = height)，大字号随内容撑高不裁切文字，垂直内边距 8dp、内容居中对齐）、10dp 圆角与禁用/加载态配色，并显式声明 Role.Button 供 TalkBack 与辅助技术识别；加载中保持强调色底与 onAccent 的 AppSpinner Small 指示器以保证对比度。两者保留 Material3 Surface 内置 ripple，并通过共享 MutableInteractionSource 叠加 drawPressOverlay = false 的 AppFocusIndication 焦点描边（圆角 10dp，与 shapes.small 一致）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,11 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -71,6 +72,7 @@ fun AppPrimaryButton(
         modifier = modifier
             .indication(interactionSource, focusIndication)
             .heightIn(min = height)
+            .semantics { role = Role.Button }
             .then(
                 if (loading) {
                     Modifier.semantics {
@@ -137,11 +139,12 @@ fun AppSecondaryButton(
         shape = MaterialTheme.shapes.small,
         color = appColors.surfaceElevated,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, borderColor),
         interactionSource = interactionSource,
         modifier = modifier
             .indication(interactionSource, focusIndication)
-            .heightIn(min = height),
+            .heightIn(min = height)
+            .semantics { role = Role.Button },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
