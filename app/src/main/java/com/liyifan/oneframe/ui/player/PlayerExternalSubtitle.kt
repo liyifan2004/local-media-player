@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud 与 kotlinx.coroutines
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud、playerMediaAssociationKey、shouldResetExternalSubtitleForItem、shouldRestoreMediaAssociation 与 kotlinx.coroutines
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 仅在实际切集或引擎持有其他媒体时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
+[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时视为新条目），实际切集、换链接或引擎未持有该 itemId+uri 时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -109,7 +109,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     val label: String?
         get() = source?.let { localizedSubtitleLabel(context, it.fileName, it.language) }
     private var committedTransform = SubtitleTransformPreference()
-    private var restoreHandledItemId by mutableStateOf<Long?>(null)
+    private var restoreHandledItemKey by mutableStateOf<String?>(null)
     private var generation = 0
     private var transformRequestId = 0
     private var pickerLauncher: (() -> Unit)? = null
@@ -117,7 +117,7 @@ internal class PlayerExternalSubtitleController internal constructor(
     private var activeMimeType: String? = null
     private var activeMediaUri: String? = null
     private var transformTempFile: File? = null
-    private var activeItemId: Long? = null
+    private var activeItemKey: String? = null
 
     fun pickFile() {
         pickerLauncher?.invoke()
@@ -137,12 +137,17 @@ internal class PlayerExternalSubtitleController internal constructor(
         )
     }
 
-    suspend fun resetForItem(itemId: Long) {
-        val previousItemId = activeItemId
-        activeItemId = itemId
-        val currentMediaId = player.currentMediaItem?.mediaId
-        val sameItemPreparedInEngine = currentMediaId == itemId.toString()
-        val actualItemChange = previousItemId != null && previousItemId != itemId
+    suspend fun resetForItem(itemId: Long, mediaUri: String) {
+        val previousKey = activeItemKey
+        activeItemKey = playerMediaAssociationKey(itemId, mediaUri)
+        val currentMedia = player.currentMediaItem
+        val shouldClearEngineSubtitle = shouldResetExternalSubtitleForItem(
+            itemId = itemId,
+            mediaUri = mediaUri,
+            previousKey = previousKey,
+            engineMediaId = currentMedia?.mediaId,
+            engineMediaUri = currentMedia?.localConfiguration?.uri?.toString(),
+        )
         generation++
         transformRequestId++
         activeOriginalUri = null
@@ -152,8 +157,8 @@ internal class PlayerExternalSubtitleController internal constructor(
         transform = SubtitleTransformPreference()
         committedTransform = SubtitleTransformPreference()
         source = null
-        restoreHandledItemId = null
-        if (actualItemChange || !sameItemPreparedInEngine) {
+        restoreHandledItemKey = null
+        if (shouldClearEngineSubtitle) {
             runCatching { engine.clearExternalSubtitleForNextItem() }
         }
     }
@@ -322,8 +327,8 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     suspend fun restoreForItem(itemId: Long, mediaUri: String) {
-        if (restoreHandledItemId == itemId) return
-        restoreHandledItemId = itemId
+        if (!shouldRestoreMediaAssociation(restoreHandledItemKey, itemId, mediaUri)) return
+        restoreHandledItemKey = playerMediaAssociationKey(itemId, mediaUri)
         val requestGeneration = generation
         val restoreOutcome = withContext(Dispatchers.IO) {
             val association = runCatching { subtitleStore.get(mediaUri) }.getOrNull()

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、Stable、derivedStateOf、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines 与 java.nio.charset
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，歌词行不限制行数允许大字号完整换行。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择/移除 .lrc 文件（OpenDocument 使用 text/plain、application/octet-stream、text/x-lrc，LaunchedEffect 注入 pickerLauncher；显示名查询与持久授权下沉 IO，IO 读上限 512KB，BOM/严格 UTF-8 回退 GB18030，LyricsPolicy.parseLrc）；resetForItem 与 restoreForItem 以 itemId+uri 真实媒体键为守卫（网络媒体修改链接同 id 换 URI 时重置并按新链接恢复关联）；自动恢复失败时保留关联并弹一次「外挂歌词不可用」提示；AudioLyricsView 用 derivedStateOf 仅在当前行索引变化时重组（位置经 rememberUpdatedState lambda 读取），当前行 polite liveRegion，下一行弱化展示，歌词行不限制行数允许大字号完整换行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,7 +78,7 @@ internal class PlayerLyricsController internal constructor(
         private set
     var label by mutableStateOf<String?>(null)
         private set
-    private var restoreHandledItemId: Long? = null
+    private var restoreHandledItemKey: String? = null
     private var generation: Int = 0
     private var pickerLauncher: (() -> Unit)? = null
 
@@ -90,11 +90,11 @@ internal class PlayerLyricsController internal constructor(
         pickerLauncher = launcher
     }
 
-    fun resetForItem() {
+    fun resetForItem(itemId: Long, mediaUri: String) {
         generation++
         lines = emptyList()
         label = null
-        restoreHandledItemId = null
+        restoreHandledItemKey = null
     }
 
     internal fun onDocumentPicked(uri: Uri, mediaUri: String) {
@@ -177,8 +177,8 @@ internal class PlayerLyricsController internal constructor(
     }
 
     suspend fun restoreForItem(itemId: Long, mediaUri: String) {
-        if (restoreHandledItemId == itemId) return
-        restoreHandledItemId = itemId
+        if (!shouldRestoreMediaAssociation(restoreHandledItemKey, itemId, mediaUri)) return
+        restoreHandledItemKey = playerMediaAssociationKey(itemId, mediaUri)
         val currentGeneration = ++generation
         val outcome = withContext(Dispatchers.IO) {
             val storedUri = runCatching { store.get(mediaUri) }.getOrNull()

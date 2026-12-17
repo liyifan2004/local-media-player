@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.DeepLinkPolicy、domain.IncognitoPolicy、domain.PlaybackResumePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 携带当前媒体的 oneframe://player/{id} 深链并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
+[INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
 [POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,9 +23,9 @@ import androidx.media3.session.SessionResult
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.PlayerLaunchRoutePolicy
 import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -177,18 +177,21 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    /** 当前播放媒体正 id；外部媒体（负值 id）或空媒体返回 null，由会话深链回退到播放页栈顶。 */
     private fun currentMediaId(): Long? =
         (application as? OneFrameApplication)?.container?.playbackEngine?.player
             ?.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it > 0L }
 
-    /** 播放中媒体为正 id 时，通知/锁屏点击携带 oneframe://player/{id} 直接回到播放页。 */
+    /**
+     * 通知/锁屏点击目标：正 id 媒体走 oneframe://player/{id} 深链；
+     * 外部媒体（负值 id / 网络媒体）与空 id 走 oneframe://player/external 会话深链回到栈顶播放页。
+     */
     private fun buildSessionActivity(mediaId: Long?): PendingIntent {
+        val deepLink = PlayerLaunchRoutePolicy.sessionActivityDeepLink(mediaId)
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (mediaId != null) {
-                action = Intent.ACTION_VIEW
-                data = Uri.parse("${DeepLinkPolicy.SCHEME}://$PLAYER_DEEP_LINK_HOST/$mediaId")
-            }
+            action = Intent.ACTION_VIEW
+            data = Uri.parse(deepLink)
         }
         return PendingIntent.getActivity(
             this,
@@ -435,7 +438,6 @@ class PlaybackService : MediaSessionService() {
         private const val PROGRESS_POLL_INTERVAL_MS = 500L
         private const val FOREGROUND_START_GUARD_MS = 3_500L
         private const val SEEK_PERSIST_THROTTLE_MS = 1_000L
-        private const val PLAYER_DEEP_LINK_HOST = "player"
         const val ACTION_PIP_TOGGLE_PLAYBACK = "com.liyifan.oneframe.action.PIP_TOGGLE_PLAYBACK"
         const val ACTION_PIP_REWIND = "com.liyifan.oneframe.action.PIP_REWIND"
         const val ACTION_PIP_FORWARD = "com.liyifan.oneframe.action.PIP_FORWARD"

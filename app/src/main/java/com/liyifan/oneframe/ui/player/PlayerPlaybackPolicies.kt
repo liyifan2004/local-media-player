@@ -1,16 +1,19 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist 与 subtitleViewFractionalTextSize
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction。
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import com.liyifan.oneframe.domain.IncognitoPolicy
+import com.liyifan.oneframe.domain.PlaybackErrorCategory
+import com.liyifan.oneframe.domain.PlaybackErrorPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.ScreenWidthClass
+import com.liyifan.oneframe.ui.formatPlaybackTime
 
 internal data class VisibleVideoRect(
     val bottomInsetFraction: Float,
@@ -94,13 +97,22 @@ internal fun abRepeatEndLoopTargetMs(
     return start
 }
 
-/** 配置重建后引擎是否已准备同一媒体：mediaId 匹配且播放列表非空且未处于 IDLE；支持负值外部媒体 id。 */
+/**
+ * 配置重建后引擎是否已准备同一媒体：mediaId 匹配且播放列表非空且未处于 IDLE；支持负值外部媒体 id。
+ * 同时提供 itemUri 与 currentMediaUri 时还要求 URI 一致，避免网络媒体修改链接同 id 换 URL 被误复用。
+ */
 internal fun isEngineAlreadyPreparedForItem(
     itemId: Long,
     currentMediaId: String?,
     mediaItemCount: Int,
     isIdle: Boolean,
-): Boolean = currentMediaId == itemId.toString() && mediaItemCount > 0 && !isIdle
+    itemUri: String? = null,
+    currentMediaUri: String? = null,
+): Boolean {
+    if (currentMediaId != itemId.toString() || mediaItemCount <= 0 || isIdle) return false
+    if (itemUri != null && currentMediaUri != null && itemUri != currentMediaUri) return false
+    return true
+}
 
 /**
  * 以窗口较短边（min(宽,高)）判定紧凑手机：横屏手机宽度超过 600dp 仍保持紧凑，平板与折叠屏不误判。
@@ -177,9 +189,87 @@ internal fun shouldReusePreparedEngine(
     playRequestId: Int,
     handledPlayRequestId: Int,
     preparedExternally: Boolean = false,
+    itemUri: String? = null,
+    currentMediaUri: String? = null,
 ): Boolean {
     if (preparedExternally) return true
-    if (!isEngineAlreadyPreparedForItem(itemId, currentMediaId, mediaItemCount, isIdle)) return false
+    if (!isEngineAlreadyPreparedForItem(
+            itemId = itemId,
+            currentMediaId = currentMediaId,
+            mediaItemCount = mediaItemCount,
+            isIdle = isIdle,
+            itemUri = itemUri,
+            currentMediaUri = currentMediaUri,
+        )
+    ) {
+        return false
+    }
     if (isEnded) return handledPlayRequestId == playRequestId
     return true
 }
+
+/** 播放错误弹层主操作：可重试错误重试；不可重试时优先打开目录，其次下一首，最后返回媒体库。 */
+internal enum class PlayerErrorPrimaryAction {
+    RETRY,
+    OPEN_DIRECTORY,
+    NEXT,
+    BACK,
+}
+
+internal fun playerErrorPrimaryAction(
+    category: PlaybackErrorCategory?,
+    canOpenDirectory: Boolean,
+    hasNext: Boolean,
+): PlayerErrorPrimaryAction {
+    if (PlaybackErrorPolicy.isRetryable(category)) return PlayerErrorPrimaryAction.RETRY
+    return when {
+        canOpenDirectory -> PlayerErrorPrimaryAction.OPEN_DIRECTORY
+        hasNext -> PlayerErrorPrimaryAction.NEXT
+        else -> PlayerErrorPrimaryAction.BACK
+    }
+}
+
+/** 从媒体库移除仅对不可重试错误的内部媒体开放；外部媒体不显示移除。 */
+internal fun shouldOfferRemoveFromLibrary(
+    category: PlaybackErrorCategory?,
+    isInternalMedia: Boolean,
+): Boolean = !PlaybackErrorPolicy.isRetryable(category) && isInternalMedia
+
+/** 播放进度栏的时长后缀：已知时长沿用「 / 时间」，未知时长以资源分隔符拼接提示避免与当前时间粘连。 */
+internal fun formatPlaybackDurationLabel(
+    durationMs: Long,
+    unknownDurationLabel: String,
+    unknownSeparator: String,
+    formatTime: (Long) -> String = ::formatPlaybackTime,
+): String = if (durationMs > 0L) {
+    " / ${formatTime(durationMs)}"
+} else {
+    " $unknownSeparator $unknownDurationLabel"
+}
+
+/** 外挂字幕/歌词关联的真实媒体键：同一媒体 id 更换 URI（网络媒体修改链接）也必须视为新条目。 */
+internal fun playerMediaAssociationKey(itemId: Long, mediaUri: String): String =
+    "$itemId|$mediaUri"
+
+/**
+ * 是否需要清理引擎待附加外挂字幕：媒体键变化（同 id 换链接）或引擎当前尚未准备该 itemId+uri 时清理。
+ */
+internal fun shouldResetExternalSubtitleForItem(
+    itemId: Long,
+    mediaUri: String,
+    previousKey: String?,
+    engineMediaId: String?,
+    engineMediaUri: String?,
+): Boolean {
+    val nextKey = playerMediaAssociationKey(itemId, mediaUri)
+    val itemChanged = previousKey != null && previousKey != nextKey
+    val enginePreparedSameItem = engineMediaId == itemId.toString() && engineMediaUri == mediaUri
+    return itemChanged || !enginePreparedSameItem
+}
+
+/** 字幕/歌词自动恢复守卫：只有未处理过相同 itemId+uri 时才恢复，避免同 id 换链接被旧守卫跳过。 */
+internal fun shouldRestoreMediaAssociation(
+    handledKey: String?,
+    itemId: Long,
+    mediaUri: String,
+): Boolean = handledKey != playerMediaAssociationKey(itemId, mediaUri)

@@ -1,14 +1,17 @@
 /*
-[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize 与 DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION
-[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算）
-[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略，无需 Android 运行时。
+[INPUT]: 依赖 JUnit 4 与主源码同包 SubtitleSafeAreaPolicy、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION、playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation，以及 domain（PlaybackErrorCategory、PlaybackErrorPolicy）
+[OUTPUT]: 导出 PlayerPlaybackPoliciesTest（字幕安全区适应屏幕/铺满裁剪/控制层高度、控制层隐藏方向键 RTL 镜像、A-B 片尾回环判定、配置重建复用已准备引擎与用户重播重新准备判定、同 id 换 URI 拒绝复用、横竖屏紧凑设备宽度与 TV 排除判定、方向生效统一判定、后台队列命令直接准备引擎判定、切集前进度落盘准入与字幕 fraction 换算、错误恢复主操作与移除准入、未知时长分隔符文案、itemId+uri 媒体键与字幕引擎清理守卫）
+[POS]: ui/player 播放页纯规则单元测试。锁定字幕底部安全区计算、盲操方向键增量、A-B 片尾行为、后台队列切集与进度保存策略、错误恢复动作、未知时长分隔与换链接字幕/歌词守卫，无需 Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import com.liyifan.oneframe.domain.PlaybackErrorCategory
+import com.liyifan.oneframe.domain.PlaybackErrorPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -217,5 +220,161 @@ class PlayerPlaybackPoliciesTest {
         assertEquals(0.0533f, DEFAULT_SUBTITLE_TEXT_SIZE_FRACTION, 0.00001f)
         assertEquals(0.0533f, subtitleViewFractionalTextSize(1f), 0.00001f)
         assertEquals(0.066625f, subtitleViewFractionalTextSize(1.25f), 0.0001f)
+    }
+
+    @Test
+    fun errorRetryabilityOnlyAllowsTransientCategories() {
+        listOf(
+            PlaybackErrorCategory.NETWORK_CONNECTION_FAILED,
+            PlaybackErrorCategory.NETWORK_TIMEOUT,
+            PlaybackErrorCategory.NETWORK_HTTP_ERROR,
+            PlaybackErrorCategory.READ_FAILED,
+            PlaybackErrorCategory.UNKNOWN,
+            null,
+        ).forEach { category ->
+            assertTrue("$category 应可重试", PlaybackErrorPolicy.isRetryable(category))
+        }
+        assertFalse(PlaybackErrorPolicy.isRetryable(PlaybackErrorCategory.FILE_UNAVAILABLE))
+        assertFalse(PlaybackErrorPolicy.isRetryable(PlaybackErrorCategory.UNSUPPORTED_FORMAT))
+    }
+
+    @Test
+    fun nonRetryableErrorsPreferDirectoryThenNextThenBack() {
+        assertEquals(
+            PlayerErrorPrimaryAction.RETRY,
+            playerErrorPrimaryAction(PlaybackErrorCategory.NETWORK_TIMEOUT, canOpenDirectory = true, hasNext = true),
+        )
+        assertEquals(
+            PlayerErrorPrimaryAction.OPEN_DIRECTORY,
+            playerErrorPrimaryAction(PlaybackErrorCategory.FILE_UNAVAILABLE, canOpenDirectory = true, hasNext = true),
+        )
+        assertEquals(
+            PlayerErrorPrimaryAction.NEXT,
+            playerErrorPrimaryAction(PlaybackErrorCategory.UNSUPPORTED_FORMAT, canOpenDirectory = false, hasNext = true),
+        )
+        assertEquals(
+            PlayerErrorPrimaryAction.BACK,
+            playerErrorPrimaryAction(PlaybackErrorCategory.FILE_UNAVAILABLE, canOpenDirectory = false, hasNext = false),
+        )
+    }
+
+    @Test
+    fun removeFromLibraryOfferedOnlyForNonRetryableInternalMedia() {
+        assertTrue(shouldOfferRemoveFromLibrary(PlaybackErrorCategory.FILE_UNAVAILABLE, isInternalMedia = true))
+        assertTrue(shouldOfferRemoveFromLibrary(PlaybackErrorCategory.UNSUPPORTED_FORMAT, isInternalMedia = true))
+        assertFalse(shouldOfferRemoveFromLibrary(PlaybackErrorCategory.FILE_UNAVAILABLE, isInternalMedia = false))
+        assertFalse(shouldOfferRemoveFromLibrary(PlaybackErrorCategory.NETWORK_TIMEOUT, isInternalMedia = true))
+        assertFalse(shouldOfferRemoveFromLibrary(null, isInternalMedia = true))
+    }
+
+    @Test
+    fun unknownDurationLabelUsesSeparatorInChineseAndEnglish() {
+        assertEquals(" · 时长未知", formatPlaybackDurationLabel(0L, "时长未知", "·"))
+        assertEquals(" · Duration unknown", formatPlaybackDurationLabel(0L, "Duration unknown", "·"))
+        assertEquals(" / 01:05", formatPlaybackDurationLabel(65_000L, "时长未知", "·"))
+        assertEquals(" / 01:05", formatPlaybackDurationLabel(65_000L, "Duration unknown", "·"))
+        assertFalse("00:00" + formatPlaybackDurationLabel(0L, "时长未知", "·") == "00:00时长未知")
+        assertEquals("00:00 · 时长未知", "00:00" + formatPlaybackDurationLabel(0L, "时长未知", "·"))
+    }
+
+    @Test
+    fun preparedEngineReuseRejectsSameIdDifferentUri() {
+        assertTrue(
+            shouldReusePreparedEngine(
+                itemId = -1L,
+                currentMediaId = "-1",
+                mediaItemCount = 1,
+                isIdle = false,
+                isEnded = false,
+                playRequestId = 1,
+                handledPlayRequestId = 0,
+                itemUri = "https://example.com/new.mp4",
+                currentMediaUri = "https://example.com/new.mp4",
+            ),
+        )
+        assertFalse(
+            shouldReusePreparedEngine(
+                itemId = -1L,
+                currentMediaId = "-1",
+                mediaItemCount = 1,
+                isIdle = false,
+                isEnded = false,
+                playRequestId = 1,
+                handledPlayRequestId = 0,
+                itemUri = "https://example.com/new.mp4",
+                currentMediaUri = "https://example.com/old.mp4",
+            ),
+        )
+        assertFalse(
+            isEngineAlreadyPreparedForItem(
+                itemId = -1L,
+                currentMediaId = "-1",
+                mediaItemCount = 1,
+                isIdle = false,
+                itemUri = "https://example.com/new.mp4",
+                currentMediaUri = "https://example.com/old.mp4",
+            ),
+        )
+    }
+
+    @Test
+    fun mediaAssociationKeyAndGuardsReactToUriChangeWithSameId() {
+        val oldUri = "https://example.com/old.mp4"
+        val newUri = "https://example.com/new.mp4"
+        val oldKey = playerMediaAssociationKey(-1L, oldUri)
+        val newKey = playerMediaAssociationKey(-1L, newUri)
+        assertNotEquals(oldKey, newKey)
+        assertEquals(oldKey, playerMediaAssociationKey(-1L, oldUri))
+
+        assertTrue(shouldRestoreMediaAssociation(oldKey, -1L, newUri))
+        assertFalse(shouldRestoreMediaAssociation(newKey, -1L, newUri))
+        assertTrue(shouldRestoreMediaAssociation(null, 3L, "content://media/3"))
+
+        // 同 id 换链接必须清理引擎待附加字幕；同 itemId+uri 且引擎已准备时保留。
+        assertTrue(
+            shouldResetExternalSubtitleForItem(
+                itemId = -1L,
+                mediaUri = newUri,
+                previousKey = oldKey,
+                engineMediaId = "-1",
+                engineMediaUri = oldUri,
+            ),
+        )
+        assertFalse(
+            shouldResetExternalSubtitleForItem(
+                itemId = -1L,
+                mediaUri = newUri,
+                previousKey = newKey,
+                engineMediaId = "-1",
+                engineMediaUri = newUri,
+            ),
+        )
+        assertTrue(
+            shouldResetExternalSubtitleForItem(
+                itemId = 2L,
+                mediaUri = "content://media/2",
+                previousKey = playerMediaAssociationKey(1L, "content://media/1"),
+                engineMediaId = "1",
+                engineMediaUri = "content://media/1",
+            ),
+        )
+        assertFalse(
+            shouldResetExternalSubtitleForItem(
+                itemId = 1L,
+                mediaUri = "content://media/1",
+                previousKey = null,
+                engineMediaId = "1",
+                engineMediaUri = "content://media/1",
+            ),
+        )
+        assertTrue(
+            shouldResetExternalSubtitleForItem(
+                itemId = 1L,
+                mediaUri = "content://media/1",
+                previousKey = null,
+                engineMediaId = null,
+                engineMediaUri = null,
+            ),
+        )
     }
 }

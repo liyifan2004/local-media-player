@@ -62,6 +62,14 @@
     <string name="player_error_network_timeout">Network connection timed out. Check your connection and try again.</string>
     <string name="player_error_network_http">Unable to load network media. The server returned an error.</string>
     <string name="player_error_unknown">Unable to play this media. Try again.</string>
+    <string name="player_error_open_directory">Open containing folder</string>
+    <string name="player_error_remove_from_library">Remove from library</string>
+    <string name="player_error_remove_dialog_title">Remove media from library</string>
+    <string name="player_error_remove_dialog_message">Removes this item from the library only. The original file on your device is not deleted.</string>
+    <string name="player_error_remove_confirm">Remove</string>
+    <string name="player_error_remove_confirm_state">Removes only the library entry; the original file stays on the device</string>
+    <string name="player_error_remove_cancel">Cancel</string>
+    <string name="player_error_remove_failed">Unable to remove. Try again.</string>
     <string name="player_retry_playback">Retry playback</string>
     <string name="player_media_load_failed">Unable to load media</string>
     <string name="player_error_media_not_found">Media not found. It may have been removed from the library.</string>
@@ -265,6 +273,7 @@
     <string name="player_duration_minutes">%1$d min</string>
     <string name="player_duration_seconds">%1$d s</string>
     <string name="player_time_unknown">Duration unknown</string>
+    <string name="player_time_unknown_separator">·</string>
     <string name="player_untitled_media">Untitled media</string>
     <string name="player_share_position_body">I\'m playing “%1$s” in OneFrame\nProgress %2$s / %3$s\nLocation %4$s</string>
     <string name="player_share_position_body_no_location">I\'m playing “%1$s” in OneFrame\nProgress %2$s / %3$s</string>

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics）、ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
-[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接入口）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作，网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情与 polite liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 并以 polite liveRegion 播报标题原因，在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、paneTitle、semantics、stateDescription）、ui.res.stringResource、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppPrimaryButton、AppSecondaryButton、AppTextButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain（PlaybackErrorCategory、PlaybackErrorPolicy）、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction、playerErrorPrimaryAction
+[OUTPUT]: 导出 EndedOverlay（本地化完结 announcement）、ErrorOverlay（可选 onReenterExternalUrl 修改链接、onOpenDirectory 打开所在目录、onRemoveFromLibrary 从媒体库移除入口）、RemoveCurrentMediaDialog（移除当前媒体的确认弹窗）、PlayerErrorContent（可选 onRetry 重新加载、onReenterExternalUrl 重新输入网络链接）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag): Boolean
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（仅 TV/键盘输入自动聚焦主按钮，触屏不请求焦点；可选 announcement 以 polite liveRegion 播报标题与原因，EndedOverlay 播报播放结束与可重播/下一集）；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并返回是否成功、记录 AppLog；标题带 heading；错误弹层经 PlaybackErrorPolicy.isRetryable 与 playerErrorPrimaryAction 调整主次操作：不可重试类别隐藏重试并优先提供「打开所在目录」、其次「播放下一个」、最后「返回媒体库」，内部不可重试媒体额外提供「从媒体库移除」并弹出确认；网络/外部直链提供「修改链接」入口回调复用重新输入链接对话框，并可折叠展示技术详情与 polite liveRegion 播报标题原因；媒体加载失败页根容器带 paneTitle 并以 polite liveRegion 播报标题原因，在可重试时主按钮为「重新加载」、外部媒体缺失时主按钮为「重新输入链接」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -48,14 +48,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.PlaybackErrorCategory
+import com.liyifan.oneframe.domain.PlaybackErrorPolicy
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -206,27 +211,38 @@ fun ErrorOverlay(
     category: PlaybackErrorCategory? = null,
     modifier: Modifier = Modifier,
     onReenterExternalUrl: (() -> Unit)? = null,
+    onOpenDirectory: (() -> Unit)? = null,
+    onRemoveFromLibrary: (() -> Unit)? = null,
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
     val problemTitle = stringResource(R.string.player_playback_problem)
-    val retryable = category != PlaybackErrorCategory.FILE_UNAVAILABLE &&
-        category != PlaybackErrorCategory.UNSUPPORTED_FORMAT
+    val retryable = PlaybackErrorPolicy.isRetryable(category)
+    val directoryAction = if (retryable) null else onOpenDirectory
+    val removeAction = if (retryable) null else onRemoveFromLibrary
     var detailExpanded by remember(message) { mutableStateOf(false) }
-    val primaryText: String
-    val primaryIcon: ImageVector?
-    val onPrimary: () -> Unit
-    if (!retryable && onNext != null) {
-        primaryText = stringResource(R.string.player_play_next)
-        primaryIcon = AppIcons.SkipNext
-        onPrimary = onNext
-    } else if (!retryable) {
-        primaryText = stringResource(R.string.player_back_to_library)
-        primaryIcon = null
-        onPrimary = onBack
-    } else {
-        primaryText = stringResource(R.string.player_retry_playback)
-        primaryIcon = AppIcons.Replay
-        onPrimary = onRetry
+    val primaryAction = playerErrorPrimaryAction(
+        category = category,
+        canOpenDirectory = directoryAction != null,
+        hasNext = onNext != null,
+    )
+    val primaryText = when (primaryAction) {
+        PlayerErrorPrimaryAction.RETRY -> stringResource(R.string.player_retry_playback)
+        PlayerErrorPrimaryAction.OPEN_DIRECTORY ->
+            stringResource(R.string.player_error_open_directory)
+        PlayerErrorPrimaryAction.NEXT -> stringResource(R.string.player_play_next)
+        PlayerErrorPrimaryAction.BACK -> stringResource(R.string.player_back_to_library)
+    }
+    val primaryIcon: ImageVector? = when (primaryAction) {
+        PlayerErrorPrimaryAction.RETRY -> AppIcons.Replay
+        PlayerErrorPrimaryAction.OPEN_DIRECTORY -> AppIcons.FolderOpen
+        PlayerErrorPrimaryAction.NEXT -> AppIcons.SkipNext
+        PlayerErrorPrimaryAction.BACK -> null
+    }
+    val onPrimary: () -> Unit = when (primaryAction) {
+        PlayerErrorPrimaryAction.RETRY -> onRetry
+        PlayerErrorPrimaryAction.OPEN_DIRECTORY -> directoryAction ?: onBack
+        PlayerErrorPrimaryAction.NEXT -> onNext ?: onBack
+        PlayerErrorPrimaryAction.BACK -> onBack
     }
     PlayerOverlayScaffold(
         title = problemTitle,
@@ -253,21 +269,32 @@ fun ErrorOverlay(
                 .fillMaxWidth()
                 .focusRequester(primaryButtonFocus),
         )
-        if (!retryable) {
+        if (primaryAction != PlayerErrorPrimaryAction.OPEN_DIRECTORY && directoryAction != null) {
             Spacer(Modifier.height(AppSpacing.controlGap))
             AppSecondaryButton(
-                text = stringResource(R.string.player_retry_playback),
-                onClick = onRetry,
-                leadingIcon = AppIcons.Replay,
+                text = stringResource(R.string.player_error_open_directory),
+                onClick = directoryAction,
+                leadingIcon = AppIcons.FolderOpen,
                 modifier = Modifier.fillMaxWidth(),
             )
-        } else if (onNext != null) {
+        }
+        if (primaryAction != PlayerErrorPrimaryAction.NEXT && onNext != null) {
             Spacer(Modifier.height(AppSpacing.controlGap))
             AppSecondaryButton(
                 text = stringResource(R.string.player_play_next),
                 onClick = onNext,
                 leadingIcon = AppIcons.SkipNext,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (removeAction != null) {
+            Spacer(Modifier.height(AppSpacing.controlGap))
+            AppSecondaryButton(
+                text = stringResource(R.string.player_error_remove_from_library),
+                onClick = removeAction,
+                leadingIcon = AppIcons.DeleteOutline,
+                modifier = Modifier.fillMaxWidth(),
+                destructive = true,
             )
         }
         if (onReenterExternalUrl != null) {
@@ -279,8 +306,7 @@ fun ErrorOverlay(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        val shouldShowBackText = retryable || onNext != null || onReenterExternalUrl != null
-        if (shouldShowBackText) {
+        if (primaryAction != PlayerErrorPrimaryAction.BACK) {
             Spacer(Modifier.height(AppSpacing.controlGap))
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -323,6 +349,71 @@ fun ErrorOverlay(
             }
         }
     }
+}
+
+/** 从媒体库移除当前媒体的确认弹窗：默认聚焦取消，正文 polite 播报，失败信息内联显示，确认按钮错误色。 */
+@Composable
+internal fun RemoveCurrentMediaDialog(
+    errorMessage: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dialogTitle = stringResource(R.string.player_error_remove_dialog_title)
+    val dialogMessage = stringResource(R.string.player_error_remove_dialog_message)
+    val confirmStateDescription = stringResource(R.string.player_error_remove_confirm_state)
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        initialFocus = AlertDialogInitialFocus.DISMISS,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
+        titleContentColor = appColors.textPrimary,
+        textContentColor = appColors.textSecondary,
+        title = {
+            Text(
+                text = dialogTitle,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = dialogMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                if (!errorMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(Spacing.s8))
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            AppTextButton(
+                onClick = onConfirm,
+                modifier = Modifier.semantics {
+                    stateDescription = confirmStateDescription
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.player_error_remove_confirm),
+                    color = appColors.error,
+                )
+            }
+        },
+        dismissButton = {
+            AppTextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.player_error_remove_cancel),
+                    color = appColors.textSecondary,
+                )
+            }
+        },
+    )
 }
 
 @Composable

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集）
+[INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest/playerMediaAssociationKey/shouldRestoreMediaAssociation、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复、MediaSession 队列命令桥触发 ViewModel 切集、修改链接递增请求号并更换媒体键、内部媒体移除与外部媒体拒绝移除）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,7 @@ import com.liyifan.oneframe.testing.FakeMediaItemDao
 import com.liyifan.oneframe.testing.FakeTagDao
 import com.liyifan.oneframe.testing.MainDispatcherRule
 import com.liyifan.oneframe.testing.makeMediaItem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -477,5 +478,63 @@ class PlayerViewModelTest {
         assertNull(recovered.loadError)
         assertEquals(404L, recovered.item?.id)
         assertEquals("Recovered", recovered.item?.title)
+    }
+
+    @Test
+    fun load_external_url_switches_media_key_and_bumps_request_for_subtitle_lyrics_restore() {
+        withPlayer(mediaId = EXTERNAL_MEDIA_ID) { fixture ->
+            val oldUri = "https://example.com/old.mp4"
+            val newUri = "https://example.com/new.mp4"
+            ExternalMediaHandoff.set(
+                ExternalMediaRequest(
+                    items = listOf(ExternalMediaItem(oldUri, "Old", MediaType.VIDEO)),
+                    startIndex = 0,
+                ),
+            )
+            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
+            val before = viewModel.awaitLoaded()
+            val beforeKey = playerMediaAssociationKey(before.item!!.id, before.item!!.uri)
+
+            viewModel.loadExternalUrl(newUri, "New", MediaType.AUDIO)
+            val after = viewModel.uiState.value
+            assertEquals(EXTERNAL_MEDIA_ID, after.item?.id)
+            assertEquals(newUri, after.item?.uri)
+            assertEquals("New", after.item?.title)
+            assertEquals(MediaType.AUDIO, after.item?.mediaType)
+            assertEquals(before.playRequestId + 1, after.playRequestId)
+            assertEquals(listOf(newUri), after.siblings.map { it.uri })
+            assertTrue(shouldRestoreMediaAssociation(beforeKey, after.item!!.id, after.item!!.uri))
+            assertFalse(shouldRestoreMediaAssociation(beforeKey, before.item!!.id, before.item!!.uri))
+        }
+    }
+
+    @Test
+    fun remove_current_media_from_library_removes_only_internal_item() = withPlayer(mediaId = 1L) { fixture ->
+        val viewModel = fixture.viewModel
+        viewModel.awaitLoaded()
+        val result = CompletableDeferred<Boolean>()
+        viewModel.removeCurrentMediaFromLibrary { result.complete(it) }
+        assertTrue(withTimeout(5_000L) { result.await() })
+        assertNull(fixture.mediaDao.currentItems().firstOrNull { it.id == 1L })
+        assertTrue(fixture.mediaDao.currentItems().any { it.id == 2L })
+    }
+
+    @Test
+    fun remove_current_media_rejects_external_media() {
+        withPlayer(mediaId = EXTERNAL_MEDIA_ID) { fixture ->
+            ExternalMediaHandoff.set(
+                ExternalMediaRequest(
+                    items = listOf(ExternalMediaItem("https://example.com/a.mp4", "A", MediaType.VIDEO)),
+                    startIndex = 0,
+                ),
+            )
+            val viewModel = PlayerViewModel(fixture.repository, mediaId = EXTERNAL_MEDIA_ID)
+            val state = viewModel.awaitLoaded()
+            assertEquals(EXTERNAL_MEDIA_ID, state.item?.id)
+            val result = CompletableDeferred<Boolean>()
+            viewModel.removeCurrentMediaFromLibrary { result.complete(it) }
+            assertFalse(withTimeout(5_000L) { result.await() })
+            assertTrue(fixture.mediaDao.currentItems().any { it.id == 1L })
+        }
     }
 }

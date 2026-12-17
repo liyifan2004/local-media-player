@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖任何模块，仅使用 Kotlin 标准库与 java.util.Locale
-[OUTPUT]: 导出 PlaybackErrorCategory、PlaybackErrorClassification 与 PlaybackErrorPolicy（classifyErrorCode、friendlyErrorMessage、truncateRawDetail 与中文错误文案常量）
-[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类给出固定中文提示与恢复方向。
+[OUTPUT]: 导出 PlaybackErrorCategory、PlaybackErrorClassification 与 PlaybackErrorPolicy（classifyErrorCode、friendlyErrorMessage、isRetryable、truncateRawDetail 与中文错误文案常量）
+[POS]: domain 层的播放错误归类纯规则。PlayerScreen 在 ExoPlayer onPlayerError 时传入 Media3 errorCodeName 与原始 message，得到用户可读主文案与截断后的原始详情；按文件不可访问、格式或解码不支持、网络连接失败、网络超时、网络 HTTP 错误、IO 读取失败、未知七类给出固定中文提示与恢复方向；isRetryable 把文件不可访问与格式不支持判定为不可重试，供错误弹层隐藏重试并改提供恢复动作。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -113,6 +113,11 @@ object PlaybackErrorPolicy {
             rawDetail = truncateRawDetail(message),
         )
     }
+
+    /** 文件不可访问与格式不支持属于不可重试错误：隐藏重试入口并提供恢复动作。 */
+    fun isRetryable(category: PlaybackErrorCategory?): Boolean =
+        category != PlaybackErrorCategory.FILE_UNAVAILABLE &&
+            category != PlaybackErrorCategory.UNSUPPORTED_FORMAT
 
     fun friendlyErrorMessage(errorCodeName: String?, message: String?): String =
         classifyErrorCode(errorCodeName, message).friendlyMessage

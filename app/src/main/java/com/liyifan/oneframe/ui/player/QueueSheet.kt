@@ -1,15 +1,12 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（background、border、Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、toggleable、heightIn）、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、ui.semantics（Role、heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、padding）、图标 AppIcons.Undo、ui.components（ChoiceChip、FilterToggleChip）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 QueueSheetContent（单一 LazyColumn 承载标题、播放顺序、随机播放、撤销移除、队列表头与队列条目，底部固定「完成」关闭动作；旧媒体/A-B 参数已移除，仅保留一个必需旧参数的 @Deprecated 编译兼容重载）
-[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放为 toggleable(Role.Switch) 芯片（经 rememberAppFocusIndicationForShape(small) 对齐 10dp 形状焦点环，开关语义自带状态，不叠加重复 stateDescription）；队列副标题数量经 plurals 资源；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
+[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放直接复用 ui.components.FilterToggleChip（toggleable Role.Switch、与 ChoiceChip 同视觉/48dp 触达/焦点环，开关语义自带状态，不叠加重复 stateDescription）；队列副标题数量经 plurals 资源；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,27 +17,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,13 +35,11 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.FilterToggleChip
 import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
-import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,10 +137,10 @@ fun QueueSheetContent(
                         }
                     }
                     Spacer(Modifier.height(AppSpacing.controlGap))
-                    ShuffleToggleChip(
-                        label = shuffleLabel,
+                    FilterToggleChip(
+                        text = shuffleLabel,
                         checked = shuffleEnabled,
-                        onToggle = onShuffleToggle,
+                        onCheckedChange = { onShuffleToggle() },
                     )
                     Spacer(Modifier.height(Spacing.s8))
                     Text(
@@ -266,42 +251,6 @@ fun QueueSheetContent(
         undoRemoveTitle = undoRemoveTitle,
         onUndoRemove = onUndoRemove,
     )
-}
-
-@Composable
-private fun ShuffleToggleChip(
-    label: String,
-    checked: Boolean,
-    onToggle: () -> Unit,
-) {
-    val shape = MaterialTheme.shapes.small
-    val interactionSource = remember { MutableInteractionSource() }
-    val focusIndication = rememberAppFocusIndicationForShape(shape)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (checked) appColors.accent else appColors.surfaceElevated)
-            .then(if (checked) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
-            .toggleable(
-                value = checked,
-                interactionSource = interactionSource,
-                indication = focusIndication,
-                role = Role.Switch,
-                onValueChange = { onToggle() },
-            )
-            .heightIn(min = AppComponentTokens.ChipMinHeight)
-            .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (checked) appColors.onAccent else appColors.textSecondary,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 private fun repeatModeLabelRes(mode: RepeatMode): Int = when (mode) {

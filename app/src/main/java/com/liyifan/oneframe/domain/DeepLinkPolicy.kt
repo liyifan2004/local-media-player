@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Kotlin 标准库、java.net.URI、java.net.URISyntaxException 与 java.nio.charset（StandardCharsets、CharacterCodingException）
-[OUTPUT]: 导出 DeepLinkTarget（Player/Folder 密封目标）、DeepLinkPolicy（parseDeepLink、encodeFolderPath、SCHEME、MAX_PATH_LENGTH）
-[POS]: domain 层的应用内 Deep Link 纯规则。MainActivity 转发 oneframe:// 原始 URI 字符串，AppNavHost 调用 parseDeepLink 映射到播放器或目录路由；Routes.folder 复用 encodeFolderPath 生成路径参数。不依赖 Android 类，可直接单元测试。
+[OUTPUT]: 导出 DeepLinkTarget（Player/PlayerSession/Folder 密封目标）、DeepLinkPolicy（parseDeepLink、playerSessionDeepLink、encodeFolderPath、SCHEME、MAX_PATH_LENGTH、PLAYER_SESSION_PATH）
+[POS]: domain 层的应用内 Deep Link 纯规则。MainActivity 转发 oneframe:// 原始 URI 字符串，AppNavHost 调用 parseDeepLink 映射到播放器、会话播放页或目录路由；oneframe://player/external 供外部媒体会话通知回到播放页；Routes.folder 复用 encodeFolderPath 生成路径参数。不依赖 Android 类，可直接单元测试。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,21 +18,30 @@ import java.util.Locale
 
 sealed interface DeepLinkTarget {
     data class Player(val mediaId: Long) : DeepLinkTarget
+
+    /** 回到播放页栈顶（外部媒体会话通知点击）：不重建已有播放器状态。 */
+    data object PlayerSession : DeepLinkTarget
+
     data class Folder(val folderId: Long, val path: String = "") : DeepLinkTarget
 }
 
 object DeepLinkPolicy {
     const val SCHEME: String = "oneframe"
     const val MAX_PATH_LENGTH: Int = 1024
+    const val PLAYER_SESSION_PATH: String = "external"
 
     private const val HOST_PLAYER = "player"
     private const val HOST_FOLDER = "folder"
     private const val PATH_PARAM = "path"
     private const val HEX_DIGITS = "0123456789ABCDEF"
 
+    /** 外部媒体会话通知使用的播放页会话深链。 */
+    fun playerSessionDeepLink(): String = "$SCHEME://$HOST_PLAYER/$PLAYER_SESSION_PATH"
+
     /**
      * 解析 oneframe 深链：
      * - oneframe://player/{正整数 mediaId}
+     * - oneframe://player/external（回到栈顶播放页）
      * - oneframe://folder/{正整数 folderId}[?path=<相对路径>]
      * 仅接受无 userinfo/端口/片段的规范层级 URI；任何非法或溢出输入返回 null，不抛异常。
      */
@@ -48,15 +57,29 @@ object DeepLinkPolicy {
         if (uri.isOpaque) return null
         if (uri.rawUserInfo != null || uri.port != -1 || uri.rawFragment != null) return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-        val id = parsePositiveId(uri.rawPath) ?: return null
         return when (host) {
-            HOST_PLAYER -> DeepLinkTarget.Player(id)
+            HOST_PLAYER -> parsePlayerTarget(uri.rawPath)
             HOST_FOLDER -> {
+                val id = parsePositiveId(uri.rawPath) ?: return null
                 val path = parseFolderPath(uri.rawQuery) ?: return null
                 DeepLinkTarget.Folder(folderId = id, path = path)
             }
             else -> null
         }
+    }
+
+    private fun parsePlayerTarget(rawPath: String?): DeepLinkTarget? {
+        if (rawPath.isNullOrEmpty() || !rawPath.startsWith('/')) return null
+        val normalized = if (rawPath.length > 1 && rawPath.endsWith('/')) {
+            rawPath.dropLast(1)
+        } else {
+            rawPath
+        }
+        if (normalized.equals("/$PLAYER_SESSION_PATH", ignoreCase = true)) {
+            return DeepLinkTarget.PlayerSession
+        }
+        val id = parsePositiveId(rawPath) ?: return null
+        return DeepLinkTarget.Player(id)
     }
 
     /** 将相对目录路径按 UTF-8 百分号编码（斜杠也编码为 %2F），与 Routes.folder 参数兼容。 */

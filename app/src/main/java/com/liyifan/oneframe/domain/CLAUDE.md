@@ -12,7 +12,7 @@ members:
   AutoPipPolicy.kt: 自动画中画进入判定（含配置重建否决与 API 31+ 旧回调边界）与宽高比换算入口
   BackupJson.kt: 手写 JSON 解析与转义基础设施
   ContinueWatchingPolicy.kt: 首页继续观看建议与排序规则
-  DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验
+  DeepLinkPolicy.kt: oneframe:// 深链解析与目标校验（Player/PlayerSession/Folder；oneframe://player/external 会话深链与 playerSessionDeepLink）
   DynamicShortcutPolicy.kt: 动态快捷方式条目选择、标题清洗、HISTORY_FETCH_LIMIT 历史映射上限与深链生成
   ExternalFilePolicy.kt: 外部打开/分享 URI 校验、selectIncomingUris 上限截断与丢弃计数、标题回退与媒体类型推断
   FileNameEllipsisPolicy.kt: 长文件名码点安全中间省略
@@ -47,10 +47,10 @@ members:
   NaturalOrder.kt: 文件名自然排序比较器
   NetworkMediaPolicy.kt: 网络媒体 HTTPS 直链校验与音视频类型推断
   PipAspectPolicy.kt: PiP 宽高比约分、范围夹取与 16:9 回退
-  PlaybackErrorPolicy.kt: 播放错误分类、友好文案与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT/NETWORK_CONNECTION_FAILED/NETWORK_TIMEOUT/NETWORK_HTTP_ERROR/READ_FAILED/UNKNOWN 七类）
+  PlaybackErrorPolicy.kt: 播放错误分类、友好文案、isRetryable 重试准入与详情截断规则（FILE_UNAVAILABLE/UNSUPPORTED_FORMAT 两类不可重试，其余五类可重试）
   PlaybackQueuePolicy.kt: 播放队列上一首/下一首、循环、移除与撤销顺序规则
   PlaybackRestartPolicy.kt: 播放器播放前准备纯规则（PlaybackRestartAction NONE/PREPARE/SEEK_TO_START，resolve(isIdle, isEnded) 空闲优先 prepare、结束态回到开头、其余无需准备），供挂件与磁贴在非播放态调用 play() 前使用
-  PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
+  PlayerLaunchRoutePolicy.kt: 挂件/磁贴回退打开页面路由与会话通知路由纯规则（PlayerLaunchRoute：LibraryMedia(mediaId)/ExternalMedia(uri)/AppHome；resolve(mediaId, mediaUri) 正 id 优先库内深链，null/外部媒体才取受支持外部 URI，否则首页；sessionActivityDeepLink 正 id 走库内深链、外部/空 id 走 oneframe://player/external；deepLinkForLibraryMedia 委托 DynamicShortcutPolicy.deepLinkFor，mediaIdFromPlayerString 仅解析正库内 id）
   PlaybackResumePolicy.kt: 续播起点、进度落盘阈值与立即落盘准入规则
   PlaybackSharePolicy.kt: 播放时间点分享文本构建规则
   PlaybackShufflePolicy.kt: 播放队列洗牌与原始索引恢复规则
