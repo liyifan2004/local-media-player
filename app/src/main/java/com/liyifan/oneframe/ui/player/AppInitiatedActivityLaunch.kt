@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.player
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 
 internal object AppInitiatedOpenDocumentContract : ActivityResultContracts.OpenDocument() {
@@ -16,9 +18,14 @@ internal object AppInitiatedOpenDocumentContract : ActivityResultContracts.OpenD
         super.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
 }
 
-internal object AppInitiatedRequestPermissionContract : ActivityResultContracts.RequestPermission() {
+internal object AppInitiatedRequestPermissionContract : ActivityResultContract<String, Boolean>() {
+    private val delegate = ActivityResultContracts.RequestPermission()
+
     override fun createIntent(context: Context, input: String): Intent =
-        super.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        delegate.createIntent(context, input).addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Boolean =
+        delegate.parseResult(resultCode, intent)
 }
 
 internal fun markAppInitiatedExternalIntent(intent: Intent): Intent =

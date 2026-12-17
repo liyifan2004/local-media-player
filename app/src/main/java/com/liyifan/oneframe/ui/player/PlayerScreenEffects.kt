@@ -252,7 +252,7 @@ fun AutoHideControlsEffect(
 }
 
 @Composable
-fun HudAutoHideEffect(
+internal fun HudAutoHideEffect(
     ui: PlayerScreenState,
     onHide: () -> Unit,
 ) {
