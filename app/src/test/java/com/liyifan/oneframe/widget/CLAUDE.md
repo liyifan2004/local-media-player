@@ -3,4 +3,5 @@ level: L2
 parent: ../../../../../../../../CLAUDE.md
 members:
   WidgetPlaybackSettingsTest.kt: 挂件冷启动播放设置纯映射单测（应用音量与均衡器字段透传、支持语言 zh/en 保留、空串与不支持语言 fr 转 null）
+  ContinueWatchingWidgetAsyncGateTest.kt: 挂件广播与冷启动主线程 I/O 源码门禁（onReceive 先 goAsync 在 IO 协程校验私有令牌并 finally finish、performToggle 在 IO 读取挂件播放设置且播放动作留在主线程，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

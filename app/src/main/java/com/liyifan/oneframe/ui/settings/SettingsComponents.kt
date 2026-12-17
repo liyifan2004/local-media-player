@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow（1dp borderSubtle 描边）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡名称允许两行并省略号收尾，切换应用期间禁用卡片选择并在区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述）；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标（AppIconSize.s20）/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用卡片选择（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不再保留选中强调描边）并在区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述）；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -173,7 +175,9 @@ internal fun SettingsEntryRow(
             imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             tint = appColors.textTertiary,
-            modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
+            modifier = Modifier
+                .size(AppIconSize.s20)
+                .scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
         )
     }
     }
@@ -424,6 +428,7 @@ internal fun AppIconStyleSection(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .selectableGroup()
             .semantics { contentDescription = sectionTitle },
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -434,7 +439,7 @@ internal fun AppIconStyleSection(
                 selected = style == selectedStyle,
                 onClick = { onSelect(style) },
                 enabled = !applying,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
@@ -465,11 +470,18 @@ private fun AppIconStyleCard(
     }
     val shape = MaterialTheme.shapes.medium
     val focusIndication = rememberAppFocusIndicationForShape(shape)
+    val animatedBorder = selectableCardBorder(selected)
+    val cardBorder = if (enabled) {
+        animatedBorder
+    } else {
+        BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)
+    }
+    val labelColor = if (enabled) appColors.textPrimary else appColors.textTertiary
     CompositionLocalProvider(LocalIndication provides focusIndication) {
     Surface(
         shape = shape,
         color = appColors.surface,
-        border = selectableCardBorder(selected),
+        border = cardBorder,
         modifier = modifier
             .clip(shape)
             .selectable(
@@ -480,7 +492,7 @@ private fun AppIconStyleCard(
             ),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.s8),
+            modifier = Modifier.fillMaxHeight().padding(Spacing.s8),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -506,7 +518,7 @@ private fun AppIconStyleCard(
             Text(
                 text = stringResource(labelRes),
                 style = MaterialTheme.typography.labelMedium,
-                color = appColors.textPrimary,
+                color = labelColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),

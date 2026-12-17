@@ -9,5 +9,5 @@ members:
   UpdatePromptDecisionMatrixTest.kt: 更新提示决策矩阵测试：弹窗可见性全组合、手动检查清除忽略与自动检查保留/清除、发现提示矩阵、全局提示条优先级（离线/就绪挂起/权限缺失/错误/下载/等待 Wi-Fi/检查中/忽略）、就绪+错误优先错误条、重试下载 Wi-Fi 等待判定、离线模式同步条件、新版本覆盖忽略（11 个用例）
   UpdateDownloaderRulesTest.kt: 下载器纯规则边界测试：进度回调节流时间/字节阈值与累计差值、Content-Range 总长解析合法与异常头（2 个用例）
   UpdateInstallPolicyTest.kt: 待安装 APK 校验与检查错误归类测试：缺失/越界/合法 APK 判定、网络类检查异常可重试与未知异常不重试、未映射异常中文模板主文案与原始 detail 隔离、空消息 detailKind 回落（7 个用例）
-  UpdateStartupAsyncTest.kt: 冷启动主线程同步 I/O 源码门禁：UpdateManager 构造期不读偏好/不加载初始状态/不注册网络回调而改为 IO 初始化协程、安装协调器延迟解析更新目录、ThumbnailStore 不在构造期 mkdirs、MainActivity 仅保留 applyStartupTheme 最小同步主题读取（4 个用例）
+  UpdateStartupAsyncTest.kt: 冷启动主线程同步 I/O 源码门禁：UpdateManager 构造期不读偏好/不加载初始状态/不注册网络回调而改为 IO 初始化协程、安装协调器延迟解析更新目录、ThumbnailStore 不在构造期 mkdirs、MainActivity 不读 SharedPreferences 而经 SplashScreen 保活等待 IO 异步预读启动主题（4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

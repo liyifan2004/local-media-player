@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（Dispatchers、FlowPreview、Flow 的 map/distinctUntilChanged/debounce/flowOn/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder（FOLDER_STATE_CURRENT_PATH）、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（DynamicShortcutEntry、DynamicShortcutPolicy、RelativeFolderTree）；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
+[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime（LaunchedEffect、CompositionLocalProvider）、ui.platform.LocalContext、ui.components.LocalAppOverscanInsetsConsumed、kotlinx.coroutines（Dispatchers、FlowPreview、Flow 的 map/distinctUntilChanged/debounce/flowOn/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder（FOLDER_STATE_CURRENT_PATH）、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（DynamicShortcutEntry、DynamicShortcutPolicy、RelativeFolderTree）；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量、AppShortcut 快捷方式枚举与 PlayerOpenDirectoryAction/resolvePlayerOpenDirectoryAction 播放打开目录栈策略；经 SideEffect 把当前路由写入同包 CurrentAppRoute
-[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；在组合应用阶段经 SideEffect 把 currentBackStackEntry?.destination?.route 同步到同包 CurrentAppRoute；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组；播放页打开所在目录时读取上一目录条目 savedStateHandle 的 folder_current_path，folderId 与路径都匹配才回退复用，路径不同或不同文件夹时连同旧目录与播放页一起替换（popUpTo FOLDER inclusive），上一页不是目录时用目录替换当前播放页（popUpTo PLAYER inclusive），目录进入播放页时保留目录条目并清掉其上方旧目标（popUpTo FOLDER exclusive），保证「播放 A → 目录 → 播放 B → 退出」返回 B → 目录 → 上一页且不复活旧播放页、不重复目录条目。
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；在组合应用阶段经 SideEffect 把 currentBackStackEntry?.destination?.route 同步到同包 CurrentAppRoute；NavHost 经 CompositionLocalProvider 提供 LocalAppOverscanInsetsConsumed = true，标记页面已由 NavHost 过扫描内边距或播放器内部处理过扫描；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组；播放页打开所在目录时读取上一目录条目 savedStateHandle 的 folder_current_path，folderId 与路径都匹配才回退复用，路径不同或不同文件夹时连同旧目录与播放页一起替换（popUpTo FOLDER inclusive），上一页不是目录时用目录替换当前播放页（popUpTo PLAYER inclusive），目录进入播放页时保留目录条目并清掉其上方旧目标（popUpTo FOLDER exclusive），保证「播放 A → 目录 → 播放 B → 退出」返回 B → 目录 → 上一页且不复活旧播放页、不重复目录条目。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -46,6 +47,7 @@ import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.about.AboutRoute
+import com.liyifan.oneframe.ui.components.LocalAppOverscanInsetsConsumed
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.favorites.FavoritesRoute
@@ -245,6 +247,7 @@ fun AppNavHost(
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
 
+    CompositionLocalProvider(LocalAppOverscanInsetsConsumed provides true) {
     NavHost(
         navController = navController,
         startDestination = Routes.HOME,
@@ -496,6 +499,7 @@ fun AppNavHost(
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
         }
+    }
     }
 
     LaunchedEffect(pendingShortcut) {

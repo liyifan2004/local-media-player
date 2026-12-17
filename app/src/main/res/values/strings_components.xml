@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="components_back">返回</string>
+    <string name="components_dismiss">关闭</string>
     <string name="components_processing">正在处理</string>
     <string name="components_breadcrumb_open_format">打开 %1$s</string>
     <string name="components_loading">加载中</string>

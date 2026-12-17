@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="components_back">Back</string>
+    <string name="components_dismiss">Dismiss</string>
     <string name="components_processing">Processing</string>
     <string name="components_breadcrumb_open_format">Open %1$s</string>
     <string name="components_loading">Loading</string>

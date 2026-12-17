@@ -6,4 +6,5 @@ members:
   PlaybackQueueCommandsTest.kt: MediaSession 队列命令桥测试（未注册安全返回 false、上一首/下一首转发到处理器、只解除匹配处理器、多处理器后进先出与注销回退上一处理器、buildQueueAwarePlayerCommands 按可切性暴露/移除 NEXT/PREVIOUS 及 window 命令、PlaybackSessionLifecycle 广播并隔离监听异常）
   PlaybackBackgroundPolicyTest.kt: 后台暂停纯规则测试（关闭后台播放的后台 STOP 暂停、配置重建与画中画不暂停、后台播放开启不暂停）
   ExternalSubtitleAttachPolicyTest.kt: 外挂字幕附加目标校验与选中决策纯规则测试（mediaId/URI/代际匹配放行、引擎侧省略代际放行、切集 id 变化拒绝、同 id 换网络链接拒绝、代际推进拒绝、当前媒体为空拒绝；外挂轨一次性强制选中/等待轨道出现/已选中/尊重用户关闭字幕或内嵌轨道选择，轨道 id 识别，9 个用例）
+  PlaybackServiceCommandAuthTest.kt: 播放服务命令授权门禁（私有命令令牌匹配与动作白名单纯规则、未知动作拒绝、清单 exported=false + signature 权限 + MediaSessionService intent-filter、应用内启动统一经 createCommandIntent 注入令牌，4 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

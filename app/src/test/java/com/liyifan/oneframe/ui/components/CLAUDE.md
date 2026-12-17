@@ -11,4 +11,6 @@ members:
   AppDropdownMenuFocusGateTest.kt: 菜单与导航焦点环及焦点判定源码门禁（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 豁免）、AppDropdownMenuItem 必须有 AppFocusIndication 与 Role.Button、AppDropdownMenu 展开时 TV/键盘以 onFocusChanged 实际 hasFocus 判定聚焦首项并保留关闭归还、首页 NavigationRail/NavigationBar 导航项必须使用 appFocusRing 与共享 interactionSource、ui/components 禁止用 runCatching 的 isSuccess/isFailure 判定 requestFocus 成败、共享焦点组件必须以 onFocusChanged/FocusObservationRegistry 实际 hasFocus 与 moveFocus Boolean 回退，6 个用例）
   ChipFocusGateTest.kt: 芯片与焦点环源码门禁（appFocusRingForShape 委托 rememberAppFocusIndicationForShape、ChoiceChip/FilterToggleChip 形状焦点环与 48dp 宽高、TagFilterChip Button 角色与焦点归还、页面筛选控件复用共享芯片且禁止重定义同名芯片、ui/components 的 11/12sp labelSmall/labelMedium 文本不覆盖字重）
   WatchStatusTerminologyTest.kt: 观看状态术语资源门禁（WATCHED 统一已播完/Finished、IN_PROGRESS 统一播放中/N% played，2 个用例）
+  ComponentRound11GateTest.kt: 第十一轮组件交互与无障碍源码门禁（AppAlertDialog 安全归还/弹窗内首焦兜底/标题 heading 与 AppDialogTitle、AppSnackbarHost 合并 liveRegion 与 AppTextButton 操作、ChoiceChip 禁用色、HighlightedText 无内联字重、输入模式不重跑首焦、TV 弹层过扫描与设置图标卡禁用/等高/图标尺寸，7 个用例）
+  InitialScreenFocusPolicyTest.kt: 首焦请求准入纯 JVM 测试（未就绪/触屏不请求、同 key 只请求一次、状态 key 变化重新请求，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

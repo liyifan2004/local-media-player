@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 update/UpdateManager.kt、update/UpdateInstallCoordinator.kt、data/ThumbnailStore.kt 与 MainActivity.kt
-[OUTPUT]: 导出 UpdateStartupAsyncTest（UpdateManager 构造期无同步初始状态加载与网络回调注册、安装协调器延迟解析更新目录、ThumbnailStore 不在构造期创建目录、MainActivity 保留最小启动主题读取）
-[POS]: test/update 的冷启动主线程同步 I/O 源码门禁。经词法遮蔽与原始源码断言，防止初始状态加载/目录创建/网络回调注册回归到冷启动首帧主线程。
+[OUTPUT]: 导出 UpdateStartupAsyncTest（UpdateManager 构造期无同步初始状态加载与网络回调注册、安装协调器延迟解析更新目录、ThumbnailStore 不在构造期创建目录、MainActivity 经 SplashScreen 保活异步预读启动主题且不阻塞主线程）
+[POS]: test/update 的冷启动主线程同步 I/O 源码门禁。经词法遮蔽与原始源码断言，防止初始状态加载/目录创建/网络回调注册/启动主题偏好读取回归到冷启动首帧主线程。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -94,18 +94,32 @@ class UpdateStartupAsyncTest {
     }
 
     @Test
-    fun mainActivityKeepsOnlyMinimalSyncStartupThemeRead() {
+    fun mainActivityPreloadsStartupThemeOffMainThreadUnderSplash() {
         val raw = rawSource("MainActivity.kt")
-        val startupThemeCall = raw.indexOf("applyStartupTheme()")
-        val superOnCreate = raw.indexOf("super.onCreate(savedInstanceState)")
-        assertTrue(
-            "MainActivity 必须在 super.onCreate 前应用启动主题",
-            startupThemeCall >= 0 && superOnCreate > startupThemeCall,
-        )
+        val code = codeSource("MainActivity.kt")
         assertEquals(
-            "MainActivity 只允许 applyStartupTheme 同步读取一次 SharedPreferences",
-            1,
+            "MainActivity 不得在主线程同步读取 SharedPreferences",
+            0,
             Regex("getSharedPreferences\\(").findAll(raw).count(),
+        )
+        assertFalse("MainActivity 不得保留 super.onCreate 前同步预读启动主题函数", code.contains("applyStartupTheme()"))
+        val installIndex = code.indexOf("installSplashScreen()")
+        val superIndex = code.indexOf("super.onCreate(savedInstanceState)")
+        assertTrue(
+            "MainActivity 必须在 super.onCreate 前安装 SplashScreen",
+            installIndex >= 0 && superIndex > installIndex,
+        )
+        assertTrue(
+            "MainActivity 必须以 SplashScreen keepOnScreenCondition 保活等待异步预读完成",
+            code.contains("setKeepOnScreenCondition") &&
+                code.contains("splashDismissed") &&
+                code.contains("splashScreen.setKeepOnScreenCondition"),
+        )
+        assertTrue(
+            "MainActivity 必须在 IO 协程预读 settingsRepository 并经 StartupThemePolicy 解析启动主题",
+            code.contains("withContext(Dispatchers.IO)") &&
+                code.contains("container.settingsRepository.settings.value") &&
+                code.contains("StartupThemePolicy.resolve("),
         )
     }
 }

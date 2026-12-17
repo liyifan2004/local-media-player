@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、Compose foundation 布局无关焦点修饰（focusProperties、focusRequester、focusTarget、onFocusChanged）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui（Dp、focus.FocusDirection/FocusManager/FocusRequester、input.InputMode、input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、platform（LocalConfiguration、LocalContext、LocalFocusManager、LocalInputModeManager、SoftwareKeyboardController））
-[OUTPUT]: 导出 isTelevisionUi(context, configuration)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
-[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。TV/非触控/键盘输入返回 true，触屏手机返回 false 不主动请求焦点；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退。
+[OUTPUT]: 导出 isTelevisionUi(context, configuration)、rememberTelevisionDevice()、rememberTelevisionOrKeyboardInput()、TelevisionOverscanHorizontal/Vertical、rememberTelevisionOverscanHorizontal()/rememberTelevisionOverscanVertical()、rememberInitialScreenFocusRequester(isReady, key, enabled) 与纯规则 shouldStartInitialScreenFocus(isReady, enabled, lastRequestedKey, currentKey)、Modifier.initialFocusGroup(requester)、Modifier.releaseFocusOnBack(enabled, focusManager, keyboardController, onFocusReleased) 与焦点确认辅助 FocusObservationRegistry、FocusRequester.requestFocusBestEffort()、FocusManager.moveFocusOrClear()、FocusManager.restoreFocusOrFallback(requester)
+[POS]: ui/components 的输入设备判定、TV 过扫描边距与焦点交互辅助。TV/非触控/键盘输入返回 true，触屏手机返回 false 不主动请求焦点；TV 过扫描引用 Spacing.s32 横向 / Spacing.s24 纵向，手机返回 Spacing.none；releaseFocusOnBack 在 TV/键盘输入下先消费 Back/Escape 释放输入焦点与软键盘，避免直接退出页面；rememberInitialScreenFocusRequester 以 isReady/key 为 LaunchedEffect 键并经 rememberUpdatedState 读取 enabled，输入模式翻转不重跑首焦；initialFocusGroup 把不可聚焦容器作为焦点组并经 onFocusChanged 把组内实际 hasFocus 写入 FocusObservationRegistry；requestFocus 在 Compose 1.7 返回 Unit，焦点成败一律以 FocusState.hasFocus 或 moveFocus 返回的 Boolean 判定，失败重试一次并回退。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -200,9 +201,23 @@ internal fun FocusManager.restoreFocusOrFallback(requester: FocusRequester?): Bo
     return moveFocusOrClear()
 }
 
+private object NoInitialFocusRequested
+
+/**
+ * 首焦请求准入纯规则：仅在已就绪、处于 TV/键盘输入模式且当前状态 key 尚未请求过首焦时返回 true。
+ * 同一 key 只请求一次，输入模式翻转得到的新 enabled 不改变既有 key 的请求状态。
+ */
+internal fun shouldStartInitialScreenFocus(
+    isReady: Boolean,
+    enabled: Boolean,
+    lastRequestedKey: Any?,
+    currentKey: Any?,
+): Boolean = isReady && enabled && lastRequestedKey != currentKey
+
 /**
  * 在 TV/键盘输入下等待页面就绪并在下一帧请求一次焦点；触屏手机不请求。
  * [key] 变化（如空态/内容态或页面切换）时重新触发，同一状态不重复抢焦点。
+ * 输入模式不在 LaunchedEffect 键中：触屏手机首次按下硬件键盘使 enabled 翻转时不重新请求首焦，避免抢走用户焦点。
  * 目标经 initialFocusGroup 挂载时以 FocusObservationRegistry 的真实 hasFocus 判定成败，
  * 其余直接挂 focusRequester 的目标以请求是否抛出异常判定；失败重试一次并 moveFocus 兜底。
  */
@@ -214,8 +229,13 @@ fun rememberInitialScreenFocusRequester(
 ): FocusRequester {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady) return@LaunchedEffect
+    val currentEnabled by rememberUpdatedState(enabled)
+    val lastRequestedKey = remember { mutableStateOf<Any?>(NoInitialFocusRequested) }
+    LaunchedEffect(isReady, key) {
+        if (!shouldStartInitialScreenFocus(isReady, currentEnabled, lastRequestedKey.value, key)) {
+            return@LaunchedEffect
+        }
+        lastRequestedKey.value = key
         withFrameNanos { }
         var focused: Boolean
         if (FocusObservationRegistry.isObserved(focusRequester)) {

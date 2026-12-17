@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke、RectangleShape）及 Dp；依赖 material3.Shapes、MaterialTheme、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
-[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色参数与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）、rememberAppFocusIndication 与 rememberAppFocusIndicationForShape 组合函数
-[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
+[INPUT]: 依赖 Compose foundation 的 IndicationNodeFactory、InteractionSource、FocusInteraction、PressInteraction，runtime（Composable、getValue、remember、rememberUpdatedState），ui 的 Modifier.Node、DrawModifierNode、invalidateDraw、几何与绘图（CornerRadius、Offset、Size、Color、ContentDrawScope、Stroke、RectangleShape）及 Dp；依赖 material3.Shapes、MaterialTheme、ui.graphics.Shape；依赖同包 AppComponentTokens、appColors 与 ui.components.rememberTelevisionOrKeyboardInput
+[OUTPUT]: 导出 AppFocusDefaults 常量（含 TV 描边、焦点底色参数与 cornerRadiusFor(shape, shapes) 形状半径推导，RectangleShape 推导 0dp）、AppFocusIndication（IndicationNodeFactory，颜色与 TV 增强经快照读取的动态提供者，手机双色 2dp 内描边 / TV 与键盘输入 3dp 外圈 + 2dp 内圈 + 焦点底色，含按压覆盖层）、rememberAppFocusIndication 与 rememberAppFocusIndicationForShape 组合函数
+[POS]: ui/theme 的 TV 与键盘焦点视觉唯一实现。OneFrameTheme 把 drawPressOverlay = true 的实例注入 LocalIndication，供 clickable/combinedClickable/selectable/toggleable 全局生效；需要保留 Material3 内置 ripple 的组件用 drawPressOverlay = false 的实例经 Modifier.indication 叠加焦点环；按形状圆角对齐的组件经 rememberAppFocusIndicationForShape 以 MaterialTheme.shapes 推导焦点环半径。焦点环实例跨主题动画与输入模式切换保持稳定，节点在绘制期读取最新 accent/onAccent 与 TV 增强标记并仅触发重绘，不重建节点、不丢已聚焦状态。触屏手机维持边界内侧 accent 2dp + onAccent 2dp 双色内描边；TV/键盘输入下 enhancedForTv = true 时外扩视觉强度：3dp accent 外圈 + 2dp onAccent 内圈 + 16% accent 焦点底色。按压覆盖层叠加 16% accent 与 12% onAccent 圆角矩形。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,7 +14,9 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -67,13 +69,29 @@ object AppFocusDefaults {
 private val FocusEdgeMargin: Dp = 0.5.dp
 
 class AppFocusIndication(
-    private val accentColor: Color,
-    private val onAccentColor: Color,
+    private val accentColor: () -> Color,
+    private val onAccentColor: () -> Color,
     private val cornerRadius: Dp = AppFocusDefaults.CornerRadius,
     private val strokeWidth: Dp = AppFocusDefaults.StrokeWidth,
     private val drawPressOverlay: Boolean = true,
-    private val enhancedForTv: Boolean = false,
+    private val enhancedForTv: () -> Boolean = { false },
 ) : IndicationNodeFactory {
+
+    constructor(
+        accentColor: Color,
+        onAccentColor: Color,
+        cornerRadius: Dp = AppFocusDefaults.CornerRadius,
+        strokeWidth: Dp = AppFocusDefaults.StrokeWidth,
+        drawPressOverlay: Boolean = true,
+        enhancedForTv: Boolean = false,
+    ) : this(
+        accentColor = { accentColor },
+        onAccentColor = { onAccentColor },
+        cornerRadius = cornerRadius,
+        strokeWidth = strokeWidth,
+        drawPressOverlay = drawPressOverlay,
+        enhancedForTv = { enhancedForTv },
+    )
 
     override fun create(interactionSource: InteractionSource): DelegatableNode =
         AppFocusIndicationNode(
@@ -115,13 +133,16 @@ fun rememberAppFocusIndication(
 ): AppFocusIndication {
     val colors = appColors
     val enhancedForTv = rememberTelevisionOrKeyboardInput()
-    return remember(colors, cornerRadius, drawPressOverlay, enhancedForTv) {
+    val currentAccent by rememberUpdatedState(colors.accent)
+    val currentOnAccent by rememberUpdatedState(colors.onAccent)
+    val currentEnhancedForTv by rememberUpdatedState(enhancedForTv)
+    return remember(cornerRadius, drawPressOverlay) {
         AppFocusIndication(
-            accentColor = colors.accent,
-            onAccentColor = colors.onAccent,
+            accentColor = { currentAccent },
+            onAccentColor = { currentOnAccent },
             cornerRadius = cornerRadius,
             drawPressOverlay = drawPressOverlay,
-            enhancedForTv = enhancedForTv,
+            enhancedForTv = { currentEnhancedForTv },
         )
     }
 }
@@ -144,12 +165,12 @@ fun rememberAppFocusIndicationForShape(
 
 private class AppFocusIndicationNode(
     private val interactionSource: InteractionSource,
-    private val accentColor: Color,
-    private val onAccentColor: Color,
+    private val accentColor: () -> Color,
+    private val onAccentColor: () -> Color,
     private val cornerRadius: Dp,
     private val strokeWidth: Dp,
     private val drawPressOverlay: Boolean,
-    private val enhancedForTv: Boolean,
+    private val enhancedForTv: () -> Boolean,
 ) : Modifier.Node(), DrawModifierNode {
 
     private var focused = false
@@ -193,35 +214,43 @@ private class AppFocusIndicationNode(
     override fun ContentDrawScope.draw() {
         drawContent()
         if (size.width <= 0f || size.height <= 0f) return
+        val accent = accentColor()
+        val onAccent = onAccentColor()
+        val enhanced = enhancedForTv()
         val radius = cornerRadius.toPx().coerceIn(0f, minOf(size.width, size.height) / 2f)
         if (drawPressOverlay && pressed) {
-            drawPressOverlay(radius)
+            drawPressOverlay(radius, accent, onAccent)
         }
         if (focused) {
-            drawFocusRing(radius)
+            drawFocusRing(radius, accent, onAccent, enhanced)
         }
     }
 
-    private fun ContentDrawScope.drawPressOverlay(radius: Float) {
+    private fun ContentDrawScope.drawPressOverlay(radius: Float, accent: Color, onAccent: Color) {
         val corner = CornerRadius(radius, radius)
         drawRoundRect(
-            color = onAccentColor.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),
+            color = onAccent.copy(alpha = AppFocusDefaults.PressOnAccentAlpha),
             cornerRadius = corner,
         )
         drawRoundRect(
-            color = accentColor.copy(alpha = AppFocusDefaults.PressAccentAlpha),
+            color = accent.copy(alpha = AppFocusDefaults.PressAccentAlpha),
             cornerRadius = corner,
         )
     }
 
-    private fun ContentDrawScope.drawFocusRing(radius: Float) {
-        if (enhancedForTv) {
+    private fun ContentDrawScope.drawFocusRing(
+        radius: Float,
+        accent: Color,
+        onAccent: Color,
+        enhanced: Boolean,
+    ) {
+        if (enhanced) {
             drawRoundRect(
-                color = accentColor.copy(alpha = AppFocusDefaults.TvFocusWashAlpha),
+                color = accent.copy(alpha = AppFocusDefaults.TvFocusWashAlpha),
                 cornerRadius = CornerRadius(radius, radius),
             )
         }
-        val stroke = if (enhancedForTv) {
+        val stroke = if (enhanced) {
             maxOf(strokeWidth, AppFocusDefaults.TvStrokeWidth).toPx()
         } else {
             strokeWidth.toPx()
@@ -232,14 +261,14 @@ private class AppFocusIndicationNode(
         if (accentWidth <= 0f || accentHeight <= 0f) return
         val accentCorner = (radius - accentInset).coerceAtLeast(0f)
         drawRoundRect(
-            color = accentColor,
+            color = accent,
             topLeft = Offset(accentInset, accentInset),
             size = Size(accentWidth, accentHeight),
             cornerRadius = CornerRadius(accentCorner, accentCorner),
             style = Stroke(width = stroke),
         )
         val innerStroke = (
-            if (enhancedForTv) AppFocusDefaults.TvInnerStrokeWidth else AppFocusDefaults.InnerStrokeWidth
+            if (enhanced) AppFocusDefaults.TvInnerStrokeWidth else AppFocusDefaults.InnerStrokeWidth
             ).toPx()
         val innerInset = accentInset + stroke / 2f + innerStroke / 2f
         val innerWidth = size.width - innerInset * 2f
@@ -247,7 +276,7 @@ private class AppFocusIndicationNode(
         if (innerWidth <= 0f || innerHeight <= 0f) return
         val innerCorner = (radius - innerInset).coerceAtLeast(0f)
         drawRoundRect(
-            color = onAccentColor,
+            color = onAccent,
             topLeft = Offset(innerInset, innerInset),
             size = Size(innerWidth, innerHeight),
             cornerRadius = CornerRadius(innerCorner, innerCorner),

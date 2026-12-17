@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、Intent、Context、util.AppLog、ContextCompat；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
-[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)
-[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
+[INPUT]: 依赖 android.os.SystemClock、android.net.Uri、android.view.KeyEvent、android.content.Intent、android.content.Context、Media3 MediaSessionService、MediaSession、SessionResult、DefaultMediaNotificationProvider、Player；依赖 PendingIntent、util.AppLog、ContextCompat、java.util.UUID；依赖 OneFrameApplication、MainActivity、domain.IncognitoPolicy、domain.PlaybackResumePolicy、domain.PlayerLaunchRoutePolicy、同包 PlaybackEngine/PlaybackQueueCommands/QueueAwarePlaybackPlayer/PlaybackSessionLifecycle 与资源 ic_notification_oneframe；依赖 kotlinx.coroutines（CoroutineScope、Dispatchers.Main.immediate、SupervisorJob、Job、delay、isActive、cancel、launch）
+[OUTPUT]: 导出 PlaybackService（MediaSessionService 子类：持有包装 QueueAwarePlaybackPlayer 的 MediaSession，onConnect 仅接受可信系统/本应用控制者并拒绝未知第三方并按 PlaybackQueueCommands 可执行性动态暴露上一首/下一首可用命令，监听 PlaybackQueueCommands 可用性变化对已连接控制者经 setAvailableCommands 刷新命令，上一首/下一首经 QueueAwarePlaybackPlayer 转发队列桥而不触发 ExoPlayer 默认 seekTo(0)，onPlayerCommandRequest 按队列可切性返回成功或 RESULT_ERROR_NOT_SUPPORTED，onMediaButtonEvent 将媒体上一首/下一首键转发给队列桥并消费事件；sessionActivity 经 PlayerLaunchRoutePolicy.sessionActivityDeepLink 生成：正 mediaId 用 oneframe://player/{id}，外部媒体或空 id 用 oneframe://player/external 回到栈顶播放页，并随媒体切换更新，onCreate 经 addSession 挂入服务并设置媒体通知提供者，注册 Player 监听在暂停与用户 seek 时立即落盘并启动服务端兜底进度观察协程，onStartCommand 先经 isAuthorizedPlaybackServiceCommand 校验每次启动 Intent 携带的进程私有命令令牌与动作白名单（仅应用内命令可执行，避免任意应用发送动作暂停/seek），再处理画中画 RemoteAction 的播放/暂停与 ACTION_ENSURE_RUNNING 启动时（经 PlaybackEngine.ensurePreparedForPlayback 从结束态先回到开头）与 ±10 秒 seek 动作；companion 提供 isRunning、createCommandIntent(context, action)（注入私有命令令牌，供画中画 PendingIntent 与应用内启动统一使用）、sync(context, title)、ensureRunning(context)（以 ACTION_ENSURE_RUNNING 启动并在服务端 3.5 秒看门狗确认进入播放，否则 stopSelf 防前台服务超时）、stop(context) 以及 ACTION_PIP_TOGGLE_PLAYBACK/ACTION_PIP_REWIND/ACTION_PIP_FORWARD、ACTION_ENSURE_RUNNING 与 PIP_SEEK_STEP_MS）与 internal 纯规则 shouldServicePersistProgress(mediaId, durationMs, isScreenProgressObserverActive, isIncognito)、buildQueueAwarePlayerCommands、isAuthorizedPlaybackServiceCommand(action, commandToken, expectedToken)
+[POS]: playback 层的系统媒体会话与通知宿主。PlayerScreen 进入播放页时调用 sync 启动服务，播放时由 MediaSessionService 自动进入前台并发布媒体通知；桌面小组件切到后台给播放命令时调用 ensureRunning 以 startForegroundService 尝试拉起服务，失败返回 false 由调用方转交前台界面，启动后未进入播放由服务端看门狗主动 stopSelf 避免前台服务超时；画中画 RemoteAction 经 PendingIntent 触发服务动作直接控制共享 ExoPlayer。清单将 PlaybackService 声明为 exported=false 并附加 signature 权限，第三方应用无法启动或绑定服务；系统媒体通知、锁屏、蓝牙与媒体按键通过 MediaSession 会话令牌由 MediaSessionService 的 MediaSession 回调处理，不依赖服务导出；应用内启动 Intent 统一经 createCommandIntent 附带进程私有令牌，onStartCommand 仅执行令牌匹配且动作在白名单内的命令。MediaSession 仅在 PlaybackQueueCommands 可执行时暴露上一首/下一首命令并经其转发到播放页队列，使锁屏、通知、蓝牙与车机的切集生效；不可切时拒绝命令避免无反应。服务内兜底进度观察仅在无前台播放页观察者、正 mediaId、时长已知且非无痕时，按 PlaybackResumePolicy 5 秒节流与暂停/媒体切换时写入 repository.saveProgressInBackground，播放转暂停与 seek 时经 shouldPersistImmediately 立即写入（不要求无前台播放页观察者），onDestroy 取消协程、落盘一次并经 PlaybackSessionLifecycle 广播会话结束以清理睡眠定时持久化与后台任务，只释放 MediaSession 不释放应用级共享 ExoPlayer。启动与停止异常记录 AppLog 并降级，不静默吞错也不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -338,8 +339,16 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val action = intent?.action
+        val commandToken = intent?.getStringExtra(EXTRA_COMMAND_TOKEN)
         val result = super.onStartCommand(intent, flags, startId)
-        when (intent?.action) {
+        if (!isAuthorizedPlaybackServiceCommand(action, commandToken, processCommandToken)) {
+            if (intent != null) {
+                AppLog.w(TAG, "忽略未授权的 PlaybackService 命令 action=$action")
+            }
+            return result
+        }
+        when (action) {
             ACTION_PIP_TOGGLE_PLAYBACK -> togglePlaybackFromPip()
             ACTION_PIP_REWIND -> seekFromPip(-PIP_SEEK_STEP_MS)
             ACTION_PIP_FORWARD -> seekFromPip(PIP_SEEK_STEP_MS)
@@ -438,16 +447,29 @@ class PlaybackService : MediaSessionService() {
         private const val PROGRESS_POLL_INTERVAL_MS = 500L
         private const val FOREGROUND_START_GUARD_MS = 3_500L
         private const val SEEK_PERSIST_THROTTLE_MS = 1_000L
+        private const val EXTRA_COMMAND_TOKEN = "com.liyifan.oneframe.playback.extra.COMMAND_TOKEN"
         const val ACTION_PIP_TOGGLE_PLAYBACK = "com.liyifan.oneframe.action.PIP_TOGGLE_PLAYBACK"
         const val ACTION_PIP_REWIND = "com.liyifan.oneframe.action.PIP_REWIND"
         const val ACTION_PIP_FORWARD = "com.liyifan.oneframe.action.PIP_FORWARD"
-        private const val ACTION_ENSURE_RUNNING = "com.liyifan.oneframe.action.ENSURE_RUNNING"
+        internal const val ACTION_ENSURE_RUNNING = "com.liyifan.oneframe.action.ENSURE_RUNNING"
         const val PIP_SEEK_STEP_MS: Long = 10_000L
+
+        private val processCommandToken: String by lazy { UUID.randomUUID().toString() }
 
         @Volatile
         private var running: Boolean = false
 
         fun isRunning(): Boolean = running
+
+        /**
+         * 应用内启动服务的唯一 Intent 构造入口：附带进程私有命令令牌，
+         * 供播放页、挂件、磁贴与画中画 PendingIntent 使用；[action] 为 null 时为同步启动。
+         */
+        internal fun createCommandIntent(context: Context, action: String?): Intent =
+            Intent(context, PlaybackService::class.java).apply {
+                if (action != null) setAction(action)
+                putExtra(EXTRA_COMMAND_TOKEN, processCommandToken)
+            }
 
         /**
          * 供前台播放页同步启动服务：应用处于前台时允许 startService；
@@ -457,7 +479,7 @@ class PlaybackService : MediaSessionService() {
         @Suppress("UNUSED_PARAMETER")
         fun sync(context: Context, title: String): Boolean {
             if (running) return true
-            val intent = Intent(context, PlaybackService::class.java)
+            val intent = createCommandIntent(context, action = null)
             return try {
                 context.startService(intent)
                 true
@@ -479,13 +501,11 @@ class PlaybackService : MediaSessionService() {
             if (running) {
                 // 服务已运行时尽力投递恢复信号，使挂件/磁贴在结束态下播放前完成回零准备。
                 runCatching {
-                    context.startService(
-                        Intent(context, PlaybackService::class.java).setAction(ACTION_ENSURE_RUNNING),
-                    )
+                    context.startService(createCommandIntent(context, ACTION_ENSURE_RUNNING))
                 }.onFailure { AppLog.w(TAG, "服务已运行时投递恢复信号失败", it) }
                 return true
             }
-            val intent = Intent(context, PlaybackService::class.java).setAction(ACTION_ENSURE_RUNNING)
+            val intent = createCommandIntent(context, ACTION_ENSURE_RUNNING)
             return try {
                 ContextCompat.startForegroundService(context, intent)
                 true
@@ -526,8 +546,28 @@ internal fun buildQueueAwarePlayerCommands(
     .build()
 
 /**
+ * 启动命令授权纯规则：命令令牌必须匹配进程私有令牌，且 action 为空（同步启动）
+ * 或属于本服务支持的内置命令白名单；仅依赖令牌匹配与动作白名单，可被 JVM 单测覆盖。
+ */
+private val PLAYBACK_SERVICE_COMMAND_ACTIONS = setOf(
+    PlaybackService.ACTION_PIP_TOGGLE_PLAYBACK,
+    PlaybackService.ACTION_PIP_REWIND,
+    PlaybackService.ACTION_PIP_FORWARD,
+    PlaybackService.ACTION_ENSURE_RUNNING,
+)
+
+internal fun isAuthorizedPlaybackServiceCommand(
+    action: String?,
+    commandToken: String?,
+    expectedToken: String,
+): Boolean {
+    if (expectedToken.isEmpty() || commandToken != expectedToken) return false
+    return action == null || action in PLAYBACK_SERVICE_COMMAND_ACTIONS
+}
+
+/**
  * 服务端兜底进度落盘准入规则：仅正 mediaId（内部媒体）、时长已知（>0）、
- * 无前台播放页进度观察者且非无痕播放时允许写入。
+ * 无前台播放页观察者且非无痕播放时允许写入。
  */
 internal fun shouldServicePersistProgress(
     mediaId: Long?,

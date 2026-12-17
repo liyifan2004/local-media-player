@@ -10,4 +10,5 @@ members:
   AppFocusDefaultsTest.kt: 焦点环圆角随 AppShapes 各档 radius 推导、RectangleShape 推导 0dp 与未知形状回退 10dp 单测，AppShapes 与 AppComponentTokens 圆角 token 同源及 ButtonCornerRadius 对齐断言
   TvTypographyPolicyTest.kt: TV 10-foot 字号策略测试（1.2× 仅 TV 生效、手机倍率不变、应用夹取与总倍率 2.0× 封顶、非法输入回退）
   ThemePreviewTokensTest.kt: 主题迷你样张尺寸单测（AppThemePreviewTokens.previewHeight 覆盖上下内边距与双行内容所需高度，且高于 48dp 触控基线）
+  FocusStabilityAndOverlayTokensTest.kt: 焦点环跨主题/输入模式稳定性与新增播放器遮罩 token 纯 JVM 测试（rememberUpdatedState 动态颜色、节点绘制期读取、新增次级文字与遮罩 alpha 及白字对比度 ≥4.5:1，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

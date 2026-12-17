@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
-[OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、androidx.core.splashscreen.SplashScreen、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CompletableDeferred、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、java.util.concurrent.atomic.AtomicBoolean、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost、UpdateStatusBannerHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
+[OUTPUT]: 导出 MainActivity（单 Activity 宿主）与 internal 纯规则 shouldHandleRestoredIncomingIntent(incomingFingerprint, handledFingerprint)
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；onCreate 仅安装 SplashScreen 并设置 keepOnScreenCondition，在 IO 协程经 settingsRepository 异步预读设置与 StartupThemePolicy 解析启动主题（不阻塞 super.onCreate 主线程），加载完成后在主线程应用对应启动主题样式、系统栏明暗与窗口底色并释放 Splash，PiP 参数与主题内容等预读完成后再访问设置仓库；启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，收集 PipModeState.isInPip 并在 PiP 小窗中不渲染 UpdateStatusBannerHost/UpdatePromptHost（退出 PiP 恢复）；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权；以载荷指纹区分已消费旧载荷与新 Intent：onSaveInstanceState/restorePendingPayloads 保留未消费载荷、请求序号与最近处理的 Intent 指纹，带 savedInstanceState 重建时恢复旧载荷并仅处理指纹不同或未记录的新外部 Intent；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（经 PlaybackService 认证命令 Intent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建，并读取 PipModeState 应用内主动启动外部 Activity 抑制标记跳过误触发）回退自动进入并失败 Toast 提示，onResume 清除该抑制标记，视频宽高比、播放状态与应用内主动启动外部 Activity 抑制标记（PipModeState.appInitiatedActivityLaunchMarked）变化时同步刷新 PiP 参数（抑制期间关闭 setAutoEnterEnabled，返回 onResume 清除后恢复）；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -47,7 +48,6 @@ import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.AppThemeId
-import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.StartupThemePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
 import com.liyifan.oneframe.playback.PlaybackService
@@ -71,6 +71,7 @@ import com.liyifan.oneframe.ui.update.UpdateStatusBannerHost
 import com.liyifan.oneframe.util.AppLog
 import com.liyifan.oneframe.widget.ContinueWatchingWidgetProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,12 +83,29 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 private data class ThemeConfig(
     val themeId: AppThemeId,
     val followSystemTheme: Boolean,
     val fontScale: Float,
 )
+
+private data class StartupContentState(
+    val themeId: AppThemeId,
+    val followSystemTheme: Boolean,
+    val fontScale: Float,
+    val resolvedThemeId: AppThemeId,
+)
+
+/**
+ * 带 savedInstanceState 重建时判断是否应处理当前 Intent：
+ * 指纹为空（无入口载荷）或与已处理指纹相同（旧启动 Intent 被系统还原）时跳过，仅新载荷返回 true。
+ */
+internal fun shouldHandleRestoredIncomingIntent(
+    incomingFingerprint: String?,
+    handledFingerprint: String?,
+): Boolean = !incomingFingerprint.isNullOrBlank() && incomingFingerprint != handledFingerprint
 
 class MainActivity : ComponentActivity() {
     private val pendingShortcut = MutableStateFlow<AppShortcut?>(null)
@@ -97,6 +115,8 @@ class MainActivity : ComponentActivity() {
     private var deepLinkRequestId = 0L
     private var shortcutRefreshJob: Job? = null
     private var observedPipPlayer: Player? = null
+    private var lastHandledIntentFingerprint: String? = null
+    private var startupPrefsLoaded: Boolean = false
 
     private val pipPlayerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -116,7 +136,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        AppShortcut.fromAction(intent.action)?.let { pendingShortcut.value = it }
         handleIncomingIntent(intent)
     }
 
@@ -133,6 +152,7 @@ class MainActivity : ComponentActivity() {
         }
         outState.putLong(STATE_EXTERNAL_REQUEST_ID, externalMediaRequestId)
         outState.putLong(STATE_DEEP_LINK_REQUEST_ID, deepLinkRequestId)
+        outState.putString(STATE_HANDLED_INTENT_FINGERPRINT, lastHandledIntentFingerprint)
         super.onSaveInstanceState(outState)
     }
 
@@ -159,15 +179,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 先分流 oneframe:// 应用内深链，其余 VIEW/SEND 交给外部媒体流程；两条路径都重置 Intent 防重播。 */
+    /** 先分流快捷方式与 oneframe:// 应用内深链，其余 VIEW/SEND 交给外部媒体流程；消费后重置 Intent 并记录指纹防重播。 */
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
-        if (intent.action == Intent.ACTION_VIEW &&
+        val action = intent.action ?: return
+        AppShortcut.fromAction(action)?.let { shortcut ->
+            lastHandledIntentFingerprint = incomingIntentFingerprint(intent)
+            pendingShortcut.value = shortcut
+            setIntent(Intent(Intent.ACTION_MAIN))
+            return
+        }
+        if (action == Intent.ACTION_VIEW &&
             intent.data?.scheme.equals(DeepLinkPolicy.SCHEME, ignoreCase = true)
         ) {
             val raw = intent.dataString ?: intent.data?.toString()
+            val fingerprint = incomingIntentFingerprint(intent)
             setIntent(Intent(Intent.ACTION_MAIN))
             if (raw != null) {
+                lastHandledIntentFingerprint = fingerprint
                 pendingDeepLink.value = PendingDeepLink(
                     raw = raw,
                     requestId = ++deepLinkRequestId,
@@ -187,6 +216,7 @@ class MainActivity : ComponentActivity() {
         ) {
             return
         }
+        lastHandledIntentFingerprint = incomingIntentFingerprint(intent)
         val candidateUris: List<String> = when (action) {
             Intent.ACTION_VIEW -> listOfNotNull(
                 intent.data ?: intent.clipData
@@ -220,6 +250,45 @@ class MainActivity : ComponentActivity() {
             mimeType = mimeType,
             requestId = ++externalMediaRequestId,
         )
+    }
+
+    /** 入口载荷指纹：用于在带 savedInstanceState 重建时区分已消费旧 Intent 与新分享/深链/快捷方式。 */
+    private fun incomingIntentFingerprint(intent: Intent?): String? {
+        if (intent == null) return null
+        val action = intent.action ?: return null
+        if (AppShortcut.fromAction(action) != null) return "shortcut:$action"
+        if (action == Intent.ACTION_VIEW &&
+            intent.data?.scheme.equals(DeepLinkPolicy.SCHEME, ignoreCase = true)
+        ) {
+            return "deeplink:${intent.dataString ?: intent.data?.toString().orEmpty()}"
+        }
+        if (action != Intent.ACTION_VIEW &&
+            action != Intent.ACTION_SEND &&
+            action != Intent.ACTION_SEND_MULTIPLE
+        ) {
+            return null
+        }
+        val candidateUris: List<String> = when (action) {
+            Intent.ACTION_VIEW -> listOfNotNull(
+                intent.data ?: intent.clipData
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.uri,
+            ).map { it.toString() }
+
+            Intent.ACTION_SEND -> extractSharedUris(intent, multiple = false).map { it.toString() }
+            else -> extractSharedUris(intent, multiple = true).map { it.toString() }
+        }
+        return buildString {
+            append("external:")
+            append(action)
+            append('|')
+            append(intent.type.orEmpty())
+            append('|')
+            append(intent.dataString.orEmpty())
+            append('|')
+            append(candidateUris.joinToString("\u0001"))
+        }
     }
 
     /** 外部 content:// URI 的持久授权走系统 IPC，移到进程级 IO 作用域避免阻塞 onCreate 主线程。 */
@@ -372,6 +441,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun maybeEnterAutoPip() {
+        if (!startupPrefsLoaded) return
         if (!supportsAutoPictureInPicture()) return
         if (PipModeState.isAppInitiatedActivityLaunchMarked()) return
         val container = (application as? OneFrameApplication)?.container ?: return
@@ -432,6 +502,7 @@ class MainActivity : ComponentActivity() {
 
     /** 按当前播放状态与视频宽高比更新 PiP 参数：API 31+ 开启 AutoEnter 与无缝合缩放，并挂载播放/跳转 RemoteAction。 */
     private fun updatePictureInPictureParams() {
+        if (!startupPrefsLoaded) return
         if (!supportsAutoPictureInPicture()) return
         val container = (application as? OneFrameApplication)?.container ?: return
         val player = observedPlaybackPlayerForPip()
@@ -515,7 +586,7 @@ class MainActivity : ComponentActivity() {
         requestCode: Int,
         action: String,
     ): RemoteAction {
-        val intent = Intent(this, PlaybackService::class.java).setAction(action)
+        val intent = PlaybackService.createCommandIntent(this, action)
         val pendingIntent = PendingIntent.getService(
             this,
             requestCode,
@@ -543,24 +614,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 在 super.onCreate 前读取上次主题并应用对应启动窗口样式，避免冷启动首帧先闪默认浅色。 */
-    private fun applyStartupTheme() {
-        val prefs = runCatching {
-            getSharedPreferences(SettingsCodec.PREFERENCES_NAME, MODE_PRIVATE)
-        }.getOrNull()
-        val storedKey = prefs?.let {
-            runCatching { it.getString(SettingsCodec.KEY_THEME, null) }.getOrNull()
-        }
-        val followSystem = prefs?.let {
-            runCatching {
-                it.getBoolean(SettingsCodec.KEY_FOLLOW_SYSTEM_THEME, false)
-            }.getOrDefault(false)
-        } ?: false
-        val systemDark = (resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val resolved = StartupThemePolicy.resolve(storedKey, followSystem, systemDark)
-        setTheme(resolved.startupThemeStyle())
-    }
+    /** 安装 SplashScreen 前按系统深浅设置默认启动样式（仅读配置无磁盘 I/O），待异步预读后再切换为持久主题。 */
+    private fun defaultStartupThemeStyle(systemDark: Boolean): Int =
+        if (systemDark) R.style.Theme_OneFrame_Splash_ZincDark else R.style.Theme_OneFrame_Splash_ZincLight
 
     private fun AppThemeId.startupThemeStyle(): Int = when (this) {
         AppThemeId.ZINC_LIGHT -> R.style.Theme_OneFrame_Splash_ZincLight
@@ -575,27 +631,64 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        applyStartupTheme()
-        installSplashScreen()
+        val startupSystemDark = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        setTheme(defaultStartupThemeStyle(startupSystemDark))
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            pendingShortcut.value = AppShortcut.fromAction(intent?.action)
             handleIncomingIntent(intent)
         } else {
             restorePendingPayloads(savedInstanceState)
+            lastHandledIntentFingerprint = savedInstanceState.getString(STATE_HANDLED_INTENT_FINGERPRINT)
+            val incomingFingerprint = incomingIntentFingerprint(intent)
+            if (shouldHandleRestoredIncomingIntent(incomingFingerprint, lastHandledIntentFingerprint)) {
+                handleIncomingIntent(intent)
+            }
         }
         val container = (application as OneFrameApplication).container
-        val initialSettings = container.settingsRepository.settings.value
-        val initialSystemDark = (resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val initialTheme = if (initialSettings.followSystemTheme) {
-            initialSettings.themeId.resolveThemeId(initialSystemDark)
-        } else {
-            initialSettings.themeId
-        }
-        val initialPalette = initialTheme.toPalette()
-        applyEdgeToEdgeAppearance(initialPalette.isLight)
+        val startupContent = mutableStateOf<StartupContentState?>(null)
+        val startupLoaded = CompletableDeferred<Unit>()
+        val splashDismissed = AtomicBoolean(false)
+        splashScreen.setKeepOnScreenCondition { !splashDismissed.get() }
         lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                try {
+                    val settings = container.settingsRepository.settings.value
+                    val resolvedThemeId = StartupThemePolicy.resolve(
+                        storedThemeKey = settings.themeId.storageKey,
+                        followSystemTheme = settings.followSystemTheme,
+                        systemDark = startupSystemDark,
+                    )
+                    StartupContentState(
+                        themeId = settings.themeId,
+                        followSystemTheme = settings.followSystemTheme,
+                        fontScale = settings.fontScale,
+                        resolvedThemeId = resolvedThemeId,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    AppLog.w(TAG, "异步预读启动主题失败，回退默认主题", error)
+                    StartupContentState(
+                        themeId = AppThemeId.ZINC_LIGHT,
+                        followSystemTheme = false,
+                        fontScale = 1f,
+                        resolvedThemeId = AppThemeId.ZINC_LIGHT,
+                    )
+                }
+            }
+            val palette = loaded.resolvedThemeId.toPalette()
+            setTheme(loaded.resolvedThemeId.startupThemeStyle())
+            applyEdgeToEdgeAppearance(palette.isLight)
+            window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+            startupPrefsLoaded = true
+            startupContent.value = loaded
+            startupLoaded.complete(Unit)
+            splashDismissed.set(true)
+        }
+        lifecycleScope.launch {
+            startupLoaded.await()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
                     PipModeState.videoActive,
@@ -611,70 +704,73 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            val themeConfigFlow = remember(container) {
-                container.settingsRepository.settings
-                    .map { settings ->
-                        ThemeConfig(
-                            themeId = settings.themeId,
-                            followSystemTheme = settings.followSystemTheme,
-                            fontScale = settings.fontScale,
-                        )
-                    }
-                    .distinctUntilChanged()
-            }
-            val themeConfig by themeConfigFlow.collectAsStateWithLifecycle(
-                initialValue = ThemeConfig(
-                    themeId = initialSettings.themeId,
-                    followSystemTheme = initialSettings.followSystemTheme,
-                    fontScale = initialSettings.fontScale,
-                ),
-            )
-            val shortcut by pendingShortcut.collectAsStateWithLifecycle()
-            val externalMedia by pendingExternalMedia.collectAsStateWithLifecycle()
-            val deepLink by pendingDeepLink.collectAsStateWithLifecycle()
-            val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
-            val systemDark = isSystemInDarkTheme()
-            val effectiveThemeId = if (themeConfig.followSystemTheme) {
-                themeConfig.themeId.resolveThemeId(systemDark)
-            } else {
-                themeConfig.themeId
-            }
-            val palette = remember(effectiveThemeId) { effectiveThemeId.toPalette() }
-            val playbackEngineProvider = remember(container) {
-                { container.playbackEngine }
-            }
-            LaunchedEffect(palette.isLight) {
-                applyEdgeToEdgeAppearance(palette.isLight)
-            }
-            LaunchedEffect(palette.background) {
-                window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
-            }
-            CompositionLocalProvider(
-                LocalThumbnailStore provides container.thumbnailStore,
-                LocalPlaybackEngineProvider provides playbackEngineProvider,
-                LocalAppSettingsRepository provides container.settingsRepository,
-                LocalMediaRepository provides container.repository,
-                LocalUpdateManager provides container.updateManager,
-            ) {
-                OneFrameTheme(
-                    themeId = themeConfig.themeId,
-                    followSystemTheme = themeConfig.followSystemTheme,
-                    fontScale = themeConfig.fontScale,
+            val startup = startupContent.value
+            if (startup != null) {
+                val themeConfigFlow = remember(container) {
+                    container.settingsRepository.settings
+                        .map { settings ->
+                            ThemeConfig(
+                                themeId = settings.themeId,
+                                followSystemTheme = settings.followSystemTheme,
+                                fontScale = settings.fontScale,
+                            )
+                        }
+                        .distinctUntilChanged()
+                }
+                val themeConfig by themeConfigFlow.collectAsStateWithLifecycle(
+                    initialValue = ThemeConfig(
+                        themeId = startup.themeId,
+                        followSystemTheme = startup.followSystemTheme,
+                        fontScale = startup.fontScale,
+                    ),
+                )
+                val shortcut by pendingShortcut.collectAsStateWithLifecycle()
+                val externalMedia by pendingExternalMedia.collectAsStateWithLifecycle()
+                val deepLink by pendingDeepLink.collectAsStateWithLifecycle()
+                val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
+                val systemDark = isSystemInDarkTheme()
+                val effectiveThemeId = if (themeConfig.followSystemTheme) {
+                    themeConfig.themeId.resolveThemeId(systemDark)
+                } else {
+                    themeConfig.themeId
+                }
+                val palette = remember(effectiveThemeId) { effectiveThemeId.toPalette() }
+                val playbackEngineProvider = remember(container) {
+                    { container.playbackEngine }
+                }
+                LaunchedEffect(palette.isLight) {
+                    applyEdgeToEdgeAppearance(palette.isLight)
+                }
+                LaunchedEffect(palette.background) {
+                    window.setBackgroundDrawable(ColorDrawable(palette.background.toArgb()))
+                }
+                CompositionLocalProvider(
+                    LocalThumbnailStore provides container.thumbnailStore,
+                    LocalPlaybackEngineProvider provides playbackEngineProvider,
+                    LocalAppSettingsRepository provides container.settingsRepository,
+                    LocalMediaRepository provides container.repository,
+                    LocalUpdateManager provides container.updateManager,
                 ) {
-                    UpdateLifecycleEffect(container.updateManager)
-                    Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
-                        AppNavHost(
-                            dependencies = container,
-                            pendingShortcut = shortcut,
-                            onShortcutHandled = { pendingShortcut.value = null },
-                            pendingExternalMedia = externalMedia,
-                            onExternalMediaHandled = { pendingExternalMedia.value = null },
-                            pendingDeepLink = deepLink,
-                            onDeepLinkHandled = { pendingDeepLink.value = null },
-                        )
-                        if (!isInPip) {
-                            UpdateStatusBannerHost(container.updateManager)
-                            UpdatePromptHost(container.updateManager)
+                    OneFrameTheme(
+                        themeId = themeConfig.themeId,
+                        followSystemTheme = themeConfig.followSystemTheme,
+                        fontScale = themeConfig.fontScale,
+                    ) {
+                        UpdateLifecycleEffect(container.updateManager)
+                        Box(modifier = Modifier.fillMaxSize().background(palette.background)) {
+                            AppNavHost(
+                                dependencies = container,
+                                pendingShortcut = shortcut,
+                                onShortcutHandled = { pendingShortcut.value = null },
+                                pendingExternalMedia = externalMedia,
+                                onExternalMediaHandled = { pendingExternalMedia.value = null },
+                                pendingDeepLink = deepLink,
+                                onDeepLinkHandled = { pendingDeepLink.value = null },
+                            )
+                            if (!isInPip) {
+                                UpdateStatusBannerHost(container.updateManager)
+                                UpdatePromptHost(container.updateManager)
+                            }
                         }
                     }
                 }
@@ -693,6 +789,7 @@ class MainActivity : ComponentActivity() {
         const val STATE_PENDING_DEEP_LINK_REQUEST_ID = "main_pending_deep_link_request_id"
         const val STATE_EXTERNAL_REQUEST_ID = "main_external_request_id"
         const val STATE_DEEP_LINK_REQUEST_ID = "main_deep_link_request_id"
+        const val STATE_HANDLED_INTENT_FINGERPRINT = "main_handled_intent_fingerprint"
         const val PIP_REQUEST_TOGGLE = 10
         const val PIP_REQUEST_REWIND = 11
         const val PIP_REQUEST_FORWARD = 12

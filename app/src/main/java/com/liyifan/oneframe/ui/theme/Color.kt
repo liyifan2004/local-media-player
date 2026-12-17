@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary/OverlayTextMuted 64% 白、OverlayTextEmphasized 86% 白、OverlayIconSecondary 88% 白、OverlayPillScrim 78% 黑、ControlOverlayDim 30% 黑、IncognitoBadgeScrim 68% 黑、LockOverlayScrim 82% 黑、StateViewScrim 70% 黑、StateViewScrimDense 84% 黑、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、playerAudioSeekBarColors 音频进度派生配色、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
 [POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack 对 surface/background/surfaceElevated ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -306,6 +306,33 @@ object MediaOverlayTokens {
     /** 媒体遮罩上的主文字与次级文字固定色。 */
     val OverlayTextPrimary = Color.White
     val OverlayTextSecondary = Color.White.copy(alpha = 0.78f)
+
+    /** 视频底栏次级文字：64% 白，叠在最低 80% 黑底栏遮罩与纯白画面合成底上对比 ≥4.5:1。 */
+    val OverlayTextMuted = Color.White.copy(alpha = 0.64f)
+
+    /** 视频步进按钮等强调标签：86% 白，高于 OverlayTextSecondary 的次级层级。 */
+    val OverlayTextEmphasized = Color.White.copy(alpha = 0.86f)
+
+    /** 视频遮罩上的次级图标与按钮着色：88% 白，对遮罩合成底 ≥3:1。 */
+    val OverlayIconSecondary = Color.White.copy(alpha = 0.88f)
+
+    /** 播放器 HUD 胶囊、手势提示与长按倍速胶囊底：78% 黑，白字在纯白画面上 ≥4.5:1。 */
+    val OverlayPillScrim = Color.Black.copy(alpha = 0.78f)
+
+    /** 视频控制层出现时的全屏弱化遮罩：30% 黑，保留画面同时提亮前景白字。 */
+    val ControlOverlayDim = Color.Black.copy(alpha = 0.30f)
+
+    /** 视频无痕播放徽标底：68% 黑，白字在纯白画面上 ≥4.5:1。 */
+    val IncognitoBadgeScrim = Color.Black.copy(alpha = 0.68f)
+
+    /** 播放器锁定浮层全屏遮罩：82% 黑，白图标与提示文字在亮画面上仍 >9:1。 */
+    val LockOverlayScrim = Color.Black.copy(alpha = 0.82f)
+
+    /** 播放终态遮罩：70% 黑，配合表面卡片与白字保持可读。 */
+    val StateViewScrim = Color.Black.copy(alpha = 0.70f)
+
+    /** 播放错误遮罩加重档：84% 黑，强调不可用状态并压暗画面干扰。 */
+    val StateViewScrimDense = Color.Black.copy(alpha = 0.84f)
 
     /** 媒体暗遮罩上的主按钮底色与内容色：全主题固定白底 + 深墨内容，边界与文字 ≥4.5:1。 */
     val OverlayPrimaryBackground = Color.White

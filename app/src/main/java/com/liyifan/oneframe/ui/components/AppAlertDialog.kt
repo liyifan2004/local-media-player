@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、platform.LocalFocusManager、graphics.Color、graphics.Shape、unit.Dp、window.DialogProperties）；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
-[OUTPUT]: 导出 AppAlertDialog（标准 AlertDialog 同构包装与自定义 content 重载）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
-[POS]: ui/components 的统一对话框包装。TV/键盘输入下在打开后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败重试一次并回退到另一个按钮，仍失败经 moveFocusOrClear 兜底；关闭时经 returnFocusRequester 归还打开前节点，未提供 returnFocusRequester 或请求抛出失败时均按 moveFocusOrClear 兜底，避免焦点悬空；保留 Material3 对话框形状、配色、圆角与全部原参数，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，已观测目标以实际 hasFocus 判定，未观测外部目标以 focusRequester 请求是否抛出判定并重试一次，不覆盖调用方自身聚焦逻辑。
+[INPUT]: 依赖 Compose Material3（AlertDialog、AlertDialogDefaults、BasicAlertDialog、ExperimentalMaterial3Api、MaterialTheme、Surface、Text）、foundation.layout.Box、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui（Modifier、focus.FocusRequester、focus.focusProperties、focus.focusTarget、focus.onFocusChanged、graphics.Color、graphics.Shape、platform.LocalFocusManager、semantics.heading、semantics.semantics、text.TextStyle、unit.Dp、window.DialogProperties）；依赖同包 rememberTelevisionOrKeyboardInput、initialFocusGroup、FocusObservationRegistry、requestFocusBestEffort、moveFocusOrClear、restoreFocusOrFallback
+[OUTPUT]: 导出 AppAlertDialog（标准 AlertDialog 同构包装与自定义 content 重载，标准 title 统一包裹为合并 heading 语义节点）、AppDialogTitle（自定义内容对话框标题统一入口，带 heading 语义）、AlertDialogInitialFocus（CONFIRM/DISMISS/NONE）与 rememberFocusReturnOnDismiss(visible, restoreRequester, enabled)
+[POS]: ui/components 的统一对话框包装。TV/键盘输入下在弹窗内容自身的 FocusManager 内于打开后确定性聚焦确认或取消按钮（危险操作默认取消、输入弹窗设为 NONE 保留输入框焦点），以按钮容器 onFocusChanged 的真实 FocusState.hasFocus 判定成败，失败重试一次并回退到另一个按钮，仍失败经弹窗内 moveFocusOrClear 兜底，避免跳出弹窗落到遮罩后的父窗口；关闭时仅在显式提供 returnFocusRequester 时经它归还打开前节点（请求失败由 restoreFocusOrFallback 兜底），未提供时不调用父窗 moveFocus，保留父窗打开前焦点避免跳回顶部；标准 title 槽统一经 mergeDescendants + heading 语义包裹，调用方自有标题可复用 AppDialogTitle 或传入 title 槽，合并节点只声明一次 heading 不重复播报；保留 Material3 对话框形状、配色、圆角与全部原参数，ui/ 下所有 AlertDialog 唯一入口；rememberFocusReturnOnDismiss 仅在显式请求失败时兜底，已观测目标以实际 hasFocus 判定，未观测外部目标以 focusRequester 请求是否抛出判定并重试一次，不覆盖调用方自身聚焦逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,7 +12,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +32,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
 
@@ -41,9 +46,28 @@ enum class AlertDialogInitialFocus {
 }
 
 /**
+ * 自定义内容对话框的标题统一入口：设置 titleLarge 样式并声明 heading 语义。
+ * 与 [AppAlertDialog] 标准标题槽的合并 heading 语义同源，避免调用方重复声明。
+ */
+@Composable
+fun AppDialogTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleLarge,
+    color: Color = Color.Unspecified,
+) {
+    Text(
+        text = text,
+        modifier = modifier.semantics { heading() },
+        style = style,
+        color = color,
+    )
+}
+
+/**
  * 统一确认对话框包装：保留 Material3 AlertDialog 全部参数与默认外观，
  * 在 TV/键盘输入下把焦点确定性落到 [initialFocus] 指定按钮的焦点组，
- * 关闭时优先把焦点归还给 [returnFocusRequester]（打开弹窗的触发控件），失败则清焦点回退安全。
+ * 关闭时仅在提供 [returnFocusRequester] 时归还焦点，未提供时保留父窗口原有焦点。
  */
 @Composable
 fun AppAlertDialog(
@@ -67,61 +91,31 @@ fun AppAlertDialog(
     val confirmFocusRequester = remember { FocusRequester() }
     val dismissFocusRequester = remember { FocusRequester() }
     val focusRequestEnabled = rememberTelevisionOrKeyboardInput()
-    val focusManager = LocalFocusManager.current
+    val parentFocusManager = LocalFocusManager.current
     val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)
     val currentFocusRequestEnabled by rememberUpdatedState(focusRequestEnabled)
     var confirmButtonHasFocus by remember { mutableStateOf(false) }
     var dismissButtonHasFocus by remember { mutableStateOf(false) }
-
-    LaunchedEffect(initialFocus, focusRequestEnabled, dismissButton != null) {
-        if (!focusRequestEnabled || initialFocus == AlertDialogInitialFocus.NONE) {
-            return@LaunchedEffect
-        }
-        val preferred = if (initialFocus == AlertDialogInitialFocus.DISMISS && dismissButton != null) {
-            dismissFocusRequester
-        } else {
-            confirmFocusRequester
-        }
-        val fallback = if (preferred === confirmFocusRequester && dismissButton != null) {
-            dismissFocusRequester
-        } else {
-            confirmFocusRequester
-        }
-        val preferredHasFocus: () -> Boolean = if (preferred === confirmFocusRequester) {
-            { confirmButtonHasFocus }
-        } else {
-            { dismissButtonHasFocus }
-        }
-        val fallbackHasFocus: () -> Boolean = if (fallback === confirmFocusRequester) {
-            { confirmButtonHasFocus }
-        } else {
-            { dismissButtonHasFocus }
-        }
-        confirmButtonHasFocus = false
-        dismissButtonHasFocus = false
-        withFrameNanos { }
-        runCatching { preferred.requestFocus() }
-        withFrameNanos { }
-        var focused = preferredHasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { preferred.requestFocus() }
-            withFrameNanos { }
-            focused = preferredHasFocus()
-        }
-        if (!focused) {
-            runCatching { fallback.requestFocus() }
-            withFrameNanos { }
-            if (!fallbackHasFocus()) {
-                focusManager.moveFocusOrClear()
+    val titleContent = title
+    val renderedTitle: (@Composable () -> Unit)? = if (titleContent != null) {
+        {
+            Box(
+                modifier = Modifier.semantics(mergeDescendants = true) { heading() },
+            ) {
+                titleContent()
             }
         }
+    } else {
+        null
     }
 
     DisposableEffect(Unit) {
         onDispose {
             if (!currentFocusRequestEnabled) return@onDispose
-            focusManager.restoreFocusOrFallback(currentReturnFocusRequester)
+            val focusManager = parentFocusManager
+            if (currentReturnFocusRequester != null) {
+                focusManager.restoreFocusOrFallback(currentReturnFocusRequester)
+            }
         }
     }
 
@@ -133,6 +127,53 @@ fun AppAlertDialog(
                     .onFocusChanged { confirmButtonHasFocus = it.hasFocus }
                     .initialFocusGroup(confirmFocusRequester),
             ) {
+                val focusManager = LocalFocusManager.current
+                LaunchedEffect(initialFocus, focusRequestEnabled, dismissButton != null) {
+                    if (!focusRequestEnabled || initialFocus == AlertDialogInitialFocus.NONE) {
+                        return@LaunchedEffect
+                    }
+                    val preferred = if (
+                        initialFocus == AlertDialogInitialFocus.DISMISS && dismissButton != null
+                    ) {
+                        dismissFocusRequester
+                    } else {
+                        confirmFocusRequester
+                    }
+                    val fallback = if (preferred === confirmFocusRequester && dismissButton != null) {
+                        dismissFocusRequester
+                    } else {
+                        confirmFocusRequester
+                    }
+                    val preferredHasFocus: () -> Boolean = if (preferred === confirmFocusRequester) {
+                        { confirmButtonHasFocus }
+                    } else {
+                        { dismissButtonHasFocus }
+                    }
+                    val fallbackHasFocus: () -> Boolean = if (fallback === confirmFocusRequester) {
+                        { confirmButtonHasFocus }
+                    } else {
+                        { dismissButtonHasFocus }
+                    }
+                    confirmButtonHasFocus = false
+                    dismissButtonHasFocus = false
+                    withFrameNanos { }
+                    runCatching { preferred.requestFocus() }
+                    withFrameNanos { }
+                    var focused = preferredHasFocus()
+                    if (!focused) {
+                        withFrameNanos { }
+                        runCatching { preferred.requestFocus() }
+                        withFrameNanos { }
+                        focused = preferredHasFocus()
+                    }
+                    if (!focused) {
+                        runCatching { fallback.requestFocus() }
+                        withFrameNanos { }
+                        if (!fallbackHasFocus()) {
+                            focusManager.moveFocusOrClear()
+                        }
+                    }
+                }
                 confirmButton()
             }
         },
@@ -149,7 +190,7 @@ fun AppAlertDialog(
             }
         },
         icon = icon,
-        title = title,
+        title = renderedTitle,
         text = text,
         shape = shape,
         containerColor = containerColor,
@@ -180,34 +221,18 @@ fun AppAlertDialog(
     content: @Composable () -> Unit,
 ) {
     val focusRequestEnabled = rememberTelevisionOrKeyboardInput()
-    val focusManager = LocalFocusManager.current
+    val parentFocusManager = LocalFocusManager.current
     val currentReturnFocusRequester by rememberUpdatedState(returnFocusRequester)
     val currentFocusRequestEnabled by rememberUpdatedState(focusRequestEnabled)
     var contentHasFocus by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialFocusRequester, focusRequestEnabled) {
-        if (!focusRequestEnabled) return@LaunchedEffect
-        val requester = initialFocusRequester ?: return@LaunchedEffect
-        contentHasFocus = false
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = contentHasFocus
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = contentHasFocus
-        }
-        if (!focused) {
-            focusManager.moveFocusOrClear()
-        }
-    }
-
     DisposableEffect(Unit) {
         onDispose {
             if (!currentFocusRequestEnabled) return@onDispose
-            focusManager.restoreFocusOrFallback(currentReturnFocusRequester)
+            val focusManager = parentFocusManager
+            if (currentReturnFocusRequester != null) {
+                focusManager.restoreFocusOrFallback(currentReturnFocusRequester)
+            }
         }
     }
 
@@ -215,6 +240,7 @@ fun AppAlertDialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
+        val dialogFocusManager = LocalFocusManager.current
         Surface(
             modifier = modifier,
             shape = shape,
@@ -229,6 +255,24 @@ fun AppAlertDialog(
                     .focusTarget(),
                 propagateMinConstraints = true,
             ) {
+                LaunchedEffect(initialFocusRequester, focusRequestEnabled) {
+                    if (!focusRequestEnabled) return@LaunchedEffect
+                    val requester = initialFocusRequester ?: return@LaunchedEffect
+                    contentHasFocus = false
+                    withFrameNanos { }
+                    runCatching { requester.requestFocus() }
+                    withFrameNanos { }
+                    var focused = contentHasFocus
+                    if (!focused) {
+                        withFrameNanos { }
+                        runCatching { requester.requestFocus() }
+                        withFrameNanos { }
+                        focused = contentHasFocus
+                    }
+                    if (!focused) {
+                        dialogFocusManager.moveFocusOrClear()
+                    }
+                }
                 content()
             }
         }

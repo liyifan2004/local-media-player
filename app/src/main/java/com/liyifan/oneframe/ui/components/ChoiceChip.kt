@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 的 background、selectable、layout、shape、semantics.Role、LocalIndication；依赖 material3.Text、MaterialTheme；依赖 runtime（Composable、CompositionLocalProvider）；依赖 ui.theme（AppComponentTokens、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）
-[OUTPUT]: 导出 ChoiceChip 文本简写与内容槽两个重载（实色强调已选态、未选态 controlBorder 1dp 描边、默认 AppShapes.small 圆角、焦点环按 shape 推导圆角、统一 48dp 最小宽度与高度、可配置 role 语义含 Role.Button、文字简写使用 labelMedium 默认 12sp Medium 字重且最多两行不截断、内容槽支持图标/计数等自定义内容）
-[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，焦点环经 rememberAppFocusIndicationForShape 按实际 shape 对齐圆角，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供，操作型芯片可传 Role.Button）；短标签也保证 48dp 最小宽高触控热区；需要图标或计数时使用 content 槽重载。
+[INPUT]: 依赖 Compose foundation 的 background、border、selectable、layout、shape、semantics.Role、LocalIndication；依赖 material3.Text、LocalContentColor、MaterialTheme；依赖 runtime（Composable、CompositionLocalProvider）；依赖 ui.theme（AppComponentTokens、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）
+[OUTPUT]: 导出 ChoiceChip 文本简写与内容槽两个重载（实色强调已选态、未选态 controlBorder 1dp 描边、enabled=false 时 surface 底 + borderSubtle 描边 + textTertiary 内容的明显禁用外观、默认 AppShapes.small 圆角、焦点环按 shape 推导圆角、统一 48dp 最小宽度与高度、可配置 role 语义含 Role.Button、文字简写使用 labelMedium 默认 12sp Medium 字重且最多两行不截断、内容槽支持图标/计数等自定义内容并经 LocalContentColor 同步禁用/选中文本色）
+[POS]: ui/components 的选项控件。设置页分段选项、倍速与音量预设、定时选项共用，默认圆角跟随主题形状体系，焦点环经 rememberAppFocusIndicationForShape 按实际 shape 对齐圆角，可选传入其他 Shape 或 role（独立开关可传 Role.Switch 配合 toggleable 语义由调用方提供，操作型芯片可传 Role.Button）；短标签也保证 48dp 最小宽高触控热区；需要图标或计数时使用 content 槽重载；禁用态（enabled=false）不响应点击/选择并切换为中性禁用底色、边框与文本色。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +28,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.rememberAppFocusIndicationForShape
@@ -42,9 +43,12 @@ fun ChoiceChip(
     shape: Shape = MaterialTheme.shapes.small,
     expand: Boolean = false,
     role: Role = Role.RadioButton,
+    enabled: Boolean = true,
 ) {
+    val textColor = choiceChipContentColor(selected = selected, enabled = enabled)
     ChoiceChipContent(
         selected = selected,
+        enabled = enabled,
         onClick = onClick,
         modifier = modifier,
         shape = shape,
@@ -54,7 +58,7 @@ fun ChoiceChip(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) appColors.onAccent else appColors.textSecondary,
+                color = textColor,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -71,10 +75,12 @@ fun ChoiceChip(
     shape: Shape = MaterialTheme.shapes.small,
     expand: Boolean = false,
     role: Role = Role.RadioButton,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     ChoiceChipContent(
         selected = selected,
+        enabled = enabled,
         onClick = onClick,
         modifier = modifier,
         shape = shape,
@@ -85,8 +91,16 @@ fun ChoiceChip(
 }
 
 @Composable
+private fun choiceChipContentColor(selected: Boolean, enabled: Boolean) = when {
+    !enabled -> appColors.textTertiary
+    selected -> appColors.onAccent
+    else -> appColors.textSecondary
+}
+
+@Composable
 private fun ChoiceChipContent(
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
     shape: Shape,
@@ -98,20 +112,31 @@ private fun ChoiceChipContent(
         shape = shape,
         drawPressOverlay = true,
     )
-    CompositionLocalProvider(LocalIndication provides focusIndication) {
+    val containerColor = when {
+        !enabled -> appColors.surface
+        selected -> appColors.accent
+        else -> appColors.surfaceElevated
+    }
+    val contentColor = choiceChipContentColor(selected = selected, enabled = enabled)
+    val borderColor = if (enabled) appColors.controlBorder else appColors.borderSubtle
+    CompositionLocalProvider(
+        LocalIndication provides focusIndication,
+        LocalContentColor provides contentColor,
+    ) {
         Box(
             modifier = modifier
                 .clip(shape)
-                .background(if (selected) appColors.accent else appColors.surfaceElevated)
+                .background(containerColor)
                 .then(
-                    if (selected) {
+                    if (selected && enabled) {
                         Modifier
                     } else {
-                        Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape)
+                        Modifier.border(AppComponentTokens.CardBorderWidth, borderColor, shape)
                     },
                 )
                 .selectable(
                     selected = selected,
+                    enabled = enabled,
                     role = role,
                     onClick = onClick,
                 )

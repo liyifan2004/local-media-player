@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation）
-[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
-[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction、PlayerTargetNavigationAction、resolvePlayerTargetNavigation、resolvePlayerNavigationPopUpTo）
+[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录 folderId+路径匹配复用/替换栈策略、播放器目标导航同目标保留/回退已有播放页决策、深链/外部媒体替换播放页保留 FOLDER 下层栈 popUpTo 规则、AppNavHost 目录-播放器返回栈与 DeepLinkNavigator/ShortcutNavigator 复用结构门禁）
+[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页，同 folderId 不同子目录不复用旧目录条目，深链/外部媒体替换播放页保留目录下层栈，以及继续观看快捷方式复用同目标播放器深链逻辑避免重建丢失队列状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -166,6 +166,49 @@ class PlayerNavigationPolicyTest {
                 currentEngineMediaId = null,
                 targetMediaId = 30L,
             ),
+        )
+    }
+
+    @Test
+    fun playerNavigationPreservesFolderEntryInBackStack() {
+        assertEquals(
+            "返回栈含目录时必须保留目录下层栈",
+            Routes.FOLDER,
+            resolvePlayerNavigationPopUpTo(listOf(Routes.HOME, Routes.FOLDER, Routes.PLAYER)),
+        )
+        assertEquals(
+            "仅目录与播放页时保留目录",
+            Routes.FOLDER,
+            resolvePlayerNavigationPopUpTo(listOf(Routes.FOLDER, Routes.PLAYER)),
+        )
+        assertEquals(
+            "返回栈无目录时回退首页",
+            Routes.HOME,
+            resolvePlayerNavigationPopUpTo(listOf(Routes.HOME, Routes.PLAYER)),
+        )
+        assertEquals(
+            "搜索页等中间页仍 popUpTo 首页",
+            Routes.HOME,
+            resolvePlayerNavigationPopUpTo(listOf(Routes.HOME, Routes.SEARCH, Routes.PLAYER)),
+        )
+        val navigation = navigationSource("DeepLinkNavigator.kt")
+        assertTrue(
+            "播放器目标导航必须经 resolvePlayerNavigationPopUpTo 决定 popUpTo 目标，不得再硬编码 popUpTo(HOME) 清空目录",
+            navigation.contains("resolvePlayerNavigationPopUpTo(") &&
+                navigation.contains("popUpTo(resolvePlayerNavigationPopUpTo(backStackRoutes))") &&
+                !Regex("""navController\.navigate\(Routes\.player\([^)]*\)\)\s*\{\s*popUpTo\(Routes\.HOME\)""")
+                    .containsMatchIn(navigation),
+        )
+        assertTrue(
+            "替换当前播放页必须 popBackStack 后经保留目录的导航助手重建播放页",
+            navigation.contains("PlayerTargetNavigationAction.REPLACE_CURRENT_PLAYER -> navController.popBackStack()") &&
+                navigation.contains("navigateToPlayerPreservingFolder(navController, targetMediaId)"),
+        )
+        val externalResolver = navigationSource("ExternalMediaResolver.kt")
+        assertTrue(
+            "外部媒体替换播放页必须经 navigateToPlayerPreservingFolder 保留目录下层栈",
+            externalResolver.contains("navigateToPlayerPreservingFolder(navController, EXTERNAL_MEDIA_ID)") &&
+                !externalResolver.contains("popUpTo(Routes.HOME)"),
         )
     }
 
