@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.semantics（Role、LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（speed/volumeLevel 为 provider lambda，位置/缓冲/时长/定时由 lambda 延迟读取，支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字取 OverlayTextEmphasized、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标透明度统一取 OverlayTextMuted.alpha；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏页面内可点击标题带 heading 语义与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊与长按倍速提示使用 MediaOverlayTokens 固定遮罩底（HUD 取 OverlayPillScrim、长按提示取 LockHintScrim）与 OverlayTextPrimary 文本，深色遮罩次级文字取 OverlayTextMuted、步长文字取 OverlayTextEmphasized、锁入口与工具按钮着色取 OverlayIconSecondary，禁用图标透明度统一取 OverlayTextMuted.alpha；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏标题为不可点击的纯标题块，仅保留 heading 语义，打开所在文件夹入口由设置弹层与音频目录行提供；顶栏全屏旋转动画以 State 传入参数并在图标 graphicsLayer lambda 内读取，避免每帧重组顶栏；底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；底栏工具按钮经 playerUtilityButtonDescription 把功能标签与当前数值（如「播放音量 100%」「播放速度 1.0x」）合并为可访问名称，保留 onClickLabel、tooltip 与可见数值文本；PlayerVolumeUtilityButton 与 PlayerSpeedUtilityButton 在各自叶子组合读取 volumeLevel/speed lambda，音量滑杆与倍速变化只重组对应叶子按钮；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,8 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -134,13 +134,13 @@ fun TopBarOverlay(
     onBack: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onTimerClick: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onCycleResize: () -> Unit = {},
-    onOpenDirectory: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenDirectory: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onTracksClick: () -> Unit = {},
     showPipButton: Boolean = false,
     onPipClick: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") showQueue: Boolean = true,
     @Suppress("UNUSED_PARAMETER") onQueueClick: () -> Unit = {},
-    showDirectory: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") showDirectory: Boolean = true,
     showFullscreenButton: Boolean = false,
     onFullscreenClick: () -> Unit = {},
     isLandscape: Boolean = false,
@@ -184,7 +184,7 @@ fun TopBarOverlay(
     } else {
         Modifier
     }
-    val fullscreenRotation by animateFloatAsState(
+    val fullscreenRotation = animateFloatAsState(
         targetValue = if (isLandscape) 90f else 0f,
         animationSpec = tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
         label = "fullscreen-icon-rotation",
@@ -235,12 +235,9 @@ fun TopBarOverlay(
                 titleText = titleText,
                 showFileName = showFileName,
                 relativePath = relativePath,
-                showDirectory = showDirectory,
                 stackTitleBelow = true,
                 foreground = foreground,
                 secondaryForeground = secondaryForeground,
-                downFocusModifier = downFocusModifier,
-                onOpenDirectory = onOpenDirectory,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -261,12 +258,9 @@ fun TopBarOverlay(
                     titleText = titleText,
                     showFileName = showFileName,
                     relativePath = relativePath,
-                    showDirectory = showDirectory,
                     stackTitleBelow = false,
                     foreground = foreground,
                     secondaryForeground = secondaryForeground,
-                    downFocusModifier = downFocusModifier,
-                    onOpenDirectory = onOpenDirectory,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -282,7 +276,7 @@ private data class TopBarActionParams(
     val showFullscreenButton: Boolean,
     val televisionUi: Boolean,
     val isLandscape: Boolean,
-    val fullscreenRotation: Float,
+    val fullscreenRotation: State<Float>,
     val actionTint: Color,
     val onFullscreenClick: () -> Unit,
     val showPipButton: Boolean,
@@ -320,7 +314,7 @@ private fun TopBarActionButtons(params: TopBarActionParams) {
                     },
                     contentDescription = fullscreenLabel,
                     tint = params.actionTint,
-                    modifier = Modifier.graphicsLayer { rotationZ = params.fullscreenRotation },
+                    modifier = Modifier.graphicsLayer { rotationZ = params.fullscreenRotation.value },
                 )
             }
         }
@@ -388,33 +382,13 @@ private fun TopBarTitleBlock(
     titleText: String,
     showFileName: Boolean,
     relativePath: String,
-    showDirectory: Boolean,
     stackTitleBelow: Boolean,
     foreground: Color,
     secondaryForeground: Color,
-    downFocusModifier: Modifier,
-    onOpenDirectory: () -> Unit,
     modifier: Modifier,
 ) {
-    val titleShape = MaterialTheme.shapes.extraSmall
-    val titleInteractionSource = remember { MutableInteractionSource() }
-    val titleFocusIndication = rememberAppFocusIndicationForShape(titleShape)
-    val titleModifier = if (showDirectory) {
-        modifier
-            .clip(titleShape)
-            .then(downFocusModifier)
-            .clickable(
-                interactionSource = titleInteractionSource,
-                indication = titleFocusIndication,
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.player_open_directory),
-                onClick = onOpenDirectory,
-            )
-    } else {
-        modifier
-    }
     Column(
-        modifier = titleModifier
+        modifier = modifier
             .heightIn(min = Spacing.s48)
             .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
         verticalArrangement = Arrangement.Center,

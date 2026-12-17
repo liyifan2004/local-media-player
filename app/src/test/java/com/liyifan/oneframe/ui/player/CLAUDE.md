@@ -35,6 +35,7 @@ members:
   PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈浮层 Dialog 展示 HUD/Snackbar、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、步进按钮动态 stateDescription、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录，10 个用例）
   PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外、重新输入链接弹窗 initialUrl 预填与禁用色、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口，6 个用例）
   PlayerTwelfthRoundStructureTest.kt: 第十二轮复验结构门禁与纯规则（关闭双击 seek 保留中央播放暂停、音频控件常显与返回不先隐藏、手势提示按开关动态拼接、系统回收后台 Activity 不停播、旋转保留 endedBySleepTimer、遮罩 token 与禁用透明度、常驻标题层级、ErrorOverlay 淡入与唤出层 contentDescription，8 个用例）
+  PlayerThirteenthRoundStructureTest.kt: 第十三轮复验结构门禁与纯规则（新请求准备前清除错误态与结束态并保留配置重建 ENDED 复用、顶栏标题不可点击且保留设置弹层与音频目录明确打开入口、输入设备统一复用 rememberTelevisionOrKeyboardInput、底栏实测高度在 offset lambda 布局期读取、全屏旋转 State 下沉 graphicsLayer、chrome 快照下沉效果子组合，7 个用例）
   PlayerReenterUrlSubmitPolicyTest.kt: 重新输入链接弹窗 IME 完成提交判定纯规则（合法 HTTPS 提交、空/不安全/缺主机/格式错误给出具体错误）与非法保留焦点并 error 播报源码门禁（2 个用例）
   PlayerRecordingPrefsPolicyTest.kt: 录屏结果 HUD 异步去重纯规则（等待异步偏好读取、同 id 只提示一次）与 player_recording_prefs 读写下沉 IO、初始 saveable 不读盘源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

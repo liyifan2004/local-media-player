@@ -287,7 +287,8 @@ class PlayerTenthRoundStructureTest {
             "竖屏中心控制组必须继续按底栏实测高度动态偏移",
             layout.contains("bottomControlsHeightPx = size.height") &&
                 layout.contains("portraitCenterControlsBottomPaddingDp(") &&
-                layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)"),
+                layout.contains(".offset {") &&
+                !layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)"),
         )
         val audioLayout = source("ui/player/PlayerAudioLayout.kt")
         assertTrue(

@@ -71,7 +71,9 @@ class PlayerNinthRoundStructureTest {
         )
         assertTrue(
             "竖屏中心控制组必须使用底栏实测驱动偏移而非固定预留",
-            layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)") &&
+            layout.contains(".offset {") &&
+                layout.contains("portraitCenterControlsBottomPaddingDp(") &&
+                !layout.contains(".padding(bottom = portraitCenterControlsBottomPadding)") &&
                 !layout.contains(".padding(bottom = AppPlayerLayout.bottomReserved)"),
         )
     }

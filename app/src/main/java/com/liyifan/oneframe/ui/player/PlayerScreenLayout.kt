@@ -1,15 +1,13 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、android.view.Gravity、android.view.WindowManager、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、LocalView、HapticFeedback、Dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input InputMode/Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView、ui.window（Dialog、DialogProperties、DialogWindowProvider）；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines（Dispatchers、delay、withContext）与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则）
+[INPUT]: 依赖 android.content.Context、android.view.Gravity、android.view.WindowManager、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、offset、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalLayoutDirection、LocalView、HapticFeedback、Dp、IntOffset）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input.key Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView、ui.window（Dialog、DialogProperties、DialogWindowProvider）；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components（含 rememberTelevisionOrKeyboardInput）、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines（Dispatchers、delay、withContext）与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则）
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关、onReenterExternalUrl、onRemoveCurrentMedia 与 persistentChrome 参数）与 internal GestureHintItem/gestureHintItems 纯规则与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost/SubtitleSafeAreaController/SheetFeedbackOverlay/SheetHudDialog/SheetSnackbarDialog
-[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；视频由 controlsShown（controlsVisible + 可交互条件）驱动控制层显隐，音频控件常显（!isVideo || controlsVisible）且隐藏态唤出层仅视频挂载并带 contentDescription；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度同时写入状态并经 portraitCenterControlsBottomPaddingDp 驱动竖屏中心控制组底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；底部弹层打开时 SheetFeedbackOverlay 以非聚焦浮层 Dialog 在弹层之上展示 HUD 与 Snackbar，使字幕失败/截图/录屏结果反馈可见且可操作；ErrorOverlay 经 AnimatedVisibility 以 MotionDuration.Entrance 淡入并与 EndedOverlay 一致；视频控制层遮罩使用 MediaOverlayTokens.ControlOverlayDim，常驻标题使用 OverlayTextPrimary/OverlayTextSecondary；手势提示文案经 gestureHintItems 按开启的横滑/双击/长按开关与媒体类型动态拼接资源片段；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置并经 returnFocusRequester 归还移除按钮焦点；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标并按 activeSheet 更新 lastOpenSheet，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；视频控制层隐藏时挂载带 contentDescription 的「显示播放控制」语义点击层；REC 指示条与手势提示条使用 MediaOverlayTokens 固定遮罩底与 OverlayTextPrimary 文本且提供 48dp 最小触达，REC 指示条语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好（偏好读写经 Dispatchers.IO 异步），提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
+[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；视频由 controlsShown（controlsVisible + 可交互条件）驱动控制层显隐，音频控件常显（!isVideo || controlsVisible）且隐藏态唤出层仅视频挂载并带 contentDescription；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度写入状态并在竖屏中心控制组的 offset lambda 布局期读取，经 portraitCenterControlsBottomPaddingDp 驱动底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留，避免组合期读状态引发额外重组；输入设备判定统一复用 ui.components.rememberTelevisionOrKeyboardInput；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；底部弹层打开时 SheetFeedbackOverlay 以非聚焦浮层 Dialog 在弹层之上展示 HUD 与 Snackbar，使字幕失败/截图/录屏结果反馈可见且可操作；ErrorOverlay 经 AnimatedVisibility 以 MotionDuration.Entrance 淡入并与 EndedOverlay 一致；视频控制层遮罩使用 MediaOverlayTokens.ControlOverlayDim，常驻标题使用 OverlayTextPrimary/OverlayTextSecondary；手势提示文案经 gestureHintItems 按开启的横滑/双击/长按开关与媒体类型动态拼接资源片段；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置并经 returnFocusRequester 归还移除按钮焦点；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标并按 activeSheet 更新 lastOpenSheet，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；视频控制层隐藏时挂载带 contentDescription 的「显示播放控制」语义点击层；REC 指示条与手势提示条使用 MediaOverlayTokens 固定遮罩底与 OverlayTextPrimary 文本且提供 48dp 最小触达，REC 指示条语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好（偏好读写经 Dispatchers.IO 异步），提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
@@ -38,6 +36,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,7 +66,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -80,7 +78,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +94,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -126,6 +124,7 @@ import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -214,13 +213,6 @@ internal fun PlayerScreenLayout(
     var rootHasFocus by remember { mutableStateOf(false) }
     var bottomControlsHeightPx by remember { mutableStateOf(0) }
     val screenDensity = LocalDensity.current
-    val portraitCenterControlsBottomPadding = with(screenDensity) {
-        portraitCenterControlsBottomPaddingDp(
-            measuredBottomBarHeightDp = bottomControlsHeightPx.toDp().value,
-            fallbackDp = AppPlayerLayout.bottomReserved.value,
-            minGapDp = Spacing.s16.value,
-        ).dp
-    }
     var initialPlayFocusRequested by rememberSaveable { mutableStateOf(false) }
     val videoPlayPauseFocusTarget = remember { FocusRequestTarget() }
     val audioPlayPauseFocusTarget = remember { FocusRequestTarget() }
@@ -230,7 +222,7 @@ internal fun PlayerScreenLayout(
     val timerTriggerFocusTarget = remember { FocusRequestTarget() }
     val abTriggerFocusTarget = remember { FocusRequestTarget() }
     val removeMediaDialogReturnFocus = remember { FocusRequester() }
-    val keyboardOrTelevisionInput = rememberKeyboardOrTelevisionInput()
+    val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val layoutDirection = LocalLayoutDirection.current
@@ -922,7 +914,20 @@ internal fun PlayerScreenLayout(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = portraitCenterControlsBottomPadding)
+                        .offset {
+                            val measuredBottomBarHeightDp = with(screenDensity) {
+                                bottomControlsHeightPx.toDp().value
+                            }
+                            val bottomPaddingDp = portraitCenterControlsBottomPaddingDp(
+                                measuredBottomBarHeightDp = measuredBottomBarHeightDp,
+                                fallbackDp = AppPlayerLayout.bottomReserved.value,
+                                minGapDp = Spacing.s16.value,
+                            )
+                            IntOffset(
+                                x = 0,
+                                y = -with(screenDensity) { bottomPaddingDp.dp.roundToPx() },
+                            )
+                        }
                 },
                 enter = fadeIn(tween(MotionDuration.Standard)) + scaleIn(tween(MotionDuration.Comfortable), initialScale = 0.92f),
                 exit = fadeOut(tween(MotionDuration.Fast)) + scaleOut(tween(MotionDuration.Fast), targetScale = 0.94f),
@@ -1626,20 +1631,6 @@ private fun RecordingIndicator(
             content = content,
         )
     }
-}
-
-@Composable
-private fun rememberKeyboardOrTelevisionInput(): Boolean {
-    val inputMode = LocalInputModeManager.current.inputMode
-    val configuration = LocalConfiguration.current
-    val context = LocalContext.current
-    val hasTelevisionFeature = remember(context) {
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
-    }
-    return hasTelevisionFeature ||
-        configuration.touchscreen == Configuration.TOUCHSCREEN_NOTOUCH ||
-        inputMode == InputMode.Keyboard
 }
 
 private const val GESTURE_HINT_PREFERENCES_NAME = "player_ui_prefs"

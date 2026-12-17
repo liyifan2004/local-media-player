@@ -280,7 +280,7 @@ class PlayerEleventhRoundStructureTest {
             gestureHint.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
         )
         val recording = layout.substringAfter("private fun RecordingIndicator")
-            .substringBefore("private fun rememberKeyboardOrTelevisionInput")
+            .substringBefore("private const val GESTURE_HINT_PREFERENCES_NAME")
         assertTrue(
             "录像停止按钮与指示条至少 48dp 高",
             recording.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
