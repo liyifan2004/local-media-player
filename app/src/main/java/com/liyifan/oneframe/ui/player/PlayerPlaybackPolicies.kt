@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位。
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -354,4 +354,73 @@ internal fun incognitoBadgePlacement(
     controlsShown -> IncognitoBadgePlacement.TOP_BAR_FLOW
     persistentTitleVisible -> IncognitoBadgePlacement.PERSISTENT_TITLE_FLOW
     else -> IncognitoBadgePlacement.STANDALONE
+}
+
+/** 播放页 Snackbar 分流结果：截图结果优先，其次每个队列撤销事件只展示一次。 */
+internal enum class PlayerSnackbarDecision {
+    SHOW_CAPTURE,
+    SHOW_QUEUE_UNDO,
+    NONE,
+}
+
+/**
+ * 决定当前应展示的 Snackbar 事件：存在待消费截图结果时总是优先展示截图；
+ * 无截图时仅当队列撤销事件尚未处理（以引用身份区分同条目的再次移除）才展示队列撤销。
+ */
+internal fun decidePlayerSnackbar(
+    hasPendingCapture: Boolean,
+    pendingQueueUndoKey: Any?,
+    handledQueueUndoKey: Any?,
+): PlayerSnackbarDecision = when {
+    hasPendingCapture -> PlayerSnackbarDecision.SHOW_CAPTURE
+    pendingQueueUndoKey == null || pendingQueueUndoKey === handledQueueUndoKey -> PlayerSnackbarDecision.NONE
+    else -> PlayerSnackbarDecision.SHOW_QUEUE_UNDO
+}
+
+/** 音频页目录行是否可点击：外部媒体、锁定态与终态/错误遮罩激活时关闭，避免模态焦点泄漏。 */
+internal fun isAudioOpenDirectoryEnabled(
+    isExternalMedia: Boolean,
+    isControlsLocked: Boolean,
+    terminalOverlayActive: Boolean,
+): Boolean = !isExternalMedia && !isControlsLocked && !terminalOverlayActive
+
+/** 录制指示条是否显示：录制中、非画中画且终态/错误遮罩未激活。 */
+internal fun shouldShowRecordingIndicator(
+    isRecording: Boolean,
+    isInPip: Boolean,
+    terminalOverlayActive: Boolean,
+): Boolean = isRecording && !isInPip && !terminalOverlayActive
+
+/** 播放页根节点是否可聚焦：终态/错误遮罩激活时移除底层焦点目标。 */
+internal fun isPlayerRootFocusable(terminalOverlayActive: Boolean): Boolean = !terminalOverlayActive
+
+/** 手势提示是否允许展示：排除 TV/键盘输入、触摸探索与全部手势开关关闭的会话。 */
+internal fun isPlayerGestureHintAllowed(
+    keyboardOrTelevisionInput: Boolean,
+    touchExplorationEnabled: Boolean,
+    gestureHorizontalSeekEnabled: Boolean,
+    gestureDoubleTapSeekEnabled: Boolean,
+    gestureLongPressSpeedEnabled: Boolean,
+): Boolean {
+    if (keyboardOrTelevisionInput || touchExplorationEnabled) return false
+    return gestureHorizontalSeekEnabled || gestureDoubleTapSeekEnabled || gestureLongPressSpeedEnabled
+}
+
+/** 是否首次展示手势提示并写入已读偏好：仅真触屏且至少一项手势开启时成立。 */
+internal fun shouldShowGestureHint(
+    alreadyShown: Boolean,
+    keyboardOrTelevisionInput: Boolean,
+    touchExplorationEnabled: Boolean,
+    gestureHorizontalSeekEnabled: Boolean,
+    gestureDoubleTapSeekEnabled: Boolean,
+    gestureLongPressSpeedEnabled: Boolean,
+): Boolean {
+    if (alreadyShown) return false
+    return isPlayerGestureHintAllowed(
+        keyboardOrTelevisionInput = keyboardOrTelevisionInput,
+        touchExplorationEnabled = touchExplorationEnabled,
+        gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
+        gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+        gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+    )
 }

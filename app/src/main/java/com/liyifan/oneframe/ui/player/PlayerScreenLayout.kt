@@ -1,14 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、Dp）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input InputMode/Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、role、semantics、stateDescription）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、Dp）、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input InputMode/Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、role、semantics、stateDescription）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 纯规则）
 [OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关、onReenterExternalUrl、onRemoveCurrentMedia 与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost/SubtitleSafeAreaController
-[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态；音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置；顶栏设置、底部速度/音量/定时/A-B 触发节点配置 FocusRequester，弹层打开记录对应类型与触发节点，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时重新请求主播放键并经 LocalFocusManager.moveFocus(Next) 兜底，请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；音视频控制层隐藏时统一挂载「显示播放控制」语义点击层；REC 指示条使用 BadgeScrim 底与 OverlayTextPrimary 图标且语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
+[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态；音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置；顶栏设置、底部速度/音量/定时/A-B 触发节点配置 FocusRequester，弹层打开记录对应类型与触发节点，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时重新请求主播放键并经 LocalFocusManager.moveFocus(Next) 兜底，请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；音视频控制层隐藏时统一挂载「显示播放控制」语义点击层；REC 指示条使用 BadgeScrim 底与 OverlayTextPrimary 图标且语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好，提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -187,6 +189,17 @@ internal fun PlayerScreenLayout(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val layoutDirection = LocalLayoutDirection.current
     val appContext = LocalContext.current
+    val touchExplorationActive = remember(ui.touchExplorationEnabled, appContext) {
+        val manager = appContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        ui.touchExplorationEnabled || manager?.isTouchExplorationEnabled == true
+    }
+    val gestureHintAllowed = isPlayerGestureHintAllowed(
+        keyboardOrTelevisionInput = keyboardOrTelevisionInput,
+        touchExplorationEnabled = touchExplorationActive,
+        gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
+        gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+        gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+    )
     val gestureHintPrefs = remember(appContext) {
         appContext.getSharedPreferences(GESTURE_HINT_PREFERENCES_NAME, 0)
     }
@@ -389,9 +402,21 @@ internal fun PlayerScreenLayout(
         controlsShown = controlsShown,
         persistentTitleVisible = persistentTitleVisible,
     )
-    LaunchedEffect(isVideo, item.id) {
+    LaunchedEffect(
+        isVideo,
+        item.id,
+        gestureHintAllowed,
+        ui.playbackErrorCategory,
+    ) {
         if (ui.playbackErrorCategory == null &&
-            !gestureHintPrefs.getBoolean(GESTURE_HINT_PREF_KEY, false)
+            shouldShowGestureHint(
+                alreadyShown = gestureHintPrefs.getBoolean(GESTURE_HINT_PREF_KEY, false),
+                keyboardOrTelevisionInput = keyboardOrTelevisionInput,
+                touchExplorationEnabled = touchExplorationActive,
+                gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
+                gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+                gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+            )
         ) {
             gestureHintVisible = true
             gestureHintPrefs.edit().putBoolean(GESTURE_HINT_PREF_KEY, true).apply()
@@ -414,34 +439,39 @@ internal fun PlayerScreenLayout(
     val currentOnUndoQueueRemove by rememberUpdatedState(onUndoQueueRemove)
     val currentOnShareCapture by rememberUpdatedState(onShareCapture)
     val currentOnDismissCaptureResult by rememberUpdatedState(onDismissCaptureResult)
+    var handledQueueUndo by remember { mutableStateOf<QueueUndo?>(null) }
+    LaunchedEffect(captureResult) {
+        val capture = captureResult ?: return@LaunchedEffect
+        // 截图结果优先：抢占正在展示的队列撤销 Snackbar 并保证分享动作可被消费。
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val shareable = capture.shareUri != null && currentOnShareCapture != null
+        val result = snackbarHostState.showSnackbar(
+            message = capture.message,
+            actionLabel = if (shareable) captureShareActionLabel else null,
+            duration = if (shareable) SnackbarDuration.Long else SnackbarDuration.Short,
+        )
+        if (shareable && result == SnackbarResult.ActionPerformed) {
+            currentOnShareCapture?.invoke()
+        }
+        currentOnDismissCaptureResult()
+    }
     LaunchedEffect(queueUndo, captureResult) {
-        val undo = queueUndo
-        val capture = captureResult
-        val onUndo = currentOnUndoQueueRemove
-        when {
-            undo != null && onUndo != null -> {
-                val result = snackbarHostState.showSnackbar(
-                    message = queueRemovedMessage ?: return@LaunchedEffect,
-                    actionLabel = undoActionLabel,
-                    duration = SnackbarDuration.Short,
-                )
-                if (result == SnackbarResult.ActionPerformed) {
-                    onUndo()
-                }
-            }
-
-            capture != null -> {
-                val shareable = capture.shareUri != null && currentOnShareCapture != null
-                val result = snackbarHostState.showSnackbar(
-                    message = capture.message,
-                    actionLabel = if (shareable) captureShareActionLabel else null,
-                    duration = if (shareable) SnackbarDuration.Long else SnackbarDuration.Short,
-                )
-                if (shareable && result == SnackbarResult.ActionPerformed) {
-                    currentOnShareCapture?.invoke()
-                }
-                currentOnDismissCaptureResult()
-            }
+        val undo = queueUndo ?: return@LaunchedEffect
+        val decision = decidePlayerSnackbar(
+            hasPendingCapture = captureResult != null,
+            pendingQueueUndoKey = undo,
+            handledQueueUndoKey = handledQueueUndo,
+        )
+        if (decision != PlayerSnackbarDecision.SHOW_QUEUE_UNDO) return@LaunchedEffect
+        val message = queueRemovedMessage ?: return@LaunchedEffect
+        handledQueueUndo = undo
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoActionLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            currentOnUndoQueueRemove?.invoke()
         }
     }
 
@@ -628,7 +658,10 @@ internal fun PlayerScreenLayout(
             }
             .focusRequester(rootFocusRequester)
             .onFocusChanged { focusState -> rootHasFocus = focusState.isFocused }
-            .focusable(interactionSource = remember { MutableInteractionSource() }),
+            .focusable(
+                interactionSource = remember { MutableInteractionSource() },
+                enabled = isPlayerRootFocusable(terminalOverlayActive),
+            ),
     ) box@{
         Box(
             modifier = Modifier
@@ -710,10 +743,16 @@ internal fun PlayerScreenLayout(
                 bottomControls = { bottomControlsContent(controlsFocusModifier, false) },
                 lyricsLines = lyricsLines,
                 lyricsPositionProvider = { ui.displayedPositionMs() },
-                onOpenDirectory = if (isExternalMediaId(item.id) || ui.isControlsLocked) {
-                    null
-                } else {
+                onOpenDirectory = if (
+                    isAudioOpenDirectoryEnabled(
+                        isExternalMedia = isExternalMediaId(item.id),
+                        isControlsLocked = ui.isControlsLocked,
+                        terminalOverlayActive = terminalOverlayActive,
+                    )
+                ) {
                     { actions.onOpenDirectory(item.folderId, item.parentPath) }
+                } else {
+                    null
                 },
             )
         }
@@ -863,8 +902,12 @@ internal fun PlayerScreenLayout(
             isInPip = isInPip,
         )
 
-        if (gestureHintVisible && !isInPip && !ui.isControlsLocked &&
-            !ui.isEnded && ui.playbackErrorCategory == null
+        if (gestureHintVisible &&
+            gestureHintAllowed &&
+            !isInPip &&
+            !ui.isControlsLocked &&
+            !ui.isEnded &&
+            ui.playbackErrorCategory == null
         ) {
             GestureHintBanner(
                 text = stringResource(
@@ -882,7 +925,13 @@ internal fun PlayerScreenLayout(
             )
         }
 
-        if (isRecording && !isInPip) {
+        if (
+            shouldShowRecordingIndicator(
+                isRecording = isRecording,
+                isInPip = isInPip,
+                terminalOverlayActive = terminalOverlayActive,
+            )
+        ) {
             RecordingIndicator(
                 onStopRecording = onStopRecording,
                 modifier = Modifier
@@ -1285,19 +1334,31 @@ private fun GestureHintBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppClickableSurface(
-        onClick = onDismiss,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        shape = MaterialTheme.shapes.medium,
-        color = Color.Black.copy(alpha = 0.78f),
-        contentColor = Color.White,
+    val dismissLabel = stringResource(R.string.player_gesture_hint_dismiss)
+    Box(
+        modifier = modifier.clearAndSetSemantics {
+            role = Role.Button
+            contentDescription = text
+            liveRegion = LiveRegionMode.Polite
+            onClick(label = dismissLabel) {
+                onDismiss()
+                true
+            }
+        },
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
-        )
+        AppClickableSurface(
+            onClick = onDismiss,
+            shape = MaterialTheme.shapes.medium,
+            color = Color.Black.copy(alpha = 0.78f),
+            contentColor = Color.White,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
+            )
+        }
     }
 }
 

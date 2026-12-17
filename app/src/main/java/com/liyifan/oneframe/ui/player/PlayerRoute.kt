@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text.KeyboardOptions、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.res.stringResource、ui.text.input.KeyboardType、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
+[INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation（layout、rememberScrollState、verticalScroll）、foundation.text（KeyboardOptions、KeyboardActions）、Material3 Text/MaterialTheme、runtime（Composable/LaunchedEffect/getValue/mutableStateOf/remember/rememberSaveable/setValue/withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.platform.LocalFocusManager、ui.res.stringResource、ui.text.input（KeyboardType、ImeAction）、domain（NetworkMediaPolicy、NetworkUrlError）、同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components（DelayedLoadingIndicator、AlertDialogInitialFocus、AppAlertDialog、AppOutlinedTextField、AppTextButton）、ui.theme（appColors、Spacing、AppComponentTokens）与 R.string（player_media_load_failed、player_error_*、player_network_*）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，private ReenterExternalUrlDialog 与 playerNetworkUrlErrorMessageRes，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 主操作返回媒体库（不提供必然再次失败的重新加载），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘），经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；错误页主操作经 playerLoadErrorPrimaryAction 决定：MEDIA_NOT_FOUND 主操作返回媒体库（不提供必然再次失败的重新加载），EXTERNAL_MEDIA_MISSING 主操作重新输入链接，其余错误透传 viewModel.retryLoad；外部媒体缺失页与播放页网络错误遮罩共用同一「修改链接/重新输入链接」对话框（内容可滚动并叠加 imePadding 适配软键盘），输入框 IME Done 先 clearFocus 再在链接合法时确认提交，经 NetworkMediaPolicy 校验 HTTPS 直链后调用 viewModel.loadExternalUrl 恢复播放。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
@@ -166,6 +169,7 @@ private fun ReenterExternalUrlDialog(
     val validation = if (trimmed.isEmpty()) null else NetworkMediaPolicy.validateNetworkUrl(url)
     val errorMessage = validation?.let { stringResource(playerNetworkUrlErrorMessageRes(it)) }
     val canConfirm = trimmed.isNotEmpty() && validation == null
+    val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -201,7 +205,16 @@ private fun ReenterExternalUrlDialog(
                     label = stringResource(R.string.player_error_reenter_url_label),
                     placeholder = stringResource(R.string.player_error_reenter_url_placeholder),
                     errorMessage = errorMessage,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            if (canConfirm) onConfirm(trimmed)
+                        },
+                    ),
                 )
                 Spacer(Modifier.height(Spacing.s8))
                 Text(

@@ -423,6 +423,7 @@
     <string name="player_hud_fullscreen_unavailable">Orientation is not available in this window</string>
     <string name="player_gesture_hint_video">Double-tap to seek · swipe to scrub · left side adjusts brightness · right side adjusts volume · hold for speed-up</string>
     <string name="player_gesture_hint_audio">Double-tap to seek · swipe to scrub · swipe sides for brightness or volume · hold for speed-up</string>
+    <string name="player_gesture_hint_dismiss">Dismiss gesture hint</string>
     <string name="player_tag_updated">Tags updated</string>
     <string name="player_incognito_disable_action">Turn off incognito playback</string>
     <string name="player_incognito_disable_title">Turn off incognito playback?</string>

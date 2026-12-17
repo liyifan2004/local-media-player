@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、MediaMetadataRetriever、BitmapFactory、LruCache、util.AppLog、kotlinx.coroutines（含 CancellationException）与 domain.MediaType
 [OUTPUT]: 导出 ThumbnailStore（视频帧/音频内嵌封面提取、内存 LRU 与磁盘 JPEG 缓存、按 URI 清理缓存、缓存统计 cacheUsage 与全量清理 clearCache）及 ThumbnailCacheUsage、ThumbnailCacheClearResult 数据类
-[POS]: data 层的媒体缩略图读取器。UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
+[POS]: data 层的媒体缩略图读取器。构造期不执行磁盘操作，thumbnails 目录在首次加载并写入缓存时于 IO 线程按需创建；UI 通过 LocalThumbnailStore 共享单例；只读 ContentResolver URI，不改动原媒体文件；提取并发限制为 2；同 URI 加载互斥使用固定 64 段 Mutex 条带（按 uri.hashCode 映射，无按 URI 增长的内存表）；媒体条目移除后经 remove 按 URI 驱逐内存与磁盘缓存；每次写入磁盘缓存后经 ThumbnailCachePolicy.filesToEvict 把 thumbnails 目录压回 128MB 上限（按最旧修改时间淘汰至 85%）；cacheUsage 统计 thumbnails 目录下 JPEG 缓存文件大小与数量（异常记录 AppLog 并返回 0），clearCache 清空内存 LRU 与磁盘 JPEG 文件但保留目录本身，并用清除代数保证清理期间在途提取完成后不写回旧缓存；提取、写缓存、淘汰、释放与清理异常均记录 AppLog 后降级。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,7 +40,9 @@ data class ThumbnailCacheClearResult(
 
 class ThumbnailStore(context: Context) {
     private val appContext: Context = context.applicationContext
-    private val thumbnailDirectory: File = File(appContext.cacheDir, "thumbnails").apply { mkdirs() }
+    private val thumbnailDirectory: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        File(appContext.cacheDir, "thumbnails")
+    }
     private val extractSemaphore = Semaphore(permits = 2)
     private val loadLocks = Array(LOAD_LOCK_STRIPES) { Mutex() }
     private val cacheMutationLock = Mutex()
@@ -87,6 +89,7 @@ class ThumbnailStore(context: Context) {
                     cacheMutationLock.withLock {
                         if (cacheGeneration == generation) {
                             try {
+                                thumbnailDirectory.mkdirs()
                                 cacheFile.outputStream().use { stream ->
                                     extracted.compress(Bitmap.CompressFormat.JPEG, 82, stream)
                                 }

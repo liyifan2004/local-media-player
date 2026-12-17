@@ -3,6 +3,7 @@ level: L2
 parent: ../../../../../../CLAUDE.md
 members:
   player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤、seek_previews 磁盘缓存策略、PlayerViewModel 队列/交接/进度单测）
+  navigation/CLAUDE.md: 导航单元测试子包（播放页打开目录复用/替换返回栈策略与 AppNavHost 结构门禁）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 单测）
   components/CLAUDE.md: 通用组件单元测试子包（M3U 导出控制器纯逻辑）
   favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平、播放顺序、行紧凑规则与 FavoritesViewModel 单测）

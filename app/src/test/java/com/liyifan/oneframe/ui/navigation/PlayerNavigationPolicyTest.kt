@@ -1,0 +1,72 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui/navigation（PlayerOpenDirectoryAction、resolvePlayerOpenDirectoryAction）
+[OUTPUT]: 导出 PlayerNavigationPolicyTest（播放页打开目录复用/替换栈策略与 AppNavHost 目录-播放器返回栈结构门禁）
+[POS]: test/ui/navigation 的导航栈纯规则与源码门禁测试；锁定「播放 A → 打开目录 → 播放 B → 退出」不重复目录、不复活旧播放页。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.navigation
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerNavigationPolicyTest {
+    private val appNavHostSource: String by lazy {
+        val workingDir = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        val mainJavaDir = KotlinSourceScanner.resolveMainJavaDir(workingDir)
+        val file = File(mainJavaDir, "com/liyifan/oneframe/ui/navigation/AppNavHost.kt")
+        assertTrue("找不到 AppNavHost.kt", file.isFile)
+        KotlinSourceScanner.maskNonCode(file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun openDirectoryPopsBackToMatchingFolderOrReplacesPlayer() {
+        assertEquals(
+            PlayerOpenDirectoryAction.POP_TO_EXISTING_FOLDER,
+            resolvePlayerOpenDirectoryAction(existingFolderId = 7L, targetFolderId = 7L),
+        )
+        assertEquals(
+            PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER,
+            resolvePlayerOpenDirectoryAction(existingFolderId = null, targetFolderId = 7L),
+        )
+        assertEquals(
+            PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER,
+            resolvePlayerOpenDirectoryAction(existingFolderId = 3L, targetFolderId = 7L),
+        )
+    }
+
+    @Test
+    fun playerOpenDirectoryReusesExistingFolderOrReplacesPlayerEntry() {
+        assertTrue(
+            "播放页打开目录必须委托 openFolderFromPlayer",
+            appNavHostSource.contains("openFolderFromPlayer(navController, folderId, path)"),
+        )
+        assertTrue(
+            "命中已有目录时必须 popBackStack 复用目录条目，避免重复入栈",
+            appNavHostSource.contains("navController.popBackStack(Routes.FOLDER, inclusive = false)"),
+        )
+        assertTrue(
+            "无已有目录时必须以 popUpTo PLAYER inclusive 用目录替换当前播放页",
+            appNavHostSource.contains("popUpTo(Routes.PLAYER) { inclusive = true }"),
+        )
+        assertTrue(
+            "播放页打开目录只允许经统一助手导航目录",
+            appNavHostSource.contains("navController.navigate(Routes.folder(folderId, path)) {"),
+        )
+    }
+
+    @Test
+    fun folderPlayKeepsFolderEntryForBackNavigation() {
+        assertTrue(
+            "目录进入播放页必须委托 openPlayerFromFolder",
+            appNavHostSource.contains("openPlayerFromFolder(navController, mediaId)"),
+        )
+        assertTrue(
+            "目录进入播放页保留目录条目，退出播放页后先回到目录",
+            appNavHostSource.contains("popUpTo(Routes.FOLDER) { inclusive = false }"),
+        )
+    }
+}

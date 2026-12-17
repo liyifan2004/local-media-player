@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（Dispatchers、FlowPreview、Flow 的 map/distinctUntilChanged/debounce/flowOn/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain（DynamicShortcutEntry、DynamicShortcutPolicy）；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
-[OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
+[OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量、AppShortcut 快捷方式枚举与 PlayerOpenDirectoryAction/resolvePlayerOpenDirectoryAction 播放打开目录栈策略
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator；播放器深链在已处于同媒体播放页/引擎时传入当前引擎媒体 id 以忽略导航保留队列）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；经有界 observeRecentHistory(HISTORY_FETCH_LIMIT) 在 IO 映射并 300ms 防抖后在 IO 刷新动态快捷方式；播放器 ViewModel 注入 PlaybackEngine、设置仓库与睡眠定时存储支持后台连播、睡眠定时与自动暂停；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组；播放页打开所在目录时命中同 folderId 的栈内目录则回退复用，否则用目录替换当前播放页（popUpTo PLAYER inclusive），目录进入播放页时保留目录条目并清掉其上方旧目标（popUpTo FOLDER），保证「播放 A → 目录 → 播放 B → 退出」返回 B → 目录 → 上一页且不复活旧播放页。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -120,6 +120,50 @@ object Routes {
         "folder/$folderId?path=${DeepLinkPolicy.encodeFolderPath(path)}"
 
     fun player(mediaId: Long): String = "player/$mediaId"
+}
+
+/** 从播放页打开所在目录时的返回栈策略：复用已有目录条目，或用目录替换当前播放页。 */
+internal enum class PlayerOpenDirectoryAction {
+    POP_TO_EXISTING_FOLDER,
+    REPLACE_PLAYER_WITH_FOLDER,
+}
+
+internal fun resolvePlayerOpenDirectoryAction(
+    existingFolderId: Long?,
+    targetFolderId: Long,
+): PlayerOpenDirectoryAction = if (existingFolderId != null && existingFolderId == targetFolderId) {
+    PlayerOpenDirectoryAction.POP_TO_EXISTING_FOLDER
+} else {
+    PlayerOpenDirectoryAction.REPLACE_PLAYER_WITH_FOLDER
+}
+
+private fun openFolderFromPlayer(
+    navController: NavHostController,
+    folderId: Long,
+    path: String,
+) {
+    val existingFolderId = navController.currentBackStack.value
+        .lastOrNull { it.destination.route == Routes.FOLDER }
+        ?.arguments
+        ?.getLong(Routes.ARG_FOLDER_ID)
+    if (resolvePlayerOpenDirectoryAction(existingFolderId, folderId) ==
+        PlayerOpenDirectoryAction.POP_TO_EXISTING_FOLDER &&
+        navController.popBackStack(Routes.FOLDER, inclusive = false)
+    ) {
+        return
+    }
+    navController.navigate(Routes.folder(folderId, path)) {
+        popUpTo(Routes.PLAYER) { inclusive = true }
+    }
+}
+
+private fun openPlayerFromFolder(
+    navController: NavHostController,
+    mediaId: Long,
+) {
+    navController.navigate(Routes.player(mediaId)) {
+        popUpTo(Routes.FOLDER) { inclusive = false }
+    }
 }
 
 /**
@@ -359,7 +403,7 @@ fun AppNavHost(
                 ),
                 onBack = { navController.popBackStack() },
                 onItemClick = { mediaId ->
-                    navController.navigate(Routes.player(mediaId))
+                    openPlayerFromFolder(navController, mediaId)
                 },
             )
         }
@@ -423,7 +467,7 @@ fun AppNavHost(
                 ),
                 onBack = { navController.popBackStack() },
                 onOpenDirectory = { folderId, path ->
-                    navController.navigate(Routes.folder(folderId, path))
+                    openFolderFromPlayer(navController, folderId, path)
                 },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )

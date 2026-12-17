@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/cancel）、java.util.concurrent.atomic.AtomicReference
+[INPUT]: 依赖 android.content.Context、ConnectivityManager/NetworkCapabilities、SystemClock、BuildConfig、domain.AppVersion/SettingsCodec、util.AppLog、同包 GitHubReleaseSource/UpdateDownloader/UpdateVerification/UpdateScheduler/UpdateInstallCoordinator/UpdateErrorPolicy/shouldKeepPromptDismissed、kotlinx.coroutines（CoroutineScope/Dispatchers/SupervisorJob/Mutex/StateFlow/MutableStateFlow/Job/CancellationException/CoroutineStart/CompletableDeferred/cancel）、java.util.concurrent.atomic.AtomicReference
 [OUTPUT]: 导出 UpdateManager 单例（state 状态流、isOfflineModeEnabled、setOfflineMode、checkOnForeground、manualCheck、backgroundCheck、backgroundDownload、downloadOnCurrentNetwork、retryDownload、cancelWaitingDownload、dismissPrompt、skipCurrentVersion、setPlaybackScreenActive、startInstall、onHostResumed、onHostPaused、release、companion releaseInstance）
-[POS]: update 包的核心协调者。前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
+[POS]: update 包的核心协调者。构造期不读取 SharedPreferences、不扫描更新包也不注册网络回调，改由 IO 协程执行初始状态加载与默认网络回调注册并将结果合并入状态流；前台按节流通过 releases/latest 重定向检查 GitHub Release，Wi-Fi/不计费网络立即静默下载并订阅下载进度写入状态流，非 Wi-Fi 时交给 WorkManager 等待 Wi-Fi 下载；下载完成后只写入预置并更新状态流弹出应用内提示，安装仅由用户主动调用 startInstall 触发，支持持久化「稍后」版本与「忽略此版本」（新版本出现时自动清除；手动检查强制清除忽略并继续下载，后台与前台自动检查继续尊重忽略；稍后版本 24 小时后宿主回前台或手动检查时重新提醒并清除过期记录），并支持播放页期间暂缓弹窗；cancelWaitingDownload 可取消等待 Wi-Fi 或下载中的任务并回到仅有新版本状态；检查任务引用经 AtomicReference 原子替换取消避免网络回调线程与主线程竞态，后台检查返回 BackgroundCheckOutcome（临时失败 RETRY、永久失败 FAILURE）；startInstall 与 onHostResumed 在 IO 协程校验 APK 路径与查询安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器，授权返回后仅在用户曾主动安装时续装一次；仅离线模式开启时直接读取 app_settings 的 offline_mode 键，所有检查与下载入口不发起网络并取消未完成下载任务；所有用户错误经 withUpdateError 写入结构化字段与兼容 errorMessage，检查异常归类委托 UpdateErrorPolicy，清除错误时经 withoutUpdateError 同步清空；release 注销网络回调并取消协程作用域，OneFrameApplication.onTerminate 调用 releaseInstance 收口单例生命周期；检查、下载、删包与启动安装器失败均记录 AppLog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import com.liyifan.oneframe.util.AppLog
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -35,19 +36,23 @@ import kotlinx.coroutines.sync.withLock
 
 class UpdateManager private constructor(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-    private val settingsPreferences = appContext.getSharedPreferences(
-        SettingsCodec.PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
+    private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
+    private val settingsPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        appContext.getSharedPreferences(SettingsCodec.PREFERENCES_NAME, Context.MODE_PRIVATE)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val checkJobRef = AtomicReference<Job?>(null)
     private val mutex = Mutex()
     private val releaseSource = GitHubReleaseSource()
     private val downloader = UpdateDownloader(appContext)
+    private val updatesDirectory: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
+    }
     private val installCoordinator = UpdateInstallCoordinator(
         appContext = appContext,
-        updatesDirectory = updatesDirectory(),
+        updatesDirectoryProvider = { updatesDirectory },
         scope = scope,
         onNeedsPermission = {
             pendingInstallAfterPermission = true
@@ -61,9 +66,9 @@ class UpdateManager private constructor(context: Context) {
             setError(kind, message, detail, detailKind)
         },
     )
-    private val connectivityManager =
-        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val networkCallbackLock = Any()
     private var networkCallbackRegistered: Boolean = false
+    private var released: Boolean = false
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             onNetworkEnvironmentChanged()
@@ -76,9 +81,58 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
+    private val _state = MutableStateFlow(UpdateUiState(currentVersionName = BuildConfig.VERSION_NAME))
+    val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+
+    @Volatile
+    private var pendingInstallAfterPermission: Boolean = false
+
+    @Volatile
+    private var lastForegroundCheckElapsedMs: Long = 0L
+
+    @Volatile
+    private var hostResumed: Boolean = false
+
+    /** 初始状态加载与网络回调注册在 IO 协程完成；检查与宿主恢复等待其完成后再读取持久化状态。 */
+    private val initialization = CompletableDeferred<Unit>()
+
     init {
-        val manager = connectivityManager
-        if (manager != null) {
+        scope.launch { initializeOnIo() }
+    }
+
+    private fun initializeOnIo() {
+        try {
+            if (released) return
+            val initial = loadInitialState()
+            pendingInstallAfterPermission = preferences.getBoolean(KEY_PENDING_INSTALL, false)
+            _state.update { current ->
+                current.copy(
+                    readyVersionName = initial.readyVersionName,
+                    readyApkPath = initial.readyApkPath,
+                    promptDismissed = initial.promptDismissed,
+                    needsInstallPermission = initial.needsInstallPermission,
+                    lastCheckedAtMs = initial.lastCheckedAtMs,
+                    skippedVersion = initial.skippedVersion,
+                    offlineMode = initial.offlineMode,
+                )
+            }
+            registerNetworkCallback()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "异步加载更新初始状态失败", error)
+        } finally {
+            initialization.complete(Unit)
+        }
+    }
+
+    private fun connectivityManager(): ConnectivityManager? =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+
+    private fun registerNetworkCallback() {
+        val manager = connectivityManager() ?: return
+        synchronized(networkCallbackLock) {
+            if (released || networkCallbackRegistered) return
             try {
                 manager.registerDefaultNetworkCallback(networkCallback)
                 networkCallbackRegistered = true
@@ -91,14 +145,18 @@ class UpdateManager private constructor(context: Context) {
     /** 注销网络回调并取消全部协程任务；供应用退出或测试宿主显式释放单例资源。 */
     fun release() {
         cancelCheckJob()
-        if (networkCallbackRegistered) {
-            val manager = connectivityManager
-            if (manager != null) {
-                runCatching { manager.unregisterNetworkCallback(networkCallback) }
-                    .onFailure { AppLog.w(TAG, "注销网络状态回调失败", it) }
-            }
+        val manager = connectivityManager()
+        val shouldUnregister = synchronized(networkCallbackLock) {
+            released = true
+            val registered = networkCallbackRegistered
             networkCallbackRegistered = false
+            registered
         }
+        if (shouldUnregister && manager != null) {
+            runCatching { manager.unregisterNetworkCallback(networkCallback) }
+                .onFailure { AppLog.w(TAG, "注销网络状态回调失败", it) }
+        }
+        initialization.complete(Unit)
         scope.cancel()
     }
 
@@ -124,19 +182,6 @@ class UpdateManager private constructor(context: Context) {
         }
     }
 
-    private val _state = MutableStateFlow(loadInitialState())
-    val state: StateFlow<UpdateUiState> = _state.asStateFlow()
-
-    @Volatile
-    private var pendingInstallAfterPermission: Boolean =
-        preferences.getBoolean(KEY_PENDING_INSTALL, false)
-
-    @Volatile
-    private var lastForegroundCheckElapsedMs: Long = 0L
-
-    @Volatile
-    private var hostResumed: Boolean = false
-
     /** 原子替换检查任务：新的 Job 先以 LAZY 创建，换入后取消旧任务再启动，避免两线程交错丢失引用。 */
     private fun startCheckJob(manual: Boolean, forceDownload: Boolean) {
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -150,8 +195,6 @@ class UpdateManager private constructor(context: Context) {
         checkJobRef.getAndSet(null)?.cancel()
     }
 
-    private fun updatesDirectory(): File = File(appContext.filesDir, UpdateDownloader.UPDATES_DIRECTORY)
-
     private fun loadInitialState(): UpdateUiState {
         val currentVersion = BuildConfig.VERSION_NAME
         val storedReadyVersion = preferences.getString(KEY_READY_VERSION, null)
@@ -161,14 +204,14 @@ class UpdateManager private constructor(context: Context) {
         val storedReadyFile = storedReadyPath?.let(::File)
         val validReady = storedReadyVersion != null &&
             storedReadyFile != null &&
-            UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile) &&
+            UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile) &&
             storedReadyFile.exists() &&
             AppVersion.isNewer(storedReadyVersion, currentVersion)
         if (!validReady && (storedReadyVersion != null || storedReadyPath != null ||
                 storedDismissedVersion != null || storedSkippedVersion != null)
         ) {
             if (storedReadyFile != null &&
-                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), storedReadyFile)
+                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, storedReadyFile)
             ) {
                 try {
                     storedReadyFile.delete()
@@ -356,7 +399,15 @@ class UpdateManager private constructor(context: Context) {
     private suspend fun checkInternal(
         manual: Boolean,
         forceDownload: Boolean,
-    ): BackgroundCheckOutcome = mutex.withLock {
+    ): BackgroundCheckOutcome {
+        initialization.await()
+        return mutex.withLock { checkInternalLocked(manual, forceDownload) }
+    }
+
+    private suspend fun checkInternalLocked(
+        manual: Boolean,
+        forceDownload: Boolean,
+    ): BackgroundCheckOutcome {
         if (isOfflineActive()) {
             applyOfflineState()
             return BackgroundCheckOutcome.SUCCESS
@@ -408,7 +459,7 @@ class UpdateManager private constructor(context: Context) {
             }
             if (readyVersion == latest.versionName &&
                 readyPath != null &&
-                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), File(readyPath)) &&
+                UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, File(readyPath)) &&
                 File(readyPath).exists()
             ) {
                 _state.update {
@@ -569,7 +620,7 @@ class UpdateManager private constructor(context: Context) {
             val stalePath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
             if (stalePath != null) {
                 val staleFile = File(stalePath)
-                if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), staleFile)) {
+                if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, staleFile)) {
                     try {
                         staleFile.delete()
                     } catch (error: Exception) {
@@ -658,7 +709,8 @@ class UpdateManager private constructor(context: Context) {
         scope.launch { handleHostResumed() }
     }
 
-    private fun handleHostResumed() {
+    private suspend fun handleHostResumed() {
+        initialization.await()
         if (!hostResumed) return
         val canInstall = installCoordinator.canRequestInstall()
         if (_state.value.needsInstallPermission != !canInstall) {
@@ -686,7 +738,7 @@ class UpdateManager private constructor(context: Context) {
         val apkPath = _state.value.readyApkPath ?: preferences.getString(KEY_READY_PATH, null)
         if (apkPath != null) {
             val apkFile = File(apkPath)
-            if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory(), apkFile)) {
+            if (UpdateVerification.isPathInsideUpdatesDir(updatesDirectory, apkFile)) {
                 try {
                     apkFile.delete()
                 } catch (error: Exception) {
@@ -717,9 +769,7 @@ class UpdateManager private constructor(context: Context) {
     }
 
     private fun isOnUnmeteredNetwork(): Boolean {
-        val connectivityManager =
-            appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return false
+        val connectivityManager = connectivityManager() ?: return false
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os（Handler、Looper）、java.io.File、java.util.concurrent.atomic.AtomicBoolean、util.AppLog、kotlinx.coroutines（CoroutineScope、launch）与同包 UpdateInstallPolicy/UpdateInstaller/UpdateErrorKind
 [OUTPUT]: 导出 UpdateInstallCoordinator（canRequestInstall、startInstall、continuePendingInstall、launchInstaller）
-[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
+[POS]: update 包的安装流程执行器。UpdateManager 在用户主动安装与授权返回续装时委托它：构造期不解析 filesDir 更新目录，经 updatesDirectoryProvider 在 IO 协程校验 APK 与安装权限、构造 FileProvider Intent，主线程仅打开权限设置或启动安装器；通过回调把权限需求、需清空就绪状态与错误写回 UpdateManager 状态流，避免自动拉起安装器打断当前界面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 
 internal class UpdateInstallCoordinator(
     private val appContext: Context,
-    private val updatesDirectory: File,
+    private val updatesDirectoryProvider: () -> File,
     private val scope: CoroutineScope,
     private val onNeedsPermission: () -> Unit,
     private val onClearReady: (
@@ -38,13 +38,15 @@ internal class UpdateInstallCoordinator(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val installInFlight = AtomicBoolean(false)
 
+    private fun updatesDirectory(): File = updatesDirectoryProvider()
+
     fun canRequestInstall(): Boolean = installer.canRequestInstall()
 
     fun startInstall(apkPath: String?) {
         if (!installInFlight.compareAndSet(false, true)) return
         scope.launch {
             try {
-                when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory, apkPath)) {
+                when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory(), apkPath)) {
                     ApkValidation.MissingPackage -> onClearReady(
                         UpdateErrorKind.PACKAGE_MISSING,
                         "更新包已不存在，请重新检查更新",
@@ -74,7 +76,7 @@ internal class UpdateInstallCoordinator(
 
     /** 授权返回后继续用户尚未完成的安装：仍在则启动并返回 true，更新包缺失返回 false 交回常规检查。 */
     fun continuePendingInstall(apkPath: String?): Boolean =
-        when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory, apkPath)) {
+        when (val validation = UpdateInstallPolicy.validateApk(updatesDirectory(), apkPath)) {
             ApkValidation.MissingPackage -> false
             ApkValidation.InvalidPath -> {
                 onClearReady(

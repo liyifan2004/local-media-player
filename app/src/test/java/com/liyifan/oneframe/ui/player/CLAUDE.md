@@ -26,4 +26,6 @@ members:
   SleepTimerPersistenceTest.kt: 睡眠定时持久化纯规则单测（elapsed/wall 截止时间往返换算、过期返回 null、过去截止时间剩余夹取 3 个用例）
   PlayerSessionDeepLinkTest.kt: MediaSession 会话通知深链纯规则测试（正 id 库内深链、外部/空 id 走 oneframe://player/external 会话深链、PlayerSession 解析与非法路径拒绝，3 个用例）
   PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符与非重试错误恢复文案键存在且一致，2 个用例）
+  PlayerOverlayInteractionPolicyTest.kt: 播放页模态焦点、手势提示与 Snackbar 分流纯规则测试（终态/错误遮罩关闭目录行/录制指示条/根节点焦点入口矩阵、真触屏且至少一项手势开启才首次展示并写已读偏好矩阵、截图优先与队列撤销单次展示矩阵，4 个用例）
+  PlayerScreenLayoutStructureTest.kt: 播放页结构门禁（根 focusable 与 AudioPlayerLayout 目录回调/录制指示条终态关闭接线、手势提示门控与 clearAndSetSemantics 的关闭手势提示 onClickLabel 与 liveRegion 及中英资源、截图与队列撤销 Snackbar 拆分与抢占消费接线，3 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md
