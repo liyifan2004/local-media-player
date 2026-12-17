@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,7 +202,6 @@ private fun RecursiveToggleChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
             color = if (checked) appColors.onAccent else appColors.textSecondary,
             textAlign = TextAlign.Center,
             maxLines = 2,
