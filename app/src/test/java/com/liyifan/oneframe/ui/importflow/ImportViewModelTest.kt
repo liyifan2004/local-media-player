@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、同包 ImportUiState/ImportError、domain（MediaFolderTree/MediaCandidate/MediaType）
-[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态：当前节点解析、搜索激活、选中文件夹归一化计数、选中媒体数与预计占用大小，空树与失效路径回退）
+[OUTPUT]: 导出 ImportViewModelTest（ImportUiState 派生状态、强制重扫启动决策、导入完成终态归约与错误模型）
 [POS]: ui/importflow 导入状态模型的 JVM 单元测试。ImportViewModel 构造依赖 android.app.Application 与静态 MediaStoreScanner.scan(ContentResolver)，在无 Android 运行时/Robolectric 的 JVM 单测中无法实例化；本测试覆盖其 UiState 派生逻辑，浏览状态编解码与恢复由 ImportBrowseStateCodecTest/ImportBrowseRestorePolicyTest 覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.importflow
 
 import com.liyifan.oneframe.domain.MediaCandidate
 import com.liyifan.oneframe.domain.MediaFolderTree
+import com.liyifan.oneframe.domain.ImportSummary
 import com.liyifan.oneframe.domain.MediaType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +96,70 @@ class ImportViewModelTest {
         assertEquals(ImportError.ScanFailed("denied"), ImportError.ScanFailed("denied"))
         assertEquals(ImportError.ImportFailed(null), ImportError.ImportFailed(null))
         assertEquals(ImportError.ImportFailed("io"), ImportError.ImportFailed("io"))
+    }
+
+    @Test
+    fun force_rescan_during_initial_scan_restarts_instead_of_being_dropped() {
+        assertEquals(
+            ScanStartDecision.RESTART,
+            decideScanStart(isImporting = false, isLoading = true, hasRoot = false, force = true),
+        )
+        assertEquals(
+            ScanStartDecision.IGNORE,
+            decideScanStart(isImporting = false, isLoading = true, hasRoot = false, force = false),
+        )
+        assertEquals(
+            ScanStartDecision.IGNORE,
+            decideScanStart(isImporting = false, isLoading = false, hasRoot = true, force = false),
+        )
+        assertEquals(
+            ScanStartDecision.START,
+            decideScanStart(isImporting = false, isLoading = false, hasRoot = true, force = true),
+        )
+        assertEquals(
+            ScanStartDecision.IGNORE,
+            decideScanStart(isImporting = true, isLoading = false, hasRoot = false, force = true),
+        )
+    }
+
+    @Test
+    fun import_completion_is_observable_for_current_composition_and_notice_when_left() {
+        val summary = ImportSummary(
+            foldersImported = 1,
+            foldersReused = 0,
+            filesImported = 3,
+            filesSkipped = 0,
+        )
+        val inSession = ImportUiState(isImporting = true).withImportSucceeded(
+            summary = summary,
+            sourcePaths = setOf("Movies"),
+            returnToCaller = true,
+        )
+        assertEquals(false, inSession.isImporting)
+        assertEquals(ImportCompletion(summary, listOf("Movies")), inSession.completedImportResult)
+        assertNull(inSession.pendingNotice)
+
+        val leftPage = ImportUiState(isImporting = true).withImportSucceeded(
+            summary = summary,
+            sourcePaths = setOf("Movies"),
+            returnToCaller = false,
+        )
+        assertEquals(ImportNotice.Succeeded(summary), leftPage.pendingNotice)
+        assertNull(leftPage.completedImportResult)
+
+        val failedInSession = ImportUiState(isImporting = true).withImportFailed(
+            detail = "io",
+            returnToCaller = true,
+        )
+        assertEquals(ImportError.ImportFailed("io"), failedInSession.errorMessage)
+        assertNull(failedInSession.pendingNotice)
+
+        val failedLeft = ImportUiState(isImporting = true).withImportFailed(
+            detail = "io",
+            returnToCaller = false,
+        )
+        assertEquals(ImportNotice.Failed("io"), failedLeft.pendingNotice)
+        assertNull(failedLeft.errorMessage)
     }
 
     private fun candidate(

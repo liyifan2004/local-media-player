@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、verticalScroll/imePadding、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局与 PaddingValues/imePadding、单一 LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（clickable Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；标签 LazyColumn 显式提供 contentType，标签行三态切换、初始焦点与 focusRestorer 保持不变。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（clickable Role.Button、文案允许两行）并标明点击即创建；显式关闭与关闭按钮先以 sheetState.hide() 播放收起动画再回调 onDismiss，拖拽条取 appColors.controlBorder，标题与预设标题带 heading 语义；新建错误状态经 rememberSaveable 保留错误名，标签行名称允许两行；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；单一 LazyColumn 承载标题/预设/输入/错误/标签项/关闭按钮（整段无嵌套滚动与固定限高），显式提供 contentType；标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,13 +28,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.triStateToggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -89,7 +88,6 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
-import com.liyifan.oneframe.ui.theme.AppLayout
 import com.liyifan.oneframe.ui.theme.AppList
 import kotlinx.coroutines.launch
 
@@ -158,124 +156,139 @@ internal fun FolderTagDialog(
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.sheetHorizontal)
-                .padding(bottom = AppSpacing.sheetBottom)
+                .focusRestorer()
                 .initialFocusGroup(initialFocusRequester),
+            contentPadding = PaddingValues(
+                start = AppSpacing.sheetHorizontal,
+                end = AppSpacing.sheetHorizontal,
+                bottom = AppSpacing.sheetBottom,
+            ),
         ) {
-            Text(
-                text = stringResource(R.string.folder_tag_dialog_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = appColors.textPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(AppSpacing.sheetTitleGap))
-            Text(
-                text = pluralStringResource(
-                    R.plurals.folder_tag_dialog_subtitle,
-                    state.selectedMediaIds.size,
-                    state.selectedMediaIds.size,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textSecondary,
-            )
-            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
-            if (state.tags.isEmpty()) {
+            item(key = "title") {
                 Text(
-                    text = stringResource(R.string.folder_tag_presets_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = appColors.textSecondary,
+                    text = stringResource(R.string.folder_tag_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = appColors.textPrimary,
                     modifier = Modifier.semantics { heading() },
                 )
-                Spacer(Modifier.height(Spacing.s8))
-                val presetNames = listOf(
-                    stringResource(R.string.folder_tag_preset_1),
-                    stringResource(R.string.folder_tag_preset_2),
-                    stringResource(R.string.folder_tag_preset_3),
-                    stringResource(R.string.folder_tag_preset_4),
+            }
+            item(key = "subtitle") {
+                Spacer(Modifier.height(AppSpacing.sheetTitleGap))
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.folder_tag_dialog_subtitle,
+                        state.selectedMediaIds.size,
+                        state.selectedMediaIds.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textSecondary,
                 )
-                FlowRow(
+                Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            }
+            if (state.tags.isEmpty()) {
+                item(key = "presets") {
+                    Text(
+                        text = stringResource(R.string.folder_tag_presets_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = appColors.textSecondary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(Spacing.s8))
+                    val presetNames = listOf(
+                        stringResource(R.string.folder_tag_preset_1),
+                        stringResource(R.string.folder_tag_preset_2),
+                        stringResource(R.string.folder_tag_preset_3),
+                        stringResource(R.string.folder_tag_preset_4),
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    ) {
+                        presetNames.forEach { presetName ->
+                            TagPresetChip(
+                                text = stringResource(
+                                    R.string.folder_tag_preset_create_format,
+                                    presetName,
+                                ),
+                                selected = false,
+                                enabled = interactionEnabled,
+                                onClick = {
+                                    onCreateTag(presetName) { error ->
+                                        if (error == null) {
+                                            setCreateError(null)
+                                        } else {
+                                            setCreateError(error)
+                                            runCatching { newTagFocusRequester.requestFocus() }
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(Spacing.s8))
+                }
+            }
+            item(key = "new-tag-input") {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    presetNames.forEach { presetName ->
-                        TagPresetChip(
-                            text = stringResource(
-                                R.string.folder_tag_preset_create_format,
-                                presetName,
-                            ),
-                            selected = false,
-                            enabled = interactionEnabled,
-                            onClick = {
-                                onCreateTag(presetName) { error ->
-                                    if (error == null) {
-                                        setCreateError(null)
-                                    } else {
-                                        setCreateError(error)
-                                        runCatching { newTagFocusRequester.requestFocus() }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(Spacing.s8))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AppOutlinedTextField(
-                    value = newTagName,
-                    onValueChange = {
-                        newTagName = it
-                        setCreateError(null)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(newTagFocusRequester)
-                        .semantics {
-                            if (createErrorText != null) error(createErrorText)
+                    AppOutlinedTextField(
+                        value = newTagName,
+                        onValueChange = {
+                            newTagName = it
+                            setCreateError(null)
                         },
-                    singleLine = true,
-                    enabled = interactionEnabled,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
-                    placeholder = stringResource(R.string.folder_tag_new_placeholder),
-                    isError = createError != null,
-                    label = stringResource(R.string.folder_tag_new_label),
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                )
-                AppPrimaryButton(
-                    text = stringResource(R.string.folder_tag_add),
-                    onClick = submitNewTag,
-                    loading = state.creating,
-                    enabled = interactionEnabled,
-                )
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(newTagFocusRequester)
+                            .semantics {
+                                if (createErrorText != null) error(createErrorText)
+                            },
+                        singleLine = true,
+                        enabled = interactionEnabled,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
+                        placeholder = stringResource(R.string.folder_tag_new_placeholder),
+                        isError = createError != null,
+                        label = stringResource(R.string.folder_tag_new_label),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                    )
+                    AppPrimaryButton(
+                        text = stringResource(R.string.folder_tag_add),
+                        onClick = submitNewTag,
+                        loading = state.creating,
+                        enabled = interactionEnabled,
+                    )
+                }
             }
             if (createErrorText != null) {
-                AppStatusMessage(
-                    text = createErrorText,
-                    severity = AppMessageSeverity.ERROR,
-                    modifier = Modifier.padding(top = Spacing.s4),
-                )
+                item(key = "create-error") {
+                    AppStatusMessage(
+                        text = createErrorText,
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
+                    )
+                }
             }
             if (stateErrorText != null) {
-                AppStatusMessage(
-                    text = stateErrorText,
-                    severity = AppMessageSeverity.ERROR,
-                    modifier = Modifier.padding(top = Spacing.s4),
-                )
+                item(key = "state-error") {
+                    AppStatusMessage(
+                        text = stateErrorText,
+                        severity = AppMessageSeverity.ERROR,
+                        modifier = Modifier.padding(top = Spacing.s4),
+                    )
+                }
             }
-            Spacer(Modifier.height(AppSpacing.controlGap))
             when {
-                state.loading -> {
+                state.loading -> item(key = "loading") {
+                    Spacer(Modifier.height(AppSpacing.controlGap))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -294,7 +307,7 @@ internal fun FolderTagDialog(
                     }
                 }
 
-                state.tags.isEmpty() -> {
+                state.tags.isEmpty() -> item(key = "empty-tags") {
                     Text(
                         text = stringResource(R.string.folder_tag_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -303,46 +316,39 @@ internal fun FolderTagDialog(
                     )
                 }
 
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = AppLayout.dialogMaxHeight)
-                            .focusRestorer(),
-                    ) {
-                        items(
-                            items = state.tags,
-                            key = { tag -> tag.id },
-                            contentType = { "tag-row" },
-                        ) { tag ->
-                            FolderTagRow(
-                                tag = tag,
-                                selection = TagPolicy.tagSelectionState(
-                                    selectedMediaIds = state.selectedMediaIds,
-                                    tagIdsByMedia = state.tagIdsByMedia,
-                                    tagId = tag.id,
-                                ),
-                                enabled = interactionEnabled,
-                                onClick = { onToggleTag(tag.id) },
-                            )
-                        }
-                    }
+                else -> items(
+                    items = state.tags,
+                    key = { tag -> tag.id },
+                    contentType = { "tag-row" },
+                ) { tag ->
+                    FolderTagRow(
+                        tag = tag,
+                        selection = TagPolicy.tagSelectionState(
+                            selectedMediaIds = state.selectedMediaIds,
+                            tagIdsByMedia = state.tagIdsByMedia,
+                            tagId = tag.id,
+                        ),
+                        enabled = interactionEnabled,
+                        onClick = { onToggleTag(tag.id) },
+                    )
                 }
             }
-            Spacer(Modifier.height(AppSpacing.controlGap))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                AppTextButton(
-                    onClick = dismissAfterHide,
-                    modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            item(key = "close") {
+                Spacer(Modifier.height(AppSpacing.controlGap))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(
-                        text = stringResource(R.string.folder_tag_close),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = appColors.accent,
-                    )
+                    AppTextButton(
+                        onClick = dismissAfterHide,
+                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.folder_tag_close),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = appColors.accent,
+                        )
+                    }
                 }
             }
         }

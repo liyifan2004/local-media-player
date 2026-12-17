@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准）；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态均带 polite liveRegion。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置，宽屏按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，列表由容器计算紧凑标志传入行避免逐行 BoxWithConstraints；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 与起止横向安全区使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态均带 polite liveRegion。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -341,6 +342,16 @@ internal fun FolderListContent(
         contentAlignment = Alignment.TopCenter,
     ) {
         val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+        val rowAvailableWidthDp = (
+            (maxContentWidth?.toFloat() ?: maxWidth.value) -
+                safeStart.value -
+                safeEnd.value -
+                AppSpacing.screenHorizontal.value * 2f
+            ).coerceAtLeast(0f)
+        val stackMediaActions = shouldStackFolderMediaRowActions(
+            availableWidthDp = rowAvailableWidthDp,
+            fontScale = LocalDensity.current.fontScale,
+        )
         Box(
             modifier = Modifier
                 .fillMaxHeight()
@@ -421,6 +432,7 @@ internal fun FolderListContent(
                     onRequestRename = { onRequestRenameItem(item.id) },
                     highlightQuery = highlightQuery,
                     sortField = uiState.sortField,
+                    stackActions = stackMediaActions,
                 )
             }
         }

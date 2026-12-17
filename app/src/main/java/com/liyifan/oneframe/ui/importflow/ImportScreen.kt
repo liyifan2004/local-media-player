@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请（主浏览与搜索态均传入），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar 且首次就绪焦点只请求一次；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，首次就绪才请求初始焦点且搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请（主浏览与搜索态均传入），权限选择器返回或前台恢复检测到权限变化时无论 limitedAccess 是否变化都强制 loadCandidates(force=true) 重扫，pendingNotice 先消费再展示，并在导入时由 ViewModel 暴露 completedImportResult 终态，当前组合消费后携带来源路径回传首页用于「打开」动作（配置重建后仍生效）；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar，业务 key（currentPath）变化时重新请求首项焦点并滚到列表首项，返回页面无焦点时回落请求；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -201,6 +204,13 @@ fun ImportRoute(
         snackbarScope.launch { snackbarHostState.showSnackbar(message) }
     }
 
+    val currentOnImported by rememberUpdatedState(onImported)
+    LaunchedEffect(uiState.completedImportResult) {
+        val completion = uiState.completedImportResult ?: return@LaunchedEffect
+        currentOnImported(completion.summary, completion.sourcePaths)
+        viewModel.consumeCompletedImportResult()
+    }
+
     BackHandler(
         enabled = hasPermission && (
             searchExpanded ||
@@ -249,12 +259,7 @@ fun ImportRoute(
             onSubmitSearch = viewModel::showSearchResults,
             onEnterDirectory = viewModel::enterDirectory,
             onToggleSelection = viewModel::toggleSelection,
-            onImportClick = {
-                val sourcePaths = MediaFolderTree.normalizeSelection(
-                    viewModel.uiState.value.selectedPaths,
-                ).toList()
-                viewModel.importSelected { summary -> onImported(summary, sourcePaths) }
-            },
+            onImportClick = viewModel::importSelected,
         )
     }
 }
@@ -276,7 +281,7 @@ private fun PermissionContent(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val initialFocusRequester = rememberFirstEntryFocusRequester(isReady = true)
+    val initialFocusRequester = rememberFirstEntryFocusRequester(isReady = true, key = "permission")
     val pageTitle = stringResource(R.string.import_title)
     Scaffold(
         modifier = Modifier.semantics { paneTitle = pageTitle },
@@ -398,6 +403,25 @@ private fun ImportContent(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
     )
+    var rootHasFocus by remember { mutableStateOf(false) }
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeFocusScope = rememberCoroutineScope()
+    val contentListState = rememberLazyListState()
+    LaunchedEffect(uiState.currentPath) {
+        contentListState.scrollToItem(0)
+    }
+    LifecycleResumeEffect(televisionOrKeyboardInput) {
+        if (televisionOrKeyboardInput && initialFocusKey != null && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     val selectedFolderEntries = remember(root, selectedPaths) {
         val tree = root
         if (tree == null) {
@@ -424,7 +448,9 @@ private fun ImportContent(
     val importTitle = stringResource(R.string.import_title)
 
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = importTitle },
+        modifier = Modifier
+            .semantics { paneTitle = importTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = snackbarHost,
@@ -672,6 +698,7 @@ private fun ImportContent(
                         )
                     } else {
                         LazyColumn(
+                            state = contentListState,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
@@ -877,23 +904,24 @@ private fun ImportContent(
 }
 
 
-/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+/** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
-    key: Any? = Unit,
+    key: String? = null,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
-        if (runCatching { requester.requestFocus() }.isFailure) {
+        var focused = runCatching { requester.requestFocus() }.isSuccess
+        if (!focused) {
             withFrameNanos { }
-            runCatching { requester.requestFocus() }
+            focused = runCatching { requester.requestFocus() }.isSuccess
         }
-        consumed = true
+        if (focused) lastRequestedKey = key
     }
     return requester
 }

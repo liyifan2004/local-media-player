@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx-coroutines-test、同包 SearchViewModel/SearchPhase/SearchError/SearchMessage/SearchHistoryStore/SearchSession/SearchSessionStore、data.MediaRepository/MediaTagCrossRef/TagEntity、domain.MediaSearchFilter/MediaSortField/MediaType 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、搜索历史增删清空、会话恢复与清空、可见结果播放队列顺序）
+[OUTPUT]: 导出 SearchViewModelTest（200ms 防抖进入 Loading 且不旁路记历史、显式提交/打开记录历史与短查询过滤、筛选排序标签、搜索失败、乐观收藏回滚、隐藏撤销成功/失败、查询变化后撤销隐藏不注入旧结果、搜索历史增删清空、会话恢复与清空、可见结果播放队列顺序）
 [POS]: ui/search ViewModel 的 JVM 单元测试，锁定防抖期间 Loading 状态、显式历史写入、内存重排、写库回滚、隐藏撤销与会话恢复关键路径。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -335,6 +335,88 @@ class SearchViewModelTest {
         advanceUntilIdle()
         assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
         assertEquals(listOf(1L, 3L, 2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+    }
+
+    @Test
+    fun undo_hide_after_query_change_restores_visibility_without_injecting_stale_result() = runTest(mainDispatcherRule.testDispatcher) {
+        val fixture = createFixture(backgroundScope)
+        val viewModel = fixture.viewModel
+        advanceUntilIdle()
+        viewModel.onHistorySelect("alpha")
+        runCurrent()
+        val resultItem = (viewModel.uiState.value.phase as SearchPhase.Results).items.first { it.item.id == 1L }.item
+        viewModel.hideResult(resultItem)
+        advanceUntilIdle()
+        assertEquals(SearchMessage.Hidden("Alpha Clip"), viewModel.uiState.value.message)
+        viewModel.consumeMessage()
+
+        viewModel.onQueryChange("beta")
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(listOf(2L), (viewModel.uiState.value.phase as SearchPhase.Results).ids())
+
+        viewModel.undoHide()
+        advanceUntilIdle()
+        val after = viewModel.uiState.value.phase as SearchPhase.Results
+        assertEquals(listOf(2L), after.ids())
+        assertEquals(1, after.unfilteredCount)
+        assertEquals(SearchMessage.Restored("Alpha Clip"), viewModel.uiState.value.message)
+        assertEquals(false, fixture.mediaDao.currentItems().first { it.id == 1L }.isHidden)
+    }
+
+    @Test
+    fun undo_hide_requires_snapshot_query_filter_favorites_and_tag_to_match() {
+        assertTrue(
+            snapshotMatchesSearchContext(
+                snapshotQuery = "alpha",
+                snapshotFilter = MediaSearchFilter.VIDEO,
+                snapshotFavoritesOnly = true,
+                snapshotTagId = 5L,
+                currentQuery = " Alpha ",
+                currentFilter = MediaSearchFilter.VIDEO,
+                currentFavoritesOnly = true,
+                currentTagId = 5L,
+            ),
+        )
+        assertEquals(
+            false,
+            snapshotMatchesSearchContext(
+                snapshotQuery = "alpha",
+                snapshotFilter = MediaSearchFilter.VIDEO,
+                snapshotFavoritesOnly = false,
+                snapshotTagId = null,
+                currentQuery = "beta",
+                currentFilter = MediaSearchFilter.VIDEO,
+                currentFavoritesOnly = false,
+                currentTagId = null,
+            ),
+        )
+        assertEquals(
+            false,
+            snapshotMatchesSearchContext(
+                snapshotQuery = "alpha",
+                snapshotFilter = MediaSearchFilter.VIDEO,
+                snapshotFavoritesOnly = false,
+                snapshotTagId = null,
+                currentQuery = "alpha",
+                currentFilter = MediaSearchFilter.ALL,
+                currentFavoritesOnly = false,
+                currentTagId = null,
+            ),
+        )
+        assertEquals(
+            false,
+            snapshotMatchesSearchContext(
+                snapshotQuery = "alpha",
+                snapshotFilter = MediaSearchFilter.VIDEO,
+                snapshotFavoritesOnly = false,
+                snapshotTagId = 5L,
+                currentQuery = "alpha",
+                currentFilter = MediaSearchFilter.VIDEO,
+                currentFavoritesOnly = false,
+                currentTagId = null,
+            ),
+        )
     }
 
     @Test

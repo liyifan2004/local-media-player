@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme（含 tabular）、ui.formatDuration、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
 [OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立收藏开关芯片复用共享 FilterToggleChip 经 toggleable 提供 Switch 角色且不重复 stateDescription，标签筛选触发芯片复用共享 TagFilterChip 并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏以等宽数字展示总时长并保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +70,8 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import com.liyifan.oneframe.ui.theme.tabular
+import com.liyifan.oneframe.ui.formatDuration
 
 @Composable
 internal fun sortFieldLabelText(field: MediaSortField): String = stringResource(
@@ -557,6 +558,18 @@ internal fun SelectionActionBar(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (summary.totalDurationMs > 0L) {
+                Text(
+                    text = stringResource(
+                        R.string.folder_selected_total_duration,
+                        formatDuration(summary.totalDurationMs),
+                    ),
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = appColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (desiredFavorite != null) {
                 AppPrimaryButton(
                     text = if (desiredFavorite) {

@@ -217,6 +217,21 @@ data class SearchUiState(
     val libraryEmpty: Boolean = false,
 )
 
+/** 隐藏撤销前校验快照所属查询、类型筛选、仅收藏与标签是否仍与当前上下文一致。 */
+internal fun snapshotMatchesSearchContext(
+    snapshotQuery: String,
+    snapshotFilter: MediaSearchFilter,
+    snapshotFavoritesOnly: Boolean,
+    snapshotTagId: Long?,
+    currentQuery: String,
+    currentFilter: MediaSearchFilter,
+    currentFavoritesOnly: Boolean,
+    currentTagId: Long?,
+): Boolean = snapshotQuery == MediaSearchPolicy.normalizeQuery(currentQuery) &&
+    snapshotFilter == currentFilter &&
+    snapshotFavoritesOnly == currentFavoritesOnly &&
+    snapshotTagId == currentTagId
+
 class SearchViewModel(
     private val repository: MediaRepository,
     private val historyStore: SearchHistoryStore,
@@ -238,7 +253,14 @@ class SearchViewModel(
     private var tagsByMedia: Map<Long, List<TagSummary>> = emptyMap()
     private var history: List<String> = emptyList()
     private var lastRemovedHistory: HistorySnapshot? = null
-    private data class HiddenSnapshot(val item: MediaItemEntity, val index: Int)
+    private data class HiddenSnapshot(
+        val item: MediaItemEntity,
+        val index: Int,
+        val query: String,
+        val filter: MediaSearchFilter,
+        val favoritesOnly: Boolean,
+        val selectedTagId: Long?,
+    )
     private data class HistorySnapshot(val query: String, val previous: List<String>)
     private var lastHidden: HiddenSnapshot? = null
     private var undoHideJob: Job? = null
@@ -435,12 +457,21 @@ class SearchViewModel(
     fun hideResult(item: MediaItemEntity) {
         val current = rawResults.firstOrNull { it.id == item.id } ?: return
         if (!inFlightHides.add(current.id)) return
+        val index = rawResults.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
+        val searchState = _uiState.value
+        val snapshot = HiddenSnapshot(
+            item = current,
+            index = index,
+            query = MediaSearchPolicy.normalizeQuery(searchState.query),
+            filter = searchState.filter,
+            favoritesOnly = searchState.favoritesOnly,
+            selectedTagId = searchState.selectedTagId,
+        )
         viewModelScope.launch {
             try {
                 val hidden = repository.setHidden(current.id, hidden = true)
                 if (hidden) {
-                    val index = rawResults.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
-                    lastHidden = HiddenSnapshot(item = current, index = index)
+                    lastHidden = snapshot
                     rawResults = rawResults.filterNot { it.id == current.id }
                     refreshResultsInCurrentCoroutine()
                     _uiState.update { it.copy(message = SearchMessage.Hidden(current.title)) }
@@ -467,10 +498,30 @@ class SearchViewModel(
                 val restored = repository.setHidden(snapshot.item.id, hidden = false)
                 if (restored) {
                     if (lastHidden == snapshot) lastHidden = null
-                    val restoredItems = rawResults.filterNot { it.id == snapshot.item.id }.toMutableList()
-                    restoredItems.add(snapshot.index.coerceIn(0, restoredItems.size), snapshot.item)
-                    rawResults = restoredItems
-                    refreshResultsInCurrentCoroutine()
+                    val searchState = _uiState.value
+                    val contextMatches = snapshotMatchesContext(
+                        snapshotQuery = snapshot.query,
+                        snapshotFilter = snapshot.filter,
+                        snapshotFavoritesOnly = snapshot.favoritesOnly,
+                        snapshotTagId = snapshot.selectedTagId,
+                        currentQuery = searchState.query,
+                        currentFilter = searchState.filter,
+                        currentFavoritesOnly = searchState.favoritesOnly,
+                        currentTagId = searchState.selectedTagId,
+                    )
+                    if (contextMatches) {
+                        val restoredItems = rawResults.filterNot { it.id == snapshot.item.id }.toMutableList()
+                        restoredItems.add(snapshot.index.coerceIn(0, restoredItems.size), snapshot.item)
+                        rawResults = restoredItems
+                        refreshResultsInCurrentCoroutine()
+                    } else {
+                        // 查询/筛选/标签已变化：不把旧条目塞回新结果，改为按当前条件重新查库校验。
+                        _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
+                        if (MediaSearchPolicy.normalizeQuery(searchState.query).isNotEmpty()) {
+                            retry()
+                        }
+                        return@launch
+                    }
                     _uiState.update { it.copy(message = SearchMessage.Restored(snapshot.item.title)) }
                 } else {
                     _uiState.update { it.copy(message = SearchMessage.UndoFailed) }
@@ -805,6 +856,26 @@ class SearchViewModel(
             unfilteredCount = results.size,
         )
     }
+
+    private fun snapshotMatchesContext(
+        snapshotQuery: String,
+        snapshotFilter: MediaSearchFilter,
+        snapshotFavoritesOnly: Boolean,
+        snapshotTagId: Long?,
+        currentQuery: String,
+        currentFilter: MediaSearchFilter,
+        currentFavoritesOnly: Boolean,
+        currentTagId: Long?,
+    ): Boolean = snapshotMatchesSearchContext(
+        snapshotQuery = snapshotQuery,
+        snapshotFilter = snapshotFilter,
+        snapshotFavoritesOnly = snapshotFavoritesOnly,
+        snapshotTagId = snapshotTagId,
+        currentQuery = currentQuery,
+        currentFilter = currentFilter,
+        currentFavoritesOnly = currentFavoritesOnly,
+        currentTagId = currentTagId,
+    )
 
     companion object {
         private const val SEARCH_DEBOUNCE_MS = 200L

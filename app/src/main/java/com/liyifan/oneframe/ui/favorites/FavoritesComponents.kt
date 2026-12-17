@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、horizontalScroll、LazyColumn、布局）、ui.focus.focusRestorer、Material3（Icon、MaterialTheme、Text）、图标 AppIcons.Star 与 VisibilityOff、ui.res.stringResource 与 R.string 的 favorites_* 字符串资源；依赖 ui.components（ChoiceChip、DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader、AppFocusIconButton）、ui.theme、domain（FavoritesFilter、FavoritesStats、HistoryPolicy、QueuePlaybackPolicy、TagSummary）、kotlin.random.Random、domain.QueuePlaybackPolicy；标签筛选复用 ui.components 共享 TagFilterChip
-[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数（行内操作收进更多菜单并在窄宽度或大字号时换行放置） flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
-[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，进度条底轨取 MediaOverlayTokens.ProgressTrack；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列；收藏行以主体 Role.Button 行加 48dp 更多操作菜单（取消收藏/隐藏）组成，窄行或字体倍率 ≥1.3 时动作按钮移至正文下方，保证 320/360dp 与 2.0× 字体下文字列宽度。
+[OUTPUT]: 导出 internal 可组合 FavoritesFilterRow、FavoritesGroupList、资源化筛选标签 favoritesFilterLabel，以及纯函数 shouldStackFavoriteRowActions（行内操作收进更多菜单并在窄宽度或大字号时换行放置）与 flattenVisibleFavoriteIds、buildFavoritePlayOrder（保留非 Composable FavoritesFilter.label 供纯逻辑沿用）；文件内私有可组合 favoriteLocationText
+[POS]: ui/favorites 的筛选芯片行、分组列表层与播放顺序纯规则。FavoritesScreen 装配列表并展示全部/视频/音频计数筛选、标签下拉筛选入口（无标签时隐藏）与按位置分组的收藏条目行，Compose 文案取自字符串资源 favorites_*，位置标签按结构化 isLibraryRoot 把「媒体库」映射为资源并保留目录路径；筛选行把标签下拉入口固定在行首、类型计数芯片内层 selectableGroup；FavoritesGroupList 的 LazyColumn 挂 focusRestorer 记忆行焦点，contentPadding 底部叠加 bottomInset 使列表可滚到系统栏后，进度条底轨取 MediaOverlayTokens.ProgressTrack；FavoritesRoute 用 buildFavoritePlayOrder 把当前分组展平的可见收藏 id 交给 QueuePlaybackPolicy 生成顺序或洗牌播放队列；收藏行以主体 Role.Button 行加 48dp 更多操作菜单（取消收藏/隐藏）组成，窄行或字体倍率 ≥1.3 时动作按钮移至正文下方，紧凑标志由 FavoritesGroupList 容器经 shouldStackFavoriteRowActions 计算传入，行内不再 BoxWithConstraints，保证 320/360dp 与 2.0× 字体下文字列宽度。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -146,6 +147,10 @@ private fun FavoritesCountChip(
     )
 }
 
+/** 行宽不足或大字号时把行尾菜单移至正文下方；由列表容器计算一次，避免每行子组合。 */
+internal fun shouldStackFavoriteRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
+    availableWidthDp < CompactRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun FavoritesGroupList(
@@ -156,42 +161,54 @@ internal fun FavoritesGroupList(
     bottomInset: Dp = Spacing.none,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.focusRestorer(),
-        contentPadding = PaddingValues(
-            start = AppSpacing.screenHorizontal,
-            end = AppSpacing.screenHorizontal,
-            top = Spacing.s4,
-            bottom = AppSpacing.screenBottom + bottomInset,
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-    ) {
-        groups.forEach { group ->
-            item(
-                key = "header-${group.key}",
-                contentType = "favorite-group-header",
-            ) {
-                SectionHeader(
-                    title = favoriteLocationText(group.locationLabel, group.isLibraryRoot),
-                    meta = pluralStringResource(
-                        R.plurals.favorites_group_item_count,
-                        group.entries.size,
-                        group.entries.size,
-                    ),
-                    modifier = Modifier.padding(top = Spacing.s8),
-                )
-            }
-            items(
-                items = group.entries,
-                key = { entry -> entry.item.id },
-                contentType = { "favorite-row" },
-            ) { entry ->
-                FavoriteRow(
-                    entry = entry,
-                    onClick = { onPlayItem(entry.item.id) },
-                    onRemoveFavorite = { onRemoveFavorite(entry.item) },
-                    onHide = { onHideItem(entry.item) },
-                )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val availableWidthDp = (
+            maxWidth.value - AppSpacing.screenHorizontal.value * 2f
+            ).coerceAtLeast(0f)
+        val stackActions = shouldStackFavoriteRowActions(
+            availableWidthDp = availableWidthDp,
+            fontScale = LocalDensity.current.fontScale,
+        )
+        LazyColumn(
+            modifier = modifier
+                .fillMaxSize()
+                .focusRestorer(),
+            contentPadding = PaddingValues(
+                start = AppSpacing.screenHorizontal,
+                end = AppSpacing.screenHorizontal,
+                top = Spacing.s4,
+                bottom = AppSpacing.screenBottom + bottomInset,
+            ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        ) {
+            groups.forEach { group ->
+                item(
+                    key = "header-${group.key}",
+                    contentType = "favorite-group-header",
+                ) {
+                    SectionHeader(
+                        title = favoriteLocationText(group.locationLabel, group.isLibraryRoot),
+                        meta = pluralStringResource(
+                            R.plurals.favorites_group_item_count,
+                            group.entries.size,
+                            group.entries.size,
+                        ),
+                        modifier = Modifier.padding(top = Spacing.s8),
+                    )
+                }
+                items(
+                    items = group.entries,
+                    key = { entry -> entry.item.id },
+                    contentType = { "favorite-row" },
+                ) { entry ->
+                    FavoriteRow(
+                        entry = entry,
+                        onClick = { onPlayItem(entry.item.id) },
+                        onRemoveFavorite = { onRemoveFavorite(entry.item) },
+                        onHide = { onHideItem(entry.item) },
+                        stackActions = stackActions,
+                    )
+                }
             }
         }
     }
@@ -203,6 +220,7 @@ private fun FavoriteRow(
     onClick: () -> Unit,
     onRemoveFavorite: () -> Unit,
     onHide: () -> Unit,
+    stackActions: Boolean,
 ) {
     val item = entry.item
     var menuExpanded by remember { mutableStateOf(false) }
@@ -275,10 +293,8 @@ private fun FavoriteRow(
             }
         }
     }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val useStackedActions = maxWidth < CompactRowWidthThreshold ||
-            LocalDensity.current.fontScale >= LargeFontScaleThreshold
-        if (useStackedActions) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (stackActions) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 FavoriteRowMain(
                     entry = entry,

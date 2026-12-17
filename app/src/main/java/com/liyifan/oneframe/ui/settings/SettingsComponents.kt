@@ -564,12 +564,12 @@ internal fun SwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = AppSettingsLayout.entryRowMinHeight)
-            .padding(vertical = Spacing.s4)
             .toggleable(
                 value = checked,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
-            ),
+            )
+            .padding(vertical = Spacing.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(

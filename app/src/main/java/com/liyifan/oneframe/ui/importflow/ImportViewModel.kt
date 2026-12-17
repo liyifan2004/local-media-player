@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice 与 scanCancelled）、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice、completedImportResult 与 scanCancelled）、ImportCompletion、withImportSucceeded/withImportFailed/decideScanStart 纯规则、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；MediaStore 扫描在 ioDispatcher，MediaFolderTree.build、浏览状态恢复与 MediaFolderTree.planImport 在注入 computationDispatcher 执行；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径：本页会话写入可观察 completedImportResult 供当前 ImportRoute 配置重建后消费，离开场景写入 pendingNotice；loadCandidates(force) 在扫描中取消重启并增加代际防过期回写。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -57,6 +57,63 @@ sealed interface ImportNotice {
     data object ScanCancelled : ImportNotice
 }
 
+/** 导入成功终态：由当前 ImportRoute 组合消费并携带来源路径返回首页显示汇总。 */
+data class ImportCompletion(
+    val summary: ImportSummary,
+    val sourcePaths: List<String>,
+)
+
+/** 导入窗口内完成结果的可见状态归约：同一会话返回调用方，否则写一次性待展示通知。 */
+internal fun ImportUiState.withImportSucceeded(
+    summary: ImportSummary,
+    sourcePaths: Set<String>,
+    returnToCaller: Boolean,
+): ImportUiState = copy(
+    isImporting = false,
+    errorMessage = null,
+    completedImportResult = if (returnToCaller) {
+        ImportCompletion(summary = summary, sourcePaths = sourcePaths.toList())
+    } else {
+        completedImportResult
+    },
+    pendingNotice = if (returnToCaller) this.pendingNotice else ImportNotice.Succeeded(summary),
+)
+
+/** 导入失败结果归约：同一会话展示内联错误，否则写一次性通知。 */
+internal fun ImportUiState.withImportFailed(
+    detail: String?,
+    returnToCaller: Boolean,
+): ImportUiState = if (returnToCaller) {
+    copy(
+        isImporting = false,
+        errorMessage = ImportError.ImportFailed(detail = detail),
+    )
+} else {
+    copy(
+        isImporting = false,
+        pendingNotice = ImportNotice.Failed(detail = detail),
+    )
+}
+
+internal enum class ScanStartDecision {
+    IGNORE,
+    START,
+    RESTART,
+}
+
+/** 扫描启动决策：导入中忽略；扫描中仅 force 取消重启；已有目录树时仅 force 重扫。 */
+internal fun decideScanStart(
+    isImporting: Boolean,
+    isLoading: Boolean,
+    hasRoot: Boolean,
+    force: Boolean,
+): ScanStartDecision = when {
+    isImporting -> ScanStartDecision.IGNORE
+    isLoading -> if (force) ScanStartDecision.RESTART else ScanStartDecision.IGNORE
+    !force && hasRoot -> ScanStartDecision.IGNORE
+    else -> ScanStartDecision.START
+}
+
 /** 导入成功后从已选集合移除已导入来源路径，保留未导入的新选择。 */
 internal fun removeImportedSelection(
     selectedPaths: Set<String>,
@@ -81,6 +138,8 @@ data class ImportUiState(
     val isImporting: Boolean = false,
     val errorMessage: ImportError? = null,
     val pendingNotice: ImportNotice? = null,
+    /** 本页面会话内导入成功的可观察终态；配置重建后由当前 ImportRoute 消费并返回首页。 */
+    val completedImportResult: ImportCompletion? = null,
     /** 首次扫描被用户取消且尚未生成目录树时为 true，用于区分「已取消」与「没有媒体文件」。 */
     val scanCancelled: Boolean = false,
 ) {
@@ -120,12 +179,13 @@ class ImportViewModel(
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
     private var importRequestInFlight: Boolean = false
+    private var returnToCallerOnCompletion: Boolean = false
+    private var scanGeneration: Long = 0L
 
     private val restoredBrowseState = CompletableDeferred<ImportBrowseState>()
     private var pendingRestoredState: ImportBrowseState = ImportBrowseState()
     private var pendingRestoredStateModified: Boolean = false
     private var hasRestoredBrowseState: Boolean = false
-    private var pendingOnDone: ((ImportSummary) -> Unit)? = null
     private data class PendingBrowseSave(
         val currentPath: String,
         val selectedPaths: Set<String>,
@@ -155,8 +215,23 @@ class ImportViewModel(
     }
 
     fun loadCandidates(force: Boolean = false) {
-        if (_uiState.value.isImporting || _uiState.value.isLoading) return
-        if (!force && _uiState.value.root != null) return
+        val state = _uiState.value
+        when (
+            decideScanStart(
+                isImporting = state.isImporting,
+                isLoading = state.isLoading,
+                hasRoot = state.root != null,
+                force = force,
+            )
+        ) {
+            ScanStartDecision.IGNORE -> return
+            ScanStartDecision.RESTART -> {
+                loadJob?.cancel()
+                loadJob = null
+            }
+            ScanStartDecision.START -> Unit
+        }
+        val generation = ++scanGeneration
         _uiState.update { it.copy(isLoading = true, errorMessage = null, scanCancelled = false) }
         loadJob = viewModelScope.launch {
             try {
@@ -186,6 +261,7 @@ class ImportViewModel(
                     ImportBrowseRestorePolicy.restoreWithReport(seed, root)
                 }
                 val restored = report.state
+                if (generation != scanGeneration) return@launch
                 val droppedNotice = if (
                     restoredOnFirstScan != null && report.droppedSelectionCount > 0
                 ) {
@@ -208,6 +284,7 @@ class ImportViewModel(
                 throw cancellation
             } catch (error: Exception) {
                 AppLog.failure("Import", "loadCandidates", error)
+                if (generation != scanGeneration) return@launch
                 _uiState.update { state ->
                     state.copy(
                         isLoading = false,
@@ -222,6 +299,7 @@ class ImportViewModel(
     /** 取消正在进行的扫描并保留已有目录树；未在扫描时忽略。 */
     fun cancelScan() {
         if (!_uiState.value.isLoading) return
+        scanGeneration++
         loadJob?.cancel()
         loadJob = null
         _uiState.update {
@@ -292,7 +370,7 @@ class ImportViewModel(
         persistBrowseState()
     }
 
-    fun importSelected(onDone: (ImportSummary) -> Unit) {
+    fun importSelected() {
         val state = _uiState.value
         val root = state.root ?: return
         if (state.isImporting || importRequestInFlight) return
@@ -303,16 +381,28 @@ class ImportViewModel(
                     MediaFolderTree.planImport(root, state.selectedPaths)
                 }
                 if (plans.isEmpty() || _uiState.value.isImporting) return@launch
-                pendingOnDone = onDone
+                returnToCallerOnCompletion = true
+                _uiState.update {
+                    it.copy(
+                        isImporting = true,
+                        errorMessage = null,
+                        completedImportResult = null,
+                    )
+                }
                 if (!repository.startImportFolders(plans)) {
-                    pendingOnDone = null
+                    returnToCallerOnCompletion = false
+                    _uiState.update { it.copy(isImporting = false) }
                     return@launch
                 }
-                _uiState.update { it.copy(isImporting = true, errorMessage = null) }
             } finally {
                 importRequestInFlight = false
             }
         }
+    }
+
+    /** 消费当前组合已处理的导入成功终态。 */
+    fun consumeCompletedImportResult() {
+        _uiState.update { it.copy(completedImportResult = null) }
     }
 
     /** 消费已展示的后台导入结果通知。 */
@@ -326,35 +416,29 @@ class ImportViewModel(
             ImportTaskState.Running -> _uiState.update { it.copy(isImporting = true, errorMessage = null) }
             is ImportTaskState.Succeeded -> {
                 if (!repository.consumeImportTaskState(taskState)) return
-                val onDone = pendingOnDone
-                pendingOnDone = null
+                val returnToCaller = returnToCallerOnCompletion
+                returnToCallerOnCompletion = false
                 pruneImportedSelection(taskState.sourcePaths)
-                _uiState.update { it.copy(isImporting = false, errorMessage = null) }
-                if (onDone != null) {
-                    onDone(taskState.summary)
-                } else {
-                    _uiState.update { it.copy(pendingNotice = ImportNotice.Succeeded(taskState.summary)) }
-                    if (_uiState.value.root == null) loadCandidates()
+                _uiState.update { state ->
+                    state.withImportSucceeded(
+                        summary = taskState.summary,
+                        sourcePaths = taskState.sourcePaths,
+                        returnToCaller = returnToCaller,
+                    )
                 }
+                if (!returnToCaller && _uiState.value.root == null) loadCandidates()
             }
             is ImportTaskState.Failed -> {
                 if (!repository.consumeImportTaskState(taskState)) return
-                val onDone = pendingOnDone
-                pendingOnDone = null
+                val returnToCaller = returnToCallerOnCompletion
+                returnToCallerOnCompletion = false
                 _uiState.update { state ->
-                    if (onDone != null) {
-                        state.copy(
-                            isImporting = false,
-                            errorMessage = ImportError.ImportFailed(detail = taskState.detail),
-                        )
-                    } else {
-                        state.copy(
-                            isImporting = false,
-                            pendingNotice = ImportNotice.Failed(detail = taskState.detail),
-                        )
-                    }
+                    state.withImportFailed(
+                        detail = taskState.detail,
+                        returnToCaller = returnToCaller,
+                    )
                 }
-                if (onDone == null && _uiState.value.root == null) loadCandidates()
+                if (!returnToCaller && _uiState.value.root == null) loadCandidates()
             }
         }
     }

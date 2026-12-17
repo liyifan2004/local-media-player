@@ -5,7 +5,8 @@ members:
   player/CLAUDE.md: 播放页单元测试子包（触觉统一闸门开关过滤、seek_previews 磁盘缓存策略、PlayerViewModel 队列/交接/进度单测）
   home/CLAUDE.md: 首页单元测试子包（文件夹重命名结果文案映射、HomeViewModel 单测）
   components/CLAUDE.md: 通用组件单元测试子包（M3U 导出控制器纯逻辑）
-  favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平与播放顺序、FavoritesViewModel 单测）
+  favorites/CLAUDE.md: 收藏页单元测试子包（可见收藏展平、播放顺序、行紧凑规则与 FavoritesViewModel 单测）
+  hidden/CLAUDE.md: 隐藏媒体单元测试子包（隐藏媒体行紧凑规则单测）
   folder/CLAUDE.md: 目录页单元测试子包（批量移除撤销快照与提示文案、FolderViewModel 单测）
   history/CLAUDE.md: 播放历史单元测试子包（单条移除撤销快照与提示文案、HistoryViewModel 单测）
   importflow/CLAUDE.md: 导入页单元测试子包（文件夹行无障碍状态描述映射、ImportUiState 派生状态单测）

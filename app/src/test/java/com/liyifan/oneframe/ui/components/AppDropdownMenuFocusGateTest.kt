@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 test/testing.KotlinSourceScanner；读取 app/src/main/java 源码
-[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面子包禁止裸 Material3 DropdownMenuItem/DropdownMenu、AppDropdownMenuItem 必须使用 AppFocusIndication、首页导航项必须使用 appFocusRing）
-[POS]: test/ui/components 的焦点环源码门禁。防止页面重新引入绕过 AppFocusIndication 的 Material3 菜单项或丢失首页 NavigationRail/NavigationBar 焦点环。
+[OUTPUT]: 导出 AppDropdownMenuFocusGateTest（页面、共享组件与播放器子包禁止裸 Material3 DropdownMenuItem/DropdownMenu（仅 AppDropdownMenu.kt 内部豁免）、AppDropdownMenuItem 必须使用 AppFocusIndication、首页导航项必须使用 appFocusRing）
+[POS]: test/ui/components 的焦点环源码门禁。防止页面、共享组件与播放器重新引入绕过 AppFocusIndication 的 Material3 菜单项或丢失首页 NavigationRail/NavigationBar 焦点环。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,7 +35,11 @@ class AppDropdownMenuFocusGateTest {
         "ui/settings/",
         "ui/about/",
         "ui/update/",
+        "ui/components/",
+        "ui/player/",
     )
+
+    private val rawMenuExemptFiles = setOf("ui/components/AppDropdownMenu.kt")
 
     @Test
     fun page_packages_use_app_dropdown_menu_item_not_raw_material_menu() {
@@ -43,7 +47,9 @@ class AppDropdownMenuFocusGateTest {
         val bareMenu = Regex("""(?<!App)\bDropdownMenu\s*\(""")
         val violations = kotlinSources().flatMap { file ->
             val path = relativePath(file)
-            if (pagePackages.none { path.startsWith(it) }) return@flatMap emptyList()
+            if (pagePackages.none { path.startsWith(it) } || path in rawMenuExemptFiles) {
+                return@flatMap emptyList()
+            }
             val content = codeOnly(file)
             content.lineSequence().mapIndexedNotNull { index, line ->
                 if (bareMenuItem.containsMatchIn(line) || bareMenu.containsMatchIn(line)) {
@@ -54,7 +60,7 @@ class AppDropdownMenuFocusGateTest {
             }.toList()
         }
         assertTrue(
-            "页面菜单必须使用 AppDropdownMenu + AppDropdownMenuItem 以获得统一焦点环：\n${violations.joinToString("\n")}",
+            "页面、共享组件与播放器菜单必须使用 AppDropdownMenu + AppDropdownMenuItem 以获得统一焦点环：\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

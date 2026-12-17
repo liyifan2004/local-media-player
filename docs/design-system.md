@@ -155,7 +155,7 @@ omitted: []
 
 - `AppTypography` 完整定义 Material 3 全部 15 个字体角色且全部使用系统无衬线字体；`bodyLarge` 15/22sp（M3 为 16/24sp）与 `titleLarge` 20/26sp（M3 为 22/28sp）的偏移为品牌字号决策，未使用的 display/headline 高等级角色均已显式定义安全值。
 - 标题层级不超过三档：页面标题 `titleLarge` → 区块标题 `titleMedium` → 卡片标题 `titleSmall`。
-- 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`。
+- 所有时间、时长、进度、倍速、音量百分比与计数使用 `TextStyle.tabular()`（含搜索/历史/收藏结果计数、目录多选总时长、隐藏媒体时长与缓存占用统计）。
 - 中英文混排：中文由系统无衬线回退，英文/数字主字体；标题字距归零避免中文紧排，不在中文正文添加额外负字距。
 - 标点、行首禁则、省略与对比度分级详见 `docs/copywriting-guide.md`。
 - 字号使用 `sp`，跟随系统字体缩放；按钮与关键标签保持 `maxLines = 1` 与省略号保护。
@@ -236,22 +236,23 @@ omitted: []
 
 ### 6.1 首页
 - `AppTopBar("媒体库")`：右侧设置（`textSecondary`）与导入 `+`（`accent`）。
-- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部 `overlayAccent(darkBackground = true)` 圆点 + 白色「继续观看/接下来观看」与「已看 N%」；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。
+- **继续观看 Hero**：`shapes.large`，竖屏 184dp / 横屏 168dp；缩略图满铺 + `MediaOverlayTokens.HeroScrimStops` 四段单调中性黑遮罩（0.70→0.76→0.86→0.94）；顶部白色「继续观看/接下来观看」与「播放中 N%」（WATCHED 状态统一用「已播完 / Finished」，IN_PROGRESS 统一用「播放中 N% / N% played」）；底部白色标题/进度文案、`ProgressFill` 白进度、白底深字 `OverlayPrimaryBackground` 主按钮与深色半透明「下一个」。
 - **最近播放**：横向 `LazyRow`，168dp 卡片、16:9 缩略图、右下时长角标、底部续播进度条；轨道贴边出血滚动。
-- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格），右上 48dp 更多按钮打开 `DropdownMenu`「从媒体库移除」；下部文件夹名、位置说明、分类计数。
+- **已导入文件夹**：自适应双列（每列 ≥180dp）；卡片 `shapes.medium` + 1dp `borderSubtle` 描边，上部封面拼图（最多 4 格），右上 48dp 更多按钮作为整卡点击区的同级叠加节点打开 `DropdownMenu`（标题/说明/移除/整理），读屏可独立聚焦且菜单关闭后归还触发按钮焦点；下部文件夹名、位置说明、分类计数。
 - **空状态**：`EmptyState` +「导入文件夹」主按钮，居中于内容区。
 
 ### 6.2 目录页
 - 顶栏为文件夹名、媒体总数与网格/列表切换；子目录显示 48dp 热区的 `BreadcrumbBar`。
-- 网格：子文件夹卡（`surface` + `borderSubtle`）、媒体卡（16:10 缩略图 + 时长角标 + 进度条 + 标题/元信息）。
-- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图。
-- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；进程重建由 `rememberSaveable` 保留。
+- 网格：子文件夹卡（`surface` + `borderSubtle`）、媒体卡（16:10 缩略图 + 左上观看状态徽标 + 右下时长角标 + 进度条 + 标题/元信息）；收藏星标与 48dp 更多按钮位于信息区底部操作行，不与左上角徽标重叠。
+- 列表：子文件夹行与媒体行直接排在页面上，媒体行 112×63 缩略图；行宽低于约 308dp 或字体倍率 ≥1.3 时尾部操作移至正文下方，紧凑标志由列表容器计算后传入行，行内不逐行使用 `BoxWithConstraints`。
+- 滚动位置：每个「视图 + 目录路径」独立记忆；进入子目录从顶部开始，返回上级恢复原位；进程重建由 `rememberSaveable` 保留。TV/键盘输入下目录路径等业务 key 变化时重新请求首项焦点；从下级页面返回且页面无焦点时回落请求首项，已有焦点记忆时不覆盖。
 
 ### 6.3 导入页
 - 权限页 `EmptyState`（锁图标）+ 主按钮；永久拒绝时追加说明与「打开系统设置」次按钮。
 - 根目录不显示面包屑；进入子目录显示 `BreadcrumbBar`。
 - 当前文件夹整夹选择卡：`surface`/选中 `accentContainer` + 描边；子文件夹分组容器（`surface` + `borderSubtle`）内 Checkbox + 内容区进入；直属媒体独立分组。
-- 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交。
+- 底部操作栏仅在有选中文件夹时出现：汇总 + 全宽主按钮；导入中按钮禁用并显示加载态，ViewModel 防重复提交；配置重建后导入成功终态由 ViewModel 暴露并由当前 ImportRoute 消费后返回首页显示汇总。
+- TV/键盘输入下进入子目录按 currentPath 重新请求首项焦点并滚到首项；返回导入页无焦点时回落请求；权限升级触发的强制重扫在首次扫描进行中取消重启。
 
 ### 6.4 设置页
 - 顶栏仅标题「设置」；概览页为分类入口列表（每行带当前值摘要），点击进入二级页。
@@ -259,7 +260,7 @@ omitted: []
 - **主题选择**：按浅色/深色两段分组展示九套主题卡，按宽度自适应 2 列（宽屏 4 列）；卡片内 48dp 紧凑配色迷你预览（含 `borderSubtle` 描边）；标题右侧标注「浅色/深色」；`Role.RadioButton` 语义；选中 `accent` 2dp 描边，未选 `borderSubtle` 1dp 描边。 同行主题卡以 `Row.height(IntrinsicSize.Max)` + 卡片 `fillMaxHeight()` 等高，标题单行、描述最多两行省略。
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
-- 开关卡片整行 `toggleable(role = Role.Switch)`；分隔线用 `borderSubtle`。
+- 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
 - 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）。
 
 ### 6.5 播放器（视频）
@@ -287,8 +288,8 @@ omitted: []
 
 ### 6.7 底部弹层
 - 统一 `ModalBottomSheet`：`containerColor = surface`，`shape = shapes.extraLarge`（24dp），拖拽条 `controlBorder`（与交互控件一致，对表面 ≥3:1），内容区左右 20dp、底部 24dp + 导航栏安全区。
-- 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画。
-- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；空态/错误态容器叠加底部/IME 安全区避免键盘遮挡按钮。
+- 底部弹层显式关闭统一以 `rendered`/`sheetState.hide()` 宿主模式先播放收起动画再移出组合（首页网络媒体、标签弹层与播放器弹层一致），不得直接销毁组合绕过动画；标签弹层以单一 `LazyColumn` 承载标题/预设/输入/错误/标签项/关闭按钮，禁止外层滚动嵌套限高列表。
+- 页面顶栏附加行、正文容器与列表 `contentPadding` 必须叠加 `Scaffold` 内边距的起止横向安全区（横屏、刘海与三键导航不遮挡内容）；搜索页顶栏输入区按目录页模式消费横向 `safeDrawing` 且不与 `AppTopBar` 重复留白；空态/错误态容器叠加底部/IME 安全区避免键盘遮挡按钮。
 - 倍速弹层滑杆靠近预设值 ±0.02x 时磁吸；音量弹层滑杆靠近 0% / 100% / 200% ±0.02 时磁吸；±0.05x 微调与预设芯片保留。
 - 弹层关闭提交设置；弹层打开时暂停控制层自动隐藏。
 

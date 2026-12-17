@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppCardContainer、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain（MediaType、ScreenLayoutPolicy）
-[OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图，行卡片经 AppCardContainer 渲染，宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
+[OUTPUT]: 导出 HiddenMediaRoute、HiddenMediaScreen 与 internal shouldStackHiddenRowActions 纯规则
+[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用，窄宽（低于约 308dp）或字体倍率 ≥1.3 时操作移至正文下方并保留缩略图（紧凑标志由页面容器经 shouldStackHiddenRowActions 计算传入，行内不再 BoxWithConstraints），行卡片经 AppCardContainer 渲染，宽屏列表按 ScreenLayoutPolicy.contentMaxWidthDp 限宽居中，全部恢复确认弹窗可见性经 rememberSaveable 保留；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 叠加 Scaffold 内边距与起止横向安全区使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面保留焦点记忆且页面无焦点时回落请求初始焦点；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,11 +45,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liyifan.oneframe.R
@@ -89,7 +93,9 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppList
 
 @Composable
@@ -217,9 +223,27 @@ internal fun HiddenMediaScreen(
         isReady = !isLoading,
         key = initialFocusKey,
     )
+    var rootHasFocus by remember { mutableStateOf(false) }
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeFocusScope = rememberCoroutineScope()
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    LifecycleResumeEffect(televisionOrKeyboardInput) {
+        if (televisionOrKeyboardInput && !isLoading && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     val pageTitle = stringResource(R.string.hidden_title)
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = pageTitle },
+        modifier = Modifier
+            .semantics { paneTitle = pageTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         topBar = {
             AppTopBar(
@@ -311,6 +335,22 @@ internal fun HiddenMediaScreen(
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+                    val layoutDirection = LocalLayoutDirection.current
+                    val contentWidthDp = if (maxContentWidth != null) {
+                        minOf(maxWidth.value, maxContentWidth.toFloat())
+                    } else {
+                        maxWidth.value
+                    }
+                    val availableRowWidthDp = (
+                        contentWidthDp -
+                            padding.calculateStartPadding(layoutDirection).value -
+                            padding.calculateEndPadding(layoutDirection).value -
+                            AppSpacing.screenHorizontal.value * 2f
+                        ).coerceAtLeast(0f)
+                    val stackActions = shouldStackHiddenRowActions(
+                        availableWidthDp = availableRowWidthDp,
+                        fontScale = LocalDensity.current.fontScale,
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -322,7 +362,6 @@ internal fun HiddenMediaScreen(
                                 },
                             ),
                     ) {
-                        val layoutDirection = LocalLayoutDirection.current
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -353,6 +392,7 @@ internal fun HiddenMediaScreen(
                                     item = item,
                                     enabled = !operationBusy,
                                     onUnhide = { onUnhide(item) },
+                                    stackActions = stackActions,
                                 )
                             }
                         }
@@ -390,13 +430,12 @@ private fun HiddenMediaRow(
     item: MediaItemEntity,
     enabled: Boolean,
     onUnhide: () -> Unit,
+    stackActions: Boolean,
 ) {
     val unhideDescription = stringResource(R.string.hidden_unhide_content_description, item.title)
     AppCardContainer(padding = Spacing.none) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val useStackedActions = maxWidth < CompactRowWidthThreshold ||
-                LocalDensity.current.fontScale >= LargeFontScaleThreshold
-            if (useStackedActions) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (stackActions) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(Spacing.s12),
@@ -464,7 +503,7 @@ private fun RowScope.HiddenMediaRowInfo(item: MediaItemEntity) {
             } else {
                 item.relativePath
             },
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -492,6 +531,10 @@ private fun HiddenMediaUnhideButton(
         )
     }
 }
+
+/** 行宽低于约 308dp 或大字号时把取消隐藏按钮移至正文下方；由页面容器计算一次，避免每行子组合。 */
+internal fun shouldStackHiddenRowActions(availableWidthDp: Float, fontScale: Float): Boolean =
+    availableWidthDp < CompactRowWidthThreshold.value || fontScale >= LargeFontScaleThreshold
 
 private val CompactRowWidthThreshold: Dp = Spacing.s176 + Spacing.s128 + Spacing.s4
 private const val LargeFontScaleThreshold = 1.3f

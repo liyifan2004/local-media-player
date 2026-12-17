@@ -42,7 +42,7 @@
         <item quantity="other">%1$d 个</item>
     </plurals>
     <string name="history_tag_selected">已选中</string>
-    <string name="history_progress_watched">已播放 %1$s</string>
+    <string name="history_progress_watched">播放中 %1$s</string>
     <string name="history_progress_finished">已播完</string>
     <string name="history_progress_played">已播放</string>
     <string name="history_play_action">播放</string>

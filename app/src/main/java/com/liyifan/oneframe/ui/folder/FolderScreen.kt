@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.formatDuration、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose Material3（Scaffold/SnackbarHost/IconButton/Text）、图标、foundation（layout、padding）、lifecycle-runtime-compose、saveable、ui.focus（FocusRequester、focusRequester）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包状态、控制器、消息、控件、内容、搜索栏、弹窗与播放列表导入导出；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、BreadcrumbBar、DelayedLoadingIndicator、EmptyState、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.player.PlaybackQueueHandoff、ui.theme、data、domain；焦点控件复用 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 FolderRoute、internal FolderScreen 与 internal FolderUiActions（收敛目录页全部交互回调）；文件内私有 buildBreadcrumbs、FolderScrollMemory 与空目录 @Preview
-[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选进入/退出聚焦操作栏/内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；首次就绪才请求初始焦点；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；首次焦点请求成功才置 consumed 并带回退；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点。
+[POS]: ui/folder 的目录浏览页顶层编排。持有搜索展开状态、消息收集（collectLatest 避免串行阻塞）、标签/标题弹层与确认弹窗状态；系统返回键仅在存在弹层/多选/搜索/子目录时启用，顶栏返回按钮只负责层级返回；页面以 paneTitle 播报，Scaffold 使用 WindowInsets.safeDrawing 并由内边距/consumeWindowInsets 避让 IME，关闭搜索后仅在 TV/键盘输入下把焦点还给搜索按钮；顶栏仅保留播放队列与搜索，排序/视图/进入多选移到第二行操作区保证标题可读；多选总时长在操作栏以等宽数字显示，多选进入/退出聚焦操作栏/内容首项并播报，根路径标题与面包屑使用本地化 R.string.home_internal_storage 而非入库旧语言名；标签弹层仅在选择模式下经操作栏焦点 requester 归还，单条行入口关闭后由 TV/键盘输入兜底移焦防悬空；移除/标记未看确认弹窗状态经 rememberSaveable 旋转保留；多选切换焦点仅在 selectionMode 实际变化时请求（返回播放页不重抢首项焦点）；排序菜单关闭后焦点归还触发按钮；顶栏附加行经 windowInsetsPadding 消费横向安全区；单条点击播放前把当前可见 uiState.items 顺序写入 PlaybackQueueHandoff（不在可见列表时清空）；业务 key 变化重新请求首项焦点并带回退，返回页面无焦点时回落请求；内容区不按 scrollKey 重建列表，滚动记忆 key 含搜索词并按 key 保存恢复，列表通过 contentPadding 消费 Scaffold 内边距；支持单条媒体长按菜单触发重命名；FolderScreen 通过 FolderUiActions 与 snackbarHost 槽位保持无状态可预览；TV/键盘下按错误态/空态动作与内容首项请求初始焦点，业务 key 变化与返回无焦点时均回落请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +37,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
@@ -57,6 +59,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.domain.AppThemeId
@@ -84,12 +87,12 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
-import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.player.PlaybackQueueHandoff
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
@@ -358,6 +361,7 @@ internal fun FolderScreen(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
     )
+    var rootHasFocus by remember { mutableStateOf(false) }
     val contentFocusModifier = if (initialFocusKey?.startsWith("content") == true) {
         Modifier.initialFocusGroup(initialFocusRequester)
     } else {
@@ -410,6 +414,20 @@ internal fun FolderScreen(
     }
     val searchButtonFocusRequester = remember { FocusRequester() }
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeFocusScope = rememberCoroutineScope()
+    LifecycleResumeEffect(televisionOrKeyboardInput) {
+        if (televisionOrKeyboardInput && initialFocusKey != null && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
         if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && folder != null) {
@@ -433,7 +451,9 @@ internal fun FolderScreen(
     }
     val paneTitleText = displayFolderName
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = paneTitleText },
+        modifier = Modifier
+            .semantics { paneTitle = paneTitleText }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -448,17 +468,8 @@ internal fun FolderScreen(
                         uiState.selectedIds.size,
                         uiState.selectedIds.size,
                     )
-                    val selectedSubtitle = if (selectionSummary.totalDurationMs > 0L) {
-                        stringResource(
-                            R.string.folder_selected_total_duration,
-                            formatDuration(selectionSummary.totalDurationMs),
-                        )
-                    } else {
-                        null
-                    }
                     AppTopBar(
                         title = selectedTitle,
-                        subtitle = selectedSubtitle,
                         onBack = onClearSelection,
                         backContentDescription = stringResource(R.string.folder_exit_selection),
                     )
@@ -958,18 +969,18 @@ private fun FolderScreenEmptyPreview() {
 }
 
 
-/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+/** 业务 key（如 currentPath）变化时重新请求首项焦点；同一 key 返回页面时保留焦点记忆。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
-    key: Any? = Unit,
+    key: String? = null,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
     val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        if (!enabled || !isReady || key == null || key == lastRequestedKey) return@LaunchedEffect
         withFrameNanos { }
         var focused = runCatching { requester.requestFocus() }.isSuccess
         if (!focused) {
@@ -979,7 +990,7 @@ private fun rememberFirstEntryFocusRequester(
         if (!focused) {
             focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
         }
-        if (focused) consumed = true
+        if (focused) lastRequestedKey = key
     }
     return requester
 }

@@ -42,7 +42,7 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="history_tag_selected">Selected</string>
-    <string name="history_progress_watched">Played %1$s</string>
+    <string name="history_progress_watched">Playing %1$s</string>
     <string name="history_progress_finished">Finished</string>
     <string name="history_progress_played">Played</string>
     <string name="history_play_action">Play</string>
@@ -50,7 +50,7 @@
     <string name="history_favorite_remove">Remove from favorites</string>
     <string name="history_more_actions">More actions</string>
     <string name="history_state_finished">Finished</string>
-    <string name="history_state_in_progress">In progress</string>
+    <string name="history_state_in_progress">Playing</string>
     <string name="history_state_played">Played</string>
     <string name="history_mark_watched">Mark as finished</string>
     <string name="history_reset_progress">Reset progress and remove from history</string>

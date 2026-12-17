@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.os.Build、androidx.core.content.ContextCompat
-[OUTPUT]: 导出 MediaPermissions（所需权限清单、授权判断、视频/音频分类授权判断、完整授权判断与部分视频授权判断）
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.os.Build、androidx.core.content.ContextCompat、domain.MediaType
+[OUTPUT]: 导出 MediaPermissions（所需权限清单、授权判断、视频/音频分类授权判断、按媒体类型授权判断 hasAccessForMediaType、完整授权判断与部分视频授权判断）
 [POS]: ui/importflow 的权限工具。ImportScreen 用它申请权限、判断授权状态与限制访问横幅；扫描前视频或音频任一类别获授权即可进入（MediaStoreScanner 对未授权集合按 SecurityException 跳过）。Android 13+ 分别判断视频与音频权限；Android 14+ 视频授权接受 READ_MEDIA_VIDEO 或部分授权 READ_MEDIA_VISUAL_USER_SELECTED。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.liyifan.oneframe.domain.MediaType
 
 object MediaPermissions {
     fun requiredPermissions(): Array<String> = when {
@@ -31,6 +32,12 @@ object MediaPermissions {
     /** 视频或音频任一类别可读即可进入导入页；未授权类别由 MediaStoreScanner 跳过。 */
     fun hasPermission(context: Context): Boolean =
         hasVisualAccess(context) || hasAudioAccess(context)
+
+    /** 按媒体类型判断读取权限：Android 13+ 视频与音频权限独立授予。 */
+    fun hasAccessForMediaType(context: Context, mediaType: MediaType): Boolean = when (mediaType) {
+        MediaType.VIDEO -> hasVisualAccess(context)
+        MediaType.AUDIO -> hasAudioAccess(context)
+    }
 
     /** 视频读取权限：Android 14+ 全量视频或部分视频授权均视为可读。 */
     fun hasVisualAccess(context: Context): Boolean = when {

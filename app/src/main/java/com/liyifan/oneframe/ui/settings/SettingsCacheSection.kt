@@ -37,6 +37,7 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.player.SeekPreviewDiskCache
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.tabular
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -189,7 +190,7 @@ internal fun ThumbnailCacheSection(
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         Text(
             text = cacheUsageSummary(state),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
             color = if (state.readFailed) appColors.textTertiary else appColors.textSecondary,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )

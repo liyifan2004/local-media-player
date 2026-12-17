@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppFocusIconButton、AppDropdownMenu、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，请求成功才置 consumed，失败重试并 moveFocus(Next) 回退，返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果保留 sourcePaths 直至 uiState Ready 包含目标文件夹后消费展示，并提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），Rail 在 Loading/Error/Ready 全部状态与内容并列，列数按扣除 Rail 后的内容约束宽度计算，顶栏与溢出菜单共享 HomeHeaderAction 动作定义（导入文件夹与播放网络媒体，宽屏以图标按钮常驻）；弹窗待处理对象按文件夹 id 与路径经 rememberSaveable 保存；更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（按 HomeLibraryPolicy.visibleSections 首个可见区块定位，请求成功才置 consumed，失败重试并 moveFocus(Next) 回退，返回不覆盖焦点记忆且页面无焦点时回落请求初始焦点），空态提供导入与播放网络媒体入口；NavigationRail/NavigationBar 项经共享 MutableInteractionSource + appFocusRing 绘制焦点环，列表 contentPadding 叠加 Scaffold 横向安全区。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,6 +68,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -385,6 +387,22 @@ internal fun HomeScreen(
         isReady = readyState != null || uiState is HomeUiState.Error,
         key = initialFocusKey,
     )
+    var rootHasFocus by remember { mutableStateOf(false) }
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val resumeFocusScope = rememberCoroutineScope()
+    LifecycleResumeEffect(televisionOrKeyboardInput) {
+        if (televisionOrKeyboardInput && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     var moreExpanded by remember { mutableStateOf(false) }
     val moreMenuTriggerRequester = remember { FocusRequester() }
     val homeTitle = stringResource(R.string.home_title)
@@ -402,7 +420,9 @@ internal fun HomeScreen(
         ),
     )
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = homeTitle },
+        modifier = Modifier
+            .semantics { paneTitle = homeTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         snackbarHost = snackbarHost,
         topBar = {
@@ -826,7 +846,7 @@ internal fun HomeScreen(
                                                 } else {
                                                     null
                                                 },
-                                                modifier = if (
+                                                cardModifier = if (
                                                     initialFocusKey == "folders" &&
                                                     summary.folder.id == firstFolderId
                                                 ) {

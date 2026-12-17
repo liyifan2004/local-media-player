@@ -38,16 +38,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import androidx.compose.runtime.DisposableEffect
@@ -307,9 +311,27 @@ private fun FavoritesScreen(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
     )
+    var rootHasFocus by remember { mutableStateOf(false) }
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentInitialFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeFocusScope = rememberCoroutineScope()
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    LifecycleResumeEffect(televisionOrKeyboardInput) {
+        if (televisionOrKeyboardInput && initialFocusKey != null && !currentRootHasFocus) {
+            resumeFocusScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    runCatching { currentInitialFocusRequester.requestFocus() }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     val screenTitle = stringResource(R.string.favorites_title)
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = screenTitle },
+        modifier = Modifier
+            .semantics { paneTitle = screenTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
         topBar = {

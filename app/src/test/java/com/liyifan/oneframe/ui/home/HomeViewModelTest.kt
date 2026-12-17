@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 HomeViewModel/HomeUiState/HomeMessage、data.MediaRepository/ImportedFolderEntity、domain.MediaType、R.string 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理、清空最近播放）
+[OUTPUT]: 导出 HomeViewModelTest（首页聚合统计与继续观看卡片、文件夹重命名成功消息与失败仅回调、删除文件夹清理、清空最近播放、重扫分类权限缺失提示）
 [POS]: ui/home ViewModel 的 JVM 单元测试，使用内存 Fake DAO 验证首页派生状态（经 Dispatchers.Default 计算后等待 Ready）与文件夹写操作消息状态机；重命名失败只回调弹窗、不写入全局 Snackbar 消息。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.home
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaRepository
+import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.testing.FakeImportedFolderDao
 import com.liyifan.oneframe.testing.FakeMediaItemDao
@@ -41,7 +42,10 @@ class HomeViewModelTest {
         val mediaDao: FakeMediaItemDao,
     )
 
-    private fun createFixture(): Fixture {
+    private fun createFixture(
+        hasMediaTypeAccess: (MediaType) -> Boolean = { true },
+        scanMediaStore: (suspend () -> MediaStoreScanResult)? = null,
+    ): Fixture {
         val mediaDao = FakeMediaItemDao(
             initial = listOf(
                 makeMediaItem(
@@ -104,6 +108,9 @@ class HomeViewModelTest {
         return Fixture(
             viewModel = HomeViewModel(
                 repository = repository,
+                hasMediaPermission = { true },
+                hasMediaTypeAccess = hasMediaTypeAccess,
+                scanMediaStore = scanMediaStore,
                 computationDispatcher = mainDispatcherRule.testDispatcher,
                 ioDispatcher = mainDispatcherRule.testDispatcher,
             ),
@@ -154,6 +161,70 @@ class HomeViewModelTest {
         viewModel.renameFolder(1L, "   ") { result = it }
         assertEquals(R.string.folder_alias_error_empty, result?.resId)
         assertNull(viewModel.rescanState.value.message)
+    }
+
+    @Test
+    fun rescan_reports_permission_required_when_existing_media_type_is_not_readable() = runBlocking {
+        val fixture = createFixture(
+            hasMediaTypeAccess = { mediaType -> mediaType != MediaType.AUDIO },
+            scanMediaStore = { error("permission check must run before scanning") },
+        )
+        fixture.viewModel.rescanFolder(1L)
+        val state = withTimeout(5_000L) {
+            fixture.viewModel.rescanState.first { it.message != null }
+        }
+        assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
+        assertNull(state.scanningFolderId)
+    }
+
+    @Test
+    fun rescan_reports_permission_required_when_scanner_skips_denied_media_type() = runBlocking {
+        val fixture = createFixture(
+            scanMediaStore = {
+                MediaStoreScanResult(
+                    candidates = emptyList(),
+                    deniedMediaTypes = setOf(MediaType.AUDIO),
+                )
+            },
+        )
+        fixture.viewModel.rescanFolder(1L)
+        val state = withTimeout(5_000L) {
+            fixture.viewModel.rescanState.first { it.message != null }
+        }
+        assertEquals(R.string.home_rescan_permission_required, state.message?.resId)
+        assertNull(state.scanningFolderId)
+    }
+
+    @Test
+    fun rescan_permission_check_only_flags_denied_types_needed_by_folder() {
+        assertEquals(
+            true,
+            rescanRequiresMissingPermission(
+                existingMediaTypes = setOf(MediaType.AUDIO),
+                deniedMediaTypes = setOf(MediaType.AUDIO),
+            ),
+        )
+        assertEquals(
+            true,
+            rescanRequiresMissingPermission(
+                existingMediaTypes = emptySet(),
+                deniedMediaTypes = setOf(MediaType.VIDEO),
+            ),
+        )
+        assertEquals(
+            false,
+            rescanRequiresMissingPermission(
+                existingMediaTypes = setOf(MediaType.AUDIO),
+                deniedMediaTypes = setOf(MediaType.VIDEO),
+            ),
+        )
+        assertEquals(
+            false,
+            rescanRequiresMissingPermission(
+                existingMediaTypes = setOf(MediaType.AUDIO),
+                deniedMediaTypes = emptySet(),
+            ),
+        )
     }
 
     @Test

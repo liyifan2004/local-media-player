@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，显示名支持本地化根名与未命名回退）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults、AppDropdownMenu、AppDropdownMenuItem）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，显示名支持本地化根名与未命名回退，整卡焦点修饰 cardModifier 与外层 modifier 分离）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边、标题允许两行，顶部信息行标签与百分比各占 weight(1f) 并允许两行省略、目录按钮固定 48dp，进度行左右文本单行省略，主按钮与下一个按钮置入 FlowRow 并以 heightIn 撑高、按钮文案允许两行，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多按钮与菜单作为整卡 AppClickableSurface 的同级顶部叠加节点保持 48dp 热区与独立读屏焦点，菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import com.liyifan.oneframe.ui.components.AppDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -339,6 +338,7 @@ internal fun FolderTile(
     onExpandRequest: (() -> Unit)? = null,
     onMergeToParentRequest: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    cardModifier: Modifier = Modifier,
 ) {
     val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
     val rootFolderName = stringResource(R.string.home_internal_storage)
@@ -384,263 +384,265 @@ internal fun FolderTile(
     var menuExpanded by remember { mutableStateOf(false) }
     val menuTriggerRequester = remember { FocusRequester() }
 
-    AppClickableSurface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surface,
-        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(if (wide) 2.8f else 1.9f),
-            ) {
-                if (summary.coverItems.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(appColors.surfaceElevated),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.FolderOpen,
-                            contentDescription = null,
-                            tint = appColors.textSecondary,
-                            modifier = Modifier.size(AppIconSize.s32),
-                        )
-                    }
-                } else {
-                    FolderCoverMosaic(items = summary.coverItems)
-                }
+    Box(modifier = modifier.fillMaxWidth()) {
+        AppClickableSurface(
+            onClick = onClick,
+            shape = MaterialTheme.shapes.medium,
+            color = appColors.surface,
+            border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
+            modifier = cardModifier.fillMaxWidth(),
+        ) {
+            Column {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(Spacing.s4),
+                        .fillMaxWidth()
+                        .aspectRatio(if (wide) 2.8f else 1.9f),
                 ) {
-                    AppFocusIconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier
-                            .size(AppComponentTokens.IconButtonSize)
-                            .focusRequester(menuTriggerRequester),
-                    ) {
+                    if (summary.coverItems.isEmpty()) {
                         Box(
                             modifier = Modifier
-                                .size(AppIconSize.s32)
-                                .clip(CircleShape)
-                                .background(MediaOverlayTokens.BadgeScrim),
+                                .matchParentSize()
+                                .background(appColors.surfaceElevated),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = AppIcons.MoreVert,
-                                contentDescription = folderActionsLabel,
-                                tint = MediaOverlayTokens.OverlayTextPrimary,
-                                modifier = Modifier.size(AppIconSize.s18),
+                                imageVector = AppIcons.FolderOpen,
+                                contentDescription = null,
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(AppIconSize.s32),
                             )
                         }
-                    }
-                    AppDropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        returnFocusRequester = menuTriggerRequester,
-                    ) {
-                        AppDropdownMenuItem(
-                            enabled = isScanning || rescanEnabled,
-                            text = {
-                                Text(
-                                    text = when {
-                                        isScanning -> cancelRescanLabel
-                                        !rescanEnabled -> rescanBusyLabel
-                                        else -> rescanLabel
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (!isScanning && !rescanEnabled) {
-                                        appColors.textTertiary
-                                    } else {
-                                        appColors.textPrimary
-                                    },
-                                )
-                            },
-                            leadingIcon = {
-                                if (isScanning) {
-                                    AppSpinner(
-                                        size = AppSpinnerDefaults.SmallSize,
-                                        strokeWidth = AppSpinnerDefaults.SmallStroke,
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = AppIcons.Refresh,
-                                        contentDescription = null,
-                                        tint = if (rescanEnabled) {
-                                            appColors.textSecondary
-                                        } else {
-                                            appColors.textTertiary
-                                        },
-                                        modifier = Modifier.size(AppIconSize.s20),
-                                    )
-                                }
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                if (isScanning) onCancelRescan() else onRescanRequest()
-                            },
-                        )
-                        if (summary.subfolderCount > 0 && onExpandRequest != null) {
-                            AppDropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = stringResource(R.string.home_folder_action_expand_subfolders),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = appColors.textPrimary,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.FolderOpen,
-                                        contentDescription = null,
-                                        tint = appColors.textSecondary,
-                                        modifier = Modifier.size(AppIconSize.s20),
-                                    )
-                                },
-                                modifier = Modifier.heightIn(min = Spacing.s48),
-                                onClick = {
-                                    menuExpanded = false
-                                    onExpandRequest()
-                                },
-                            )
-                        }
-                        if (onMergeToParentRequest != null) {
-                            val mergeTargetName = ImportedFolderOrganizationPolicy.mergeTargetName(
-                                ImportedFolderOrganizationPolicy.parentGroupKey(
-                                    summary.folder.sourcePath,
-                                ),
-                                rootFolderName,
-                            )
-                            AppDropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = stringResource(
-                                            R.string.home_merge_to_parent_format,
-                                            mergeTargetName,
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = appColors.textPrimary,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = AppIcons.Merge,
-                                        contentDescription = null,
-                                        tint = appColors.textSecondary,
-                                        modifier = Modifier.size(AppIconSize.s20),
-                                    )
-                                },
-                                modifier = Modifier.heightIn(min = Spacing.s48),
-                                onClick = {
-                                    menuExpanded = false
-                                    onMergeToParentRequest()
-                                },
-                            )
-                        }
-                        AppDropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = renameLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = appColors.textPrimary,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = AppIcons.Edit,
-                                    contentDescription = null,
-                                    tint = appColors.textSecondary,
-                                    modifier = Modifier.size(AppIconSize.s20),
-                                )
-                            },
-                            modifier = Modifier.heightIn(min = Spacing.s48),
-                            onClick = {
-                                menuExpanded = false
-                                onRenameRequest()
-                            },
-                        )
-                        AppDropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = removeLabel,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = appColors.error,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = AppIcons.Delete,
-                                    contentDescription = null,
-                                    tint = appColors.error,
-                                    modifier = Modifier.size(AppIconSize.s20),
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onDeleteRequest()
-                            },
-                        )
+                    } else {
+                        FolderCoverMosaic(items = summary.coverItems)
                     }
                 }
-            }
-            Column(
-                modifier = Modifier.padding(
-                    start = Spacing.s12,
-                    end = Spacing.s12,
-                    top = Spacing.s8,
-                    bottom = Spacing.s8,
-                ),
-            ) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(Spacing.s4))
-                Text(
-                    text = when {
-                        summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
-                        summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
-                        else -> summary.folder.sourcePath
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = appColors.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(AppSpacing.tightGap))
-                if (isScanning) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppSpinner(
-                            size = AppSpinnerDefaults.SmallSize,
-                            strokeWidth = AppSpinnerDefaults.SmallStroke,
-                        )
-                        Spacer(Modifier.width(AppSpacing.inlineGap))
+                Column(
+                    modifier = Modifier.padding(
+                        start = Spacing.s12,
+                        end = Spacing.s12,
+                        top = Spacing.s8,
+                        bottom = Spacing.s8,
+                    ),
+                ) {
+                    Text(
+                        text = displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = appColors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(Spacing.s4))
+                    Text(
+                        text = when {
+                            summary.folder.sourcePath.isEmpty() -> internalStorageRootLabel
+                            summary.folder.sourcePath == summary.folder.name -> internalStorageLabel
+                            else -> summary.folder.sourcePath
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = appColors.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(AppSpacing.tightGap))
+                    if (isScanning) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppSpinner(
+                                size = AppSpinnerDefaults.SmallSize,
+                                strokeWidth = AppSpinnerDefaults.SmallStroke,
+                            )
+                            Spacer(Modifier.width(AppSpacing.inlineGap))
+                            Text(
+                                text = scanningLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = appColors.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
                         Text(
-                            text = scanningLabel,
+                            text = footerText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = appColors.accent,
+                            color = appColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                } else {
-                    Text(
-                        text = footerText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = appColors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(Spacing.s4),
+        ) {
+            AppFocusIconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier
+                    .size(AppComponentTokens.IconButtonSize)
+                    .focusRequester(menuTriggerRequester),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(AppIconSize.s32)
+                        .clip(CircleShape)
+                        .background(MediaOverlayTokens.BadgeScrim),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.MoreVert,
+                        contentDescription = folderActionsLabel,
+                        tint = MediaOverlayTokens.OverlayTextPrimary,
+                        modifier = Modifier.size(AppIconSize.s18),
                     )
                 }
+            }
+            AppDropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                returnFocusRequester = menuTriggerRequester,
+            ) {
+                AppDropdownMenuItem(
+                    enabled = isScanning || rescanEnabled,
+                    text = {
+                        Text(
+                            text = when {
+                                isScanning -> cancelRescanLabel
+                                !rescanEnabled -> rescanBusyLabel
+                                else -> rescanLabel
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (!isScanning && !rescanEnabled) {
+                                appColors.textTertiary
+                            } else {
+                                appColors.textPrimary
+                            },
+                        )
+                    },
+                    leadingIcon = {
+                        if (isScanning) {
+                            AppSpinner(
+                                size = AppSpinnerDefaults.SmallSize,
+                                strokeWidth = AppSpinnerDefaults.SmallStroke,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = AppIcons.Refresh,
+                                contentDescription = null,
+                                tint = if (rescanEnabled) {
+                                    appColors.textSecondary
+                                } else {
+                                    appColors.textTertiary
+                                },
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        }
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        if (isScanning) onCancelRescan() else onRescanRequest()
+                    },
+                )
+                if (summary.subfolderCount > 0 && onExpandRequest != null) {
+                    AppDropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.home_folder_action_expand_subfolders),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = appColors.textPrimary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.FolderOpen,
+                                contentDescription = null,
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        onClick = {
+                            menuExpanded = false
+                            onExpandRequest()
+                        },
+                    )
+                }
+                if (onMergeToParentRequest != null) {
+                    val mergeTargetName = ImportedFolderOrganizationPolicy.mergeTargetName(
+                        ImportedFolderOrganizationPolicy.parentGroupKey(
+                            summary.folder.sourcePath,
+                        ),
+                        rootFolderName,
+                    )
+                    AppDropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(
+                                    R.string.home_merge_to_parent_format,
+                                    mergeTargetName,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = appColors.textPrimary,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = AppIcons.Merge,
+                                contentDescription = null,
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(AppIconSize.s20),
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = Spacing.s48),
+                        onClick = {
+                            menuExpanded = false
+                            onMergeToParentRequest()
+                        },
+                    )
+                }
+                AppDropdownMenuItem(
+                    text = {
+                        Text(
+                            text = renameLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.textPrimary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.Edit,
+                            contentDescription = null,
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    modifier = Modifier.heightIn(min = Spacing.s48),
+                    onClick = {
+                        menuExpanded = false
+                        onRenameRequest()
+                    },
+                )
+                AppDropdownMenuItem(
+                    text = {
+                        Text(
+                            text = removeLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = appColors.error,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.Delete,
+                            contentDescription = null,
+                            tint = appColors.error,
+                            modifier = Modifier.size(AppIconSize.s20),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onDeleteRequest()
+                    },
+                )
             }
         }
     }

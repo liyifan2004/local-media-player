@@ -136,7 +136,8 @@
     <string name="folder_list_meta_full_date_format">%2$d/%3$d/%1$d</string>
     <string name="folder_list_meta_size_format">Size %1$s</string>
     <string name="folder_list_meta_unwatched">Not played</string>
-    <string name="folder_list_meta_progress_format">Played %1$d%%</string>
+    <string name="folder_list_meta_watched">Finished</string>
+    <string name="folder_list_meta_progress_format">%1$d%% played</string>
     <string name="folder_search_placeholder">Search this folder</string>
     <string name="folder_search_input_label">Search media in this folder</string>
     <string name="folder_search_clear">Clear search</string>

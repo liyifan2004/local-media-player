@@ -11,8 +11,8 @@
     <string name="home_play_next">Play next</string>
     <string name="home_continue_watching">Continue playing</string>
     <string name="home_up_next">Up next</string>
-    <string name="home_watched_percent_format">Played %1$d%%</string>
-    <string name="home_watched_progress_format">Played %1$s / %2$s</string>
+    <string name="home_watched_percent_format">%1$d%% played</string>
+    <string name="home_watched_progress_format">Playing %1$s / %2$s</string>
     <string name="home_remaining_format">%1$s left</string>
     <string name="home_next_up_description_format">Finished “%1$s”. Next up from the same folder.</string>
     <string name="home_action_next">Next</string>
@@ -34,7 +34,7 @@
     <string name="home_favorite_type_video">Video</string>
     <string name="home_favorite_type_audio">Audio</string>
     <string name="home_favorite_meta_format">%1$s, %2$s</string>
-    <string name="home_recent_watched_format">Played %1$s</string>
+    <string name="home_recent_watched_format">Played to %1$s</string>
     <string name="home_recent_finished">Finished</string>
     <string name="home_clear_recent_dialog_title">Clear recently played?</string>
     <string name="home_clear_recent_dialog_message">Progress will be kept. Only the recently played list is cleared; continue playing, shortcuts, and widgets will show other resumable media.</string>

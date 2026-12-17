@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID、参数、可撤销标记与可空复数 quantity）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后写入含显示名的成功 Snackbar 消息、失败写失败消息并去重；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、ImportedFolderEntity、MediaItemEntity、MediaStoreScanResult、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID、参数、可撤销标记与可空复数 quantity）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage、rescanRequiresMissingPermission 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后写入含显示名的成功 Snackbar 消息、失败写失败消息并去重；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后按目标文件夹已有媒体类型与扫描结果中被拒绝的媒体类型判断分类权限缺失（Android 13+ 单类型授权不误报无媒体/已是最新），在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.FolderOrganizationResult
+import com.liyifan.oneframe.data.MediaStoreScanResult
 import com.liyifan.oneframe.data.MediaStoreScanner
 import com.liyifan.oneframe.data.RemovedHistoryEntry
 import com.liyifan.oneframe.domain.ContinueCandidate
@@ -129,6 +130,8 @@ class HomeViewModel(
     private val repository: MediaRepository,
     private val contentResolver: ContentResolver? = null,
     private val hasMediaPermission: () -> Boolean = { true },
+    private val hasMediaTypeAccess: (MediaType) -> Boolean = { true },
+    private val scanMediaStore: (suspend () -> MediaStoreScanResult)? = null,
     private val rootFolderName: String = MediaFolderTree.STORAGE_ROOT_NAME,
     private val unnamedFolderName: String = FolderAliasPolicy.FALLBACK_NAME,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -393,7 +396,7 @@ class HomeViewModel(
     fun rescanFolder(folderId: Long) {
         if (_rescanState.value.scanningFolderId != null || rescanJob?.isActive == true) return
         val resolver = contentResolver
-        if (resolver == null) {
+        if (resolver == null && scanMediaStore == null) {
             _rescanState.update { it.copy(message = HomeMessage(R.string.home_rescan_failed)) }
             return
         }
@@ -446,13 +449,31 @@ class HomeViewModel(
         _rescanState.update { it.copy(message = null) }
     }
 
-    private suspend fun performRescan(folderId: Long, resolver: ContentResolver): HomeMessage {
+    private suspend fun performRescan(folderId: Long, resolver: ContentResolver?): HomeMessage {
         val folder = repository.getFolderById(folderId)
             ?: return HomeMessage(R.string.home_rescan_folder_missing)
-        val candidates = withContext(ioDispatcher) {
-            MediaStoreScanner.scan(resolver)
+        val existingMediaTypes = withContext(ioDispatcher) {
+            repository.observeItemsByFolder(folderId).first().map { it.mediaType }.toSet()
         }
         coroutineContext.ensureActive()
+        if (existingMediaTypes.any { mediaType -> !hasMediaTypeAccess(mediaType) }) {
+            return HomeMessage(R.string.home_rescan_permission_required)
+        }
+        val injectedScanner = scanMediaStore
+        val scanResult = withContext(ioDispatcher) {
+            if (injectedScanner != null) {
+                injectedScanner()
+            } else {
+                MediaStoreScanner.scanWithPermissions(
+                    resolver ?: return@withContext MediaStoreScanResult(emptyList()),
+                )
+            }
+        }
+        coroutineContext.ensureActive()
+        if (rescanRequiresMissingPermission(existingMediaTypes, scanResult.deniedMediaTypes)) {
+            return HomeMessage(R.string.home_rescan_permission_required)
+        }
+        val candidates = scanResult.candidates
         if (repository.getFolderById(folderId) == null) {
             return HomeMessage(R.string.home_rescan_folder_missing)
         }
@@ -532,6 +553,11 @@ class HomeViewModel(
                     hasMediaPermission = {
                         application?.let { MediaPermissions.hasPermission(it) } ?: true
                     },
+                    hasMediaTypeAccess = { mediaType ->
+                        application?.let {
+                            MediaPermissions.hasAccessForMediaType(it, mediaType)
+                        } ?: true
+                    },
                     rootFolderName = application?.getString(R.string.home_internal_storage)
                         ?: MediaFolderTree.STORAGE_ROOT_NAME,
                     unnamedFolderName = application?.getString(R.string.settings_stats_unnamed_folder)
@@ -541,6 +567,13 @@ class HomeViewModel(
         }
     }
 }
+
+/** 重扫分类权限缺失判定：目标文件夹已有媒体类型或未知类型（空文件夹）命中被拒绝集合时提示缺少权限。 */
+internal fun rescanRequiresMissingPermission(
+    existingMediaTypes: Set<MediaType>,
+    deniedMediaTypes: Set<MediaType>,
+): Boolean = deniedMediaTypes.isNotEmpty() &&
+    (existingMediaTypes.isEmpty() || existingMediaTypes.any { it in deniedMediaTypes })
 
 /** 将文件夹重命名结果映射为资源消息；成功返回 null。 */
 internal fun folderRenameResultMessage(result: FolderRenameResult): HomeMessage? = when (result) {

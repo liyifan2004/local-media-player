@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose foundation（background/border/clip、layout、LocalIndication）、Material3（DropdownMenuItem/Icon/MaterialTheme/Text）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）、同包 AppDropdownMenu 与 ChoiceChip
+[INPUT]: 依赖 Compose foundation（background/border/clip、layout、LocalIndication）、Material3（Icon/MaterialTheme/Text）、runtime（Composable、CompositionLocalProvider、getValue、mutableStateOf、remember、setValue）、ui.focus.FocusRequester/focusRequester、semantics（Role、stateDescription、semantics）、ui.res.stringResource/pluralStringResource、domain.TagSummary、ui.theme（AppComponentTokens、AppIcons、AppIconSize、Spacing、appColors、controlBorder、rememberAppFocusIndicationForShape）、同包 AppDropdownMenu 与 ChoiceChip
 [OUTPUT]: 导出共享 FilterToggleChip（开关型筛选芯片，toggleable Role.Switch，与 ChoiceChip 同视觉与 48dp 触达）与 TagFilterChip（标签下拉筛选芯片，Role.Button，stateDescription 操作提示、全部标签与媒体数复数、FocusRequester 归还、48dp 触达）
 [POS]: ui/components 的跨页面筛选芯片共享组件。搜索/历史/收藏/目录页可迁移以消除重复私有实现；只持有菜单展开与焦点请求等局部 UI 状态，不持有业务状态；文案取自 strings_components 的 components_filter_* 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -178,7 +177,7 @@ private fun TagFilterMenuOption(
     selectedDescription: String,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
+    AppDropdownMenuItem(
         modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
         text = {
             Row(

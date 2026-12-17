@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ContentResolver、MediaStore、Build、Environment、util.AppLog；依赖 domain.MediaCandidate、MediaType
-[OUTPUT]: 导出 MediaStoreScanner.scan（扫描设备音视频文件，并给出相对存储根的目录路径）
-[POS]: data 层的系统媒体库读取器。ImportViewModel 获得权限后调用它；查询 SecurityException 记录 AppLog 后按空结果降级；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
+[OUTPUT]: 导出 MediaStoreScanResult、MediaStoreScanner.scan 与 scanWithPermissions（扫描设备音视频文件并给出相对存储根的目录路径与因缺少分类权限被跳过的媒体类型）
+[POS]: data 层的系统媒体库读取器。ImportViewModel 获得权限后调用它；查询 SecurityException 记录 AppLog 后按空结果降级并标记该媒体类型缺少权限；只读 MediaStore，不写文件。目录路径优先取 RELATIVE_PATH（API 29+），旧版本从 DATA 推导。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,10 +20,19 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** 扫描结果：候选项与因缺少分类权限而被跳过的媒体类型集合（Android 13+ 音视频分开授权）。 */
+data class MediaStoreScanResult(
+    val candidates: List<MediaCandidate>,
+    val deniedMediaTypes: Set<MediaType> = emptySet(),
+)
+
 object MediaStoreScanner {
     private const val TAG = "MediaStoreScanner"
 
     suspend fun scan(contentResolver: ContentResolver): List<MediaCandidate> =
+        scanWithPermissions(contentResolver).candidates
+
+    suspend fun scanWithPermissions(contentResolver: ContentResolver): MediaStoreScanResult =
         withContext(Dispatchers.IO) {
             val videos = queryCollection(
                 contentResolver = contentResolver,
@@ -35,15 +44,28 @@ object MediaStoreScanner {
                 collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                 mediaType = MediaType.AUDIO,
             )
-            (videos + audios).sortedByDescending { it.dateModifiedMs }
+            val denied = buildSet {
+                if (videos.denied) add(MediaType.VIDEO)
+                if (audios.denied) add(MediaType.AUDIO)
+            }
+            MediaStoreScanResult(
+                candidates = (videos.candidates + audios.candidates)
+                    .sortedByDescending { it.dateModifiedMs },
+                deniedMediaTypes = denied,
+            )
         }
+
+    private data class CollectionQueryResult(
+        val candidates: List<MediaCandidate>,
+        val denied: Boolean,
+    )
 
     @Suppress("DEPRECATION")
     private fun queryCollection(
         contentResolver: ContentResolver,
         collection: Uri,
         mediaType: MediaType,
-    ): List<MediaCandidate> {
+    ): CollectionQueryResult {
         val hasRelativePath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val projection = buildList {
             add(MediaStore.MediaColumns._ID)
@@ -57,6 +79,7 @@ object MediaStoreScanner {
 
         val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
         val results = mutableListOf<MediaCandidate>()
+        var denied = false
         val cursor: Cursor? = try {
             contentResolver.query(
                 collection,
@@ -67,6 +90,7 @@ object MediaStoreScanner {
             )
         } catch (error: SecurityException) {
             AppLog.w(TAG, "查询系统媒体库失败 type=$mediaType", error)
+            denied = true
             null
         }
         cursor?.use {
@@ -114,6 +138,6 @@ object MediaStoreScanner {
                 )
             }
         }
-        return results
+        return CollectionQueryResult(candidates = results, denied = denied)
     }
 }
