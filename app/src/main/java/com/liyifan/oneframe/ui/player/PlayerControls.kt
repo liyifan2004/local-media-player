@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（位置/缓冲/时长/定时文案经 lambda 在叶子组件读取，支持 upFocusRequester）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。顶栏与主播放/暂停、画中画、设置、返回按钮统一复用 AppFocusIconButton 焦点环与 ripple；顶栏支持 downFocusRequester 把方向下键导向中心播放键，底部工具按钮与锁定入口支持 upFocusRequester 把方向上键导向中心播放键，大屏/非紧凑宽度隐藏横竖屏切换；标题点击打开所在文件夹；TV 隐藏返回与触屏锁定并按过扫描安全边距布局；中心控制组支持透明背景与焦点观察；步长键图标内容描述不重复朗读（onClickLabel 承载动作），底部工具行只保留音量、倍速、锁定，Timer 行可点；进度条与时间文本在独立叶子读取；PlayerIconButton 委托 AppFocusIconButton 圆形焦点环，PlayerUtilityButton 图标仅装饰并由 onClickLabel 提供动作名；HUD 与长按倍速条启用 polite liveRegion；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import android.content.pm.PackageManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -49,7 +52,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -57,11 +62,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AbRepeatPolicy
+import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
@@ -166,167 +174,253 @@ fun TopBarOverlay(
         label = "fullscreen-icon-rotation",
     )
 
-    fun actionButtons(): @Composable () -> Unit = {
-        if (item.mediaType == MediaType.VIDEO) {
-            if (showFullscreenButton && !televisionUi && compactWidth) {
-                val fullscreenLabel = stringResource(
-                    if (isLandscape) R.string.player_exit_fullscreen else R.string.player_force_landscape,
-                )
-                val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
-                AppFocusIconButton(
-                    onClick = onFullscreenClick,
-                    modifier = Modifier.size(48.dp).then(downFocusModifier),
-                    tooltip = fullscreenLabel,
-                    tooltipDescription = fullscreenHint,
-                ) {
-                    Icon(
-                        imageVector = if (isLandscape) AppIcons.ExitFullscreen else AppIcons.Fullscreen,
-                        contentDescription = fullscreenLabel,
-                        tint = actionTint,
-                        modifier = Modifier.graphicsLayer { rotationZ = fullscreenRotation },
-                    )
-                }
-            }
-            if (showPipButton && !televisionUi && supportsPictureInPicture) {
-                val pipLabel = stringResource(R.string.player_picture_in_picture)
-                val pipHint = stringResource(R.string.player_pip_hint)
-                AppFocusIconButton(
-                    onClick = onPipClick,
-                    modifier = Modifier.size(48.dp).then(downFocusModifier),
-                    tooltip = pipLabel,
-                    tooltipDescription = pipHint,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.PictureInPictureAlt,
-                        contentDescription = pipLabel,
-                        tint = actionTint,
-                    )
-                }
-            }
-        }
-        if (showSettingsButton) {
-            val settingsLabel = stringResource(R.string.player_player_settings)
-            AppFocusIconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier.size(48.dp).then(downFocusModifier),
-                tooltip = settingsLabel,
-            ) {
-                Icon(
-                    imageVector = AppIcons.Settings,
-                    contentDescription = settingsLabel,
-                    tint = actionTint,
-                )
-            }
-        }
-    }
-
-    @Composable
-    fun backButton() {
-        if (televisionUi) return
-        val backLabel = stringResource(R.string.player_back)
-        AppFocusIconButton(
-            onClick = onBack,
-            modifier = downFocusModifier,
-            tooltip = backLabel,
-        ) {
-            Icon(
-                imageVector = AppIcons.ArrowBack,
-                contentDescription = backLabel,
-                tint = foreground,
-            )
-        }
-    }
-
-    @Composable
-    fun titleBlock(modifier: Modifier) {
-        val titleModifier = if (showDirectory) {
-            modifier
-                .clip(MaterialTheme.shapes.extraSmall)
-                .then(downFocusModifier)
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.player_open_directory),
-                    onClick = onOpenDirectory,
-                )
-        } else {
-            modifier
-        }
-        Column(
-            modifier = titleModifier
-                .heightIn(min = Spacing.s48)
-                .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleSmall,
-                color = foreground,
-                maxLines = if (stackTitleBelow) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (showFileName) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = item.fileName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryForeground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (relativePath.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = relativePath,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = secondaryForeground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    val actionParams = TopBarActionParams(
+        item = item,
+        showFullscreenButton = showFullscreenButton,
+        televisionUi = televisionUi,
+        compactWidth = compactWidth,
+        isLandscape = isLandscape,
+        fullscreenRotation = fullscreenRotation,
+        actionTint = actionTint,
+        onFullscreenClick = onFullscreenClick,
+        showPipButton = showPipButton,
+        supportsPictureInPicture = supportsPictureInPicture,
+        onPipClick = onPipClick,
+        showSettingsButton = showSettingsButton,
+        onSettingsClick = onSettingsClick,
+        downFocusModifier = downFocusModifier,
+    )
+    val containerModifier = Modifier
+        .fillMaxWidth()
+        .then(scrimModifier)
+        .windowInsetsPadding(appTopSafeInsets())
+        .padding(
+            horizontal = Spacing.s4 + tvOverscanHorizontal,
+            vertical = Spacing.s4 + tvOverscanVertical,
+        )
 
     if (stackTitleBelow) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(scrimModifier)
-                .windowInsetsPadding(appTopSafeInsets())
-                .padding(
-                    horizontal = Spacing.s4 + tvOverscanHorizontal,
-                    vertical = Spacing.s4 + tvOverscanVertical,
-                ),
-        ) {
+        Column(modifier = containerModifier) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                backButton()
+                TopBarBackButton(
+                    televisionUi = televisionUi,
+                    foreground = foreground,
+                    downFocusModifier = downFocusModifier,
+                    onBack = onBack,
+                )
                 Spacer(Modifier.weight(1f))
-                actionButtons()()
+                TopBarActionButtons(actionParams)
             }
-            titleBlock(Modifier.fillMaxWidth())
+            TopBarTitleBlock(
+                item = item,
+                titleText = titleText,
+                showFileName = showFileName,
+                relativePath = relativePath,
+                showDirectory = showDirectory,
+                stackTitleBelow = true,
+                foreground = foreground,
+                secondaryForeground = secondaryForeground,
+                downFocusModifier = downFocusModifier,
+                onOpenDirectory = onOpenDirectory,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     } else {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(scrimModifier)
-                .windowInsetsPadding(appTopSafeInsets())
-                .padding(
-                    horizontal = Spacing.s4 + tvOverscanHorizontal,
-                    vertical = Spacing.s4 + tvOverscanVertical,
-                ),
+            modifier = containerModifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            backButton()
+            TopBarBackButton(
+                televisionUi = televisionUi,
+                foreground = foreground,
+                downFocusModifier = downFocusModifier,
+                onBack = onBack,
+            )
             if (showTitle) {
-                titleBlock(Modifier.weight(1f))
+                TopBarTitleBlock(
+                    item = item,
+                    titleText = titleText,
+                    showFileName = showFileName,
+                    relativePath = relativePath,
+                    showDirectory = showDirectory,
+                    stackTitleBelow = false,
+                    foreground = foreground,
+                    secondaryForeground = secondaryForeground,
+                    downFocusModifier = downFocusModifier,
+                    onOpenDirectory = onOpenDirectory,
+                    modifier = Modifier.weight(1f),
+                )
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            actionButtons()()
+            TopBarActionButtons(actionParams)
+        }
+    }
+}
+
+private data class TopBarActionParams(
+    val item: MediaItemEntity,
+    val showFullscreenButton: Boolean,
+    val televisionUi: Boolean,
+    val compactWidth: Boolean,
+    val isLandscape: Boolean,
+    val fullscreenRotation: Float,
+    val actionTint: Color,
+    val onFullscreenClick: () -> Unit,
+    val showPipButton: Boolean,
+    val supportsPictureInPicture: Boolean,
+    val onPipClick: () -> Unit,
+    val showSettingsButton: Boolean,
+    val onSettingsClick: () -> Unit,
+    val downFocusModifier: Modifier,
+)
+
+@Composable
+private fun TopBarActionButtons(params: TopBarActionParams) {
+    if (params.item.mediaType == MediaType.VIDEO) {
+        if (params.showFullscreenButton && !params.televisionUi && params.compactWidth) {
+            val fullscreenLabel = stringResource(
+                if (params.isLandscape) {
+                    R.string.player_exit_fullscreen
+                } else {
+                    R.string.player_force_landscape
+                },
+            )
+            val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
+            AppFocusIconButton(
+                onClick = params.onFullscreenClick,
+                modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+                tooltip = fullscreenLabel,
+                tooltipDescription = fullscreenHint,
+            ) {
+                Icon(
+                    imageVector = if (params.isLandscape) {
+                        AppIcons.ExitFullscreen
+                    } else {
+                        AppIcons.Fullscreen
+                    },
+                    contentDescription = fullscreenLabel,
+                    tint = params.actionTint,
+                    modifier = Modifier.graphicsLayer { rotationZ = params.fullscreenRotation },
+                )
+            }
+        }
+        if (params.showPipButton && !params.televisionUi && params.supportsPictureInPicture) {
+            val pipLabel = stringResource(R.string.player_picture_in_picture)
+            val pipHint = stringResource(R.string.player_pip_hint)
+            AppFocusIconButton(
+                onClick = params.onPipClick,
+                modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+                tooltip = pipLabel,
+                tooltipDescription = pipHint,
+            ) {
+                Icon(
+                    imageVector = AppIcons.PictureInPictureAlt,
+                    contentDescription = pipLabel,
+                    tint = params.actionTint,
+                )
+            }
+        }
+    }
+    if (params.showSettingsButton) {
+        val settingsLabel = stringResource(R.string.player_player_settings)
+        AppFocusIconButton(
+            onClick = params.onSettingsClick,
+            modifier = Modifier.size(48.dp).then(params.downFocusModifier),
+            tooltip = settingsLabel,
+        ) {
+            Icon(
+                imageVector = AppIcons.Settings,
+                contentDescription = settingsLabel,
+                tint = params.actionTint,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopBarBackButton(
+    televisionUi: Boolean,
+    foreground: Color,
+    downFocusModifier: Modifier,
+    onBack: () -> Unit,
+) {
+    if (televisionUi) return
+    val backLabel = stringResource(R.string.player_back)
+    AppFocusIconButton(
+        onClick = onBack,
+        modifier = downFocusModifier,
+        tooltip = backLabel,
+    ) {
+        Icon(
+            imageVector = AppIcons.ArrowBack,
+            contentDescription = backLabel,
+            tint = foreground,
+        )
+    }
+}
+
+@Composable
+private fun TopBarTitleBlock(
+    item: MediaItemEntity,
+    titleText: String,
+    showFileName: Boolean,
+    relativePath: String,
+    showDirectory: Boolean,
+    stackTitleBelow: Boolean,
+    foreground: Color,
+    secondaryForeground: Color,
+    downFocusModifier: Modifier,
+    onOpenDirectory: () -> Unit,
+    modifier: Modifier,
+) {
+    val titleModifier = if (showDirectory) {
+        modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .then(downFocusModifier)
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.player_open_directory),
+                onClick = onOpenDirectory,
+            )
+    } else {
+        modifier
+    }
+    Column(
+        modifier = titleModifier
+            .heightIn(min = Spacing.s48)
+            .padding(horizontal = Spacing.s8, vertical = Spacing.s4),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = titleText,
+            style = MaterialTheme.typography.titleSmall,
+            color = foreground,
+            maxLines = if (stackTitleBelow) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (showFileName) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = item.fileName,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryForeground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (relativePath.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = relativePath,
+                style = MaterialTheme.typography.bodySmall,
+                color = secondaryForeground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -572,6 +666,10 @@ internal fun PlayerBottomControlsLive(
     hapticsEnabled: Boolean = true,
     scrubPreview: ImageBitmap? = null,
     upFocusRequester: FocusRequester? = null,
+    keyboardSeekStepMs: Long = 10_000L,
+    abRepeatState: AbRepeatState = AbRepeatPolicy.start(),
+    abRepeatEnabled: Boolean = false,
+    onAbClick: (() -> Unit)? = null,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
@@ -584,6 +682,7 @@ internal fun PlayerBottomControlsLive(
     val seekBarHaptic = remember(platformHaptic) {
         gatedPlayerHapticFeedback(platformHaptic) { currentHapticsEnabled.value }
     }
+    val abLoopActive = abRepeatEnabled && AbRepeatPolicy.isActive(abRepeatState)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -595,6 +694,8 @@ internal fun PlayerBottomControlsLive(
             onTimerClick = onTimerClick,
             overlayAccent = overlayAccent,
             primaryText = primaryText,
+            abLoopActive = abLoopActive,
+            onAbClick = onAbClick,
         )
         CompositionLocalProvider(LocalHapticFeedback provides seekBarHaptic) {
             LivePlayerSeekBar(
@@ -609,6 +710,10 @@ internal fun PlayerBottomControlsLive(
                 onScrubCancel = onScrubCancel,
                 onAccessibilitySeek = onAccessibilitySeek,
                 scrubPreview = scrubPreview,
+                keyboardSeekStepMs = keyboardSeekStepMs,
+                abRepeatState = abRepeatState,
+                abRepeatEnabled = abRepeatEnabled,
+                markerColor = overlayAccent,
             )
         }
         Row(
@@ -665,31 +770,69 @@ private fun BottomTimerLabelRow(
     onTimerClick: () -> Unit,
     overlayAccent: Color,
     primaryText: Color,
+    abLoopActive: Boolean,
+    onAbClick: (() -> Unit)?,
 ) {
-    val label = timerLabel() ?: return
+    val label = timerLabel()
+    if (label == null && !abLoopActive) return
     Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.extraSmall)
-            .clickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.player_adjust_timer),
-                onClick = onTimerClick,
-            )
-            .heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = AppIcons.Timer,
-            contentDescription = null,
-            tint = overlayAccent,
-            modifier = Modifier.size(AppIconSize.s16),
-        )
-        Spacer(Modifier.width(Spacing.s8))
-        Text(
-            text = stringResource(R.string.player_timer_label_format, label),
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = primaryText,
-        )
+        if (label != null) {
+            Row(
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.player_adjust_timer),
+                        onClick = onTimerClick,
+                    )
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Timer,
+                    contentDescription = null,
+                    tint = overlayAccent,
+                    modifier = Modifier.size(AppIconSize.s16),
+                )
+                Spacer(Modifier.width(Spacing.s8))
+                Text(
+                    text = stringResource(R.string.player_timer_label_format, label),
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = primaryText,
+                )
+            }
+        }
+        if (abLoopActive && onAbClick != null) {
+            if (label != null) Spacer(Modifier.width(Spacing.s8))
+            Row(
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(R.string.player_ab_repeat_title),
+                        onClick = onAbClick,
+                    )
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = Spacing.s4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Repeat,
+                    contentDescription = null,
+                    tint = overlayAccent,
+                    modifier = Modifier.size(AppIconSize.s16),
+                )
+                Spacer(Modifier.width(Spacing.s4))
+                Text(
+                    text = stringResource(R.string.player_ab_badge),
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = primaryText,
+                )
+            }
+        }
     }
 }
 
@@ -706,21 +849,81 @@ private fun LivePlayerSeekBar(
     darkOverlay: Boolean,
     onAccessibilitySeek: ((fraction: Float) -> Unit)?,
     scrubPreview: ImageBitmap?,
+    keyboardSeekStepMs: Long,
+    abRepeatState: AbRepeatState,
+    abRepeatEnabled: Boolean,
+    markerColor: Color,
 ) {
-    PlayerSeekBar(
-        positionMs = positionMs(),
-        bufferedPositionMs = bufferedPositionMs(),
-        durationMs = durationMs(),
-        isScrubbing = isScrubbing,
-        onScrubStart = onScrubStart,
-        onScrub = onScrub,
-        onScrubEnd = onScrubEnd,
-        darkBackground = darkOverlay,
-        onScrubCancel = onScrubCancel,
-        onAccessibilitySeek = onAccessibilitySeek,
-        scrubPreview = scrubPreview,
-    )
+    val totalDurationMs = durationMs()
+    Box(modifier = Modifier.fillMaxWidth()) {
+        PlayerSeekBar(
+            positionMs = positionMs(),
+            bufferedPositionMs = bufferedPositionMs(),
+            durationMs = totalDurationMs,
+            isScrubbing = isScrubbing,
+            onScrubStart = onScrubStart,
+            onScrub = onScrub,
+            onScrubEnd = onScrubEnd,
+            darkBackground = darkOverlay,
+            onScrubCancel = onScrubCancel,
+            onAccessibilitySeek = onAccessibilitySeek,
+            scrubPreview = scrubPreview,
+            keyboardSeekStepMs = keyboardSeekStepMs,
+        )
+        if (abRepeatEnabled && totalDurationMs > 0L && AbRepeatPolicy.isActive(abRepeatState)) {
+            AbRepeatMarkerOverlay(
+                state = abRepeatState,
+                durationMs = totalDurationMs,
+                markerColor = markerColor,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
 }
+
+@Composable
+private fun AbRepeatMarkerOverlay(
+    state: AbRepeatState,
+    durationMs: Long,
+    markerColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    Canvas(modifier = modifier) {
+        val width = size.width
+        if (width <= 0f || durationMs <= 0L) return@Canvas
+        val aMs = state.aMs ?: return@Canvas
+        val bMs = state.bMs ?: return@Canvas
+        val aFraction = (aMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        val bFraction = (bMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        fun xFor(fraction: Float): Float = if (isRtl) width * (1f - fraction) else width * fraction
+        val xA = xFor(aFraction)
+        val xB = xFor(bFraction)
+        val left = minOf(xA, xB)
+        val right = maxOf(xA, xB)
+        val centerY = with(density) { 28.dp.toPx() }
+        val trackHalf = with(density) { 3.dp.toPx() }
+        val markerHalf = with(density) { 8.dp.toPx() }
+        val markerHalfWidth = with(density) { 1.5.dp.toPx() }
+        drawRect(
+            color = markerColor.copy(alpha = 0.35f),
+            topLeft = Offset(left, centerY - trackHalf),
+            size = Size((right - left).coerceAtLeast(0f), trackHalf * 2f),
+        )
+        drawRect(
+            color = markerColor,
+            topLeft = Offset(xA - markerHalfWidth, centerY - markerHalf),
+            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
+        )
+        drawRect(
+            color = markerColor,
+            topLeft = Offset(xB - markerHalfWidth, centerY - markerHalf),
+            size = Size(markerHalfWidth * 2f, markerHalf * 2f),
+        )
+    }
+}
+
 
 @Composable
 private fun LivePlaybackTimeTexts(
@@ -744,7 +947,11 @@ private fun LivePlaybackTimeTexts(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = " / ${formatPlaybackTime(totalDurationMs)}",
+            text = if (totalDurationMs > 0L) {
+                " / ${formatPlaybackTime(totalDurationMs)}"
+            } else {
+                stringResource(R.string.player_time_unknown)
+            },
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = secondaryText,
             maxLines = 1,

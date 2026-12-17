@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes、Compose animation、foundation.layout、runtime、ui.res.stringResource；依赖同包 PlayerViewModel、PlayerUiState、PlayerLoadError 与 PlayerScreen；依赖 ui.components.DelayedLoadingIndicator、ui.theme.appColors 与 R.string（player_media_load_failed、player_error_media_not_found、player_error_external_missing）
 [OUTPUT]: 导出 PlayerRoute 可组合函数（文件内 private 密封 PlayerRouteStage 承载 Loading/Error(message)/Player(state)，internal playerLoadErrorMessageRes 映射 PlayerLoadError 到字符串资源）
-[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed。
+[POS]: ui/player 的播放页路由入口。AppNavHost 调用它；按 PlayerUiState 派生密封路由阶段 PlayerRouteStage（Loading/Error(message)/Player(state)），AnimatedContent 只按 target 阶段渲染并使退出内容保留自身错误文案与状态快照；loadError 经字符串资源映射为当前语言文案，再回退 state.errorMessage 与 player_media_load_failed；非外部媒体缺失错误页传入 viewModel.retryLoad 重新加载，外部媒体缺失只保留返回。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -84,6 +84,11 @@ fun PlayerRoute(
                 PlayerErrorContent(
                     message = target.message,
                     onBack = onBack,
+                    onRetry = if (loadError != PlayerLoadError.EXTERNAL_MEDIA_MISSING) {
+                        { viewModel.retryLoad() }
+                    } else {
+                        null
+                    },
                 )
             }
 

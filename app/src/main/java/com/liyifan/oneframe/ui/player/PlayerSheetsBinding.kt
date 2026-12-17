@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime.Composable 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerPolicy、SleepTimerState、SpeedApplyScope）与 R.string.player_timer_end_of_current_short 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions 与七个独立弹层宿主
 [OUTPUT]: 导出 PlayerSheetsBinding 可组合函数（含 sleepTimer 状态容器、shuffleEnabled/onShuffleToggle、onRemoveQueueIndex、onUndoQueueRemove、isRecording/onToggleScreenRecording 与媒体工具回调）
-[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；只装配七个独立宿主，各弹层的数据以 provider lambda 仅在宿主渲染期间读取，隐藏时零状态订阅；映射倍速、音量/均衡器（频段预览与松手提交分离）、定时停止、音轨字幕/外挂字幕/外挂歌词、亮度、播放队列（随机、移除与撤销）与设置弹层（画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具、A-B 循环与可折叠媒体信息）。
+[POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它；只装配七个独立宿主，各弹层数据以 provider lambda 仅在宿主渲染期间读取，隐藏时零状态订阅；映射倍速、音量/均衡器、定时停止、音轨字幕/外挂字幕编码与偏移/外挂歌词、切换失败回调、亮度、播放队列与设置弹层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -100,6 +100,11 @@ internal fun PlayerSheetsBinding(
         onPickLyricsFile = { lyricsState.pickFile() },
         onRemoveLyrics = actions.onRemoveLyrics,
         onTracksDismiss = actions.closeTracksSheet,
+        subtitleEncoding = { subtitleState.encodingOption },
+        subtitleOffsetMs = { subtitleState.offsetMs },
+        onSubtitleEncodingChange = subtitleState::setEncoding,
+        onSubtitleOffsetChange = subtitleState::setOffsetMs,
+        onTrackSelectionFailed = actions.onTrackSelectionFailed,
     )
     PlayerBrightnessSheetHost(
         visible = ui.brightnessSheetVisible,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup、字段布局与 semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，各节标题带 heading 语义；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；外挂歌词节展示当前歌词标签、记住提示、移除歌词与选择/更换 .lrc 歌词文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、heading、semantics）、runtime（LaunchedEffect、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice、同包 PlayerSheetCommon.SheetTextAction、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
+[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示）与文件内私有 TrackOptionRow
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，1.2 秒未确认切换时回滚并通过 onTrackSelectionFailed 提示；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制；外挂歌词节保留选择/更换/移除操作；各节标题带 heading 语义，全部文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,8 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,15 +43,23 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.liyifan.oneframe.ui.theme.AppIcons
-import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TrackChoice
+import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppStatusMessage
+import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.theme.AppIconSize
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.ui.theme.AppList
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.tabular
+import kotlinx.coroutines.delay
 
+private const val TRACK_SWITCH_CONFIRM_DELAY_MS: Long = 1_200L
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrackSelectionSheetContent(
     audioChoices: List<TrackChoice>,
@@ -62,10 +73,42 @@ fun TrackSelectionSheetContent(
     lyricsLabel: String? = null,
     onPickLyricsFile: () -> Unit = {},
     onRemoveLyrics: () -> Unit = {},
+    subtitleEncoding: SubtitleEncodingOption = SubtitleEncodingOption.AUTO,
+    subtitleOffsetMs: Long = 0L,
+    onSubtitleEncodingChange: (SubtitleEncodingOption) -> Unit = {},
+    onSubtitleOffsetChange: (Long) -> Unit = {},
+    onTrackSelectionFailed: ((Boolean) -> Unit)? = null,
 ) {
     var optimisticAudioId by remember(audioChoices) { mutableStateOf<String?>(null) }
     var optimisticSubtitleApplied by remember(subtitleChoices) { mutableStateOf(false) }
     var optimisticSubtitleId by remember(subtitleChoices) { mutableStateOf<String?>(null) }
+    var audioSwitchFailed by remember(audioChoices) { mutableStateOf(false) }
+    var subtitleSwitchFailed by remember(subtitleChoices) { mutableStateOf(false) }
+    LaunchedEffect(optimisticAudioId, audioChoices) {
+        val pendingId = optimisticAudioId ?: return@LaunchedEffect
+        delay(TRACK_SWITCH_CONFIRM_DELAY_MS)
+        val actualId = audioChoices.firstOrNull { it.isSelected }?.id
+        if (actualId != pendingId) {
+            optimisticAudioId = null
+            audioSwitchFailed = true
+            onTrackSelectionFailed?.invoke(false)
+        } else {
+            optimisticAudioId = null
+        }
+    }
+    LaunchedEffect(optimisticSubtitleApplied, optimisticSubtitleId, subtitleChoices) {
+        if (!optimisticSubtitleApplied) return@LaunchedEffect
+        val pendingId = optimisticSubtitleId
+        delay(TRACK_SWITCH_CONFIRM_DELAY_MS)
+        val actualId = subtitleChoices.firstOrNull { it.isSelected }?.id
+        if (actualId != pendingId) {
+            optimisticSubtitleApplied = false
+            subtitleSwitchFailed = true
+            onTrackSelectionFailed?.invoke(true)
+        } else {
+            optimisticSubtitleApplied = false
+        }
+    }
     val hasSubtitleTracks = subtitleChoices.any { it.id != null }
     val selectedAudioId = optimisticAudioId ?: audioChoices.firstOrNull { it.isSelected }?.id
     val selectedSubtitleId = if (optimisticSubtitleApplied) {
@@ -125,6 +168,7 @@ fun TrackSelectionSheetContent(
                         selected = choice.id == selectedAudioId,
                         onClick = {
                             choice.id?.let { id ->
+                                audioSwitchFailed = false
                                 optimisticAudioId = id
                                 onAudioSelect(id)
                             }
@@ -132,6 +176,13 @@ fun TrackSelectionSheetContent(
                     )
                 }
             }
+        }
+        if (audioSwitchFailed) {
+            AppStatusMessage(
+                text = stringResource(R.string.player_track_audio_switch_failed),
+                severity = AppMessageSeverity.ERROR,
+                modifier = Modifier.padding(top = Spacing.s8),
+            )
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
@@ -160,6 +211,7 @@ fun TrackSelectionSheetContent(
                         label = if (choice.id == null) subtitlesOffLabel else choice.label,
                         selected = choice.id == selectedSubtitleId,
                         onClick = {
+                            subtitleSwitchFailed = false
                             optimisticSubtitleApplied = true
                             optimisticSubtitleId = choice.id
                             onSubtitleSelect(choice.id)
@@ -167,6 +219,13 @@ fun TrackSelectionSheetContent(
                     )
                 }
             }
+        }
+        if (subtitleSwitchFailed) {
+            AppStatusMessage(
+                text = stringResource(R.string.player_track_subtitle_switch_failed),
+                severity = AppMessageSeverity.ERROR,
+                modifier = Modifier.padding(top = Spacing.s8),
+            )
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
@@ -217,6 +276,77 @@ fun TrackSelectionSheetContent(
             enabled = true,
             onClick = onPickSubtitleFile,
         )
+        if (externalSubtitleLabel != null) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            Text(
+                text = stringResource(R.string.player_subtitle_encoding_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.textSecondary,
+            )
+            Spacer(Modifier.height(Spacing.s8))
+            FlowRow(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                SubtitleEncodingOption.entries.forEach { option ->
+                    ChoiceChip(
+                        text = stringResource(subtitleEncodingLabelRes(option)),
+                        selected = option == subtitleEncoding,
+                        onClick = { onSubtitleEncodingChange(option) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s12))
+            Text(
+                text = stringResource(R.string.player_subtitle_offset_label),
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.textSecondary,
+            )
+            Spacer(Modifier.height(Spacing.s4))
+            Text(
+                text = stringResource(
+                    R.string.player_subtitle_offset_value_format,
+                    ExternalSubtitleTransform.formatOffsetLabel(subtitleOffsetMs),
+                ),
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = appColors.textTertiary,
+            )
+            Spacer(Modifier.height(Spacing.s8))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
+                val maxOffset = ExternalSubtitleTransform.MAX_OFFSET_MS
+                SheetTextAction(
+                    text = stringResource(R.string.player_subtitle_offset_minus_1s),
+                    enabled = subtitleOffsetMs > -maxOffset,
+                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 1_000L) },
+                )
+                SheetTextAction(
+                    text = stringResource(R.string.player_subtitle_offset_minus_half),
+                    enabled = subtitleOffsetMs > -maxOffset,
+                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 500L) },
+                )
+                SheetTextAction(
+                    text = stringResource(R.string.player_subtitle_offset_plus_half),
+                    enabled = subtitleOffsetMs < maxOffset,
+                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 500L) },
+                )
+                SheetTextAction(
+                    text = stringResource(R.string.player_subtitle_offset_plus_1s),
+                    enabled = subtitleOffsetMs < maxOffset,
+                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 1_000L) },
+                )
+                if (subtitleOffsetMs != 0L) {
+                    SheetTextAction(
+                        text = stringResource(R.string.player_subtitle_offset_reset),
+                        enabled = true,
+                        onClick = { onSubtitleOffsetChange(0L) },
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(AppSpacing.sectionGap))
         Text(
             text = stringResource(R.string.player_lyrics),
@@ -285,6 +415,13 @@ fun TrackSelectionSheetContent(
             )
         }
     }
+}
+
+private fun subtitleEncodingLabelRes(option: SubtitleEncodingOption): Int = when (option) {
+    SubtitleEncodingOption.AUTO -> R.string.player_subtitle_encoding_auto
+    SubtitleEncodingOption.UTF_8 -> R.string.player_subtitle_encoding_utf8
+    SubtitleEncodingOption.GBK -> R.string.player_subtitle_encoding_gbk
+    SubtitleEncodingOption.BIG5 -> R.string.player_subtitle_encoding_big5
 }
 
 @Composable

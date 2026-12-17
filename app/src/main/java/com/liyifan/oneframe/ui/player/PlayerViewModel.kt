@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、kotlinx.coroutines；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval）、PlayerUiState（hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 改为惰性缓存避免组合中重复调用队列策略；不持有 ExoPlayer 实例。
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval）、PlayerUiState（hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；不持有 ExoPlayer 实例。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -97,28 +97,39 @@ class PlayerViewModel(
         if (isExternalMediaId(mediaId)) {
             loadExternalMedia()
         } else {
-            // 在协程启动前同步消费，确保队列只被本次播放页初始化取走一次。
-            val pendingQueue = PlaybackQueueHandoff.consume()
-            viewModelScope.launch {
-                val handoffQueue = pendingQueue?.let { loadHandoffQueue(it) }
-                if (handoffQueue != null) {
-                    originalSiblings = handoffQueue.siblings
-                    val current = handoffQueue.siblings[handoffQueue.index]
-                    _uiState.value = PlayerUiState(
-                        isLoading = false,
-                        item = current,
-                        siblings = handoffQueue.siblings,
-                        currentIndex = handoffQueue.index,
-                        startPositionMs = PlaybackResumePolicy.startPositionMs(
-                            current.positionMs,
-                            current.durationMs,
-                            resumeRewindMs,
-                        ),
-                        playRequestId = 0,
-                    )
-                } else {
-                    loadSiblingQueue()
-                }
+            loadInternalMedia()
+        }
+    }
+
+    /** 媒体加载失败后重新查询媒体库并重建队列；外部媒体交接已消费，无法重试。 */
+    fun retryLoad() {
+        if (isExternalMediaId(mediaId)) return
+        _uiState.value = PlayerUiState(isLoading = true)
+        loadInternalMedia()
+    }
+
+    private fun loadInternalMedia() {
+        // 在协程启动前同步消费，确保队列只被本次播放页初始化取走一次。
+        val pendingQueue = PlaybackQueueHandoff.consume()
+        viewModelScope.launch {
+            val handoffQueue = pendingQueue?.let { loadHandoffQueue(it) }
+            if (handoffQueue != null) {
+                originalSiblings = handoffQueue.siblings
+                val current = handoffQueue.siblings[handoffQueue.index]
+                _uiState.value = PlayerUiState(
+                    isLoading = false,
+                    item = current,
+                    siblings = handoffQueue.siblings,
+                    currentIndex = handoffQueue.index,
+                    startPositionMs = PlaybackResumePolicy.startPositionMs(
+                        current.positionMs,
+                        current.durationMs,
+                        resumeRewindMs,
+                    ),
+                    playRequestId = 0,
+                )
+            } else {
+                loadSiblingQueue()
             }
         }
     }

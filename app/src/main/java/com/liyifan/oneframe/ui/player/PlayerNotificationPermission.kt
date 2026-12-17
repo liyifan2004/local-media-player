@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（heightIn、Row、Arrangement）、Material3（MaterialTheme、Text）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.text.font.FontWeight、ui.theme、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）
 [OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）与内部对话框
-[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗。两个弹窗标题不再叠加 liveRegion，仅正文做 polite 播报避免重复朗读。
+[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 在首帧后经 IO 协程异步读取提示标记、权限与录屏通知可见性（读取完成前不展示权限说明），仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗。两个弹窗标题不叠加 liveRegion，仅正文做 polite 播报。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,9 @@ import com.liyifan.oneframe.recording.ScreenRecordingState
 import com.liyifan.oneframe.recording.areRecordingNotificationsVisible
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val POST_NOTIFICATIONS_MIN_SDK: Int = 33
 
@@ -111,11 +115,11 @@ fun PlayerNotificationPermissionEffect(
     playbackStarted: Boolean = true,
 ) {
     val store = remember(context) { SharedPreferencesNotificationPermissionStore(context) }
-    var hasPermission by remember(context) { mutableStateOf(hasNotificationPermission(context)) }
-    var notificationsVisible by remember(context) {
-        mutableStateOf(areRecordingNotificationsVisible(context))
-    }
-    var prompted by remember(store) { mutableStateOf(store.isPrompted()) }
+    val resumeScope = rememberCoroutineScope()
+    var hasPermission by remember(context) { mutableStateOf(true) }
+    var notificationsVisible by remember(context) { mutableStateOf(true) }
+    var prompted by remember(store) { mutableStateOf(false) }
+    var promptedLoaded by remember(store) { mutableStateOf(false) }
     var rationaleVisible by remember { mutableStateOf(false) }
     val isRecording by ScreenRecordingState.isRecording.collectAsStateWithLifecycle()
     var recordingNoticeDismissed by remember { mutableStateOf(false) }
@@ -130,17 +134,36 @@ fun PlayerNotificationPermissionEffect(
         markPrompted()
         rationaleVisible = false
     }
+    LaunchedEffect(store, context) {
+        val loadedPrompted = withContext(Dispatchers.IO) {
+            runCatching { store.isPrompted() }.getOrDefault(false)
+        }
+        val permission = withContext(Dispatchers.IO) { hasNotificationPermission(context) }
+        val visible = withContext(Dispatchers.IO) {
+            runCatching { areRecordingNotificationsVisible(context) }.getOrDefault(true)
+        }
+        prompted = loadedPrompted
+        promptedLoaded = true
+        hasPermission = permission
+        notificationsVisible = visible
+    }
     LifecycleResumeEffect(context) {
-        hasPermission = hasNotificationPermission(context)
-        notificationsVisible = areRecordingNotificationsVisible(context)
+        resumeScope.launch {
+            val permission = withContext(Dispatchers.IO) { hasNotificationPermission(context) }
+            val visible = withContext(Dispatchers.IO) {
+                runCatching { areRecordingNotificationsVisible(context) }.getOrDefault(true)
+            }
+            hasPermission = permission
+            notificationsVisible = visible
+        }
         onPauseOrDispose { }
     }
     LaunchedEffect(isRecording) {
         if (!isRecording) recordingNoticeDismissed = false
     }
-    LaunchedEffect(isInPip, hasPermission, prompted, playbackStarted) {
-        // 仅在用户产生真实播放意图后才展示通知权限说明，避免首次打开播放页即打断。
-        rationaleVisible = !isInPip && playbackStarted && shouldShowRationale(
+    LaunchedEffect(isInPip, hasPermission, prompted, promptedLoaded, playbackStarted) {
+        // 仅在用户产生真实播放意图且首选项读取完成后才展示通知权限说明，避免首次打开播放页即打断。
+        rationaleVisible = promptedLoaded && !isInPip && playbackStarted && shouldShowRationale(
             hasPermission = hasPermission,
             sdkInt = Build.VERSION.SDK_INT,
             alreadyExplained = prompted,

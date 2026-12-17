@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（File、IOException、OutputStream）、domain（CaptureImageFormat、MediaCapturePolicy）与 util.AppLog
-[OUTPUT]: 导出 CaptureResult（Success/Failure）与 PlayerCapture.captureFrame
-[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；结果回调主线程，成功/失败提示经 Context 取自字符串资源；不全局持有 PlayerView。
+[OUTPUT]: 导出 CaptureResult（Success(message, shareUri)/Failure）与 PlayerCapture.captureFrame
+[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；MediaStore 成功结果携带 shareUri 供播放页 Snackbar 一键分享；不全局持有 PlayerView。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.player
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -36,7 +37,11 @@ import java.io.IOException
 import java.io.OutputStream
 
 internal sealed interface CaptureResult {
-    data class Success(val message: String) : CaptureResult
+    data class Success(
+        val message: String,
+        val shareUri: Uri? = null,
+    ) : CaptureResult
+
     data class Failure(val message: String) : CaptureResult
 }
 
@@ -228,7 +233,10 @@ internal object PlayerCapture {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
             resolver.update(uri, completed, null, null)
-            CaptureResult.Success(context.getString(R.string.player_capture_saved))
+            CaptureResult.Success(
+                message = context.getString(R.string.player_capture_saved),
+                shareUri = uri,
+            )
         } catch (error: Exception) {
             runCatching { resolver.delete(uri, null, null) }
             CaptureResult.Failure(context.getString(R.string.player_capture_failed))

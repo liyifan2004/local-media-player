@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（heading、paneTitle）与 ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
-[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag)
-[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（paneTitle、点击拦截、圆角 Surface、可滚动 Column）；主按钮焦点在状态变化时经 requestFocusWithRetry 先等待一帧、失败重试一次并记录 AppLog；标题带 heading 语义；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情；媒体加载失败页在 TV/键盘输入下自动聚焦「返回媒体库」。
+[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent（可选 onRetry 重新加载）组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag)
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold；主按钮焦点经 requestFocusWithRetry 等待一帧、失败重试一次并记录 AppLog；标题带 heading；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情；媒体加载失败页在可重试时主按钮为「重新加载」、次按钮返回媒体库，TV/键盘输入自动聚焦主按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -291,10 +291,11 @@ fun ErrorOverlay(
 fun PlayerErrorContent(
     message: String,
     onBack: () -> Unit,
+    onRetry: (() -> Unit)? = null,
 ) {
     val primaryButtonFocus = remember { FocusRequester() }
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
-    LaunchedEffect(keyboardOrTelevisionInput, message) {
+    LaunchedEffect(keyboardOrTelevisionInput, message, onRetry != null) {
         if (keyboardOrTelevisionInput) {
             requestFocusWithRetry(primaryButtonFocus, "PlayerErrorContent")
         }
@@ -314,11 +315,28 @@ fun PlayerErrorContent(
             iconContainer = appColors.error.copy(alpha = 0.12f),
             modifier = Modifier.widthIn(max = 420.dp),
             action = {
-                AppPrimaryButton(
-                    text = stringResource(R.string.player_back_to_library),
-                    onClick = onBack,
-                    modifier = Modifier.focusRequester(primaryButtonFocus),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (onRetry != null) {
+                        AppPrimaryButton(
+                            text = stringResource(R.string.player_error_retry_load),
+                            onClick = onRetry,
+                            leadingIcon = AppIcons.Replay,
+                            modifier = Modifier.focusRequester(primaryButtonFocus),
+                        )
+                        Spacer(Modifier.height(AppSpacing.controlGap))
+                        AppSecondaryButton(
+                            text = stringResource(R.string.player_back_to_library),
+                            onClick = onBack,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        AppPrimaryButton(
+                            text = stringResource(R.string.player_back_to_library),
+                            onClick = onBack,
+                            modifier = Modifier.focusRequester(primaryButtonFocus),
+                        )
+                    }
+                }
             },
         )
     }

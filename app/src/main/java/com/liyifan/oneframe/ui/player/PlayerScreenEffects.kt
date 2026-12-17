@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、ScreenLayoutPolicy、ScreenWidthClass、SettingsCodec、SleepTimerPolicy、SleepTimerState、TrackChoice、TrackDescriptor）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect 与 buildPlayerTechInfoState
 [OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect（pausePlayback 回调解耦 Player）、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
-[POS]: ui/player 的播放页副作用集合。PlayerSystemBarsEffect 仅在紧凑宽度且非多窗口时隐藏系统栏，大屏/桌面/多窗口保持系统栏可见；RestoreSystemBarsEffect 以 rememberUpdatedState 在离开时按最新主题恢复图标明暗；SleepTimerCountdownEffect 仅调用 pausePlayback 回调并在 finally 统一恢复音量一次；rememberPlayerTrackUiState 以 applicationContext 与 LocalConfiguration.locales 为 key 重建语言标签；其余覆盖通知权限、亮屏亮度、自动隐藏、HUD 隐藏、进度轮询落盘、轨道监听与生命周期清理。
+[POS]: ui/player 的播放页副作用集合。KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 仅紧凑宽度非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；SleepTimerCountdownEffect 收尾只恢复一次音量；PlaybackProgressEffect 每 200ms 快照并节流落盘；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验）；PlayerChromeState.shouldAutoHideControls 对音视频统一生效。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -52,8 +52,10 @@ import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.TrackDescriptor
 import com.liyifan.oneframe.ui.theme.appColors
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NotificationPermissionEffect(
@@ -75,21 +77,13 @@ fun KeepScreenOnAndBrightnessEffect(
     shouldKeepScreenOn: Boolean,
     context: Context,
     onBrightnessResolved: (Float) -> Unit,
+    brightnessStorage: PlayerBrightnessStorage? = null,
 ) {
     val currentOnBrightnessResolved by rememberUpdatedState(onBrightnessResolved)
     DisposableEffect(view, activity, shouldKeepScreenOn) {
         view.keepScreenOn = shouldKeepScreenOn
         val window = activity?.window
         val originalBrightness = window?.attributes?.screenBrightness ?: -1f
-        if (window != null) {
-            val currentWindowBrightness = window.attributes.screenBrightness
-            val resolved = if (currentWindowBrightness >= 0f) {
-                currentWindowBrightness
-            } else {
-                resolveSystemBrightness(context)
-            }
-            currentOnBrightnessResolved(resolved)
-        }
         onDispose {
             view.keepScreenOn = false
             if (window != null) {
@@ -98,6 +92,18 @@ fun KeepScreenOnAndBrightnessEffect(
                 window.attributes = attributes
             }
         }
+    }
+    LaunchedEffect(activity, brightnessStorage, shouldKeepScreenOn) {
+        val stored = withContext(Dispatchers.IO) {
+            runCatching { brightnessStorage?.load() }.getOrNull()
+        }
+        if (stored != null) {
+            applyWindowBrightness(activity, stored)
+            currentOnBrightnessResolved(stored)
+            return@LaunchedEffect
+        }
+        val resolved = withContext(Dispatchers.IO) { resolveSystemBrightness(context) }
+        currentOnBrightnessResolved(resolved)
     }
 }
 
@@ -132,7 +138,7 @@ data class PlayerChromeState(
     val shouldAutoHideControls: Boolean
         get() = controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
             !isEnded && !longPressHolding && !anySheetVisible &&
-            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError && isVideo
+            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError
 }
 
 @Composable
@@ -375,6 +381,9 @@ data class PlayerTrackUiState(
     val audioChoices: List<TrackChoice> = emptyList(),
     val subtitleChoices: List<TrackChoice> = emptyList(),
     val techInfo: PlayerTechInfoState = PlayerTechInfoState(),
+    val audioDescriptors: List<TrackDescriptor> = emptyList(),
+    val subtitleDescriptors: List<TrackDescriptor> = emptyList(),
+    val sourceMediaId: Long? = null,
 ) {
     val hasAudioOptions: Boolean get() = PlaybackTrackPolicy.hasAlternativeAudio(audioChoices)
     val hasSubtitleOptions: Boolean get() = PlaybackTrackPolicy.hasSubtitles(subtitleChoices)
@@ -385,6 +394,7 @@ private data class PlayerTrackSnapshot(
     val tracks: Tracks = Tracks.EMPTY,
     val videoSize: VideoSize? = null,
     val subtitlesDisabled: Boolean = false,
+    val sourceMediaId: Long? = null,
 )
 
 private const val TRACK_LABEL_SEPARATOR = " · "
@@ -576,7 +586,12 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
             val resolvedVideoSize = videoSize ?: player.videoSize
             val resolvedDisabled = disabled
                 ?: player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-            snapshot = PlayerTrackSnapshot(resolvedTracks, resolvedVideoSize, resolvedDisabled)
+            snapshot = PlayerTrackSnapshot(
+                tracks = resolvedTracks,
+                videoSize = resolvedVideoSize,
+                subtitlesDisabled = resolvedDisabled,
+                sourceMediaId = player.currentMediaItem?.mediaId?.toLongOrNull(),
+            )
         }
         val listener = object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
@@ -599,17 +614,19 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
     val appContext = LocalContext.current.applicationContext
     val locales = LocalConfiguration.current.locales
     return remember(currentSnapshot, appContext, locales) {
+        val audioDescriptors = currentSnapshot.tracks.audioTrackDescriptors()
+        val subtitleDescriptors = currentSnapshot.tracks.textTrackDescriptors()
         PlayerTrackUiState(
-            audioChoices = buildLocalizedAudioChoices(
-                appContext,
-                currentSnapshot.tracks.audioTrackDescriptors(),
-            ),
+            audioChoices = buildLocalizedAudioChoices(appContext, audioDescriptors),
             subtitleChoices = buildLocalizedSubtitleChoices(
                 appContext,
-                currentSnapshot.tracks.textTrackDescriptors(),
+                subtitleDescriptors,
                 subtitlesDisabled = currentSnapshot.subtitlesDisabled,
             ),
             techInfo = buildPlayerTechInfoState(currentSnapshot.tracks, currentSnapshot.videoSize),
+            audioDescriptors = audioDescriptors,
+            subtitleDescriptors = subtitleDescriptors,
+            sourceMediaId = currentSnapshot.sourceMediaId,
         )
     }
 }
@@ -728,8 +745,9 @@ internal fun shouldStopPlaybackOnDispose(
     return isFinishing || isDestroyed
 }
 
-/** 读取系统亮度设置并换算到 [0.01, 1]，读取失败回退 0.5。 */
-fun resolveSystemBrightness(context: Context): Float =
-    runCatching {
-        Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
-    }.getOrDefault(0.5f).coerceIn(0.01f, 1f)
+/** 在 IO 线程读取系统亮度设置并换算到 [0.01, 1]，读取失败回退 0.5。 */
+fun resolveSystemBrightness(context: Context): Float = runCatching {
+    PlayerBrightnessPersistence.fromSystemSetting(
+        Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS),
+    )
+}.getOrDefault(PlayerBrightnessPersistence.DEFAULT_SYSTEM_BRIGHTNESS)

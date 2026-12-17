@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、data.LyricsAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager 与同包播放器组件
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。使用 rememberPlayerScreenState（listSaver 保留 UI 状态）、rememberPlayerItemState（保存倍速/轨道覆盖/A-B）、rememberPlayerSleepTimerState(context)（wall-clock 持久化）与单源 activeSheet；字幕 fractionalTextSize 乘以 LocalDensity.fontScale 组合倍率（含系统与应用字体设置）并夹取 0.5–2.2；通知权限说明仅在实际产生播放意图后展示；单一 BackHandler 按锁定→收起控制层→退出优先级分发；切集通过意图方法重置播放/弹层/错误/HUD；退出清理与配置重建保留会话逻辑不变；所有弹层绑定与布局回调保持原契约。
+[POS]: ui/player 的播放页编排入口。使用 rememberInitialPlayerScreenState（一次初始化 + listSaver）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→退出分发；切集通过意图方法重置；挂载亮度/轨道偏好存储，轨道就绪后按媒体 URI 恢复手动轨道选择，亮度手势/面板变更写入持久化；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报并确认成功切换；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,10 +45,13 @@ import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
+import com.liyifan.oneframe.ui.folder.FolderMessage
 import com.liyifan.oneframe.ui.folder.FolderTagController
 import com.liyifan.oneframe.ui.folder.FolderTagDialog
 import com.liyifan.oneframe.ui.folder.FolderTagUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -117,7 +120,15 @@ internal fun PlayerScreen(
     }
     val incognitoActive = IncognitoPolicy.shouldShowIndicator(settings.incognitoPlayback)
     val trackUiState = rememberPlayerTrackUiState(player, item.id)
+    val latestTrackUiState by rememberUpdatedState(trackUiState)
     val isVideo = item.mediaType == MediaType.VIDEO
+    val videoAspectRatio = trackUiState.techInfo.video?.let { video ->
+        if (video.width > 0 && video.height > 0) {
+            video.width.toFloat() / video.height.toFloat()
+        } else {
+            null
+        }
+    }
     val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
     PlayerOrientationEffects(
         activity = activity,
@@ -132,19 +143,90 @@ internal fun PlayerScreen(
         isInPip = isInPip,
     )
 
-    val ui = rememberPlayerScreenState(item, settings, engine)
+    val ui = rememberInitialPlayerScreenState(item, settings, engine)
+    val showHud: (PlayerHud) -> Unit = remember(ui) {
+        showHud@{ newHud: PlayerHud ->
+            if (ui.isControlsLocked) return@showHud
+            ui.showHud(newHud)
+        }
+    }
+    var liveAnnouncement by remember { mutableStateOf("") }
+    var liveAnnouncementRevision by remember { mutableStateOf(0) }
+    var pendingTagHudMessage by remember { mutableStateOf<String?>(null) }
+    val announce: (String) -> Unit = remember {
+        { message ->
+            liveAnnouncement = message
+            liveAnnouncementRevision++
+        }
+    }
+    val tagMessageSink: (FolderMessage) -> Unit = remember(context, showHud, announce) {
+        { message ->
+            val resolvedText = when (message) {
+                is FolderMessage.LocalizedInfo -> if (message.args.isEmpty()) {
+                    context.getString(message.resId)
+                } else {
+                    context.getString(message.resId, *message.args.toTypedArray())
+                }
+                is FolderMessage.LocalizedUndoable -> if (message.args.isEmpty()) {
+                    context.getString(message.resId)
+                } else {
+                    context.getString(message.resId, *message.args.toTypedArray())
+                }
+                is FolderMessage.Info -> message.text
+                is FolderMessage.Undoable -> message.text
+            }
+            if (resolvedText.isNotBlank()) {
+                pendingTagHudMessage = resolvedText
+                announce(resolvedText)
+            }
+        }
+    }
+    val brightnessStorage = remember(context) {
+        SharedPreferencesPlayerBrightnessStorage(context.applicationContext)
+    }
+    val trackPreferenceStore = remember(context) {
+        SharedPreferencesPlayerTrackPreferenceStorage(context.applicationContext)
+    }
     val captureScope = rememberCoroutineScope()
     val mediaRepository = LocalMediaRepository.current
-    val tagController = remember(mediaRepository, captureScope) {
+    val tagController = remember(mediaRepository, captureScope, tagMessageSink) {
         mediaRepository?.let { repository ->
-            FolderTagController(repository = repository, scope = captureScope, messageSink = {})
+            FolderTagController(
+                repository = repository,
+                scope = captureScope,
+                messageSink = tagMessageSink,
+            )
         }
     }
     val tagStateFlow = remember(tagController) {
         tagController?.state ?: MutableStateFlow(FolderTagUiState())
     }
     val tagState by tagStateFlow.collectAsStateWithLifecycle()
+    var awaitingTagToggle by remember(tagController) { mutableStateOf(false) }
     LaunchedEffect(item.id) { tagController?.dismiss() }
+    LaunchedEffect(tagState.pendingTagIds, tagState.visible, tagState.error) {
+        if (!tagState.visible) {
+            awaitingTagToggle = false
+            return@LaunchedEffect
+        }
+        if (awaitingTagToggle && tagState.pendingTagIds.isEmpty()) {
+            awaitingTagToggle = false
+            if (tagState.error == null) {
+                val message = context.getString(R.string.player_tag_updated)
+                pendingTagHudMessage = message
+                announce(message)
+            }
+        }
+    }
+    LaunchedEffect(tagState.visible) {
+        if (!tagState.visible) {
+            val message = pendingTagHudMessage
+            if (message != null) {
+                pendingTagHudMessage = null
+                showHud(PlayerHud(AppIcons.Sell, message))
+            }
+        }
+    }
     val playerViewHolder = remember { PlayerViewHolder() }
     DisposableEffect(playerViewHolder) {
         onDispose { playerViewHolder.playerView = null }
@@ -153,16 +235,11 @@ internal fun PlayerScreen(
         itemId = item.id,
         initialSpeed = SpeedScopePolicy.speedForNewMedia(settings.speedScope, settings.rememberedSpeed),
     )
+    var restoredTrackItemId by remember { mutableStateOf<Long?>(null) }
     val sheetStates = rememberPlayerSheetStates()
     val sleepTimer = rememberPlayerSleepTimerState(context)
     val sleepTimerState = sleepTimer.state
     val seekStepMs = settings.doubleTapSeekStepMs
-    val showHud: (PlayerHud) -> Unit = remember(ui) {
-        showHud@{ newHud: PlayerHud ->
-            if (ui.isControlsLocked) return@showHud
-            ui.showHud(newHud)
-        }
-    }
     val screenRecordingAudioDeniedText = stringResource(R.string.player_record_screen_audio_denied)
     val screenRecording = rememberScreenRecordingController(
         context = context,
@@ -220,6 +297,9 @@ internal fun PlayerScreen(
         item.uri,
         isVideo,
         isInPip,
+        captureScope,
+        brightnessStorage,
+        trackPreferenceStore,
     ) {
         PlayerScreenActions(
             context = context,
@@ -238,18 +318,21 @@ internal fun PlayerScreen(
             persistProgress = persistProgress,
             isVideo = isVideo,
             isInPip = isInPip,
+            scope = captureScope,
+            brightnessStorage = brightnessStorage,
+            trackPreferenceStore = trackPreferenceStore,
+            trackUiStateProvider = { latestTrackUiState },
             onBack = { requestExitPlayback() },
             onOpenDirectory = { folderId, path -> currentOnOpenDirectory(folderId, path) },
         )
     }
 
     val hideControlsOnBack = !ui.isControlsLocked &&
-        isVideo &&
         ui.controlsVisible &&
         !isInPip &&
         !ui.isEnded &&
         ui.playbackErrorCategory == null
-    // 返回键单一优先级分发：锁定先解锁 → 视频控制层可见先收起 → 其余经退出入口停止清理并出栈。
+    // 返回键单一优先级分发：锁定先解锁 → 控制层可见先收起 → 其余经退出入口停止清理并出栈。
     BackHandler(enabled = true) {
         when {
             ui.isControlsLocked -> {
@@ -262,6 +345,7 @@ internal fun PlayerScreen(
         }
     }
 
+    var captureSuccess by remember { mutableStateOf<CaptureResult.Success?>(null) }
     val onCaptureFrame: () -> Unit = {
         capturePlayerFrame(
             context = context,
@@ -270,6 +354,7 @@ internal fun PlayerScreen(
             ui = ui,
             scope = captureScope,
             showHud = showHud,
+            onSuccess = { success -> captureSuccess = success },
         )
     }
 
@@ -335,6 +420,7 @@ internal fun PlayerScreen(
         shouldKeepScreenOn = shouldKeepScreenOn,
         context = context,
         onBrightnessResolved = { resolved -> ui.applyBrightnessValue(resolved) },
+        brightnessStorage = brightnessStorage,
     )
 
     PlayerEngineEffects(engine = engine, settings = settings, ui = ui)
@@ -396,6 +482,7 @@ internal fun PlayerScreen(
         }
         ui.closeAllSheets()
         itemUi.applyManualTrackOverride(false)
+        restoredTrackItemId = null
         itemUi.resetAbLoopTracking()
         if (preparedExternally) {
             applyTrackLanguagePreferences(
@@ -437,6 +524,37 @@ internal fun PlayerScreen(
                 preferredAudioLanguage = settings.preferredAudioLanguage,
                 preferredSubtitleLanguage = settings.preferredSubtitleLanguage,
             )
+        }
+    }
+
+    LaunchedEffect(
+        item.id,
+        state.playRequestId,
+        trackUiState.sourceMediaId,
+        trackUiState.audioDescriptors,
+        trackUiState.subtitleDescriptors,
+    ) {
+        if (restoredTrackItemId == item.id) return@LaunchedEffect
+        if (trackUiState.sourceMediaId != item.id) return@LaunchedEffect
+        if (trackUiState.audioDescriptors.isEmpty() && trackUiState.subtitleDescriptors.isEmpty()) {
+            return@LaunchedEffect
+        }
+        restoredTrackItemId = item.id
+        if (itemUi.manualTrackOverride) return@LaunchedEffect
+        val preference = withContext(Dispatchers.IO) {
+            runCatching { trackPreferenceStore.load(item.uri) }.getOrNull()
+        } ?: return@LaunchedEffect
+        val resolved = preference.resolveAgainst(
+            audioDescriptors = trackUiState.audioDescriptors,
+            subtitleDescriptors = trackUiState.subtitleDescriptors,
+        )
+        if (!resolved.applied) return@LaunchedEffect
+        itemUi.applyManualTrackOverride(true)
+        resolved.audioTrackId?.let { trackId -> selectAudioChoice(player, trackId) }
+        if (resolved.subtitlesOff) {
+            selectSubtitleChoice(player, null)
+        } else {
+            resolved.subtitleTrackId?.let { trackId -> selectSubtitleChoice(player, trackId) }
         }
     }
 
@@ -595,6 +713,22 @@ internal fun PlayerScreen(
         onUndoQueueRemove = { viewModel.undoQueueRemoval() },
         isRecording = screenRecording.isRecording.value,
         onStopRecording = screenRecording.onToggleRecording,
+        videoAspectRatio = videoAspectRatio,
+        abRepeatEnabled = settings.abRepeatEnabled,
+        liveAnnouncement = liveAnnouncement,
+        liveAnnouncementRevision = liveAnnouncementRevision,
+        captureResult = captureSuccess,
+        onShareCapture = captureSuccess?.shareUri?.let { uri ->
+            {
+                shareCapturedImage(
+                    context = context,
+                    activity = activity,
+                    uri = uri,
+                    showHud = showHud,
+                )
+            }
+        },
+        onDismissCaptureResult = { captureSuccess = null },
     )
 
     PlayerSheetsBinding(
@@ -641,8 +775,24 @@ internal fun PlayerScreen(
         FolderTagDialog(
             state = tagState,
             onDismiss = { tagController?.dismiss() },
-            onToggleTag = { tagId -> tagController?.toggleTag(tagId) },
-            onCreateTag = { name, onResult -> tagController?.createTag(name, onResult) },
+            onToggleTag = { tagId ->
+                tagController?.let { controller ->
+                    controller.toggleTag(tagId)
+                    if (controller.state.value.pendingTagIds.isNotEmpty()) {
+                        awaitingTagToggle = true
+                    }
+                }
+            },
+            onCreateTag = { name, onResult ->
+                tagController?.createTag(name) { error ->
+                    onResult(error)
+                    if (error == null) {
+                        val message = context.getString(R.string.player_tag_updated)
+                        pendingTagHudMessage = message
+                        announce(message)
+                    }
+                }
+            },
         )
     }
 }

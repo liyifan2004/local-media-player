@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.ActivityInfo、android.util.Rational、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember、rememberUpdatedState）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption、ScreenLayoutPolicy、ScreenWidthClass）、playback.PlaybackEngine；依赖同包 PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 仅在紧凑宽度且非多窗口设备应用与恢复屏幕方向；PlayerVideoPipEffects 在视频分支注册 VideoSize 监听，PiP 中尺寸变化同时更新 PiP 窗口宽高比参数，非视频分支用 SideEffect 清理且无空 DisposableEffect；AccessibilityTouchExplorationEffect 无管理器时直接返回、有管理器时注册/注销监听；PiP 进出通过 PlayerScreenState 意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 方法写入 UI 状态。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好（仅紧凑宽度且非多窗口），避免首帧后再翻转；PlayerVideoPipEffects 监听 VideoSize 更新 PiP 宽高比并在非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,15 +50,28 @@ internal fun PlayerOrientationEffects(
             }
         }
     }
-    LaunchedEffect(activity, orientation, isInPip) {
-        val targetActivity = activity ?: return@LaunchedEffect
-        if (isInPip) return@LaunchedEffect
-        // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑宽度设备应用横竖屏偏好。
-        val compactWidth = ScreenLayoutPolicy.widthClass(
-            targetActivity.resources.configuration.screenWidthDp.toFloat(),
-        ) == ScreenWidthClass.COMPACT
-        if (!compactWidth || targetActivity.isInMultiWindowMode) return@LaunchedEffect
-        targetActivity.requestedOrientation = orientation.toRequestedOrientation()
+    // 仅当方向偏好或 PiP 状态变化时在组合应用阶段写入，保证首帧前按偏好排布且不覆盖本页手动横竖屏切换。
+    DisposableEffect(activity, orientation, isInPip) {
+        applyRequestedOrientation(activity, orientation, isInPip)
+        onDispose { }
+    }
+}
+
+private fun applyRequestedOrientation(
+    activity: Activity?,
+    orientation: PlayerOrientationOption,
+    isInPip: Boolean,
+) {
+    val targetActivity = activity ?: return
+    if (isInPip) return
+    // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑宽度设备应用横竖屏偏好。
+    val compactWidth = ScreenLayoutPolicy.widthClass(
+        targetActivity.resources.configuration.screenWidthDp.toFloat(),
+    ) == ScreenWidthClass.COMPACT
+    if (!compactWidth || targetActivity.isInMultiWindowMode) return
+    val requested = orientation.toRequestedOrientation()
+    if (targetActivity.requestedOrientation != requested) {
+        targetActivity.requestedOrientation = requested
     }
 }
 

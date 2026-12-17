@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation（前 64KB 样本编码与格式特征校验）、PlayerHud 与 kotlinx.coroutines
-[OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label 按当前语言资源实时生成）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验（BOM/UTF-8 回退 GB18030；SRT/WebVTT/ASS/TTML 结构特征），不可读或内容无效分别弹 HUD 且不附加不持久化；通过后 takePersistableUriPermission、attachExternalSubtitle 并持久化关联；OpenDocument 使用具体字幕 MIME 列表而非通配 MIME，并在 LaunchedEffect 注入 pickerLauncher；自动恢复时若关联文件不可读或内容失效则保留关联（便于存储恢复后找回）并弹一次不可用提示，附加失败同样保留关联与提示；resetForItem 清理当前/待附加字幕；来源状态持有在控制器内。
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud 与 kotlinx.coroutines
+[OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
+[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加，变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；自动恢复时沿用已保存变换并校验关联仍可读；resetForItem 清理当前/待附加字幕、缓存副本与变换状态；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,23 +14,26 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
-import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SubtitleAssociation
 import com.liyifan.oneframe.domain.SubtitleFilePolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.ui.theme.AppIcons
+import com.liyifan.oneframe.util.AppLog
+import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,9 +41,16 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val TAG = "PlayerExternalSubtitle"
+
 internal data class ExternalSubtitleSource(
     val fileName: String,
     val language: String?,
+)
+
+private data class PreparedSubtitleUri(
+    val uri: String,
+    val tempFile: File?,
 )
 
 private val SUBTITLE_PICKER_MIME_TYPES = arrayOf(
@@ -84,16 +94,29 @@ internal class PlayerExternalSubtitleController internal constructor(
     private val engine: PlaybackEngine,
     private val player: Player,
     private val subtitleStore: SubtitleAssociationStore,
+    private val transformStore: ExternalSubtitleTransformStore,
     private val coroutineScope: CoroutineScope,
     private val showHud: (PlayerHud) -> Unit,
 ) {
     var source by mutableStateOf<ExternalSubtitleSource?>(null)
         private set
+    var transform by mutableStateOf(SubtitleTransformPreference())
+        private set
+    val encodingOption: SubtitleEncodingOption
+        get() = transform.encoding
+    val offsetMs: Long
+        get() = transform.offsetMs
     val label: String?
         get() = source?.let { localizedSubtitleLabel(context, it.fileName, it.language) }
+    private var committedTransform = SubtitleTransformPreference()
     private var restoreHandledItemId by mutableStateOf<Long?>(null)
     private var generation = 0
+    private var transformRequestId = 0
     private var pickerLauncher: (() -> Unit)? = null
+    private var activeOriginalUri: String? = null
+    private var activeMimeType: String? = null
+    private var activeMediaUri: String? = null
+    private var transformTempFile: File? = null
 
     fun pickFile() {
         pickerLauncher?.invoke()
@@ -103,8 +126,25 @@ internal class PlayerExternalSubtitleController internal constructor(
         pickerLauncher = launcher
     }
 
+    fun setEncoding(option: SubtitleEncodingOption) {
+        requestTransform(transform.copy(encoding = option))
+    }
+
+    fun setOffsetMs(offsetMs: Long) {
+        requestTransform(
+            transform.copy(offsetMs = ExternalSubtitleTransform.coerceOffset(offsetMs)),
+        )
+    }
+
     suspend fun resetForItem(itemId: Long) {
         generation++
+        transformRequestId++
+        activeOriginalUri = null
+        activeMimeType = null
+        activeMediaUri = null
+        clearTransformTempFile()
+        transform = SubtitleTransformPreference()
+        committedTransform = SubtitleTransformPreference()
         val currentMediaId = player.currentMediaItem?.mediaId
         runCatching {
             if (currentMediaId == itemId.toString()) {
@@ -163,11 +203,30 @@ internal class PlayerExternalSubtitleController internal constructor(
                 )
                 return@launch
             }
+            val preference = withContext(Dispatchers.IO) {
+                runCatching { transformStore.load(mediaUri) }.getOrNull()
+            } ?: SubtitleTransformPreference()
+            val preparedResult = prepareSubtitleUri(uri.toString(), mimeType, preference)
+            val prepared = preparedResult.getOrNull()
+            if (prepared == null) {
+                if (requestGeneration == generation) {
+                    showHud(
+                        PlayerHud(
+                            AppIcons.Subtitles,
+                            context.getString(R.string.player_hud_subtitle_transform_failed),
+                        ),
+                    )
+                }
+                return@launch
+            }
+            if (requestGeneration != generation) {
+                prepared.tempFile?.delete()
+                return@launch
+            }
             val attached = runCatching {
-                check(requestGeneration == generation) { "字幕请求已过期" }
                 check(player.currentMediaItem != null) { "没有正在播放的媒体" }
                 engine.attachExternalSubtitle(
-                    uri = uri.toString(),
+                    uri = prepared.uri,
                     mimeType = mimeType,
                     language = pickedSource.language,
                     label = subtitleLabel,
@@ -176,6 +235,12 @@ internal class PlayerExternalSubtitleController internal constructor(
             attached.fold(
                 onSuccess = {
                     source = pickedSource
+                    transform = preference
+                    committedTransform = preference
+                    activeOriginalUri = uri.toString()
+                    activeMimeType = mimeType
+                    activeMediaUri = mediaUri
+                    replaceTransformTempFile(prepared.tempFile)
                     withContext(Dispatchers.IO) {
                         runCatching {
                             subtitleStore.put(
@@ -200,6 +265,7 @@ internal class PlayerExternalSubtitleController internal constructor(
                     )
                 },
                 onFailure = {
+                    prepared.tempFile?.delete()
                     showHud(
                         PlayerHud(
                             AppIcons.Subtitles,
@@ -213,12 +279,20 @@ internal class PlayerExternalSubtitleController internal constructor(
 
     fun remove(mediaUri: String) {
         generation++
+        transformRequestId++
+        activeOriginalUri = null
+        activeMimeType = null
+        activeMediaUri = null
+        clearTransformTempFile()
         val removed = runCatching { engine.clearExternalSubtitle() }
         if (removed.isSuccess) {
             source = null
+            transform = SubtitleTransformPreference()
+            committedTransform = SubtitleTransformPreference()
             coroutineScope.launch {
                 withContext(Dispatchers.IO) {
                     runCatching { subtitleStore.remove(mediaUri) }
+                    runCatching { transformStore.clear(mediaUri) }
                 }
             }
             showHud(
@@ -247,7 +321,9 @@ internal class PlayerExternalSubtitleController internal constructor(
             val parsedUri = runCatching { Uri.parse(association.uri) }.getOrNull()
                 ?: return@withContext SubtitleRestoreOutcome.Unavailable
             if (inspectSubtitleFile(context, parsedUri, association.mimeType) == SubtitleInspection.VALID) {
-                SubtitleRestoreOutcome.Available(association)
+                val preference = runCatching { transformStore.load(mediaUri) }.getOrNull()
+                    ?: SubtitleTransformPreference()
+                SubtitleRestoreOutcome.Available(association, preference)
             } else {
                 SubtitleRestoreOutcome.Unavailable
             }
@@ -267,16 +343,38 @@ internal class PlayerExternalSubtitleController internal constructor(
 
             is SubtitleRestoreOutcome.Available -> {
                 val restored = restoreOutcome.association
+                val preference = restoreOutcome.preference
                 val restoredSource = restoredSubtitleSource(context, restored)
                 val restoredLabel = localizedSubtitleLabel(
                     context,
                     restoredSource.fileName,
                     restoredSource.language,
                 )
+                val preparedResult = prepareSubtitleUri(
+                    originalUri = restored.uri,
+                    mimeType = restored.mimeType,
+                    preference = preference,
+                )
+                val prepared = preparedResult.getOrNull()
+                if (prepared == null) {
+                    if (requestGeneration == generation) {
+                        showHud(
+                            PlayerHud(
+                                AppIcons.Subtitles,
+                                context.getString(R.string.player_hud_subtitle_unavailable),
+                            ),
+                        )
+                    }
+                    return
+                }
+                if (requestGeneration != generation) {
+                    prepared.tempFile?.delete()
+                    return
+                }
                 val attached = runCatching {
-                    check(requestGeneration == generation) { "字幕恢复请求已过期" }
+                    check(player.currentMediaItem != null) { "没有正在播放的媒体" }
                     engine.attachExternalSubtitle(
-                        uri = restored.uri,
+                        uri = prepared.uri,
                         mimeType = restored.mimeType,
                         language = restoredSource.language,
                         label = restoredLabel,
@@ -284,7 +382,14 @@ internal class PlayerExternalSubtitleController internal constructor(
                 }
                 if (attached.isSuccess) {
                     source = restoredSource
+                    transform = preference
+                    committedTransform = preference
+                    activeOriginalUri = restored.uri
+                    activeMimeType = restored.mimeType
+                    activeMediaUri = mediaUri
+                    replaceTransformTempFile(prepared.tempFile)
                 } else {
+                    prepared.tempFile?.delete()
                     showHud(
                         PlayerHud(
                             AppIcons.Subtitles,
@@ -295,12 +400,163 @@ internal class PlayerExternalSubtitleController internal constructor(
             }
         }
     }
+
+    private fun requestTransform(next: SubtitleTransformPreference) {
+        val clamped = next.copy(
+            offsetMs = ExternalSubtitleTransform.coerceOffset(next.offsetMs),
+        )
+        if (clamped == transform) return
+        val mediaUri = activeMediaUri
+        val originalUri = activeOriginalUri
+        val mimeType = activeMimeType
+        val currentSource = source
+        if (mediaUri == null || originalUri == null || mimeType == null || currentSource == null) {
+            transform = clamped
+            committedTransform = clamped
+            return
+        }
+        val requestId = ++transformRequestId
+        transform = clamped
+        coroutineScope.launch {
+            val prepared = prepareSubtitleUri(originalUri, mimeType, clamped).getOrNull()
+            if (requestId != transformRequestId) {
+                prepared?.tempFile?.delete()
+                return@launch
+            }
+            if (prepared == null) {
+                transform = committedTransform
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_invalid_format),
+                    ),
+                )
+                return@launch
+            }
+            val subtitleLabel = localizedSubtitleLabel(
+                context,
+                currentSource.fileName,
+                currentSource.language,
+            )
+            val attached = runCatching {
+                check(requestId == transformRequestId) { "字幕变换请求已过期" }
+                check(player.currentMediaItem != null) { "没有正在播放的媒体" }
+                engine.attachExternalSubtitle(
+                    uri = prepared.uri,
+                    mimeType = mimeType,
+                    language = currentSource.language,
+                    label = subtitleLabel,
+                )
+            }
+            if (attached.isSuccess) {
+                if (requestId != transformRequestId) {
+                    prepared.tempFile?.delete()
+                    return@launch
+                }
+                replaceTransformTempFile(prepared.tempFile)
+                transform = clamped
+                committedTransform = clamped
+                withContext(Dispatchers.IO) {
+                    runCatching { transformStore.save(mediaUri, clamped) }
+                }
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_transform_applied),
+                    ),
+                )
+            } else {
+                prepared.tempFile?.delete()
+                if (requestId == transformRequestId) {
+                    transform = committedTransform
+                    showHud(
+                        PlayerHud(
+                            AppIcons.Subtitles,
+                            context.getString(R.string.player_hud_subtitle_transform_failed),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun prepareSubtitleUri(
+        originalUri: String,
+        mimeType: String,
+        preference: SubtitleTransformPreference,
+    ): Result<PreparedSubtitleUri> {
+        if (preference.isDefault) {
+            return Result.success(PreparedSubtitleUri(uri = originalUri, tempFile = null))
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = readFullSubtitleBytes(originalUri)
+                val decoded = ExternalSubtitleTransform.decode(bytes, preference.encoding)
+                    ?: error("字幕编码无法解码")
+                if (!SubtitleFilePolicy.isValidContent(mimeType, decoded)) {
+                    error("字幕内容无效")
+                }
+                val shifted = ExternalSubtitleTransform.applyTimeOffset(
+                    decoded,
+                    mimeType,
+                    preference.offsetMs,
+                )
+                val directory = File(context.cacheDir, TRANSFORM_CACHE_DIR).apply { mkdirs() }
+                val file = File(directory, "subtitle-${System.nanoTime()}.txt")
+                file.writeText(shifted, Charsets.UTF_8)
+                PreparedSubtitleUri(uri = Uri.fromFile(file).toString(), tempFile = file)
+            }.onFailure { error ->
+                AppLog.w(TAG, "准备变换外挂字幕失败 uri=$originalUri", error)
+            }
+        }
+    }
+
+    private fun readFullSubtitleBytes(uri: String): ByteArray {
+        val input = context.contentResolver.openInputStream(Uri.parse(uri))
+            ?: error("无法读取外挂字幕")
+        return input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(SUBTITLE_READ_BUFFER_BYTES)
+            var total = 0
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > SubtitleFilePolicy.MAX_SUBTITLE_BYTES) {
+                    error("字幕文件过大")
+                }
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        }
+    }
+
+    private fun replaceTransformTempFile(newFile: File?) {
+        val previous = transformTempFile
+        transformTempFile = newFile
+        if (previous != null && previous != newFile) {
+            runCatching { previous.delete() }
+        }
+    }
+
+    private fun clearTransformTempFile() {
+        transformTempFile?.let { file -> runCatching { file.delete() } }
+        transformTempFile = null
+    }
+
+    private companion object {
+        const val TRANSFORM_CACHE_DIR = "external_subtitles_player"
+        const val SUBTITLE_READ_BUFFER_BYTES = 16 * 1024
+    }
 }
 
 private sealed interface SubtitleRestoreOutcome {
     data object Missing : SubtitleRestoreOutcome
     data object Unavailable : SubtitleRestoreOutcome
-    data class Available(val association: SubtitleAssociation) : SubtitleRestoreOutcome
+    data class Available(
+        val association: SubtitleAssociation,
+        val preference: SubtitleTransformPreference,
+    ) : SubtitleRestoreOutcome
 }
 
 @Composable
@@ -315,12 +571,16 @@ internal fun rememberPlayerExternalSubtitle(
     val coroutineScope = rememberCoroutineScope()
     val latestShowHud by rememberUpdatedState(showHud)
     val latestMediaUri by rememberUpdatedState(mediaUri)
-    val controller = remember(context, engine, player, subtitleStore, coroutineScope) {
+    val transformStore = remember(context) {
+        SharedPreferencesExternalSubtitleTransformStore(context.applicationContext)
+    }
+    val controller = remember(context, engine, player, subtitleStore, transformStore, coroutineScope) {
         PlayerExternalSubtitleController(
             context = context,
             engine = engine,
             player = player,
             subtitleStore = subtitleStore,
+            transformStore = transformStore,
             coroutineScope = coroutineScope,
             showHud = { hud -> latestShowHud(hud) },
         )

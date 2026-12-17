@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_* 与 player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
-[OUTPUT]: 导出 internal capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数（失败经 showHud 弹对应 HUD）
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调；截图占用标记经 PlayerScreenState.setCapturing 更新；不持有长期状态、不触碰播放引擎。
+[OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,6 +28,7 @@ internal fun capturePlayerFrame(
     ui: PlayerScreenState,
     scope: CoroutineScope,
     showHud: (PlayerHud) -> Unit,
+    onSuccess: ((CaptureResult.Success) -> Unit)? = null,
 ) {
     if (ui.isCapturing) return
     if (playerView == null) {
@@ -47,13 +48,44 @@ internal fun capturePlayerFrame(
         scope = scope,
         onResult = { result ->
             ui.applyCapturing(false)
-            val message = when (result) {
-                is CaptureResult.Success -> result.message
-                is CaptureResult.Failure -> result.message
+            when (result) {
+                is CaptureResult.Success -> {
+                    if (onSuccess != null) {
+                        onSuccess(result)
+                    } else {
+                        showHud(PlayerHud(AppIcons.PhotoCamera, result.message))
+                    }
+                }
+                is CaptureResult.Failure -> {
+                    showHud(PlayerHud(AppIcons.PhotoCamera, result.message))
+                }
             }
-            showHud(PlayerHud(AppIcons.PhotoCamera, message))
         },
     )
+}
+
+internal fun shareCapturedImage(
+    context: Context,
+    activity: Activity?,
+    uri: Uri,
+    showHud: (PlayerHud) -> Unit,
+) {
+    val subject = context.getString(R.string.player_capture_share_subject)
+    val outcome = launchShareMediaFile(
+        context = context,
+        activity = activity,
+        uri = uri,
+        mimeType = "image/png",
+        subject = subject,
+    )
+    if (outcome == MediaFileActionOutcome.FAILED) {
+        showHud(
+            PlayerHud(
+                AppIcons.Share,
+                context.getString(R.string.player_hud_share_failed_open),
+            ),
+        )
+    }
 }
 
 internal fun sharePlaybackPosition(

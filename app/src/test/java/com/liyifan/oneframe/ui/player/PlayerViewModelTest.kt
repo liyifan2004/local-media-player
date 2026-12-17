@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、同包 PlayerViewModel/PlayerUiState/PlayerLoadError/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaItem/ExternalMediaRequest、data（MediaRepository/ImportedFolderEntity/MediaItemEntity）与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复）
+[OUTPUT]: 导出 PlayerViewModelTest（兄弟队列回退自然序与切集循环、播放队列交接消费与回退、外部媒体交接与缺失错误、媒体不存在错误与 retryLoad 恢复、进度记录与重播/原位重试续播起点、随机播放切换、队列移除下标调整与撤销恢复）
 [POS]: ui/player ViewModel 的 JVM 单元测试，使用内存 Fake DAO 与静态交接单例驱动真实 MediaRepository 与 viewModelScope，不依赖 ExoPlayer/Android 运行时。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -431,5 +431,33 @@ class PlayerViewModelTest {
 
         viewModel.setShuffle(false)
         assertEquals(listOf(1L, 2L, 3L), viewModel.uiState.value.siblings.map { item -> item.id })
+    }
+
+    @Test
+    fun retry_load_recovers_after_media_is_reimported() = withPlayer(mediaId = 404L) { fixture ->
+        val viewModel = fixture.viewModel
+        val missing = viewModel.awaitLoaded()
+        assertEquals(PlayerLoadError.MEDIA_NOT_FOUND, missing.loadError)
+        assertNull(missing.item)
+
+        fixture.mediaDao.setItems(
+            listOf(
+                makeMediaItem(
+                    id = 404L,
+                    folderId = 1L,
+                    title = "Recovered",
+                    fileName = "recovered.mp4",
+                    mediaType = MediaType.VIDEO,
+                    relativePath = "recovered.mp4",
+                    parentPath = "",
+                    durationMs = 60_000L,
+                ),
+            ),
+        )
+        viewModel.retryLoad()
+        val recovered = viewModel.awaitLoaded()
+        assertNull(recovered.loadError)
+        assertEquals(404L, recovered.item?.id)
+        assertEquals("Recovered", recovered.item?.title)
     }
 }

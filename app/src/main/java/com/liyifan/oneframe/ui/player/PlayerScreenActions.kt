@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、ScreenLayoutPolicy、ScreenWidthClass、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController
-[OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview 与 onEqualizerBandChange/提交区分）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎）。PlayerScreen 以稳定键 remember 构造它；构造后不持有 settings/state 快照，倍速作用域/无痕/触觉按 settingsRepository.settings.value 实时读取；全部状态写入经 PlayerScreenState/PlayerItemState 意图方法；弹层统一通过 openSheet/closeSheet 单源 activeSheet（从设置弹层打开子弹层直接切换 activeSheet，由弹层宿主播放收起动画）；toggleFullscreenOrientation 仅紧凑宽度且非多窗口执行；togglePlayPause 触觉只触发一次；音量/亮度/均衡器/seek/A-B 循环动作保持原行为。
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、ScreenLayoutPolicy、ScreenWidthClass、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs
+[OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -12,6 +12,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.os.SystemClock
 import android.util.Rational
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -39,8 +40,12 @@ import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.ui.components.isTelevisionUi
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-internal const val AB_LOOP_SEEK_THROTTLE_MS: Long = 500L
+internal const val AB_LOOP_SEEK_THROTTLE_MS: Long = 250L
 
 internal fun abRepeatErrorMessage(context: Context, error: AbRepeatError?): String = when (error) {
     AbRepeatError.NO_A_POINT -> context.getString(R.string.player_ab_error_no_a)
@@ -68,9 +73,14 @@ internal class PlayerScreenActions(
     private val persistProgress: (Long, Long) -> Unit,
     private val isVideo: Boolean,
     private val isInPip: Boolean,
+    private val scope: CoroutineScope,
+    private val brightnessStorage: PlayerBrightnessStorage? = null,
+    private val trackPreferenceStore: PlayerTrackPreferenceStorage? = null,
+    private val trackUiStateProvider: () -> PlayerTrackUiState = { PlayerTrackUiState() },
     val onBack: () -> Unit,
     val onOpenDirectory: (folderId: Long, path: String) -> Unit,
 ) {
+    private var brightnessRequestGeneration = 0
     val touchControls: () -> Unit = { ui.noteInteraction() }
 
     private fun closeAllSheets() {
@@ -290,9 +300,13 @@ internal class PlayerScreenActions(
             ui.applyEnded(false)
             ui.playOptimistic()
         } else {
-            if (player.playWhenReady) player.pause() else player.play()
-            // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
-            ui.applyPlayWhenReady(player.playWhenReady)
+            if (player.playWhenReady) {
+                player.pause()
+                ui.pauseOptimistic()
+            } else {
+                player.play()
+                ui.playOptimistic()
+            }
         }
         touchControls()
     }
@@ -390,6 +404,33 @@ internal class PlayerScreenActions(
     }
 
     fun handlePlaybackEnded() {
+        val liveSettings = settingsRepository.settings.value
+        val abState = itemUi.abRepeatState
+        val loopTarget = abRepeatEndLoopTargetMs(
+            abRepeatEnabled = liveSettings.abRepeatEnabled,
+            aMs = abState.aMs,
+            bMs = abState.bMs,
+            endedBySleepTimer = ui.endedBySleepTimer,
+        )
+        if (loopTarget != null) {
+            player.seekTo(loopTarget)
+            player.play()
+            ui.setCurrentPosition(loopTarget)
+            ui.applyEnded(false)
+            ui.playOptimistic()
+            itemUi.recordAbLoopSeek(SystemClock.elapsedRealtime())
+            if (!itemUi.abLoopHintShown) {
+                itemUi.markAbLoopHintShown()
+                showHud(
+                    PlayerHud(
+                        AppIcons.Repeat,
+                        context.getString(R.string.player_hud_ab_loop),
+                    ),
+                )
+            }
+            touchControls()
+            return
+        }
         autoAdvanceController.onPlaybackEnded(ui.endedBySleepTimer)
     }
 
@@ -558,13 +599,70 @@ internal class PlayerScreenActions(
     val onEqualizerBandChange: (Int, Int) -> Unit = equalizerActions.onEqualizerBandChange
 
     val onAudioSelect: (String) -> Unit = { id ->
+        val fingerprint = trackUiStateProvider().audioDescriptors
+            .firstOrNull { it.id == id }
+            ?.let { descriptor -> TrackFingerprint.from(descriptor) }
         itemUi.applyManualTrackOverride(true)
         selectAudioChoice(player, id)
+        if (fingerprint != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    trackPreferenceStore?.update(itemUri) { current ->
+                        current.copy(audio = fingerprint)
+                    }
+                }
+            }
+        }
     }
 
     val onSubtitleSelect: (String?) -> Unit = { id ->
+        val isSubtitlesOff = id == null
+        val fingerprint = id?.let { trackId ->
+            trackUiStateProvider().subtitleDescriptors
+                .firstOrNull { it.id == trackId }
+                ?.let { descriptor -> TrackFingerprint.from(descriptor) }
+        }
         itemUi.applyManualTrackOverride(true)
         selectSubtitleChoice(player, id)
+        if (isSubtitlesOff || fingerprint != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    trackPreferenceStore?.update(itemUri) { current ->
+                        if (isSubtitlesOff) {
+                            current.copy(subtitlesOff = true, subtitle = null)
+                        } else {
+                            current.copy(subtitlesOff = false, subtitle = fingerprint)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val onTrackSelectionFailed: (Boolean) -> Unit = { isSubtitle ->
+        showHud(
+            PlayerHud(
+                icon = if (isSubtitle) AppIcons.Subtitles else AppIcons.MusicNote,
+                text = context.getString(
+                    if (isSubtitle) {
+                        R.string.player_track_subtitle_switch_failed
+                    } else {
+                        R.string.player_track_audio_switch_failed
+                    },
+                ),
+            ),
+        )
+    }
+
+    val disableIncognito: () -> Unit = {
+        settingsRepository.setIncognitoPlayback(false)
+        showHud(
+            PlayerHud(
+                AppIcons.VisibilityOff,
+                context.getString(R.string.player_hud_incognito_off),
+            ),
+        )
+        touchControls()
     }
 
     val onRemoveExternalSubtitle: () -> Unit = {
@@ -578,15 +676,35 @@ internal class PlayerScreenActions(
     }
 
     val onBrightnessChange: (Float) -> Unit = { value ->
+        brightnessRequestGeneration++
         val stepped = ((value.coerceIn(0.01f, 1f) * 100f).roundToInt() / 100f)
             .coerceIn(0.01f, 1f)
         ui.applyBrightnessValue(stepped)
         applyBrightness(stepped)
+        scope.launch(Dispatchers.IO) {
+            runCatching { brightnessStorage?.save(stepped) }
+        }
+    }
+
+    val onBrightnessCommit: (Float) -> Unit = { value ->
+        brightnessRequestGeneration++
+        scope.launch(Dispatchers.IO) {
+            runCatching { brightnessStorage?.save(value) }
+        }
     }
 
     val onFollowSystemBrightness: () -> Unit = {
+        val requestGeneration = ++brightnessRequestGeneration
         applyWindowBrightness(activity, -1f)
-        ui.applyBrightnessValue(resolveSystemBrightness(context))
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { brightnessStorage?.clear() }
+            }
+            val resolved = withContext(Dispatchers.IO) { resolveSystemBrightness(context) }
+            if (requestGeneration == brightnessRequestGeneration) {
+                ui.applyBrightnessValue(resolved)
+            }
+        }
     }
 
     val onSelectQueueIndex: (Int) -> Unit = { index ->

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 outline）、ui.components.appSheetWindowInsets、ui.res.stringResource、domain（EqualizerPreset、RepeatMode、SleepTimerOption、SpeedApplyScope、SpeedScopePolicy、TrackChoice）、data.MediaItemEntity、util.AppLog、R.string.player_speed_scope_*、同包各弹层内容组件与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 internal PlayerBottomSheetHost 与七个按弹层拆分的独立宿主（PlayerSpeedSheetHost、PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerBrightnessSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost）
-[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、outline 拖拽条与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，显式关闭时先以 sheetState.hide() 播放收起动画再移出组合，打开后把初始焦点落到首个可操作控件（失败重试一次并记录日志）；七个独立宿主只接收本弹层聚焦的数据 provider 与回调，provider 仅在弹层渲染期间读取，PlayerSheetsBinding 只负责装配。
+[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、outline 拖拽条与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，显式关闭先以 sheetState.hide() 播放动画再移出组合，打开后聚焦首个可操作控件（失败重试一次并记录日志）；七个独立宿主只接收本弹层数据 provider 与回调；音轨弹层宿主额外透传外挂字幕编码/偏移与切换失败回调，provider 仅在渲染期间读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -205,6 +205,11 @@ internal fun PlayerTracksSheetHost(
     onPickLyricsFile: () -> Unit,
     onRemoveLyrics: () -> Unit,
     onTracksDismiss: () -> Unit,
+    subtitleEncoding: () -> SubtitleEncodingOption = { SubtitleEncodingOption.AUTO },
+    subtitleOffsetMs: () -> Long = { 0L },
+    onSubtitleEncodingChange: (SubtitleEncodingOption) -> Unit = {},
+    onSubtitleOffsetChange: (Long) -> Unit = {},
+    onTrackSelectionFailed: ((Boolean) -> Unit)? = null,
 ) {
     PlayerBottomSheetHost(visible, sheetState, onTracksDismiss) {
         TrackSelectionSheetContent(
@@ -219,6 +224,11 @@ internal fun PlayerTracksSheetHost(
             lyricsLabel = lyricsLabel(),
             onPickLyricsFile = onPickLyricsFile,
             onRemoveLyrics = onRemoveLyrics,
+            subtitleEncoding = subtitleEncoding(),
+            subtitleOffsetMs = subtitleOffsetMs(),
+            onSubtitleEncodingChange = onSubtitleEncodingChange,
+            onSubtitleOffsetChange = onSubtitleOffsetChange,
+            onTrackSelectionFailed = onTrackSelectionFailed,
         )
     }
 }

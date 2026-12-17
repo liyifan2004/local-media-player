@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、fillMaxWidth、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Surface、Text）、runtime（Composable、key、remember）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（appTopSafeInsets、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MotionDuration）、R.string.player_incognito_badge、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
 [OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester）与 PlayerHudOverlay（带 revision 以重建 liveRegion 语义节点）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester（downFocusRequester）；顶栏按可见条件与 hasPlaybackError 淡入淡出，非 TV 且紧凑宽度显示横竖屏切换，非 TV 且系统声明 FEATURE_PICTURE_IN_PICTURE 显示画中画入口，锁定期间隐藏，外部媒体隐藏打开文件夹入口，无痕播放开启时显示「无痕播放中」标识；HUD 在非 PiP 可见时居中偏上淡入并以 hudRevision 作为 key 重建 PlayerHudPill，使重复文案也能触发 polite liveRegion 重新播报。
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError 对音视频统一淡入淡出，锁定/PiP 隐藏；无痕播放开启时在顶栏外常驻可点「无痕播放中」徽标（控制层隐藏时仍可见），点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕；HUD 以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,24 +18,35 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
+import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
@@ -67,7 +78,7 @@ internal fun BoxScope.PlayerTopBarOverlay(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val topBarVisible = !isInPip &&
         !isLocked &&
-        (controlsVisible || !isVideo) &&
+        controlsVisible &&
         !hasPlaybackError
     AnimatedVisibility(
         visible = topBarVisible,
@@ -97,33 +108,88 @@ internal fun BoxScope.PlayerTopBarOverlay(
                 onSettingsClick = actions.openSettingsSheet,
                 downFocusRequester = downFocusRequester,
             )
-            if (incognitoActive) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .windowInsetsPadding(appTopSafeInsets())
-                        .padding(
-                            start = Spacing.s12 + tvOverscanHorizontal,
-                            top = Spacing.s56 + tvOverscanVertical,
-                        ),
-                    color = if (isVideo) {
-                        Color.Black.copy(alpha = 0.68f)
-                    } else {
-                        appColors.surfaceElevated
-                    },
-                    shape = MaterialTheme.shapes.extraSmall,
-                ) {
+        }
+    }
+    var confirmDisableIncognito by remember { mutableStateOf(false) }
+    if (incognitoActive && !isInPip && !isLocked) {
+        val badgeText = stringResource(R.string.player_incognito_badge)
+        val disableLabel = stringResource(R.string.player_incognito_disable_action)
+        AppClickableSurface(
+            onClick = { confirmDisableIncognito = true },
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(appTopSafeInsets())
+                .padding(
+                    start = Spacing.s12 + tvOverscanHorizontal,
+                    top = Spacing.s56 + tvOverscanVertical,
+                )
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = "$badgeText, $disableLabel" },
+            shape = MaterialTheme.shapes.extraSmall,
+            color = if (isVideo) {
+                Color.Black.copy(alpha = 0.68f)
+            } else {
+                appColors.surfaceElevated
+            },
+            contentColor = if (isVideo) Color.White else appColors.textSecondary,
+        ) {
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isVideo) Color.White else appColors.textSecondary,
+                modifier = Modifier.padding(
+                    horizontal = Spacing.s12,
+                    vertical = Spacing.s8,
+                ),
+            )
+        }
+        if (confirmDisableIncognito) {
+            AppAlertDialog(
+                onDismissRequest = { confirmDisableIncognito = false },
+                initialFocus = AlertDialogInitialFocus.DISMISS,
+                shape = MaterialTheme.shapes.extraLarge,
+                containerColor = appColors.surfaceElevated,
+                titleContentColor = appColors.textPrimary,
+                textContentColor = appColors.textSecondary,
+                title = {
                     Text(
-                        text = stringResource(R.string.player_incognito_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isVideo) Color.White else appColors.textSecondary,
-                        modifier = Modifier.padding(
-                            horizontal = Spacing.s8,
-                            vertical = Spacing.s4,
-                        ),
+                        text = stringResource(R.string.player_incognito_disable_title),
+                        style = MaterialTheme.typography.titleLarge,
                     )
-                }
-            }
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.player_incognito_disable_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = {
+                    AppTextButton(
+                        onClick = {
+                            confirmDisableIncognito = false
+                            actions.disableIncognito()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.player_incognito_disable_confirm),
+                            color = appColors.error,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+                dismissButton = {
+                    AppTextButton(
+                        onClick = { confirmDisableIncognito = false },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.player_incognito_disable_keep),
+                            color = appColors.textSecondary,
+                        )
+                    }
+                },
+            )
         }
     }
 }

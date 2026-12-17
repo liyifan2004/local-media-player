@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 android.os.SystemClock；依赖 Compose runtime（Composable、LaunchedEffect、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud、SleepTimerStorage/SharedPreferencesSleepTimerStorage/NoOpSleepTimerStorage 与 SleepTimerPersistence
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照 applyPlaybackSnapshot、条目准备 resetPlaybackForItemChange/applyPreparedPlayerState/applyStartingPosition、控制层 showControls/hideControls/toggleControlsVisibility/noteInteraction、弹层单源 activeSheet 的 openSheet/closeSheet/closeAllSheets（可见性以派生 getter 保留兼容）、HUD showHud/hideHud/clearHud、手势 beginHorizontalSeek/updateDragSeekPosition/endHorizontalSeek 与 beginBrightnessAdjust/beginVolumeAdjust/finishVerticalAdjust、锁定 lockControls/unlockControls/showLockOverlay/hideLockOverlay、错误 setPlaybackError/clearPlaybackErrorState；进度、缓冲、时长与拖动位置以原始类型状态持有；屏幕旋转与配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度和均衡器 UI 状态；条目级状态 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；定时停止 PlayerSleepTimerState 以 rememberSaveable 持久化界面状态并把 wall-clock 截止时间写入 SleepTimerStorage，恢复与重启后重新换算 elapsedRealtime 截止时间。
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、HUD、手势、锁定与错误意图方法；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度与均衡器 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -607,8 +607,12 @@ internal class PlayerSleepTimerState(
     }
 }
 
+/**
+ * 创建播放页状态容器的可组合工厂。参数只在首次创建时读取，之后不随 item/settings/engine 重建；
+ * 配置重建经 saver 恢复；切集与设置变化由 PlayerScreen 的意图方法显式同步。
+ */
 @Composable
-internal fun rememberPlayerScreenState(
+internal fun rememberInitialPlayerScreenState(
     item: MediaItemEntity,
     settings: AppSettings,
     engine: PlaybackEngine,

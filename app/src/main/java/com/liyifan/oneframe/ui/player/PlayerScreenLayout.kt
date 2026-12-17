@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
-[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含 onShowControlsByKey、onPlayerViewAvailable、queueUndo/onUndoQueueRemove、isRecording/onStopRecording、手势开关、长按倍速与 persistentChrome 参数）
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时容器与手势/触觉开关；组合期不读取进度、缓冲、拖动或剩余文案。PlayerView 配置字幕样式、安全区与控制层/弹层可见时的 bottomPaddingFraction；监听 Player.onCues 把当前字幕文本镜像到 1dp polite liveRegion 语义节点供 TalkBack 朗读；焦点请求统一经 requestFocusWithRetry，弹层关闭后延迟 240ms 等待收起动画再归还主播放/暂停键；顶栏/底栏通过 FocusRequester 与 focusProperties 编码跨区方向边（down 指向中心播放键、bottom up 指向中心播放键）；HUD 传入 hudRevision 重建播报节点；其余顶栏、手势、音频布局、控制层、终态/错误遮罩、首次手势提示、REC 标识、Snackbar、锁定浮层与全部弹层关闭后的表面重建逻辑保持不变。
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关与 persistentChrome 参数）与私有 PlayerVideoSurface
+[POS]: ui/player 的播放页视觉主体。音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；PlayerVideoSurface 配置 PlayerView 字幕样式，字幕底部安全区经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测底部控制层高度与弹层可见性计算；监听 Player.onCues 镜像字幕到 polite liveRegion；顶栏/底栏焦点边与弹层关闭后归还主播放键；根布局测量宽高供安全区计算；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；HUD、截图结果 Snackbar（分享/关闭）、liveAnnouncement 节点、REC 标识、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -139,8 +141,17 @@ internal fun PlayerScreenLayout(
     onUndoQueueRemove: (() -> Unit)? = null,
     isRecording: Boolean = false,
     onStopRecording: (() -> Unit)? = null,
+    videoAspectRatio: Float? = null,
+    abRepeatEnabled: Boolean = false,
+    liveAnnouncement: String = "",
+    liveAnnouncementRevision: Int = 0,
+    captureResult: CaptureResult.Success? = null,
+    onShareCapture: (() -> Unit)? = null,
+    onDismissCaptureResult: () -> Unit = {},
 ) {
-    val currentOnPlayerViewAvailable by rememberUpdatedState(onPlayerViewAvailable)
+    var viewWidth by remember { mutableStateOf(0) }
+    var viewHeight by remember { mutableStateOf(0) }
+    var bottomControlsHeight by remember { mutableStateOf(0) }
     val rootFocusRequester = remember { FocusRequester() }
     val videoPlayPauseFocusRequester = remember { FocusRequester() }
     val audioPlayPauseFocusRequester = remember { FocusRequester() }
@@ -191,18 +202,17 @@ internal fun PlayerScreenLayout(
         configuration.screenWidthDp.toFloat(),
         configuration.screenHeightDp.toFloat(),
     )
-    val controlsShown = !ui.isControlsLocked &&
+    val chromeAvailable = !ui.isControlsLocked &&
         !ui.isEnded &&
         ui.playbackErrorCategory == null &&
         !isInPip
-    val videoControlsVisible = controlsShown && ui.controlsVisible
-    val controlsFocusModifier = if (isVideo) {
-        Modifier.onFocusChanged { focusState -> ui.applyControlsHaveFocus(focusState.hasFocus) }
-    } else {
-        Modifier
+    val controlsShown = chromeAvailable && ui.controlsVisible
+    val videoControlsVisible = controlsShown
+    val controlsFocusModifier = Modifier.onFocusChanged { focusState ->
+        ui.applyControlsHaveFocus(focusState.hasFocus)
     }
-    LaunchedEffect(isVideo, videoControlsVisible) {
-        if (!isVideo || !videoControlsVisible) {
+    LaunchedEffect(controlsShown) {
+        if (!controlsShown) {
             ui.applyControlsHaveFocus(false)
         }
     }
@@ -267,18 +277,37 @@ internal fun PlayerScreenLayout(
         null
     }
     val undoActionLabel = stringResource(R.string.player_queue_undo_action)
+    val captureShareActionLabel = stringResource(R.string.player_capture_share_action)
     val currentOnUndoQueueRemove by rememberUpdatedState(onUndoQueueRemove)
-    LaunchedEffect(queueUndo) {
+    val currentOnShareCapture by rememberUpdatedState(onShareCapture)
+    val currentOnDismissCaptureResult by rememberUpdatedState(onDismissCaptureResult)
+    LaunchedEffect(queueUndo, captureResult) {
         val undo = queueUndo
+        val capture = captureResult
         val onUndo = currentOnUndoQueueRemove
-        if (undo != null && onUndo != null) {
-            val result = snackbarHostState.showSnackbar(
-                message = queueRemovedMessage ?: return@LaunchedEffect,
-                actionLabel = undoActionLabel,
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                onUndo()
+        when {
+            undo != null && onUndo != null -> {
+                val result = snackbarHostState.showSnackbar(
+                    message = queueRemovedMessage ?: return@LaunchedEffect,
+                    actionLabel = undoActionLabel,
+                    duration = SnackbarDuration.Short,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    onUndo()
+                }
+            }
+
+            capture != null -> {
+                val shareable = capture.shareUri != null && currentOnShareCapture != null
+                val result = snackbarHostState.showSnackbar(
+                    message = capture.message,
+                    actionLabel = if (shareable) captureShareActionLabel else null,
+                    duration = if (shareable) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+                if (shareable && result == SnackbarResult.ActionPerformed) {
+                    currentOnShareCapture?.invoke()
+                }
+                currentOnDismissCaptureResult()
             }
         }
     }
@@ -352,6 +381,10 @@ internal fun PlayerScreenLayout(
             },
             scrubPreview = seekPreview,
             upFocusRequester = centerPlayFocusRequester,
+            keyboardSeekStepMs = seekStepMs,
+            abRepeatState = itemUi.abRepeatState,
+            abRepeatEnabled = abRepeatEnabled,
+            onAbClick = actions.openSettingsSheet,
         )
     }
 
@@ -359,6 +392,10 @@ internal fun PlayerScreenLayout(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isVideo) Color.Black else appColors.background)
+            .onSizeChanged { size ->
+                viewWidth = size.width
+                viewHeight = size.height
+            }
             .onPreviewKeyEvent { event ->
                 when {
                     canHandleRemoteMediaKeys &&
@@ -411,9 +448,11 @@ internal fun PlayerScreenLayout(
                         canRevealControlsByKey &&
                         !ui.controlsVisible &&
                         (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) -> {
-                        val isRtl = layoutDirection == LayoutDirection.Rtl
-                        val forward = if (event.key == Key.DirectionLeft) isRtl else !isRtl
-                        val delta = if (forward) seekStepMs else -seekStepMs
+                        val delta = hiddenControlsSeekDeltaMs(
+                            isDirectionLeft = event.key == Key.DirectionLeft,
+                            isRtl = layoutDirection == LayoutDirection.Rtl,
+                            seekStepMs = seekStepMs,
+                        ) ?: 0L
                         actions.seekTo(player.currentPosition + delta, delta)
                         onShowControlsByKey()
                         true
@@ -432,64 +471,34 @@ internal fun PlayerScreenLayout(
             .focusable(interactionSource = remember { MutableInteractionSource() }),
     ) {
         if (isVideo) {
-            AndroidView(
-                factory = { viewContext ->
-                    PlayerView(viewContext).apply {
-                        this.player = player
-                        useController = false
-                        this.keepScreenOn = shouldKeepScreenOn
-                        setKeepContentOnPlayerReset(true)
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    }.also { createdView ->
-                        surfaceHost.playerView = createdView
-                        currentOnPlayerViewAvailable(createdView)
-                    }
-                },
-                update = { playerView ->
-                    playerView.player = player
-                    playerView.keepScreenOn = shouldKeepScreenOn
-                    playerView.setKeepContentOnPlayerReset(true)
-                    playerView.resizeMode = PlayerResizeModes[ui.resizeIndex].first
-                    playerView.subtitleView?.let { subtitleView ->
-                        val captionStyle = subtitleStyle.captionStyle
-                        val edgeType = when (captionStyle.edgeType) {
-                            SubtitleEdgeType.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
-                            SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
-                        }
-                        subtitleView.setStyle(
-                            CaptionStyleCompat(
-                                captionStyle.foregroundColor,
-                                captionStyle.backgroundColor,
-                                captionStyle.windowColor,
-                                edgeType,
-                                captionStyle.edgeColor,
-                                null,
-                            ),
-                        )
-                        subtitleView.setApplyEmbeddedStyles(false)
-                        subtitleView.setApplyEmbeddedFontSizes(false)
-                        subtitleView.setFractionalTextSize(
-                            subtitleStyle.fractionalTextSize,
-                            false,
-                        )
-                        val controlsClearance = if (videoControlsVisible || anySheetVisible) {
-                            SUBTITLE_CONTROLS_CLEARANCE_FRACTION
-                        } else {
-                            0f
-                        }
-                        subtitleView.setBottomPaddingFraction(
-                            (subtitleStyle.position.bottomPaddingFraction + controlsClearance)
-                                .coerceAtMost(SUBTITLE_MAX_BOTTOM_PADDING_FRACTION),
-                        )
-                    }
-                },
-                onRelease = { released ->
-                    if (surfaceHost.playerView === released) {
-                        surfaceHost.playerView = null
-                    }
-                    currentOnPlayerViewAvailable(null)
-                },
-                modifier = Modifier.fillMaxSize(),
+            val resizeMode = PlayerResizeModes[ui.resizeIndex].first
+            val viewAspectRatio = if (viewWidth > 0 && viewHeight > 0) {
+                viewWidth.toFloat() / viewHeight.toFloat()
+            } else {
+                null
+            }
+            val controlsHeightFraction = if (viewHeight > 0) {
+                bottomControlsHeight.toFloat() / viewHeight.toFloat()
+            } else {
+                0f
+            }
+            val subtitleBottomPaddingFraction = SubtitleSafeAreaPolicy.bottomPaddingFraction(
+                positionFraction = subtitleStyle.position.bottomPaddingFraction,
+                controlsVisible = videoControlsVisible,
+                sheetVisible = anySheetVisible,
+                controlsHeightFraction = controlsHeightFraction,
+                resizeMode = resizeMode,
+                videoAspectRatio = videoAspectRatio,
+                viewAspectRatio = viewAspectRatio,
+            )
+            PlayerVideoSurface(
+                player = player,
+                shouldKeepScreenOn = shouldKeepScreenOn,
+                resizeMode = resizeMode,
+                subtitleStyle = subtitleStyle,
+                subtitleBottomPaddingFraction = subtitleBottomPaddingFraction,
+                surfaceHost = surfaceHost,
+                onPlayerViewAvailable = onPlayerViewAvailable,
             )
             AnimatedVisibility(
                 visible = videoControlsVisible,
@@ -533,7 +542,7 @@ internal fun PlayerScreenLayout(
                 isLandscape = isLandscape,
                 controlsShown = controlsShown,
                 centerControls = { centerControlsContent(appColors.surfaceElevated, appColors.textPrimary) },
-                bottomControls = { bottomControlsContent(Modifier, false) },
+                bottomControls = { bottomControlsContent(controlsFocusModifier, false) },
                 lyricsLines = lyricsLines,
                 lyricsPositionProvider = { ui.displayedPositionMs() },
                 onOpenDirectory = if (isExternalMediaId(item.id)) {
@@ -629,7 +638,8 @@ internal fun PlayerScreenLayout(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(overlayScrimBrush(MediaOverlayTokens.BottomBarScrimStops))
-                        .navigationBarsPadding(),
+                        .navigationBarsPadding()
+                        .onSizeChanged { size -> bottomControlsHeight = size.height },
                 ) {
                     bottomControlsContent(controlsFocusModifier, true)
                 }
@@ -737,7 +747,82 @@ internal fun PlayerScreenLayout(
             onHideUnlockOverlay = actions.hideLockUnlockOverlay,
             onUnlock = { actions.unlockControls() },
         )
+
+        if (liveAnnouncement.isNotEmpty()) {
+            key(liveAnnouncementRevision) {
+                Box(
+                    modifier = Modifier
+                        .size(1.dp)
+                        .semantics {
+                            contentDescription = liveAnnouncement
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                )
+            }
+        }
     }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun PlayerVideoSurface(
+    player: Player,
+    shouldKeepScreenOn: Boolean,
+    resizeMode: Int,
+    subtitleStyle: ResolvedSubtitleStyle,
+    subtitleBottomPaddingFraction: Float,
+    surfaceHost: PlayerSurfaceHost,
+    onPlayerViewAvailable: (PlayerView?) -> Unit,
+) {
+    val currentOnPlayerViewAvailable by rememberUpdatedState(onPlayerViewAvailable)
+    AndroidView(
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                this.player = player
+                useController = false
+                this.keepScreenOn = shouldKeepScreenOn
+                setKeepContentOnPlayerReset(true)
+                this.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }.also { createdView ->
+                surfaceHost.playerView = createdView
+                currentOnPlayerViewAvailable(createdView)
+            }
+        },
+        update = { playerView ->
+            playerView.player = player
+            playerView.keepScreenOn = shouldKeepScreenOn
+            playerView.setKeepContentOnPlayerReset(true)
+            playerView.resizeMode = resizeMode
+            playerView.subtitleView?.let { subtitleView ->
+                val captionStyle = subtitleStyle.captionStyle
+                val edgeType = when (captionStyle.edgeType) {
+                    SubtitleEdgeType.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
+                    SubtitleEdgeType.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                }
+                subtitleView.setStyle(
+                    CaptionStyleCompat(
+                        captionStyle.foregroundColor,
+                        captionStyle.backgroundColor,
+                        captionStyle.windowColor,
+                        edgeType,
+                        captionStyle.edgeColor,
+                        null,
+                    ),
+                )
+                subtitleView.setApplyEmbeddedStyles(false)
+                subtitleView.setApplyEmbeddedFontSizes(false)
+                subtitleView.setFractionalTextSize(subtitleStyle.fractionalTextSize, false)
+                subtitleView.setBottomPaddingFraction(subtitleBottomPaddingFraction)
+            }
+        },
+        onRelease = { released ->
+            if (surfaceHost.playerView === released) {
+                surfaceHost.playerView = null
+            }
+            currentOnPlayerViewAvailable(null)
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable
@@ -908,8 +993,6 @@ private fun rememberKeyboardOrTelevisionInput(): Boolean {
 private const val GESTURE_HINT_PREFERENCES_NAME = "player_ui_prefs"
 private const val GESTURE_HINT_PREF_KEY = "gesture_hint_shown"
 private const val GESTURE_HINT_DURATION_MS = 4_000L
-private const val SUBTITLE_CONTROLS_CLEARANCE_FRACTION = 0.16f
-private const val SUBTITLE_MAX_BOTTOM_PADDING_FRACTION = 0.6f
 
 private fun Key.isRemoteMediaKey(): Boolean = when (this) {
     Key.MediaPlayPause,
