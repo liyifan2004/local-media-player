@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）与定时播完停止标志 endedBySleepTimer 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误与定时停止 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、PlayerSheetStates.anySheetVisible 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet 与先关旧再开的 pendingSheet、弹层触发焦点（FocusRequestTarget）记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）、定时播完停止标志 endedBySleepTimer 与打开中的 activeSheet 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个、弹层预览旋转丢失），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误、定时停止与 activeSheet UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -76,6 +76,8 @@ internal class PlayerScreenState(
     var longPressHolding by mutableStateOf(false)
         private set
     var activeSheet by mutableStateOf<PlayerSheet?>(null)
+        private set
+    var pendingSheet by mutableStateOf<PlayerSheet?>(null)
         private set
     val speedSheetVisible: Boolean get() = activeSheet == PlayerSheet.SPEED
     val volumeSheetVisible: Boolean get() = activeSheet == PlayerSheet.VOLUME
@@ -248,6 +250,7 @@ internal class PlayerScreenState(
     }
 
     fun openSheet(sheet: PlayerSheet) {
+        pendingSheet = null
         activeSheet = sheet
     }
 
@@ -255,7 +258,35 @@ internal class PlayerScreenState(
         if (activeSheet == sheet) activeSheet = null
     }
 
+    /**
+     * 从当前弹层切到另一弹层：先关闭旧弹层并登记待打开目标，
+     * 由布局等待旧弹层完全退场后再打开，避免两个 ModalBottomSheet 同时存在。
+     */
+    fun switchSheetAfterCurrentCloses(sheet: PlayerSheet) {
+        if (activeSheet == null) {
+            pendingSheet = null
+            activeSheet = sheet
+        } else if (activeSheet != sheet) {
+            pendingSheet = sheet
+            activeSheet = null
+            clearSheetTriggerFocus()
+        }
+    }
+
+    fun consumePendingSheet(): PlayerSheet? {
+        val next = pendingSheet
+        pendingSheet = null
+        return next
+    }
+
+    fun restoreActiveSheet(sheetName: String?) {
+        pendingSheet = null
+        activeSheet = PlayerSheet.entries.firstOrNull { it.name == sheetName }
+        clearSheetTriggerFocus()
+    }
+
     fun closeAllSheets() {
+        pendingSheet = null
         activeSheet = null
         clearSheetTriggerFocus()
     }
@@ -546,7 +577,7 @@ internal class PlayerSheetStates(
     val settings: SheetState,
 )
 
-/** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志。 */
+/** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志与打开中的 activeSheet。 */
 internal fun savePlayerScreenState(state: PlayerScreenState): List<Any> = listOf(
     state.resizeIndex,
     state.isControlsLocked,
@@ -561,9 +592,10 @@ internal fun savePlayerScreenState(state: PlayerScreenState): List<Any> = listOf
     state.playbackErrorDetail ?: "",
     state.errorPlayRequestId,
     state.endedBySleepTimer,
+    state.activeSheet?.name ?: "",
 )
 
-/** 从 listSaver 列表恢复播放页 UI 状态；缺失字段回退默认值，定时播完停止标志一并恢复。 */
+/** 从 listSaver 列表恢复播放页 UI 状态；缺失字段回退默认值，定时播完停止标志与 activeSheet 一并恢复。 */
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun restorePlayerScreenState(
     state: PlayerScreenState,
@@ -593,6 +625,7 @@ internal fun restorePlayerScreenState(
         playRequestId = values.getOrNull(11) as? Int ?: -1,
     )
     state.applyEndedBySleepTimer(values.getOrNull(12) as? Boolean ?: false)
+    state.restoreActiveSheet(values.getOrNull(13) as? String)
 }
 
 /**
@@ -693,3 +726,8 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
         )
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun PlayerSheetStates.anySheetVisible(): Boolean =
+    speed.isVisible || volume.isVisible || timer.isVisible || tracks.isVisible ||
+        brightness.isVisible || queue.isVisible || settings.isVisible

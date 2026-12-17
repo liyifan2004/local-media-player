@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors、tabular）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
-[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字，中英文宽度稳定。
+[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）、PlayerSettingsRow 与共享分区标题 PlayerSheetSectionTitle
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；普通设置入口行图标统一用 textSecondary，accent 仅留给激活/选中态；标题与各分区标签带 heading 语义并经共享 PlayerSheetSectionTitle 统一字号；画面比例行仅视频媒体显示（经 shouldShowPlayerResizeSetting），音频媒体隐藏该行与分隔线；底部安全区由宿主 ModalBottomSheet 的 appSheetWindowInsets 统一提供，内容不再叠加 navigationBarsPadding；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；网络直链经 PlayerMediaSharePolicy 将工具文案切为「分享链接 / 在浏览器中打开」；外部临时媒体显示不写入媒体库说明；媒体信息标题行与设置入口行点击经 rememberAppFocusIndicationForShape 按 small 形状推导焦点环，以 onClickLabel(player_settings_media_info_toggle) 与 stateDescription 表达展开/收起操作和状态；设置值文案（定时倒计时、亮度百分比、倍速与尺寸数值）统一使用 tabular() 等宽数字、限宽权重并可换行两行避免挤压标题，中英文宽度稳定。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
@@ -122,7 +123,10 @@ fun PlayerSettingsSheetContent(
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
 
-        SettingsSectionLabel(stringResource(R.string.player_settings_section_picture))
+        PlayerSheetSectionTitle(
+            text = stringResource(R.string.player_settings_section_picture),
+            modifier = Modifier.padding(bottom = Spacing.s8),
+        )
         PlayerSettingsCard {
             if (shouldShowPlayerResizeSetting(isVideo)) {
                 PlayerSettingsRow(
@@ -210,7 +214,10 @@ fun PlayerSettingsSheetContent(
             showSharePosition || showShareFile || showOpenExternal
         if (hasTools) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
-            SettingsSectionLabel(stringResource(R.string.player_settings_section_tools))
+            PlayerSheetSectionTitle(
+                text = stringResource(R.string.player_settings_section_tools),
+                modifier = Modifier.padding(bottom = Spacing.s8),
+            )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
@@ -271,7 +278,10 @@ fun PlayerSettingsSheetContent(
         }
 
         Spacer(Modifier.height(AppSpacing.sectionGap))
-        SettingsSectionLabel(stringResource(R.string.player_settings_section_info))
+        PlayerSheetSectionTitle(
+            text = stringResource(R.string.player_settings_section_info),
+            modifier = Modifier.padding(bottom = Spacing.s8),
+        )
         PlayerSettingsCard {
             var infoExpanded by remember { mutableStateOf(false) }
             val infoStateDescription = stringResource(
@@ -355,14 +365,15 @@ fun PlayerSettingsSheetContent(
 }
 
 @Composable
-private fun SettingsSectionLabel(text: String) {
+internal fun PlayerSheetSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = appColors.textSecondary,
-        modifier = Modifier
-            .padding(bottom = Spacing.s8)
-            .semantics { heading() },
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -423,8 +434,10 @@ private fun PlayerSettingsRow(
                     text = value,
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = appColors.textTertiary,
-                    maxLines = 1,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(0.45f, fill = false),
                 )
                 Spacer(Modifier.width(Spacing.s4))
             }

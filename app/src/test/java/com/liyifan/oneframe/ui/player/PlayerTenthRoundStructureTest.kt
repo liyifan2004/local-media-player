@@ -223,7 +223,7 @@ class PlayerTenthRoundStructureTest {
                 hudEffect.contains("val hudVisible = ui.hudVisible") &&
                 hudEffect.contains("val revision = ui.hudRevision") &&
                 hudEffect.contains("LaunchedEffect(hudVisible, revision)") &&
-                hudEffect.contains("delay(1_100L)"),
+                hudEffect.contains("delay(InteractionTiming.HudVisibleMs)"),
         )
         val layout = source("ui/player/PlayerScreenLayout.kt")
         assertFalse(

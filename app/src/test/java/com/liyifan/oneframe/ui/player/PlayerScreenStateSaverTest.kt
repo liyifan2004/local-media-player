@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 JUnit 4、domain（AppSettings、EqualizerPreset）与主源码同包 PlayerScreenState、savePlayerScreenState、restorePlayerScreenState
-[OUTPUT]: 导出 PlayerScreenStateSaverTest（定时播完停止标志随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、旧版缺字段回退 false 与常规 UI 状态往返）
+[INPUT]: 依赖 JUnit 4、domain（AppSettings、EqualizerPreset）与主源码同包 PlayerScreenState、PlayerSheet、savePlayerScreenState、restorePlayerScreenState
+[OUTPUT]: 导出 PlayerScreenStateSaverTest（定时播完停止标志与 activeSheet 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返）
 [POS]: test/ui/player 的播放页状态 saver 纯规则单元测试，锁定定时播完停止后旋转恢复仍禁止播放下一个的结束页状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -28,13 +28,16 @@ class PlayerScreenStateSaverTest {
         val state = createState()
         state.applyEndedBySleepTimer(true)
         state.applyBrightnessValue(0.42f)
+        state.openSheet(PlayerSheet.SETTINGS)
         val saved = savePlayerScreenState(state)
         assertEquals(true, saved.getOrNull(12))
+        assertEquals(PlayerSheet.SETTINGS.name, saved.getOrNull(13))
 
         val restored = createState()
         restorePlayerScreenState(restored, saved, AppSettings())
         assertTrue(restored.endedBySleepTimer)
         assertEquals(0.42f, restored.brightnessValue, 0.0001f)
+        assertEquals(PlayerSheet.SETTINGS, restored.activeSheet)
     }
 
     @Test
@@ -52,11 +55,12 @@ class PlayerScreenStateSaverTest {
             equalizerPreset = EqualizerPreset.CUSTOM,
             equalizerValues = listOf(-2, 0, 3, 1, -1),
         )
-        val savedWithoutSleepField = savePlayerScreenState(state).dropLast(1)
+        val savedWithoutSleepField = savePlayerScreenState(state).take(12)
 
         val restored = createState()
         restorePlayerScreenState(restored, savedWithoutSleepField, AppSettings())
         assertFalse(restored.endedBySleepTimer)
+        assertEquals(null, restored.activeSheet)
         assertEquals(2, restored.resizeIndex)
         assertTrue(restored.isControlsLocked)
         assertFalse(restored.controlsVisible)
@@ -64,5 +68,26 @@ class PlayerScreenStateSaverTest {
         assertTrue(restored.equalizerEnabled)
         assertEquals(EqualizerPreset.CUSTOM, restored.equalizerPreset)
         assertEquals(listOf(-2, 0, 3, 1, -1), restored.equalizerValues)
+    }
+
+    @Test
+    fun activeSheetRoundTripsAndPendingSwitchClosesOldSheetFirst() {
+        val state = createState()
+        state.openSheet(PlayerSheet.SETTINGS)
+        state.switchSheetAfterCurrentCloses(PlayerSheet.QUEUE)
+        assertEquals(null, state.activeSheet)
+        assertEquals(PlayerSheet.QUEUE, state.pendingSheet)
+
+        val restored = createState()
+        restorePlayerScreenState(restored, savePlayerScreenState(state), AppSettings())
+        assertEquals(null, restored.activeSheet)
+
+        val openState = createState()
+        openState.openSheet(PlayerSheet.BRIGHTNESS)
+        val saved = savePlayerScreenState(openState)
+        val reopened = createState()
+        restorePlayerScreenState(reopened, saved, AppSettings())
+        assertEquals(PlayerSheet.BRIGHTNESS, reopened.activeSheet)
+        assertEquals(null, reopened.pendingSheet)
     }
 }

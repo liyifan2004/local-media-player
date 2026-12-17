@@ -56,6 +56,8 @@
     <string name="player_error_detail_format">Details: %1$s</string>
     <string name="player_error_show_detail">Show technical details</string>
     <string name="player_error_hide_detail">Hide technical details</string>
+    <string name="player_error_detail_expanded">Expanded</string>
+    <string name="player_error_detail_collapsed">Collapsed</string>
     <string name="player_error_file_unavailable">Unable to access the media file. It may have been moved or deleted.</string>
     <string name="player_error_unsupported_format">This device cannot decode this media format.</string>
     <string name="player_error_read_failed">Unable to read this media. The file may be corrupted or on unavailable storage.</string>

@@ -56,6 +56,8 @@
     <string name="player_error_detail_format">详情：%1$s</string>
     <string name="player_error_show_detail">查看技术详情</string>
     <string name="player_error_hide_detail">收起技术详情</string>
+    <string name="player_error_detail_expanded">已展开</string>
+    <string name="player_error_detail_collapsed">已收起</string>
     <string name="player_error_file_unavailable">无法访问媒体文件，可能已被移动或删除</string>
     <string name="player_error_unsupported_format">当前设备无法解码此媒体格式</string>
     <string name="player_error_read_failed">无法读取此媒体，文件可能已损坏或位于不可访问的存储</string>

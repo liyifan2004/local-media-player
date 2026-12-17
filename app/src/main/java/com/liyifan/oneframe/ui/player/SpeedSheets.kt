@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮（AppFocusIconButton，带当前倍速 stateDescription 使读屏反馈改值）、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆（contentDescription 与格式化 stateDescription 避免读原始浮点）、selectableGroup 预设 ChoiceChip 与恢复 1x/完成；标题与作用域标题带 heading 语义；滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -157,6 +157,7 @@ fun SpeedSheetContent(
             RoundStepButton(
                 icon = AppIcons.Remove,
                 contentDescription = stringResource(R.string.player_speed_decrease),
+                stateDescription = speedStateDescription,
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepDown(draftSpeed)
                     preview(next)
@@ -171,6 +172,7 @@ fun SpeedSheetContent(
             RoundStepButton(
                 icon = AppIcons.Add,
                 contentDescription = stringResource(R.string.player_speed_increase),
+                stateDescription = speedStateDescription,
                 onClick = {
                     val next = PlaybackSpeedPolicy.stepUp(draftSpeed)
                     preview(next)
@@ -255,6 +257,7 @@ fun SpeedSheetContent(
 private fun RoundStepButton(
     icon: ImageVector,
     contentDescription: String,
+    stateDescription: String,
     onClick: () -> Unit,
 ) {
     AppFocusIconButton(
@@ -262,7 +265,8 @@ private fun RoundStepButton(
         modifier = Modifier
             .size(AppComponentTokens.IconButtonSize)
             .clip(CircleShape)
-            .background(appColors.surfaceElevated),
+            .background(appColors.surfaceElevated)
+            .semantics { stateDescription = stateDescription },
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
     ) {
         Icon(

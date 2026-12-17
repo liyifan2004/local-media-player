@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context；依赖 Compose 图标 AppIcons.VolumeUp；依赖 data.AppSettingsRepository、playback.PlaybackEngine；依赖 domain.AudioEqualizerPolicy、domain.EqualizerPreset、R.string.player_hud_eq_* 与 player_equalizer_unsupported 资源；依赖同包 PlayerScreenState、PlayerHud
-[OUTPUT]: 导出 internal PlayerEqualizerActions（均衡器开关/预设/频段预览与提交回调）
-[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把开关、预设、频段预览与提交回调转发给弹层绑定；拖动频段期间 preview 只应用引擎与更新 UI，不写设置仓库，松手时 commit 再保存一次（拖动节流持久化边界），引擎应用失败弹 HUD（文案经 Context 取自字符串资源），并统一点按触控。
+[OUTPUT]: 导出 internal PlayerEqualizerActions（均衡器开关/预设/频段预览与提交回调）、EqualizerBandUpdatePlan 与纯函数 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
+[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把开关、预设、频段预览与提交回调转发给弹层绑定；拖动频段期间 preview 只应用引擎与更新 UI，不写设置仓库，松手时 commit 无论预览是否已改 UI 值都保存一次（拖动节流持久化边界），引擎应用失败弹 HUD（文案经 Context 取自字符串资源），并统一点按触控；频段更新计划与提交持久化判定抽为纯函数供单测覆盖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -117,29 +117,32 @@ internal class PlayerEqualizerActions(
     }
 
     private fun updateBand(index: Int, level: Int, persist: Boolean) {
-        val updated = AudioEqualizerPolicy.updateBand(ui.equalizerValues, index, level)
-        if (updated != ui.equalizerValues) {
-            val assigned = AudioEqualizerPolicy.assignedPresetAfterManualEdit(updated)
-            val applied = runCatching {
-                if (assigned == EqualizerPreset.CUSTOM) {
-                    engine.applyEqualizerBandValues(updated)
+        val plan = planEqualizerBandUpdate(ui.equalizerValues, index, level)
+        var applied = true
+        if (plan.changed) {
+            applied = runCatching {
+                if (plan.assignedPreset == EqualizerPreset.CUSTOM) {
+                    engine.applyEqualizerBandValues(plan.updatedValues)
                 } else {
-                    engine.applyEqualizerPreset(assigned)
+                    engine.applyEqualizerPreset(plan.assignedPreset)
                 }
             }.getOrDefault(false)
             ui.applyEqualizerSupported(applied || engine.isEqualizerAvailable())
             if (applied) {
-                ui.applyEqualizerPreset(assigned)
-                ui.applyEqualizerValues(updated)
+                ui.applyEqualizerPreset(plan.assignedPreset)
+                ui.applyEqualizerValues(plan.updatedValues)
                 ui.applyEqualizerEnabled(true)
-                if (persist) {
-                    settingsRepository.saveEqualizerState(
-                        enabled = true,
-                        preset = assigned,
-                        values = updated,
-                    )
-                }
-            } else if (persist) {
+            }
+        }
+        if (persist) {
+            if (shouldPersistEqualizerBandCommit(changed = plan.changed, applied = applied)) {
+                val persistedPreset = if (plan.changed) plan.assignedPreset else ui.equalizerPreset
+                settingsRepository.saveEqualizerState(
+                    enabled = if (plan.changed) true else ui.equalizerEnabled,
+                    preset = persistedPreset,
+                    values = plan.updatedValues,
+                )
+            } else {
                 showHud(
                     PlayerHud(
                         AppIcons.VolumeUp,
@@ -147,8 +150,8 @@ internal class PlayerEqualizerActions(
                     ),
                 )
             }
+            touchControls()
         }
-        if (persist) touchControls()
     }
 
     private fun clampedBandShorts(values: List<Int>): List<Short> =
@@ -159,3 +162,28 @@ internal class PlayerEqualizerActions(
             ).toShort()
         }
 }
+
+internal data class EqualizerBandUpdatePlan(
+    val updatedValues: List<Int>,
+    val assignedPreset: EqualizerPreset,
+    val changed: Boolean,
+)
+
+internal fun planEqualizerBandUpdate(
+    currentValues: List<Int>,
+    index: Int,
+    level: Int,
+): EqualizerBandUpdatePlan {
+    val updated = AudioEqualizerPolicy.updateBand(currentValues, index, level)
+    return EqualizerBandUpdatePlan(
+        updatedValues = updated,
+        assignedPreset = AudioEqualizerPolicy.assignedPresetAfterManualEdit(updated),
+        changed = updated != currentValues,
+    )
+}
+
+/** 松手提交必须落盘：预览已先改 UI 值时 changed 为 false，仍要保存当前状态。 */
+internal fun shouldPersistEqualizerBandCommit(
+    changed: Boolean,
+    applied: Boolean,
+): Boolean = applied || !changed

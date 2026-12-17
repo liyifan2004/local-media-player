@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、padding）、图标 AppIcons.Undo、ui.components（ChoiceChip、FilterToggleChip）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 QueueSheetContent（单一 LazyColumn 承载标题、播放顺序、随机播放、撤销移除、队列表头与队列条目，底部固定「完成」关闭动作；旧媒体/A-B 参数已移除，仅保留一个必需旧参数的 @Deprecated 编译兼容重载）
-[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放直接复用 ui.components.FilterToggleChip（toggleable Role.Switch、与 ChoiceChip 同视觉/48dp 触达/焦点环，开关语义自带状态，不叠加重复 stateDescription）；队列副标题数量经 plurals 资源；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高，并经 focusRestorer 在删除聚焦行后恢复焦点），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义且分区标题复用共享 PlayerSheetSectionTitle，循环模式经 selectableGroup 分组，随机播放直接复用 ui.components.FilterToggleChip（toggleable Role.Switch、与 ChoiceChip 同视觉/48dp 触达/焦点环，开关语义自带状态，不叠加重复 stateDescription）；队列副标题数量经 plurals 资源；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,10 +24,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.liyifan.oneframe.R
@@ -40,7 +41,7 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun QueueSheetContent(
     items: List<MediaItemEntity>,
@@ -92,7 +93,8 @@ fun QueueSheetContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false),
+                .weight(1f, fill = false)
+                .focusRestorer(),
             contentPadding = PaddingValues(top = Spacing.s4),
         ) {
             item(key = "queue_header") {
@@ -114,12 +116,7 @@ fun QueueSheetContent(
             item(key = "queue_mode") {
                 Column {
                     Spacer(Modifier.height(AppSpacing.sectionGap))
-                    Text(
-                        text = stringResource(R.string.player_queue_section_mode),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = appColors.textSecondary,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    PlayerSheetSectionTitle(text = stringResource(R.string.player_queue_section_mode))
                     Spacer(Modifier.height(Spacing.s8))
                     FlowRow(
                         modifier = Modifier.selectableGroup(),
@@ -171,12 +168,7 @@ fun QueueSheetContent(
             item(key = "queue_list_header") {
                 Column {
                     Spacer(Modifier.height(AppSpacing.sectionGap))
-                    Text(
-                        text = stringResource(R.string.player_queue_section_list),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = appColors.textSecondary,
-                        modifier = Modifier.semantics { heading() },
-                    )
+                    PlayerSheetSectionTitle(text = stringResource(R.string.player_queue_section_list))
                     Spacer(Modifier.height(Spacing.s8))
                 }
             }

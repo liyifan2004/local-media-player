@@ -28,9 +28,10 @@ members:
   PlayerTimeLabelResourceTest.kt: 播放器文案资源断言（中英未知时长分隔符与非重试错误恢复文案键存在且一致，2 个用例）
   PlayerOverlayInteractionPolicyTest.kt: 播放页模态焦点、手势提示与 Snackbar 分流纯规则测试（终态/错误遮罩关闭目录行/录制指示条/根节点焦点入口矩阵、真触屏且至少一项手势开启才首次展示并写已读偏好矩阵、截图优先与队列撤销单次展示矩阵，4 个用例）
   PlayerScreenLayoutStructureTest.kt: 播放页结构门禁（根 focusable 与 AudioPlayerLayout 目录回调/录制指示条终态关闭接线、手势提示门控与 clearAndSetSemantics 的关闭手势提示 onClickLabel 与 liveRegion 及中英资源、截图与队列撤销 Snackbar 拆分与抢占消费接线，3 个用例）
-  PlayerScreenStateSaverTest.kt: 播放页状态 saver 纯规则单测（endedBySleepTimer 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、旧列表缺字段回退 false 与 UI 状态往返，2 个用例）
+  PlayerScreenStateSaverTest.kt: 播放页状态 saver 纯规则单测（endedBySleepTimer 与 activeSheet 随 savePlayerScreenState 保存并经 restorePlayerScreenState 恢复、pendingSheet 先关旧再开、旧版缺字段回退 false 与常规 UI 状态往返，3 个用例）
   PlayerSeventhRoundStructureTest.kt: 第七轮复验结构门禁（外挂字幕一次性强制选中与移除配置、定时播完 HUD 顺序、切集解锁、打开目录先停播、实时续播回退与恢复库进度、音频隐藏画面比例、播放器弹层不自叠 navigationBarsPadding、底部控制层与常驻进度条 displayCutout 避让、底栏大字号拆行与 HUD 合并语义 liveRegion，7 个用例）
   PlayerEighthRoundStructureTest.kt: 第八轮复验结构门禁与纯规则（根布局 paneTitle 与首次进入/item.id 变化单一 announce 正在播放标题及中英资源、控制层媒体标题 heading、PlayerErrorContent 仅保留 EmptyState 单一 liveRegion、底栏工具按钮可访问名称含标签与数值且保留 onClickLabel/tooltip/可见文本、resolvePlayerMediaTitle 回退链、PiP 隐藏 EndedOverlay/ErrorOverlay/Snackbar，5 个用例）
-  PlayerTenthRoundStructureTest.kt: 第十轮复验结构门禁与纯规则（竖屏音频中心控制组居中与内容安全边距、焦点目标 onFocusChanged 实际 hasFocus 判定与禁止 requestFocus().isSuccess/isFailure、外部媒体动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION、PiP 抑制标记 StateFlow 驱动参数刷新、HUD 与音量倍速状态下沉子组合、CurrentAppRoute 路由状态同步、第九轮关键修复未回归，6 个用例）
+  PlayerTenthRoundStructureTest.kt: 第十轮复验结构门禁与纯规则（竖屏音频中心控制组居中与内容安全边距、焦点目标 onFocusChanged 实际 hasFocus 判定与禁止 requestFocus().isSuccess/isFailure、外部媒体动作与权限请求统一应用内主动启动守卫并叠加 NO_USER_ACTION、PiP 抑制标记 StateFlow 驱动参数刷新、HUD 与音量倍速状态下沉子组合并引用 InteractionTiming.HudVisibleMs、CurrentAppRoute 路由状态同步、第九轮关键修复未回归，6 个用例）
+  PlayerEleventhRoundStructureTest.kt: 第十一轮复验结构门禁与纯规则（均衡器松手提交必落盘、旋转复用引擎不退控制层/轨道/AB/弹层、手势提示偏好 IO 读取、弹层反馈浮层 Dialog 展示 HUD/Snackbar、外挂入口按媒体类型显隐与共享分区标题、遮罩 token 与 InteractionTiming 常量、步进按钮动态 stateDescription、48dp 触达与音频目录最小宽、详情语义与错误页按钮、弹层先关旧再开与队列 focusRestorer/设置值权重、弹层切换 activeSheet 焦点记录，10 个用例）
   PlayerNinthRoundStructureTest.kt: 第九轮复验结构门禁与纯规则（竖屏中心控制组按底栏实测高度加最小间距偏移、PlayerErrorContent 可滚动与 safeDrawing/imePadding、音频竖屏 BoxWithConstraints/预算收缩封面与歌词行数且控制栏固定于加权区外、重新输入链接弹窗 initialUrl 预填与禁用色、PiP 隐藏全局更新 UI、应用内主动启动外部 Activity 抑制自动画中画覆盖外挂字幕/歌词/录屏/通知入口，6 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

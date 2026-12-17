@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.pm.PackageManager、Compose animation（AnimatedVisibility、fadeIn、fadeOut、scaleIn、tween）、foundation.layout（Box、BoxScope、Column、fillMaxWidth、heightIn、padding、windowInsetsPadding、offset）、Material3（MaterialTheme、Text）、runtime（Composable、key、remember、mutableStateOf、getValue、setValue）、ui（Alignment、Modifier、focus.FocusRequester、graphics.Color、platform.LocalContext）、ui.res.stringResource；依赖 data.MediaItemEntity、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppClickableSurface、AppTextButton、rememberTelevisionDevice、rememberTelevisionOverscanHorizontal）、ui.theme（AppComponentTokens、Spacing、appColors、MotionDuration）、ui.semantics.stateDescription、R.string.player_incognito_*、同包 TopBarOverlay、PlayerHud、PlayerHudPill、PlayerScreenActions、isExternalMediaId
 [OUTPUT]: 导出 PlayerTopBarOverlay（可选 modifier、downFocusRequester、onSettingsClick 与 settingsTriggerModifier）、IncognitoBadgeHost（可点「无痕播放中」徽标与关闭确认对话框）与 PlayerHudOverlay（直接读取 PlayerScreenState 的 hud/hudVisible/hudRevision，仅在子组合内重组）可组合函数（BoxScope 扩展）
-[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出，锁定/PiP/终态/错误隐藏；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（竖屏位于标题块之后、横屏位于操作行下方），控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出确认对话框确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组。
+[POS]: ui/player 的顶栏与 HUD 浮层。PlayerScreenLayout 在根 Box 内装配它们并传入 onFocusChanged 观察顶栏焦点与中心播放键 FocusRequester；顶栏按 controlsVisible 与 hasPlaybackError/isEnded 对音视频统一淡入淡出，锁定/PiP/终态/错误隐藏；无痕徽标由 IncognitoBadgeHost 渲染并纳入顶栏布局流（竖屏位于标题块之后、横屏位于操作行下方），视频徽标使用 MediaOverlayTokens.BadgeScrim 与 OverlayTextPrimary，控制层隐藏时常驻标题复用同一组合纳入其标题与路径之后，其余场景由 PlayerScreenLayout 置于顶部独立兜底位，点按弹出确认对话框（标题 heading 语义，关闭后经 returnFocusRequester 归还徽标焦点）确认后经 actions.disableIncognito 关闭无痕，语义描述仅补充关闭动作避免重复朗读可见文字；HUD 在自身组合读取 ui 状态并以 hudRevision 为 key 重建 PlayerHudPill 触发 polite liveRegion，避免高频 HUD 状态驱动整页重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,9 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,7 @@ import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -136,25 +138,27 @@ internal fun IncognitoBadgeHost(
 ) {
     if (!incognitoActive) return
     var confirmDisableIncognito by remember { mutableStateOf(false) }
+    val badgeFocusRequester = remember { FocusRequester() }
     val badgeText = stringResource(R.string.player_incognito_badge)
     val disableLabel = stringResource(R.string.player_incognito_disable_action)
     AppClickableSurface(
         onClick = { confirmDisableIncognito = true },
         modifier = modifier
             .heightIn(min = AppComponentTokens.TouchTarget)
+            .focusRequester(badgeFocusRequester)
             .semantics { stateDescription = disableLabel },
         shape = MaterialTheme.shapes.extraSmall,
         color = if (isVideo) {
-            Color.Black.copy(alpha = 0.68f)
+            MediaOverlayTokens.BadgeScrim
         } else {
             appColors.surfaceElevated
         },
-        contentColor = if (isVideo) Color.White else appColors.textSecondary,
+        contentColor = if (isVideo) MediaOverlayTokens.OverlayTextPrimary else appColors.textSecondary,
     ) {
         Text(
             text = badgeText,
             style = MaterialTheme.typography.labelSmall,
-            color = if (isVideo) Color.White else appColors.textSecondary,
+            color = if (isVideo) MediaOverlayTokens.OverlayTextPrimary else appColors.textSecondary,
             modifier = Modifier.padding(
                 horizontal = Spacing.s12,
                 vertical = Spacing.s8,
@@ -169,10 +173,12 @@ internal fun IncognitoBadgeHost(
             containerColor = appColors.surfaceElevated,
             titleContentColor = appColors.textPrimary,
             textContentColor = appColors.textSecondary,
+            returnFocusRequester = badgeFocusRequester,
             title = {
                 Text(
                     text = stringResource(R.string.player_incognito_disable_title),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {

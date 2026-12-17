@@ -1,0 +1,387 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取主源码 ui/player 下播放器相关文件与中英 strings_player.xml；依赖主源码纯规则 planEqualizerBandUpdate/shouldPersistEqualizerBandCommit
+[OUTPUT]: 导出 PlayerEleventhRoundStructureTest（均衡器松手落盘、旋转不复位控制层/轨道/AB、播放页偏好 IO 读取、弹层反馈浮层、外挂入口按媒体类型显隐、共享分区标题、遮罩 token 与交互时序常量、步进按钮动态播报、48dp 触达与目录最小宽、详情语义与错误页按钮、弹层先关旧再开与焦点恢复、弹层切换焦点记录等结构门禁）
+[POS]: test/ui/player 的第十一轮复验结构门禁。经词法遮蔽与纯函数断言锁定本轮修复的接线与行为，防止回退。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.player
+
+import com.liyifan.oneframe.domain.AudioEqualizerPolicy
+import com.liyifan.oneframe.domain.EqualizerPreset
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerEleventhRoundStructureTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawSource(relativePath: String): String {
+        val file = File(mainJavaDir, "com/liyifan/oneframe/$relativePath")
+        assertTrue("找不到源码：$relativePath", file.isFile)
+        return file.readText(Charsets.UTF_8)
+    }
+
+    private fun source(relativePath: String): String =
+        KotlinSourceScanner.maskNonCode(rawSource(relativePath))
+
+    private fun resolveResDir(): File {
+        val candidates = listOf(
+            File(workingDir, "src/main/res"),
+            File(workingDir, "app/src/main/res"),
+        )
+        return candidates.firstOrNull { it.isDirectory }
+            ?: throw AssertionError("找不到 res 目录：${workingDir.absolutePath}")
+    }
+
+    private fun countOccurrences(text: String, needle: String): Int {
+        var count = 0
+        var index = text.indexOf(needle)
+        while (index >= 0) {
+            count++
+            index = text.indexOf(needle, index + needle.length)
+        }
+        return count
+    }
+
+    @Test
+    fun equalizerCommitPersistsEvenWhenPreviewAlreadyUpdatedUiValue() {
+        val initial = AudioEqualizerPolicy.resetCustom()
+        val first = planEqualizerBandUpdate(currentValues = initial, index = 1, level = 3)
+        assertTrue("首次改值 plan.changed 应为 true", first.changed)
+        assertEquals(3, first.updatedValues[1])
+        assertEquals(EqualizerPreset.CUSTOM, first.assignedPreset)
+        assertTrue("首次应用成功提交必须落盘", shouldPersistEqualizerBandCommit(changed = true, applied = true))
+        assertFalse("首次引擎应用失败不得落盘", shouldPersistEqualizerBandCommit(changed = true, applied = false))
+
+        val commitAfterPreview = planEqualizerBandUpdate(
+            currentValues = first.updatedValues,
+            index = 1,
+            level = 3,
+        )
+        assertFalse("预览已更新 UI 值后松手提交 changed 为 false", commitAfterPreview.changed)
+        assertTrue(
+            "预览已改 UI 值后松手提交仍必须写盘",
+            shouldPersistEqualizerBandCommit(changed = commitAfterPreview.changed, applied = false),
+        )
+
+        val actions = source("ui/player/PlayerEqualizerActions.kt")
+        assertTrue(
+            "updateBand 必须经纯函数计划并判定提交持久化",
+            actions.contains("planEqualizerBandUpdate(") &&
+                actions.contains("shouldPersistEqualizerBandCommit(") &&
+                actions.contains("val persistedPreset"),
+        )
+    }
+
+    @Test
+    fun rotationReuseKeepsControlsTracksAbAndSheetsUntilRealMediaChange() {
+        val screen = source("ui/player/PlayerScreen.kt")
+        val firstGuardStart = screen.indexOf("if (mediaChanged) {")
+        assertTrue("切集重置必须由 mediaChanged 守卫", firstGuardStart >= 0)
+        val firstGuard = screen.substring(firstGuardStart, (firstGuardStart + 420).coerceAtMost(screen.length))
+        assertTrue(
+            "仅在真正切集时关闭弹层、清除手动轨道覆盖与 A-B 回环跟踪",
+            firstGuard.contains("ui.closeAllSheets()") &&
+                firstGuard.contains("itemUi.applyManualTrackOverride(false)") &&
+                firstGuard.contains("restoredTrackItemKey = null") &&
+                firstGuard.contains("itemUi.resetAbLoopTracking()"),
+        )
+        val controlsGuard = screen.indexOf("if (mediaChanged) {\n            ui.applyControlsVisible")
+        assertTrue("控制层可见性重置必须同样由 mediaChanged 守卫", controlsGuard >= 0)
+        assertFalse(
+            "不得在切集 LaunchedEffect 中无条件关闭弹层",
+            screen.contains("ui.closeAllSheets()\n        itemUi.applyManualTrackOverride(false)"),
+        )
+        assertFalse(
+            "不得在切集 LaunchedEffect 中无条件重置控制层",
+            screen.contains("lyricsState.restoreForItem(item.id, item.uri)\n        ui.applyControlsVisible"),
+        )
+    }
+
+    @Test
+    fun gestureHintPrefsAndNotificationPermissionReadOnIo() {
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "手势提示偏好读取与写入必须在 Dispatchers.IO 内完成",
+            layout.contains("withContext(Dispatchers.IO)") &&
+                layout.contains("GESTURE_HINT_PREF_KEY"),
+        )
+        assertFalse(
+            "布局组合期不得 remember SharedPreferences 并在主线程读取",
+            layout.contains("val gestureHintPrefs = remember"),
+        )
+        val notification = source("ui/player/PlayerNotificationPermission.kt")
+        assertTrue(
+            "通知权限提示标记读取必须经 Dispatchers.IO 异步完成",
+            notification.contains("withContext(Dispatchers.IO)") &&
+                notification.contains("store.isPrompted()"),
+        )
+    }
+
+    @Test
+    fun sheetFeedbackOverlayShowsHudAndSnackbarAboveOpenBottomSheet() {
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "布局必须装配弹层反馈浮层并传入弹层可见状态",
+            layout.contains("SheetFeedbackOverlay(") &&
+                layout.contains("sheetVisible = anySheetVisible"),
+        )
+        val overlay = layout.substringAfter("private fun SheetFeedbackOverlay")
+        assertTrue(
+            "弹层反馈使用非聚焦 Dialog 浮层承载 HUD 与 Snackbar",
+            overlay.contains("SheetHudDialog(") &&
+                overlay.contains("SheetSnackbarDialog(") &&
+                overlay.contains("Dialog(") &&
+                overlay.contains("FLAG_NOT_FOCUSABLE") &&
+                overlay.contains("FLAG_NOT_TOUCH_MODAL") &&
+                overlay.contains("WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE") &&
+                overlay.contains("AppSnackbarHost(hostState = snackbarHostState)"),
+        )
+    }
+
+    @Test
+    fun externalSubtitleAndLyricsEntriesFollowMediaTypeWithSharedSectionTitle() {
+        val track = source("ui/player/TrackSelectionSheet.kt")
+        assertTrue(
+            "TrackSelectionSheet 声明媒体类型 CompositionLocal 并按类型隐藏外挂入口",
+            track.contains("internal val LocalPlayerMediaType") &&
+                track.contains("val mediaType = LocalPlayerMediaType.current") &&
+                track.contains("val showExternalSubtitleSection = mediaType != MediaType.AUDIO") &&
+                track.contains("val showLyricsSection = mediaType != MediaType.VIDEO") &&
+                track.contains("if (showExternalSubtitleSection)") &&
+                track.contains("if (showLyricsSection)"),
+        )
+        val screen = source("ui/player/PlayerScreen.kt")
+        assertTrue(
+            "PlayerScreen 必须在弹层外提供当前媒体类型",
+            screen.contains("CompositionLocalProvider(LocalPlayerMediaType provides item.mediaType)"),
+        )
+        assertTrue(
+            "TrackSelectionSheet 四个分区标题统一复用 PlayerSheetSectionTitle",
+            countOccurrences(track, "PlayerSheetSectionTitle(") >= 4,
+        )
+        val queue = source("ui/player/QueueSheet.kt")
+        assertTrue(
+            "QueueSheet 分区标题统一复用 PlayerSheetSectionTitle",
+            countOccurrences(queue, "PlayerSheetSectionTitle(") >= 2,
+        )
+        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "PlayerSettingsSheet 定义共享 PlayerSheetSectionTitle 并用于三个分区",
+            settings.contains("internal fun PlayerSheetSectionTitle(") &&
+                countOccurrences(settings, "PlayerSheetSectionTitle(") >= 4,
+        )
+        assertFalse(
+            "弹层分区标题不得再保留 titleSmall 标题分支",
+            track.contains("MaterialTheme.typography.titleSmall,\n                color = appColors.textPrimary,\n                modifier = Modifier.semantics { heading() }"),
+        )
+    }
+
+    @Test
+    fun overlayAlphaAndTimingUseTokensAndInteractionTimingConstants() {
+        val controls = source("ui/player/PlayerControls.kt")
+        assertFalse(
+            "PlayerControls 不得硬编码 0.64 次级文字或 0.78/0.76 遮罩 alpha",
+            controls.contains("Color.White.copy(alpha = 0.64f)") ||
+                controls.contains("Color.Black.copy(alpha = 0.78f)") ||
+                controls.contains("Color.Black.copy(alpha = 0.76f)"),
+        )
+        assertTrue(
+            "PlayerControls 次级文字与提示胶囊改用 MediaOverlayTokens",
+            controls.contains("MediaOverlayTokens.OverlayTextSecondary") &&
+                controls.contains("MediaOverlayTokens.LockHintScrim") &&
+                controls.contains("MediaOverlayTokens.OverlayTextPrimary"),
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertFalse("无痕徽标不得硬编码 0.68 alpha", overlays.contains("alpha = 0.68f"))
+        assertTrue(
+            "无痕徽标改用 MediaOverlayTokens.BadgeScrim 与 OverlayTextPrimary",
+            overlays.contains("MediaOverlayTokens.BadgeScrim") &&
+                overlays.contains("MediaOverlayTokens.OverlayTextPrimary"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertFalse("手势提示不得硬编码 0.78 alpha", layout.contains("Color.Black.copy(alpha = 0.78f)"))
+        assertTrue(
+            "手势提示改用 MediaOverlayTokens.LockHintScrim 与 OverlayTextPrimary",
+            layout.contains("MediaOverlayTokens.LockHintScrim") &&
+                layout.contains("MediaOverlayTokens.OverlayTextPrimary"),
+        )
+        val lock = source("ui/player/PlayerLockOverlay.kt")
+        assertFalse("锁定浮层不得硬编码 0.82 alpha", lock.contains("alpha = 0.82f"))
+        assertTrue(
+            "锁定浮层使用 MediaOverlayTokens 三个遮罩 token",
+            lock.contains("MediaOverlayTokens.LockUnlockButtonScrim") &&
+                lock.contains("MediaOverlayTokens.LockHintScrim") &&
+                lock.contains("MediaOverlayTokens.LockBadgeScrim"),
+        )
+        val effects = source("ui/player/PlayerScreenEffects.kt")
+        assertTrue(
+            "自动隐藏与 HUD 停留使用 InteractionTiming 常量",
+            effects.contains("InteractionTiming.ControlsAutoHideMs") &&
+                effects.contains("InteractionTiming.HudVisibleMs"),
+        )
+        assertFalse(
+            "自动隐藏与 HUD 不得保留手写毫秒数字",
+            effects.contains("delay(3_500L)") || effects.contains("delay(1_100L)"),
+        )
+        assertTrue(
+            "锁定浮层自动隐藏取 InteractionTiming.LockAutoHideMs",
+            lock.contains("InteractionTiming.LockAutoHideMs") && !lock.contains("3_000L"),
+        )
+    }
+
+    @Test
+    fun stepButtonsExposeDynamicStateDescriptions() {
+        val speed = source("ui/player/SpeedSheets.kt")
+        assertTrue(
+            "倍速步进按钮必须把当前倍速作为动态 stateDescription 传入",
+            speed.contains("stateDescription: String,") &&
+                countOccurrences(speed, "stateDescription = speedStateDescription") >= 2 &&
+                speed.contains("stateDescription = stateDescription"),
+        )
+        val timer = source("ui/player/BrightnessTimerSheets.kt")
+        assertTrue(
+            "定时自定义步进按钮必须带当前分钟数 stateDescription",
+            timer.contains("stateDescription = customMinutesLabel") &&
+                countOccurrences(timer, "stateDescription = customMinutesLabel") >= 2 &&
+                timer.contains("stateDescription: String,"),
+        )
+        assertTrue(
+            "自定义时长标题行作为 RadioButton 并入单选组并承载选中 stateDescription",
+            timer.contains(".selectable(") &&
+                timer.contains("role = Role.RadioButton") &&
+                timer.contains("onClick = { onSelectCustom(clampedDraft) }") &&
+                timer.contains("if (activeStateDescription != null)") &&
+                timer.indexOf("CustomDurationSection(") > timer.indexOf("selectableGroup()"),
+        )
+        val track = source("ui/player/TrackSelectionSheet.kt")
+        assertTrue(
+            "字幕偏移步进按钮携带当前偏移 stateDescription",
+            track.contains("val offsetButtonModifier = Modifier.semantics") &&
+                track.contains("stateDescription = offsetStateDescription") &&
+                countOccurrences(track, "modifier = offsetButtonModifier") >= 4,
+        )
+    }
+
+    @Test
+    fun minimumTouchTargetsAndAudioDirectoryWidthAreEnforced() {
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        val gestureHint = layout.substringAfter("private fun GestureHintBanner")
+            .substringBefore("private fun RecordingIndicator")
+        assertTrue(
+            "手势提示点击表面至少 48dp 高",
+            gestureHint.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        val recording = layout.substringAfter("private fun RecordingIndicator")
+            .substringBefore("private fun rememberKeyboardOrTelevisionInput")
+        assertTrue(
+            "录像停止按钮与指示条至少 48dp 高",
+            recording.contains("heightIn(min = AppComponentTokens.TouchTarget)"),
+        )
+        val audio = source("ui/player/PlayerAudioLayout.kt")
+        assertTrue(
+            "音频目录链接至少 48dp 宽",
+            audio.contains("widthIn(min = AppComponentTokens.TouchTarget)"),
+        )
+    }
+
+    @Test
+    fun mediaInfoDetailSemanticsAndErrorViewsAreAccessible() {
+        val stateViews = source("ui/player/PlayerStateViews.kt")
+        assertTrue(
+            "详情开关带展开/收起 stateDescription",
+            stateViews.contains("player_error_detail_expanded") &&
+                stateViews.contains("player_error_detail_collapsed") &&
+                stateViews.contains("stateDescription = detailStateDescription"),
+        )
+        val detailBlock = stateViews.substringAfter("R.string.player_error_detail_format")
+            .substringBefore("}")
+        assertTrue("技术详情文本声明 polite liveRegion", detailBlock.contains("liveRegion = LiveRegionMode.Polite"))
+        assertTrue("加载失败页图标改用 ErrorOutline", stateViews.contains("AppIcons.ErrorOutline"))
+        val errorContent = stateViews.substringAfter("fun PlayerErrorContent")
+        assertTrue(
+            "加载失败页主按钮与次按钮统一满宽",
+            countOccurrences(errorContent, ".fillMaxWidth()") >= 4 &&
+                !errorContent.contains("modifier = Modifier.then(primaryButtonFocus.modifier())"),
+        )
+        assertTrue(
+            "RemoveCurrentMediaDialog 标题带 heading 并支持 returnFocusRequester",
+            stateViews.contains("returnFocusRequester: FocusRequester? = null") &&
+                stateViews.contains("returnFocusRequester = returnFocusRequester") &&
+                stateViews.contains("text = dialogTitle,") &&
+                stateViews.contains("modifier = Modifier.semantics { heading() }"),
+        )
+        assertTrue(
+            "错误遮罩移除按钮可挂焦点请求器供弹窗关闭归还",
+            stateViews.contains("removeActionFocusRequester: FocusRequester? = null") &&
+                stateViews.contains("removeActionFocusRequester"),
+        )
+
+        val notification = source("ui/player/PlayerNotificationPermission.kt")
+        assertTrue(
+            "录屏通知按钮改用 FlowRow 并透传 returnFocusRequester 与标题 heading",
+            notification.contains("FlowRow(") &&
+                notification.contains("returnFocusRequester = returnFocusRequester") &&
+                notification.contains("modifier = Modifier.semantics { heading() }"),
+        )
+        val overlays = source("ui/player/PlayerOverlays.kt")
+        assertTrue(
+            "无痕确认弹窗标题带 heading 并经 returnFocusRequester 归还徽标焦点",
+            overlays.contains("returnFocusRequester = badgeFocusRequester") &&
+                overlays.contains("modifier = Modifier.semantics { heading() }"),
+        )
+        val resDir = resolveResDir()
+        val zh = File(resDir, "values/strings_player.xml").readText(Charsets.UTF_8)
+        val en = File(resDir, "values-en/strings_player.xml").readText(Charsets.UTF_8)
+        listOf("player_error_detail_expanded", "player_error_detail_collapsed").forEach { key ->
+            assertTrue("中文缺少资源 $key", zh.contains("name=\"$key\""))
+            assertTrue("英文缺少资源 $key", en.contains("name=\"$key\""))
+        }
+    }
+
+    @Test
+    fun sheetSwitchClosesOldSheetBeforeOpeningNextAndRestoresQueueFocus() {
+        val state = source("ui/player/PlayerScreenState.kt")
+        assertTrue(
+            "状态容器提供 pendingSheet 与先关旧再开的意图方法",
+            state.contains("var pendingSheet by mutableStateOf<PlayerSheet?>(null)") &&
+                state.contains("fun switchSheetAfterCurrentCloses(sheet: PlayerSheet)") &&
+                state.contains("fun consumePendingSheet(): PlayerSheet?") &&
+                state.contains("fun restoreActiveSheet(sheetName: String?)") &&
+                state.contains("state.activeSheet?.name ?:"),
+        )
+        val actions = source("ui/player/PlayerScreenActions.kt")
+        assertTrue(
+            "设置弹层切到亮度/定时/音轨/队列均经 switchSheetAfterCurrentCloses",
+            countOccurrences(actions, "ui.switchSheetAfterCurrentCloses(PlayerSheet.") >= 4,
+        )
+        val screen = source("ui/player/PlayerScreen.kt")
+        assertTrue(
+            "PlayerScreen 等待旧弹层退场后再打开 pendingSheet",
+            screen.contains("LaunchedEffect(ui.pendingSheet, ui.activeSheet)") &&
+                screen.contains("while (sheetStates.anySheetVisible())") &&
+                screen.contains("ui.openSheet(next)"),
+        )
+        val queue = source("ui/player/QueueSheet.kt")
+        assertTrue(
+            "队列 LazyColumn 启用 focusRestorer 在删除聚焦行后恢复焦点",
+            queue.contains(".focusRestorer()"),
+        )
+        val settings = source("ui/player/PlayerSettingsSheet.kt")
+        assertTrue(
+            "设置行值文本限宽权重并允许两行避免挤压标题",
+            settings.contains("modifier = Modifier.weight(0.45f, fill = false)") &&
+                settings.contains("maxLines = 2,"),
+        )
+        val layout = source("ui/player/PlayerScreenLayout.kt")
+        assertTrue(
+            "弹层焦点归还记录按 activeSheet 更新 lastOpenSheet",
+            layout.contains("LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput)"),
+        )
+    }
+}

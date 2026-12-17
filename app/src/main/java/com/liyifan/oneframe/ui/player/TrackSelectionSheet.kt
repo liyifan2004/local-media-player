@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、heading、semantics）、runtime（LaunchedEffect、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice、同包 PlayerSheetCommon.SheetTextAction、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
-[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，1.2 秒未确认切换时回滚并通过 onTrackSelectionFailed 提示；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制；外挂歌词节保留选择/更换/移除操作；各节标题带 heading 语义，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、semantics、stateDescription）、runtime（LaunchedEffect、compositionLocalOf、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain（MediaType、TrackChoice）、同包 PlayerSheetCommon.SheetTextAction 与 PlayerSettingsSheet.PlayerSheetSectionTitle、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
+[OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示）、LocalPlayerMediaType 与文件内私有 TrackOptionRow
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，1.2 秒未确认切换时回滚并通过 onTrackSelectionFailed 提示；按 LocalPlayerMediaType 隐藏不适用外挂入口（音频隐藏外挂字幕节、视频隐藏外挂歌词节）；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制（步进按钮带当前偏移 stateDescription）；外挂歌词节保留选择/更换/移除操作；各节标题统一使用 PlayerSheetSectionTitle，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,9 +42,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
@@ -59,6 +62,9 @@ import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.delay
 
 private const val TRACK_SWITCH_CONFIRM_DELAY_MS: Long = 1_200L
+
+/** 当前播放媒体类型，由 PlayerScreen 在弹层外提供，供弹层按音视频隐藏不适用的外挂入口。 */
+internal val LocalPlayerMediaType = compositionLocalOf<MediaType?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -118,6 +124,9 @@ internal fun TrackSelectionSheetContent(
         subtitleChoices.firstOrNull { it.isSelected }?.id
     }
     val subtitlesOffLabel = stringResource(R.string.player_subtitles_off)
+    val mediaType = LocalPlayerMediaType.current
+    val showExternalSubtitleSection = mediaType != MediaType.AUDIO
+    val showLyricsSection = mediaType != MediaType.VIDEO
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -141,12 +150,7 @@ internal fun TrackSelectionSheetContent(
             color = appColors.textTertiary,
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
-        Text(
-            text = stringResource(R.string.player_audio_track),
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
+        PlayerSheetSectionTitle(text = stringResource(R.string.player_audio_track))
         Spacer(Modifier.height(Spacing.s8))
         if (audioChoices.isEmpty()) {
             Text(
@@ -185,12 +189,7 @@ internal fun TrackSelectionSheetContent(
             )
         }
         Spacer(Modifier.height(AppSpacing.sectionGap))
-        Text(
-            text = stringResource(R.string.player_subtitles),
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
+        PlayerSheetSectionTitle(text = stringResource(R.string.player_subtitles))
         Spacer(Modifier.height(Spacing.s8))
         if (!hasSubtitleTracks) {
             Text(
@@ -227,180 +226,184 @@ internal fun TrackSelectionSheetContent(
                 modifier = Modifier.padding(top = Spacing.s8),
             )
         }
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        Text(
-            text = stringResource(R.string.player_external_subtitles),
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        if (externalSubtitleLabel != null) {
-            Text(
-                text = stringResource(R.string.player_external_subtitle_remembered),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = AppList.rowMinHeight),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = externalSubtitleLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.accent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(Spacing.s8))
-                SheetTextAction(
-                    text = stringResource(R.string.player_remove_external_subtitle),
-                    enabled = true,
-                    onClick = onRemoveExternalSubtitle,
-                )
-            }
-        } else {
-            Text(
-                text = stringResource(R.string.player_no_external_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.height(Spacing.s8))
-        SheetTextAction(
-            text = stringResource(R.string.player_pick_subtitle_file),
-            enabled = true,
-            onClick = onPickSubtitleFile,
-        )
-        if (externalSubtitleLabel != null) {
+        if (showExternalSubtitleSection) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
-            Text(
-                text = stringResource(R.string.player_subtitle_encoding_label),
-                style = MaterialTheme.typography.labelLarge,
-                color = appColors.textSecondary,
-            )
+            PlayerSheetSectionTitle(text = stringResource(R.string.player_external_subtitles))
             Spacer(Modifier.height(Spacing.s8))
-            FlowRow(
-                modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                SubtitleEncodingOption.entries.forEach { option ->
-                    ChoiceChip(
-                        text = stringResource(subtitleEncodingLabelRes(option)),
-                        selected = option == subtitleEncoding,
-                        onClick = { onSubtitleEncodingChange(option) },
+            if (externalSubtitleLabel != null) {
+                Text(
+                    text = stringResource(R.string.player_external_subtitle_remembered),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+                Spacer(Modifier.height(Spacing.s4))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = AppList.rowMinHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = externalSubtitleLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = appColors.accent,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(Spacing.s8))
+                    SheetTextAction(
+                        text = stringResource(R.string.player_remove_external_subtitle),
+                        enabled = true,
+                        onClick = onRemoveExternalSubtitle,
                     )
                 }
+            } else {
+                Text(
+                    text = stringResource(R.string.player_no_external_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
             }
-            Spacer(Modifier.height(Spacing.s12))
-            Text(
-                text = stringResource(R.string.player_subtitle_offset_label),
-                style = MaterialTheme.typography.labelLarge,
-                color = appColors.textSecondary,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            Text(
-                text = stringResource(
-                    R.string.player_subtitle_offset_value_format,
-                    ExternalSubtitleTransform.formatOffsetLabel(subtitleOffsetMs),
-                ),
-                style = MaterialTheme.typography.bodySmall.tabular(),
-                color = appColors.textTertiary,
-            )
             Spacer(Modifier.height(Spacing.s8))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            ) {
-                val maxOffset = ExternalSubtitleTransform.MAX_OFFSET_MS
-                SheetTextAction(
-                    text = stringResource(R.string.player_subtitle_offset_minus_1s),
-                    enabled = subtitleOffsetMs > -maxOffset,
-                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 1_000L) },
+            SheetTextAction(
+                text = stringResource(R.string.player_pick_subtitle_file),
+                enabled = true,
+                onClick = onPickSubtitleFile,
+            )
+            if (externalSubtitleLabel != null) {
+                Spacer(Modifier.height(AppSpacing.sectionGap))
+                Text(
+                    text = stringResource(R.string.player_subtitle_encoding_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = appColors.textSecondary,
                 )
-                SheetTextAction(
-                    text = stringResource(R.string.player_subtitle_offset_minus_half),
-                    enabled = subtitleOffsetMs > -maxOffset,
-                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 500L) },
+                Spacer(Modifier.height(Spacing.s8))
+                FlowRow(
+                    modifier = Modifier.selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                ) {
+                    SubtitleEncodingOption.entries.forEach { option ->
+                        ChoiceChip(
+                            text = stringResource(subtitleEncodingLabelRes(option)),
+                            selected = option == subtitleEncoding,
+                            onClick = { onSubtitleEncodingChange(option) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.s12))
+                Text(
+                    text = stringResource(R.string.player_subtitle_offset_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = appColors.textSecondary,
                 )
-                SheetTextAction(
-                    text = stringResource(R.string.player_subtitle_offset_plus_half),
-                    enabled = subtitleOffsetMs < maxOffset,
-                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 500L) },
+                Spacer(Modifier.height(Spacing.s4))
+                val offsetLabel = ExternalSubtitleTransform.formatOffsetLabel(subtitleOffsetMs)
+                val offsetStateDescription = stringResource(
+                    R.string.player_subtitle_offset_value_format,
+                    offsetLabel,
                 )
-                SheetTextAction(
-                    text = stringResource(R.string.player_subtitle_offset_plus_1s),
-                    enabled = subtitleOffsetMs < maxOffset,
-                    onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 1_000L) },
+                Text(
+                    text = offsetStateDescription,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = appColors.textTertiary,
                 )
-                if (subtitleOffsetMs != 0L) {
+                Spacer(Modifier.height(Spacing.s8))
+                val offsetButtonModifier = Modifier.semantics {
+                    stateDescription = offsetStateDescription
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                ) {
+                    val maxOffset = ExternalSubtitleTransform.MAX_OFFSET_MS
                     SheetTextAction(
-                        text = stringResource(R.string.player_subtitle_offset_reset),
-                        enabled = true,
-                        onClick = { onSubtitleOffsetChange(0L) },
+                        text = stringResource(R.string.player_subtitle_offset_minus_1s),
+                        enabled = subtitleOffsetMs > -maxOffset,
+                        onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 1_000L) },
+                        modifier = offsetButtonModifier,
                     )
+                    SheetTextAction(
+                        text = stringResource(R.string.player_subtitle_offset_minus_half),
+                        enabled = subtitleOffsetMs > -maxOffset,
+                        onClick = { onSubtitleOffsetChange(subtitleOffsetMs - 500L) },
+                        modifier = offsetButtonModifier,
+                    )
+                    SheetTextAction(
+                        text = stringResource(R.string.player_subtitle_offset_plus_half),
+                        enabled = subtitleOffsetMs < maxOffset,
+                        onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 500L) },
+                        modifier = offsetButtonModifier,
+                    )
+                    SheetTextAction(
+                        text = stringResource(R.string.player_subtitle_offset_plus_1s),
+                        enabled = subtitleOffsetMs < maxOffset,
+                        onClick = { onSubtitleOffsetChange(subtitleOffsetMs + 1_000L) },
+                        modifier = offsetButtonModifier,
+                    )
+                    if (subtitleOffsetMs != 0L) {
+                        SheetTextAction(
+                            text = stringResource(R.string.player_subtitle_offset_reset),
+                            enabled = true,
+                            onClick = { onSubtitleOffsetChange(0L) },
+                            modifier = offsetButtonModifier,
+                        )
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(AppSpacing.sectionGap))
-        Text(
-            text = stringResource(R.string.player_lyrics),
-            style = MaterialTheme.typography.titleSmall,
-            color = appColors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(Spacing.s8))
-        if (lyricsLabel != null) {
-            Text(
-                text = stringResource(R.string.player_lyrics_remembered),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(Spacing.s4))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = AppList.rowMinHeight),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        if (showLyricsSection) {
+            Spacer(Modifier.height(AppSpacing.sectionGap))
+            PlayerSheetSectionTitle(text = stringResource(R.string.player_lyrics))
+            Spacer(Modifier.height(Spacing.s8))
+            if (lyricsLabel != null) {
                 Text(
-                    text = lyricsLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = appColors.accent,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.player_lyrics_remembered),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
                 )
-                Spacer(Modifier.width(Spacing.s8))
+                Spacer(Modifier.height(Spacing.s4))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = AppList.rowMinHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = lyricsLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = appColors.accent,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(Spacing.s8))
+                    SheetTextAction(
+                        text = stringResource(R.string.player_remove_lyrics),
+                        enabled = true,
+                        onClick = onRemoveLyrics,
+                    )
+                }
+                Spacer(Modifier.height(Spacing.s8))
                 SheetTextAction(
-                    text = stringResource(R.string.player_remove_lyrics),
+                    text = stringResource(R.string.player_change_lyrics_file),
                     enabled = true,
-                    onClick = onRemoveLyrics,
+                    onClick = onPickLyricsFile,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.player_no_lyrics),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = appColors.textTertiary,
+                )
+                Spacer(Modifier.height(Spacing.s8))
+                SheetTextAction(
+                    text = stringResource(R.string.player_pick_lyrics_file),
+                    enabled = true,
+                    onClick = onPickLyricsFile,
                 )
             }
-            Spacer(Modifier.height(Spacing.s8))
-            SheetTextAction(
-                text = stringResource(R.string.player_change_lyrics_file),
-                enabled = true,
-                onClick = onPickLyricsFile,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.player_no_lyrics),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(Spacing.s8))
-            SheetTextAction(
-                text = stringResource(R.string.player_pick_lyrics_file),
-                enabled = true,
-                onClick = onPickLyricsFile,
-            )
         }
         Spacer(Modifier.height(AppSpacing.blockGap))
         Row(

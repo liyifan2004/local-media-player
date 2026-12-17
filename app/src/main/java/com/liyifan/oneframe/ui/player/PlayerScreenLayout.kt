@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、Dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input InputMode/Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则）
-[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关、onReenterExternalUrl、onRemoveCurrentMedia 与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost/SubtitleSafeAreaController
-[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度同时写入状态并经 portraitCenterControlsBottomPaddingDp 驱动竖屏中心控制组底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；音视频控制层隐藏时统一挂载「显示播放控制」语义点击层；REC 指示条使用 BadgeScrim 底与 OverlayTextPrimary 图标且语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好，提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
+[INPUT]: 依赖 android.content.Context、android.content.pm.PackageManager、android.content.res.Configuration、android.view.Gravity、android.view.WindowManager、android.view.accessibility.AccessibilityManager、Compose animation、foundation（focusable、layout、BoxWithConstraints）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、SideEffect、State、getValue、mutableStateOf、remember、rememberSaveable、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalDensity、LocalInputModeManager、LocalLayoutDirection、LocalView、HapticFeedback、Dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.platform.LocalFocusManager、lifecycle（Lifecycle、LifecycleEventObserver、LocalLifecycleOwner）、ui.input InputMode/Key、ui.input.pointer（PointerEventPass、pointerInput）、ui.semantics（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、invisibleToUser、liveRegion、onClick、paneTitle、role、semantics、stateDescription）、AndroidView、ui.window（Dialog、DialogProperties、DialogWindowProvider）；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView、SubtitleView）、data、domain、ui.components、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_*、kotlinx.coroutines（Dispatchers、delay、withContext）与同包播放器组件（PlayerPlaybackPolicies 的模态焦点/手势提示/Snackbar 与竖屏中心控制组底部偏移纯规则）
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含视频比例、A-B 启用、liveAnnouncement、截图 Snackbar 回调、手势开关、onReenterExternalUrl、onRemoveCurrentMedia 与 persistentChrome 参数）与私有 PlayerVideoSurface/VideoSurfaceLayer/VideoControlsScrim/SubtitleCueSemanticsHost/SubtitleSemanticsNode/LiveAnnouncementNode/PersistentChromeHost/BufferingOverlay/BufferingOverlayHost/SubtitleSafeAreaController/SheetFeedbackOverlay/SheetHudDialog/SheetSnackbarDialog
+[POS]: ui/player 的播放页视觉主体。根布局使用 BoxWithConstraints 获取约束替代 onSizeChanged 回写宽高状态并以当前媒体标题（「正在播放：标题」，标题空回退文件名与未命名文案）声明 paneTitle；PiP 小窗下不渲染 EndedOverlay、ErrorOverlay 遮罩与 Snackbar，保留正常全屏行为；音视频统一由 controlsShown（controlsVisible + 可交互条件）驱动控制层与音频布局显隐；底栏 speed/volumeLevel 经 provider lambda 下沉到 PlayerBottomControlsLive 叶子工具按钮读取，布局顶层不读取高频音量与倍速数值；视频底部控制层与常驻进度条保留 navigationBarsPadding 并叠加 displayCutout 横向上安全区避让刘海/开孔；底栏实测高度同时写入状态并经 portraitCenterControlsBottomPaddingDp 驱动竖屏中心控制组底部偏移（含定时/A-B 行与大字号拆行），底栏未测量时回退固定预留；SubtitleSafeAreaController 以非快照字段承接底部控制层布局高度并在布局回调直接刷新 SubtitleView 底部安全区比例，避免首帧状态回写跳动，比例经 SubtitleSafeAreaPolicy 按可见视频矩形（适应屏幕留边/铺满裁剪）、实测控制层高度与弹层可见性计算；SubtitleCueSemanticsHost 独立监听 Player.onCues 并镜像字幕到 polite liveRegion，避免字幕高频状态驱动整页重组；HUD 经 PlayerHudOverlay 在子组合读取 ui.hud 状态，缓冲遮罩经 BufferingOverlayHost 局部读取；底部弹层打开时 SheetFeedbackOverlay 以非聚焦浮层 Dialog 在弹层之上展示 HUD 与 Snackbar，使字幕失败/截图/录屏结果反馈可见且可操作；错误弹层对内部媒体传入打开所在目录与经确认弹窗的从媒体库移除回调（外部媒体不提供移除），RemoveCurrentMediaDialog 经 rememberSaveable 按 itemId+uri 重置并经 returnFocusRequester 归还移除按钮焦点；顶栏设置、底部速度/音量/定时/A-B 触发节点与主播放键均使用 FocusRequestTarget（onFocusChanged 记录实际 FocusState.hasFocus），弹层打开记录对应类型与触发目标并按 activeSheet 更新 lastOpenSheet，仅同类型弹层从可见关闭时按对应类型消费并归还触发焦点（触屏关闭同样消费），失败回退主播放键，切集 closeAllSheets/条目变化清空 trigger，普通控制层显隐不抢焦点；TV/键盘主播放键焦点由 PlayerPrimaryFocusTracker 决策：首次进入（rememberSaveable 标记）聚焦一次，终态/错误遮罩关闭、控制层重新显隐、切集及页面恢复（ON_RESUME 代际或组合重建且曾请求过）时经 requestFocusWithRetry 以实际焦点状态判定并请求主播放键（失败由 FocusManager.moveFocus(Next)/clearFocus 兜底并记录 AppLog），请求成功标记 controlsHaveFocus，弹层可见时不请求以保留触发焦点归还；根节点在控制层可见且自身持焦时确认键切换播放暂停；触摸探索开启时自动显示控制层；终态/错误/锁定遮罩激活时底层内容经 clearAndSetSemantics(invisibleToUser) 模态隔离，终态/错误遮罩同时关闭根节点 focusable、音频目录行回调与录制指示条（底层无隐藏焦点目标），锁定时额外拦截底层指针事件；顶栏按 controlsShown 隐藏；无痕徽标经 incognitoBadgePlacement 归入顶栏流、视频常驻标题流（控制在隐藏时位于标题与路径之后）或顶部独立兜底位；音视频控制层隐藏时统一挂载「显示播放控制」语义点击层；REC 指示条与手势提示条使用 MediaOverlayTokens 固定遮罩底与 OverlayTextPrimary 文本且提供 48dp 最小触达，REC 指示条语义仅补充停止动作；隐藏控制层方向键经 hiddenControlsSeekDeltaMs 快进快退；拖动帧预览经 rememberSeekFramePreview 仅在视频（enabled = isVideo）时创建加载器与预加载；手势提示仅在真触屏、非 TV/键盘且非触摸探索并至少开启一项手势时首次展示并写已读偏好（偏好读写经 Dispatchers.IO 异步），提示条经 clearAndSetSemantics 提供「关闭手势提示」点击动作与 liveRegion；截图结果与队列撤销 Snackbar 分流处理（截图优先并抢占队列提示，队列撤销每个事件只展示一次）；liveAnnouncement 节点、锁定浮层与表面重建逻辑保持一致。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,8 @@ package com.liyifan.oneframe.ui.player
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.view.Gravity
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -79,6 +82,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -96,6 +100,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -129,7 +136,9 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val SHEET_FOCUS_RETURN_DELAY_MS: Long = 240L
@@ -198,6 +207,7 @@ internal fun PlayerScreenLayout(
     val volumeTriggerFocusTarget = remember { FocusRequestTarget() }
     val timerTriggerFocusTarget = remember { FocusRequestTarget() }
     val abTriggerFocusTarget = remember { FocusRequestTarget() }
+    val removeMediaDialogReturnFocus = remember { FocusRequester() }
     val keyboardOrTelevisionInput = rememberKeyboardOrTelevisionInput()
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
@@ -214,9 +224,6 @@ internal fun PlayerScreenLayout(
         gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
         gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
     )
-    val gestureHintPrefs = remember(appContext) {
-        appContext.getSharedPreferences(GESTURE_HINT_PREFERENCES_NAME, 0)
-    }
     var gestureHintVisible by remember { mutableStateOf(false) }
     var showRemoveCurrentMediaDialog by rememberSaveable(item.id, item.uri) {
         mutableStateOf(false)
@@ -339,7 +346,7 @@ internal fun PlayerScreenLayout(
     var lastOpenSheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var lastFocusItemId by remember { mutableStateOf(item.id) }
     val currentIsVideo by rememberUpdatedState(isVideo)
-    LaunchedEffect(item.id, anySheetVisible, keyboardOrTelevisionInput) {
+    LaunchedEffect(item.id, anySheetVisible, ui.activeSheet, keyboardOrTelevisionInput) {
         if (item.id != lastFocusItemId) {
             lastFocusItemId = item.id
             hadOpenSheet = false
@@ -430,18 +437,32 @@ internal fun PlayerScreenLayout(
         gestureHintAllowed,
         ui.playbackErrorCategory,
     ) {
-        if (ui.playbackErrorCategory == null &&
-            shouldShowGestureHint(
-                alreadyShown = gestureHintPrefs.getBoolean(GESTURE_HINT_PREF_KEY, false),
-                keyboardOrTelevisionInput = keyboardOrTelevisionInput,
-                touchExplorationEnabled = touchExplorationActive,
-                gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
-                gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
-                gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
-            )
-        ) {
-            gestureHintVisible = true
-            gestureHintPrefs.edit().putBoolean(GESTURE_HINT_PREF_KEY, true).apply()
+        if (ui.playbackErrorCategory == null) {
+            val alreadyShown = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.getSharedPreferences(GESTURE_HINT_PREFERENCES_NAME, 0)
+                        .getBoolean(GESTURE_HINT_PREF_KEY, false)
+                }.getOrDefault(false)
+            }
+            if (shouldShowGestureHint(
+                    alreadyShown = alreadyShown,
+                    keyboardOrTelevisionInput = keyboardOrTelevisionInput,
+                    touchExplorationEnabled = touchExplorationActive,
+                    gestureHorizontalSeekEnabled = gestureHorizontalSeekEnabled,
+                    gestureDoubleTapSeekEnabled = gestureDoubleTapSeekEnabled,
+                    gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
+                )
+            ) {
+                gestureHintVisible = true
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        appContext.getSharedPreferences(GESTURE_HINT_PREFERENCES_NAME, 0)
+                            .edit()
+                            .putBoolean(GESTURE_HINT_PREF_KEY, true)
+                            .apply()
+                    }
+                }
+            }
         }
     }
     LaunchedEffect(gestureHintVisible) {
@@ -983,6 +1004,12 @@ internal fun PlayerScreenLayout(
             )
         }
 
+        SheetFeedbackOverlay(
+            ui = ui,
+            snackbarHostState = snackbarHostState,
+            sheetVisible = anySheetVisible,
+            isInPip = isInPip,
+        )
         }
 
         AnimatedVisibility(
@@ -1025,6 +1052,7 @@ internal fun PlayerScreenLayout(
                     } else {
                         null
                     },
+                    removeActionFocusRequester = removeMediaDialogReturnFocus,
                 )
             }
         }
@@ -1050,6 +1078,7 @@ internal fun PlayerScreenLayout(
                     removeCurrentMediaFailed = false
                     showRemoveCurrentMediaDialog = false
                 },
+                returnFocusRequester = removeMediaDialogReturnFocus,
             )
         }
 
@@ -1067,6 +1096,114 @@ internal fun PlayerScreenLayout(
             message = liveAnnouncement,
             revision = liveAnnouncementRevision,
         )
+    }
+}
+
+@Composable
+private fun SheetFeedbackOverlay(
+    ui: PlayerScreenState,
+    snackbarHostState: SnackbarHostState,
+    sheetVisible: Boolean,
+    isInPip: Boolean,
+) {
+    if (!sheetVisible || isInPip) return
+    val hud = ui.hud
+    if (ui.hudVisible && hud != null) {
+        SheetHudDialog(hud = hud, revision = ui.hudRevision)
+    }
+    if (snackbarHostState.currentSnackbarData != null) {
+        SheetSnackbarDialog(snackbarHostState = snackbarHostState)
+    }
+}
+
+@Composable
+private fun SheetHudDialog(
+    hud: PlayerHud,
+    revision: Int,
+) {
+    val density = LocalDensity.current
+    val verticalOffsetPx = with(density) { Spacing.s112.roundToPx() }
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.apply {
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                addFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                )
+                setDimAmount(0f)
+                setLayout(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                )
+                val params = attributes
+                params.gravity = Gravity.CENTER
+                params.y = -verticalOffsetPx
+                attributes = params
+            }
+        }
+        Box(contentAlignment = Alignment.Center) {
+            key(revision) {
+                PlayerHudPill(hud = hud)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetSnackbarDialog(snackbarHostState: SnackbarHostState) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.apply {
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                addFlags(
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                )
+                setDimAmount(0f)
+                setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                )
+                val params = attributes
+                params.gravity = Gravity.BOTTOM
+                attributes = params
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(
+                    start = AppSpacing.screenHorizontal,
+                    end = AppSpacing.screenHorizontal,
+                    bottom = AppPlayerLayout.snackbarBottomClearance,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppSnackbarHost(hostState = snackbarHostState)
+        }
     }
 }
 
@@ -1381,14 +1518,15 @@ private fun GestureHintBanner(
     ) {
         AppClickableSurface(
             onClick = onDismiss,
+            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
             shape = MaterialTheme.shapes.medium,
-            color = Color.Black.copy(alpha = 0.78f),
-            contentColor = Color.White,
+            color = MediaOverlayTokens.LockHintScrim,
+            contentColor = MediaOverlayTokens.OverlayTextPrimary,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
+                color = MediaOverlayTokens.OverlayTextPrimary,
                 modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
             )
         }
@@ -1417,16 +1555,18 @@ private fun RecordingIndicator(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
+                color = MediaOverlayTokens.OverlayTextPrimary,
             )
         }
     }
     if (onStopRecording != null) {
         AppClickableSurface(
             onClick = onStopRecording,
-            modifier = modifier.semantics {
-                stateDescription = stopLabel
-            },
+            modifier = modifier
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .semantics {
+                    stateDescription = stopLabel
+                },
             shape = MaterialTheme.shapes.extraSmall,
             color = MediaOverlayTokens.BadgeScrim,
             contentColor = MediaOverlayTokens.OverlayTextPrimary,
@@ -1434,7 +1574,7 @@ private fun RecordingIndicator(
         )
     } else {
         Surface(
-            modifier = modifier,
+            modifier = modifier.heightIn(min = AppComponentTokens.TouchTarget),
             shape = MaterialTheme.shapes.extraSmall,
             color = MediaOverlayTokens.BadgeScrim,
             contentColor = MediaOverlayTokens.OverlayTextPrimary,

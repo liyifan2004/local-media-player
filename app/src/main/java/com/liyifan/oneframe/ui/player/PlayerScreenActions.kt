@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例仅视频媒体可切换；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例仅视频媒体可切换；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；disableIncognito 关闭无痕并提示；弹层单源 activeSheet，设置弹层内切到亮度/定时/音轨/队列时经 switchSheetAfterCurrentCloses 登记 pendingSheet 先关旧再开。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -557,20 +557,28 @@ internal class PlayerScreenActions(
         finishSheetDismiss()
     }
 
-    val openBrightnessSheetFromSettings: () -> Unit = {
-        openBrightnessSheet()
+    val openBrightnessSheetFromSettings: () -> Unit = openBrightnessFromSettings@{
+        if (ui.isControlsLocked) return@openBrightnessFromSettings
+        ui.switchSheetAfterCurrentCloses(PlayerSheet.BRIGHTNESS)
+        touchControls()
     }
 
-    val openTimerSheetFromSettings: () -> Unit = {
-        openTimerSheet()
+    val openTimerSheetFromSettings: () -> Unit = openTimerFromSettings@{
+        if (ui.isControlsLocked) return@openTimerFromSettings
+        ui.switchSheetAfterCurrentCloses(PlayerSheet.TIMER)
+        touchControls()
     }
 
-    val openTracksSheetFromSettings: () -> Unit = {
-        openTracksSheet()
+    val openTracksSheetFromSettings: () -> Unit = openTracksFromSettings@{
+        if (ui.isControlsLocked) return@openTracksFromSettings
+        ui.switchSheetAfterCurrentCloses(PlayerSheet.TRACKS)
+        touchControls()
     }
 
-    val openQueueSheetFromSettings: () -> Unit = {
-        openQueueSheet()
+    val openQueueSheetFromSettings: () -> Unit = openQueueFromSettings@{
+        if (ui.isControlsLocked) return@openQueueFromSettings
+        ui.switchSheetAfterCurrentCloses(PlayerSheet.QUEUE)
+        touchControls()
     }
 
     val onSpeedPreview: (Float) -> Unit = { option -> applySpeed(option, false) }

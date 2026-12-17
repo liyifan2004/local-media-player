@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行与自定义时长标题行（经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环，选中勾选图标仅装饰，不重复 contentDescription；自定义时长的选中 stateDescription 挂在可选 radio 标题行上并并入同一单选组；定时时长与自定义激活分钟数文案使用 tabular() 等宽数字）、自定义时长 −5/+5 步进（带当前分钟数 stateDescription）与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -263,13 +263,13 @@ fun SleepTimerSheetContent(
                         onClick = { onSelect(option) },
                     )
                 }
+                Spacer(Modifier.height(Spacing.s8))
+                CustomDurationSection(
+                    active = activeOption == SleepTimerOption.CUSTOM,
+                    activeCustomMinutes = activeCustomMinutes,
+                    onSelectCustom = onSelectCustom,
+                )
             }
-            Spacer(Modifier.height(Spacing.s8))
-            CustomDurationSection(
-                active = activeOption == SleepTimerOption.CUSTOM,
-                activeCustomMinutes = activeCustomMinutes,
-                onSelectCustom = onSelectCustom,
-            )
             if (activeOption != null) {
                 Spacer(Modifier.height(Spacing.s8))
                 TimerOptionRow(
@@ -305,17 +305,29 @@ private fun CustomDurationSection(
         null
     }
     val activeStateDescription = if (active && activeLabel != null) activeLabel else null
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics {
-                if (activeStateDescription != null) {
-                    stateDescription = activeStateDescription
-                }
-            },
-    ) {
+    val titleShape = MaterialTheme.shapes.extraSmall
+    val titleInteractionSource = remember { MutableInteractionSource() }
+    val titleFocusIndication = rememberAppFocusIndicationForShape(titleShape)
+    val customMinutesLabel = stringResource(R.string.player_timer_custom_minutes, clampedDraft)
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(titleShape)
+                .selectable(
+                    selected = active,
+                    interactionSource = titleInteractionSource,
+                    indication = titleFocusIndication,
+                    role = Role.RadioButton,
+                    onClick = { onSelectCustom(clampedDraft) },
+                )
+                .heightIn(min = AppList.rowMinHeight)
+                .semantics {
+                    if (activeStateDescription != null) {
+                        stateDescription = activeStateDescription
+                    }
+                }
+                .padding(vertical = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -351,13 +363,14 @@ private fun CustomDurationSection(
                     CUSTOM_STEP_MINUTES,
                     CUSTOM_STEP_MINUTES,
                 ),
+                stateDescription = customMinutesLabel,
                 enabled = clampedDraft > SleepTimerPolicy.CUSTOM_MIN_MINUTES,
                 onClick = {
                     draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft - CUSTOM_STEP_MINUTES)
                 },
             )
             Text(
-                text = stringResource(R.string.player_timer_custom_minutes, clampedDraft),
+                text = customMinutesLabel,
                 style = MaterialTheme.typography.titleLarge.tabular(),
                 color = if (active) appColors.accent else appColors.textPrimary,
                 textAlign = TextAlign.Center,
@@ -370,6 +383,7 @@ private fun CustomDurationSection(
                     CUSTOM_STEP_MINUTES,
                     CUSTOM_STEP_MINUTES,
                 ),
+                stateDescription = customMinutesLabel,
                 enabled = clampedDraft < SleepTimerPolicy.CUSTOM_MAX_MINUTES,
                 onClick = {
                     draftMinutes = SleepTimerPolicy.clampCustomMinutes(clampedDraft + CUSTOM_STEP_MINUTES)
@@ -400,6 +414,7 @@ private fun CustomDurationSection(
 private fun CustomStepButton(
     icon: ImageVector,
     contentDescription: String,
+    stateDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -409,7 +424,8 @@ private fun CustomStepButton(
         modifier = Modifier
             .size(AppComponentTokens.IconButtonSize)
             .clip(CircleShape)
-            .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh),
+            .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
+            .semantics { stateDescription = stateDescription },
         focusCornerRadius = AppComponentTokens.IconButtonCornerRadius,
     ) {
         Icon(
