@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、IncognitoPolicy、PlaybackResumePolicy）
-[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好。
+[OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine、isCompactDeviceConfiguration、canApplyPlayerOrientation、shouldPrepareQueueSwitchInSession、queueSwitchProgressToPersist、subtitleViewFractionalTextSize、PlayerErrorPrimaryAction 与 playerErrorPrimaryAction、shouldOfferRemoveFromLibrary、formatPlaybackDurationLabel、playerMediaAssociationKey、shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation、PlayerPrimaryFocusReason 与 PlayerPrimaryFocusTracker、PlayerLoadErrorPrimaryAction 与 playerLoadErrorPrimaryAction、IncognitoBadgePlacement 与 incognitoBadgePlacement、PlayerSnackbarDecision 与 decidePlayerSnackbar、isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator、isPlayerRootFocusable、isPlayerGestureHintAllowed 与 shouldShowGestureHint、shouldHideHudOnPlaybackEnded、PlayerLeaveReason 与 shouldStopPlaybackWhenLeavingPlayer、resolveRestoredPlaybackStartPositionMs、resolveLiveResumeRewindMs、shouldShowPlayerResizeSetting 与 shouldStackBottomControls
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id 与可选 URI 一致校验）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求，并拒绝同 id 换链接（URL 变化）误复用；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值；canApplyPlayerOrientation 统一紧凑手机、TV、多窗口与 PiP 的方向生效判定，供全屏按钮显示、会话方向应用与设置页显示共用；shouldPrepareQueueSwitchInSession 判定队列命令是否由 ViewModel 直接准备引擎（不依赖播放页组合）；queueSwitchProgressToPersist 判定切集前进度落盘准入；subtitleViewFractionalTextSize 将字幕倍率换算为 Media3 fraction；playerErrorPrimaryAction 在不可重试错误下把主操作切到打开目录、下一首或返回，shouldOfferRemoveFromLibrary 只对不可重试的内部媒体开放移除；formatPlaybackDurationLabel 用资源分隔符拼接未知时长，避免时间文案粘连；playerMediaAssociationKey 以 itemId+uri 组成真实媒体键，shouldResetExternalSubtitleForItem 与 shouldRestoreMediaAssociation 供字幕/歌词重置与恢复守卫使用；PlayerPrimaryFocusTracker 按初次进入、遮罩关闭、控制层唤出、切集与页面恢复判定是否把焦点请求到主播放键；playerLoadErrorPrimaryAction 为媒体加载失败页选择主操作（缺失媒体直接返回媒体库，外部媒体重输链接，其余重试）；incognitoBadgePlacement 决定无痕徽标位于顶栏布局流、常驻标题布局流或顶部独立兜底位；decidePlayerSnackbar 为截图与队列撤销 Snackbar 分流并保证截图优先；isAudioOpenDirectoryEnabled、shouldShowRecordingIndicator 与 isPlayerRootFocusable 关闭终态/错误遮罩下的底层焦点入口；isPlayerGestureHintAllowed 与 shouldShowGestureHint 仅在真触屏且至少一项手势开启时首次展示并写入已读偏好；shouldHideHudOnPlaybackEnded 在定时播完停止时保留 HUD；shouldStopPlaybackWhenLeavingPlayer 判定打开所在目录等销毁播放页的离开是否先落盘并停止播放；resolveRestoredPlaybackStartPositionMs 让内部媒体进程恢复以数据库最新进度为准、外部媒体沿用快照位置；resolveLiveResumeRewindMs 每次计算起点实时读取设置仓库续播回退并回退构造值；shouldShowPlayerResizeSetting 仅视频显示画面比例；shouldStackBottomControls 在大字号或窄宽时拆分底栏时间与工具行。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -424,3 +424,69 @@ internal fun shouldShowGestureHint(
         gestureLongPressSpeedEnabled = gestureLongPressSpeedEnabled,
     )
 }
+
+/** 播放结束时是否隐藏 HUD：定时播完停止需保留定时停止提示，其余结束路径清空旧 HUD。 */
+internal fun shouldHideHudOnPlaybackEnded(endedBySleepTimer: Boolean): Boolean = !endedBySleepTimer
+
+/** 离开播放页的原因：返回与打开所在目录销毁播放页需停止会话，设置与配置重建保留播放。 */
+internal enum class PlayerLeaveReason {
+    BACK,
+    OPEN_DIRECTORY,
+    OPEN_SETTINGS,
+    CONFIGURATION_CHANGE,
+}
+
+/** 离开播放页时是否先落盘并停止播放：打开所在目录会弹出播放页并销毁其 ViewModel，必须避免孤儿播放。 */
+internal fun shouldStopPlaybackWhenLeavingPlayer(reason: PlayerLeaveReason): Boolean = when (reason) {
+    PlayerLeaveReason.BACK,
+    PlayerLeaveReason.OPEN_DIRECTORY,
+    -> true
+
+    PlayerLeaveReason.OPEN_SETTINGS,
+    PlayerLeaveReason.CONFIGURATION_CHANGE,
+    -> false
+}
+
+/**
+ * 进程恢复的起始播放位置：内部媒体以刚加载的媒体库进度经续播回退规则计算，
+ * 快照位置只用于外部媒体；已看完或进度归零时仍从前开始。
+ */
+internal fun resolveRestoredPlaybackStartPositionMs(
+    isExternal: Boolean,
+    libraryPositionMs: Long,
+    snapshotPositionMs: Long,
+    durationMs: Long,
+    resumeRewindMs: Long,
+): Long {
+    if (!isExternal) {
+        return PlaybackResumePolicy.startPositionMs(
+            savedPositionMs = libraryPositionMs,
+            durationMs = durationMs,
+            rewindMs = resumeRewindMs,
+        )
+    }
+    return if (durationMs > 0L) {
+        snapshotPositionMs.coerceIn(0L, durationMs)
+    } else {
+        snapshotPositionMs.coerceAtLeast(0L)
+    }
+}
+
+/** 实时续播回退毫秒：设置仓库可用时读取当前秒数换算，缺失时回退构造期值。 */
+internal fun resolveLiveResumeRewindMs(
+    liveRewindSeconds: Int?,
+    fallbackMs: Long,
+): Long = liveRewindSeconds?.let { it * 1_000L } ?: fallbackMs
+
+/** 播放器设置弹层是否显示画面比例行：仅视频媒体有效。 */
+internal fun shouldShowPlayerResizeSetting(isVideo: Boolean): Boolean = isVideo
+
+internal const val BOTTOM_BAR_STACK_FONT_SCALE_THRESHOLD: Float = 1.3f
+internal const val BOTTOM_BAR_STACK_MIN_WIDTH_DP: Float = 320f
+
+/** 播放器底栏是否拆成上下两行：大字号或窄窗口时时间行与工具按钮行上下排列，避免挤压换行与截断。 */
+internal fun shouldStackBottomControls(
+    fontScale: Float,
+    availableWidthDp: Float,
+): Boolean = fontScale >= BOTTOM_BAR_STACK_FONT_SCALE_THRESHOLD ||
+    availableWidthDp < BOTTOM_BAR_STACK_MIN_WIDTH_DP

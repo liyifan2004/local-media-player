@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup/FlowRow、字段布局与 semantics（Role、contentDescription、heading、semantics）、runtime（LaunchedEffect、mutableStateOf、remember）、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice、同包 PlayerSheetCommon.SheetTextAction、ui.components（ChoiceChip、AppStatusMessage、AppMessageSeverity）与同包 SubtitleEncodingOption/ExternalSubtitleTransform 与 kotlinx.coroutines.delay
 [OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容，含外挂字幕编码选择与时间偏移控件、切换超时回滚与失败提示）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，1.2 秒未确认切换时回滚并通过 onTrackSelectionFailed 提示；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制；外挂歌词节保留选择/更换/移除操作；各节标题带 heading 语义，全部文案取自字符串资源。
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环的 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，1.2 秒未确认切换时回滚并通过 onTrackSelectionFailed 提示；外挂字幕节展示当前标签与记住提示，提供自动/UTF-8/GBK/Big5 编码选择与 ±0.5s/±1s 时间偏移控制；外挂歌词节保留选择/更换/移除操作；各节标题带 heading 语义，全部文案取自字符串资源。底部安全区由宿主 appSheetWindowInsets 提供，内容不叠加 navigationBarsPadding。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -123,7 +122,6 @@ internal fun TrackSelectionSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
             .padding(
                 start = AppSpacing.sheetHorizontal,
                 end = AppSpacing.sheetHorizontal,

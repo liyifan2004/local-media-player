@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角/交互源）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity/LocalConfiguration/LocalContext、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）、ui.findActivity；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 canApplyPlayerOrientation、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionDevice/Overscan）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、playerAudioSeekBarColors、rememberAppFocusIndicationForShape、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay（全屏按钮按紧凑手机/非 TV/非多窗口判定显示）、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；顶栏页面内可点击标题与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页进度条经 LocalAppColors 应用 AppColors.playerAudioSeekBarColors 高对比派生配色（底轨/缓冲/已播对背景与彼此 ≥3:1），视频深色遮罩进度条经 LocalAppColors 将 accent 设为固定白填充/滑块且仅由 PlayerSeekBar 单层绘制 ScrubTrack 36%/ScrubBufferedTrack 84% 轨道；HUD 胶囊进度条使用 MediaOverlayTokens.HudProgressTrack（与 HudTrack 44% 白同源）与 HudProgressFill 白色填充（≥3:1）；PlayerHudPill 与 LongPressSpeedBanner Surface 以 semantics(mergeDescendants = true) 合并后代并声明 polite liveRegion 确保播报；底栏经 shouldStackBottomControls 在大字号或窄宽时把时间行与工具按钮行上下拆行，时间与工具文案单行不换行且按钮保持 48dp 最小触达；顶栏页面内可点击标题与底部临时/A-B 徽标、工具按钮经 rememberAppFocusIndicationForShape(extraSmall) 对齐 6dp 形状焦点环；视频透明控制组次级按钮加深色圆底；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放，全屏按钮经 canApplyPlayerOrientation 隐藏于分屏/多窗口；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时经资源分隔符拼接为「当前时间 · 时长未知」（中英共用同一格式，不粘连）；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -721,6 +722,49 @@ internal fun PlayerBottomControlsLive(
         gatedPlayerHapticFeedback(platformHaptic) { currentHapticsEnabled.value }
     }
     val abLoopActive = abRepeatEnabled && AbRepeatPolicy.isActive(abRepeatState)
+    val fontScale = LocalDensity.current.fontScale
+    val availableWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val stackControls = shouldStackBottomControls(
+        fontScale = fontScale,
+        availableWidthDp = availableWidthDp,
+    )
+    val utilityButtons: @Composable RowScope.() -> Unit = {
+        PlayerUtilityButton(
+            icon = AppIcons.VolumeUp,
+            label = VolumeGainPolicy.percentLabel(volumeLevel),
+            contentDescription = stringResource(R.string.player_playback_volume),
+            active = volumeLevel > 1f,
+            activeTint = appColors.overlayWarning(darkOverlay),
+            normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+            normalText = primaryText,
+            tooltipDescription = stringResource(R.string.player_volume_hint),
+            upFocusRequester = upFocusRequester,
+            triggerModifier = volumeTriggerModifier,
+            onClick = onVolumeClick,
+        )
+        Spacer(Modifier.width(Spacing.s4))
+        PlayerUtilityButton(
+            icon = AppIcons.Speed,
+            label = formatPlaybackSpeed(speed),
+            contentDescription = stringResource(R.string.player_playback_speed),
+            active = abs(speed - 1f) > 0.005f,
+            activeTint = overlayAccent,
+            normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+            normalText = primaryText,
+            tooltipDescription = stringResource(R.string.player_speed_hint),
+            upFocusRequester = upFocusRequester,
+            triggerModifier = speedTriggerModifier,
+            onClick = onSpeedClick,
+        )
+        if (!televisionUi) {
+            Spacer(Modifier.width(Spacing.s4))
+            PlayerLockEntryButton(
+                tint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                focusUpRequester = upFocusRequester,
+                onClick = onLockClick,
+            )
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -759,51 +803,34 @@ internal fun PlayerBottomControlsLive(
                 markerColor = overlayAccent,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (stackControls) {
             LivePlaybackTimeTexts(
                 positionMs = positionMs,
                 durationMs = durationMs,
                 primaryText = primaryText,
                 secondaryText = secondaryText,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
             )
-            PlayerUtilityButton(
-                icon = AppIcons.VolumeUp,
-                label = VolumeGainPolicy.percentLabel(volumeLevel),
-                contentDescription = stringResource(R.string.player_playback_volume),
-                active = volumeLevel > 1f,
-                activeTint = appColors.overlayWarning(darkOverlay),
-                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-                normalText = primaryText,
-                tooltipDescription = stringResource(R.string.player_volume_hint),
-                upFocusRequester = upFocusRequester,
-                triggerModifier = volumeTriggerModifier,
-                onClick = onVolumeClick,
+            Spacer(Modifier.height(Spacing.s4))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                content = utilityButtons,
             )
-            Spacer(Modifier.width(Spacing.s4))
-            PlayerUtilityButton(
-                icon = AppIcons.Speed,
-                label = formatPlaybackSpeed(speed),
-                contentDescription = stringResource(R.string.player_playback_speed),
-                active = abs(speed - 1f) > 0.005f,
-                activeTint = overlayAccent,
-                normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-                normalText = primaryText,
-                tooltipDescription = stringResource(R.string.player_speed_hint),
-                upFocusRequester = upFocusRequester,
-                triggerModifier = speedTriggerModifier,
-                onClick = onSpeedClick,
-            )
-            if (!televisionUi) {
-                Spacer(Modifier.width(Spacing.s4))
-                PlayerLockEntryButton(
-                    tint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
-                    focusUpRequester = upFocusRequester,
-                    onClick = onLockClick,
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LivePlaybackTimeTexts(
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    primaryText = primaryText,
+                    secondaryText = secondaryText,
+                    modifier = Modifier.weight(1f),
                 )
+                utilityButtons()
             }
         }
     }
@@ -1008,12 +1035,16 @@ private fun LivePlaybackTimeTexts(
             text = formatPlaybackTime(currentPositionMs),
             style = MaterialTheme.typography.labelLarge.tabular(),
             color = primaryText,
+            maxLines = 1,
+            softWrap = false,
         )
+        Spacer(Modifier.width(Spacing.s8))
         Text(
             text = durationLabel,
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = secondaryText,
-            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -1071,6 +1102,8 @@ private fun PlayerUtilityButton(
             text = label,
             style = MaterialTheme.typography.labelMedium.tabular(),
             color = if (active) activeTint else normalText,
+            maxLines = 1,
+            softWrap = false,
         )
     }
     }
@@ -1087,7 +1120,7 @@ fun PlayerHudPill(
     Surface(
         color = Color.Black.copy(alpha = 0.78f),
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
@@ -1133,7 +1166,7 @@ fun LongPressSpeedBanner(
     longPressSpeed: Float = PlaybackSpeedPolicy.LONG_PRESS_SPEED,
 ) {
     Surface(
-        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         color = Color.Black.copy(alpha = 0.76f),
         shape = MaterialTheme.shapes.medium,
     ) {

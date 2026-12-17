@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.os.SystemClock、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、kotlinx.coroutines（CoroutineScope、Dispatchers、launch、withContext）与同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerCoordinator、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController、PlayerBrightnessStorage、PlayerTrackPreferenceStorage、TrackFingerprint、PlayerTrackUiState、abRepeatEndLoopTargetMs、canApplyPlayerOrientation
 [OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview、onEqualizerBandChange、persistBrightness/onBrightnessCommit、disableIncognito、onTrackSelectionFailed 等）、AB_LOOP_SEEK_THROTTLE_MS（250ms）与 abRepeatErrorMessage(context, error)
-[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交异步持久化，跟随系统异步读系统亮度并带代次防竞态；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
+[POS]: ui/player 的播放页动作集合。PlayerScreen 以稳定键 remember 构造并注入 scope、亮度/轨道偏好存储与轨道状态 provider；全屏方向切换经 canApplyPlayerOrientation 统一判定紧凑手机、TV、多窗口与 PiP，不可用时不静默并弹 HUD；后台自动连播准备媒体后记录已处理 playRequestId；会话方向覆盖经 onSessionOrientationChange 写回 ViewModel 且 TV 不切换方向；中心播放对 UI 结束态或播放器 STATE_ENDED 统一经 replayCurrent 重新准备从 0 播放；睡眠定时改用 PlayerSleepTimerCoordinator；倍速/无痕/触觉实时读取设置仓库；切歌写入轨道指纹、切字幕写入指纹或关闭标志；失败切换经 onTrackSelectionFailed 提示；播放结束先由 abRepeatEndLoopTargetMs 判定 A-B 回环回 A（定时播完除外），否则委托 PlayerAutoAdvanceController，showEndedState 在定时播完停止时保留定时停止 HUD；画面比例仅视频媒体可切换；togglePlayPause 单次触觉并同步 isPlaying/playWhenReady；亮度变更/手势提交经 PlayerBrightnessWriteCoordinator 以持久化代际合并串行写入并丢弃过期在途写入，跟随系统以代际清除并异步读系统亮度防旧值覆盖；disableIncognito 关闭无痕并提示；弹层单源 activeSheet。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -37,6 +37,7 @@ import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
 import com.liyifan.oneframe.ui.components.isTelevisionUi
 import com.liyifan.oneframe.ui.formatPlaybackTime
+import com.liyifan.oneframe.util.AppLog
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal const val AB_LOOP_SEEK_THROTTLE_MS: Long = 250L
+private const val TAG = "PlayerScreenActions"
 
 internal fun abRepeatErrorMessage(context: Context, error: AbRepeatError?): String = when (error) {
     AbRepeatError.NO_A_POINT -> context.getString(R.string.player_ab_error_no_a)
@@ -80,6 +82,10 @@ internal class PlayerScreenActions(
     private val onSessionOrientationChange: (Int) -> Unit = {},
 ) {
     private var brightnessRequestGeneration = 0
+    private val brightnessWriter = PlayerBrightnessWriteCoordinator(
+        storage = brightnessStorage,
+        onFailure = { error -> AppLog.w(TAG, "保存播放亮度失败", error) },
+    )
     val touchControls: () -> Unit = { ui.noteInteraction() }
 
     private fun closeAllSheets() {
@@ -373,7 +379,9 @@ internal class PlayerScreenActions(
         ui.applyEnded(true)
         ui.markBackgroundPreparedEnded()
         ui.showControls()
-        ui.hideHud()
+        if (shouldHideHudOnPlaybackEnded(ui.endedBySleepTimer)) {
+            ui.hideHud()
+        }
         ui.noteInteraction()
     }
 
@@ -491,7 +499,8 @@ internal class PlayerScreenActions(
         touchControls()
     }
 
-    val cycleResize: () -> Unit = {
+    val cycleResize: () -> Unit = cycleResize@{
+        if (!shouldShowPlayerResizeSetting(isVideo)) return@cycleResize
         val newIndex = ui.advanceResizeIndex(PlayerResizeModes.size)
         showHud(
             PlayerHud(
@@ -698,24 +707,27 @@ internal class PlayerScreenActions(
             .coerceIn(0.01f, 1f)
         ui.applyBrightnessValue(stepped)
         applyBrightness(stepped)
+        val task = brightnessWriter.enqueueSave(stepped)
         scope.launch(Dispatchers.IO) {
-            runCatching { brightnessStorage?.save(stepped) }
+            brightnessWriter.execute(task)
         }
     }
 
     val onBrightnessCommit: (Float) -> Unit = { value ->
         brightnessRequestGeneration++
+        val task = brightnessWriter.enqueueSave(value)
         scope.launch(Dispatchers.IO) {
-            runCatching { brightnessStorage?.save(value) }
+            brightnessWriter.execute(task)
         }
     }
 
     val onFollowSystemBrightness: () -> Unit = {
         val requestGeneration = ++brightnessRequestGeneration
         applyWindowBrightness(activity, -1f)
+        val clearTask = brightnessWriter.enqueueClear()
         scope.launch {
             withContext(Dispatchers.IO) {
-                runCatching { brightnessStorage?.clear() }
+                brightnessWriter.execute(clearTask)
             }
             val resolved = withContext(Dispatchers.IO) { resolveSystemBrightness(context) }
             if (requestGeneration == brightnessRequestGeneration) {

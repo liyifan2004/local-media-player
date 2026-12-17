@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
+[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、内部媒体恢复以库进度覆盖旧快照位置、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
 [POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -164,6 +164,42 @@ class PlayerSessionSnapshotTest {
 
             restored.consumeResumePaused()
             assertFalse(restored.uiState.value.resumePaused)
+        } finally {
+            fixture.externalScope.cancel()
+        }
+    }
+
+    @Test
+    fun internal_session_restore_prefers_newer_library_progress_over_snapshot_position() = runBlocking {
+        val items = internalItems().map { item ->
+            if (item.id == 1L) item.copy(positionMs = 30_000L) else item
+        }
+        val fixture = buildRepository(items)
+        try {
+            val handle = SavedStateHandle()
+            handle["player_session_snapshot_v1"] = PlayerSessionSnapshotCodec.encode(
+                PlayerSessionSnapshot(
+                    external = false,
+                    internalIds = listOf(1L, 2L, 3L),
+                    originalInternalIds = listOf(1L, 2L, 3L),
+                    currentIndex = 0,
+                    positionMs = 5_000L,
+                    repeatMode = RepeatMode.OFF,
+                    shuffleEnabled = false,
+                    wasPlaying = true,
+                ),
+            )
+            val restored = PlayerViewModel(
+                repository = fixture.repository,
+                mediaId = 1L,
+                resumeRewindMs = 0L,
+                savedStateHandle = handle,
+            )
+            val state = restored.awaitLoaded()
+            assertEquals(listOf(1L, 2L, 3L), state.siblings.map { it.id })
+            assertEquals(0, state.currentIndex)
+            assertEquals(30_000L, state.startPositionMs)
+            assertTrue(state.resumePaused)
         } finally {
             fixture.externalScope.cancel()
         }

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）随 listSaver 保存并在旋转/返回时恢复以识别同一次失败；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器与错误 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展、savePlayerScreenState/restorePlayerScreenState 保存恢复纯函数与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）与定时播完停止标志 endedBySleepTimer 随 listSaver 保存并在旋转/返回时恢复（避免定时停止结束页恢复可播放下一个），保存与恢复经 savePlayerScreenState/restorePlayerScreenState 供单测直接覆盖；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器、错误与定时停止 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -547,6 +547,55 @@ internal class PlayerSheetStates(
     val settings: SheetState,
 )
 
+/** 将播放页 UI 状态编码为 listSaver 列表；末尾包含定时播完停止标志。 */
+internal fun savePlayerScreenState(state: PlayerScreenState): List<Any> = listOf(
+    state.resizeIndex,
+    state.isControlsLocked,
+    state.controlsVisible,
+    state.volumeLevel,
+    state.brightnessValue,
+    state.equalizerSupported,
+    state.equalizerEnabled,
+    state.equalizerPreset.name,
+    state.equalizerValues.joinToString(","),
+    state.playbackErrorCategory?.name ?: "",
+    state.playbackErrorDetail ?: "",
+    state.errorPlayRequestId,
+    state.endedBySleepTimer,
+)
+
+/** 从 listSaver 列表恢复播放页 UI 状态；缺失字段回退默认值，定时播完停止标志一并恢复。 */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun restorePlayerScreenState(
+    state: PlayerScreenState,
+    values: List<Any>,
+    settings: AppSettings,
+) {
+    val presetName = values.getOrNull(7) as? String
+    state.restoreTransientUiState(
+        resizeIndex = values.getOrNull(0) as? Int ?: 0,
+        controlsLocked = values.getOrNull(1) as? Boolean ?: false,
+        controlsVisible = values.getOrNull(2) as? Boolean ?: true,
+        volumeLevel = values.getOrNull(3) as? Float ?: settings.appVolumeLevel,
+        brightnessValue = values.getOrNull(4) as? Float ?: 0.5f,
+        equalizerSupported = values.getOrNull(5) as? Boolean ?: false,
+        equalizerEnabled = values.getOrNull(6) as? Boolean ?: false,
+        equalizerPreset = EqualizerPreset.entries.firstOrNull { it.name == presetName }
+            ?: EqualizerPreset.FLAT,
+        equalizerValues = (values.getOrNull(8) as? String)
+            ?.split(',')
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
+            ?: AudioEqualizerPolicy.resetCustom(),
+    )
+    state.restorePlaybackError(
+        categoryName = values.getOrNull(9) as? String,
+        detail = values.getOrNull(10) as? String,
+        playRequestId = values.getOrNull(11) as? Int ?: -1,
+    )
+    state.applyEndedBySleepTimer(values.getOrNull(12) as? Boolean ?: false)
+}
+
 /**
  * 创建播放页状态容器的可组合工厂。参数只在首次创建时读取，之后不随 item/settings/engine 重建；
  * 配置重建经 saver 恢复；切集与设置变化由 PlayerScreen 的意图方法显式同步。
@@ -575,45 +624,13 @@ internal fun rememberInitialPlayerScreenState(
     }
     val saver = remember {
         listSaver<PlayerScreenState, Any>(
-            save = { state ->
-                listOf(
-                    state.resizeIndex,
-                    state.isControlsLocked,
-                    state.controlsVisible,
-                    state.volumeLevel,
-                    state.brightnessValue,
-                    state.equalizerSupported,
-                    state.equalizerEnabled,
-                    state.equalizerPreset.name,
-                    state.equalizerValues.joinToString(","),
-                    state.playbackErrorCategory?.name ?: "",
-                    state.playbackErrorDetail ?: "",
-                    state.errorPlayRequestId,
-                )
-            },
+            save = { state -> savePlayerScreenState(state) },
             restore = { values ->
                 createInitial().apply {
-                    val presetName = values[7] as? String
-                    restoreTransientUiState(
-                        resizeIndex = values[0] as? Int ?: 0,
-                        controlsLocked = values[1] as? Boolean ?: false,
-                        controlsVisible = values[2] as? Boolean ?: true,
-                        volumeLevel = values[3] as? Float ?: settings.appVolumeLevel,
-                        brightnessValue = values[4] as? Float ?: 0.5f,
-                        equalizerSupported = values[5] as? Boolean ?: false,
-                        equalizerEnabled = values[6] as? Boolean ?: false,
-                        equalizerPreset = EqualizerPreset.entries.firstOrNull { it.name == presetName }
-                            ?: EqualizerPreset.FLAT,
-                        equalizerValues = (values[8] as? String)
-                            ?.split(',')
-                            ?.mapNotNull { it.toIntOrNull() }
-                            ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
-                            ?: AudioEqualizerPolicy.resetCustom(),
-                    )
-                    restorePlaybackError(
-                        categoryName = values.getOrNull(9) as? String,
-                        detail = values.getOrNull(10) as? String,
-                        playRequestId = values.getOrNull(11) as? Int ?: -1,
+                    restorePlayerScreenState(
+                        state = this,
+                        values = values,
+                        settings = settings,
                     )
                 }
             },

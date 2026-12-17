@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止）；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。队列命令处理器与共享睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效，退出会话立即清理定时持久化）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止；END_OF_CURRENT 先结束播放再显示定时停止 HUD 避免被 showEndedState 隐藏）；打开所在目录经 shouldStopPlaybackWhenLeavingPlayer 先落盘并停止引擎与前台服务，避免播放页 ViewModel 销毁后孤儿播放；切集按 PlayerLockPolicy.resolveLockStateAfterMediaChange 真正解除锁定；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态与 endedBySleepTimer）、rememberPlayerItemState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试，网络直链错误遮罩提供修改链接入口复用重新输入链接对话框；内部媒体不可重试错误经 onRemoveCurrentMedia 回调 ViewModel 移除并在成功时退出播放页；字幕/歌词按 itemId+uri 重置与恢复（网络媒体修改链接同 id 换 URI 会重置并恢复新链接关联），外挂字幕控制器同时接收 mediaId 与 mediaUri 供附加前校验当前媒体目标，手动轨道选择恢复守卫同步使用真实媒体键；挂载亮度/轨道偏好存储；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -291,11 +291,10 @@ internal fun PlayerScreen(
     val currentOnOpenDirectory by rememberUpdatedState(onOpenDirectory)
     val currentPersistProgress by rememberUpdatedState(persistProgress)
     // 退出清理只发生一次：onBack/系统返回兜底/Activity 真正结束时置位并立即停止；
-    // 配置重建与前往设置/目录仅落盘，不停止引擎与服务。
+    // 配置重建与前往设置保留播放会话；打开所在目录会销毁播放页 ViewModel，需先落盘并停止避免孤儿播放。
     val sessionExitState = remember { PlayerSessionExitState() }
-    val requestExitPlayback: () -> Unit = remember(engine, context) {
+    val stopPlaybackSession: () -> Unit = remember(engine, context, viewModel, sessionExitState) {
         {
-            sessionExitState.exitRequested = true
             viewModel.clearOrientationOverride()
             viewModel.clearSleepTimerSession()
             if (!sessionExitState.cleaned) {
@@ -304,7 +303,26 @@ internal fun PlayerScreen(
                 engine.stopAndClear()
                 PlaybackService.stop(context)
             }
+        }
+    }
+    val requestExitPlayback: () -> Unit = remember(engine, context, stopPlaybackSession) {
+        {
+            sessionExitState.exitRequested = true
+            stopPlaybackSession()
             currentOnBack()
+        }
+    }
+    val openDirectoryFromPlayer: (Long, String) -> Unit = remember(
+        viewModel,
+        sessionExitState,
+        stopPlaybackSession,
+    ) {
+        { folderId, path ->
+            if (shouldStopPlaybackWhenLeavingPlayer(PlayerLeaveReason.OPEN_DIRECTORY)) {
+                sessionExitState.exitRequested = true
+                stopPlaybackSession()
+            }
+            currentOnOpenDirectory(folderId, path)
         }
     }
     val actions = remember(
@@ -328,6 +346,7 @@ internal fun PlayerScreen(
         captureScope,
         brightnessStorage,
         trackPreferenceStore,
+        openDirectoryFromPlayer,
     ) {
         PlayerScreenActions(
             context = context,
@@ -352,7 +371,7 @@ internal fun PlayerScreen(
             trackUiStateProvider = { latestTrackUiState },
             onSessionOrientationChange = { requested -> viewModel.setOrientationOverride(requested) },
             onBack = { requestExitPlayback() },
-            onOpenDirectory = { folderId, path -> currentOnOpenDirectory(folderId, path) },
+            onOpenDirectory = { folderId, path -> openDirectoryFromPlayer(folderId, path) },
         )
     }
     val onRemoveCurrentMedia: (((Boolean) -> Unit) -> Unit)? = remember(
@@ -378,12 +397,15 @@ internal fun PlayerScreen(
 
     DisposableEffect(viewModel, actions) {
         viewModel.setForegroundPlaybackEndedHandler {
-            if (viewModel.sleepTimer.isEndOfCurrent()) {
+            val stoppedByEndOfCurrent = viewModel.sleepTimer.isEndOfCurrent()
+            if (stoppedByEndOfCurrent) {
                 viewModel.sleepTimer.clear()
                 ui.applyEndedBySleepTimer(true)
-                showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
             }
             actions.handlePlaybackEnded()
+            if (stoppedByEndOfCurrent) {
+                showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
+            }
         }
         onDispose { viewModel.setForegroundPlaybackEndedHandler(null) }
     }
@@ -536,7 +558,16 @@ internal fun PlayerScreen(
             )
         } ?: state.startPositionMs
         if (mediaChanged) {
-            ui.hideLockOverlay()
+            val keepLocked = PlayerLockPolicy.resolveLockStateAfterMediaChange(
+                locked = ui.isControlsLocked,
+                mediaChanged = mediaChanged,
+            )
+            if (keepLocked) {
+                ui.hideLockOverlay()
+            } else {
+                ui.unlockControls()
+                ui.hideLockOverlay()
+            }
         }
         ui.resetPlaybackForItemChange()
         val engineAlreadyPrepared = shouldReusePreparedEngine(
