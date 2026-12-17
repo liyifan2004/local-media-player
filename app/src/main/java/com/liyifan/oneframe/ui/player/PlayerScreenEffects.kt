@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、SleepTimerPolicy、SleepTimerState、TrackChoice、TrackDescriptor）、playback.PlaybackEngine、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
-[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect（pausePlayback 回调解耦 Player）、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
-[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；SleepTimerCountdownEffect 收尾只恢复一次音量；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 对音视频统一生效且在触摸探索（TalkBack）下禁用自动隐藏；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验）。
+[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/State/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、SettingsCodec、TrackChoice、TrackDescriptor）、playback.PlaybackEngine、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect、isCompactDeviceConfiguration 与 buildPlayerTechInfoState
+[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、ScreenProgressObserverLifecycleEffect、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
+[POS]: ui/player 的播放页副作用集合。ScreenProgressObserverLifecycleEffect 将前台进度观察者登记绑定到 STARTED 生命周期（不可见释放计数让服务兜底落盘，回前台重新登记）；KeepScreenOnAndBrightnessEffect 在 IO 协程读取已保存手动亮度或系统亮度并应用于窗口，DisposableEffect 离页恢复原亮度；PlayerSystemBarsEffect 按 min(宽,高) 判定紧凑手机且排除 TV 并在非多窗口隐藏系统栏；RestoreSystemBarsEffect 离页按最新主题恢复；PlaybackProgressEffect 每 200ms 快照并节流落盘；PlayerChromeState.shouldAutoHideControls 对音视频统一生效且在触摸探索（TalkBack）下禁用自动隐藏；PlayerPlaybackLifecycleEffect 仅保留播放错误监听与离页清理，后台暂停由 PlaybackEngine 的 Activity 生命周期回调负责、播完自动连播由 PlayerViewModel 持有的后台控制器负责；rememberPlayerTrackUiState 输出本地化选项、原始轨道描述与 sourceMediaId（供手动轨道选择恢复校验）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.liyifan.oneframe.ui.components.isTelevisionUi
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -44,8 +45,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
 import com.liyifan.oneframe.domain.SettingsCodec
-import com.liyifan.oneframe.domain.SleepTimerPolicy
-import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.domain.TrackDescriptor
 import com.liyifan.oneframe.playback.PlaybackEngine
@@ -192,10 +191,12 @@ fun PlayerSystemBarsEffect(
 ) {
     val paletteIsLight = appColors.isLight
     val configuration = LocalConfiguration.current
-    val allowImmersive = isCompactDeviceConfiguration(
-        widthDp = configuration.screenWidthDp.toFloat(),
-        heightDp = configuration.screenHeightDp.toFloat(),
-    )
+    val context = LocalContext.current
+    val allowImmersive = !isTelevisionUi(context, configuration) &&
+        isCompactDeviceConfiguration(
+            widthDp = configuration.screenWidthDp.toFloat(),
+            heightDp = configuration.screenHeightDp.toFloat(),
+        )
     SideEffect {
         val window = activity?.window
         if (window != null && !isInPip) {
@@ -306,63 +307,6 @@ fun PlaybackProgressEffect(
                 }
                 delay(200L)
             }
-        }
-    }
-}
-
-@Composable
-fun SleepTimerCountdownEffect(
-    sleepDeadlineMs: Long?,
-    pausePlayback: () -> Unit,
-    onRemainingText: (String?) -> Unit,
-    onTimerFinished: () -> Unit,
-    baseVolumeLevel: Float = 1f,
-    applyVolumeLevel: (Float) -> Unit = {},
-    restoreVolumeLevel: () -> Unit = {},
-) {
-    val currentOnRemainingText by rememberUpdatedState(onRemainingText)
-    val currentOnTimerFinished by rememberUpdatedState(onTimerFinished)
-    val currentBaseVolumeLevel by rememberUpdatedState(baseVolumeLevel)
-    val currentApplyVolumeLevel by rememberUpdatedState(applyVolumeLevel)
-    val currentRestoreVolumeLevel by rememberUpdatedState(restoreVolumeLevel)
-    LaunchedEffect(sleepDeadlineMs) {
-        val deadline = sleepDeadlineMs
-        if (deadline == null) {
-            currentOnRemainingText(null)
-            return@LaunchedEffect
-        }
-        var lastText: String? = null
-        while (isActive) {
-            val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-            if (remaining <= 0L) {
-                var fadeStarted = false
-                try {
-                    fadeStarted = true
-                    val fadeStartMs = SystemClock.elapsedRealtime()
-                    while (isActive) {
-                        val elapsedInFadeMs = SystemClock.elapsedRealtime() - fadeStartMs
-                        currentApplyVolumeLevel(
-                            currentBaseVolumeLevel * SleepTimerPolicy.fadeVolumeFactor(elapsedInFadeMs),
-                        )
-                        if (SleepTimerPolicy.shouldPauseAfterFade(elapsedInFadeMs)) break
-                        delay(SleepTimerPolicy.FADE_STEP_INTERVAL_MS)
-                    }
-                    if (isActive) {
-                        pausePlayback()
-                        currentOnTimerFinished()
-                    }
-                } finally {
-                    // 成功暂停与协程取消统一在同一处恢复音量，避免重复调用。
-                    if (fadeStarted) currentRestoreVolumeLevel()
-                }
-                break
-            }
-            val text = SleepTimerPolicy.formatRemaining(remaining)
-            if (text != lastText) {
-                lastText = text
-                currentOnRemainingText(text)
-            }
-            delay(((remaining - 1L) % 1_000L + 1L).coerceAtLeast(1L))
         }
     }
 }
@@ -479,7 +423,7 @@ private fun localizedTrackChannelLabel(context: Context, channelCount: Int): Str
     channelCount == 2 -> context.getString(R.string.player_channel_stereo)
     channelCount == 6 -> context.getString(R.string.player_channel_surround_5_1)
     channelCount == 8 -> context.getString(R.string.player_channel_surround_7_1)
-    else -> context.getString(R.string.player_channel_count, channelCount)
+    else -> context.resources.getQuantityString(R.plurals.player_channel_count, channelCount, channelCount)
 }
 
 /** 按 TrackDescriptor 字段与当前语言资源生成音轨/字幕标签，中文输出与 PlaybackTrackPolicy 一致。 */

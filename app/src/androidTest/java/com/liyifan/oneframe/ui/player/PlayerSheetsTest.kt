@@ -137,7 +137,7 @@ class PlayerSheetsTest {
         val timerOffLabel = context.getString(R.string.player_timer_off)
         composeRule.onNode(hasText(timerOffLabel) and hasClickAction()).assertDoesNotExist()
         val row = composeRule.onNode(
-            hasText(context.getString(R.string.player_timer_minutes_format, 15)) and isSelectable(),
+            hasText(context.resources.getQuantityString(R.plurals.player_timer_minutes_format, 15, 15)) and isSelectable(),
         )
         row.assertIsNotSelected()
         row.performClick()
@@ -178,7 +178,7 @@ class PlayerSheetsTest {
         composeRule.onNodeWithText(context.getString(R.string.player_playback_queue))
             .assertIsDisplayed()
         composeRule.onNodeWithText(
-            context.getString(R.string.player_queue_subtitle_format, 3),
+            context.resources.getQuantityString(R.plurals.player_queue_subtitle_format, 3, 3),
         ).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.player_queue_now_playing))
             .assertIsDisplayed()
@@ -389,7 +389,9 @@ class PlayerSheetsTest {
         )
         val removed = mutableListOf<Int>()
         var selectedIndex = -1
-        val removeLabel = context.getString(R.string.player_queue_remove)
+        val removeFirst = context.getString(R.string.player_queue_remove_named_format, "第一集")
+        val removeCurrent = context.getString(R.string.player_queue_remove_named_format, "第二集")
+        val removeThird = context.getString(R.string.player_queue_remove_named_format, "第三集")
         composeRule.setContent {
             OneFrameTheme {
                 QueueSheetContent(
@@ -402,8 +404,10 @@ class PlayerSheetsTest {
                 )
             }
         }
-        composeRule.onAllNodesWithContentDescription(removeLabel).assertCountEquals(2)
-        composeRule.onAllNodesWithContentDescription(removeLabel)[0].performClick()
+        composeRule.onNodeWithContentDescription(removeFirst).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(removeCurrent).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(removeThird).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(removeFirst).performClick()
         assertEquals(listOf(0), removed)
         assertEquals(-1, selectedIndex)
     }
@@ -460,7 +464,7 @@ class PlayerSheetsTest {
     @Test
     fun queue_sheet_single_item_hides_remove_button() {
         val item = queueItem(1L, "唯一一项", 60_000L)
-        val removeLabel = context.getString(R.string.player_queue_remove)
+        val removeLabel = context.getString(R.string.player_queue_remove_named_format, "唯一一项")
         composeRule.setContent {
             OneFrameTheme {
                 QueueSheetContent(

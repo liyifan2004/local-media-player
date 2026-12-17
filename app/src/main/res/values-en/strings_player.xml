@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_back">Back</string>
+    <string name="player_show_controls">Show playback controls</string>
     <string name="player_open_directory">Open containing folder</string>
     <string name="player_timer">Sleep timer</string>
     <string name="player_timer_active">Sleep timer (active)</string>
@@ -106,13 +107,25 @@
     <string name="player_follow_system_brightness">Follow system</string>
     <string name="player_sleep_timer_title">Sleep timer</string>
     <string name="player_sleep_timer_description">Pauses playback when time is up, even with the screen off</string>
-    <string name="player_timer_minutes_format">Stop in %1$d minutes</string>
+    <plurals name="player_timer_minutes_format">
+        <item quantity="one">Stop in %1$d minute</item>
+        <item quantity="other">Stop in %1$d minutes</item>
+    </plurals>
     <string name="player_timer_end_of_current">Stop after current media</string>
     <string name="player_timer_off">Turn off timer</string>
-    <string name="player_timer_custom_active">Using custom %1$d minutes</string>
+    <plurals name="player_timer_custom_active">
+        <item quantity="one">Using custom %1$d minute</item>
+        <item quantity="other">Using custom %1$d minutes</item>
+    </plurals>
     <string name="player_timer_custom_title">Custom duration</string>
-    <string name="player_timer_custom_decrease">Decrease custom duration by %1$d minutes</string>
-    <string name="player_timer_custom_increase">Increase custom duration by %1$d minutes</string>
+    <plurals name="player_timer_custom_decrease">
+        <item quantity="one">Decrease custom duration by %1$d minute</item>
+        <item quantity="other">Decrease custom duration by %1$d minutes</item>
+    </plurals>
+    <plurals name="player_timer_custom_increase">
+        <item quantity="one">Increase custom duration by %1$d minute</item>
+        <item quantity="other">Increase custom duration by %1$d minutes</item>
+    </plurals>
     <string name="player_timer_custom_minutes">%1$d min</string>
     <string name="player_timer_custom_hint">1–180 minutes in 5-minute steps</string>
     <string name="player_timer_start">Start</string>
@@ -139,18 +152,23 @@
     <string name="player_pick_lyrics_file">Choose lyrics file</string>
     <string name="player_change_lyrics_file">Change lyrics file</string>
     <string name="player_subtitles_off">Subtitles off</string>
-    <string name="player_queue_subtitle_format">Same folder &amp; type · %1$d items</string>
-    <string name="player_queue_subtitle_shuffle_format">Same folder &amp; type · %1$d items · shuffle on</string>
+    <plurals name="player_queue_subtitle_format">
+        <item quantity="one">Same folder &amp; type · %1$d item</item>
+        <item quantity="other">Same folder &amp; type · %1$d items</item>
+    </plurals>
+    <plurals name="player_queue_subtitle_shuffle_format">
+        <item quantity="one">Same folder &amp; type · %1$d item · shuffle on</item>
+        <item quantity="other">Same folder &amp; type · %1$d items · shuffle on</item>
+    </plurals>
     <string name="player_repeat_off">Repeat off</string>
     <string name="player_repeat_all">Repeat all</string>
     <string name="player_repeat_one">Repeat one</string>
     <string name="player_shuffle">Shuffle</string>
-    <string name="player_shuffle_on_state">Shuffle on</string>
-    <string name="player_shuffle_off_state">Shuffle off</string>
     <string name="player_queue_empty">Queue is empty</string>
     <string name="player_queue_play_this">Play this item</string>
     <string name="player_queue_now_playing">Now playing</string>
     <string name="player_queue_remove">Remove from queue</string>
+    <string name="player_queue_remove_named_format">Remove “%1$s” from queue</string>
     <string name="player_queue_remove_state">Removes from this playback queue only; media library files are kept</string>
     <string name="player_queue_undo_remove">Undo remove</string>
     <string name="player_queue_removed_format">Removed “%1$s” from the queue</string>
@@ -248,7 +266,10 @@
     <string name="player_share_file_subject">Share %1$s</string>
     <string name="player_channel_mono">Mono</string>
     <string name="player_channel_stereo">Stereo</string>
-    <string name="player_channel_count">%1$d channels</string>
+    <plurals name="player_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
     <string name="player_language_zh">Chinese</string>
     <string name="player_language_yue">Cantonese</string>
     <string name="player_language_en">English</string>
@@ -287,16 +308,20 @@
     <string name="player_record_screen_started">Screen recording started</string>
     <string name="player_record_screen_saved">Screen recording saved to Movies/OneFrame and being added to the Screen Recordings library</string>
     <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage (not visible in gallery)</string>
-    <string name="player_record_screen_saved_segments">Saved %1$d screen recording segments to Movies/OneFrame and being added to the Screen Recordings library</string>
-    <string name="player_record_screen_saved_segments_app_storage">Saved %1$d screen recording segments to app storage (not visible in gallery)</string>
+    <plurals name="player_record_screen_saved_segments">
+        <item quantity="one">Saved %1$d screen recording segment to Movies/OneFrame and adding it to the Screen Recordings library</item>
+        <item quantity="other">Saved %1$d screen recording segments to Movies/OneFrame and adding them to the Screen Recordings library</item>
+    </plurals>
+    <plurals name="player_record_screen_saved_segments_app_storage">
+        <item quantity="one">Saved %1$d screen recording segment to app storage (not visible in gallery)</item>
+        <item quantity="other">Saved %1$d screen recording segments to app storage (not visible in gallery)</item>
+    </plurals>
     <string name="player_record_screen_failed">Screen recording failed</string>
     <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
     <string name="player_record_screen_audio_denied">Microphone permission not granted. Recording screen only.</string>
     <string name="player_record_audio_dialog_title">Record screen</string>
     <string name="player_record_audio_dialog_message">Choose whether to record microphone audio too. Your choice will be remembered.</string>
     <string name="player_record_audio_switch">Record microphone audio</string>
-    <string name="player_record_audio_switch_on">On</string>
-    <string name="player_record_audio_switch_off">Off</string>
     <string name="player_record_audio_dialog_start">Start recording</string>
     <string name="player_record_audio_dialog_cancel">Cancel</string>
     <string name="player_recording_indicator">REC · Recording</string>

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngine、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
+[INPUT]: 依赖 androidx.activity.ComponentActivity、enableEdgeToEdge、CompositionLocalProvider、LaunchedEffect、isSystemInDarkTheme、lifecycle-runtime-compose、repeatOnLifecycle、lifecycleScope、android.content.Intent、PackageManager、android.graphics.drawable.Icon、android.net.Uri、android.os（Build、Bundle）、Toast、android.app（PendingIntent、PictureInPictureParams、RemoteAction）、android.util.Rational、Media3 Player、data.PlaybackStateSnapshotStore、util.AppLog、kotlinx.coroutines（CancellationException、CoroutineScope、Dispatchers、SupervisorJob、flow MutableStateFlow/map/distinctUntilChanged/combine/collect、launch、withContext）、同包 AppContainer、domain（AutoPipPolicy、ExternalFilePolicy、DeepLinkPolicy、DynamicShortcutEntry、DynamicShortcutPolicy、AppThemeId、SettingsCodec、StartupThemePolicy）、playback（LocalPlaybackEngineProvider、PlaybackService）、ui.navigation（AppNavHost、AppShortcut、PendingExternalMedia、PendingDeepLink、DynamicShortcutUpdater）、ui.player.PipModeState、ui.player.MAX_EXTERNAL_MEDIA_ITEMS、ui.components.LocalThumbnailStore、ui.settings（LocalAppSettingsRepository、LocalMediaRepository）、ui.update（LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost）、ui.theme（OneFrameTheme、toPalette）、widget.ContinueWatchingWidgetProvider
 [OUTPUT]: 导出 MainActivity（单 Activity 宿主）
-[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/播放引擎/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入并失败 Toast 提示，视频宽高比与播放状态变化时同步刷新 PiP 参数；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 移除播放器监听。
+[POS]: 应用唯一 Activity，不声明 android:configChanges，配置变化走系统标准重建。以 Compose 承载全部界面，经 ThemeConfig 派生流只订阅主题/跟随系统/字体倍率，避免无关设置变更驱动根重组；注入缩略图/惰性播放引擎提供者（LocalPlaybackEngineProvider，冷启动不构造 ExoPlayer）/设置仓库/媒体库仓库/更新管理器 CompositionLocal；super.onCreate 前经 StartupThemePolicy 应用启动主题，启动与主题明暗变化时经 applyEdgeToEdgeAppearance 同步系统栏明暗并在 API 29+ 关闭导航栏对比遮罩，窗口底色随背景色更新；通过 UpdateLifecycleEffect 单次触发前台检查与权限返回续装，UpdatePromptHost 弹出更新提示；解析静态快捷方式、oneframe:// 深链与 ACTION_VIEW/SEND/SEND_MULTIPLE 外部媒体（ExternalFilePolicy.selectIncomingUris 过滤并截断至上限、记录溢出日志），对 content:// URI 在进程级 IO 作用域异步尝试 takePersistableUriPermission 持久授权，onSaveInstanceState/restorePendingPayloads 保留未消费载荷与请求序号；PiP 状态写入 PipModeState，API 31+ 以 setAutoEnterEnabled/setSeamlessResizeEnabled 与播放/暂停/±10 秒 RemoteAction（PendingIntent 到 PlaybackService）更新参数，API 26–30 才在 onUserLeaveHint 经 AutoPipPolicy（排除配置重建）回退自动进入并失败 Toast 提示，视频宽高比与播放状态变化时同步刷新 PiP 参数；PiP 路径仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时惰性访问应用级播放器并挂载监听，冷启动未观测播放直接返回；onStop/onResume 异步刷新桌面继续观看小组件，onResume 与 onStop 取消旧协程后经 getRecentHistory(HISTORY_FETCH_LIMIT) 有界读取并在 IO 映射最近历史刷新最多 3 个动态快捷方式（失败记录 AppLog 且不误清），onDestroy 仅移除已挂载的播放器监听。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
+import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.AutoPipPolicy
 import com.liyifan.oneframe.domain.DeepLinkPolicy
 import com.liyifan.oneframe.domain.DynamicShortcutEntry
@@ -48,7 +49,7 @@ import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.StartupThemePolicy
-import com.liyifan.oneframe.playback.LocalPlaybackEngine
+import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
 import com.liyifan.oneframe.ui.settings.LocalMediaRepository
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
     private val pendingDeepLink = MutableStateFlow<PendingDeepLink?>(null)
     private var deepLinkRequestId = 0L
     private var shortcutRefreshJob: Job? = null
+    private var observedPipPlayer: Player? = null
 
     private val pipPlayerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -294,10 +296,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { PipModeState.setInPip(false) }
-        runCatching {
-            (application as? OneFrameApplication)?.container?.playbackEngine?.player
-                ?.removeListener(pipPlayerListener)
+        observedPipPlayer?.let { player ->
+            runCatching { player.removeListener(pipPlayerListener) }
         }
+        observedPipPlayer = null
         super.onDestroy()
     }
 
@@ -371,15 +373,16 @@ class MainActivity : ComponentActivity() {
     private fun maybeEnterAutoPip() {
         if (!supportsAutoPictureInPicture()) return
         val container = (application as? OneFrameApplication)?.container ?: return
+        val videoActive = PipModeState.videoActive.value
+        if (!videoActive) return
         val autoPipEnabled = runCatching {
             container.settingsRepository.settings.value.autoPipEnabled
         }.getOrDefault(false)
-        val isPlaying = runCatching {
-            container.playbackEngine.player.isPlaying
-        }.getOrDefault(false)
+        val player = observedPlaybackPlayerForPip()
+        val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
         val shouldEnter = AutoPipPolicy.shouldEnterAutoPip(
             autoPipEnabled = autoPipEnabled,
-            videoActive = PipModeState.videoActive.value,
+            videoActive = videoActive,
             isPlaying = isPlaying,
             isInPip = isInPictureInPictureMode || PipModeState.isInPip.value,
             isFinishing = isFinishing,
@@ -399,13 +402,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * 仅在播放器已观测、播放服务运行、视频活跃或处于 PiP 时访问应用级播放器并挂载状态监听；
+     * 冷启动未观测播放时直接返回，避免 PiP 参数刷新路径在主线程构造 ExoPlayer。
+     */
+    private fun observedPlaybackPlayerForPip(): Player? {
+        val container = (application as? OneFrameApplication)?.container ?: return null
+        val shouldAccess = PipModeState.videoActive.value ||
+            PipModeState.isInPip.value ||
+            PlaybackService.isRunning() ||
+            PlaybackStateSnapshotStore.isEngineObserved()
+        if (!shouldAccess) return null
+        val player = runCatching { container.playbackEngine.player }
+            .onFailure { AppLog.w(TAG, "获取播放器失败", it) }
+            .getOrNull() ?: return null
+        if (observedPipPlayer !== player) {
+            observedPipPlayer?.let { previous ->
+                runCatching { previous.removeListener(pipPlayerListener) }
+            }
+            runCatching { player.addListener(pipPlayerListener) }
+            observedPipPlayer = player
+            PlaybackStateSnapshotStore.noteEngineObserved()
+        }
+        return player
+    }
+
     /** 按当前播放状态与视频宽高比更新 PiP 参数：API 31+ 开启 AutoEnter 与无缝合缩放，并挂载播放/跳转 RemoteAction。 */
     private fun updatePictureInPictureParams() {
         if (!supportsAutoPictureInPicture()) return
         val container = (application as? OneFrameApplication)?.container ?: return
-        val isPlaying = runCatching {
-            container.playbackEngine.player.isPlaying
-        }.getOrDefault(false)
+        val player = observedPlaybackPlayerForPip()
+        if (player == null && !PipModeState.isInPip.value && !isInPictureInPictureMode) {
+            return
+        }
+        val isPlaying = runCatching { player?.isPlaying == true }.getOrDefault(false)
         val autoPipEnabled = runCatching {
             container.settingsRepository.settings.value.autoPipEnabled
         }.getOrDefault(false)
@@ -561,7 +591,6 @@ class MainActivity : ComponentActivity() {
         }
         val initialPalette = initialTheme.toPalette()
         applyEdgeToEdgeAppearance(initialPalette.isLight)
-        container.playbackEngine.player.addListener(pipPlayerListener)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
@@ -605,6 +634,9 @@ class MainActivity : ComponentActivity() {
                 themeConfig.themeId
             }
             val palette = remember(effectiveThemeId) { effectiveThemeId.toPalette() }
+            val playbackEngineProvider = remember(container) {
+                { container.playbackEngine }
+            }
             LaunchedEffect(palette.isLight) {
                 applyEdgeToEdgeAppearance(palette.isLight)
             }
@@ -613,7 +645,7 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(
                 LocalThumbnailStore provides container.thumbnailStore,
-                LocalPlaybackEngine provides container.playbackEngine,
+                LocalPlaybackEngineProvider provides playbackEngineProvider,
                 LocalAppSettingsRepository provides container.settingsRepository,
                 LocalMediaRepository provides container.repository,
                 LocalUpdateManager provides container.updateManager,

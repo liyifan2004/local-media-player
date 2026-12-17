@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、util.AppLog、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation、ExternalSubtitleTransform、SubtitleTransformPreference、SubtitleEncodingOption、SubtitleTransformStore、PlayerHud 与 kotlinx.coroutines
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label、encodingOption、offsetMs、setEncoding、setOffsetMs）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 仅在实际切集或引擎持有其他媒体时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
+[POS]: ui/player 的外挂字幕控制器。选择文件后在 Dispatchers.IO 读取显示名、持久授权并推断 MIME 与语言，再经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验；通过后按该媒体记住的编码与时间偏移（AUTO/UTF-8/GBK/Big5，±秒）经 ExternalSubtitleTransform 转写为 UTF-8 缓存副本再附加（同时传原始字幕 URI 供引擎记录），变换失败回滚并提示；takePersistableUriPermission、attachExternalSubtitle 并持久化关联；自动恢复时沿用已保存变换并校验关联仍可读，同条目重建且引擎已附加同源字幕时跳过重复 attach；resetForItem 仅在实际切集或引擎持有其他媒体时清理待附加字幕与引擎配置，同条目旋转/返回设置保留引擎已附加字幕；OpenDocument 使用具体字幕 MIME 列表并在 LaunchedEffect 注入 pickerLauncher。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -159,32 +159,40 @@ internal class PlayerExternalSubtitleController internal constructor(
     }
 
     internal fun onDocumentPicked(uri: Uri, mediaUri: String) {
-        val pickedName = resolveDocumentName(context, uri)
-        val mimeType = SubtitleFilePolicy.inferMimeType(pickedName)
-        if (mimeType == null) {
-            showHud(
-                PlayerHud(
-                    AppIcons.Subtitles,
-                    context.getString(R.string.player_hud_subtitle_unsupported),
-                ),
-            )
-            return
-        }
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
-        val language = SubtitleFilePolicy.inferLanguage(pickedName)
-        val pickedSource = externalSubtitleSource(context, pickedName, language)
-        val subtitleLabel = localizedSubtitleLabel(
-            context,
-            pickedSource.fileName,
-            pickedSource.language,
-        )
         val requestGeneration = ++generation
         coroutineScope.launch {
+            val (pickedName, mimeType, language) = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                val name = resolveDocumentName(context, uri)
+                Triple(
+                    name,
+                    SubtitleFilePolicy.inferMimeType(name),
+                    SubtitleFilePolicy.inferLanguage(name),
+                )
+            }
+            if (!currentCoroutineContext().isActive || requestGeneration != generation) {
+                return@launch
+            }
+            if (mimeType == null) {
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_unsupported),
+                    ),
+                )
+                return@launch
+            }
+            val pickedSource = externalSubtitleSource(context, pickedName, language)
+            val subtitleLabel = localizedSubtitleLabel(
+                context,
+                pickedSource.fileName,
+                pickedSource.language,
+            )
             val inspection = withContext(Dispatchers.IO) {
                 inspectSubtitleFile(context, uri, mimeType)
             }

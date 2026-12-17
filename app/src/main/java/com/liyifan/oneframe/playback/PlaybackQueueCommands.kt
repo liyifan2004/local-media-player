@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 java.util.concurrent.CopyOnWriteArrayList
-[OUTPUT]: 导出 PlaybackQueueCommands 单例（register/unregister 队列命令处理器，addListener/removeListener 命令可用性变化监听，notifyChanged 显式广播可用性变化，goNext/goPrevious/canGoNext/canGoPrevious 转发当前播放会话队列）与 PlaybackQueueCommandHandler 接口
-[POS]: playback 层的队列命令桥。PlaybackService 的 MediaSession 回调（系统/蓝牙/通知上一首下一首）经此转发到前台播放页持有的 PlayerViewModel 队列；监听器让服务在处理器注册/可用性变化时动态刷新 MediaSession 上一首/下一首命令；未注册处理器时全部调用安全返回 false，不持有界面引用。
+[OUTPUT]: 导出 PlaybackQueueCommands 单例（register/unregister 队列命令处理器，多处理器按注册顺序后进先出生效，addListener/removeListener 命令可用性变化监听，notifyChanged 显式广播可用性变化，goNext/goPrevious/canGoNext/canGoPrevious 转发当前播放会话队列）与 PlaybackQueueCommandHandler 接口
+[POS]: playback 层的队列命令桥。PlaybackService 的 MediaSession 回调（系统/蓝牙/通知上一首下一首）经此转发到随 PlayerViewModel 存活的队列处理器，离开播放页仍可后台切集；多个播放页实例共存时最近注册者生效，旧实例注销后回退到先前实例；监听器让服务在处理器注册/可用性变化时动态刷新 MediaSession 上一首/下一首命令；未注册处理器时全部调用安全返回 false，不持有界面引用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,7 +9,7 @@ package com.liyifan.oneframe.playback
 
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** 播放页队列命令处理器；由 PlayerScreen 在组合生命周期内注册。 */
+/** 播放页队列命令处理器；由 PlayerViewModel 随生命周期注册与注销。 */
 interface PlaybackQueueCommandHandler {
     fun canGoNext(): Boolean
 
@@ -21,25 +21,23 @@ interface PlaybackQueueCommandHandler {
 }
 
 object PlaybackQueueCommands {
-    @Volatile
-    private var handler: PlaybackQueueCommandHandler? = null
+    private val handlers = CopyOnWriteArrayList<PlaybackQueueCommandHandler>()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
+    private val currentHandler: PlaybackQueueCommandHandler?
+        get() = handlers.lastOrNull()
+
     fun register(newHandler: PlaybackQueueCommandHandler) {
-        synchronized(this) { handler = newHandler }
+        synchronized(this) {
+            handlers.remove(newHandler)
+            handlers.add(newHandler)
+        }
         notifyListeners()
     }
 
     fun unregister(expected: PlaybackQueueCommandHandler) {
-        val cleared = synchronized(this) {
-            if (handler === expected) {
-                handler = null
-                true
-            } else {
-                false
-            }
-        }
-        if (cleared) notifyListeners()
+        val removed = synchronized(this) { handlers.remove(expected) }
+        if (removed) notifyListeners()
     }
 
     fun addListener(listener: () -> Unit) {
@@ -61,16 +59,16 @@ object PlaybackQueueCommands {
         }
     }
 
-    fun canGoNext(): Boolean = handler?.canGoNext() == true
+    fun canGoNext(): Boolean = currentHandler?.canGoNext() == true
 
-    fun canGoPrevious(): Boolean = handler?.canGoPrevious() == true
+    fun canGoPrevious(): Boolean = currentHandler?.canGoPrevious() == true
 
-    fun goNext(): Boolean = handler?.goNext() == true
+    fun goNext(): Boolean = currentHandler?.goNext() == true
 
-    fun goPrevious(): Boolean = handler?.goPrevious() == true
+    fun goPrevious(): Boolean = currentHandler?.goPrevious() == true
 
     internal fun clearForTest() {
-        handler = null
+        handlers.clear()
         listeners.clear()
     }
 }

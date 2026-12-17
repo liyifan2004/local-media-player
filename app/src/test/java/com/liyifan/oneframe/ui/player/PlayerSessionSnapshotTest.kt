@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4、androidx.lifecycle.SavedStateHandle、kotlinx.coroutines（runBlocking/withTimeout/flow.first、Unconfined 调度器）、主源码 PlayerViewModel/PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem/PlaybackQueueHandoff/ExternalMediaHandoff/ExternalMediaRequest/ExternalMediaItem/EXTERNAL_MEDIA_ID 与 testing 的 MainDispatcherRule/Fake 存储
-[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播）
+[OUTPUT]: 导出 PlayerSessionSnapshotTest（快照编解码往返与坏数据拒绝、内部与外部媒体进程恢复队列/索引/位置/重复状态/随机状态且 resumePaused 不自动开播、会话横竖屏覆盖经 SavedStateHandle 跨重建保持与清除）
 [POS]: test/ui/player 的会话快照与进程恢复单测；锁定 PL-10 进程回收后由 SavedStateHandle 恢复会话且初始保持暂停态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -164,6 +164,31 @@ class PlayerSessionSnapshotTest {
 
             restored.consumeResumePaused()
             assertFalse(restored.uiState.value.resumePaused)
+        } finally {
+            fixture.externalScope.cancel()
+        }
+    }
+
+    @Test
+    fun orientation_session_override_survives_saved_state_recreate_and_clears() = runBlocking {
+        val fixture = buildRepository(internalItems())
+        try {
+            val handle = SavedStateHandle()
+            val first = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+            first.awaitLoaded()
+            assertNull(first.orientationOverride.value)
+
+            first.setOrientationOverride(123)
+            assertEquals(123, first.orientationOverride.value)
+
+            val restored = PlayerViewModel(fixture.repository, mediaId = 1L, savedStateHandle = handle)
+            assertEquals(123, restored.orientationOverride.value)
+
+            restored.clearOrientationOverride()
+            assertNull(restored.orientationOverride.value)
+
+            val cleared = PlayerViewModel(fixture.repository, mediaId = 2L, savedStateHandle = handle)
+            assertNull(cleared.orientationOverride.value)
         } finally {
             fixture.externalScope.cancel()
         }

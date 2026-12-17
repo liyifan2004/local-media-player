@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback/LocalDensity、ui.graphics.Brush/Color、ui.geometry（CornerRadius、Offset、Size）；依赖 domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 isCompactDeviceConfiguration、PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme（AppComponentTokens、AppIconSize、AppIcons、AppPlayerLayout、AppSpacing、MotionDuration、MotionEasing、MediaOverlayTokens、Spacing、appColors、tabular）与 R.string.player_* 资源文案
 [OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（支持 upFocusRequester、keyboardSeekStepMs、A-B 状态/徽标与 onAbClick）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。视频进度条在深色遮罩下于 PlayerSeekBar 下方叠加同几何 MediaOverlayTokens.ScrubTrack 底层轨道（与组件轨道复合后对亮/暗画面均 ≥3:1 可见），不修改 ui/components 与 ui/theme；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
+[POS]: ui/player 的播放控制层组件集合。视频透明中心控制组次级按钮加 MediaOverlayTokens.BadgeScrim 圆形深色底使白图标 ≥3:1、步长文字 ≥4.5:1；音频页非暗遮罩进度条经 LocalAppColors 覆盖 surfaceHigh 为高对比 controlBorder；视频进度条在深色遮罩下于 PlayerSeekBar 下方叠加同几何 MediaOverlayTokens.ScrubTrack 底层轨道（与组件轨道复合后对亮/暗画面均 ≥3:1 可见），不修改 ui/components 与 ui/theme；工具按钮与设置入口支持传入触发焦点 Modifier 供弹层关闭后归还焦点；顶栏返回按钮与操作区抽为共享 TopBarBackButton/TopBarActionButtons，分支只决定标题摆放；主播放/暂停、画中画、设置按钮统一复用 AppFocusIconButton；中心控制组支持透明背景与焦点观察；底部状态行显示定时与可点 A-B 徽标，进度条叠加 A/B 标记与区间高亮并透传键盘步长；时间文本时长未知时显示「时长未知」；PlayerIconButton 委托 AppFocusIconButton；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -86,8 +86,10 @@ import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.LocalAppColors
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.mediaPrimaryButtonColors
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.overlayWarning
@@ -164,6 +166,7 @@ fun TopBarOverlay(
     val compactWidth = isCompactDeviceConfiguration(
         widthDp = configuration.screenWidthDp.toFloat(),
         heightDp = configuration.screenHeightDp.toFloat(),
+        isTv = televisionUi,
     )
     val downRequester = downFocusRequester
     val downFocusModifier = if (downRequester != null) {
@@ -526,7 +529,12 @@ fun PlayerCenterControls(
     primaryButtonModifier: Modifier = Modifier,
 ) {
     val stepSeconds = stepMs / 1000L
-    val buttonBackground = if (transparentBackground) Color.Transparent else controlBackground
+    // 视频透明控制组为次级控制按钮加圆形深色底，亮画面上白图标与步长文字保持 WCAG AA 对比。
+    val buttonBackground = if (transparentBackground) {
+        MediaOverlayTokens.BadgeScrim
+    } else {
+        controlBackground
+    }
     val primaryColors = appColors.mediaPrimaryButtonColors(onMediaOverlay = transparentBackground)
     val primaryBackground = primaryColors.background
     Row(
@@ -686,6 +694,16 @@ internal fun PlayerBottomControlsLive(
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
     val overlayAccent = appColors.overlayAccent(darkOverlay)
+    val baseColors = appColors
+    val seekBarColors = if (darkOverlay) {
+        baseColors
+    } else {
+        // 音频页非暗遮罩进度条：将底轨 surfaceHigh 提升为高对比 controlBorder，缓冲轨用 textSecondary 保持层级。
+        baseColors.copy(
+            surfaceHigh = baseColors.controlBorder,
+            textTertiary = baseColors.textSecondary,
+        )
+    }
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val televisionUi = rememberTelevisionDevice()
@@ -711,7 +729,10 @@ internal fun PlayerBottomControlsLive(
             timerTriggerModifier = timerTriggerModifier,
             abTriggerModifier = abTriggerModifier,
         )
-        CompositionLocalProvider(LocalHapticFeedback provides seekBarHaptic) {
+        CompositionLocalProvider(
+            LocalHapticFeedback provides seekBarHaptic,
+            LocalAppColors provides seekBarColors,
+        ) {
             LivePlayerSeekBar(
                 positionMs = positionMs,
                 bufferedPositionMs = bufferedPositionMs,

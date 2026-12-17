@@ -1,7 +1,7 @@
 /*
 [INPUT]: 不依赖 Android 或 Compose，仅使用 Kotlin 标准库与 Float/Long/Int 运算；依赖 domain.ScreenLayoutPolicy 与 ScreenWidthClass
 [OUTPUT]: 导出 SubtitleSafeAreaPolicy（visibleVideoRect、bottomPaddingFraction）、hiddenControlsSeekDeltaMs、abRepeatEndLoopTargetMs、isEngineAlreadyPreparedForItem、shouldReusePreparedEngine 与 isCompactDeviceConfiguration
-[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机，避免横屏宽度越过 600dp 阈值。
+[POS]: ui/player 的播放页纯规则集合。SubtitleSafeAreaPolicy 按实际可见视频矩形（适应屏幕的信箱留边 / 铺满裁剪）与实际控制层高度比例计算字幕底部安全区；hiddenControlsSeekDeltaMs 编码控制层隐藏时方向键快进快退与 RTL 镜像；abRepeatEndLoopTargetMs 判断片尾是否回到 A 点而非自动连播；isEngineAlreadyPreparedForItem 判断配置重建后引擎是否已持有当前媒体（含负值外部 id）；shouldReusePreparedEngine 区分配置重建复用与用户重播请求；isCompactDeviceConfiguration 以 min(width,height) 判定紧凑手机（isTv 排除电视），避免横屏宽度越过 600dp 阈值。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -100,9 +100,18 @@ internal fun isEngineAlreadyPreparedForItem(
     isIdle: Boolean,
 ): Boolean = currentMediaId == itemId.toString() && mediaItemCount > 0 && !isIdle
 
-/** 以窗口较短边（min(宽,高)）判定紧凑手机：横屏手机宽度超过 600dp 仍保持紧凑，平板与折叠屏不误判。 */
-internal fun isCompactDeviceConfiguration(widthDp: Float, heightDp: Float): Boolean =
-    ScreenLayoutPolicy.widthClass(minOf(widthDp, heightDp)) == ScreenWidthClass.COMPACT
+/**
+ * 以窗口较短边（min(宽,高)）判定紧凑手机：横屏手机宽度超过 600dp 仍保持紧凑，平板与折叠屏不误判。
+ * TV（如 960×540dp）即使短边落入紧凑区间也不视为紧凑手机，由调用方传入 [isTv] 排除。
+ */
+internal fun isCompactDeviceConfiguration(
+    widthDp: Float,
+    heightDp: Float,
+    isTv: Boolean = false,
+): Boolean {
+    if (isTv) return false
+    return ScreenLayoutPolicy.widthClass(minOf(widthDp, heightDp)) == ScreenWidthClass.COMPACT
+}
 
 /**
  * 是否复用引擎已准备的当前媒体：

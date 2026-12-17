@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与主源码 playback.PlaybackQueueCommands/PlaybackQueueCommandHandler
-[OUTPUT]: 导出 PlaybackQueueCommandsTest（注册转发、未注册安全返回 false、只解除自身注册）
+[OUTPUT]: 导出 PlaybackQueueCommandsTest（注册转发、未注册安全返回 false、只解除自身注册、多处理器后进先出与注销回退）
 [POS]: test/playback 的 MediaSession 队列命令桥纯规则单元测试；锁定 PL-19 上一首/下一首命令有效转发到当前队列处理器。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -81,5 +81,21 @@ class PlaybackQueueCommandsTest {
         assertTrue(PlaybackQueueCommands.canGoNext())
         PlaybackQueueCommands.unregister(second)
         assertFalse(PlaybackQueueCommands.canGoNext())
+    }
+
+    @Test
+    fun unregister_latest_handler_falls_back_to_previous_registered_handler() {
+        val previous = FakeHandler(nextAvailable = true)
+        val latest = FakeHandler(nextAvailable = false, previousAvailable = false)
+        PlaybackQueueCommands.register(previous)
+        PlaybackQueueCommands.register(latest)
+        assertFalse(PlaybackQueueCommands.canGoNext())
+        assertFalse(PlaybackQueueCommands.goNext())
+        assertEquals(0, previous.nextCalls)
+
+        PlaybackQueueCommands.unregister(latest)
+        assertTrue(PlaybackQueueCommands.canGoNext())
+        assertTrue(PlaybackQueueCommands.goNext())
+        assertEquals(1, previous.nextCalls)
     }
 }

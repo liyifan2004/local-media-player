@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_back">返回</string>
+    <string name="player_show_controls">显示播放控制</string>
     <string name="player_open_directory">打开所在文件夹</string>
     <string name="player_timer">定时停止</string>
     <string name="player_timer_active">定时停止（进行中）</string>
@@ -106,13 +107,25 @@
     <string name="player_follow_system_brightness">跟随系统</string>
     <string name="player_sleep_timer_title">定时停止播放</string>
     <string name="player_sleep_timer_description">到点自动暂停，息屏后依然生效</string>
-    <string name="player_timer_minutes_format">%1$d 分钟后停止</string>
+    <plurals name="player_timer_minutes_format">
+        <item quantity="one">%1$d 分钟后停止</item>
+        <item quantity="other">%1$d 分钟后停止</item>
+    </plurals>
     <string name="player_timer_end_of_current">播完当前媒体后停止</string>
     <string name="player_timer_off">关闭定时</string>
-    <string name="player_timer_custom_active">正在使用自定义 %1$d 分钟</string>
+    <plurals name="player_timer_custom_active">
+        <item quantity="one">正在使用自定义 %1$d 分钟</item>
+        <item quantity="other">正在使用自定义 %1$d 分钟</item>
+    </plurals>
     <string name="player_timer_custom_title">自定义时长</string>
-    <string name="player_timer_custom_decrease">减少 %1$d 分钟自定义时长</string>
-    <string name="player_timer_custom_increase">增加 %1$d 分钟自定义时长</string>
+    <plurals name="player_timer_custom_decrease">
+        <item quantity="one">减少 %1$d 分钟自定义时长</item>
+        <item quantity="other">减少 %1$d 分钟自定义时长</item>
+    </plurals>
+    <plurals name="player_timer_custom_increase">
+        <item quantity="one">增加 %1$d 分钟自定义时长</item>
+        <item quantity="other">增加 %1$d 分钟自定义时长</item>
+    </plurals>
     <string name="player_timer_custom_minutes">%1$d 分钟</string>
     <string name="player_timer_custom_hint">1–180 分钟，步进 5 分钟</string>
     <string name="player_timer_start">开始</string>
@@ -139,18 +152,23 @@
     <string name="player_pick_lyrics_file">选择歌词文件</string>
     <string name="player_change_lyrics_file">更换歌词文件</string>
     <string name="player_subtitles_off">关闭字幕</string>
-    <string name="player_queue_subtitle_format">同文件夹同类型 · 共 %1$d 个</string>
-    <string name="player_queue_subtitle_shuffle_format">同文件夹同类型 · 共 %1$d 个 · 随机播放中</string>
+    <plurals name="player_queue_subtitle_format">
+        <item quantity="one">同文件夹同类型 · 共 %1$d 个</item>
+        <item quantity="other">同文件夹同类型 · 共 %1$d 个</item>
+    </plurals>
+    <plurals name="player_queue_subtitle_shuffle_format">
+        <item quantity="one">同文件夹同类型 · 共 %1$d 个 · 随机播放中</item>
+        <item quantity="other">同文件夹同类型 · 共 %1$d 个 · 随机播放中</item>
+    </plurals>
     <string name="player_repeat_off">关闭循环</string>
     <string name="player_repeat_all">列表循环</string>
     <string name="player_repeat_one">单曲循环</string>
     <string name="player_shuffle">随机播放</string>
-    <string name="player_shuffle_on_state">已开启随机播放</string>
-    <string name="player_shuffle_off_state">未开启随机播放</string>
     <string name="player_queue_empty">当前队列为空</string>
     <string name="player_queue_play_this">播放此条</string>
     <string name="player_queue_now_playing">正在播放</string>
     <string name="player_queue_remove">从队列移除</string>
+    <string name="player_queue_remove_named_format">从队列移除「%1$s」</string>
     <string name="player_queue_remove_state">仅从本次播放队列移除，不删除媒体库文件</string>
     <string name="player_queue_undo_remove">撤销移除</string>
     <string name="player_queue_removed_format">已从队列移除「%1$s」</string>
@@ -248,7 +266,10 @@
     <string name="player_share_file_subject">分享《%1$s》</string>
     <string name="player_channel_mono">单声道</string>
     <string name="player_channel_stereo">立体声</string>
-    <string name="player_channel_count">%1$d 声道</string>
+    <plurals name="player_channel_count">
+        <item quantity="one">%1$d 声道</item>
+        <item quantity="other">%1$d 声道</item>
+    </plurals>
     <string name="player_language_zh">中文</string>
     <string name="player_language_yue">粤语</string>
     <string name="player_language_en">英语</string>
@@ -287,16 +308,20 @@
     <string name="player_record_screen_started">已开始录制屏幕</string>
     <string name="player_record_screen_saved">录屏已保存至相册 Movies/OneFrame，并正在加入媒体库「录屏」</string>
     <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属文件夹（相册不可见）</string>
-    <string name="player_record_screen_saved_segments">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</string>
-    <string name="player_record_screen_saved_segments_app_storage">已保存 %1$d 段录屏至应用专属文件夹（相册不可见）</string>
+    <plurals name="player_record_screen_saved_segments">
+        <item quantity="one">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</item>
+        <item quantity="other">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</item>
+    </plurals>
+    <plurals name="player_record_screen_saved_segments_app_storage">
+        <item quantity="one">已保存 %1$d 段录屏至应用专属文件夹（相册不可见）</item>
+        <item quantity="other">已保存 %1$d 段录屏至应用专属文件夹（相册不可见）</item>
+    </plurals>
     <string name="player_record_screen_failed">录屏失败</string>
     <string name="player_record_screen_permission_denied">需要屏幕录制权限</string>
     <string name="player_record_screen_audio_denied">未授予麦克风权限，将仅录制画面</string>
     <string name="player_record_audio_dialog_title">录制屏幕</string>
     <string name="player_record_audio_dialog_message">选择是否同时录制麦克风声音，选择会被记住。</string>
     <string name="player_record_audio_switch">同时录制麦克风声音</string>
-    <string name="player_record_audio_switch_on">已开启</string>
-    <string name="player_record_audio_switch_off">已关闭</string>
     <string name="player_record_audio_dialog_start">开始录制</string>
     <string name="player_record_audio_dialog_cancel">取消</string>
     <string name="player_recording_indicator">REC · 录屏中</string>

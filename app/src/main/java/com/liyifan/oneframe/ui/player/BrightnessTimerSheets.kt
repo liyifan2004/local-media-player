@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3 Slider/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、appSliderColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，分钟数与自定义时长文案经 plurals 资源，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -230,13 +231,26 @@ fun SleepTimerSheetContent(
         )
         Spacer(Modifier.height(AppSpacing.sectionGap))
         val choices = listOf(
-            SleepTimerOption.FIFTEEN to stringResource(R.string.player_timer_minutes_format, 15),
-            SleepTimerOption.THIRTY to stringResource(R.string.player_timer_minutes_format, 30),
-            SleepTimerOption.FORTY_FIVE to stringResource(
-                R.string.player_timer_minutes_format,
+            SleepTimerOption.FIFTEEN to pluralStringResource(
+                R.plurals.player_timer_minutes_format,
+                15,
+                15,
+            ),
+            SleepTimerOption.THIRTY to pluralStringResource(
+                R.plurals.player_timer_minutes_format,
+                30,
+                30,
+            ),
+            SleepTimerOption.FORTY_FIVE to pluralStringResource(
+                R.plurals.player_timer_minutes_format,
+                45,
                 45,
             ),
-            SleepTimerOption.SIXTY to stringResource(R.string.player_timer_minutes_format, 60),
+            SleepTimerOption.SIXTY to pluralStringResource(
+                R.plurals.player_timer_minutes_format,
+                60,
+                60,
+            ),
             SleepTimerOption.END_OF_CURRENT to stringResource(R.string.player_timer_end_of_current),
         )
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -284,7 +298,11 @@ private fun CustomDurationSection(
     }
     val clampedDraft = SleepTimerPolicy.clampCustomMinutes(draftMinutes)
     val activeLabel = if (activeCustomMinutes != null) {
-        stringResource(R.string.player_timer_custom_active, activeCustomMinutes)
+        pluralStringResource(
+            R.plurals.player_timer_custom_active,
+            activeCustomMinutes,
+            activeCustomMinutes,
+        )
     } else {
         null
     }
@@ -330,8 +348,9 @@ private fun CustomDurationSection(
         ) {
             CustomStepButton(
                 icon = AppIcons.Remove,
-                contentDescription = stringResource(
-                    R.string.player_timer_custom_decrease,
+                contentDescription = pluralStringResource(
+                    R.plurals.player_timer_custom_decrease,
+                    CUSTOM_STEP_MINUTES,
                     CUSTOM_STEP_MINUTES,
                 ),
                 enabled = clampedDraft > SleepTimerPolicy.CUSTOM_MIN_MINUTES,
@@ -348,8 +367,9 @@ private fun CustomDurationSection(
             )
             CustomStepButton(
                 icon = AppIcons.Add,
-                contentDescription = stringResource(
-                    R.string.player_timer_custom_increase,
+                contentDescription = pluralStringResource(
+                    R.plurals.player_timer_custom_increase,
+                    CUSTOM_STEP_MINUTES,
                     CUSTOM_STEP_MINUTES,
                 ),
                 enabled = clampedDraft < SleepTimerPolicy.CUSTOM_MAX_MINUTES,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow（title、durationMs、isCurrent、onClick、canRemove 默认 false、onRemove 默认空操作）
-[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，最小高度引用 AppList、当前项强调色容器高亮并标记「正在播放」、标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、contentDescription 与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
+[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，最小高度引用 AppList、当前项强调色容器高亮并标记「正在播放」、标题允许最多两行换行适配大字号并显示格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、带媒体标题的移除可访问名称与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -53,7 +53,7 @@ internal fun QueueItemRow(
     canRemove: Boolean = false,
     onRemove: () -> Unit = {},
 ) {
-    val removeLabel = stringResource(R.string.player_queue_remove)
+    val removeLabel = stringResource(R.string.player_queue_remove_named_format, title)
     val removeStateLabel = stringResource(R.string.player_queue_remove_state)
     Row(
         modifier = Modifier

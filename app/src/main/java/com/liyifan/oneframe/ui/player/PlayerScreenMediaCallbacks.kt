@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_*、player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、PlayerMediaSharePolicy、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally、launchShareMediaLink、launchOpenUriInBrowser
 [OUTPUT]: 导出 internal capturePlayerFrame（成功可回调 onSuccess，失败 HUD）、shareCapturedImage、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体走文件分享与外部打开；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为截图、截图分享、分享时间点、分享文件与外部打开回调；经历 PlayerMediaSharePolicy 将网络直链分流为「分享链接」与「浏览器打开」，本地媒体的 ContentResolver.getType 查询下沉 Dispatchers.IO 后再回主线程启动分享/打开与 HUD 提示；截图占用经 PlayerScreenState.setCapturing 更新；成功结果交由播放页 Snackbar 呈现分享下一步；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,9 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaFileSharePolicy
 import com.liyifan.oneframe.domain.MediaType
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun capturePlayerFrame(
@@ -139,6 +142,7 @@ internal fun shareMediaFile(
     activity: Activity?,
     item: MediaItemEntity,
     showHud: (PlayerHud) -> Unit,
+    scope: CoroutineScope,
 ) {
     val uri = Uri.parse(item.uri)
     if (PlayerMediaSharePolicy.isNetworkMediaUri(item.uri)) {
@@ -154,16 +158,20 @@ internal fun shareMediaFile(
         }
         return
     }
-    val mimeType = resolveMediaMimeType(context, uri, item.mediaType)
-    val subject = PlayerShareText.buildShareFileSubject(context, item.title, item.fileName)
-    val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
-    if (outcome == MediaFileActionOutcome.FAILED) {
-        showHud(
-            PlayerHud(
-                AppIcons.Share,
-                context.getString(R.string.player_hud_share_file_failed),
-            ),
-        )
+    scope.launch {
+        val mimeType = withContext(Dispatchers.IO) {
+            resolveMediaMimeType(context, uri, item.mediaType)
+        }
+        val subject = PlayerShareText.buildShareFileSubject(context, item.title, item.fileName)
+        val outcome = launchShareMediaFile(context, activity, uri, mimeType, subject)
+        if (outcome == MediaFileActionOutcome.FAILED) {
+            showHud(
+                PlayerHud(
+                    AppIcons.Share,
+                    context.getString(R.string.player_hud_share_file_failed),
+                ),
+            )
+        }
     }
 }
 
@@ -172,6 +180,7 @@ internal fun openMediaExternally(
     activity: Activity?,
     item: MediaItemEntity,
     showHud: (PlayerHud) -> Unit,
+    scope: CoroutineScope,
 ) {
     val uri = Uri.parse(item.uri)
     if (PlayerMediaSharePolicy.isNetworkMediaUri(item.uri)) {
@@ -192,21 +201,25 @@ internal fun openMediaExternally(
         }
         return
     }
-    val mimeType = resolveMediaMimeType(context, uri, item.mediaType)
-    when (val outcome = launchOpenMediaExternally(context, activity, uri, mimeType)) {
-        MediaFileActionOutcome.STARTED -> Unit
-        MediaFileActionOutcome.NO_HANDLER -> showHud(
-            PlayerHud(
-                AppIcons.OpenInNew,
-                context.getString(R.string.player_hud_no_app_open),
-            ),
-        )
-        MediaFileActionOutcome.FAILED -> showHud(
-            PlayerHud(
-                AppIcons.OpenInNew,
-                context.getString(R.string.player_hud_open_failed),
-            ),
-        )
+    scope.launch {
+        val mimeType = withContext(Dispatchers.IO) {
+            resolveMediaMimeType(context, uri, item.mediaType)
+        }
+        when (val outcome = launchOpenMediaExternally(context, activity, uri, mimeType)) {
+            MediaFileActionOutcome.STARTED -> Unit
+            MediaFileActionOutcome.NO_HANDLER -> showHud(
+                PlayerHud(
+                    AppIcons.OpenInNew,
+                    context.getString(R.string.player_hud_no_app_open),
+                ),
+            )
+            MediaFileActionOutcome.FAILED -> showHud(
+                PlayerHud(
+                    AppIcons.OpenInNew,
+                    context.getString(R.string.player_hud_open_failed),
+                ),
+            )
+        }
     }
 }
 

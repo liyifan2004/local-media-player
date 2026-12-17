@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
+[INPUT]: 依赖 android.content.Context、android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data（SubtitleAssociationStore、LyricsAssociationStore）、playback（LocalPlaybackEngine、LocalPlaybackEngineProvider、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository/LocalMediaRepository、ui.folder（FolderMessage、FolderTagController、FolderTagDialog、FolderTagUiState）、ui.update.LocalUpdateManager、kotlinx.coroutines（Dispatchers、withContext）与同包播放器组件/存储
 [OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
-[POS]: ui/player 的播放页编排入口。组合期间向 PlaybackQueueCommands 注册队列命令处理器并在队列首尾可切状态变化时通知 MediaSession 刷新命令；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；向 PlayerViewModel 登记前台播完处理器（组合销毁后回退后台自动连播）；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState、rememberPlayerSleepTimerState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层→TouchBack 隐藏时唤回→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试；挂载亮度/轨道偏好存储，轨道就绪后恢复手动轨道选择；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
+[POS]: ui/player 的播放页编排入口。队列命令处理器与睡眠定时协调器随 PlayerViewModel 存活（离开页面后台切集与定时暂停仍生效）；进度观察者经 ScreenProgressObserverLifecycleEffect 绑定 STARTED 生命周期；组合内登记活跃播放页与前台播完处理器（组合销毁后回退后台自动连播与 END_OF_CURRENT 停止）；会话横竖屏覆盖经 ViewModel SavedStateHandle 跨配置重建保持并在离开时清除；使用 rememberInitialPlayerScreenState（一次初始化 + listSaver 含错误态）、rememberPlayerItemState 与单源 activeSheet；字幕字号按组合字体倍率缩放；通知权限说明仅在播放意图后展示；单一 BackHandler 对音视频均按锁定→收起控制层（触摸探索下跳过并直接退出）→退出分发；切集通过意图方法重置；进程恢复按 resumePaused 以 playWhenReady=false 准备；配置重建/返回页面经 shouldReusePreparedEngine 与已处理 playRequestId 复用已准备引擎（含 ENDED 状态复用），用户重播/重试产生新 playRequestId 必须重新 prepareAndPlay；错误态保存 playRequestId 并在同媒体已有错误时跳过自动准备，仅用户重试才重试；挂载亮度/轨道偏好存储，轨道就绪后恢复手动轨道选择；外部媒体动作经 IO 查询 MIME；截图成功经 Snackbar 提供分享；标签弹层消息转 HUD/liveRegion 播报；退出清理与配置重建保留会话逻辑。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -42,8 +42,7 @@ import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.SubtitleStylePolicy
 import com.liyifan.oneframe.playback.LocalPlaybackEngine
-import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
-import com.liyifan.oneframe.playback.PlaybackQueueCommands
+import com.liyifan.oneframe.playback.LocalPlaybackEngineProvider
 import com.liyifan.oneframe.playback.PlaybackService
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.settings.LocalAppSettingsRepository
@@ -105,36 +104,26 @@ internal fun PlayerScreen(
         updateManager?.setPlaybackScreenActive(true)
         onDispose { updateManager?.setPlaybackScreenActive(false) }
     }
-    val engine = LocalPlaybackEngine.current
+    val engineProvider = LocalPlaybackEngineProvider.current
+    val engine = if (engineProvider != null) {
+        remember(engineProvider) { engineProvider() }
+    } else {
+        LocalPlaybackEngine.current
+    }
     val player = engine.player
     val item = state.item ?: return
     val itemId = item.id
     ScreenProgressObserverLifecycleEffect(engine = engine, lifecycleOwner = lifecycleOwner)
-    val queueCommandHandler = remember(viewModel) {
-        object : PlaybackQueueCommandHandler {
-            override fun canGoNext(): Boolean = viewModel.uiState.value.hasNext
-
-            override fun canGoPrevious(): Boolean = viewModel.uiState.value.hasPrevious
-
-            override fun goNext(): Boolean {
-                if (!viewModel.uiState.value.hasNext) return false
-                viewModel.playNext()
-                return true
-            }
-
-            override fun goPrevious(): Boolean {
-                if (!viewModel.uiState.value.hasPrevious) return false
-                viewModel.playPrevious()
-                return true
+    DisposableEffect(viewModel) {
+        viewModel.setPlaybackScreenActive(true)
+        onDispose { viewModel.setPlaybackScreenActive(false) }
+    }
+    DisposableEffect(viewModel, activity) {
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                viewModel.clearOrientationOverride()
             }
         }
-    }
-    DisposableEffect(queueCommandHandler) {
-        PlaybackQueueCommands.register(queueCommandHandler)
-        onDispose { PlaybackQueueCommands.unregister(queueCommandHandler) }
-    }
-    LaunchedEffect(state.hasNext, state.hasPrevious) {
-        PlaybackQueueCommands.notifyChanged()
     }
     val persistProgress: (Long, Long) -> Unit = remember(viewModel, player, settingsRepository, itemId) {
         { position: Long, duration: Long ->
@@ -156,17 +145,17 @@ internal fun PlayerScreen(
         }
     }
     val isInPip by PipModeState.isInPip.collectAsStateWithLifecycle()
+    val orientationOverride by viewModel.orientationOverride.collectAsStateWithLifecycle()
     PlayerOrientationEffects(
         activity = activity,
         orientation = settings.playerOrientation,
         isInPip = isInPip,
+        sessionOverride = orientationOverride,
     )
     PlayerVideoPipEffects(
         player = player,
         itemId = item.id,
         isVideo = isVideo,
-        activity = activity,
-        isInPip = isInPip,
     )
 
     val ui = rememberInitialPlayerScreenState(item, settings, engine)
@@ -263,8 +252,17 @@ internal fun PlayerScreen(
     )
     var restoredTrackItemId by remember { mutableStateOf<Long?>(null) }
     val sheetStates = rememberPlayerSheetStates()
-    val sleepTimer = rememberPlayerSleepTimerState(context)
-    val sleepTimerState = sleepTimer.state
+    val sleepTimer = viewModel.sleepTimer
+    val sleepTimerState by sleepTimer.state.collectAsStateWithLifecycle()
+    val sleepTimerRemainingTextState = sleepTimer.remainingText.collectAsStateWithLifecycle()
+    val sleepTimerFinishedRevision by sleepTimer.finishedRevision.collectAsStateWithLifecycle()
+    var seenTimerFinishedRevision by remember { mutableStateOf(sleepTimerFinishedRevision) }
+    LaunchedEffect(sleepTimerFinishedRevision) {
+        if (sleepTimerFinishedRevision != seenTimerFinishedRevision) {
+            seenTimerFinishedRevision = sleepTimerFinishedRevision
+            showHud(PlayerHud(AppIcons.Timer, timerFinishedHudText))
+        }
+    }
     val seekStepMs = settings.doubleTapSeekStepMs
     val screenRecordingAudioDeniedText = stringResource(R.string.player_record_screen_audio_denied)
     val screenRecording = rememberScreenRecordingController(
@@ -296,6 +294,7 @@ internal fun PlayerScreen(
     val requestExitPlayback: () -> Unit = remember(engine, context) {
         {
             sessionExitState.exitRequested = true
+            viewModel.clearOrientationOverride()
             if (!sessionExitState.cleaned) {
                 sessionExitState.cleaned = true
                 currentPersistProgress(player.currentPosition, player.duration)
@@ -348,6 +347,7 @@ internal fun PlayerScreen(
             brightnessStorage = brightnessStorage,
             trackPreferenceStore = trackPreferenceStore,
             trackUiStateProvider = { latestTrackUiState },
+            onSessionOrientationChange = { requested -> viewModel.setOrientationOverride(requested) },
             onBack = { requestExitPlayback() },
             onOpenDirectory = { folderId, path -> currentOnOpenDirectory(folderId, path) },
         )
@@ -355,8 +355,8 @@ internal fun PlayerScreen(
 
     DisposableEffect(viewModel, actions) {
         viewModel.setForegroundPlaybackEndedHandler {
-            if (SleepTimerPolicy.isEndOfCurrent(sleepTimer.state)) {
-                sleepTimer.clear()
+            if (viewModel.sleepTimer.isEndOfCurrent()) {
+                viewModel.sleepTimer.clear()
                 ui.applyEndedBySleepTimer(true)
                 showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
             }
@@ -365,18 +365,15 @@ internal fun PlayerScreen(
         onDispose { viewModel.setForegroundPlaybackEndedHandler(null) }
     }
 
+    // TalkBack/触摸探索下返回键不收起控制层并直接退出，避免与隐藏态唤回形成循环。
     val hideControlsOnBack = !ui.isControlsLocked &&
         ui.controlsVisible &&
         !isInPip &&
         !ui.isEnded &&
-        ui.playbackErrorCategory == null
-    val revealControlsOnBack = !ui.isControlsLocked &&
-        !ui.controlsVisible &&
-        ui.touchExplorationEnabled &&
-        !isInPip &&
-        !ui.isEnded &&
-        ui.playbackErrorCategory == null
-    // 返回键单一优先级分发：锁定先解锁 → 控制层可见先收起 → TalkBack 下隐藏控制层先唤回 → 其余经退出入口出栈。
+        ui.playbackErrorCategory == null &&
+        !ui.touchExplorationEnabled
+    // 返回键单一优先级分发：锁定先解锁 → 控制层可见且非触摸探索先收起 → 其余经退出入口出栈；
+    // 触摸探索下直接退出，隐藏控制层由画面语义点击「显示播放控制」唤回，避免循环。
     BackHandler(enabled = true) {
         when {
             ui.isControlsLocked -> {
@@ -385,10 +382,6 @@ internal fun PlayerScreen(
             }
 
             hideControlsOnBack -> ui.hideControls()
-            revealControlsOnBack -> {
-                ui.showControls()
-                ui.noteInteraction()
-            }
             else -> actions.onBack()
         }
     }
@@ -423,6 +416,7 @@ internal fun PlayerScreen(
             activity = activity,
             item = item,
             showHud = showHud,
+            scope = captureScope,
         )
     }
     val onOpenMediaExternally: () -> Unit = {
@@ -431,6 +425,7 @@ internal fun PlayerScreen(
             activity = activity,
             item = item,
             showHud = showHud,
+            scope = captureScope,
         )
     }
 
@@ -634,19 +629,6 @@ internal fun PlayerScreen(
         }
     }
 
-    SleepTimerCountdownEffect(
-        sleepDeadlineMs = sleepTimer.deadlineMs,
-        pausePlayback = { player.pause() },
-        baseVolumeLevel = ui.volumeLevel,
-        applyVolumeLevel = { level -> engine.applyVolumeLevel(level) },
-        restoreVolumeLevel = { engine.applyVolumeLevel(ui.volumeLevel) },
-        onRemainingText = { sleepTimer.updateRemainingText(it) },
-        onTimerFinished = {
-            sleepTimer.clear()
-            showHud(PlayerHud(AppIcons.Timer, timerFinishedHudText))
-        },
-    )
-
     PlayerPlaybackLifecycleEffect(
         player = player,
         onPlayerError = { error ->
@@ -751,7 +733,7 @@ internal fun PlayerScreen(
         ui = ui,
         itemUi = itemUi,
         sleepTimerState = sleepTimerState,
-        sleepTimer = sleepTimer,
+        sleepTimerRemainingTextState = sleepTimerRemainingTextState,
         actions = actions,
         player = player,
         subtitleStyle = subtitleStyle,
@@ -833,7 +815,7 @@ internal fun PlayerScreen(
         itemUi = itemUi,
         sheetStates = sheetStates,
         sleepTimerState = sleepTimerState,
-        sleepTimer = sleepTimer,
+        sleepTimerRemainingTextState = sleepTimerRemainingTextState,
         trackUiState = trackUiState,
         subtitleState = subtitleState,
         lyricsState = lyricsState,

@@ -1,19 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.Context 与 android.os.SystemClock；依赖 Compose runtime（Composable、LaunchedEffect、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud、SleepTimerStorage/SharedPreferencesSleepTimerStorage/NoOpSleepTimerStorage 与 SleepTimerPersistence
-[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState
-[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）随 listSaver 保存并在旋转/返回时恢复以识别同一次失败；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器与错误 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；PlayerSleepTimerState 以 rememberSaveable 与 SleepTimerStorage 持久化 wall-clock 截止时间。
+[INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf、getValue/setValue、saveable.listSaver）、ui.focus.FocusRequester；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AbRepeatState、AppSettings、AudioEqualizerPolicy、EqualizerPreset、PlaybackErrorCategory、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
+[OUTPUT]: 导出 VerticalMode 枚举、PlayerSheet 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates 状态类、PlayerScreenState.displayedPositionMs 扩展与一次初始化工厂 rememberInitialPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates
+[POS]: ui/player 的播放页状态容器。全部状态字段私有 setter，仅经意图方法变更：播放快照、条目准备、控制层显隐、弹层单源 activeSheet、弹层触发焦点记录与消费、HUD、手势、锁定与错误意图方法；错误态（类别、截断详情与关联 playRequestId）随 listSaver 保存并在旋转/返回时恢复以识别同一次失败；rememberInitialPlayerScreenState 明确只在首次创建读取 item/settings/engine 初值，配置重建经 listSaver 保留比例模式、锁定、控制层、音量、亮度、均衡器与错误 UI 状态；条目级 PlayerItemState 按 itemId 重建并经方法更新倍速、轨道覆盖与 A-B 循环；睡眠定时状态由 PlayerViewModel 持有的 PlayerSleepTimerCoordinator 承担。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import android.content.Context
-import android.os.SystemClock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -33,9 +30,6 @@ import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.AudioEqualizerPolicy
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.PlaybackErrorCategory
-import com.liyifan.oneframe.domain.SleepTimerOption
-import com.liyifan.oneframe.domain.SleepTimerPolicy
-import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
 
@@ -538,106 +532,6 @@ internal class PlayerSheetStates(
     val settings: SheetState,
 )
 
-@Stable
-internal class PlayerSleepTimerState(
-    optionKeyState: MutableState<String?>,
-    deadlineState: MutableState<Long?>,
-    customMinutesState: MutableState<Int?>,
-    private val storage: SleepTimerStorage = NoOpSleepTimerStorage,
-) {
-    var optionKey by optionKeyState
-        private set
-    var deadlineMs by deadlineState
-        private set
-    var customMinutes by customMinutesState
-        private set
-    var remainingText by mutableStateOf<String?>(null)
-        private set
-
-    val state: SleepTimerState
-        get() = SleepTimerState(
-            option = optionKey?.let { key ->
-                SleepTimerOption.entries.firstOrNull { it.name == key }
-            },
-            deadlineElapsedRealtimeMs = deadlineMs,
-            customMinutes = customMinutes,
-        )
-
-    fun updateRemainingText(text: String?) {
-        remainingText = text
-    }
-
-    fun applyTimerState(
-        newState: SleepTimerState,
-        remainingLabel: String?,
-        nowElapsedRealtimeMs: Long = SystemClock.elapsedRealtime(),
-        nowWallMs: Long = System.currentTimeMillis(),
-    ) {
-        optionKey = newState.option?.name
-        deadlineMs = newState.deadlineElapsedRealtimeMs
-        customMinutes = newState.customMinutes
-        remainingText = remainingLabel
-        val wallDeadlineMs = newState.deadlineElapsedRealtimeMs?.let { deadline ->
-            SleepTimerPersistence.wallDeadlineFromElapsed(
-                deadlineElapsedRealtimeMs = deadline,
-                nowElapsedRealtimeMs = nowElapsedRealtimeMs,
-                nowWallMs = nowWallMs,
-            )
-        }
-        storage.save(
-            optionKey = optionKey,
-            wallDeadlineMs = wallDeadlineMs,
-            customMinutes = customMinutes,
-        )
-    }
-
-    /** 进程重建或重启后从持久化 wall-clock 截止时间恢复定时；已过期的定时直接清理。 */
-    fun restoreFromStorageIfNeeded(
-        nowElapsedRealtimeMs: Long = SystemClock.elapsedRealtime(),
-        nowWallMs: Long = System.currentTimeMillis(),
-    ) {
-        if (optionKey != null || deadlineMs != null || customMinutes != null) return
-        val stored = storage.load() ?: return
-        val restoredOption = stored.optionKey?.let { key ->
-            SleepTimerOption.entries.firstOrNull { it.name == key }
-        }
-        if (restoredOption == null && stored.wallDeadlineMs == null) {
-            storage.clear()
-            return
-        }
-        if (stored.wallDeadlineMs != null) {
-            val restoredDeadline = SleepTimerPersistence.elapsedDeadlineFromWall(
-                wallDeadlineMs = stored.wallDeadlineMs,
-                nowElapsedRealtimeMs = nowElapsedRealtimeMs,
-                nowWallMs = nowWallMs,
-            )
-            if (restoredDeadline == null || restoredOption == null) {
-                storage.clear()
-                return
-            }
-            optionKey = restoredOption.name
-            deadlineMs = restoredDeadline
-            customMinutes = stored.customMinutes
-            remainingText = SleepTimerPolicy.formatRemaining(restoredDeadline - nowElapsedRealtimeMs)
-        } else if (restoredOption == SleepTimerOption.END_OF_CURRENT) {
-            optionKey = restoredOption.name
-            deadlineMs = null
-            customMinutes = stored.customMinutes
-        } else {
-            // 只有「播完当前停止」允许无截止时间；其余缺失截止时间的残留记录直接清理。
-            storage.clear()
-        }
-    }
-
-    fun clear() {
-        optionKey = null
-        deadlineMs = null
-        customMinutes = null
-        remainingText = null
-        storage.clear()
-    }
-}
-
 /**
  * 创建播放页状态容器的可组合工厂。参数只在首次创建时读取，之后不随 item/settings/engine 重建；
  * 配置重建经 saver 恢复；切集与设置变化由 PlayerScreen 的意图方法显式同步。
@@ -767,21 +661,4 @@ internal fun rememberPlayerSheetStates(): PlayerSheetStates {
             settings = settings,
         )
     }
-}
-
-@Composable
-internal fun rememberPlayerSleepTimerState(context: Context): PlayerSleepTimerState {
-    val optionKey = rememberSaveable { mutableStateOf<String?>(null) }
-    val deadline = rememberSaveable { mutableStateOf<Long?>(null) }
-    val customMinutes = rememberSaveable { mutableStateOf<Int?>(null) }
-    val storage = remember(context.applicationContext) {
-        SharedPreferencesSleepTimerStorage(context.applicationContext)
-    }
-    val state = remember(storage) {
-        PlayerSleepTimerState(optionKey, deadline, customMinutes, storage)
-    }
-    LaunchedEffect(state) {
-        state.restoreFromStorageIfNeeded()
-    }
-    return state
 }

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖 playback.PlaybackEngine；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem 与 PlayerBackgroundPlaybackController
-[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
-[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 在离开播放页组合后维护播完自动连播，并以 handledPlayRequestId 区分配置重建复用与用户新请求；不持有 ExoPlayer 实例本身。
+[INPUT]: 依赖 androidx.lifecycle.ViewModel/ViewModelProvider/creation.createSavedStateHandle/SavedStateHandle、kotlinx.coroutines；依赖 data.MediaRepository、AppSettingsRepository、MediaItemEntity；依赖 domain.PlaybackResumePolicy、PlaybackQueuePolicy、QueueRemovalResult、QueueRestoreResult、PlaybackShufflePolicy、QueuePlaybackPolicy、RepeatMode、NaturalOrder、MediaType；依赖 playback（PlaybackEngine、PlaybackQueueCommands、PlaybackQueueCommandHandler）与 util.AppLog；依赖同包 PlaybackQueueHandoff、ExternalMediaHandoff、ExternalMediaRequest、EXTERNAL_MEDIA_ID、externalMediaItemId、isExternalMediaId、PlayerSessionSnapshot/PlayerSessionSnapshotCodec/ExternalSessionItem、PlayerBackgroundPlaybackController、ActivePlaybackScreenRegistry、PlayerSleepTimerCoordinator 与 SleepTimerStorage
+[OUTPUT]: 导出 PlayerViewModel（含 sessionResumePositionMs、resumeRewindMs、replayCurrent(persistProgress)、retryCurrent、retryLoad、loadExternalUrl、recordPlaybackState、toggleShuffle/setShuffle、removeQueueIndex、undoQueueRemoval、markPlayRequestHandled/handledPlayRequestId、setForegroundPlaybackEndedHandler、setPlaybackScreenActive、setOrientationOverride/clearOrientationOverride、sleepTimer 协调器）、PlayerUiState（resumePaused 标记进程恢复暂停态；hasPrevious/hasNext 以 NONE 线程安全 lazy 缓存）、QueueUndo 与 PlayerLoadError
+[POS]: ui/player 的状态持有者。mediaId 为负值时消费 ExternalMediaHandoff 构造外部队列，否则经 loadInternalMedia 消费 PlaybackQueueHandoff 整队列并回退同目录同类型兄弟队列；进程重建且交接为空时经 SavedStateHandle 会话快照恢复队列/当前项/位置/重复与随机状态并置 resumePaused 禁止自动开播；retryLoad 对内部媒体重置 Loading 后重新查库重建队列（外部媒体交接已消费不重试）；管理原始顺序、随机洗牌、移除/撤销、重复模式与重播/重试起点；hasPrevious/hasNext 惰性缓存；队列命令处理器与睡眠定时协调器随 ViewModel 存活（离开播放页仍可后台切集与定时暂停），队列可切状态变化经 PlaybackQueueCommands.notifyChanged 刷新 MediaSession；注入引擎与设置仓库时创建 PlayerBackgroundPlaybackController 在离开播放页组合后维护播完自动连播与 END_OF_CURRENT 停止，并以 handledPlayRequestId 区分配置重建复用与用户新请求；会话横竖屏覆盖与进程恢复快照经 SavedStateHandle 持久化；handoff/恢复队列经 repository.getItemsByIds 批量查库；不持有 ExoPlayer 实例本身。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,10 +27,16 @@ import com.liyifan.oneframe.domain.QueueRemovalResult
 import com.liyifan.oneframe.domain.QueueRestoreResult
 import com.liyifan.oneframe.domain.RepeatMode
 import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.playback.PlaybackQueueCommandHandler
+import com.liyifan.oneframe.playback.PlaybackQueueCommands
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -91,13 +97,56 @@ class PlayerViewModel(
     private val resumeRewindMs: Long = 0L,
     private val savedStateHandle: SavedStateHandle? = null,
     playbackEngine: PlaybackEngine? = null,
-    settingsRepository: AppSettingsRepository? = null,
+    private val settingsRepository: AppSettingsRepository? = null,
+    sleepTimerStorage: SleepTimerStorage = NoOpSleepTimerStorage,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     /** 已交给引擎准备/复用的 playRequestId；配置重建与返回页面沿用，用户重播/切集产生新 id 触发重新准备。 */
     private var handledPlayRequestId: Int = -1
+
+    private val activeScreenToken = Any()
+
+    /** 随 ViewModel 存活的睡眠定时协调器：离开播放页后继续倒计时并在到期时暂停共享播放器。 */
+    val sleepTimer: PlayerSleepTimerCoordinator = PlayerSleepTimerCoordinator(
+        storage = sleepTimerStorage,
+        scope = viewModelScope,
+        pausePlayback = { playbackEngine?.player?.pause() },
+        applyVolumeLevel = { level -> playbackEngine?.applyVolumeLevel(level) },
+        restoreVolumeLevel = { playbackEngine?.applyVolumeLevel(currentVolumeLevel()) },
+        baseVolumeLevel = { currentVolumeLevel() },
+    )
+
+    private fun currentVolumeLevel(): Float =
+        settingsRepository?.settings?.value?.appVolumeLevel ?: 1f
+
+    private val _orientationOverride = MutableStateFlow<Int?>(
+        savedStateHandle?.get<Int>(KEY_ORIENTATION_OVERRIDE),
+    )
+    val orientationOverride: StateFlow<Int?> = _orientationOverride.asStateFlow()
+
+    /**
+     * 队列命令处理器随 ViewModel 存活并常驻注册：离开播放页组合后 MediaSession 上一首/下一首仍可切集；
+     * 多个播放页实例按注册顺序以最后注册者生效，旧实例释放后自动回退。
+     */
+    private val queueCommandHandler = object : PlaybackQueueCommandHandler {
+        override fun canGoNext(): Boolean = _uiState.value.hasNext
+
+        override fun canGoPrevious(): Boolean = _uiState.value.hasPrevious
+
+        override fun goNext(): Boolean {
+            if (!_uiState.value.hasNext) return false
+            playNext()
+            return true
+        }
+
+        override fun goPrevious(): Boolean {
+            if (!_uiState.value.hasPrevious) return false
+            playPrevious()
+            return true
+        }
+    }
 
     private val backgroundPlaybackController: PlayerBackgroundPlaybackController? = run {
         val engine = playbackEngine ?: return@run null
@@ -112,6 +161,11 @@ class PlayerViewModel(
             playIndex = { index -> playIndex(index) },
             replayCurrent = { persist -> replayCurrent(persist) },
             markPlayRequestHandled = { requestId -> markPlayRequestHandled(requestId) },
+            sleepTimer = sleepTimer,
+            isActivePlaybackScreen = { ActivePlaybackScreenRegistry.isActive(activeScreenToken) },
+            hasOtherActivePlaybackScreen = {
+                ActivePlaybackScreenRegistry.hasOtherActive(activeScreenToken)
+            },
         )
     }
 
@@ -125,11 +179,39 @@ class PlayerViewModel(
     private var lastPlayWhenReady: Boolean = true
 
     init {
+        PlaybackQueueCommands.register(queueCommandHandler)
+        viewModelScope.launch {
+            _uiState
+                .map { state -> state.hasNext to state.hasPrevious }
+                .distinctUntilChanged()
+                .collect { PlaybackQueueCommands.notifyChanged() }
+        }
         if (isExternalMediaId(mediaId)) {
             loadExternalMedia()
         } else {
             loadInternalMedia()
         }
+    }
+
+    /** 标记当前播放页组合是否处于前台活跃状态，用于旧播放页实例静默共享播放器的结束事件。 */
+    fun setPlaybackScreenActive(active: Boolean) {
+        if (active) {
+            ActivePlaybackScreenRegistry.activate(activeScreenToken)
+        } else {
+            ActivePlaybackScreenRegistry.deactivate(activeScreenToken)
+        }
+    }
+
+    /** 记录本次播放页会话的横竖屏覆盖（仅本次）；Activity 配置重建后经 SavedStateHandle 恢复。 */
+    fun setOrientationOverride(requestedOrientation: Int) {
+        savedStateHandle?.set(KEY_ORIENTATION_OVERRIDE, requestedOrientation)
+        _orientationOverride.value = requestedOrientation
+    }
+
+    /** 离开播放页或用户退出时清除会话方向覆盖，恢复设置中的屏幕方向。 */
+    fun clearOrientationOverride() {
+        savedStateHandle?.remove<Int>(KEY_ORIENTATION_OVERRIDE)
+        _orientationOverride.value = null
     }
 
     /** 媒体加载失败后重新查询媒体库并重建队列；外部媒体交接已消费，无法重试。 */
@@ -173,11 +255,8 @@ class PlayerViewModel(
     private suspend fun restoreInternalMedia(): Boolean {
         val snapshot = loadSavedSession() ?: return false
         if (snapshot.external || snapshot.internalIds.isEmpty()) return false
-        val itemsById = LinkedHashMap<Long, MediaItemEntity>()
-        for (id in snapshot.internalIds) {
-            val item = findItem(id) ?: continue
-            itemsById[id] = item
-        }
+        val requestedIds = (snapshot.internalIds + snapshot.originalInternalIds).distinct()
+        val itemsById = findItemsByIds(requestedIds).associateBy { it.id }
         val siblings = snapshot.internalIds.mapNotNull { itemsById[it] }
         if (siblings.isEmpty()) return false
         val currentSnapshotId = snapshot.internalIds.getOrNull(snapshot.currentIndex) ?: return false
@@ -185,8 +264,7 @@ class PlayerViewModel(
         if (restoredIndex < 0) return false
         val loadedOriginals = ArrayList<MediaItemEntity>(snapshot.originalInternalIds.size)
         for (id in snapshot.originalInternalIds) {
-            val item = itemsById[id] ?: findItem(id) ?: continue
-            loadedOriginals += item
+            itemsById[id]?.let { loadedOriginals += it }
         }
         originalSiblings = if (loadedOriginals.size == snapshot.originalInternalIds.size) {
             loadedOriginals
@@ -348,6 +426,8 @@ class PlayerViewModel(
 
     override fun onCleared() {
         backgroundPlaybackController?.release()
+        PlaybackQueueCommands.unregister(queueCommandHandler)
+        ActivePlaybackScreenRegistry.deactivate(activeScreenToken)
         super.onCleared()
     }
 
@@ -426,11 +506,8 @@ class PlayerViewModel(
             requestedMediaId = mediaId,
             initialMediaId = pending.initialMediaId,
         ) ?: return null
-        val loaded = mutableListOf<MediaItemEntity>()
-        for (id in order) {
-            val item = findItem(id) ?: continue
-            loaded += item
-        }
+        val itemsById = findItemsByIds(order).associateBy { it.id }
+        val loaded = order.mapNotNull { id -> itemsById[id] }
         val startIndex = QueuePlaybackPolicy.initialIndexOf(loaded.map { it.id }, startId)
         if (startIndex < 0) return null
         return HandoffQueue(siblings = loaded, index = startIndex)
@@ -479,6 +556,16 @@ class PlayerViewModel(
         throw cancellation
     } catch (_: Exception) {
         null
+    }
+
+    /** 批量查库并经统一日志门面降级：失败时按全部缺失处理，避免初始化队列永久停在加载态。 */
+    private suspend fun findItemsByIds(ids: List<Long>): List<MediaItemEntity> = try {
+        repository.getItemsByIds(ids)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        AppLog.w(TAG, "批量加载播放队列媒体失败 count=${ids.size}", error)
+        emptyList()
     }
 
     /** 本次播放页会话内该条目最近位置（离开后返回时恢复播放位置使用）。 */
@@ -735,7 +822,9 @@ class PlayerViewModel(
     }
 
     companion object {
+        private const val TAG = "PlayerViewModel"
         private const val KEY_SESSION_SNAPSHOT = "player_session_snapshot_v1"
+        private const val KEY_ORIENTATION_OVERRIDE = "player_orientation_override_v1"
 
         fun factory(
             repository: MediaRepository,
@@ -743,6 +832,7 @@ class PlayerViewModel(
             resumeRewindMs: Long = 0L,
             playbackEngine: PlaybackEngine? = null,
             settingsRepository: AppSettingsRepository? = null,
+            sleepTimerStorage: SleepTimerStorage = NoOpSleepTimerStorage,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 PlayerViewModel(
@@ -752,6 +842,7 @@ class PlayerViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     playbackEngine = playbackEngine,
                     settingsRepository = settingsRepository,
+                    sleepTimerStorage = sleepTimerStorage,
                 )
             }
         }

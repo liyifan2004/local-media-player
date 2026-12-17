@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（background、border、Box、Column、FlowRow、LazyColumn、itemsIndexed、selectableGroup、toggleable、heightIn）、图标 AppIcons.Undo、ui.components.ChoiceChip、ui.res.stringResource、ui.semantics（Role、heading、semantics、stateDescription）、R.string.player_queue_*、player_repeat_* 与 player_action_done 资源、data.MediaItemEntity、domain.RepeatMode 与同包 QueueItemRow、PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 QueueSheetContent（单一 LazyColumn 承载标题、播放顺序、随机播放、撤销移除、队列表头与队列条目，底部固定「完成」关闭动作；旧媒体/A-B 参数已移除，仅保留一个必需旧参数的 @Deprecated 编译兼容重载）
-[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放为 toggleable(Role.Switch) 芯片；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
+[POS]: ui/player 弹层的播放队列层。整层改为单一 LazyColumn（头部区块与队列 items 同列滚动，不再使用 verticalScroll 嵌套 LazyColumn 或 300dp 限高），弹层高度由内容与 ModalBottomSheet 自适应；标题与分区标题带 heading 语义，循环模式经 selectableGroup 分组，随机播放为 toggleable(Role.Switch) 芯片（开关语义自带状态，不叠加重复 stateDescription）；队列副标题数量经 plurals 资源；撤销移除复用 SheetTextAction（AppTextButton）并仅补充 stateDescription 避免重复朗读；A-B 循环与媒体信息/工具位于 PlayerSettingsSheetContent。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,19 +70,13 @@ fun QueueSheetContent(
     onClose: () -> Unit = {},
 ) {
     val shuffleLabel = stringResource(R.string.player_shuffle)
-    val shuffleStateDescription = stringResource(
+    val queueSubtitle = pluralStringResource(
         if (shuffleEnabled) {
-            R.string.player_shuffle_on_state
+            R.plurals.player_queue_subtitle_shuffle_format
         } else {
-            R.string.player_shuffle_off_state
+            R.plurals.player_queue_subtitle_format
         },
-    )
-    val queueSubtitle = stringResource(
-        if (shuffleEnabled) {
-            R.string.player_queue_subtitle_shuffle_format
-        } else {
-            R.string.player_queue_subtitle_format
-        },
+        items.size,
         items.size,
     )
     val modeHint = stringResource(
@@ -157,7 +152,6 @@ fun QueueSheetContent(
                     ShuffleToggleChip(
                         label = shuffleLabel,
                         checked = shuffleEnabled,
-                        checkedStateDescription = shuffleStateDescription,
                         onToggle = onShuffleToggle,
                     )
                     Spacer(Modifier.height(Spacing.s8))
@@ -275,7 +269,6 @@ fun QueueSheetContent(
 private fun ShuffleToggleChip(
     label: String,
     checked: Boolean,
-    checkedStateDescription: String,
     onToggle: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.small
@@ -285,7 +278,6 @@ private fun ShuffleToggleChip(
             .background(if (checked) appColors.accent else appColors.surfaceElevated)
             .then(if (checked) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
             .toggleable(value = checked, role = Role.Switch, onValueChange = { onToggle() })
-            .semantics { stateDescription = checkedStateDescription }
             .heightIn(min = AppComponentTokens.ChipMinHeight)
             .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
         contentAlignment = Alignment.Center,

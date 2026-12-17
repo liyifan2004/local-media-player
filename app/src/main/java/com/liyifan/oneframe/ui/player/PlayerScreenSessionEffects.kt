@@ -1,17 +1,15 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.ActivityInfo、android.util.Rational、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember、rememberUpdatedState）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine；依赖同包 isCompactDeviceConfiguration、PipModeState、PlayerScreenState、PlayerItemState
-[OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好（仅按 min(宽,高) 判定的紧凑手机且非多窗口，横竖屏切换保持生效），避免首帧后再翻转；PlayerVideoPipEffects 监听 VideoSize 更新 PiP 宽高比并在非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
+[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption）、playback.PlaybackEngine 与 ui.components.isTelevisionUi；依赖同包 isCompactDeviceConfiguration、PipModeState、PlayerScreenState、PlayerItemState
+[OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects（含会话方向覆盖参数）、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 记录初始方向并在 dispose 恢复，经 SideEffect 在组合应用阶段同步写入方向偏好：TV 不应用方向偏好，仅按 min(宽,高) 判定的紧凑手机且非多窗口应用设置方向，会话覆盖（仅本次横竖屏切换）优先于设置并随 ViewModel 配置重建保持；PlayerVideoPipEffects 监听 VideoSize 仅更新 PipModeState 宽高比（完整 PiP 参数与动作统一由 MainActivity 刷新），非视频分支清理；AccessibilityTouchExplorationEffect 监听触摸探索；PiP 进出经状态意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 写入 UI 状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
-import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.pm.ActivityInfo
-import android.util.Rational
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -28,29 +25,36 @@ import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
 import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.ui.components.isTelevisionUi
 
 @Composable
 internal fun PlayerOrientationEffects(
     activity: Activity?,
     orientation: PlayerOrientationOption,
     isInPip: Boolean,
+    sessionOverride: Int? = null,
 ) {
     DisposableEffect(activity) {
         val targetActivity = activity
         val initialOrientation = targetActivity?.requestedOrientation
+        val restoreOrientation = if (sessionOverride != null) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            initialOrientation
+        }
         onDispose {
             if (targetActivity != null &&
-                initialOrientation != null &&
+                restoreOrientation != null &&
                 !targetActivity.isFinishing &&
                 !targetActivity.isDestroyed
             ) {
-                targetActivity.requestedOrientation = initialOrientation
+                targetActivity.requestedOrientation = restoreOrientation
             }
         }
     }
-    // 仅当方向偏好或 PiP 状态变化时在组合应用阶段写入，保证首帧前按偏好排布且不覆盖本页手动横竖屏切换。
-    DisposableEffect(activity, orientation, isInPip) {
-        applyRequestedOrientation(activity, orientation, isInPip)
+    // 仅当方向偏好、PiP 状态或会话覆盖变化时在组合应用阶段写入，保证首帧前按偏好排布。
+    DisposableEffect(activity, orientation, isInPip, sessionOverride) {
+        applyRequestedOrientation(activity, orientation, isInPip, sessionOverride)
         onDispose { }
     }
 }
@@ -59,9 +63,11 @@ private fun applyRequestedOrientation(
     activity: Activity?,
     orientation: PlayerOrientationOption,
     isInPip: Boolean,
+    sessionOverride: Int?,
 ) {
     val targetActivity = activity ?: return
     if (isInPip) return
+    if (isTelevisionUi(targetActivity)) return
     // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑手机（按 min(宽,高) 判定）应用横竖屏偏好。
     val configuration = targetActivity.resources.configuration
     val compactDevice = isCompactDeviceConfiguration(
@@ -69,7 +75,7 @@ private fun applyRequestedOrientation(
         heightDp = configuration.screenHeightDp.toFloat(),
     )
     if (!compactDevice || targetActivity.isInMultiWindowMode) return
-    val requested = orientation.toRequestedOrientation()
+    val requested = sessionOverride ?: orientation.toRequestedOrientation()
     if (targetActivity.requestedOrientation != requested) {
         targetActivity.requestedOrientation = requested
     }
@@ -81,15 +87,11 @@ internal fun PlayerVideoPipEffects(
     player: Player,
     itemId: Long,
     isVideo: Boolean,
-    activity: Activity? = null,
-    isInPip: Boolean = false,
 ) {
     if (!isVideo) {
         SideEffect { PipModeState.clearVideoPlayback() }
         return
     }
-    val currentActivity by rememberUpdatedState(activity)
-    val currentIsInPip by rememberUpdatedState(isInPip)
     DisposableEffect(player, itemId, isVideo) {
         val initialSize = player.videoSize
         PipModeState.setVideoPlayback(
@@ -100,15 +102,8 @@ internal fun PlayerVideoPipEffects(
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val ratio = PipAspectPolicy.computeAspectRatio(videoSize.width, videoSize.height)
+                // 仅更新全局状态；MainActivity 订阅 videoAspectRatio 后统一刷新完整 PiP 参数与动作。
                 PipModeState.setVideoAspectRatio(ratio)
-                if (currentIsInPip) {
-                    runCatching {
-                        val params = PictureInPictureParams.Builder()
-                            .setAspectRatio(Rational(ratio.width, ratio.height))
-                            .build()
-                        currentActivity?.setPictureInPictureParams(params)
-                    }
-                }
             }
         }
         player.addListener(listener)

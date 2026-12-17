@@ -1,20 +1,67 @@
 /*
-[INPUT]: 依赖 Media3 Player、data.AppSettingsRepository、data.MediaItemEntity、domain（IncognitoPolicy、PlaybackSpeedPolicy、SpeedScopePolicy）、playback.PlaybackEngine 与同包 PlayerAutoAdvanceController、PlayerUiState、resetTrackSelection、applyTrackLanguagePreferences
-[OUTPUT]: 导出 internal PlayerBackgroundPlaybackController（setForegroundEndHandler/release；监听共享 ExoPlayer STATE_ENDED，前台处理器存在时转交播放页 UI，否则按实时设置与 ViewModel 队列执行自动连播/单曲重播并立即准备引擎）
-[POS]: ui/player 的后台播放结束协调器。由 PlayerViewModel 在持有引擎与设置仓库时创建并随 ViewModel 存活，不依赖 PlayerScreen 组合；离开播放页到设置/目录后仍执行播完自动连播，回到播放页或配置重建时复用同一引擎准备结果；切集与重播通过已处理的 playRequestId 与前台请求区分。
+[INPUT]: 依赖 Media3 Player、data.AppSettingsRepository、data.MediaItemEntity、domain（IncognitoPolicy、PlaybackSpeedPolicy、SpeedScopePolicy）、playback.PlaybackEngine 与同包 PlayerAutoAdvanceController、PlayerSleepTimerCoordinator、PlayerUiState、resetTrackSelection、applyTrackLanguagePreferences
+[OUTPUT]: 导出 internal PlayerBackgroundPlaybackController（setForegroundEndHandler/release；监听共享 ExoPlayer STATE_ENDED，先按所有权规则与 mediaId 校验归属，前台处理器存在时转交播放页，否则 END_OF_CURRENT 睡眠定时暂停不连播，其他情况按实时设置与 ViewModel 队列执行自动连播/单曲重播并立即准备引擎）、internal shouldHandlePlaybackEndedEvent 纯规则与 internal ActivePlaybackScreenRegistry 前台播放页归属登记
+[POS]: ui/player 的后台播放结束协调器。由 PlayerViewModel 在持有引擎与设置仓库时创建并随 ViewModel 存活，不依赖 PlayerScreen 组合；离开播放页到设置/目录后仍执行播完自动连播与睡眠定时到期暂停；多个播放页实例共享播放器时旧 ViewModel 因非活跃归属且 mediaId 不匹配而静默，防止错误续播旧队列。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import androidx.media3.common.Player
-import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.playback.PlaybackEngine
+import com.liyifan.oneframe.util.AppLog
+
+/**
+ * 播放结束事件归属规则：
+ * - 当前 ViewModel 为活跃播放页时处理；
+ * - 存在其他活跃播放页时静默，避免旧实例（即使残留前台处理器）抢占新播放页的结束事件；
+ * - 无其他活跃播放页时，本页前台处理器或事件媒体 id 与当前条目一致才处理。
+ */
+internal fun shouldHandlePlaybackEndedEvent(
+    eventMediaId: Long?,
+    viewModelItemId: Long?,
+    hasForegroundHandler: Boolean,
+    isActivePlaybackScreen: Boolean,
+    hasOtherActivePlaybackScreen: Boolean,
+): Boolean {
+    if (isActivePlaybackScreen) return true
+    if (hasOtherActivePlaybackScreen) return false
+    if (hasForegroundHandler) return true
+    if (eventMediaId == null || viewModelItemId == null) return false
+    return eventMediaId == viewModelItemId
+}
+
+/** 前台播放页归属登记：同一时刻仅有最近激活的播放页视为活跃，旧页面离开后自动解除。 */
+internal object ActivePlaybackScreenRegistry {
+    private var activeOwner: Any? = null
+
+    @Synchronized
+    fun activate(owner: Any) {
+        activeOwner = owner
+    }
+
+    @Synchronized
+    fun deactivate(owner: Any) {
+        if (activeOwner === owner) activeOwner = null
+    }
+
+    @Synchronized
+    fun isActive(owner: Any): Boolean = activeOwner === owner
+
+    @Synchronized
+    fun hasOtherActive(owner: Any): Boolean = activeOwner != null && activeOwner !== owner
+
+    @Synchronized
+    internal fun clearForTest() {
+        activeOwner = null
+    }
+}
 
 internal class PlayerBackgroundPlaybackController(
     private val engine: PlaybackEngine,
@@ -24,6 +71,9 @@ internal class PlayerBackgroundPlaybackController(
     private val playIndex: (Int) -> Unit,
     private val replayCurrent: (Boolean) -> Unit,
     private val markPlayRequestHandled: (Int) -> Unit,
+    private val sleepTimer: PlayerSleepTimerCoordinator? = null,
+    private val isActivePlaybackScreen: () -> Boolean = { false },
+    private val hasOtherActivePlaybackScreen: () -> Boolean = { false },
 ) {
     private val player = engine.player
     @Volatile
@@ -52,8 +102,23 @@ internal class PlayerBackgroundPlaybackController(
 
     private fun handlePlaybackEnded() {
         val handler = foregroundEndHandler
+        if (!shouldHandlePlaybackEndedEvent(
+                eventMediaId = player.currentMediaItem?.mediaId?.toLongOrNull(),
+                viewModelItemId = currentState().item?.id,
+                hasForegroundHandler = handler != null,
+                isActivePlaybackScreen = isActivePlaybackScreen(),
+                hasOtherActivePlaybackScreen = hasOtherActivePlaybackScreen(),
+            )
+        ) {
+            return
+        }
         if (handler != null) {
             handler()
+            return
+        }
+        if (sleepTimer?.consumeEndOfCurrentStop() == true) {
+            runCatching { player.pause() }
+                .onFailure { AppLog.w(TAG, "睡眠定时播完当前暂停失败", it) }
             return
         }
         val autoAdvance = PlayerAutoAdvanceController(
@@ -75,6 +140,10 @@ internal class PlayerBackgroundPlaybackController(
             showEnded = {},
         )
         autoAdvance.onPlaybackEnded(endedBySleepTimer = false)
+    }
+
+    private companion object {
+        const val TAG = "PlayerBackgroundPlaybackController"
     }
 
     /** 不依赖界面重组，直接将下一条媒体交给共享引擎准备并播放。 */

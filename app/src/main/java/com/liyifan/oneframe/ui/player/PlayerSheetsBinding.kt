@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose runtime.Composable/Stable 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerPolicy、SleepTimerState、SpeedApplyScope）与 R.string.player_timer_end_of_current_short 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions 与七个独立弹层宿主
+[INPUT]: 依赖 Compose runtime.Composable/Stable 与 ui.res.stringResource；依赖 data.MediaItemEntity、domain（AppSettings、SleepTimerPolicy、SleepTimerState、SpeedApplyScope）与 R.string.player_timer_end_of_current_short 资源；依赖同包 PlayerUiState、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerTrackUiState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerScreenActions 与七个独立弹层宿主
 [OUTPUT]: 导出 PlayerSheetsBinding 可组合函数与 PlayerSheetsCallbacks 回调对象（合并队列、录制/截图/分享、导航与偏好回调参数）
 [POS]: ui/player 的弹层绑定层。PlayerScreen 在布局之后调用它并传入 PlayerSheetsCallbacks；只装配七个独立宿主，各弹层数据以 provider lambda 仅在宿主渲染期间读取，隐藏时零状态订阅；映射倍速、音量/均衡器、定时停止、音轨字幕/外挂字幕编码与偏移/外挂歌词、切换失败回调、亮度、播放队列与设置弹层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,6 +10,7 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.R
@@ -48,7 +49,7 @@ internal fun PlayerSheetsBinding(
     itemUi: PlayerItemState,
     sheetStates: PlayerSheetStates,
     sleepTimerState: SleepTimerState,
-    sleepTimer: PlayerSleepTimerState,
+    sleepTimerRemainingTextState: State<String?>,
     trackUiState: PlayerTrackUiState,
     subtitleState: PlayerExternalSubtitleController,
     lyricsState: PlayerLyricsController,
@@ -175,7 +176,7 @@ internal fun PlayerSheetsBinding(
             positionMsProvider = { ui.currentPositionMs },
             durationMsProvider = { ui.durationMs },
             timerLabelProvider = {
-                sleepTimer.remainingText
+                sleepTimerRemainingTextState.value
                     ?: if (SleepTimerPolicy.isEndOfCurrent(sleepTimerState)) timerEndOfCurrentLabel else null
             },
         )

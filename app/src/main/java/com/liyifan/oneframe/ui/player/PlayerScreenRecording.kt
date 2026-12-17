@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource/pluralStringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud
 [OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
-[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化），consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；MediaProjection 授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
+[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化，开关行经 toggleable(Role.Switch) 自带状态语义，不叠加重复 stateDescription，consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；录屏分段结果文案经 plurals 资源；MediaProjection 授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -38,10 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +54,6 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
-import java.util.Locale
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 private const val RECORDING_PREFERENCES_NAME = "player_recording_prefs"
@@ -196,13 +194,6 @@ private fun PlayerRecordingAudioChoiceDialog(
     onDismiss: () -> Unit,
 ) {
     val switchLabel = stringResource(R.string.player_record_audio_switch)
-    val switchState = stringResource(
-        if (recordWithMic) {
-            R.string.player_record_audio_switch_on
-        } else {
-            R.string.player_record_audio_switch_off
-        },
-    )
     AppAlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
@@ -231,8 +222,7 @@ private fun PlayerRecordingAudioChoiceDialog(
                             value = recordWithMic,
                             role = Role.Switch,
                             onValueChange = onRecordWithMicChange,
-                        )
-                        .semantics { stateDescription = switchState },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -283,12 +273,19 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
     val startedText = stringResource(R.string.player_record_screen_started)
     val savedText = stringResource(R.string.player_record_screen_saved)
     val savedAppStorageText = stringResource(R.string.player_record_screen_saved_app_storage)
-    val savedSegmentsTemplate = stringResource(R.string.player_record_screen_saved_segments)
-    val savedSegmentsAppStorageTemplate = stringResource(
-        R.string.player_record_screen_saved_segments_app_storage,
-    )
     val failedText = stringResource(R.string.player_record_screen_failed)
     val permissionDeniedText = stringResource(R.string.player_record_screen_permission_denied)
+    val resultSegmentCount = (result?.segmentCount ?: 1).coerceAtLeast(1)
+    val savedSegmentsText = pluralStringResource(
+        R.plurals.player_record_screen_saved_segments,
+        resultSegmentCount,
+        resultSegmentCount,
+    )
+    val savedSegmentsAppStorageText = pluralStringResource(
+        R.plurals.player_record_screen_saved_segments_app_storage,
+        resultSegmentCount,
+        resultSegmentCount,
+    )
     val context = LocalContext.current
     val preferences = remember(context.applicationContext) {
         context.applicationContext.getSharedPreferences(RECORDING_PREFERENCES_NAME, 0)
@@ -306,16 +303,15 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
             preferences.edit().putLong(KEY_LAST_SHOWN_RESULT_ID, current.id).apply()
         }
         val segmented = current.isSegmented || current.segmentCount > 1
-        val segmentCount = current.segmentCount.coerceAtLeast(1)
         val (icon, text) = when (current.outcome) {
             ScreenRecordingOutcome.STARTED -> successIcon to startedText
             ScreenRecordingOutcome.SAVED -> successIcon to if (segmented) {
-                String.format(Locale.getDefault(), savedSegmentsTemplate, segmentCount)
+                savedSegmentsText
             } else {
                 savedText
             }
             ScreenRecordingOutcome.SAVED_APP_STORAGE -> successIcon to if (segmented) {
-                String.format(Locale.getDefault(), savedSegmentsAppStorageTemplate, segmentCount)
+                savedSegmentsAppStorageText
             } else {
                 savedAppStorageText
             }
