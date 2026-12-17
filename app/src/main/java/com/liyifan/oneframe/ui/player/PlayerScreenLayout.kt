@@ -49,7 +49,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1282,6 +1282,7 @@ private fun Key.isConfirmKey(): Boolean = when (this) {
  * 字幕安全区非快照控制器：保存布局高度与控件参数并以直接调用刷新 SubtitleView，
  * 避免底部控制层高度经 mutableIntStateOf 在布局阶段回写触发整层重组与字幕首帧跳动。
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 private class SubtitleSafeAreaController {
     private var subtitleView: SubtitleView? = null
     private var controlsHeightPx: Int = 0

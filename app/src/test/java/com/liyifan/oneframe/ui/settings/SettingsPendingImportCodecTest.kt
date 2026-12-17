@@ -43,7 +43,7 @@ class SettingsPendingImportCodecTest {
                     positionMs = 42_000L,
                     lastPlayedAt = 1_700_000_000_000L,
                     isFavorite = true,
-                    tags = listOf("课程", "收藏"),
+                    tags = listOf("收藏", "课程"),
                     isHidden = true,
                 ),
             ),

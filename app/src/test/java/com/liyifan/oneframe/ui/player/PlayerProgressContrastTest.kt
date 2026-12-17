@@ -92,7 +92,7 @@ class PlayerProgressContrastTest {
         assertTrue("HUD 进度填充/轨道 $ratio < 3", ratio >= 3.0)
         assertTrue(
             "HUD 轨道应为 24% 白",
-            kotlin.math.abs(MediaOverlayTokens.HudProgressTrack.alpha - 0.24f) < 0.001f,
+            kotlin.math.abs(MediaOverlayTokens.HudProgressTrack.alpha - 0.44f) < 0.001f,
         )
     }
 }

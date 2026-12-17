@@ -98,7 +98,7 @@ class PlayerViewModel(
     private val mediaId: Long,
     private val resumeRewindMs: Long = 0L,
     private val savedStateHandle: SavedStateHandle? = null,
-    playbackEngine: PlaybackEngine? = null,
+    private val playbackEngine: PlaybackEngine? = null,
     private val settingsRepository: AppSettingsRepository? = null,
     sleepTimerStorage: SleepTimerStorage = NoOpSleepTimerStorage,
 ) : ViewModel() {

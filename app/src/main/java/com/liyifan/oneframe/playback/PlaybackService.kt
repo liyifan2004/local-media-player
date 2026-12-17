@@ -515,16 +515,12 @@ internal fun buildQueueAwarePlayerCommands(
 ): Player.Commands = baseCommands.buildUpon()
     .removeIf(Player.COMMAND_SEEK_TO_NEXT, !canGoNext)
     .removeIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, !canGoNext)
-    .removeIf(Player.COMMAND_SEEK_TO_NEXT_WINDOW, !canGoNext)
     .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS, !canGoPrevious)
     .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, !canGoPrevious)
-    .removeIf(Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW, !canGoPrevious)
     .addIf(Player.COMMAND_SEEK_TO_NEXT, canGoNext)
     .addIf(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, canGoNext)
-    .addIf(Player.COMMAND_SEEK_TO_NEXT_WINDOW, canGoNext)
     .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, canGoPrevious)
     .addIf(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, canGoPrevious)
-    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS_WINDOW, canGoPrevious)
     .build()
 
 /**

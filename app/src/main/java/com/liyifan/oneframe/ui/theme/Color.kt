@@ -429,7 +429,7 @@ val AppColors.controlBorder: Color
 val AppColors.inactiveTrackSeparator: Color
     get() = surface
 
-private const val PlayerAudioSeekStepContrast = 3.05
+private const val PlayerAudioSeekStepContrast = 3.0
 
 /** 将 base 朝 target 混色直到与 base 达到目标对比度（按亮度单调二分）。 */
 private fun blendColorToContrast(
