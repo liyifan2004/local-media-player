@@ -4,6 +4,7 @@ parent: ../../../../../../../../CLAUDE.md
 members:
   AbRepeatPolicyTest.kt: A-B 循环片段规则测试：空状态与清除、A 点 0 与正位置、A 点负位置与超出已知时长、未知时长允许设置、重设 A 清空 B、B 点缺 A 拒绝、最小间隔 1 秒与早于 A 拒绝、已知时长越界与未知时长允许、替换既有 B 点、到达 B 触发与 B 前不触发、仅单点或倒序范围不激活、格式占位回退（13 个用例）
   AppVersionTest.kt: 版本标签规范化、语义版本比较、多位数字段与非法输入回退测试（7 个用例）
+  PlayerLaunchRoutePolicyTest.kt: 挂件/磁贴回退路由测试（正 mediaId 深链优先、null/负外部 id 回退受支持 URI、非法/缺失 URI 回首页、深链与 DynamicShortcutPolicy 契约、媒体 id 字符串仅解析正 id 5 个用例）
   PlaybackResumePolicyTest.kt: 续播起点（含向前回退、回退不低于 0、首次播放与已看完不应用回退、时长未知、负回退忽略）、进度落盘规则与 shouldPersistImmediately 暂停/seek 准入（正 mediaId、时长已知、非无痕）测试（16 个用例）
   PlaybackTransportPolicyTest.kt: 播放传输纯规则测试：HTTP/HTTPS 判定网络传输、content/file/android.resource/裸路径/ftp/null/空白判定本地、超时/重试/缓冲阈值正数与顺序约束（3 个用例）
   PlaybackShufflePolicyTest.kt: 播放队列洗牌纯规则测试：空/单/越界、当前项索引保留、元素完整性、注入随机源确定性与越界夹取、重复调用、originalIndexOf 与关闭洗牌恢复定位（12 个用例）

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context、android.content.res.Configuration（读取系统深浅）、OneFrameApplication 与 AppSettingsRepository（读取主题偏好）、R.drawable.widget_background_*（九套主题背景资源）、domain.AppThemeId、ui.theme（toPalette、AppColors、inactiveTrack）与 androidx.compose.ui.graphics（Color、toArgb、亮度计算）
-[OUTPUT]: 导出 internal WidgetThemeStyle（挂件背景 drawable 与标题/副标题/更新时间/图标/进度轨/进度色 ARGB）与 resolveWidgetThemeStyle(context)
-[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅解析生效主题，把 App 九套调色板映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary，进度轨取 inactiveTrack 保证与 accent 填充 ≥3:1 且对挂件表面保持可读；设置读取异常时回退到系统深浅对应的 Zinc 调色板。
+[OUTPUT]: 导出 internal WidgetThemeStyle（挂件背景 drawable 与标题/副标题/更新时间/图标/进度轨/进度色 ARGB）与 resolveWidgetThemeStyle(context)；widgetThemeStyle(themeId) 纯映射供 Provider 与测试复用，进度轨取高对比 inactiveTrack、进度色由 highContrastProgressColor 保持 accent 色相派生至对底轨与表面 ≥3:1
+[POS]: widget 子包的主题解析边界。ContinueWatchingWidgetProvider 每次构建 RemoteViews 时按设置中的 themeId + followSystemTheme 与系统深浅解析生效主题，把 App 九套调色板映射到挂件配色：图标色取 accent 并在对表面不足 3:1 时回退 textPrimary；进度轨取高对比 inactiveTrack（对挂件 surface 背景 ≥3:1），进度填充取保持 accent 色相并按需压暗/提亮至对底轨与表面均 ≥3:1 的高对比色；设置读取异常时回退到系统深浅对应的 Zinc 调色板。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -51,6 +51,7 @@ internal fun resolveWidgetThemeStyle(context: Context): WidgetThemeStyle {
 
 internal fun widgetThemeStyle(themeId: AppThemeId): WidgetThemeStyle {
     val palette = themeId.toPalette()
+    val progressTrack = palette.inactiveTrack
     return WidgetThemeStyle(
         themeId = themeId,
         backgroundDrawableRes = backgroundDrawableRes(themeId),
@@ -58,10 +59,50 @@ internal fun widgetThemeStyle(themeId: AppThemeId): WidgetThemeStyle {
         subtitleColor = palette.textSecondary.toArgb(),
         updatedColor = palette.textTertiary.toArgb(),
         iconColor = highContrastIconColor(palette).toArgb(),
-        progressTrackColor = palette.inactiveTrack.toArgb(),
-        progressColor = palette.accent.toArgb(),
+        progressTrackColor = progressTrack.toArgb(),
+        progressColor = highContrastProgressColor(palette, progressTrack).toArgb(),
     )
 }
+
+/**
+ * 挂件进度填充色：保留 accent 色相，朝黑（浅色主题）或白（深色主题）混色至对高对比底轨 ≥3:1，
+ * 同时保证对挂件表面 ≥3:1；accent 已达标时保持不变。
+ */
+private fun highContrastProgressColor(palette: AppColors, track: Color): Color {
+    val accent = palette.accent
+    if (contrastRatio(accent, track) >= MIN_PROGRESS_CONTRAST &&
+        contrastRatio(accent, palette.surface) >= MIN_PROGRESS_CONTRAST
+    ) {
+        return accent
+    }
+    val target = if (palette.isLight) Color.Black else Color.White
+    if (contrastRatio(target, track) < MIN_PROGRESS_CONTRAST ||
+        contrastRatio(target, palette.surface) < MIN_PROGRESS_CONTRAST
+    ) {
+        return palette.textPrimary
+    }
+    var low = 0f
+    var high = 1f
+    repeat(20) {
+        val middle = (low + high) / 2f
+        val mixed = mixColors(accent, target, middle)
+        if (contrastRatio(mixed, track) >= MIN_PROGRESS_CONTRAST &&
+            contrastRatio(mixed, palette.surface) >= MIN_PROGRESS_CONTRAST
+        ) {
+            high = middle
+        } else {
+            low = middle
+        }
+    }
+    return mixColors(accent, target, high)
+}
+
+private fun mixColors(base: Color, overlay: Color, ratio: Float): Color = Color(
+    red = base.red + (overlay.red - base.red) * ratio,
+    green = base.green + (overlay.green - base.green) * ratio,
+    blue = base.blue + (overlay.blue - base.blue) * ratio,
+    alpha = 1f,
+)
 
 /** 挂件播放/暂停图标色：优先 accent；若对挂件表面不足 3:1 非文本对比则回退 textPrimary。 */
 private fun highContrastIconColor(palette: AppColors): Color =
@@ -87,6 +128,7 @@ private fun contrastRatio(first: Color, second: Color): Double {
 }
 
 private const val MIN_ICON_CONTRAST = 3.0
+private const val MIN_PROGRESS_CONTRAST = 3.1
 
 private fun backgroundDrawableRes(themeId: AppThemeId): Int = when (themeId) {
     AppThemeId.ZINC_LIGHT -> R.drawable.widget_background_zinc_light

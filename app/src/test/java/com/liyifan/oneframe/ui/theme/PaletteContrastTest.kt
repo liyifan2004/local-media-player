@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4；依赖主源码 domain.AppThemeId、ui.theme（AppColors、toPalette）
-[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/缓冲轨与锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、滑块/进度条 inactiveTrack 对 accent ≥3:1 与表面可读性、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充对底轨/底轨对表面对比、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
-[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环对任一表面层跌破 3:1 即失败。
+[OUTPUT]: 导出 PaletteContrastTest（九套主题语义配色 WCAG AA 4.5:1 对比度含 surfaceHigh/Elevated 配对、onError/error、图形色 3:1、媒体遮罩合成对比度与角标遮罩、ScrubTrack/ScrubBufferedTrack/ScrubFill 最坏白帧+底栏遮罩 ≥3:1、HudTrack/HudFill 最坏 HUD 合成底 ≥3:1、锁定遮罩对比、Hero 遮罩单调与不透明度、高对比模式全配对、inactiveTrack/inactiveTrackSeparator 双色轨道表面与 accent ≥3:1、音频页 audioProgressTrack/Buffered/Fill 九套主题 ≥3:1、ColorScheme 角色映射与容器独立性、Snackbar 反色配对与 inversePrimary 区分正文、挂件 WidgetThemeStyle 图标/进度填充/底轨对表面对比 ≥3:1、焦点环颜色与 TV 描边/焦点底色参数、浅深色标记断言）
+[POS]: ui/theme 配色的单元测试门禁。任何调色板改动若让正文、强调色、容器文字、警告或错误色跌破 4.5:1（含 surfaceElevated/surfaceHigh 与媒体遮罩合成后的实际背景），或图形色/焦点环/进度轨道/音频进度/挂件进度对实际容器与最坏合成底跌破 3:1 即失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -470,7 +470,12 @@ class PaletteContrastTest {
     fun media_progress_bar_fill_and_track_remain_distinguishable() {
         val trackOverWhite = blackScrimOver(Color.White, 0.55f)
         val fillRatio = contrast(MediaOverlayTokens.ProgressFill, trackOverWhite)
+        val trackVsThumbnailRatio = contrast(trackOverWhite, Color.White)
         assertTrue("进度条白填充/55%黑底轨对比 $fillRatio < 3", fillRatio >= 3.0)
+        assertTrue(
+            "55%黑底轨对最坏纯白缩略图容器对比 $trackVsThumbnailRatio < 3",
+            trackVsThumbnailRatio >= 3.0,
+        )
     }
 
     private fun alphaOver(foreground: Color, background: Color): Color = Color(
@@ -481,7 +486,7 @@ class PaletteContrastTest {
     )
 
     @Test
-    fun scrub_track_and_buffered_track_stay_readable_over_worst_case_backdrop() {
+    fun scrub_track_buffered_and_fill_meet_contrast_over_worst_case_backdrop() {
         val minBottomScrimAlpha = MediaOverlayTokens.BottomBarScrimStops
             .filter { it.second > 0f }
             .minOf { it.second }
@@ -490,23 +495,54 @@ class PaletteContrastTest {
         val bufferedOverBackdrop = alphaOver(MediaOverlayTokens.ScrubBufferedTrack, brightBackdrop)
         val trackRatio = contrast(trackOverBackdrop, brightBackdrop)
         val bufferedVsTrackRatio = contrast(bufferedOverBackdrop, trackOverBackdrop)
-        val fillVsTrackRatio = contrast(MediaOverlayTokens.OverlayTextPrimary, trackOverBackdrop)
+        val fillVsTrackRatio = contrast(MediaOverlayTokens.ScrubFill, trackOverBackdrop)
+        val fillVsBackdropRatio = contrast(MediaOverlayTokens.ScrubFill, brightBackdrop)
+        val fillVsBufferedRatio = contrast(MediaOverlayTokens.ScrubFill, bufferedOverBackdrop)
         assertTrue(
             "ScrubTrack 在白帧+最低底栏遮罩上对比 $trackRatio < 3（alpha=${MediaOverlayTokens.ScrubTrack.alpha}）",
             trackRatio >= 3.0,
         )
         assertTrue(
-            "ScrubBufferedTrack 与 ScrubTrack 对比 $bufferedVsTrackRatio < 1.5",
-            bufferedVsTrackRatio >= 1.5,
+            "ScrubBufferedTrack 与 ScrubTrack 对比 $bufferedVsTrackRatio < 3",
+            bufferedVsTrackRatio >= 3.0,
         )
         assertTrue(
-            "进度条填充与 ScrubTrack 对比 $fillVsTrackRatio < 3",
+            "ScrubFill 与 ScrubTrack 对比 $fillVsTrackRatio < 3",
             fillVsTrackRatio >= 3.0,
+        )
+        assertTrue(
+            "ScrubFill 与最坏底栏合成底对比 $fillVsBackdropRatio < 3",
+            fillVsBackdropRatio >= 3.0,
+        )
+        assertTrue(
+            "ScrubFill 与 ScrubBufferedTrack 需保持可辨层级 $fillVsBufferedRatio < 1.15",
+            fillVsBufferedRatio >= 1.15,
         )
         assertTrue(
             "ScrubTrack alpha 必须 ≥0.32 且缓冲轨 alpha 高于 ScrubTrack",
             MediaOverlayTokens.ScrubTrack.alpha >= 0.32f &&
                 MediaOverlayTokens.ScrubBufferedTrack.alpha > MediaOverlayTokens.ScrubTrack.alpha,
+        )
+    }
+
+    @Test
+    fun hud_progress_tokens_meet_three_to_one_on_worst_overlay_backdrop() {
+        val worstBackdrop = blackScrimOver(Color.White, 0.78f)
+        val trackOverBackdrop = alphaOver(MediaOverlayTokens.HudTrack, worstBackdrop)
+        val trackRatio = contrast(trackOverBackdrop, worstBackdrop)
+        val fillVsTrackRatio = contrast(MediaOverlayTokens.HudFill, trackOverBackdrop)
+        val fillVsBackdropRatio = contrast(MediaOverlayTokens.HudFill, worstBackdrop)
+        assertTrue(
+            "HudTrack 在 78% 黑 HUD 胶囊底 + 纯白帧合成底上对比 $trackRatio < 3",
+            trackRatio >= 3.0,
+        )
+        assertTrue(
+            "HudFill 与 HudTrack 对比 $fillVsTrackRatio < 3",
+            fillVsTrackRatio >= 3.0,
+        )
+        assertTrue(
+            "HudFill 与最坏 HUD 合成底对比 $fillVsBackdropRatio < 3",
+            fillVsBackdropRatio >= 3.0,
         )
     }
 
@@ -549,33 +585,114 @@ class PaletteContrastTest {
                 fillVsTrackRatio >= 3.0,
             )
             assertTrue(
-                "${themeId.name} 挂件进度底轨对表面对比 $trackVsSurfaceRatio < 1.9",
-                trackVsSurfaceRatio >= 1.9,
+                "${themeId.name} 挂件进度底轨对表面对比 $trackVsSurfaceRatio < 3",
+                trackVsSurfaceRatio >= 3.0,
             )
             assertTrue("${themeId.name} 挂件进度色对比 $progressRatio < 3", progressRatio >= 3.0)
         }
     }
 
     @Test
-    fun inactive_track_meets_accent_contrast_and_surface_readability() {
-        // 当 accent/surface 本身低于 9:1 时，不存在同一实色同时与两者 ≥3:1；
-        // inactiveTrack 在保证对 accent ≥3:1 的前提下取表面可读性上界，再断言表面对比下限。
+    fun inactive_track_and_separator_meet_three_to_one_contrast() {
+        // 6 套主题 accent/surface <9:1，数学上不存在同一实色同时与 accent 和 surface ≥3:1；
+        // 轨道保证对 surface/background/surfaceElevated ≥3:1，双色分隔带（=surface）对 accent 与轨道均 ≥3:1，
+        // 轨道另以亮度差（≥1.5）与低彩度差和 accent 区分；Zinc/Amoled accent 对轨道本身 ≥3:1。
+        fun chroma(color: Color): Float =
+            maxOf(color.red, color.green, color.blue) - minOf(color.red, color.green, color.blue)
         AppThemeId.entries.forEach { themeId ->
             val palette = themeId.toPalette()
+            val separator = palette.inactiveTrackSeparator
+            assertTrue(
+                "${themeId.name} inactiveTrack/surface 对比 ${contrast(palette.inactiveTrack, palette.surface)} < 3",
+                contrast(palette.inactiveTrack, palette.surface) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrack/background 对比 ${contrast(palette.inactiveTrack, palette.background)} < 3",
+                contrast(palette.inactiveTrack, palette.background) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrack/surfaceElevated 对比 ${contrast(palette.inactiveTrack, palette.surfaceElevated)} < 3",
+                contrast(palette.inactiveTrack, palette.surfaceElevated) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} 分隔带必须是 surface 以形成双色间隙",
+                separator == palette.surface,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrackSeparator/inactiveTrack 对比 ${contrast(separator, palette.inactiveTrack)} < 3",
+                contrast(separator, palette.inactiveTrack) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} inactiveTrackSeparator/accent 对比 ${contrast(separator, palette.accent)} < 3",
+                contrast(separator, palette.accent) >= 3.0,
+            )
             val accentRatio = contrast(palette.accent, palette.inactiveTrack)
-            val surfaceRatio = contrast(palette.inactiveTrack, palette.surface)
-            val backgroundRatio = contrast(palette.inactiveTrack, palette.background)
+            val chromaGap = kotlin.math.abs(chroma(palette.accent) - chroma(palette.inactiveTrack))
             assertTrue(
-                "${themeId.name} inactiveTrack/accent 对比 $accentRatio < 3",
-                accentRatio >= 3.0,
+                "${themeId.name} inactiveTrack 与 accent 区分不足：对比 $accentRatio 彩度差 $chromaGap",
+                accentRatio >= 1.5 && (accentRatio >= 3.0 || chromaGap >= 0.15f),
+            )
+        }
+    }
+
+    @Test
+    fun audio_progress_tokens_meet_three_to_one_on_all_surfaces() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val track = palette.audioProgressTrack
+            val buffered = palette.audioProgressBuffered
+            val fill = palette.audioProgressFill
+            listOf(
+                "background" to palette.background,
+                "surface" to palette.surface,
+                "surfaceElevated" to palette.surfaceElevated,
+            ).forEach { (surfaceName, surface) ->
+                assertTrue(
+                    "${themeId.name} audioProgressTrack/$surfaceName 对比 ${contrast(track, surface)} < 3",
+                    contrast(track, surface) >= 3.0,
+                )
+                assertTrue(
+                    "${themeId.name} audioProgressBuffered/$surfaceName 对比 ${contrast(buffered, surface)} < 3",
+                    contrast(buffered, surface) >= 3.0,
+                )
+                assertTrue(
+                    "${themeId.name} audioProgressFill/$surfaceName 对比 ${contrast(fill, surface)} < 3",
+                    contrast(fill, surface) >= 3.0,
+                )
+            }
+            assertTrue(
+                "${themeId.name} audioProgressBuffered/track 对比 ${contrast(buffered, track)} < 3",
+                contrast(buffered, track) >= 3.0,
             )
             assertTrue(
-                "${themeId.name} inactiveTrack/surface 对比 $surfaceRatio < 1.9",
-                surfaceRatio >= 1.9,
+                "${themeId.name} audioProgressFill/track 对比 ${contrast(fill, track)} < 3",
+                contrast(fill, track) >= 3.0,
             )
             assertTrue(
-                "${themeId.name} inactiveTrack/background 对比 $backgroundRatio < 1.8",
-                backgroundRatio >= 1.8,
+                "${themeId.name} audioProgressFill/buffered 层级差 ${contrast(fill, buffered)} < 1.3",
+                contrast(fill, buffered) >= 1.3,
+            )
+        }
+    }
+
+    @Test
+    fun linear_progress_default_track_and_separator_contrast_with_surface_container() {
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val track = palette.inactiveTrack
+            val separator = palette.inactiveTrackSeparator
+            val fill = palette.accent
+            assertTrue(
+                "${themeId.name} AppLinearProgress 轨道对 surface 容器对比 ${contrast(track, palette.surface)} < 3",
+                contrast(track, palette.surface) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} AppLinearProgress 分隔带对轨道对比 ${contrast(separator, track)} < 3",
+                contrast(separator, track) >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} AppLinearProgress 分隔带对 accent 填充对比 ${contrast(separator, fill)} < 3",
+                contrast(separator, fill) >= 3.0,
             )
         }
     }

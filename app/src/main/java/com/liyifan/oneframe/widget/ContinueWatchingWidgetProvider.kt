@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState/AppPreferences/PlaybackStateSnapshot/PlaybackStateSnapshotStore、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（delay、withTimeoutOrNull）
+[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState/AppPreferences/PlaybackStateSnapshot/PlaybackStateSnapshotStore、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.PlayerLaunchRoute、domain.PlayerLaunchRoutePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（delay、withTimeoutOrNull）
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册不导出的 receiver 后由用户重加/调整挂件、系统广播或应用内事件触发 onUpdate（widget info updatePeriodMillis=0，不再 30 分钟周期唤醒）；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程调用 MediaRepository.getRecentHistory(20) 取有界历史，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合进程内轻量快照 PlaybackStateSnapshotStore（onUpdate 不触碰 PlaybackEngine，避免冷启动主线程构造 ExoPlayer）解析，有可播放媒体时显示播放/暂停 ImageButton 并按 WidgetThemeStyle.iconColor 以 setColorFilter 着色（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放时经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起服务后 play()（准备失败不拉起服务直接转交前台播放页；服务拉起后 play() 抛错立即停止服务并回退打开页面，避免留下未进入前台的服务），无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体（prepareAndPlay 抛错时停止新拉起的服务并回退打开页面）；每次播放动作与主线程挂件刷新均回写 PlaybackStateSnapshotStore；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/图标/进度色，图标按主题取高对比色，API 31+ 同时设置进度 tint（accent 填充 + inactiveTrack 底轨）；API 26–30 进度条使用 widget_progress_drawable 固定高对比中性色（底轨对九套主题表面 ≥3:1、填充对底轨 ≥3:1），不依赖系统明暗与 App 主题是否一致，values/widget_colors.xml 与 values-night/widget_colors.xml 保持主题色资源同步；更新入口 updateAll 做 600ms 防抖合并，防抖等待、AppWidgetManager.getAppWidgetIds 与刷新广播均移出主线程到 workScope 执行，主线程调用时仅在播放器已观测或播放服务运行中才写快照；onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带经 AppPreferences 读写的私有随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新），错误文案与到期时间以单个原子引用发布避免并发读写错配。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册不导出的 receiver 后由用户重加/调整挂件、系统广播或应用内事件触发 onUpdate（widget info updatePeriodMillis=0，不再 30 分钟周期唤醒）；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程调用 MediaRepository.getRecentHistory(20) 取有界历史，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合进程内轻量快照 PlaybackStateSnapshotStore（onUpdate 不触碰 PlaybackEngine，避免冷启动主线程构造 ExoPlayer）解析，有可播放媒体时显示播放/暂停 ImageButton 并按 WidgetThemeStyle.iconColor 以 setColorFilter 着色（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放时经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起服务后 play()（准备失败不拉起服务直接转交前台播放页；服务拉起后 play() 抛错立即停止服务并回退打开页面，避免留下未进入前台的服务），无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体（prepareAndPlay 抛错时停止新拉起的服务并回退打开页面）；每次播放动作与主线程挂件刷新均回写 PlaybackStateSnapshotStore；后台拉起服务被系统拒绝时或播放失败时不播放/停止新服务，按 PlayerLaunchRoutePolicy 优先携带 oneframe://player/{mediaId} 深链（PLAY_TARGET 用 target.id、PLAY_CURRENT 读当前 mediaId）打开 MainActivity 保留续播，仅 mediaId 为空或外部媒体才回退受支持外部 URI（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/图标/进度色，图标按主题取高对比色，API 31+ 同时设置进度 tint（高对比派生填充 + 高对比 inactiveTrack 底轨，底轨对挂件背景 ≥3:1、填充对底轨 ≥3:1）；API 26–30 进度条使用 widget_progress_drawable 固定高对比中性色（底轨对九套主题表面 ≥3:1、填充对底轨 ≥3:1），不依赖系统明暗与 App 主题是否一致，values/widget_colors.xml 与 values-night/widget_colors.xml 保持主题色资源同步；更新入口 updateAll 做 600ms 防抖合并，防抖等待、AppWidgetManager.getAppWidgetIds 与刷新广播均移出主线程到 workScope 执行，主线程调用时仅在播放器已观测或播放服务运行中才写快照；onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带经 AppPreferences 读写的私有随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新），错误文案与到期时间以单个原子引用发布避免并发读写错配。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,6 +36,8 @@ import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.PlaybackRestartAction
 import com.liyifan.oneframe.domain.PlaybackRestartPolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.PlayerLaunchRoute
+import com.liyifan.oneframe.domain.PlayerLaunchRoutePolicy
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.WidgetPlaybackAction
 import com.liyifan.oneframe.domain.WidgetPlaybackIcon
@@ -249,14 +251,15 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             }
 
             WidgetPlaybackAction.PLAY_CURRENT -> {
+                val mediaId = currentMediaId(player)
                 val mediaUri = currentMediaUri(player)
                 if (!preparePlayerForPlayback(player)) {
-                    openApp(context, mediaUri)
+                    openApp(context, mediaId = mediaId, mediaUri = mediaUri)
                     return
                 }
                 val wasRunning = PlaybackService.isRunning()
                 if (!PlaybackService.ensureRunning(context)) {
-                    openApp(context, mediaUri)
+                    openApp(context, mediaId = mediaId, mediaUri = mediaUri)
                     return
                 }
                 try {
@@ -265,7 +268,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 } catch (error: RuntimeException) {
                     AppLog.w(TAG, "挂件继续播放失败", error)
                     if (!wasRunning) PlaybackService.stop(context)
-                    openApp(context, mediaUri)
+                    openApp(context, mediaId = mediaId, mediaUri = mediaUri)
                 }
             }
 
@@ -273,7 +276,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 val item = target ?: return
                 val wasRunning = PlaybackService.isRunning()
                 if (!PlaybackService.ensureRunning(context)) {
-                    openApp(context, item.uri)
+                    openApp(context, mediaId = item.id)
                     return
                 }
                 val settings = runCatching {
@@ -306,7 +309,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 } catch (error: RuntimeException) {
                     AppLog.w(TAG, "挂件续播目标失败", error)
                     if (!wasRunning) PlaybackService.stop(context)
-                    openApp(context, item.uri)
+                    openApp(context, mediaId = item.id)
                 }
             }
 
@@ -352,6 +355,10 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             ?.toString()
             ?.takeIf { uri -> ExternalFilePolicy.isSupportedIncomingUri(uri) }
     }.onFailure { AppLog.w(TAG, "读取当前媒体地址失败", it) }.getOrNull()
+
+    private fun currentMediaId(player: Player): Long? = runCatching {
+        PlayerLaunchRoutePolicy.mediaIdFromPlayerString(player.currentMediaItem?.mediaId)
+    }.onFailure { AppLog.w(TAG, "读取当前媒体 id 失败", it) }.getOrNull()
 
     private suspend fun querySnapshot(
         context: Context,
@@ -621,14 +628,35 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         )
     }
 
-    private fun openApp(context: Context, mediaUri: String? = null) {
+    /**
+     * 回退打开 MainActivity：优先携带库内媒体 oneframe://player/{mediaId} 深链保留续播路由，
+     * 仅当 mediaId 为空或外部媒体（≤0）时回退受支持的外部 URI，均无则打开首页。
+     */
+    private fun openApp(
+        context: Context,
+        mediaId: Long? = null,
+        mediaUri: String? = null,
+    ) {
+        val route = PlayerLaunchRoutePolicy.resolve(mediaId = mediaId, mediaUri = mediaUri)
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (!mediaUri.isNullOrBlank() && ExternalFilePolicy.isSupportedIncomingUri(mediaUri)) {
-                action = Intent.ACTION_VIEW
-                data = Uri.parse(mediaUri)
+            when (route) {
+                is PlayerLaunchRoute.LibraryMedia -> {
+                    val deepLink = PlayerLaunchRoutePolicy.deepLinkForLibraryMedia(route.mediaId)
+                    if (deepLink != null) {
+                        action = Intent.ACTION_VIEW
+                        data = Uri.parse(deepLink)
+                    }
+                }
+
+                is PlayerLaunchRoute.ExternalMedia -> {
+                    action = Intent.ACTION_VIEW
+                    data = Uri.parse(route.uri)
+                }
+
+                PlayerLaunchRoute.AppHome -> Unit
             }
         }
         try {

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 JUnit 4 与 java.io.File；读取 AppThemeId、ui.theme 配色表与 app/src/main/res 下各 values 目录 themes.xml、values/colors.xml
-[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1 及布局不使用系统明暗自适应 tint 断言）
+[OUTPUT]: 导出 ThemeResourceConsistencyTest（九套主题在 values / values-v27 / values-v31 的样式定义、导航栏明暗、启动色与强调色资源一致性断言、桌面小组件深浅色资源与 Zinc 调色板字段一致性断言（含 widget_progress_track 对齐 inactiveTrack）、API 26–30 挂件中性进度 drawable 对九套主题表面与填充≥3:1、九套挂件背景 drawable 与调色板 surface 一致且 API 31+ 挂件进度底轨/填充对实际背景与彼此 ≥3:1 及布局不使用系统明暗自适应 tint 断言）
 [POS]: ui/theme 的 Android 资源一致性单元测试门禁。锁定每个 AppThemeId 在 API 27/31 限定目录都有对应样式，纯黑 OLED 冷启动背景与导航栏不会回落到浅色父主题。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.widget.widgetThemeStyle
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -198,6 +199,50 @@ class ThemeResourceConsistencyTest {
         }
         assertWidgetColors("values/widget_colors.xml", AppThemeId.ZINC_LIGHT.toPalette())
         assertWidgetColors("values-night/widget_colors.xml", AppThemeId.ZINC_DARK.toPalette())
+    }
+
+    @Test
+    fun widget_background_drawables_match_palette_surface_and_progress_contrast() {
+        fun relativeLuminance(color: Color): Double {
+            fun channel(value: Float): Double {
+                val linear = value.toDouble()
+                return if (linear <= 0.04045) linear / 12.92 else ((linear + 0.055) / 1.055).pow(2.4)
+            }
+            return 0.2126 * channel(color.red) + 0.7152 * channel(color.green) + 0.0722 * channel(color.blue)
+        }
+        fun contrast(first: Color, second: Color): Double {
+            val firstLuminance = relativeLuminance(first)
+            val secondLuminance = relativeLuminance(second)
+            return (maxOf(firstLuminance, secondLuminance) + 0.05) /
+                (minOf(firstLuminance, secondLuminance) + 0.05)
+        }
+        AppThemeId.entries.forEach { themeId ->
+            val palette = themeId.toPalette()
+            val style = widgetThemeStyle(themeId)
+            val drawable = readResFile("drawable/widget_background_${themeId.storageKey}.xml")
+            val solidMatch = Regex("<solid\\s+android:color=\"(#[0-9A-Fa-f]{8})\"")
+                .find(drawable)
+            assertNotNull("${themeId.name} 挂件背景 drawable 缺少 solid 颜色", solidMatch)
+            val actualBackground = Color(solidMatch!!.groupValues[1].removePrefix("#").toLong(16))
+            assertColorEquals("${themeId.name} 挂件背景 drawable", palette.surface, actualBackground)
+            val track = Color(style.progressTrackColor)
+            val fill = Color(style.progressColor)
+            val trackRatio = contrast(track, actualBackground)
+            val fillVsTrackRatio = contrast(fill, track)
+            val fillVsBackgroundRatio = contrast(fill, actualBackground)
+            assertTrue(
+                "${themeId.name} API 31+ 挂件进度底轨对实际背景 $trackRatio < 3",
+                trackRatio >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} API 31+ 挂件进度填充对底轨 $fillVsTrackRatio < 3",
+                fillVsTrackRatio >= 3.0,
+            )
+            assertTrue(
+                "${themeId.name} API 31+ 挂件进度填充对背景 $fillVsBackgroundRatio < 3",
+                fillVsBackgroundRatio >= 3.0,
+            )
+        }
     }
 
     @Test

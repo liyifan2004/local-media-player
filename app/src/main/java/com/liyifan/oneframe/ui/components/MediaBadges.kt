@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 Compose foundation（background、clip、layout）、shape.CircleShape、material3.Text/MaterialTheme、semantics（progressBarRangeInfo、semantics）；依赖 ui.formatDuration、ui.theme 的 MediaOverlayTokens、AppComponentTokens、Spacing、appColors、inactiveTrack 与等宽数字扩展 tabular()
-[OUTPUT]: 导出 DurationBadge（时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 inactiveTrack、progressColor 取 accent）与 PlaybackProgressBar（续播进度条）
-[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.BadgeScrim 与形状 extraSmall；主题表面上的线性进度条默认用 inactiveTrack 轨道 + accent 填充，未填充轨道与 accent 填充对比 ≥3:1 且对表面保持可读，调用方无需覆写即可受益；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、CircleShape、MediaOverlayTokens.ProgressTrack 55% 黑底轨 + ProgressFill 固定白填充 + 可选叠加轨色），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；后续更新卡片/播放器细条可直接复用 AppLinearProgress 与 ProgressThinHeight。
+[INPUT]: 依赖 Compose foundation（background、Canvas、clip、layout）、geometry（Offset、Size）、shape.CircleShape、material3.Text/MaterialTheme、semantics（progressBarRangeInfo、semantics）；依赖 ui.formatDuration、ui.theme 的 MediaOverlayTokens、AppComponentTokens、Spacing、appColors、inactiveTrack、inactiveTrackSeparator 与等宽数字扩展 tabular()
+[OUTPUT]: 导出 DurationBadge（时长角标）、AppLinearProgress（线性进度条基础组件，默认 surface 场景 trackColor 取 inactiveTrack、progressColor 取 accent、separatorColor 取 inactiveTrackSeparator、showSeparator 可关闭）与 PlaybackProgressBar（续播进度条）
+[POS]: ui/components 的媒体卡片叠加信息组件。首页最近观看/最近播放、目录网格与列表卡片共用，统一角标底色 MediaOverlayTokens.BadgeScrim 与形状 extraSmall；主题表面上的线性进度条默认用高对比 inactiveTrack 轨道（对 surface/background/surfaceElevated ≥3:1）+ accent 填充，并在已播与未激活之间绘制 1dp inactiveTrackSeparator（=surface）双色分隔带，使分隔带对两侧均 ≥3:1，调用方无需覆写即可受益；PlaybackProgressBar 复用 AppLinearProgress 基础组件（ProgressHeight 4dp 胶囊形、CircleShape、MediaOverlayTokens.ProgressTrack 55% 黑底轨 + ProgressFill 固定白填充 + 可选叠加轨色，分隔带透明），并暴露 progressBarRangeInfo(0..1) 供 TalkBack 播报进度；后续更新卡片/播放器细条可直接复用 AppLinearProgress 与 ProgressThinHeight。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,17 +19,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.inactiveTrackSeparator
 import com.liyifan.oneframe.ui.theme.tabular
 
 @Composable
@@ -61,6 +65,8 @@ fun AppLinearProgress(
     trackColor: Color = appColors.inactiveTrack,
     progressColor: Color = appColors.accent,
     trackOverlayColor: Color = Color.Transparent,
+    separatorColor: Color = appColors.inactiveTrackSeparator,
+    showSeparator: Boolean = true,
     shape: Shape = CircleShape,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
@@ -85,6 +91,19 @@ fun AppLinearProgress(
                 .height(height)
                 .background(progressColor),
         )
+        if (showSeparator && separatorColor.alpha > 0f && clamped > 0f && clamped < 1f) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val separatorWidth = AppComponentTokens.ProgressSeparatorWidth.toPx()
+                val boundary = size.width * clamped
+                val left = (boundary - separatorWidth / 2f)
+                    .coerceIn(0f, (size.width - separatorWidth).coerceAtLeast(0f))
+                drawRect(
+                    color = separatorColor,
+                    topLeft = Offset(left, 0f),
+                    size = Size(separatorWidth, size.height),
+                )
+            }
+        }
     }
 }
 
@@ -100,5 +119,6 @@ fun PlaybackProgressBar(
         trackColor = MediaOverlayTokens.ProgressTrack,
         progressColor = MediaOverlayTokens.ProgressFill,
         trackOverlayColor = trackColor,
+        showSeparator = false,
     )
 }

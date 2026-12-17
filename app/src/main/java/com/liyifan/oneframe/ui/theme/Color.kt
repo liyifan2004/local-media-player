@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.compose.material3.darkColorScheme/lightColorScheme/ColorScheme、androidx.compose.ui.graphics.Color、androidx.compose.runtime 的 CompositionLocal；依赖 domain.AppThemeId
-[OUTPUT]: 导出 AppColors（含 isLight 与 borderSubtle、inactiveTrack 未激活轨道 token）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 36% 白、ScrubBufferedTrack 58% 白、ScrubThumbHaloAlpha、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
-[POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1。
+[OUTPUT]: 导出 AppColors（含 isLight、borderSubtle、高对比 inactiveTrack 未激活轨道、audioProgressTrack/audioProgressBuffered/audioProgressFill 音频页进度 token 与 inactiveTrackSeparator 双色分隔派生色）、九套主题调色板（锌白石墨/锌夜石墨/宣纸朱砂/墨夜鎏金/松烟柿渋/月白竹青/藕粉梅子/夜莓酒红/纯黑 OLED）、MediaOverlayTokens（媒体遮罩固定色：PlayIconInk、ProgressTrack、ProgressFill、BadgeScrim、ScrubTrack 38% 白、ScrubBufferedTrack 88% 白、ScrubFill 纯白、ScrubThumbHaloAlpha、HudTrack 44% 白、HudFill 纯白、LockUnlockButtonScrim、LockHintScrim、LockBadgeScrim、OverlayTextPrimary/Secondary、HeroScrimStops、TopBarScrimStops、BottomBarScrimStops、PersistentTitleScrimStops、OverlayPrimary*、OverlayPlayButtonBackground）、AppColors.overlayAccent/overlayWarning（暗底对比度保证）、controlBorder（交互控件边框 ≥3:1）、thumbnailPlaceholderIcon（缩略图占位图标派生色）、withHighContrast（系统高对比度文字增强）、LocalAppColors、appColors 与 AppColors.toColorScheme 扩展（outline 映射 controlBorder，secondary/tertiary/error 容器由调色板混合派生并保持 ≥4.5:1 文字对比，inversePrimary 由 accent 朝高亮/压暗目标混色至对 inverseSurface ≥4.5:1 且不复用正文 onAccent）
+[POS]: ui/theme 的唯一配色真相源。浅色主题使用 lightColorScheme、深色主题使用 darkColorScheme；全部主题不包含蓝色系，三级文字、强调色与警告/错误色在各自背景上均达到 WCAG AA 4.5:1；inactiveTrack 对 surface/background/surfaceElevated ≥3:1，音频页与媒体遮罩进度 token 全部按最坏合成底校准至 ≥3:1。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,8 +25,20 @@ data class AppColors(
     val surfaceHigh: Color,
     val outline: Color,
     val borderSubtle: Color,
-    /** 滑块与线性进度条未激活轨道：与 accent ≥3:1，并在 accent/surface 对比不足 9:1 的数学上限内取最高表面可读性。 */
+    /**
+     * 滑块与线性进度条未激活轨道：对 surface/background/surfaceElevated ≥3:1 的高对比中性色。
+     * 6 套主题 accent/surface <9:1，数学上不存在同时与 accent 和 surface ≥3:1 的单一实色；
+     * 因此轨道取满足表面对比的边界亮度并保持低彩度，与 accent 以亮度差和彩度差区分；
+     * AppLinearProgress 另以 inactiveTrackSeparator（=surface）在已播与未激活之间绘制分隔带，
+     * 使分隔带对 accent 与 inactiveTrack 均 ≥3:1，形成双色轨道。
+     */
     val inactiveTrack: Color,
+    /** 音频页非遮罩进度条底轨：与 inactiveTrack 同值，对 surface/background/surfaceElevated ≥3:1。 */
+    val audioProgressTrack: Color,
+    /** 音频页缓冲段：对底轨 ≥3:1 且对 surface/background ≥3:1 的中性高对比色。 */
+    val audioProgressBuffered: Color,
+    /** 音频页已播段：保持 accent 色相并按需压暗/提亮至对底轨 ≥3:1、对表面 ≥3:1。 */
+    val audioProgressFill: Color,
     val accent: Color,
     val onAccent: Color,
     val accentContainer: Color,
@@ -47,7 +59,10 @@ val ZincLightPalette = AppColors(
     surfaceHigh = Color(0xFFE4E4E7),
     outline = Color(0xFFD4D4D8),
     borderSubtle = Color(0xFFE4E4E7),
-    inactiveTrack = Color(0xFF656568),
+    inactiveTrack = Color(0xFF8C8C8E),
+    audioProgressTrack = Color(0xFF8C8C8E),
+    audioProgressBuffered = Color(0xFF3D3D44),
+    audioProgressFill = Color(0xFF18181B),
     accent = Color(0xFF18181B),
     onAccent = Color(0xFFFAFAFA),
     accentContainer = Color(0xFFF4F4F5),
@@ -68,7 +83,10 @@ val ZincDarkPalette = AppColors(
     surfaceHigh = Color(0xFF27272A),
     outline = Color(0xFF27272A),
     borderSubtle = Color(0xFF3F3F46),
-    inactiveTrack = Color(0xFF909092),
+    inactiveTrack = Color(0xFF666667),
+    audioProgressTrack = Color(0xFF666667),
+    audioProgressBuffered = Color(0xFFD4D4D8),
+    audioProgressFill = Color(0xFFFAFAFA),
     accent = Color(0xFFFAFAFA),
     onAccent = Color(0xFF18181B),
     accentContainer = Color(0xFF27272A),
@@ -89,7 +107,10 @@ val PaperCinnabarPalette = AppColors(
     surfaceHigh = Color(0xFFDDD4C3),
     outline = Color(0xFFCFC4B1),
     borderSubtle = Color(0xFFDDD3C2),
-    inactiveTrack = Color(0xFFCCA593),
+    inactiveTrack = Color(0xFF86807A),
+    audioProgressTrack = Color(0xFF86807A),
+    audioProgressBuffered = Color(0xFF38332C),
+    audioProgressFill = Color(0xFF270C08),
     accent = Color(0xFFA43320),
     onAccent = Color(0xFFFFF7F0),
     accentContainer = Color(0xFFF2D8CC),
@@ -110,7 +131,10 @@ val InkGiltPalette = AppColors(
     surfaceHigh = Color(0xFF302B24),
     outline = Color(0xFF3D362D),
     borderSubtle = Color(0xFF2E2923),
-    inactiveTrack = Color(0xFF6D5638),
+    inactiveTrack = Color(0xFF6F6B65),
+    audioProgressTrack = Color(0xFF6F6B65),
+    audioProgressBuffered = Color(0xFFD1C9B8),
+    audioProgressFill = Color(0xFFF9F1E5),
     accent = Color(0xFFD8A25B),
     onAccent = Color(0xFF2A1907),
     accentContainer = Color(0xFF332414),
@@ -131,7 +155,10 @@ val PinePersimmonPalette = AppColors(
     surfaceHigh = Color(0xFF2C3C33),
     outline = Color(0xFF384A3F),
     borderSubtle = Color(0xFF29382E),
-    inactiveTrack = Color(0xFF5F513F),
+    inactiveTrack = Color(0xFF73756F),
+    audioProgressTrack = Color(0xFF73756F),
+    audioProgressBuffered = Color(0xFFD3D8CD),
+    audioProgressFill = Color(0xFFFFFFFF),
     accent = Color(0xFFE98C60),
     onAccent = Color(0xFF2B1308),
     accentContainer = Color(0xFF3B2217),
@@ -152,7 +179,10 @@ val MoonBambooPalette = AppColors(
     surfaceHigh = Color(0xFFD9DED3),
     outline = Color(0xFFC7CEC1),
     borderSubtle = Color(0xFFDCE1D7),
-    inactiveTrack = Color(0xFFA4BAAB),
+    inactiveTrack = Color(0xFF828683),
+    audioProgressTrack = Color(0xFF828683),
+    audioProgressBuffered = Color(0xFF313934),
+    audioProgressFill = Color(0xFF0D1D17),
     accent = Color(0xFF2F6B53),
     onAccent = Color(0xFFF4FAF4),
     accentContainer = Color(0xFFD3E4D8),
@@ -173,7 +203,10 @@ val RosePlumPalette = AppColors(
     surfaceHigh = Color(0xFFE0D3D7),
     outline = Color(0xFFD4C5CA),
     borderSubtle = Color(0xFFE7DBDF),
-    inactiveTrack = Color(0xFFC49FAC),
+    inactiveTrack = Color(0xFF878283),
+    audioProgressTrack = Color(0xFF878283),
+    audioProgressBuffered = Color(0xFF3F3237),
+    audioProgressFill = Color(0xFF281019),
     accent = Color(0xFF8E3B5B),
     onAccent = Color(0xFFFFF5F8),
     accentContainer = Color(0xFFF0D6DF),
@@ -194,7 +227,10 @@ val NightBerryPalette = AppColors(
     surfaceHigh = Color(0xFF33272C),
     outline = Color(0xFF41323A),
     borderSubtle = Color(0xFF2E2429),
-    inactiveTrack = Color(0xFF6E4852),
+    inactiveTrack = Color(0xFF6F6A6B),
+    audioProgressTrack = Color(0xFF6F6A6B),
+    audioProgressBuffered = Color(0xFFD3C6CA),
+    audioProgressFill = Color(0xFFFAEEF1),
     accent = Color(0xFFE08A9C),
     onAccent = Color(0xFF2E1018),
     accentContainer = Color(0xFF3A1D26),
@@ -223,11 +259,32 @@ object MediaOverlayTokens {
     /** 时长角标底色：64% 黑，固定白字在其上对比度不低于 4.5:1。 */
     val BadgeScrim = Color.Black.copy(alpha = 0.64f)
 
-    /** 视频进度条深色轨道：36% 白，叠在最亮 80% 黑底栏遮罩合成底上仍保持 ≥3:1 非文本对比。 */
-    val ScrubTrack = Color.White.copy(alpha = 0.36f)
+    /**
+     * 视频进度条深色底轨：38% 白，叠在最亮白帧 + 最低 80% 黑底栏遮罩合成底（#333333）上
+     * 对比约 3.22:1，满足非文本 3:1。
+     */
+    val ScrubTrack = Color.White.copy(alpha = 0.38f)
 
-    /** 视频进度条深色缓冲轨道：58% 白，与 ScrubTrack 形成可辨层级。 */
-    val ScrubBufferedTrack = Color.White.copy(alpha = 0.58f)
+    /**
+     * 视频进度条深色缓冲轨道：88% 白，与 ScrubTrack 合成后对比约 3.16:1，
+     * 并在最坏白帧 + 底栏遮罩下对画面保持 ≥3:1。
+     */
+    val ScrubBufferedTrack = Color.White.copy(alpha = 0.88f)
+
+    /**
+     * 视频进度条已播填充：固定纯白，对 ScrubTrack（最坏合成底上）对比约 3.92:1；
+     * 暗色主题不再使用主题强调色作为填充，避免 accent 与高对比底轨不足 3:1。
+     */
+    val ScrubFill = Color.White
+
+    /**
+     * 播放器 HUD 进度条底轨：44% 白，叠在 78% 黑 HUD 胶囊底 + 最坏纯白帧合成底（#383838）上
+     * 对比约 3.65:1；与 HudFill 纯白对比约 3.21:1，九套主题通用。
+     */
+    val HudTrack = Color.White.copy(alpha = 0.44f)
+
+    /** 播放器 HUD 进度条填充：固定纯白，对底轨与最坏 HUD 合成底均 ≥3:1。 */
+    val HudFill = Color.White
 
     /** 拖动时滑块外圈光晕透明度：24% 当前遮罩强调色，由调用方着色。 */
     const val ScrubThumbHaloAlpha: Float = 0.24f
@@ -359,6 +416,14 @@ fun AppColors.withHighContrast(enabled: Boolean): AppColors =
 val AppColors.controlBorder: Color
     get() = textTertiary
 
+/**
+ * 双色进度轨道分隔带：取 surface，使已播 accent 与未激活 inactiveTrack 之间形成 1dp 表面色间隙。
+ * accent/surface 与 inactiveTrack/surface 均已门禁 ≥3:1，因此分隔带对两侧颜色均 ≥3:1；
+ * 用于数学上无法以单一实色同时满足 accent 与 surface ≥3:1 的主题（accent/surface <9:1）。
+ */
+val AppColors.inactiveTrackSeparator: Color
+    get() = surface
+
 /** 缩略图加载占位图标的低强调前景：textTertiary 55% 叠加，仅作装饰不承载信息。 */
 val AppColors.thumbnailPlaceholderIcon: Color
     get() = textTertiary.copy(alpha = 0.55f)
@@ -388,7 +453,10 @@ val AmoledBlackPalette = AppColors(
     surfaceHigh = Color(0xFF242428),
     outline = Color(0xFF3F3F46),
     borderSubtle = Color(0xFF2A2A2E),
-    inactiveTrack = Color(0xFF909092),
+    inactiveTrack = Color(0xFF646464),
+    audioProgressTrack = Color(0xFF646464),
+    audioProgressBuffered = Color(0xFFD4D4D8),
+    audioProgressFill = Color(0xFFFAFAFA),
     accent = Color(0xFFFAFAFA),
     onAccent = Color(0xFF18181B),
     accentContainer = Color(0xFF27272A),

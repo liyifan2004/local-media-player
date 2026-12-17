@@ -86,6 +86,9 @@ private fun animatedColors(
     val outline by transition.animateColor(transitionSpec = { spec }) { it.outline }
     val borderSubtle by transition.animateColor(transitionSpec = { spec }) { it.borderSubtle }
     val inactiveTrack by transition.animateColor(transitionSpec = { spec }) { it.inactiveTrack }
+    val audioProgressTrack by transition.animateColor(transitionSpec = { spec }) { it.audioProgressTrack }
+    val audioProgressBuffered by transition.animateColor(transitionSpec = { spec }) { it.audioProgressBuffered }
+    val audioProgressFill by transition.animateColor(transitionSpec = { spec }) { it.audioProgressFill }
     val accent by transition.animateColor(transitionSpec = { spec }) { it.accent }
     val onAccent by transition.animateColor(transitionSpec = { spec }) { it.onAccent }
     val accentContainer by transition.animateColor(transitionSpec = { spec }) { it.accentContainer }
@@ -104,6 +107,9 @@ private fun animatedColors(
         outline = outline,
         borderSubtle = borderSubtle,
         inactiveTrack = inactiveTrack,
+        audioProgressTrack = audioProgressTrack,
+        audioProgressBuffered = audioProgressBuffered,
+        audioProgressFill = audioProgressFill,
         accent = accent,
         onAccent = onAccent,
         accentContainer = accentContainer,

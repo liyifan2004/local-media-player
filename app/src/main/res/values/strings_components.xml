@@ -22,4 +22,13 @@
     <string name="components_hide_details">收起说明</string>
     <string name="components_show_details_format">查看说明：%1$s</string>
     <string name="components_hide_details_format">收起说明：%1$s</string>
+    <string name="components_filter_tag_label">标签</string>
+    <string name="components_filter_tag_label_selected">标签：%1$s</string>
+    <string name="components_filter_tag_state_hint">点按打开标签菜单</string>
+    <string name="components_filter_all_tags">全部标签</string>
+    <plurals name="components_filter_tag_media_count">
+        <item quantity="one">%1$d 个</item>
+        <item quantity="other">%1$d 个</item>
+    </plurals>
+    <string name="components_filter_selected">已选中</string>
 </resources>

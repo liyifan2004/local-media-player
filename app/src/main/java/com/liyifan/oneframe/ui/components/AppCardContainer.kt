@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Surface、MaterialTheme、foundation BorderStroke、layout ColumnScope/Column/padding、runtime Composable、ui.Modifier、ui.unit.Dp；依赖 ui.theme（AppCard、AppComponentTokens、appColors）
-[OUTPUT]: 导出 AppCardContainer 卡片容器可组合函数（默认 surface 底色，elevated 变体 surfaceElevated；统一 shapes.medium 圆角、CardBorderWidth borderSubtle 描边、NoElevation 零抬升与 AppCard 内边距）
-[POS]: ui/components 的卡片容器统一组件。设置信息卡、关于信息卡、更新摘要卡与播放器设置分区共用，替代各页面重复手写的 Surface + shapes.medium + 1dp borderSubtle 容器；页面只负责内容排版与可选 elevated 变体选择。
+[INPUT]: 依赖 Compose Material3 Surface、MaterialTheme、foundation BorderStroke、layout ColumnScope/Column/fillMaxWidth/padding、runtime Composable、ui.Modifier、ui.unit.Dp；依赖 ui.theme（AppCard、AppComponentTokens、appColors）与同包 AppClickableSurface
+[OUTPUT]: 导出 AppCardContainer 静态卡片容器与 AppCardClickableContainer 可点击卡片容器（默认 surface 底色，elevated 变体 surfaceElevated；统一 shapes.medium 12dp 圆角、CardBorderWidth borderSubtle 描边、NoElevation 零抬升与 AppCard 内边距；可点击变体复用 AppClickableSurface，自动按 shapes.medium 推导 12dp 焦点环圆角）
+[POS]: ui/components 的卡片容器统一组件。设置信息卡、关于信息卡、更新摘要卡与播放器设置分区共用 AppCardContainer，替代各页面重复手写的 Surface + shapes.medium + 1dp borderSubtle 容器；需要整卡可点击/可键盘聚焦时使用 AppCardClickableContainer，经 AppClickableSurface 声明 Role.Button 与 12dp 圆角焦点环；页面只负责内容排版与可选 elevated 变体选择。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,6 +35,32 @@ fun AppCardContainer(
         contentColor = appColors.textPrimary,
         border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
         tonalElevation = AppComponentTokens.NoElevation,
+    ) {
+        Column(
+            modifier = Modifier.padding(padding),
+            content = content,
+        )
+    }
+}
+
+/** 可点击/可聚焦卡片：与 AppCardContainer 同视觉，默认 shapes.medium（12dp）圆角并自动对齐焦点环圆角。 */
+@Composable
+fun AppCardClickableContainer(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    elevated: Boolean = false,
+    padding: Dp = AppCard.padding,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AppClickableSurface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = if (elevated) appColors.surfaceElevated else appColors.surface,
+        contentColor = appColors.textPrimary,
+        border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
     ) {
         Column(
             modifier = Modifier.padding(padding),

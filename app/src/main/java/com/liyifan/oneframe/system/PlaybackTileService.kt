@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
+[INPUT]: 依赖 android.annotation.SuppressLint、android.app.PendingIntent、android.content.Intent、android.graphics.drawable.Icon、android.net.Uri、android.os.Build、android.service.quicksettings.Tile/TileService、android.widget.Toast、Media3 MediaItem/Player/Player.Listener；依赖同包外的 MainActivity、OneFrameApplication、R（tile_* 字符串与 ic_tile_play/ic_tile_pause/ic_tile_playback）、domain.TileStatePolicy/TilePlaybackState/TilePlaybackIcon、domain.PlaybackResumePolicy、domain.PlaybackRestartPolicy/PlaybackRestartAction、domain.ExternalFilePolicy、domain.PlayerLaunchRoute/PlayerLaunchRoutePolicy、data.PlaybackStateSnapshot/PlaybackStateSnapshotStore、playback.PlaybackService
 [OUTPUT]: 导出 PlaybackTileService（快速设置磁贴：展示播放/暂停/无媒体状态与区分图标，点击控制应用级 PlaybackEngine player 播放或暂停并落盘暂停进度，无媒体时打开 MainActivity 选择媒体，失败以 Toast 提示）
-[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，准备失败不拉起服务直接提示并打开前台页面，服务拉起后 play() 抛错时若服务此前未运行则立即停止服务、提示并打开前台页面，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
+[POS]: system 子包的唯一快速设置磁贴入口。AndroidManifest 注册 BIND_QUICK_SETTINGS_TILE 权限服务；onStartListening 优先读取 data.PlaybackStateSnapshotStore 进程内快照并由 TileStatePolicy 解析状态，仅在播放器已观测或 PlaybackService 运行中才访问与挂载 Player.Listener，避免冷启动 QS 面板时主线程构造 ExoPlayer；面板打开期间监听 isPlaying/playbackState/mediaItem 变化并回写快照；点击后刷新状态：继续播放前经 PlaybackRestartPolicy 在 STATE_IDLE 先 prepare()、在 STATE_ENDED 先 seekToDefaultPosition() 回到开头，再经 PlaybackService.ensureRunning 拉起前台播放服务后 play()，准备失败不拉起服务直接提示并打开前台页面，服务拉起后 play() 抛错时若服务此前未运行则立即停止服务、提示并打开前台页面，避免服务启动后不进入播放态触发前台服务超时，后台启动被系统拒绝时按 PlayerLaunchRoutePolicy 优先携带当前库内媒体 oneframe://player/{mediaId} 深链、仅外部媒体携带受支持 URI 打开 MainActivity，暂停直接作用于应用级播放器并在服务未运行时按 PlaybackResumePolicy 立即落盘进度；暂停/播放失败以 Toast 告知用户并记录 AppLog；API 34+ 使用 PendingIntent 版 startActivityAndCollapse，低版本使用 Intent 版；启动与打开失败记录日志不崩溃。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -24,7 +25,10 @@ import com.liyifan.oneframe.data.PlaybackStateSnapshot
 import com.liyifan.oneframe.data.PlaybackStateSnapshotStore
 import com.liyifan.oneframe.domain.PlaybackRestartAction
 import com.liyifan.oneframe.domain.PlaybackRestartPolicy
+import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
+import com.liyifan.oneframe.domain.PlayerLaunchRoute
+import com.liyifan.oneframe.domain.PlayerLaunchRoutePolicy
 import com.liyifan.oneframe.domain.TilePlaybackIcon
 import com.liyifan.oneframe.domain.TilePlaybackState
 import com.liyifan.oneframe.domain.TileStatePolicy
@@ -96,7 +100,7 @@ class PlaybackTileService : TileService() {
                     val prepared = preparePlayerForPlayback(player)
                     if (!prepared) {
                         showPlaybackFailure()
-                        openMainActivity()
+                        openPlayerOrHome(player)
                     } else {
                         val wasRunning = PlaybackService.isRunning()
                         if (PlaybackService.ensureRunning(this)) {
@@ -107,10 +111,10 @@ class PlaybackTileService : TileService() {
                                 AppLog.w(TAG, "磁贴继续播放失败", error)
                                 if (!wasRunning) PlaybackService.stop(this)
                                 showPlaybackFailure()
-                                openMainActivity()
+                                openPlayerOrHome(player)
                             }
                         } else {
-                            openMainActivity()
+                            openPlayerOrHome(player)
                         }
                     }
                 }
@@ -250,12 +254,49 @@ class PlaybackTileService : TileService() {
         }.onFailure { AppLog.w(TAG, "显示磁贴失败提示失败", it) }
     }
 
+    private fun currentMediaId(player: Player): Long? = runCatching {
+        PlayerLaunchRoutePolicy.mediaIdFromPlayerString(player.currentMediaItem?.mediaId)
+    }.onFailure { AppLog.w(TAG, "读取磁贴当前媒体 id 失败", it) }.getOrNull()
+
+    private fun currentMediaUri(player: Player): String? = runCatching {
+        player.currentMediaItem
+            ?.localConfiguration
+            ?.uri
+            ?.toString()
+            ?.takeIf { uri -> ExternalFilePolicy.isSupportedIncomingUri(uri) }
+    }.onFailure { AppLog.w(TAG, "读取磁贴当前媒体地址失败", it) }.getOrNull()
+
+    /** 播放回退统一路由：优先库内 mediaId 深链保留续播，外部媒体才携带原始 URI。 */
+    private fun openPlayerOrHome(player: Player) {
+        openMainActivity(
+            mediaId = currentMediaId(player),
+            mediaUri = currentMediaUri(player),
+        )
+    }
+
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun openMainActivity() {
+    private fun openMainActivity(mediaId: Long? = null, mediaUri: String? = null) {
+        val route = PlayerLaunchRoutePolicy.resolve(mediaId = mediaId, mediaUri = mediaUri)
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
+            when (route) {
+                is PlayerLaunchRoute.LibraryMedia -> {
+                    val deepLink = PlayerLaunchRoutePolicy.deepLinkForLibraryMedia(route.mediaId)
+                    if (deepLink != null) {
+                        action = Intent.ACTION_VIEW
+                        data = Uri.parse(deepLink)
+                    }
+                }
+
+                is PlayerLaunchRoute.ExternalMedia -> {
+                    action = Intent.ACTION_VIEW
+                    data = Uri.parse(route.uri)
+                }
+
+                PlayerLaunchRoute.AppHome -> Unit
+            }
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

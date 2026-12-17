@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Foundation 手势/focusable/Canvas/布局、foundation.interaction.MutableInteractionSource、androidx.compose.ui.geometry、platform.LocalDensity/LocalHapticFeedback/LocalLayoutDirection、ui.unit.LayoutDirection、ui.input.key（Key、KeyEventType、key、onKeyEvent、type）、semantics（progressBarRangeInfo/customActions/stateDescription）、ui.res.stringResource 与 R.string.components_seek_*、kotlinx.coroutines.CancellationException、ui.formatPlaybackTime、ui.theme（颜色、MediaOverlayTokens、AppComponentTokens、AppPlayerLayout、tabular()）与同包 appFocusRing
-[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）
-[POS]: ui/components 的播放器进度条组件。视频使用 MediaOverlayTokens.ScrubTrack（36% 白）/ScrubBufferedTrack（58% 白）深色遮罩轨道（浅色主题 accent 提亮为白），音频页使用主题表面色；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义按 1 秒差值在 SideEffect 中节流写入 snapshot 状态，拖动时实时更新，stateDescription 使用 components_seek_state_format 拼装；气泡宽度取自 BoxWithConstraints 的最大约束宽度，避免布局阶段 onSizeChanged 回写状态。时间气泡与帧预览圆角引用 shapes.small/extraSmall，时间文本单行省略号兜底；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡经方向感知 offset 跟随滑块。
+[OUTPUT]: 导出 PlayerSeekBar 可组合函数（AppComponentTokens.TouchTarget 48dp 触控高度、已播/缓冲/底轨三层轨道、darkBackground 明暗适配、两端 1.2% 磁吸、起步轻触觉反馈、取消回滚、拖动时间气泡最小宽随内容与字体倍率加宽、TalkBack 前进/后退 10 秒自定义动作与状态描述、D-pad 左右键按可配置 keyboardSeekStepMs（默认 10 秒）跳转的焦点支持与聚焦焦点环；轨道与触点分数按布局方向水平镜像）与 internal SemanticProgressThrottle 语义进度节流器
+[POS]: ui/components 的播放器进度条组件。视频轨道使用 MediaOverlayTokens.ScrubTrack 38% 白 / ScrubBufferedTrack 88% 白 / ScrubFill 纯白（最坏白帧+底栏遮罩下 ≥3:1）；音频页使用 appColors.audioProgressTrack / audioProgressBuffered / audioProgressFill 高对比 token；拖动时经 PlayerControlMath.snapSeekFraction 吸附到 0%/100%，指针流取消时调用 onScrubCancel 不提交 seek；无障碍自定义动作优先调用 onAccessibilitySeek 直接定位；非拖动时无障碍进度语义经 SemanticProgressThrottle 在 remember 中按输入键值节流计算（1 秒差值或拖动状态变化才更新，不写 snapshot 状态、无 SideEffect），stateDescription 使用 components_seek_state_format 拼装；气泡宽度以 widthIn(min = AppComponentTokens.ScrubBubbleWidth/ScrubBubblePreviewWidth) 为最小宽，经 Modifier.layout 测量实际宽度后夹取偏移避免溢出，不在布局阶段写状态；时间气泡与帧预览圆角引用 shapes.small/extraSmall，时间文本单行省略号兜底；focusable 与 appFocusRing 共享同一 InteractionSource，聚焦时绘制 AppFocusIndication 焦点描边且不叠加按压覆盖层。LTR 轨道自左向右填充，RTL 轨道自右向左填充且触点 x 映射为 1 - x/width，时间气泡跟随滑块并夹取在条内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -28,10 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
@@ -48,6 +44,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -60,7 +57,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlayerControlMath
@@ -69,7 +65,6 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 import com.liyifan.oneframe.ui.theme.overlayAccent
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.CancellationException
@@ -82,7 +77,7 @@ private const val SEMANTIC_PROGRESS_STEP_MS = 1_000L
 private const val KEYBOARD_SEEK_STEP_MS = 10_000L
 
 /** 无障碍语义进度的节流器：非拖动时仅在位置差异达到 1 秒或拖动状态变化时更新。 */
-private class SemanticProgressThrottle(
+internal class SemanticProgressThrottle(
     initialPositionMs: Long,
     initialScrubbing: Boolean,
 ) {
@@ -103,6 +98,17 @@ private class SemanticProgressThrottle(
     }
 }
 
+/** 拖动气泡水平偏移：居中于目标分数并把气泡完整夹取在进度条宽度内。 */
+internal fun clampSeekBubbleOffset(
+    barWidthPx: Float,
+    bubbleWidthPx: Float,
+    fraction: Float,
+): Float {
+    if (barWidthPx <= 0f || bubbleWidthPx <= 0f) return 0f
+    val maxOffset = (barWidthPx - bubbleWidthPx).coerceAtLeast(0f)
+    return (barWidthPx * fraction - bubbleWidthPx / 2f).coerceIn(0f, maxOffset)
+}
+
 @Composable
 fun PlayerSeekBar(
     positionMs: Long,
@@ -120,8 +126,9 @@ fun PlayerSeekBar(
     keyboardSeekStepMs: Long = KEYBOARD_SEEK_STEP_MS,
 ) {
     val accent = appColors.overlayAccent(darkBackground)
-    val trackColor = if (darkBackground) MediaOverlayTokens.ScrubTrack else appColors.surfaceHigh
-    val bufferedColor = if (darkBackground) MediaOverlayTokens.ScrubBufferedTrack else appColors.controlBorder
+    val trackColor = if (darkBackground) MediaOverlayTokens.ScrubTrack else appColors.audioProgressTrack
+    val bufferedColor = if (darkBackground) MediaOverlayTokens.ScrubBufferedTrack else appColors.audioProgressBuffered
+    val activeColor = if (darkBackground) MediaOverlayTokens.ScrubFill else appColors.audioProgressFill
     val thumbColor = if (darkBackground) MediaOverlayTokens.OverlayTextPrimary else appColors.accent
     val fraction = if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -134,12 +141,8 @@ fun PlayerSeekBar(
         0f
     }
     val semanticThrottle = remember { SemanticProgressThrottle(positionMs, isScrubbing) }
-    var semanticPositionMs by remember { mutableLongStateOf(positionMs) }
-    SideEffect {
-        val updated = semanticThrottle.update(positionMs, isScrubbing)
-        if (updated != semanticPositionMs) {
-            semanticPositionMs = updated
-        }
+    val semanticPositionMs = remember(positionMs, isScrubbing) {
+        semanticThrottle.update(positionMs, isScrubbing)
     }
     val semanticFraction = if (durationMs > 0L) {
         (semanticPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -283,7 +286,7 @@ fun PlayerSeekBar(
             val activeWidth = width * fraction
             if (activeWidth > 0f) {
                 drawRoundRect(
-                    color = accent,
+                    color = activeColor,
                     topLeft = Offset(if (isRtl) width - activeWidth else 0f, trackTop),
                     size = Size(activeWidth, trackHeight),
                     cornerRadius = trackCorner,
@@ -311,14 +314,11 @@ fun PlayerSeekBar(
 
         if (isScrubbing) {
             val hasPreview = scrubPreview != null
-            val bubbleWidth = if (hasPreview) {
+            val minBubbleWidth = if (hasPreview) {
                 AppComponentTokens.ScrubBubblePreviewWidth
             } else {
                 AppComponentTokens.ScrubBubbleWidth
             }
-            val bubbleWidthPx = with(density) { bubbleWidth.toPx() }
-            val maxOffset = (barWidthPx - bubbleWidthPx).coerceAtLeast(0f)
-            val xOffset = (barWidthPx * fraction - bubbleWidthPx / 2f).coerceIn(0f, maxOffset)
             val yOffset = if (hasPreview) {
                 -with(density) { AppComponentTokens.ScrubPreviewLift.toPx() }.roundToInt()
             } else {
@@ -327,8 +327,18 @@ fun PlayerSeekBar(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset { IntOffset(xOffset.roundToInt(), yOffset) }
-                    .width(bubbleWidth)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val xOffset = clampSeekBubbleOffset(
+                            barWidthPx = barWidthPx,
+                            bubbleWidthPx = placeable.width.toFloat(),
+                            fraction = fraction,
+                        )
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(xOffset.roundToInt(), yOffset)
+                        }
+                    }
+                    .widthIn(min = minBubbleWidth)
                     .background(
                         color = appColors.surfaceElevated,
                         shape = MaterialTheme.shapes.small,
