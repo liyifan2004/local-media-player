@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、focusable、interaction.MutableInteractionSource、布局、FlowRow、IntrinsicSize、fillMaxHeight、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.focus（FocusDirection、FocusRequester、focusRequester、onFocusChanged）、LocalFocusManager、runtime（LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、语义（LiveRegionMode、Role、clearAndSetSemantics、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 与 components_loading 字符串资源；依赖 domain（AppIconStyle、AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppCardContainer、AppClickableSurface、AppSecondaryButton、AppSpinner、AppSpinnerDefaults、ChoiceChip、appFocusRingForShape、rememberTelevisionOrKeyboardInput）与 ui.theme（AppColors、AppSpacing、AppIconSize、AppComponentTokens、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow（1dp borderSubtle 描边）、LanguagePreferenceSection、FontScaleSection、AppIconStyleSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件
-[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标（AppIconSize.s20）/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用卡片选择（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不再保留选中强调描边）并在区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述）；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 经 AppClickableSurface 提供焦点环并统一图标（AppIconSize.s20）/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron（AppIconSize.s20 镜像）渲染；SettingsCard 经 AppCardContainer 渲染；selectableCardBorder 为主题卡与图标样式卡共用选中描边动画，图标样式卡焦点环经 rememberAppFocusIndicationForShape 按 shapes.medium 推导，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 与区块描述单选组语义；应用图标样式卡行以 height(IntrinsicSize.Max) 与卡片 fillMaxHeight 保证同行等高，名称允许两行并省略号收尾，切换应用期间禁用点击但卡片保留可聚焦入口（禁用描边改 borderSubtle 1dp、标签文字改 textTertiary，不手写透明度）、迁移原焦点并在完成后回焦当前选中卡，区段标题右侧显示 AppSpinner 加载指示（clearAndSetSemantics 加载中描述），下方合并语义 liveRegion polite 状态行播报 applying/成功文案；选项读屏描述（含语言偏好）经 settings_option_content_description_format 中英模板拼装，不硬编码冒号；SettingLabel 区段标题使用 titleMedium 并带 heading 语义（行标题保持 titleSmall），SwitchRow 的说明常显；可选项组带 selectableGroup 与区块描述，入口计数与备份行使用复数资源，备份结果仅经 Snackbar 播报（内联文本不重复 liveRegion）；主题网格见 SettingsThemeSection.kt，标签资源映射见 SettingsLabelMappings.kt；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -24,6 +24,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -52,17 +54,25 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -102,6 +112,8 @@ import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
 import com.liyifan.oneframe.ui.components.ChoiceChip
+import com.liyifan.oneframe.ui.components.appFocusRingForShape
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.AppCard
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -405,6 +417,57 @@ internal fun AppIconStyleSection(
 ) {
     val sectionTitle = stringResource(R.string.settings_app_icon_title)
     val loadingDescription = stringResource(R.string.components_loading)
+    val applyingMessage = stringResource(R.string.settings_app_icon_applying)
+    val appliedMessage = stringResource(R.string.settings_app_icon_applied)
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val currentTelevisionOrKeyboardInput by rememberUpdatedState(televisionOrKeyboardInput)
+    val focusManager = LocalFocusManager.current
+    val cardFocusRequesters = remember {
+        AppIconStyle.entries.associateWith { FocusRequester() }
+    }
+    val selectedFocusRequester = cardFocusRequesters.getValue(selectedStyle)
+    var focusedStyle by remember { mutableStateOf<AppIconStyle?>(null) }
+    var lastFocusedStyle by remember { mutableStateOf<AppIconStyle?>(null) }
+    var pendingStyle by remember { mutableStateOf<AppIconStyle?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val currentFocusedStyle by rememberUpdatedState(focusedStyle)
+    val currentSelectedStyle by rememberUpdatedState(selectedStyle)
+    val currentSelectedFocusRequester by rememberUpdatedState(selectedFocusRequester)
+    LaunchedEffect(applying) {
+        if (applying) {
+            pendingStyle = currentSelectedStyle
+            statusMessage = applyingMessage
+            val target = lastFocusedStyle
+            if (currentTelevisionOrKeyboardInput && target != null) {
+                withFrameNanos { }
+                runCatching { cardFocusRequesters.getValue(target).requestFocus() }
+            }
+            return@LaunchedEffect
+        }
+        val previousPending = pendingStyle ?: return@LaunchedEffect
+        pendingStyle = null
+        val succeeded = currentSelectedStyle == previousPending
+        statusMessage = if (succeeded) appliedMessage else null
+        if (!currentTelevisionOrKeyboardInput) return@LaunchedEffect
+        val focused = currentFocusedStyle
+        if (focused != null && focused != previousPending) return@LaunchedEffect
+        withFrameNanos { }
+        var restored = currentFocusedStyle == currentSelectedStyle
+        if (!restored) {
+            runCatching { currentSelectedFocusRequester.requestFocus() }
+            withFrameNanos { }
+            restored = currentFocusedStyle == currentSelectedStyle
+        }
+        if (!restored) {
+            withFrameNanos { }
+            runCatching { currentSelectedFocusRequester.requestFocus() }
+            withFrameNanos { }
+            restored = currentFocusedStyle == currentSelectedStyle
+        }
+        if (!restored) {
+            runCatching { focusManager.moveFocus(FocusDirection.Next) }
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -425,6 +488,20 @@ internal fun AppIconStyleSection(
             )
         }
     }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        if (statusMessage != null) {
+            Text(
+                text = statusMessage.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textSecondary,
+                modifier = Modifier.padding(top = Spacing.s4),
+            )
+        }
+    }
     Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
     Row(
         modifier = Modifier
@@ -440,6 +517,15 @@ internal fun AppIconStyleSection(
                 selected = style == selectedStyle,
                 onClick = { onSelect(style) },
                 enabled = !applying,
+                focusRequester = cardFocusRequesters.getValue(style),
+                onFocusChanged = { hasFocus ->
+                    if (hasFocus) {
+                        focusedStyle = style
+                        lastFocusedStyle = style
+                    } else if (focusedStyle == style) {
+                        focusedStyle = null
+                    }
+                },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
@@ -451,6 +537,8 @@ private fun AppIconStyleCard(
     style: AppIconStyle,
     selected: Boolean,
     onClick: () -> Unit,
+    focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -471,6 +559,7 @@ private fun AppIconStyleCard(
     }
     val shape = MaterialTheme.shapes.medium
     val focusIndication = rememberAppFocusIndicationForShape(shape)
+    val disabledFocusInteraction = remember { MutableInteractionSource() }
     val animatedBorder = selectableCardBorder(selected)
     val cardBorder = if (enabled) {
         animatedBorder
@@ -485,6 +574,20 @@ private fun AppIconStyleCard(
         border = cardBorder,
         modifier = modifier
             .clip(shape)
+            .onFocusChanged { onFocusChanged(it.hasFocus) }
+            .focusRequester(focusRequester)
+            .then(
+                if (enabled) {
+                    Modifier
+                } else {
+                    Modifier
+                        .appFocusRingForShape(
+                            interactionSource = disabledFocusInteraction,
+                            shape = shape,
+                        )
+                        .focusable(interactionSource = disabledFocusInteraction)
+                },
+            )
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -495,8 +598,7 @@ private fun AppIconStyleCard(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(Spacing.s8)
-                .alpha(if (enabled) 1f else 0.45f),
+                .padding(Spacing.s8),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -584,13 +686,18 @@ internal fun LanguagePreferenceSection(
     ) {
         SettingsCodec.PREFERRED_LANGUAGE_CODES.forEach { code ->
             val optionLabel = stringResource(preferredLanguageLabelRes(code))
+            val optionDescription = stringResource(
+                R.string.settings_option_content_description_format,
+                title,
+                optionLabel,
+            )
             ChoiceChip(
                 text = optionLabel,
                 selected = selectedCode == code,
                 onClick = { onSelect(code) },
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.semantics {
-                    contentDescription = "$title：$optionLabel"
+                    contentDescription = optionDescription
                 },
             )
         }

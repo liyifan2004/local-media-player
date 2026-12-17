@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、test/testing.KotlinSourceScanner；依赖主源码 ui.settings.themeToPersistOnFollowSystemChange、domain.AppThemeId 与页面源码
-[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、图标卡禁用外观与三处设置对话框标题 heading 源码门禁）
-[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断与设置对话框标题具备 heading 语义。
+[OUTPUT]: 导出 SettingsFollowSystemThemeTest（关闭跟随系统前保存当前生效主题纯规则、概览行 ChevronRight 统一 AppIconSize.s24 token、统计文件夹名允许两行、图标卡禁用外观统一 borderSubtle/textTertiary 无手写透明度与三处设置对话框标题 heading 源码门禁）
+[POS]: test/ui/settings 的交互与外观回归门禁。锁定关闭跟随系统不跳回旧主题、图标尺寸使用既有 token、大字号文件夹名不截断、禁用外观统一 token 且设置对话框标题具备 heading 语义。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -78,9 +78,10 @@ class SettingsFollowSystemThemeTest {
         )
         val components = source("ui/settings/SettingsComponents.kt")
         assertTrue(
-            "图标样式卡禁用时呈现明显禁用外观",
-            components.contains("alpha(if (enabled) 1f else 0.45f)") &&
-                components.contains("if (enabled) appColors.textPrimary else appColors.textTertiary"),
+            "图标样式卡禁用时统一使用 textTertiary 标签色与 borderSubtle 描边，不再叠加手写透明度",
+            components.contains("if (enabled) appColors.textPrimary else appColors.textTertiary") &&
+                components.contains("BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle)") &&
+                !components.contains(".alpha(if (enabled)"),
         )
         listOf(
             "ui/settings/SettingsResetSection.kt",

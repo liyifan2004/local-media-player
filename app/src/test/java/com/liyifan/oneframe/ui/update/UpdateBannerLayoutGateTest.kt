@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、Compose ui.unit.dp、java.io.File、test/testing.KotlinSourceScanner；依赖主源码 update.UpdateUiState、update.shouldAnnounceUpdateStatusInCard、ui.update 的 updateBannerTopOffset/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight 与 ui.navigation.Routes，以及 ui/update/UpdatePrompt.kt、ui/components/AppWindowInsets.kt、AppTopBar.kt、AppTopBarMetrics.kt 源码
-[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由与 TV 纵向过扫描计算横幅偏移的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁，4 个用例）
-[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，并锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面与 TV 纵向过扫描。
+[OUTPUT]: 导出 UpdateBannerLayoutGateTest（全局横幅与设置卡单源 liveRegion 判定；按 Search/Folder/带副标题/普通路由计算横幅偏移且 TV 纵向过扫描只由 appTopSafeInsets 叠加一次的纯规则；横幅读取 CurrentAppRoute.route 与 token 高度并共用 AppTopBarMetrics.computeAppTopBarExpandedHeight 源码门禁，4 个用例）
+[POS]: test/ui/update 的更新提示布局与无障碍门禁。防止横幅与设置卡同时播报同一状态，并锁定横幅按当前路由准确避开搜索输入框、目录副标题顶栏与第二操作行、带副标题页面且不重复叠加 TV 过扫描。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -49,27 +49,26 @@ class UpdateBannerLayoutGateTest {
     }
 
     @Test
-    fun banner_offset_follows_route_chrome_and_tv_overscan() {
+    fun banner_offset_follows_route_chrome_without_double_tv_overscan() {
         val normalTopBar = 64.dp
         val subtitledTopBar = 81.dp
         val searchInput = 72.dp
         val folderActionRow = 52.dp
-        val overscan = 24.dp
 
         assertEquals(
             "普通页面只偏移顶栏内容高度",
             normalTopBar,
-            updateBannerTopOffset(null, normalTopBar, subtitledTopBar, searchInput, folderActionRow, 0.dp),
+            updateBannerTopOffset(null, normalTopBar, subtitledTopBar, searchInput, folderActionRow),
         )
         assertEquals(
             "搜索页需偏移顶栏与搜索输入框高度",
             normalTopBar + searchInput,
-            updateBannerTopOffset(Routes.SEARCH, normalTopBar, subtitledTopBar, searchInput, folderActionRow, 0.dp),
+            updateBannerTopOffset(Routes.SEARCH, normalTopBar, subtitledTopBar, searchInput, folderActionRow),
         )
         assertEquals(
             "目录页需偏移副标题顶栏与第二操作行高度",
             subtitledTopBar + folderActionRow,
-            updateBannerTopOffset(Routes.FOLDER, normalTopBar, subtitledTopBar, searchInput, folderActionRow, 0.dp),
+            updateBannerTopOffset(Routes.FOLDER, normalTopBar, subtitledTopBar, searchInput, folderActionRow),
         )
         assertEquals(
             "带路径参数的目录路由同样按目录结构计算",
@@ -80,23 +79,17 @@ class UpdateBannerLayoutGateTest {
                 subtitledTopBar,
                 searchInput,
                 folderActionRow,
-                0.dp,
             ),
         )
         assertEquals(
             "带副标题页面按副标题顶栏高度偏移",
             subtitledTopBar,
-            updateBannerTopOffset(Routes.TAGS, normalTopBar, subtitledTopBar, searchInput, folderActionRow, 0.dp),
+            updateBannerTopOffset(Routes.TAGS, normalTopBar, subtitledTopBar, searchInput, folderActionRow),
         )
         assertEquals(
-            "TV 纵向过扫描叠加到普通页面偏移",
-            normalTopBar + overscan,
-            updateBannerTopOffset(Routes.HOME, normalTopBar, subtitledTopBar, searchInput, folderActionRow, overscan),
-        )
-        assertEquals(
-            "搜索页与 TV 纵向过扫描共同叠加",
-            normalTopBar + searchInput + overscan,
-            updateBannerTopOffset(Routes.SEARCH, normalTopBar, subtitledTopBar, searchInput, folderActionRow, overscan),
+            "TV 纵向过扫描由 appTopSafeInsets 提供，偏移规则不再叠加第二份",
+            normalTopBar,
+            updateBannerTopOffset(Routes.HOME, normalTopBar, subtitledTopBar, searchInput, folderActionRow),
         )
     }
 
@@ -124,9 +117,9 @@ class UpdateBannerLayoutGateTest {
                 update.contains("updateBannerTopOffset("),
         )
         assertTrue(
-            "横幅必须叠加 TV 纵向过扫描",
-            update.contains("rememberTelevisionOverscanVertical()") &&
-                update.contains("overscanVertical = televisionOverscanVertical"),
+            "TV 纵向过扫描只由 appTopSafeInsets 叠加一次，横幅偏移不再重复叠加",
+            !update.contains("rememberTelevisionOverscanVertical") &&
+                !update.contains("overscanVertical = televisionOverscanVertical"),
         )
         assertTrue(
             "UpdateSettingsCard 必须按全局横幅可见性决定是否声明 liveRegion",

@@ -345,6 +345,9 @@
     <string name="settings_subtitle_preview_title">实时预览</string>
     <string name="settings_subtitle_preview_description">字幕效果实时预览</string>
     <string name="settings_subtitle_preview_sample">字幕预览，样式会即时生效</string>
+    <string name="settings_option_content_description_format">%1$s：%2$s</string>
+    <string name="settings_app_icon_applying">正在切换应用图标…</string>
+    <string name="settings_app_icon_applied">已切换应用图标</string>
 
     <string name="settings_section_help">帮助与功能说明</string>
     <string name="settings_help_entry_subtitle">导入、播放、字幕、标签与备份的入口速查</string>

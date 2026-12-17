@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation 布局（Arrangement、FlowRow、Spacer、fillMaxWidth、height、heightIn）与 selection.selectableGroup；Material3（MaterialTheme）；runtime.Composable；语义 semantics/contentDescription；ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitlePosition、SubtitleStylePolicy）、同包 SettingLabel 与 subtitlePositionLabelRes、ui.components.ChoiceChip、ui.theme（AppSpacing）
 [OUTPUT]: 导出 SubtitlePositionSection（字幕位置三档 ChoiceChip 选择区块）
-[POS]: ui/settings 的字幕安全位置选择控件。SettingsScreen 在字幕分组中调用；FlowRow 换行避免大字体与窄屏截断，selectableGroup 带区块描述语义与 RadioButton 内置选中语义，内容描述含区块名前缀且不重复设置 stateDescription，48dp 最小触达；标题、说明、位置标签经 stringResource 读取设置资源，不持有状态，选中经回调传出。
+[POS]: ui/settings 的字幕安全位置选择控件。SettingsScreen 在字幕分组中调用；FlowRow 换行避免大字体与窄屏截断，selectableGroup 带区块描述语义与 RadioButton 内置选中语义，内容描述经 settings_option_content_description_format 中英资源模板拼接区块名与选项名且不重复设置 stateDescription，48dp 最小触达；标题、说明、位置标签经 stringResource 读取设置资源，不持有状态，选中经回调传出。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -50,6 +50,11 @@ internal fun SubtitlePositionSection(
     ) {
         SubtitleStylePolicy.POSITIONS.forEach { position ->
             val optionLabel = stringResource(subtitlePositionLabelRes(position))
+            val optionDescription = stringResource(
+                R.string.settings_option_content_description_format,
+                sectionTitle,
+                optionLabel,
+            )
             ChoiceChip(
                 text = optionLabel,
                 selected = position == selectedPosition,
@@ -58,7 +63,7 @@ internal fun SubtitlePositionSection(
                 modifier = Modifier
                     .heightIn(min = AppComponentTokens.TouchTarget)
                     .semantics {
-                        contentDescription = "$sectionTitle：$optionLabel"
+                        contentDescription = optionDescription
                     },
             )
         }

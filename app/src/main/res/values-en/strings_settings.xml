@@ -345,6 +345,9 @@
     <string name="settings_subtitle_preview_title">Live preview</string>
     <string name="settings_subtitle_preview_description">Live subtitle style preview</string>
     <string name="settings_subtitle_preview_sample">Subtitle preview, changes apply instantly</string>
+    <string name="settings_option_content_description_format">%1$s: %2$s</string>
+    <string name="settings_app_icon_applying">Switching app icon…</string>
+    <string name="settings_app_icon_applied">App icon updated</string>
 
     <string name="settings_section_help">Help &amp; features</string>
     <string name="settings_help_entry_subtitle">Quick guide to import, playback, subtitles, tags, and backup</string>
