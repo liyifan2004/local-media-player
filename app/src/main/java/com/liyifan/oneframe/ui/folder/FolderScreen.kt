@@ -213,7 +213,7 @@ fun FolderRoute(
             onRemoveSelected = viewModel::removeSelectedMedia,
             onBack = onBack,
         ),
-        snackbarHost = snackbarHost,
+        snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
     )
     if (tagState.visible) {
         FolderTagDialog(
