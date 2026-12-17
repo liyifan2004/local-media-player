@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、FontWeight、TextOverflow、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖 ui.components（ChoiceChip、AppPrimaryButton）、ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
-[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项文案显示当前可见条数；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗保留 liveRegion 与 stateDescription。
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
+[OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗经 AppAlertDialog 并显式设置 containerColor，保留 liveRegion 与 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -273,6 +272,20 @@ internal fun FilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (tags.isNotEmpty() || selectedTagId != null) {
+            TagFilterChip(
+                tags = tags,
+                selectedTagId = selectedTagId,
+                onTagFilterChange = onTagFilterChange,
+            )
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = Spacing.s4)
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(appColors.borderSubtle),
+            )
+        }
         Text(
             text = stringResource(R.string.folder_filter_group_playback),
             style = MaterialTheme.typography.labelMedium,
@@ -329,18 +342,59 @@ internal fun FilterChipsRow(
             onClick = { onOnlyFavoritesChange(!onlyFavorites) },
             role = Role.Checkbox,
         )
-        if (tags.isNotEmpty() || selectedTagId != null) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = Spacing.s4)
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(appColors.borderSubtle),
-            )
-            TagFilterChip(
-                tags = tags,
-                selectedTagId = selectedTagId,
-                onTagFilterChange = onTagFilterChange,
+    }
+}
+
+@Composable
+internal fun ActiveFiltersSummaryRow(
+    playbackFilter: PlaybackFilter,
+    mediaTypeFilter: MediaTypeFilter,
+    onlyFavorites: Boolean,
+    tags: List<TagSummary>,
+    selectedTagId: Long?,
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedTagName = tags.firstOrNull { tag -> tag.id == selectedTagId }?.name
+    val parts = mutableListOf<String>()
+    if (playbackFilter != PlaybackFilter.ALL) parts += playbackFilterLabel(playbackFilter)
+    if (mediaTypeFilter != MediaTypeFilter.ALL) parts += mediaTypeFilterLabel(mediaTypeFilter)
+    if (onlyFavorites) parts += stringResource(R.string.folder_filter_favorites)
+    if (selectedTagName != null) {
+        parts += stringResource(R.string.folder_filter_summary_tag_format, selectedTagName)
+    }
+    if (parts.isEmpty()) return
+    val separator = stringResource(R.string.folder_filter_summary_separator)
+    val summary = stringResource(
+        R.string.folder_filter_summary_format,
+        parts.joinToString(separator),
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                start = AppSpacing.screenHorizontal,
+                end = AppSpacing.screenHorizontal,
+                bottom = Spacing.s4,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = appColors.textSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        AppTextButton(
+            onClick = onClearFilters,
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.folder_clear_filters),
+                style = MaterialTheme.typography.labelMedium,
+                color = appColors.accent,
             )
         }
     }
@@ -358,23 +412,30 @@ internal fun PlayQueueMenu(
 ) {
     val hasMedia = mediaCount > 0
     var menuExpanded by remember { mutableStateOf(false) }
-    val queueStateDescription = stringResource(
-        R.string.folder_play_queue_state_description,
+    val queueStateDescription = pluralStringResource(
+        R.plurals.folder_play_queue_state_description,
+        mediaCount,
         mediaCount,
     )
     val queueContentDescription = stringResource(R.string.folder_play_queue_content_description)
-    val playAllStateDescription = stringResource(
-        R.string.folder_play_all_state_description,
+    val playAllStateDescription = pluralStringResource(
+        R.plurals.folder_play_all_state_description,
+        mediaCount,
         mediaCount,
     )
-    val shuffleAllStateDescription = stringResource(
-        R.string.folder_shuffle_all_state_description,
+    val shuffleAllStateDescription = pluralStringResource(
+        R.plurals.folder_shuffle_all_state_description,
+        mediaCount,
         mediaCount,
     )
     val exportStateDescription = if (exportInProgress) {
         stringResource(R.string.folder_export_playlist_state_exporting)
     } else {
-        stringResource(R.string.folder_export_playlist_state_description, mediaCount)
+        pluralStringResource(
+            R.plurals.folder_export_playlist_state_description,
+            mediaCount,
+            mediaCount,
+        )
     }
     val importStateDescription = if (importInProgress) {
         stringResource(R.string.folder_import_playlist_state_importing)
@@ -457,7 +518,11 @@ internal fun PlayQueueMenu(
                     .semantics { stateDescription = exportStateDescription },
                 text = {
                     Text(
-                        text = stringResource(R.string.folder_export_playlist_format, mediaCount),
+                        text = pluralStringResource(
+                            R.plurals.folder_export_playlist_format,
+                            mediaCount,
+                            mediaCount,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (hasMedia && !exportInProgress) appColors.textPrimary else appColors.textTertiary,
                     )
@@ -748,6 +813,7 @@ internal fun RemoveSelectedMediaDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
         textContentColor = appColors.textSecondary,
         title = {
@@ -771,7 +837,7 @@ internal fun RemoveSelectedMediaDialog(
                     stateDescription = confirmStateDescription
                 },
             ) {
-                Text(confirmText, color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(confirmText, color = appColors.error)
             }
         },
         dismissButton = {
@@ -803,6 +869,7 @@ internal fun MarkUnwatchedConfirmDialog(
         onDismissRequest = onDismiss,
         initialFocus = AlertDialogInitialFocus.DISMISS,
         shape = MaterialTheme.shapes.extraLarge,
+        containerColor = appColors.surfaceElevated,
         titleContentColor = appColors.textPrimary,
         textContentColor = appColors.textSecondary,
         title = {
@@ -828,7 +895,7 @@ internal fun MarkUnwatchedConfirmDialog(
                         stateDescription = confirmStateDescription
                     },
             ) {
-                Text(confirmText, color = appColors.error, fontWeight = FontWeight.SemiBold)
+                Text(confirmText, color = appColors.error)
             }
         },
         dismissButton = {

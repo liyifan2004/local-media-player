@@ -41,9 +41,8 @@
     <string name="home_clear_confirm">Clear</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_delete_folder_dialog_title">Remove imported folder</string>
-    <string name="home_delete_folder_dialog_message">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</string>
-    <string name="home_remove_confirm">Remove %1$d items</string>
-    <string name="home_rename_dialog_title">Rename folder</string>
+
+    <string name="home_rename_dialog_title">Rename display name</string>
     <string name="home_rename_placeholder">Display name</string>
     <string name="home_rename_label">Folder display name</string>
     <string name="home_rename_helper">Only changes the display name in your media library. The original folder location and contents are not changed.</string>
@@ -76,11 +75,12 @@
     <string name="home_network_clear_recent">Clear recent</string>
     <string name="home_network_empty_hint">Played network addresses appear here so you can reuse or favorite them.</string>
 
-    <string name="home_folder_group_title_format">%1$s, %2$d folders</string>
+
     <string name="home_merge_to_parent_format">Merge into “%1$s” (library grouping only)</string>
     <string name="home_folder_action_expand_subfolders">Split into subfolders</string>
         <string name="home_merge_success_format">Merged %1$d folders and %2$d items into “%3$s”</string>
-    <string name="home_expand_success_format">Split into %1$d folders</string>
+    <string name="home_expand_success_format">Split “%1$s” into %2$d folders</string>
+    <string name="home_expand_success_named_fallback_format">Split into %1$d folders</string>
     <string name="home_folder_operation_empty">Nothing to organize</string>
     <string name="home_folder_operation_failed">Could not organize folders. Try again.</string>
     <string name="home_delete_folder_failed">Could not remove the folder. Try again.</string>
@@ -91,7 +91,7 @@
     <string name="home_expand_confirm_message">“%1$s” will be split into separate folders by subfolder. Its media and playback progress are kept.</string>
     <string name="home_expand_confirm_action">Split</string>
     <string name="home_merge_confirm_title">Merge into “%1$s”?</string>
-    <string name="home_merge_confirm_message">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</string>
+
     <string name="home_merge_confirm_action">Merge</string>
     <string name="home_import_result_open_action">Open</string>
     <string name="home_deep_link_invalid_format">Invalid link format. Go back to the home screen and choose media again.</string>
@@ -108,6 +108,13 @@
     <string name="home_network_not_saved_limit">Recent and favorites limit of 20 reached. This link was not saved.</string>
     <string name="home_cancel_rescan">Cancel scan</string>
     <string name="home_rescan_cancelled">Scan cancelled</string>
+    <string name="home_clear_recent_success_format">Cleared %1$d recently played entries</string>
+    <string name="home_clear_recent_restored_format">Restored %1$d recently played entries</string>
+    <string name="home_undo">Undo</string>
+    <string name="home_load_failed_title">Could not read the media library</string>
+    <string name="home_load_failed_description">Something went wrong while reading your library. Try again, or restart the app if the problem persists.</string>
+    <string name="home_retry">Retry</string>
+    <string name="home_rename_use_default">Use default name</string>
 
     <plurals name="home_favorites_count_format">
         <item quantity="one">%1$d item</item>
@@ -138,4 +145,24 @@
         <item quantity="other">%1$d media files</item>
     </plurals>
     <string name="home_meta_separator">, </string>
+
+    <plurals name="home_remove_confirm">
+        <item quantity="one">Remove %1$d item</item>
+        <item quantity="other">Remove %1$d items</item>
+    </plurals>
+
+    <plurals name="home_delete_folder_dialog_message">
+        <item quantity="one">This removes “%1$s” and its %2$d media entry from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</item>
+        <item quantity="other">This removes “%1$s” and its %2$d media entries from your library. Favorites, tag links, and hidden records for these items are removed too. Original files are not deleted; re-importing the same path restores watch history.</item>
+    </plurals>
+
+    <plurals name="home_folder_group_title_format">
+        <item quantity="one">%1$s, %2$d folder</item>
+        <item quantity="other">%1$s, %2$d folders</item>
+    </plurals>
+
+    <plurals name="home_merge_confirm_message">
+        <item quantity="one">%1$d subfolder and its %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</item>
+        <item quantity="other">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy.</item>
+    </plurals>
 </resources>

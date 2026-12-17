@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="folder_selected_count_title">已选 %1$d 项</string>
     <string name="folder_selected_total_duration">总时长 %1$s</string>
     <string name="folder_exit_selection">退出多选</string>
     <string name="folder_title_fallback">文件夹</string>
@@ -36,15 +35,11 @@
     <string name="folder_sort_field_progress">播放进度</string>
     <string name="folder_sort_direction_asc">升序</string>
     <string name="folder_sort_direction_desc">降序</string>
-    <string name="folder_play_queue_state_description">当前可见 %1$d 个媒体，可全部播放、随机播放、导出或导入播放列表</string>
     <string name="folder_play_queue_content_description">播放与播放列表操作</string>
     <string name="folder_play_all">播放全部</string>
-    <string name="folder_play_all_state_description">按当前排序顺序播放全部 %1$d 个媒体</string>
     <string name="folder_shuffle_all">随机播放</string>
-    <string name="folder_shuffle_all_state_description">打乱后播放全部 %1$d 个媒体</string>
     <string name="folder_export_playlist">导出 M3U 播放列表</string>
     <string name="folder_export_playlist_state_exporting">正在导出播放列表</string>
-    <string name="folder_export_playlist_state_description">将当前可见 %1$d 个媒体导出为 M3U 播放列表文件</string>
     <string name="folder_import_playlist">导入 M3U 播放列表</string>
     <string name="folder_import_playlist_state_importing">正在导入播放列表</string>
     <string name="folder_import_playlist_state_description">从 M3U 或 M3U8 播放列表文件匹配当前文件夹媒体并播放</string>
@@ -125,19 +120,17 @@
     <string name="folder_tag_add">添加</string>
     <string name="folder_tag_empty">还没有标签，可在上方新建或到 设置 &gt; 媒体库 &gt; 标签管理</string>
     <string name="folder_tag_close">关闭</string>
-    <string name="folder_rename_dialog_title">重命名显示标题</string>
+    <string name="folder_rename_dialog_title">重命名显示名称</string>
     <string name="folder_rename_placeholder">媒体标题</string>
     <string name="folder_rename_label">媒体显示标题</string>
     <string name="folder_rename_hint">只修改媒体库中的显示标题，不会更改原文件名、路径或文件内容。</string>
     <string name="folder_rename_save_state_description">保存媒体库显示标题</string>
+    <string name="folder_rename_use_default">恢复默认名称</string>
     <string name="folder_saving">保存中…</string>
     <string name="folder_save">保存</string>
     <string name="folder_playlist_import_partial_title">播放列表部分匹配</string>
     <string name="folder_playlist_import_title">导入播放列表</string>
     <string name="folder_playlist_import_confirm_pane_title">播放列表导入确认</string>
-    <string name="folder_playlist_import_matched_count">已匹配 %1$d 个条目</string>
-    <string name="folder_playlist_import_unmatched_suffix">另有 %1$d 个未在当前文件夹找到</string>
-    <string name="folder_playlist_import_duplicate_skipped">已跳过 %1$d 个重复条目</string>
     <string name="folder_playlist_import_confirm_note">确认后将按播放列表顺序播放已匹配条目</string>
     <string name="folder_playlist_import_start_state_description">按播放列表顺序播放已匹配的 %1$d 个条目</string>
     <string name="folder_playlist_import_start">开始播放</string>
@@ -172,7 +165,7 @@
     <string name="folder_playlist_export_success_format">已导出 %1$d 个条目到播放列表</string>
     <string name="folder_playlist_import_failed">读取播放列表失败，请重试</string>
     <string name="folder_playlist_import_too_large">播放列表文件过大</string>
-    <string name="folder_playlist_import_no_match">播放列表中没有找到当前文件夹内的媒体</string>
+    <string name="folder_playlist_import_no_match">播放列表中没有匹配当前文件夹的媒体。外部设备导出的列表仅支持按文件名匹配，本应用导出的列表可通过 URI 精确匹配。</string>
     <string name="folder_tag_filter_removed">该标签已被删除，已清除筛选</string>
     <string name="folder_filter_empty_no_direct_description">当前筛选下没有直属媒体，可进入子文件夹查看，或清除筛选。</string>
     <string name="folder_mark_watched_partial_format">已将 %1$d 项标记为已播完，%2$d 项因时长未知未处理</string>
@@ -181,9 +174,18 @@
     <string name="folder_more_actions">更多操作</string>
     <string name="folder_tag_loading">正在加载标签</string>
     <string name="folder_action_open_folder">打开文件夹</string>
-    <string name="folder_export_playlist_format">导出当前可见 %1$d 项的 M3U 播放列表</string>
     <string name="folder_playlist_import_invalid">不是有效的 M3U/M3U8 播放列表，请选择包含 #EXTM3U 头的文件</string>
     <string name="folder_tag_create_associate_failed">标签已创建，但关联失败，请重试</string>
+    <string name="folder_path_fallback_root">未找到指定子文件夹，已返回根文件夹</string>
+    <string name="folder_load_failed_title">无法加载该文件夹</string>
+    <string name="folder_load_failed_description">读取媒体库时出错，请重试；若问题持续可重启应用。</string>
+    <string name="folder_retry">重试</string>
+    <string name="folder_filter_summary_format">当前筛选：%1$s</string>
+    <string name="folder_filter_summary_tag_format">标签 %1$s</string>
+    <string name="folder_filter_summary_separator">、</string>
+    <string name="folder_playlist_import_fallback_note_format">其中 %1$d 项按文件名匹配</string>
+    <string name="folder_playlist_import_unmatched_list_title">未匹配条目：</string>
+    <string name="folder_playlist_import_unmatched_more_format">另有 %1$d 项未显示</string>
 
     <plurals name="folder_count_format">
         <item quantity="one">%1$d 个</item>
@@ -218,6 +220,51 @@
     <plurals name="folder_tag_row_media_count">
         <item quantity="one">%1$d 个媒体</item>
         <item quantity="other">%1$d 个媒体</item>
+    </plurals>
+
+    <plurals name="folder_selected_count_title">
+        <item quantity="one">已选 %1$d 项</item>
+        <item quantity="other">已选 %1$d 项</item>
+    </plurals>
+
+    <plurals name="folder_play_queue_state_description">
+        <item quantity="one">当前可见 %1$d 个媒体，可全部播放、随机播放、导出或导入播放列表</item>
+        <item quantity="other">当前可见 %1$d 个媒体，可全部播放、随机播放、导出或导入播放列表</item>
+    </plurals>
+
+    <plurals name="folder_play_all_state_description">
+        <item quantity="one">按当前排序顺序播放全部 %1$d 个媒体</item>
+        <item quantity="other">按当前排序顺序播放全部 %1$d 个媒体</item>
+    </plurals>
+
+    <plurals name="folder_shuffle_all_state_description">
+        <item quantity="one">打乱后播放全部 %1$d 个媒体</item>
+        <item quantity="other">打乱后播放全部 %1$d 个媒体</item>
+    </plurals>
+
+    <plurals name="folder_export_playlist_state_description">
+        <item quantity="one">将当前可见 %1$d 个媒体导出为 M3U 播放列表文件</item>
+        <item quantity="other">将当前可见 %1$d 个媒体导出为 M3U 播放列表文件</item>
+    </plurals>
+
+    <plurals name="folder_export_playlist_format">
+        <item quantity="one">导出当前可见 %1$d 项的 M3U 播放列表</item>
+        <item quantity="other">导出当前可见 %1$d 项的 M3U 播放列表</item>
+    </plurals>
+
+    <plurals name="folder_playlist_import_matched_count">
+        <item quantity="one">已匹配 %1$d 个条目</item>
+        <item quantity="other">已匹配 %1$d 个条目</item>
+    </plurals>
+
+    <plurals name="folder_playlist_import_unmatched_suffix">
+        <item quantity="one">另有 %1$d 个未在当前文件夹找到</item>
+        <item quantity="other">另有 %1$d 个未在当前文件夹找到</item>
+    </plurals>
+
+    <plurals name="folder_playlist_import_duplicate_skipped">
+        <item quantity="one">已跳过 %1$d 个重复条目</item>
+        <item quantity="other">已跳过 %1$d 个重复条目</item>
     </plurals>
 
     <plurals name="folder_tag_dialog_subtitle">

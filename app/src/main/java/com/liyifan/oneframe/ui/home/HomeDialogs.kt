@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局、键盘选项/动作）、Material3（MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text，输入框持久 label 与 label 配色）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion）、ui.res.stringResource 与 R.string.home_* 首页字符串资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
+[INPUT]: 依赖 Compose foundation（布局、verticalScroll、imePadding、键盘选项/动作）、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppTextButton、AppStatusMessage）、runtime（LaunchedEffect、rememberSaveable、状态）、focus（FocusRequester）、semantics（liveRegion/error）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals.home_* 首页资源、domain.FolderAliasPolicy、ui.folder.folderAliasErrorMessage、ui.theme（appColors、Spacing）；依赖同包 FolderSummary 与 HomeMessage（来自 HomeViewModel）；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 ClearRecentDialog、DeleteFolderDialog、RenameFolderDialog、FolderOrganizeConfirmDialog 与 homeMessageText
-[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，确认按钮显示移除数量；重命名弹窗在字段上关联 error 语义，校验或服务端失败时聚焦输入框；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；三个原有弹窗经 AppAlertDialog 包装。
+[POS]: ui/home 的弹窗层。HomeRoute 在清空最近播放、移除文件夹、重命名文件夹或整理文件夹请求时渲染；移除确认文案说明收藏/标签/隐藏记录一并移除且重新导入可恢复观看记录，数量文案使用复数资源；重命名弹窗使用 AppOutlinedTextField 并在字段上关联 error 语义，校验或服务端失败时聚焦输入框，支持一键恢复默认名称，内容可滚动并 imePadding 避让键盘；整理确认弹窗统一经 AppAlertDialog 并默认聚焦取消；三个原有弹窗经 AppAlertDialog 包装。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.home
 
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,12 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.FolderAliasPolicy
@@ -47,7 +49,6 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
 
 /** 按当前语言资源解析首页消息文案。 */
 @Composable
@@ -86,7 +87,6 @@ internal fun ClearRecentDialog(
                 Text(
                     stringResource(R.string.home_clear_confirm),
                     color = appColors.error,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
@@ -127,8 +127,9 @@ internal fun DeleteFolderDialog(
         },
         text = {
             Text(
-                text = stringResource(
-                    R.string.home_delete_folder_dialog_message,
+                text = pluralStringResource(
+                    R.plurals.home_delete_folder_dialog_message,
+                    mediaCount,
                     displayName,
                     mediaCount,
                 ),
@@ -138,9 +139,12 @@ internal fun DeleteFolderDialog(
         confirmButton = {
             AppTextButton(onClick = onConfirm) {
                 Text(
-                    stringResource(R.string.home_remove_confirm, mediaCount),
+                    pluralStringResource(
+                        R.plurals.home_remove_confirm,
+                        mediaCount,
+                        mediaCount,
+                    ),
                     color = appColors.error,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
@@ -205,8 +209,12 @@ internal fun RenameFolderDialog(
             )
         },
         text = {
-            Column {
-                OutlinedTextField(
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+            ) {
+                AppOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
@@ -221,20 +229,8 @@ internal fun RenameFolderDialog(
                     enabled = !busy,
                     singleLine = true,
                     isError = errorMessage != null,
-                    label = {
-                        Text(
-                            text = stringResource(R.string.home_rename_label),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.home_rename_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textTertiary,
-                        )
-                    },
-                    shape = MaterialTheme.shapes.small,
+                    label = stringResource(R.string.home_rename_label),
+                    placeholder = stringResource(R.string.home_rename_placeholder),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
@@ -246,24 +242,6 @@ internal fun RenameFolderDialog(
                                 runCatching { focusRequester.requestFocus() }
                             }
                         },
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = appColors.textPrimary,
-                        unfocusedTextColor = appColors.textPrimary,
-                        errorTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceElevated,
-                        unfocusedContainerColor = appColors.surfaceElevated,
-                        errorContainerColor = appColors.surfaceElevated,
-                        focusedBorderColor = appColors.accent,
-                        unfocusedBorderColor = appColors.controlBorder,
-                        errorBorderColor = appColors.error,
-                        cursorColor = appColors.accent,
-                        errorCursorColor = appColors.error,
-                        focusedLabelColor = appColors.textSecondary,
-                        unfocusedLabelColor = appColors.textTertiary,
-                        errorLabelColor = appColors.error,
-                        focusedPlaceholderColor = appColors.textTertiary,
-                        unfocusedPlaceholderColor = appColors.textTertiary,
                     ),
                 )
                 if (errorMessage != null) {
@@ -279,6 +257,26 @@ internal fun RenameFolderDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )
+                val defaultFolderName = FolderAliasPolicy.displayName("", summary.folder.sourcePath)
+                if (
+                    defaultFolderName != FolderAliasPolicy.FALLBACK_NAME &&
+                    FolderAliasPolicy.normalizeAlias(name) != defaultFolderName
+                ) {
+                    AppTextButton(
+                        onClick = {
+                            name = defaultFolderName
+                            resultError = null
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.heightIn(min = Spacing.s48),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_rename_use_default),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (busy) appColors.textTertiary else appColors.accent,
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
@@ -292,7 +290,6 @@ internal fun RenameFolderDialog(
                         if (busy) R.string.home_rename_saving else R.string.home_rename_save,
                     ),
                     color = if (canSubmit) appColors.accent else appColors.textTertiary,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
@@ -348,7 +345,6 @@ internal fun FolderOrganizeConfirmDialog(
                 Text(
                     text = confirmLabel,
                     color = appColors.accent,
-                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、verticalScroll/imePadding、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
+[INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、verticalScroll/imePadding、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设并标明点击即创建；新建输入框支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态使用 AppSpinner 并带 liveRegion；标签行三态切换、初始焦点与 focusRestorer 保持不变。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设并标明点击即创建；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态使用 AppSpinner 并带 liveRegion；标签 LazyColumn 显式提供 contentType，标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -35,13 +35,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -78,6 +75,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -211,7 +209,7 @@ internal fun FolderTagDialog(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = newTagName,
                     onValueChange = {
                         newTagName = it
@@ -227,40 +225,10 @@ internal fun FolderTagDialog(
                     enabled = interactionEnabled,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitNewTag() }),
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.folder_tag_new_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = appColors.textTertiary,
-                        )
-                    },
+                    placeholder = stringResource(R.string.folder_tag_new_placeholder),
                     isError = createError != null,
-                    label = {
-                        Text(
-                            text = stringResource(R.string.folder_tag_new_label),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                    shape = MaterialTheme.shapes.small,
+                    label = stringResource(R.string.folder_tag_new_label),
                     textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = appColors.textPrimary,
-                        unfocusedTextColor = appColors.textPrimary,
-                        errorTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceElevated,
-                        unfocusedContainerColor = appColors.surfaceElevated,
-                        errorContainerColor = appColors.surfaceElevated,
-                        focusedBorderColor = appColors.accent,
-                        unfocusedBorderColor = appColors.controlBorder,
-                        errorBorderColor = appColors.error,
-                        cursorColor = appColors.accent,
-                        errorCursorColor = appColors.error,
-                        focusedLabelColor = appColors.textSecondary,
-                        unfocusedLabelColor = appColors.textTertiary,
-                        errorLabelColor = appColors.error,
-                        focusedPlaceholderColor = appColors.textTertiary,
-                        unfocusedPlaceholderColor = appColors.textTertiary,
-                    ),
                 )
                 AppPrimaryButton(
                     text = stringResource(R.string.folder_tag_add),
@@ -321,7 +289,11 @@ internal fun FolderTagDialog(
                             .heightIn(max = 360.dp)
                             .focusRestorer(),
                     ) {
-                        items(items = state.tags, key = { tag -> tag.id }) { tag ->
+                        items(
+                            items = state.tags,
+                            key = { tag -> tag.id },
+                            contentType = { "tag-row" },
+                        ) { tag ->
                             FolderTagRow(
                                 tag = tag,
                                 selection = TagPolicy.tagSelectionState(

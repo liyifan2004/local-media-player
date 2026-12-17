@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、foundation、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源、ui.components（DurationBadge、MediaThumbnail、PlaybackProgressBar、SectionHeader）、ui.formatDuration、ui.theme、ui.focus.focusRestorer、data.MediaItemEntity、domain；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 internal 可组合 RecentRail、FavoriteCard、RecentCard 与 internal 可组合 FavoritesRail（带「查看全部」入口回调）；文件内私有可组合 homeFavoriteLocationLabel
-[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时展示已播放进度文本，卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 挂 focusRestorer 并区分 contentType；缩略图不叠双层描边；全部可见文案取自字符串/复数资源。
+[POS]: ui/home 的横向轨道层。最近播放轨道标题行「查看全部」与错误色「清空」拉开间距；收藏卡片在续播时展示已播放进度文本，卡片点击暴露 Role.Button 与 onClickLabel；两条 LazyRow 使用 items(list) 重载、挂 focusRestorer 并区分 contentType；缩略图不叠双层描边且图标尺寸取 AppIconSize，进度轨道取 MediaOverlayTokens.ProgressTrack；全部可见文案取自字符串/复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +53,7 @@ import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 
@@ -108,11 +108,10 @@ internal fun RecentRail(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
             items(
-                count = items.size,
-                key = { index -> items[index].id },
+                items = items,
+                key = { item -> item.id },
                 contentType = { "recent-card" },
-            ) { index ->
-                val item = items[index]
+            ) { item ->
                 RecentCard(item = item, onClick = { onPlayItem(item.id) })
             }
         }
@@ -158,11 +157,10 @@ internal fun FavoritesRail(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         ) {
             items(
-                count = items.size,
-                key = { index -> items[index].id },
+                items = items,
+                key = { item -> item.id },
                 contentType = { "favorite-card" },
-            ) { index ->
-                val item = items[index]
+            ) { item ->
                 FavoriteCard(
                     item = item,
                     folderName = folderNames[item.folderId].orEmpty(),
@@ -222,7 +220,7 @@ internal fun FavoriteCard(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
+                iconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
                 showBorder = false,
             )
             if (item.durationMs > 0L) {
@@ -236,7 +234,7 @@ internal fun FavoriteCard(
             if (progress > 0f) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    trackColor = MediaOverlayTokens.ProgressTrack,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -320,7 +318,7 @@ internal fun RecentCard(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
+                iconSize = com.liyifan.oneframe.ui.theme.AppIconSize.s24,
                 showBorder = false,
             )
             if (item.durationMs > 0L) {
@@ -334,7 +332,7 @@ internal fun RecentCard(
             if (progress > 0f) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    trackColor = MediaOverlayTokens.ProgressTrack,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }

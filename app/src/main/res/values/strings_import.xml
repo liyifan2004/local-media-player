@@ -28,12 +28,15 @@
     <string name="import_import_to_library">导入到媒体库</string>
     <string name="import_limited_access_message">当前只能读取已授权的媒体（例如仅视频、部分视频或音频）。视频与音频权限分开授权，如需导入更多内容，请开启全部访问权限。</string>
     <string name="import_go_to_settings">去设置</string>
+    <string name="import_select_more_videos">选择更多视频</string>
+    <string name="import_cancel_scan">取消扫描</string>
+    <string name="import_scan_cancelled">已取消扫描</string>
     <string name="import_state_covered_by_ancestor">已包含在上级文件夹中</string>
     <string name="import_state_selected">已选中</string>
     <string name="import_state_unselected">未选中</string>
     <string name="import_marker_imported">已导入</string>
     <string name="import_marker_ancestor_imported">已包含在已导入中</string>
-    <string name="import_current_folder_format">当前文件夹 · %1$s</string>
+    <string name="import_current_folder_format">当前文件夹：%1$s</string>
     <string name="import_current_folder_covered">已包含在上级所选文件夹中</string>
     <string name="import_current_folder_selected">将导入此文件夹及全部子文件夹</string>
     <string name="import_current_folder_unselected">勾选后导入此文件夹及全部子文件夹</string>
@@ -46,17 +49,11 @@
     <string name="import_search_no_results_description">换个关键词试试，或清除搜索查看全部文件夹。</string>
     <string name="import_search_results_title">搜索结果</string>
     <string name="import_result_no_media">没有可导入的媒体文件</string>
-    <string name="import_result_folders_imported_and_reused">已导入 %1$d 个新文件夹，补充 %2$d 个已有文件夹</string>
-    <string name="import_result_folders_imported">已导入 %1$d 个文件夹</string>
     <string name="import_result_folders_reused">所选文件夹已在媒体库中</string>
     <string name="import_result_separator">，</string>
-    <string name="import_result_file_imported_and_skipped">新增 %1$d 个媒体文件，跳过 %2$d 个已存在的</string>
-    <string name="import_result_file_imported">新增 %1$d 个媒体文件</string>
-    <string name="import_result_file_skipped">%1$d 个媒体文件都已在媒体库中</string>
     <string name="import_permission_denied_soft_message">已拒绝访问。允许访问媒体后才能选择要导入的文件夹；也可以暂时返回媒体库。</string>
     <string name="import_permission_skip">暂不授权，返回媒体库</string>
     <string name="import_clear_search_text">清除搜索词</string>
-    <string name="import_restore_dropped_format">已忽略 %1$d 个失效的已选文件夹</string>
     <string name="import_selected_names_preview_format">已选：%1$s</string>
     <string name="import_selected_names_more_format">%1$s 等 %2$d 个文件夹</string>
     <string name="import_names_separator">、</string>
@@ -65,8 +62,42 @@
     <string name="import_selected_folders_manage">查看或移除</string>
     <string name="import_close">关闭</string>
     <string name="import_folder_select_content_description">选择「%1$s」</string>
-    <string name="import_result_already_imported_format">这些文件夹已在媒体库中，已跳过 %1$d 个已有媒体，无需重复导入</string>
     <string name="import_search_path_separator"> › </string>
+
+    <plurals name="import_result_folders_imported_and_reused">
+        <item quantity="one">已导入 %1$d 个新文件夹，补充 %2$d 个已有文件夹</item>
+        <item quantity="other">已导入 %1$d 个新文件夹，补充 %2$d 个已有文件夹</item>
+    </plurals>
+
+    <plurals name="import_result_folders_imported">
+        <item quantity="one">已导入 %1$d 个文件夹</item>
+        <item quantity="other">已导入 %1$d 个文件夹</item>
+    </plurals>
+
+    <plurals name="import_result_file_imported_and_skipped">
+        <item quantity="one">新增 %1$d 个媒体文件，跳过 %2$d 个已存在的</item>
+        <item quantity="other">新增 %1$d 个媒体文件，跳过 %2$d 个已存在的</item>
+    </plurals>
+
+    <plurals name="import_result_file_imported">
+        <item quantity="one">新增 %1$d 个媒体文件</item>
+        <item quantity="other">新增 %1$d 个媒体文件</item>
+    </plurals>
+
+    <plurals name="import_result_file_skipped">
+        <item quantity="one">%1$d 个媒体文件都已在媒体库中</item>
+        <item quantity="other">%1$d 个媒体文件都已在媒体库中</item>
+    </plurals>
+
+    <plurals name="import_result_already_imported_format">
+        <item quantity="one">这些文件夹已在媒体库中，已跳过 %1$d 个已有媒体，无需重复导入</item>
+        <item quantity="other">这些文件夹已在媒体库中，已跳过 %1$d 个已有媒体，无需重复导入</item>
+    </plurals>
+
+    <plurals name="import_restore_dropped_format">
+        <item quantity="one">已忽略 %1$d 个失效的已选文件夹</item>
+        <item quantity="other">已忽略 %1$d 个失效的已选文件夹</item>
+    </plurals>
 
     <plurals name="import_selected_folders_format">
         <item quantity="one">已选 %1$d 个文件夹</item>

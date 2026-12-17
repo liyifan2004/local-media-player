@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（NavigationRail、NavigationRailItem、Icon、Text）、foundation 布局与滚动（Column、Modifier、verticalScroll、rememberScrollState）、ui.res.stringResource、R.string（home_title、home_search_media、history_title、home_favorites、home_settings）、ui.theme.appColors 与 ui.theme.AppIcons
 [OUTPUT]: 导出 internal HomeNavigationRail 可组合函数
-[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在 expanded 宽度（≥840dp）于网格左侧展示，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传。
+[POS]: ui/home 的展开宽度顶层导航栏。HomeScreen 在中等及以上宽度（≥600dp）于网格左侧展示，支持外部 modifier 控制上下安全区，镜像底部导航提供媒体库（当前页选中）/搜索/播放历史/收藏/设置目的地；手机宽度不显示，点击回调由 HomeScreen 透传。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ internal fun HomeNavigationRail(
     onHistoryClick: () -> Unit,
     onFavoritesClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val itemColors = NavigationRailItemDefaults.colors(
         selectedIconColor = appColors.accent,
@@ -37,7 +38,10 @@ internal fun HomeNavigationRail(
         unselectedTextColor = appColors.textSecondary,
         indicatorColor = appColors.accentContainer,
     )
-    NavigationRail(containerColor = appColors.surface) {
+    NavigationRail(
+        modifier = modifier,
+        containerColor = appColors.surface,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()

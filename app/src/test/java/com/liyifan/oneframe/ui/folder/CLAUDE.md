@@ -9,4 +9,6 @@ members:
   FolderPlaylistExportTest.kt: 目录播放列表导出纯函数测试（MIME 常量与来源文件夹名回退，2 个用例）
   FolderPlaylistImportTest.kt: M3U 导入纯函数与流程测试（MIME/文案/解析集成/顺序映射/确认条件/摘要与 #EXTM3U 头校验，9 个用例）
   FolderViewModelTest.kt: 目录 ViewModel 单测：偏好恢复与持久化、目录浏览与导航、筛选排序与标签删除回落、搜索递归、多选批量收藏/隐藏/标记观看（含时长未知文案）、移除撤销与失败保留、标题编辑与标签弹层、信息消息（9 个用例）
+  FolderPlaylistFallbackTest.kt: M3U 导入文件名兜底匹配单测（文件名/标题二级匹配、精确 URI 不计兜底、关闭兜底、重复条目去重、未匹配标题摘要与待确认字段传递，5 个用例）
+  FolderPathFallbackTest.kt: 深链初始相对路径校验单测（有效嵌套路径保留、缺失/空路径/空目录集合回落根目录，2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

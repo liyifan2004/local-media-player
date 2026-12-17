@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（Box/Row/Column/LazyColumn/itemsIndexed/PaddingValues）、Material3（Icon/Text/MaterialTheme）、图标（Search/FolderOpen）、语义 liveRegion、ui.res.stringResource 与 R.string 导入搜索资源；依赖 domain.FolderTreeSearchRow、ImportFolderTreeNode、MediaFolderTree；依赖同包 GroupedRowContainer、FolderNodeRow、LimitedAccessBanner、importedFolderStatus、normalizeImportedFolderPaths；依赖 ui.components（EmptyState、AppPrimaryButton、SectionHeader）、ui.theme
 [OUTPUT]: 导出内部可组合函数 FolderSearchResults（每个命中文件夹独立完整路径卡片）与 FolderSearchContextRow（祖先上下文行）
-[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；已导入判定按预归一化集合 O(路径段数) 计算；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
+[POS]: ui/importflow 的搜索态结果渲染层。仅渲染 FolderTreeSearchPolicy 命中行，每个命中项作为独立卡片并展示从存储根到该文件夹的完整路径，避免共享祖先上下文断裂；已导入判定按预归一化集合 O(路径段数) 计算；限制访问横幅转发「选择更多视频」回调；搜索结果计数与无结果空态挂 polite liveRegion，无结果空态提供主按钮清除搜索；空态与计数文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -57,11 +58,13 @@ internal fun FolderSearchResults(
     importedSourcePaths: Set<String> = emptySet(),
     limitedAccess: Boolean,
     onOpenSettings: () -> Unit,
+    onRequestMoreAccess: (() -> Unit)? = null,
     onEnterDirectory: (String) -> Unit,
     onToggleSelection: (String) -> Unit,
     onClearSearch: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    bottomInset: Dp = 0.dp,
 ) {
     if (rows.isEmpty()) {
         Box(
@@ -96,13 +99,14 @@ internal fun FolderSearchResults(
             start = AppLayout.groupedInset,
             end = AppLayout.groupedInset,
             top = AppSpacing.screenTop,
-            bottom = AppLayout.screenBottom,
+            bottom = AppLayout.screenBottom + bottomInset,
         ),
     ) {
         if (limitedAccess) {
             item(key = "search-limited-banner", contentType = "banner") {
                 LimitedAccessBanner(
                     onOpenSettings = onOpenSettings,
+                    onRequestMoreAccess = onRequestMoreAccess,
                     modifier = Modifier.padding(horizontal = AppLayout.rowContentInset),
                 )
             }

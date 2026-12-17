@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain.MediaType
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮。
+[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,11 +45,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
@@ -277,7 +280,6 @@ internal fun HiddenMediaScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
                         .focusRestorer()
                         .then(
                             if (initialFocusKey == "list") {
@@ -289,8 +291,8 @@ internal fun HiddenMediaScreen(
                     contentPadding = PaddingValues(
                         start = AppSpacing.screenHorizontal,
                         end = AppSpacing.screenHorizontal,
-                        top = AppSpacing.screenTop,
-                        bottom = AppSpacing.screenBottom,
+                        top = AppSpacing.screenTop + padding.calculateTopPadding(),
+                        bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                 ) {
@@ -372,5 +374,18 @@ private fun HiddenMediaRow(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun HiddenMediaScreenEmptyPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        HiddenMediaScreen(
+            items = emptyList(),
+            snackbarHostState = remember { SnackbarHostState() },
+            onBack = {},
+            onUnhide = {},
+        )
     }
 }

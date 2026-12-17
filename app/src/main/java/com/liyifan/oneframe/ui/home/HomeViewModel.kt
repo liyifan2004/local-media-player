@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow.flowOn 与其余 flow 操作符）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID 与参数）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
+[INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID、参数与可撤销标记）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.FolderOrganizationResult
 import com.liyifan.oneframe.data.MediaStoreScanner
+import com.liyifan.oneframe.data.RemovedHistoryEntry
 import com.liyifan.oneframe.domain.ContinueCandidate
 import com.liyifan.oneframe.domain.ContinueWatchingPolicy
 import com.liyifan.oneframe.domain.FolderAliasError
@@ -42,11 +43,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -76,6 +81,7 @@ data class ContinueCardState(
 
 sealed interface HomeUiState {
     data object Loading : HomeUiState
+    data object Error : HomeUiState
     data class Ready(
         val folders: List<FolderSummary>,
         val folderGroups: List<FolderGroupSummary> = emptyList(),
@@ -90,6 +96,8 @@ sealed interface HomeUiState {
 data class HomeMessage(
     @StringRes val resId: Int,
     val args: List<Any> = emptyList(),
+    /** 为 true 时 Snackbar 提供「撤销」操作，回调 HomeViewModel.undoClearRecentlyPlayed。 */
+    val undoable: Boolean = false,
 )
 
 /** 按当前 Context 语言解析 HomeMessage 文案。 */
@@ -106,23 +114,36 @@ data class RescanUiState(
     val message: HomeMessage? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val repository: MediaRepository,
     private val contentResolver: ContentResolver? = null,
     private val hasMediaPermission: () -> Boolean = { true },
 ) : ViewModel() {
+    private val reloadTrigger = MutableStateFlow(0)
+
     val uiState: StateFlow<HomeUiState> =
-        combine(
-            repository.observeFolders(),
-            repository.observeAllItems(),
-            repository.observeFavorites(),
-        ) { folders, items, favorites ->
-            buildReadyState(folders, items, favorites)
+        reloadTrigger.flatMapLatest {
+            combine(
+                repository.observeFolders(),
+                repository.observeAllItems(),
+                repository.observeFavorites(),
+            ) { folders, items, favorites ->
+                buildReadyState(folders, items, favorites) as HomeUiState
+            }.catch { error ->
+                AppLog.failure("Home", "observeLibrary", error)
+                emit(HomeUiState.Error)
+            }
         }.flowOn(Dispatchers.Default).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = HomeUiState.Loading,
         )
+
+    /** 重新订阅媒体库 Flow；用于加载失败后的重试。 */
+    fun retryLoad() {
+        reloadTrigger.update { it + 1 }
+    }
 
     private val _rescanState = MutableStateFlow(RescanUiState())
     val rescanState: StateFlow<RescanUiState> = _rescanState.asStateFlow()
@@ -134,6 +155,7 @@ class HomeViewModel(
     private var rescanJob: Job? = null
     private val deletingFolderIds = mutableSetOf<Long>()
     private var clearRecentInFlight = false
+    private var clearRecentUndoEntries: List<RemovedHistoryEntry> = emptyList()
 
     /** 移除导入文件夹；同一文件夹移除进行中时忽略重复请求，失败写入提示消息。 */
     fun deleteFolder(folderId: Long) {
@@ -215,6 +237,15 @@ class HomeViewModel(
     fun expandFolderIntoChildren(folderId: Long) {
         if (folderOperationJob?.isActive == true) return
         folderOperationJob = viewModelScope.launch {
+            val folderName = try {
+                repository.getFolderById(folderId)?.let { folder ->
+                    FolderAliasPolicy.displayName(folder.name, folder.sourcePath)
+                }.orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ""
+            }
             val result = try {
                 repository.expandFolderIntoChildren(folderId)
             } catch (cancelled: CancellationException) {
@@ -225,8 +256,12 @@ class HomeViewModel(
             val message = when {
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
-                else -> HomeMessage(
+                folderName.isNotEmpty() -> HomeMessage(
                     R.string.home_expand_success_format,
+                    listOf(folderName, result.foldersChanged),
+                )
+                else -> HomeMessage(
+                    R.string.home_expand_success_named_fallback_format,
                     listOf(result.foldersChanged),
                 )
             }
@@ -234,13 +269,35 @@ class HomeViewModel(
         }
     }
 
-    /** 清空最近播放记录；进行中忽略重复请求，失败写入提示消息。 */
+    /** 清空最近播放记录；先快照 lastPlayedAt 以支持撤销，进行中忽略重复请求，失败写入提示消息。 */
     fun clearRecentlyPlayed() {
         if (clearRecentInFlight) return
         clearRecentInFlight = true
         viewModelScope.launch {
             try {
+                val snapshot = repository.observeHistory().first().mapNotNull { item ->
+                    val playedAt = item.lastPlayedAt
+                    if (playedAt == null || playedAt <= 0L) {
+                        null
+                    } else {
+                        RemovedHistoryEntry(
+                            mediaId = item.id,
+                            title = item.title,
+                            previousLastPlayedAt = playedAt,
+                        )
+                    }
+                }
                 repository.clearRecentlyPlayed()
+                clearRecentUndoEntries = snapshot
+                _rescanState.update {
+                    it.copy(
+                        message = HomeMessage(
+                            resId = R.string.home_clear_recent_success_format,
+                            args = listOf(snapshot.size),
+                            undoable = snapshot.isNotEmpty(),
+                        ),
+                    )
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
@@ -248,6 +305,33 @@ class HomeViewModel(
                 _rescanState.update { it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed)) }
             } finally {
                 clearRecentInFlight = false
+            }
+        }
+    }
+
+    /** 撤销最近一次清空最近播放：按快照写回 lastPlayedAt；没有快照时忽略。 */
+    fun undoClearRecentlyPlayed() {
+        val entries = clearRecentUndoEntries
+        if (entries.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                entries.forEach { repository.restoreHistoryEntry(it) }
+                clearRecentUndoEntries = emptyList()
+                _rescanState.update {
+                    it.copy(
+                        message = HomeMessage(
+                            resId = R.string.home_clear_recent_restored_format,
+                            args = listOf(entries.size),
+                        ),
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Home", "undoClearRecentlyPlayed", error)
+                _rescanState.update {
+                    it.copy(message = HomeMessage(R.string.home_clear_recently_played_failed))
+                }
             }
         }
     }

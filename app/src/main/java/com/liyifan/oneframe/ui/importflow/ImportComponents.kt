@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 与 importedFolderStatus（O(路径段数) 预归一化已导入判定）供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；文件夹/媒体行使用内联图标（无着色方块瓦片）；CurrentFolderCard 与 FolderNodeRow 支持 enabled；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals，文件夹行 ChevronRight 在 RTL 下镜像。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；文件夹/媒体行使用内联图标（无着色方块瓦片）；LimitedAccessBanner 同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 支持 enabled；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals，文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -190,6 +189,7 @@ internal fun ImportBottomBar(
 internal fun LimitedAccessBanner(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestMoreAccess: (() -> Unit)? = null,
 ) {
     Surface(
         color = appColors.surfaceElevated,
@@ -214,11 +214,29 @@ internal fun LimitedAccessBanner(
                 color = appColors.textSecondary,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onOpenSettings) {
-                Text(
-                    text = stringResource(R.string.import_go_to_settings),
-                    color = appColors.accent,
-                )
+            Column(horizontalAlignment = Alignment.End) {
+                onRequestMoreAccess?.let { requestMoreAccess ->
+                    AppTextButton(
+                        onClick = requestMoreAccess,
+                        modifier = Modifier.heightIn(min = Spacing.s48),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.import_select_more_videos),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = appColors.accent,
+                        )
+                    }
+                }
+                AppTextButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.heightIn(min = Spacing.s48),
+                ) {
+                    Text(
+                        text = stringResource(R.string.import_go_to_settings),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = appColors.accent,
+                    )
+                }
             }
         }
     }

@@ -28,12 +28,15 @@
     <string name="import_import_to_library">Import to library</string>
     <string name="import_limited_access_message">Only the media you allowed can be read right now (for example, videos only, selected videos, or audio). Video and audio permissions are granted separately. To import more, turn on full access.</string>
     <string name="import_go_to_settings">Open settings</string>
+    <string name="import_select_more_videos">Select more videos</string>
+    <string name="import_cancel_scan">Cancel scan</string>
+    <string name="import_scan_cancelled">Scan cancelled</string>
     <string name="import_state_covered_by_ancestor">Included in parent folder</string>
     <string name="import_state_selected">Selected</string>
     <string name="import_state_unselected">Not selected</string>
     <string name="import_marker_imported">Imported</string>
     <string name="import_marker_ancestor_imported">Included in an imported folder</string>
-    <string name="import_current_folder_format">Current folder · %1$s</string>
+    <string name="import_current_folder_format">Current folder: %1$s</string>
     <string name="import_current_folder_covered">Included in a parent folder you selected</string>
     <string name="import_current_folder_selected">This folder and all subfolders will be imported</string>
     <string name="import_current_folder_unselected">Select to import this folder and all subfolders</string>
@@ -46,17 +49,11 @@
     <string name="import_search_no_results_description">Try another keyword, or clear the search to see all folders.</string>
     <string name="import_search_results_title">Search results</string>
     <string name="import_result_no_media">No media files to import</string>
-    <string name="import_result_folders_imported_and_reused">Imported %1$d new folders, reused %2$d existing folders</string>
-    <string name="import_result_folders_imported">Imported %1$d folders</string>
     <string name="import_result_folders_reused">Selected folders are already in your media library</string>
     <string name="import_result_separator">.\U0020</string>
-    <string name="import_result_file_imported_and_skipped">Added %1$d media files, skipped %2$d existing ones</string>
-    <string name="import_result_file_imported">Added %1$d media files</string>
-    <string name="import_result_file_skipped">%1$d media files are already in your media library</string>
     <string name="import_permission_denied_soft_message">Access was denied. Allow media access to choose folders to import, or go back to the library for now.</string>
     <string name="import_permission_skip">Not now, back to library</string>
     <string name="import_clear_search_text">Clear search text</string>
-    <string name="import_restore_dropped_format">Ignored %1$d saved selections that no longer exist</string>
     <string name="import_selected_names_preview_format">Selected: %1$s</string>
     <string name="import_selected_names_more_format">%1$s and %2$d more folders</string>
     <string name="import_names_separator">, </string>
@@ -65,8 +62,42 @@
     <string name="import_selected_folders_manage">View or remove</string>
     <string name="import_close">Close</string>
     <string name="import_folder_select_content_description">Select %1$s</string>
-    <string name="import_result_already_imported_format">These folders are already in your library. Skipped %1$d existing media; nothing to import.</string>
     <string name="import_search_path_separator"> › </string>
+
+    <plurals name="import_result_folders_imported_and_reused">
+        <item quantity="one">Imported %1$d new folder, reused %2$d existing folder</item>
+        <item quantity="other">Imported %1$d new folders, reused %2$d existing folders</item>
+    </plurals>
+
+    <plurals name="import_result_folders_imported">
+        <item quantity="one">Imported %1$d folder</item>
+        <item quantity="other">Imported %1$d folders</item>
+    </plurals>
+
+    <plurals name="import_result_file_imported_and_skipped">
+        <item quantity="one">Added %1$d media file, skipped %2$d existing one</item>
+        <item quantity="other">Added %1$d media files, skipped %2$d existing ones</item>
+    </plurals>
+
+    <plurals name="import_result_file_imported">
+        <item quantity="one">Added %1$d media file</item>
+        <item quantity="other">Added %1$d media files</item>
+    </plurals>
+
+    <plurals name="import_result_file_skipped">
+        <item quantity="one">%1$d media file is already in your media library</item>
+        <item quantity="other">%1$d media files are already in your media library</item>
+    </plurals>
+
+    <plurals name="import_result_already_imported_format">
+        <item quantity="one">These folders are already in your library. Skipped %1$d existing media file; nothing to import.</item>
+        <item quantity="other">These folders are already in your library. Skipped %1$d existing media files; nothing to import.</item>
+    </plurals>
+
+    <plurals name="import_restore_dropped_format">
+        <item quantity="one">Ignored %1$d saved selection that no longer exists</item>
+        <item quantity="other">Ignored %1$d saved selections that no longer exist</item>
+    </plurals>
 
     <plurals name="import_selected_folders_format">
         <item quantity="one">%1$d folder selected</item>

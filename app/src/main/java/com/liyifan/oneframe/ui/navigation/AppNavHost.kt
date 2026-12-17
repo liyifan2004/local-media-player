@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.provider.OpenableColumns、android.widget.Toast、android.net.Uri、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（CancellationException、Dispatchers、Flow.first 与 withContext）、R.string 的 shortcut_continue_empty/external_media_unsupported/home_deep_link_invalid_* 字符串资源；依赖应用根包 AppDependencies 接口；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.ContinueWatchingPolicy、ResumeHistoryEntry、ExternalFilePolicy、DeepLinkPolicy 与 DeepLinkTarget
+[INPUT]: 依赖 android.app.Application、android.content.Context、androidx.navigation（compose 与 NavHostController）、androidx.lifecycle.viewmodel.compose、androidx.compose.runtime.LaunchedEffect、ui.platform.LocalContext、kotlinx.coroutines（Dispatchers、Flow 的 map/distinctUntilChanged/collectLatest 与 withContext）；依赖应用根包 AppDependencies 接口与 util.AppLog；依赖 ui.home、ui.search、ui.importflow（formatImportSummary）、ui.folder、ui.player（EXTERNAL_MEDIA_ID）、ui.about、ui.history、ui.favorites、ui.tags 九个界面；依赖 domain.DynamicShortcutEntry；同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator/DynamicShortcutUpdater
 [OUTPUT]: 导出 AppNavHost 可组合函数、PendingExternalMedia 外部媒体意图载荷、PendingDeepLink 深链载荷、Routes 路由常量（含 KEY_IMPORT_RESULT/KEY_IMPORT_SOURCES）、ShortcutActions 快捷 action 常量与 AppShortcut 快捷方式枚举
-[POS]: ui/navigation 的导航唯一入口。装配各页面与转场；消费快捷方式、外部媒体与深链载荷（无效深链按链接格式错误或目标失效分别提示下一步）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
+[POS]: ui/navigation 的导航唯一入口。装配各页面与转场（进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate）；消费快捷方式、外部媒体与深链载荷（解析逻辑委托同包 DeepLinkNavigator/ExternalMediaResolver/ShortcutNavigator）；导入完成经 savedStateHandle 回传格式化汇总与来源路径（共用 importflow.formatImportSummary）并返回首页，供首页结果 Snackbar 提供「打开」动作；目录与导入路由把 backStackEntry.savedStateHandle 传入 ViewModel 支持进程重建恢复；播放历史流变化时刷新动态快捷方式；播放器路由只收集 resumeRewindSeconds 避免其他设置变更重组。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,9 +9,6 @@ package com.liyifan.oneframe.ui.navigation
 
 import android.app.Application
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
-import android.widget.Toast
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,12 +37,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.liyifan.oneframe.AppDependencies
 import com.liyifan.oneframe.R
-import com.liyifan.oneframe.domain.ContinueWatchingPolicy
-import com.liyifan.oneframe.domain.DeepLinkPolicy
-import com.liyifan.oneframe.domain.DeepLinkTarget
-import com.liyifan.oneframe.domain.ExternalFilePolicy
+import com.liyifan.oneframe.domain.DynamicShortcutEntry
 import com.liyifan.oneframe.domain.ImportSummary
-import com.liyifan.oneframe.domain.ResumeHistoryEntry
 import com.liyifan.oneframe.ui.about.AboutRoute
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
@@ -62,9 +55,6 @@ import com.liyifan.oneframe.ui.importflow.ImportRoute
 import com.liyifan.oneframe.ui.importflow.ImportViewModel
 import com.liyifan.oneframe.ui.importflow.formatImportSummary
 import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
-import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
-import com.liyifan.oneframe.ui.player.ExternalMediaItem
-import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.player.PlayerRoute
 import com.liyifan.oneframe.ui.player.PlayerViewModel
 import com.liyifan.oneframe.ui.search.SearchRoute
@@ -72,15 +62,15 @@ import com.liyifan.oneframe.ui.search.SearchViewModel
 import com.liyifan.oneframe.ui.settings.SettingsRoute
 import com.liyifan.oneframe.ui.tags.TagsRoute
 import com.liyifan.oneframe.ui.tags.TagsViewModel
-import kotlinx.coroutines.CancellationException
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.util.Locale
+import com.liyifan.oneframe.util.AppLog
 
 /** 静态 App Shortcuts 使用的自定义 action 常量，与 shortcuts.xml 及 AndroidManifest.xml 保持一致。 */
 object ShortcutActions {
@@ -173,20 +163,20 @@ fun AppNavHost(
                 },
             ),
         enterTransition = {
-            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { rtlSign * it / 12 }
+            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { rtlSign * it / 12 }
         },
         exitTransition = {
-            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { -rtlSign * it / 24 }
+            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { -rtlSign * it / 24 }
         },
         popEnterTransition = {
-            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
-                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized)) { -rtlSign * it / 12 }
+            fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
+                slideInHorizontally(tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate)) { -rtlSign * it / 12 }
         },
         popExitTransition = {
-            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.Emphasized)) +
-                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) { rtlSign * it / 24 }
+            fadeOut(tween(MotionDuration.Standard, easing = MotionEasing.EmphasizedAccelerate)) +
+                slideOutHorizontally(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) { rtlSign * it / 24 }
         },
     ) {
         composable(Routes.HOME) { backStackEntry ->
@@ -299,12 +289,13 @@ fun AppNavHost(
             AboutRoute(onBack = { navController.popBackStack() })
         }
 
-        composable(Routes.IMPORT) {
+        composable(Routes.IMPORT) { backStackEntry ->
             ImportRoute(
                 viewModel = viewModel(
                     factory = ImportViewModel.factory(
                         application = application,
                         repository = dependencies.repository,
+                        savedStateHandle = backStackEntry.savedStateHandle,
                     ),
                 ),
                 onBack = { navController.popBackStack() },
@@ -336,6 +327,7 @@ fun AppNavHost(
                         repository = dependencies.repository,
                         folderId = folderId,
                         initialPath = initialPath,
+                        savedStateHandle = backStackEntry.savedStateHandle,
                     ),
                 ),
                 onBack = { navController.popBackStack() },
@@ -349,30 +341,30 @@ fun AppNavHost(
             route = Routes.PLAYER,
             arguments = listOf(navArgument(Routes.ARG_MEDIA_ID) { type = NavType.LongType }),
             enterTransition = {
-                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
                     scaleIn(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
                         initialScale = 0.92f,
                     )
             },
             exitTransition = {
-                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
                     scaleOut(
-                        tween(MotionDuration.Fast, easing = MotionEasing.Emphasized),
+                        tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate),
                         targetScale = 0.96f,
                     )
             },
             popEnterTransition = {
-                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized)) +
+                fadeIn(tween(MotionDuration.Comfortable, easing = MotionEasing.EmphasizedDecelerate)) +
                     scaleIn(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedDecelerate),
                         initialScale = 0.96f,
                     )
             },
             popExitTransition = {
-                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.Emphasized)) +
+                fadeOut(tween(MotionDuration.Fast, easing = MotionEasing.EmphasizedAccelerate)) +
                     scaleOut(
-                        tween(MotionDuration.Entrance, easing = MotionEasing.Emphasized),
+                        tween(MotionDuration.Entrance, easing = MotionEasing.EmphasizedAccelerate),
                         targetScale = 0.92f,
                     )
             },
@@ -442,172 +434,29 @@ fun AppNavHost(
         )
         onDeepLinkHandled()
     }
-}
 
-/** 解析应用内深链并导航：Player 直达播放器，Folder 带可选相对路径直达目录页；无效链接 Toast 提示。 */
-private fun openDeepLink(
-    pending: PendingDeepLink,
-    context: Context,
-    navController: NavHostController,
-) {
-    val target = DeepLinkPolicy.parseDeepLink(pending.raw)
-    if (target == null) {
-        val messageRes = if (
-            pending.raw.startsWith("oneframe://player/") ||
-            pending.raw.startsWith("oneframe://folder/")
-        ) {
-            R.string.home_deep_link_invalid_target
-        } else {
-            R.string.home_deep_link_invalid_format
-        }
-        Toast.makeText(context, messageRes, Toast.LENGTH_LONG).show()
-        return
-    }
-    val currentRoute = navController.currentDestination?.route
-    when (target) {
-        is DeepLinkTarget.Player -> {
-            if (currentRoute == Routes.PLAYER) navController.popBackStack()
-            navController.navigate(Routes.player(target.mediaId)) {
-                popUpTo(Routes.HOME) { inclusive = false }
+    LaunchedEffect(dependencies.repository, context) {
+        dependencies.repository.observeHistory()
+            .map { history ->
+                history.map { item ->
+                    DynamicShortcutEntry(
+                        mediaId = item.id,
+                        title = item.title,
+                        fileName = item.fileName,
+                        lastPlayedAtMs = item.lastPlayedAt,
+                        positionMs = item.positionMs,
+                        durationMs = item.durationMs,
+                    )
+                }
             }
-        }
-        is DeepLinkTarget.Folder -> {
-            if (currentRoute == Routes.FOLDER) navController.popBackStack()
-            navController.navigate(Routes.folder(target.folderId, target.path)) {
-                popUpTo(Routes.HOME) { inclusive = false }
+            .distinctUntilChanged()
+            .collectLatest { entries ->
+                withContext(Dispatchers.IO) {
+                    val updated = DynamicShortcutUpdater.update(context, entries)
+                    if (!updated) {
+                        AppLog.w("Nav", "dynamicShortcutUpdateFailed")
+                    }
+                }
             }
-        }
     }
-}
-
-/** 解析外部媒体意图：后台按顺序查询每个 URI 的 displayName 与 MIME，整队列写入一次性交接后重建播放页消费。 */
-private suspend fun openIncomingExternalMedia(
-    pending: PendingExternalMedia,
-    context: Context,
-    navController: NavHostController,
-) {
-    val supportedUris = ExternalFilePolicy.supportedIncomingUris(pending.uris)
-    if (supportedUris.isEmpty()) {
-        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
-        return
-    }
-    val items = withContext(Dispatchers.IO) {
-        supportedUris.mapNotNull { uriString ->
-            runCatching { resolveExternalMediaItem(context, pending.mimeType, uriString) }.getOrNull()
-        }
-    }
-    if (items.isEmpty()) {
-        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
-        return
-    }
-    ExternalMediaHandoff.set(
-        ExternalMediaRequest(
-            items = items,
-            startIndex = 0,
-        ),
-    )
-    // 当前已在播放页时先出栈，再 popUpTo 首页导航，确保新建 ViewModel 消费本次交接。
-    if (navController.currentDestination?.route == Routes.PLAYER) {
-        navController.popBackStack()
-    }
-    navController.navigate(Routes.player(EXTERNAL_MEDIA_ID)) {
-        popUpTo(Routes.HOME) { inclusive = false }
-    }
-    Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
-}
-
-private fun resolveExternalMediaItem(
-    context: Context,
-    pendingMimeType: String?,
-    uriString: String,
-): ExternalMediaItem {
-    val uri = Uri.parse(uriString)
-    val displayName = queryDisplayName(context, uri)
-    val resolverMime = queryMimeType(context, uri)
-    val mimeType = resolverMime?.takeIf { it.isNotBlank() && !isGenericMimeType(it) }
-        ?: pendingMimeType?.takeIf { it.isNotBlank() }
-        ?: resolverMime
-    val mediaType = ExternalFilePolicy.mediaTypeFromMime(
-        mimeType = mimeType,
-        fallbackTitle = displayName,
-        uri = uriString,
-    )
-    val title = ExternalFilePolicy.displayTitleFromUri(
-        uriString = uriString,
-        displayName = displayName,
-        fallbackType = mediaType,
-        fallbackTitle = context.getString(R.string.media_fallback_untitled),
-        sharedFallbackTitle = context.getString(R.string.media_fallback_shared),
-    )
-    return ExternalMediaItem(
-        uri = uriString,
-        title = title,
-        mediaType = mediaType,
-    )
-}
-
-private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.query(
-        uri,
-        arrayOf(OpenableColumns.DISPLAY_NAME),
-        null,
-        null,
-        null,
-    )?.use { cursor ->
-        if (!cursor.moveToFirst()) return@use null
-        val columnIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        if (columnIndex >= 0) cursor.getString(columnIndex) else null
-    }
-}.getOrNull()
-
-private fun queryMimeType(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.getType(uri)
-}.getOrNull()
-
-private fun isGenericMimeType(mimeType: String): Boolean {
-    val normalized = mimeType
-        .substringBefore(';')
-        .trim()
-        .lowercase(Locale.ROOT)
-    return normalized.isEmpty() ||
-        normalized == "application/octet-stream" ||
-        normalized == "*/*"
-}
-
-/** 读取播放历史并打开最近未看完媒体；无记录时回到首页并提示，读取失败按无记录处理。 */
-private suspend fun openContinueWatchingShortcut(
-    dependencies: AppDependencies,
-    navController: NavHostController,
-    context: Context,
-) {
-    val history = try {
-        dependencies.repository.observeHistory().first()
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        emptyList()
-    }
-    val targetId = ContinueWatchingPolicy.latestResumable(
-        history.map { item ->
-            ResumeHistoryEntry(
-                id = item.id,
-                lastPlayedAtMs = item.lastPlayedAt,
-                positionMs = item.positionMs,
-                durationMs = item.durationMs,
-            )
-        },
-    )
-    if (targetId != null) {
-        navController.navigate(Routes.player(targetId)) {
-            popUpTo(Routes.HOME) { inclusive = false }
-            launchSingleTop = true
-        }
-        return
-    }
-    if (!navController.popBackStack(Routes.HOME, inclusive = false)) {
-        navController.navigate(Routes.HOME) {
-            launchSingleTop = true
-        }
-    }
-    Toast.makeText(context, R.string.shortcut_continue_empty, Toast.LENGTH_SHORT).show()
 }

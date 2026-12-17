@@ -1,13 +1,14 @@
 /*
-[INPUT]: 依赖 android.app.Application、androidx.lifecycle.ViewModel、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、selectedTotalSizeBytes、importedSourcePaths 与 pendingNotice）、ImportNotice（Succeeded / Failed / DroppedSelections）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；首次扫描经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates 显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
+[INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths 与 pendingNotice）、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates 可经 cancelScan 取消并提示已取消，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
 
 import android.app.Application
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,9 @@ sealed interface ImportNotice {
 
     /** 恢复上次浏览状态时失效的已选路径数量。 */
     data class DroppedSelections(val count: Int) : ImportNotice
+
+    /** 用户主动取消扫描后的提示。 */
+    data object ScanCancelled : ImportNotice
 }
 
 /** 导入成功后从已选集合移除已导入来源路径，保留未导入的新选择。 */
@@ -69,6 +73,8 @@ data class ImportUiState(
     val root: ImportFolderTreeNode? = null,
     val currentPath: String = "",
     val searchQuery: String = "",
+    /** 进入/返回目录时保留搜索词但暂时隐藏搜索结果；输入变更或提交搜索后恢复。 */
+    val searchResultsVisible: Boolean = true,
     val selectedPaths: Set<String> = emptySet(),
     val importedSourcePaths: Set<String> = emptySet(),
     val isImporting: Boolean = false,
@@ -80,6 +86,9 @@ data class ImportUiState(
 
     val isSearchActive: Boolean
         get() = FolderTreeSearchPolicy.isSearchActive(searchQuery)
+
+    val isSearchResultsShown: Boolean
+        get() = isSearchActive && searchResultsVisible
 
     val selectedFolderCount: Int
         get() = MediaFolderTree.normalizeSelection(selectedPaths).size
@@ -97,9 +106,15 @@ class ImportViewModel(
     private val browseStateStore: ImportBrowseStateStore =
         SharedPreferencesImportBrowseStateStore(application),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val savedStateHandle: SavedStateHandle? = null,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ImportUiState())
+    private val _uiState = MutableStateFlow(
+        ImportUiState(
+            searchQuery = savedStateHandle?.get<String>(STATE_SEARCH_QUERY).orEmpty(),
+        ),
+    )
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     private val restoredBrowseState = CompletableDeferred<ImportBrowseState>()
     private var pendingRestoredState: ImportBrowseState = ImportBrowseState()
@@ -137,7 +152,7 @@ class ImportViewModel(
     fun loadCandidates() {
         if (_uiState.value.isImporting || _uiState.value.isLoading) return
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
                 val loadedBrowseState = restoredBrowseState.await()
                 val candidates = withContext(ioDispatcher) {
@@ -187,22 +202,35 @@ class ImportViewModel(
         }
     }
 
+    /** 取消正在进行的扫描并保留已有目录树；未在扫描时忽略。 */
+    fun cancelScan() {
+        if (!_uiState.value.isLoading) return
+        loadJob?.cancel()
+        loadJob = null
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                pendingNotice = ImportNotice.ScanCancelled,
+            )
+        }
+    }
+
     fun enterDirectory(path: String) {
         if (_uiState.value.isImporting) return
         val root = _uiState.value.root ?: return
         val node = MediaFolderTree.findNode(root, path) ?: return
-        _uiState.update { it.copy(currentPath = node.path, searchQuery = "") }
+        _uiState.update { it.copy(currentPath = node.path, searchResultsVisible = false) }
         persistBrowseState()
     }
 
-    /** 返回上一级系统目录；已在存储根目录时返回 false。 */
+    /** 返回上一级系统目录；已在存储根目录时返回 false。保留搜索词与展开状态。 */
     fun navigateUp(): Boolean {
         val current = _uiState.value.currentPath
         if (current.isEmpty()) return false
         _uiState.update {
             it.copy(
                 currentPath = MediaFolderTree.parentDirectory(current),
-                searchQuery = "",
+                searchResultsVisible = false,
             )
         }
         persistBrowseState()
@@ -211,11 +239,20 @@ class ImportViewModel(
 
     fun setSearchQuery(query: String) {
         if (_uiState.value.isImporting) return
-        _uiState.update { it.copy(searchQuery = query) }
+        _uiState.update { it.copy(searchQuery = query, searchResultsVisible = true) }
+        savedStateHandle?.set(STATE_SEARCH_QUERY, query)
+    }
+
+    /** 保留搜索词重新显示搜索结果（目录切换后按键盘搜索或点击搜索时调用）。 */
+    fun showSearchResults() {
+        if (_uiState.value.isImporting) return
+        if (!_uiState.value.isSearchActive) return
+        _uiState.update { it.copy(searchResultsVisible = true) }
     }
 
     fun clearSearch() {
-        _uiState.update { it.copy(searchQuery = "") }
+        _uiState.update { it.copy(searchQuery = "", searchResultsVisible = true) }
+        savedStateHandle?.set(STATE_SEARCH_QUERY, "")
     }
 
     fun toggleSelection(path: String) {
@@ -345,8 +382,17 @@ class ImportViewModel(
         fun factory(
             application: Application,
             repository: MediaRepository,
+            savedStateHandle: SavedStateHandle? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { ImportViewModel(application, repository) }
+            initializer {
+                ImportViewModel(
+                    application = application,
+                    repository = repository,
+                    savedStateHandle = savedStateHandle,
+                )
+            }
         }
+
+        private const val STATE_SEARCH_QUERY = "import_search_query"
     }
 }

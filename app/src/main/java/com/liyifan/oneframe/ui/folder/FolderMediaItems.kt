@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（combinedClickable/clickable/border/background/alpha/形状）、Material3（DropdownMenuItem/Icon/Text）、图标（FolderOpen/ChevronRight/Star/StarBorder/Check）、LocalLayoutDirection 判断 RTL、semantics（Role/selected）、ui.res.stringResource 与 R.string 的 folder_* 资源；依赖 ui.components（AppDropdownMenu、MediaThumbnail、DurationBadge、PlaybackProgressBar、HighlightedText、AppFocusIconButton、AppClickableSurface）、ui.formatDuration、ui.theme（含 tabular）、data.MediaItemEntity、domain（FolderDirectoryNode、MediaType、MediaSortField、FolderListMetaPolicy、ImportSelectionPreviewPolicy）
 [OUTPUT]: 导出内部 SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow（含可选 sortField 参数，默认 NAME）；文件内私有 SelectionMarker、FavoriteToggleButton、MediaMetaText、mediaMetaText、folderListMetaText
-[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
+[POS]: ui/folder 的条目视觉层。子文件夹网格卡与列表行支持 enabled 禁用（多选态不可点击/聚焦），列表行带 Role.Button 与打开文件夹 onClickLabel；媒体网格卡与列表行承载无描边缩略图、时长角标、续播进度条（复用 MediaOverlayTokens.ProgressTrack）、元信息、收藏星标、长按打开操作菜单（重命名标题/编辑标签/收藏切换/进入多选，非多选态）与选中视觉，标题经 HighlightedText 高亮；标签芯片仅作展示不嵌套可点击节点，收藏星标按钮移出整卡 combinedClickable 作为同级叠加控件，避免嵌套点击热区；列表行仅在非名称排序时经 folderListMetaText 追加排序依据小字，名称排序不重复显示相对路径；观看状态徽标与进度元信息按 MediaWatchStatusPolicy 与 lastPlayedAt 判定。SubfolderListRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像。仅负责展示与手势回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,6 +75,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.AppList
+import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 
 @Composable
 internal fun SubfolderGridTile(
@@ -216,21 +217,8 @@ internal fun MediaGridTile(
             if (item.positionMs > 0L && item.durationMs > 0L) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    trackColor = MediaOverlayTokens.ProgressTrack,
                     modifier = Modifier.align(Alignment.BottomStart),
-                )
-            }
-            if (!isSelectionMode) {
-                FavoriteToggleButton(
-                    isFavorite = item.isFavorite,
-                    onClick = onToggleFavorite,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(Spacing.s4)
-                        .background(
-                            color = appColors.surface.copy(alpha = 0.85f),
-                            shape = CircleShape,
-                        ),
                 )
             }
         }
@@ -248,8 +236,21 @@ internal fun MediaGridTile(
         MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
         if (!isSelectionMode) {
             Spacer(Modifier.height(Spacing.s4))
-            MediaTagChips(tags = tags, onEditTags = onEditTags)
+            MediaTagChips(tags = tags, onEditTags = null)
         }
+    }
+    if (!isSelectionMode) {
+        FavoriteToggleButton(
+            isFavorite = item.isFavorite,
+            onClick = onToggleFavorite,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(Spacing.s4)
+                .background(
+                    color = appColors.surface.copy(alpha = 0.85f),
+                    shape = CircleShape,
+                ),
+        )
     }
     AppDropdownMenu(
         expanded = menuExpanded,
@@ -442,7 +443,7 @@ internal fun MediaListRow(
                 mediaType = item.mediaType,
                 modifier = Modifier.matchParentSize(),
                 shape = MaterialTheme.shapes.small,
-                iconSize = 24.dp,
+                iconSize = AppIconSize.s24,
                 showBorder = false,
             )
             if (item.durationMs > 0L) {
@@ -456,7 +457,7 @@ internal fun MediaListRow(
             if (item.positionMs > 0L && item.durationMs > 0L) {
                 PlaybackProgressBar(
                     progress = progress,
-                    trackColor = Color.Black.copy(alpha = 0.4f),
+                    trackColor = MediaOverlayTokens.ProgressTrack,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -485,7 +486,7 @@ internal fun MediaListRow(
                     lastPlayedAt = item.lastPlayedAt,
                 )
                 if (!isSelectionMode) {
-                    MediaTagChips(tags = tags, onEditTags = onEditTags)
+                    MediaTagChips(tags = tags, onEditTags = null)
                 }
             }
             if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
@@ -500,11 +501,15 @@ internal fun MediaListRow(
             }
         }
         if (!isSelectionMode) {
-            FavoriteToggleButton(
-                isFavorite = item.isFavorite,
-                onClick = onToggleFavorite,
-            )
+            Spacer(Modifier.width(Spacing.s48))
         }
+    }
+    if (!isSelectionMode) {
+        FavoriteToggleButton(
+            isFavorite = item.isFavorite,
+            onClick = onToggleFavorite,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
     }
     AppDropdownMenu(
         expanded = menuExpanded,

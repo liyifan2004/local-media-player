@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描消息先消费再展示；HomeScreen 通过 snackbarHost 槽位与 TV 列数调整（TV 最小瓦片宽度 280dp）及 grid contentType 渲染，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与加载骨架 liveRegion，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,11 +57,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
@@ -69,7 +71,9 @@ import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
+import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
+import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
@@ -79,6 +83,7 @@ import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.launch
@@ -137,11 +142,26 @@ fun HomeRoute(
         }
     }
 
-    LaunchedEffect(rescanState.message, context) {
+    val undoLabel = stringResource(R.string.home_undo)
+    LaunchedEffect(rescanState.message, context, undoLabel) {
         val message = rescanState.message ?: return@LaunchedEffect
         val text = message.resolveText(context)
+        val undoable = message.undoable
         viewModel.consumeRescanMessage()
-        snackbarScope.launch { snackbarHostState.showSnackbar(text) }
+        snackbarScope.launch {
+            if (undoable) {
+                val result = snackbarHostState.showSnackbar(
+                    message = text,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.undoClearRecentlyPlayed()
+                }
+            } else {
+                snackbarHostState.showSnackbar(text)
+            }
+        }
     }
 
     HomeScreen(
@@ -163,6 +183,7 @@ fun HomeRoute(
         onDeleteFolderRequest = { pendingDelete = it },
         onClearRecentRequest = { showClearRecentDialog = true },
         onNetworkMediaClick = { showNetworkMediaDialog = true },
+        onRetryLoad = viewModel::retryLoad,
     )
 
     if (showNetworkMediaDialog) {
@@ -245,8 +266,9 @@ fun HomeRoute(
             val mediaCount = folders.sumOf { it.videoCount + it.audioCount }
             FolderOrganizeConfirmDialog(
                 title = stringResource(R.string.home_merge_confirm_title, targetName),
-                message = stringResource(
-                    R.string.home_merge_confirm_message,
+                message = pluralStringResource(
+                    R.plurals.home_merge_confirm_message,
+                    folders.size,
                     folders.size,
                     mediaCount,
                     targetName,
@@ -283,12 +305,14 @@ internal fun HomeScreen(
     onDeleteFolderRequest: (FolderSummary) -> Unit,
     onClearRecentRequest: () -> Unit,
     onNetworkMediaClick: () -> Unit,
+    onRetryLoad: () -> Unit = {},
 ) {
-    val configuration = LocalConfiguration.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val widthDp = maxWidth.value
+    val isLandscape = maxWidth > maxHeight
     val televisionDevice = rememberTelevisionDevice()
-    val expandedLayout = ScreenLayoutPolicy.widthClass(
-        configuration.screenWidthDp.toFloat(),
-    ) == com.liyifan.oneframe.domain.ScreenWidthClass.EXPANDED
+    val expandedLayout = ScreenLayoutPolicy.widthClass(widthDp) !=
+        com.liyifan.oneframe.domain.ScreenWidthClass.COMPACT
     val readyState = uiState as? HomeUiState.Ready
     val readySections = readyState?.let { state ->
         HomeLibraryPolicy.visibleSections(
@@ -299,6 +323,7 @@ internal fun HomeScreen(
         )
     }
     val initialFocusKey = when {
+        uiState is HomeUiState.Error -> "error"
         readyState == null -> "loading"
         readySections.isNullOrEmpty() -> "empty"
         readyState.continueCard != null -> "hero"
@@ -307,7 +332,7 @@ internal fun HomeScreen(
         else -> "favorites"
     }
     val initialFocusRequester = rememberInitialScreenFocusRequester(
-        isReady = readyState != null,
+        isReady = readyState != null || uiState is HomeUiState.Error,
         key = initialFocusKey,
     )
     var moreExpanded by remember { mutableStateOf(false) }
@@ -452,6 +477,31 @@ internal fun HomeScreen(
                 }
             }
 
+            HomeUiState.Error -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = AppSpacing.screenHorizontal),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmptyState(
+                        icon = AppIcons.ErrorOutline,
+                        title = stringResource(R.string.home_load_failed_title),
+                        description = stringResource(R.string.home_load_failed_description),
+                        iconTint = appColors.error,
+                        iconContainer = appColors.error.copy(alpha = 0.12f),
+                        action = {
+                            AppPrimaryButton(
+                                text = stringResource(R.string.home_retry),
+                                onClick = onRetryLoad,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
+                            )
+                        },
+                    )
+                }
+            }
+
             is HomeUiState.Ready -> {
                 val sections = readySections.orEmpty()
                 if (sections.isEmpty()) {
@@ -466,6 +516,10 @@ internal fun HomeScreen(
                                 onHistoryClick = onHistoryClick,
                                 onFavoritesClick = onFavoritesClick,
                                 onSettingsClick = onSettingsClick,
+                                modifier = Modifier.padding(
+                                    top = padding.calculateTopPadding(),
+                                    bottom = padding.calculateBottomPadding(),
+                                ),
                             )
                         }
                         Box(
@@ -483,7 +537,7 @@ internal fun HomeScreen(
                     }
                 } else {
                     val homeColumns = ScreenLayoutPolicy.gridColumns(
-                        configuration.screenWidthDp.toFloat(),
+                        widthDp,
                         if (televisionDevice) 280f else 180f,
                     )
                     val expanded = expandedLayout
@@ -501,8 +555,7 @@ internal fun HomeScreen(
                         ?.id
                     Row(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
+                            .fillMaxSize(),
                     ) {
                         if (expanded) {
                             HomeNavigationRail(
@@ -510,6 +563,10 @@ internal fun HomeScreen(
                                 onHistoryClick = onHistoryClick,
                                 onFavoritesClick = onFavoritesClick,
                                 onSettingsClick = onSettingsClick,
+                                modifier = Modifier.padding(
+                                    top = padding.calculateTopPadding(),
+                                    bottom = padding.calculateBottomPadding(),
+                                ),
                             )
                         }
                     LazyVerticalGrid(
@@ -521,8 +578,8 @@ internal fun HomeScreen(
                         contentPadding = PaddingValues(
                             start = AppSpacing.screenHorizontal,
                             end = AppSpacing.screenHorizontal,
-                            top = AppSpacing.screenTop,
-                            bottom = AppSpacing.screenBottom,
+                            top = AppSpacing.screenTop + padding.calculateTopPadding(),
+                            bottom = AppSpacing.screenBottom + padding.calculateBottomPadding(),
                         ),
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
                         verticalArrangement = Arrangement.spacedBy(Spacing.s8),
@@ -539,6 +596,7 @@ internal fun HomeScreen(
                                             ContinueHeroCard(
                                                 card = card,
                                                 onPlayItem = onPlayItem,
+                                                isLandscape = isLandscape,
                                                 onOpenDirectory = {
                                                     onFolderClick(
                                                         card.primaryItem.folderId,
@@ -705,5 +763,66 @@ internal fun HomeScreen(
                 }
             }
         }
+    }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun HomeScreenEmptyPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        HomeScreen(
+            uiState = HomeUiState.Ready(
+                folders = emptyList(),
+                continueCard = null,
+                recentlyPlayed = emptyList(),
+                favorites = emptyList(),
+                totalMediaCount = 0,
+            ),
+            scanningFolderId = null,
+            onImportClick = {},
+            onSettingsClick = {},
+            onSearchClick = {},
+            onHistoryClick = {},
+            onFavoritesClick = {},
+            onFolderClick = { _, _ -> },
+            onPlayItem = {},
+            onRescanFolderRequest = {},
+            onCancelRescan = {},
+            onExpandFolderRequest = {},
+            onMergeGroupRequest = {},
+            onRenameFolderRequest = {},
+            onDeleteFolderRequest = {},
+            onClearRecentRequest = {},
+            onNetworkMediaClick = {},
+            onRetryLoad = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun HomeScreenErrorPreview() {
+    OneFrameTheme(themeId = AppThemeId.ZINC_LIGHT) {
+        HomeScreen(
+            uiState = HomeUiState.Error,
+            scanningFolderId = null,
+            onImportClick = {},
+            onSettingsClick = {},
+            onSearchClick = {},
+            onHistoryClick = {},
+            onFavoritesClick = {},
+            onFolderClick = { _, _ -> },
+            onPlayItem = {},
+            onRescanFolderRequest = {},
+            onCancelRescan = {},
+            onExpandFolderRequest = {},
+            onMergeGroupRequest = {},
+            onRenameFolderRequest = {},
+            onDeleteFolderRequest = {},
+            onClearRecentRequest = {},
+            onNetworkMediaClick = {},
+            onRetryLoad = {},
+        )
     }
 }

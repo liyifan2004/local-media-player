@@ -1,12 +1,13 @@
 /*
-[INPUT]: 依赖 androidx.lifecycle.ViewModel、viewModelScope 与 kotlinx.coroutines（Dispatchers、flow.flowOn 及 flow 操作符）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
-[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow
-[POS]: ui/folder 的状态持有者。初始化恢复偏好并观察文件夹、条目、标签关联与摘要；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
+[INPUT]: 依赖 androidx.annotation 无、androidx.lifecycle（ViewModel、ViewModelProvider、SavedStateHandle）、kotlinx.coroutines（Dispatchers、ExperimentCoroutinesApi、flow 操作符含 flatMapLatest/catch/first）；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaRepository、ImportedFolderEntity、MediaItemEntity；依赖 domain.RelativeFolderTree、FolderSearchPolicy、MediaBrowsePolicy、MediaSelectionPolicy、TagSummary 与排序/筛选类型；依赖同包 FolderPreferences、FolderPreferencesStore、SharedPreferencesFolderPreferencesStore、FolderMessage（FolderUiState.kt）、FolderTagError、FolderTagController、FolderTitleController
+[OUTPUT]: 导出 FolderViewModel、pendingUndo 状态流、tagState（FolderTagUiState）与显示标题编辑入口 openTitleEditor/openTitleEditorForMedia/titleEditState/dismissTitleEditor/clearTitleEditError/renameMediaTitle、标签弹层入口 openTagDialog/openTagDialogForMedia/dismissTagDialog/toggleTagForSelected/createTagForSelected，以及排序筛选与多选批量操作方法（enterSelectionMode/setSortField/setSortDirection/setGridMode/setSearchQuery/toggleSearchRecursive/clearSearch/setTagFilter/clearFilters/toggleFavorite/removeSelectedMedia/undoLastRemoval/retryLoad）与消息发送入口 postInfoMessage；messages 为 Channel 驱动的 Flow；文件内 internal 纯函数 resolveFolderInitialPath
+[POS]: ui/folder 的状态持有者。初始化恢复偏好并从 SavedStateHandle 恢复目录路径/搜索词/筛选与网格状态，写入时同步保存以支持进程重建；首次载入校验初始相对路径是否存在，不存在则回落根目录并提示；folderContent 在后台线程按浏览选项与标签上下文计算子目录、过滤排序与标签映射，选中集合单独叠加避免每次勾选重算；观察流异常映射为加载失败态并经 retryLoad 重订阅；标签被删除回落筛选时发送「已清除筛选」提示；toggleFavorite 对同一媒体去重、异常记录 AppLog 并提示失败；批量收藏/隐藏/观看/移除/撤销经 launchBatch 统一 batchJob 互斥、异常日志与失败消息；markSelectedWatched 区分全部成功、部分跳过（时长未知）与全部未知时长结果；hideSelectedMedia 提示恢复入口。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,7 @@ import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -40,8 +42,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -61,8 +66,9 @@ private data class BrowseOptions(
 )
 
 private data class FolderItems(
-    val folder: ImportedFolderEntity?,
-    val items: List<MediaItemEntity>,
+    val folder: ImportedFolderEntity? = null,
+    val items: List<MediaItemEntity> = emptyList(),
+    val failed: Boolean = false,
 )
 
 private data class TagContext(
@@ -87,23 +93,59 @@ private data class FolderContent(
     val effectiveTagId: Long?,
     val tags: List<TagSummary>,
     val tagsByMediaId: Map<Long, List<TagSummary>>,
+    val failed: Boolean = false,
 )
 
+/** 校验初始相对目录是否存在；根目录总是有效，其余须出现在条目父路径构建的目录集合中。 */
+internal fun resolveFolderInitialPath(requestedPath: String, parentPaths: List<String>): String {
+    val normalized = RelativeFolderTree.normalizePath(requestedPath)
+    if (normalized.isEmpty()) return ""
+    return if (normalized in RelativeFolderTree.allDirectoryPaths(parentPaths)) normalized else ""
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class FolderViewModel(
     private val repository: MediaRepository,
     private val folderId: Long,
     initialPath: String,
     private val preferencesStore: FolderPreferencesStore? = null,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val savedStateHandle: SavedStateHandle? = null,
 ) : ViewModel() {
     private val initialPreferences = runCatching { preferencesStore?.load() }
         .getOrNull() ?: FolderPreferences()
-    private val currentPath = MutableStateFlow(RelativeFolderTree.normalizePath(initialPath))
+    private val currentPath = MutableStateFlow(
+        RelativeFolderTree.normalizePath(
+            savedStateHandle?.get<String>(STATE_CURRENT_PATH) ?: initialPath,
+        ),
+    )
     private val browseOptions = MutableStateFlow(
         BrowseOptions(
-            sortField = initialPreferences.sortField,
-            sortDirection = initialPreferences.sortDirection,
-            gridMode = initialPreferences.gridMode,
+            sortField = parseSavedEnum(
+                savedStateHandle?.get<String>(STATE_SORT_FIELD),
+                MediaSortField.entries,
+                initialPreferences.sortField,
+            ),
+            sortDirection = parseSavedEnum(
+                savedStateHandle?.get<String>(STATE_SORT_DIRECTION),
+                SortDirection.entries,
+                initialPreferences.sortDirection,
+            ),
+            gridMode = savedStateHandle?.get<Boolean>(STATE_GRID_MODE) ?: initialPreferences.gridMode,
+            playbackFilter = parseSavedEnum(
+                savedStateHandle?.get<String>(STATE_PLAYBACK_FILTER),
+                PlaybackFilter.entries,
+                PlaybackFilter.ALL,
+            ),
+            mediaTypeFilter = parseSavedEnum(
+                savedStateHandle?.get<String>(STATE_MEDIA_TYPE_FILTER),
+                MediaTypeFilter.entries,
+                MediaTypeFilter.ALL,
+            ),
+            onlyFavorites = savedStateHandle?.get<Boolean>(STATE_ONLY_FAVORITES) ?: false,
+            selectedTagId = savedStateHandle?.get<Long>(STATE_TAG_ID),
+            searchQuery = savedStateHandle?.get<String>(STATE_SEARCH_QUERY) ?: "",
+            searchRecursive = savedStateHandle?.get<Boolean>(STATE_SEARCH_RECURSIVE) ?: false,
         ),
     )
     private val selectedIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -118,10 +160,17 @@ class FolderViewModel(
         repository.tags.observeMediaTagPairs(),
         tagSummaries,
     ) { pairs, tags -> TagContext(pairs = pairs, tags = tags) }
-    private val folderItems = combine(
-        repository.observeFolderById(folderId),
-        repository.observeItemsByFolder(folderId),
-    ) { folder, items -> FolderItems(folder = folder, items = items) }
+    private val loadRetry = MutableStateFlow(0)
+    private val folderItems = loadRetry.flatMapLatest {
+        combine(
+            repository.observeFolderById(folderId),
+            repository.observeItemsByFolder(folderId),
+        ) { folder, items -> FolderItems(folder = folder, items = items) }
+            .catch { error ->
+                AppLog.failure("Folder", "observeFolder", error, "folderId=$folderId")
+                emit(FolderItems(failed = true))
+            }
+    }
     private var batchJob: Job? = null
     private val favoriteMutationsInFlight = mutableSetOf<Long>()
     private val tagController = FolderTagController(repository, viewModelScope) { message ->
@@ -135,6 +184,29 @@ class FolderViewModel(
     )
 
     init {
+        viewModelScope.launch {
+            val requestedPath = currentPath.value
+            if (requestedPath.isNotEmpty()) {
+                val items = try {
+                    val folder = repository.observeFolderById(folderId).first()
+                    if (folder == null) null else repository.observeItemsByFolder(folderId).first()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    null
+                }
+                if (items != null) {
+                    val resolved = resolveFolderInitialPath(requestedPath, items.map { it.parentPath })
+                    if (resolved != requestedPath) {
+                        if (currentPath.value == requestedPath) {
+                            currentPath.value = resolved
+                            persistState()
+                            postMessage(FolderMessage.LocalizedInfo(R.string.folder_path_fallback_root))
+                        }
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             repository.tags.observeSummaries().collect { summaries ->
                 tagSummaries.value = summaries
@@ -205,6 +277,7 @@ class FolderViewModel(
                 effectiveTagId = effectiveTagId,
                 tags = tagContextValue.tags,
                 tagsByMediaId = emptyMap(),
+                failed = folderAndItems.failed,
             )
         } else {
             val normalizedPath = RelativeFolderTree.normalizePath(path)
@@ -277,7 +350,23 @@ class FolderViewModel(
         selectionState,
     ) { content, rawSelection ->
         val options = content.options
-        if (content.folder == null) {
+        if (content.failed) {
+            FolderUiState(
+                isLoading = false,
+                loadFailed = true,
+                currentPath = content.currentPath,
+                sortField = options.sortField,
+                sortDirection = options.sortDirection,
+                gridMode = options.gridMode,
+                playbackFilter = options.playbackFilter,
+                mediaTypeFilter = options.mediaTypeFilter,
+                onlyFavorites = options.onlyFavorites,
+                selectedTagId = content.effectiveTagId,
+                tags = content.tags,
+                searchQuery = options.searchQuery,
+                searchRecursive = options.searchRecursive,
+            )
+        } else if (content.folder == null) {
             FolderUiState(
                 isLoading = false,
                 notFound = true,
@@ -334,11 +423,17 @@ class FolderViewModel(
         ),
     )
 
+    /** 重新订阅媒体库 Flow；用于加载失败后的重试。 */
+    fun retryLoad() {
+        loadRetry.update { it + 1 }
+    }
+
     fun openDirectory(path: String) {
         val normalized = RelativeFolderTree.normalizePath(path)
         if (normalized == currentPath.value) return
         currentPath.value = normalized
         resetSearchAndSelection()
+        persistState()
     }
 
     /** 返回上一级相对目录；已在根目录时返回 false。 */
@@ -347,6 +442,7 @@ class FolderViewModel(
         if (current.isEmpty()) return false
         currentPath.value = RelativeFolderTree.parentDirectory(current)
         resetSearchAndSelection()
+        persistState()
         return true
     }
 
@@ -355,12 +451,14 @@ class FolderViewModel(
         if (browseOptions.value.searchQuery == query) return
         browseOptions.update { it.copy(searchQuery = query) }
         clearSelection()
+        persistState()
     }
 
     /** 切换是否递归搜索子文件夹；切换时清空选择，避免批量操作作用于不可见结果。 */
     fun toggleSearchRecursive() {
         browseOptions.update { it.copy(searchRecursive = !it.searchRecursive) }
         clearSelection()
+        persistState()
     }
 
     /** 清除搜索关键词并清空选择，返回正常目录浏览；空白关键词时保持现状。 */
@@ -368,16 +466,19 @@ class FolderViewModel(
         if (browseOptions.value.searchQuery.isEmpty()) return
         browseOptions.update { it.copy(searchQuery = "") }
         clearSelection()
+        persistState()
     }
 
     fun setSortField(field: MediaSortField) {
         browseOptions.update { it.copy(sortField = field) }
         persistPreferences()
+        persistState()
     }
 
     fun setSortDirection(direction: SortDirection) {
         browseOptions.update { it.copy(sortDirection = direction) }
         persistPreferences()
+        persistState()
     }
 
     /** 切换网格/列表视图并持久化；true 为网格，false 为列表。 */
@@ -385,24 +486,28 @@ class FolderViewModel(
         if (browseOptions.value.gridMode == gridMode) return
         browseOptions.update { it.copy(gridMode = gridMode) }
         persistPreferences()
+        persistState()
     }
 
     fun setPlaybackFilter(filter: PlaybackFilter) {
         if (browseOptions.value.playbackFilter == filter) return
         browseOptions.update { it.copy(playbackFilter = filter) }
         clearSelection()
+        persistState()
     }
 
     fun setMediaTypeFilter(filter: MediaTypeFilter) {
         if (browseOptions.value.mediaTypeFilter == filter) return
         browseOptions.update { it.copy(mediaTypeFilter = filter) }
         clearSelection()
+        persistState()
     }
 
     fun setOnlyFavorites(enabled: Boolean) {
         if (browseOptions.value.onlyFavorites == enabled) return
         browseOptions.update { it.copy(onlyFavorites = enabled) }
         clearSelection()
+        persistState()
     }
 
     /** 设置标签筛选；null 清除标签筛选，切换时清空选择。 */
@@ -410,6 +515,7 @@ class FolderViewModel(
         if (browseOptions.value.selectedTagId == tagId) return
         browseOptions.update { it.copy(selectedTagId = tagId) }
         clearSelection()
+        persistState()
     }
 
     /** 切换条目收藏标记并写库；同一媒体写库进行中时忽略重复点击，失败提示重试。 */
@@ -440,6 +546,7 @@ class FolderViewModel(
             )
         }
         clearSelection()
+        persistState()
     }
 
     /** 进入多选模式（允许零选中），由顶栏「选择」入口调用。 */
@@ -730,6 +837,21 @@ class FolderViewModel(
         runCatching { preferencesStore?.save(preferences) }
     }
 
+    private fun persistState() {
+        val handle = savedStateHandle ?: return
+        val options = browseOptions.value
+        handle[STATE_CURRENT_PATH] = currentPath.value
+        handle[STATE_SORT_FIELD] = options.sortField.name
+        handle[STATE_SORT_DIRECTION] = options.sortDirection.name
+        handle[STATE_GRID_MODE] = options.gridMode
+        handle[STATE_PLAYBACK_FILTER] = options.playbackFilter.name
+        handle[STATE_MEDIA_TYPE_FILTER] = options.mediaTypeFilter.name
+        handle[STATE_ONLY_FAVORITES] = options.onlyFavorites
+        handle[STATE_TAG_ID] = options.selectedTagId
+        handle[STATE_SEARCH_QUERY] = options.searchQuery
+        handle[STATE_SEARCH_RECURSIVE] = options.searchRecursive
+    }
+
     private fun resetSearchAndSelection() {
         browseOptions.update { it.copy(searchQuery = "") }
         clearSelection()
@@ -750,13 +872,34 @@ class FolderViewModel(
             folderId: Long,
             initialPath: String,
             preferencesStore: FolderPreferencesStore? = null,
+            savedStateHandle: SavedStateHandle? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]
                 val store = preferencesStore
                     ?: application?.let { SharedPreferencesFolderPreferencesStore(it) }
-                FolderViewModel(repository, folderId, initialPath, store)
+                FolderViewModel(
+                    repository = repository,
+                    folderId = folderId,
+                    initialPath = initialPath,
+                    preferencesStore = store,
+                    savedStateHandle = savedStateHandle,
+                )
             }
         }
+
+        private const val STATE_CURRENT_PATH = "folder_current_path"
+        private const val STATE_SORT_FIELD = "folder_sort_field"
+        private const val STATE_SORT_DIRECTION = "folder_sort_direction"
+        private const val STATE_GRID_MODE = "folder_grid_mode"
+        private const val STATE_PLAYBACK_FILTER = "folder_playback_filter"
+        private const val STATE_MEDIA_TYPE_FILTER = "folder_media_type_filter"
+        private const val STATE_ONLY_FAVORITES = "folder_only_favorites"
+        private const val STATE_TAG_ID = "folder_tag_id"
+        private const val STATE_SEARCH_QUERY = "folder_search_query"
+        private const val STATE_SEARCH_RECURSIVE = "folder_search_recursive"
     }
 }
+
+private fun <T : Enum<T>> parseSavedEnum(raw: String?, entries: List<T>, default: T): T =
+    entries.firstOrNull { entry -> entry.name == raw } ?: default

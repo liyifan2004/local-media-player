@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 kotlinx.coroutines（CoroutineScope、flow 更新）；依赖 data（MediaRepository、MediaTitleRenameResult）；依赖 domain（MediaTitlePolicy、MediaTitleError）；依赖同包 FolderMessage（含 LocalizedInfo 资源消息）
 [OUTPUT]: 导出 FolderTitleError 枚举（含 from 映射）、FolderTitleEditState（error: FolderTitleError?）与 internal FolderTitleController（open/rename/dismiss/clearError/reset）及 internal 纯函数 titleRenameError、titleRenameErrorMessage
-[POS]: ui/folder 的单条媒体显示标题编辑状态控制器。FolderViewModel 持有实例并转发状态与操作；FolderRoute 在弹窗可见时挂载 RenameMediaDialog，由 UI 按 FolderTitleError 以当前语言渲染内联错误；写库成功后重置弹窗、通过回调清空多选并发送资源化「标题已更新」消息，失败保留弹窗并写入错误枚举。
+[POS]: ui/folder 的单条媒体显示标题编辑状态控制器。FolderViewModel 持有实例并转发状态与操作；FolderRoute 在弹窗可见时挂载 RenameMediaDialog，由 UI 按 FolderTitleError 以当前语言渲染内联错误；状态携带 defaultTitle（由 fileName 派生的默认显示名）供弹窗一键恢复默认名称；写库成功后重置弹窗、通过回调清空多选并发送资源化「标题已更新」消息，失败保留弹窗并写入错误枚举。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,8 @@ data class FolderTitleEditState(
     val initialTitle: String = "",
     val busy: Boolean = false,
     val error: FolderTitleError? = null,
+    /** 由原文件名派生的默认显示名，用于恢复默认名称。 */
+    val defaultTitle: String = "",
 ) {
     val visible: Boolean
         get() = mediaId != null
@@ -77,6 +79,7 @@ internal class FolderTitleController(
         _state.value = FolderTitleEditState(
             mediaId = mediaId,
             initialTitle = MediaTitlePolicy.displayTitle(title, fileName),
+            defaultTitle = MediaTitlePolicy.displayTitle("", fileName),
         )
     }
 

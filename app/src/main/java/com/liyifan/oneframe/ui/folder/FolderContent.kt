@@ -1,14 +1,16 @@
 /*
-[INPUT]: 依赖 Compose foundation（LazyVerticalGrid/LazyColumn/布局/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
-[OUTPUT]: 导出内部 FolderGridContent、FolderListContent；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置；网格在 TV 设备使用更宽最小瓦片宽度；懒列表按 folder/media 区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态。不持有业务状态。
+[INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
+[OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准）；文件内私有 FilterEmptyState、SearchEmptyState
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.folder
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -30,7 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
@@ -122,13 +123,9 @@ internal fun FolderGridContent(
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
+    innerPadding: PaddingValues = PaddingValues(),
 ) {
-    val configuration = LocalConfiguration.current
     val televisionDevice = rememberTelevisionDevice()
-    val folderColumns = ScreenLayoutPolicy.gridColumns(
-        configuration.screenWidthDp.toFloat(),
-        if (televisionDevice) 280f else 180f,
-    )
     val gridState = rememberLazyGridState(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
         initialFirstVisibleItemScrollOffset = initialScroll?.getOrNull(1) ?: 0,
@@ -155,15 +152,20 @@ internal fun FolderGridContent(
             )
         }
     }
+    BoxWithConstraints(modifier = modifier) {
+    val folderColumns = ScreenLayoutPolicy.gridColumns(
+        maxWidth.value,
+        if (televisionDevice) 280f else 180f,
+    )
     LazyVerticalGrid(
         columns = GridCells.Fixed(folderColumns),
         state = gridState,
-        modifier = modifier.focusRestorer(),
+        modifier = Modifier.fillMaxSize().focusRestorer(),
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,
-            top = AppSpacing.screenTop,
-            bottom = AppSpacing.screenBottom,
+            top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
+            bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
         ),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
@@ -172,6 +174,7 @@ internal fun FolderGridContent(
             item(
                 key = "subfolders-header",
                 span = { GridItemSpan(maxLineSpan) },
+                contentType = "section-header",
             ) {
                 SectionHeader(
                     title = stringResource(R.string.folder_section_folders),
@@ -198,6 +201,7 @@ internal fun FolderGridContent(
             item(
                 key = "items-header",
                 span = { GridItemSpan(maxLineSpan) },
+                contentType = "section-header",
             ) {
                 SectionHeader(
                     title = when {
@@ -238,6 +242,7 @@ internal fun FolderGridContent(
             item(
                 key = "search-empty",
                 span = { GridItemSpan(maxLineSpan) },
+                contentType = "empty-state",
             ) {
                 SearchEmptyState(
                     query = uiState.searchQuery,
@@ -257,6 +262,7 @@ internal fun FolderGridContent(
             item(
                 key = "filter-empty",
                 span = { GridItemSpan(maxLineSpan) },
+                contentType = "empty-state",
             ) {
                 FilterEmptyState(
                     selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
@@ -266,6 +272,7 @@ internal fun FolderGridContent(
                 )
             }
         }
+    }
     }
 }
 
@@ -285,6 +292,7 @@ internal fun FolderListContent(
     onSaveScroll: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     scrollKey: String = "",
+    innerPadding: PaddingValues = PaddingValues(),
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = initialScroll?.getOrNull(0) ?: 0,
@@ -318,13 +326,13 @@ internal fun FolderListContent(
         contentPadding = PaddingValues(
             start = AppSpacing.screenHorizontal,
             end = AppSpacing.screenHorizontal,
-            top = AppSpacing.screenTop,
-            bottom = AppSpacing.screenBottom,
+            top = AppSpacing.screenTop + innerPadding.calculateTopPadding(),
+            bottom = AppSpacing.screenBottom + innerPadding.calculateBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
         if (uiState.subfolders.isNotEmpty()) {
-            item(key = "subfolders-header") {
+            item(key = "subfolders-header", contentType = "section-header") {
                 SectionHeader(
                     title = stringResource(R.string.folder_section_folders),
                     meta = pluralStringResource(
@@ -347,7 +355,7 @@ internal fun FolderListContent(
             }
         }
         if (uiState.items.isNotEmpty()) {
-            item(key = "items-header") {
+            item(key = "items-header", contentType = "section-header") {
                 SectionHeader(
                     title = when {
                         uiState.isSearchActive -> stringResource(R.string.folder_section_search_results)
@@ -385,7 +393,7 @@ internal fun FolderListContent(
             }
         }
         if (uiState.items.isEmpty() && uiState.isSearchActive) {
-            item(key = "search-empty") {
+            item(key = "search-empty", contentType = "empty-state") {
                 SearchEmptyState(
                     query = uiState.searchQuery,
                     recursive = uiState.searchRecursive,
@@ -401,7 +409,7 @@ internal fun FolderListContent(
             !uiState.isSearchActive &&
             (uiState.mediaInDirectoryCount > 0 || uiState.hasActiveFilters)
         ) {
-            item(key = "filter-empty") {
+            item(key = "filter-empty", contentType = "empty-state") {
                 FilterEmptyState(
                     selectedTagName = uiState.tags.firstOrNull { tag -> tag.id == uiState.selectedTagId }?.name,
                     noDirectMedia = uiState.mediaInDirectoryCount == 0,

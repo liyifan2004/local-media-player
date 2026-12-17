@@ -1,0 +1,128 @@
+/*
+[INPUT]: 依赖 android.content.Context、android.net.Uri、android.provider.OpenableColumns、android.widget.Toast、kotlinx.coroutines（Dispatchers.IO/withContext）、androidx.navigation.NavHostController、R.string 的 external_media_unsupported/external_media_no_progress/media_fallback_* 资源；依赖 domain.ExternalFilePolicy、ui.player（EXTERNAL_MEDIA_ID、ExternalMediaHandoff、ExternalMediaItem、ExternalMediaRequest）、同包 PendingExternalMedia/Routes
+[OUTPUT]: 导出 internal suspend openIncomingExternalMedia、internal suspend resolveExternalMediaItems 与 internal isGenericMimeType
+[POS]: ui/navigation 的外部媒体意图解析适配层。AppNavHost 消费 PendingExternalMedia 时调用；按 ExternalFilePolicy 过滤受支持 URI，在 IO 线程查询 displayName 与 MIME 并解析为 ExternalMediaItem 列表，过滤 application/octet-stream 与 */* 等通用 MIME 后回退到意图 MIME 或由扩展名推断；整队列写入一次性交接后重建播放页。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.navigation
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.navigation.NavHostController
+import com.liyifan.oneframe.R
+import com.liyifan.oneframe.domain.ExternalFilePolicy
+import com.liyifan.oneframe.ui.player.EXTERNAL_MEDIA_ID
+import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
+import com.liyifan.oneframe.ui.player.ExternalMediaItem
+import com.liyifan.oneframe.ui.player.ExternalMediaRequest
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** 解析外部媒体意图：后台按顺序查询每个 URI 的 displayName 与 MIME，整队列写入一次性交接后重建播放页消费。 */
+internal suspend fun openIncomingExternalMedia(
+    pending: PendingExternalMedia,
+    context: Context,
+    navController: NavHostController,
+) {
+    val supportedUris = ExternalFilePolicy.supportedIncomingUris(pending.uris)
+    if (supportedUris.isEmpty()) {
+        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+        return
+    }
+    val items = withContext(Dispatchers.IO) {
+        resolveExternalMediaItems(
+            context = context,
+            pendingMimeType = pending.mimeType,
+            uriStrings = supportedUris,
+        )
+    }
+    if (items.isEmpty()) {
+        Toast.makeText(context, R.string.external_media_unsupported, Toast.LENGTH_SHORT).show()
+        return
+    }
+    ExternalMediaHandoff.set(
+        ExternalMediaRequest(
+            items = items,
+            startIndex = 0,
+        ),
+    )
+    // 当前已在播放页时先出栈，再 popUpTo 首页导航，确保新建 ViewModel 消费本次交接。
+    if (navController.currentDestination?.route == Routes.PLAYER) {
+        navController.popBackStack()
+    }
+    navController.navigate(Routes.player(EXTERNAL_MEDIA_ID)) {
+        popUpTo(Routes.HOME) { inclusive = false }
+    }
+    Toast.makeText(context, R.string.external_media_no_progress, Toast.LENGTH_LONG).show()
+}
+
+/** 批量解析外部 URI；单条查询失败时跳过该条，不阻塞其余条目。 */
+internal fun resolveExternalMediaItems(
+    context: Context,
+    pendingMimeType: String?,
+    uriStrings: List<String>,
+): List<ExternalMediaItem> = uriStrings.mapNotNull { uriString ->
+    runCatching { resolveExternalMediaItem(context, pendingMimeType, uriString) }.getOrNull()
+}
+
+internal fun resolveExternalMediaItem(
+    context: Context,
+    pendingMimeType: String?,
+    uriString: String,
+): ExternalMediaItem {
+    val uri = Uri.parse(uriString)
+    val displayName = queryDisplayName(context, uri)
+    val resolverMime = queryMimeType(context, uri)
+    val mimeType = resolverMime?.takeIf { it.isNotBlank() && !isGenericMimeType(it) }
+        ?: pendingMimeType?.takeIf { it.isNotBlank() && !isGenericMimeType(it) }
+        ?: resolverMime
+    val mediaType = ExternalFilePolicy.mediaTypeFromMime(
+        mimeType = mimeType,
+        fallbackTitle = displayName,
+        uri = uriString,
+    )
+    val title = ExternalFilePolicy.displayTitleFromUri(
+        uriString = uriString,
+        displayName = displayName,
+        fallbackType = mediaType,
+        fallbackTitle = context.getString(R.string.media_fallback_untitled),
+        sharedFallbackTitle = context.getString(R.string.media_fallback_shared),
+    )
+    return ExternalMediaItem(
+        uri = uriString,
+        title = title,
+        mediaType = mediaType,
+    )
+}
+
+private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        val columnIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+        if (columnIndex >= 0) cursor.getString(columnIndex) else null
+    }
+}.getOrNull()
+
+private fun queryMimeType(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.getType(uri)
+}.getOrNull()
+
+internal fun isGenericMimeType(mimeType: String): Boolean {
+    val normalized = mimeType
+        .substringBefore(';')
+        .trim()
+        .lowercase(Locale.ROOT)
+    return normalized.isEmpty() ||
+        normalized == "application/octet-stream" ||
+        normalized == "*/*"
+}

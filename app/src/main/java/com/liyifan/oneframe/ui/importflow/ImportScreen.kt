@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
-[OUTPUT]: 导出 ImportRoute、ImportScreen 与 internal formatImportSummary（供首页回传消息复用）；文件内私有 importErrorMessageText 与 formatImportNotice
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar；ImportContent 顶栏返回仅层级返回、paneTitle、关闭搜索焦点归还、扫描中禁用刷新并播报；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果格式化经 formatImportSummary 与首页共用。
+[OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请、pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar；ImportContent 顶栏返回仅层级返回、paneTitle、关闭搜索焦点归还、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，切换目录保留搜索词与展开状态并暂时隐藏结果，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -176,10 +176,6 @@ fun ImportRoute(
         }
     }
 
-    LaunchedEffect(uiState.currentPath) {
-        searchExpanded = false
-    }
-
     LaunchedEffect(uiState.pendingNotice, context) {
         val notice = uiState.pendingNotice ?: return@LaunchedEffect
         val message = formatImportNotice(context, notice)
@@ -201,15 +197,16 @@ fun ImportRoute(
         }
     }
 
+    val requestMediaPermissions = {
+        permissionLauncher.launch(MediaPermissions.requiredPermissions())
+    }
     if (!hasPermission) {
         PermissionContent(
             permanentlyDenied = permanentlyDenied,
             deniedOnce = deniedOnce,
             snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
             onBack = onBack,
-            onRequestPermission = {
-                permissionLauncher.launch(MediaPermissions.requiredPermissions())
-            },
+            onRequestPermission = requestMediaPermissions,
             onOpenSettings = { context.openAppSettings() },
         )
     } else {
@@ -221,7 +218,9 @@ fun ImportRoute(
             onBack = onBack,
             onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
             onRefresh = { viewModel.loadCandidates() },
+            onCancelScan = viewModel::cancelScan,
             onOpenSettings = { context.openAppSettings() },
+            onRequestMoreAccess = requestMediaPermissions,
             onOpenSearch = { searchExpanded = true },
             onCloseSearch = {
                 viewModel.clearSearch()
@@ -229,6 +228,7 @@ fun ImportRoute(
             },
             onSearchQueryChange = viewModel::setSearchQuery,
             onClearSearch = viewModel::clearSearch,
+            onSubmitSearch = viewModel::showSearchResults,
             onEnterDirectory = viewModel::enterDirectory,
             onToggleSelection = viewModel::toggleSelection,
             onImportClick = {
@@ -335,18 +335,21 @@ private fun ImportContent(
     onBack: () -> Unit,
     onNavigateUp: () -> Unit,
     onRefresh: () -> Unit,
+    onCancelScan: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRequestMoreAccess: () -> Unit,
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onClearSearch: () -> Unit,
+    onSubmitSearch: () -> Unit,
     onEnterDirectory: (String) -> Unit,
     onToggleSelection: (String) -> Unit,
     onImportClick: () -> Unit,
 ) {
     val root = uiState.root
     val hasMedia = root != null && root.recursiveMediaCount > 0
-    val searchActive = uiState.isSearchActive
+    val searchActive = uiState.isSearchResultsShown
     val selectedPaths = remember(uiState.selectedPaths) {
         MediaFolderTree.normalizeSelection(uiState.selectedPaths)
     }
@@ -490,6 +493,13 @@ private fun ImportContent(
                             style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textSecondary,
                         )
+                        if (uiState.isLoading) {
+                            Spacer(Modifier.height(AppSpacing.blockGap))
+                            AppSecondaryButton(
+                                text = stringResource(R.string.import_cancel_scan),
+                                onClick = onCancelScan,
+                            )
+                        }
                     }
                 }
             }
@@ -545,7 +555,7 @@ private fun ImportContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
+                        .padding(top = padding.calculateTopPadding())
                         .consumeWindowInsets(padding),
                 ) {
                     if (searchExpanded || searchActive) {
@@ -553,6 +563,7 @@ private fun ImportContent(
                             query = uiState.searchQuery,
                             onQueryChange = onSearchQueryChange,
                             onClearQuery = onClearSearch,
+                            onSubmitSearch = onSubmitSearch,
                             enabled = !uiState.isImporting,
                         )
                     }
@@ -566,10 +577,12 @@ private fun ImportContent(
                             importedSourcePaths = uiState.importedSourcePaths,
                             limitedAccess = limitedAccess,
                             onOpenSettings = onOpenSettings,
+                            onRequestMoreAccess = onRequestMoreAccess,
                             onEnterDirectory = onEnterDirectory,
                             onToggleSelection = onToggleSelection,
                             onClearSearch = onClearSearch,
                             enabled = !uiState.isImporting,
+                            bottomInset = padding.calculateBottomPadding(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
@@ -591,7 +604,7 @@ private fun ImportContent(
                                 start = AppLayout.groupedInset,
                                 end = AppLayout.groupedInset,
                                 top = AppSpacing.screenTop,
-                                bottom = AppLayout.screenBottom,
+                                bottom = AppLayout.screenBottom + padding.calculateBottomPadding(),
                             ),
                         ) {
                             var hasPrecedingSection = false
@@ -780,55 +793,4 @@ private fun ImportContent(
 private fun importErrorMessageText(error: ImportError): String = when (error) {
     is ImportError.ScanFailed -> stringResource(R.string.import_error_scan_failed_format)
     is ImportError.ImportFailed -> stringResource(R.string.import_error_import_failed_format)
-}
-
-private fun formatImportNotice(context: Context, notice: ImportNotice): String = when (notice) {
-    is ImportNotice.Succeeded -> formatImportSummary(context, notice.summary)
-    is ImportNotice.Failed -> context.getString(R.string.import_error_import_failed_format)
-    is ImportNotice.DroppedSelections -> context.getString(
-        R.string.import_restore_dropped_format,
-        notice.count,
-    )
-}
-
-/** 按当前语言格式化导入汇总；首页回传消息与导入页离开后通知共用同一实现。 */
-internal fun formatImportSummary(context: Context, summary: ImportSummary): String {
-    if (
-        summary.foldersImported == 0 &&
-        summary.foldersReused > 0 &&
-        summary.filesImported == 0 &&
-        summary.filesSkipped > 0
-    ) {
-        return context.getString(R.string.import_result_already_imported_format, summary.filesSkipped)
-    }
-    val folderPart = when {
-        summary.foldersImported > 0 && summary.foldersReused > 0 -> context.getString(
-            R.string.import_result_folders_imported_and_reused,
-            summary.foldersImported,
-            summary.foldersReused,
-        )
-        summary.foldersImported > 0 -> context.getString(
-            R.string.import_result_folders_imported,
-            summary.foldersImported,
-        )
-        summary.foldersReused > 0 -> context.getString(R.string.import_result_folders_reused)
-        else -> return context.getString(R.string.import_result_no_media)
-    }
-    val filePart = when {
-        summary.filesImported > 0 && summary.filesSkipped > 0 -> context.getString(
-            R.string.import_result_file_imported_and_skipped,
-            summary.filesImported,
-            summary.filesSkipped,
-        )
-        summary.filesImported > 0 -> context.getString(
-            R.string.import_result_file_imported,
-            summary.filesImported,
-        )
-        summary.filesSkipped > 0 -> context.getString(
-            R.string.import_result_file_skipped,
-            summary.filesSkipped,
-        )
-        else -> return folderPart
-    }
-    return folderPart + context.getString(R.string.import_result_separator) + filePart
 }

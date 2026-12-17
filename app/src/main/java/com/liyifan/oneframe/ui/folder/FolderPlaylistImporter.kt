@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
 [OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
-[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U 并与媒体 URI 精确匹配；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
+[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -25,6 +25,7 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.M3uEntry
 import com.liyifan.oneframe.domain.M3uPlaylistPolicy
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,7 +49,11 @@ internal data class PlaylistImportQueue(
     val mediaIds: List<Long>,
     val unmatchedCount: Int,
     val duplicateCount: Int,
+    val fileNameMatchedCount: Int = 0,
+    val unmatchedTitles: List<String> = emptyList(),
 )
+
+internal const val MAX_UNMATCHED_TITLE_PREVIEW: Int = 5
 
 /** 等待用户确认的播放列表导入结果；匹配媒体 id 已按播放列表顺序排好。 */
 internal data class PendingPlaylistImport(
@@ -57,24 +62,102 @@ internal data class PendingPlaylistImport(
     val matchedCount: Int,
     val unmatchedCount: Int,
     val duplicateCount: Int,
+    val fileNameMatchedCount: Int = 0,
+    val unmatchedTitles: List<String> = emptyList(),
 )
 
 internal fun matchPlaylistToLibrary(
     entries: List<M3uEntry>,
     libraryItems: List<MediaItemEntity>,
+    allowFileNameFallback: Boolean = true,
 ): PlaylistImportQueue {
     val uriToId = HashMap<String, Long>(libraryItems.size)
+    val fileNameToId = HashMap<String, Long>(libraryItems.size)
+    val stemToId = HashMap<String, Long>(libraryItems.size)
     for (item in libraryItems) {
-        val uri = M3uPlaylistPolicy.sanitizeUri(item.uri) ?: continue
-        uriToId.putIfAbsent(uri, item.id)
+        val uri = M3uPlaylistPolicy.sanitizeUri(item.uri)
+        if (uri != null) uriToId.putIfAbsent(uri, item.id)
+        val fileName = item.fileName.trim()
+        indexFallbackKey(fileName, fileNameToId, item.id)
+        indexFallbackKey(stemOf(fileName), stemToId, item.id)
+        val relativeName = item.relativePath.substringAfterLast('/').trim()
+        if (relativeName.isNotEmpty()) {
+            indexFallbackKey(relativeName, fileNameToId, item.id)
+            indexFallbackKey(stemOf(relativeName), stemToId, item.id)
+        }
     }
-    val result = M3uPlaylistPolicy.matchEntries(entries, uriToId.keys)
-    val mediaIds = result.matched.mapNotNull { entry -> uriToId[entry.uri] }
+    val mediaIds = ArrayList<Long>(entries.size)
+    val seenIds = HashSet<Long>()
+    val unmatchedTitles = ArrayList<String>()
+    var unmatchedCount = 0
+    var duplicateCount = 0
+    var fileNameMatchedCount = 0
+    for (entry in entries) {
+        val sanitizedUri = M3uPlaylistPolicy.sanitizeUri(entry.uri)
+        var matchedId: Long? = sanitizedUri?.let { uriToId[it] }
+        var viaFileName = false
+        if (matchedId == null && allowFileNameFallback) {
+            val candidates = buildList {
+                fileNameFromUri(sanitizedUri ?: entry.uri)?.let(::add)
+                entry.title.trim().takeIf { it.isNotEmpty() }?.let(::add)
+            }
+            for (candidate in candidates) {
+                val normalized = candidate.trim().lowercase(Locale.ROOT)
+                if (normalized.isEmpty()) continue
+                val byName = fileNameToId[normalized]
+                val byStem = stemToId[normalized] ?: stemToId[stemOf(normalized)]
+                val fallbackId = byName ?: byStem
+                if (fallbackId != null) {
+                    matchedId = fallbackId
+                    viaFileName = true
+                    break
+                }
+            }
+        }
+        if (matchedId == null) {
+            unmatchedCount++
+            if (unmatchedTitles.size < MAX_UNMATCHED_TITLE_PREVIEW) {
+                unmatchedTitles += unmatchedEntryTitle(entry)
+            }
+            continue
+        }
+        if (!seenIds.add(matchedId)) {
+            duplicateCount++
+            continue
+        }
+        mediaIds += matchedId
+        if (viaFileName) fileNameMatchedCount++
+    }
     return PlaylistImportQueue(
         mediaIds = mediaIds,
-        unmatchedCount = result.unmatchedCount,
-        duplicateCount = result.duplicateCount,
+        unmatchedCount = unmatchedCount,
+        duplicateCount = duplicateCount,
+        fileNameMatchedCount = fileNameMatchedCount,
+        unmatchedTitles = unmatchedTitles,
     )
+}
+
+private fun indexFallbackKey(raw: String, index: MutableMap<String, Long>, mediaId: Long) {
+    val key = raw.trim().lowercase(Locale.ROOT)
+    if (key.isNotEmpty()) index.putIfAbsent(key, mediaId)
+}
+
+private fun fileNameFromUri(uri: String): String? = uri
+    .substringBefore('?')
+    .substringBefore('#')
+    .trim()
+    .trimEnd('/')
+    .substringAfterLast('/')
+    .takeIf { it.isNotBlank() }
+
+private fun stemOf(fileName: String): String =
+    if ('.' in fileName) fileName.substringBeforeLast('.') else fileName
+
+private fun unmatchedEntryTitle(entry: M3uEntry): String {
+    val title = entry.title.trim()
+    if (title.isNotEmpty()) return title.take(80)
+    val uri = M3uPlaylistPolicy.sanitizeUri(entry.uri) ?: entry.uri
+    return (fileNameFromUri(uri) ?: uri).trim().take(80)
 }
 
 /** 校验文件内容是否以 #EXTM3U 头开头；用于区分非播放列表文件与无效 URI 的播放列表。 */
@@ -99,6 +182,8 @@ internal fun pendingPlaylistImportFor(result: PlaylistImportQueue): PendingPlayl
         matchedCount = result.mediaIds.size,
         unmatchedCount = result.unmatchedCount,
         duplicateCount = result.duplicateCount,
+        fileNameMatchedCount = result.fileNameMatchedCount,
+        unmatchedTitles = result.unmatchedTitles,
     )
 }
 

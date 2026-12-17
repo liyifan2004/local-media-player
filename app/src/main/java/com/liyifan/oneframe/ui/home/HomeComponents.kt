@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource 与 R.string.home_* 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
+[INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
 [OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作。
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -48,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,7 +59,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
-import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -84,6 +81,7 @@ internal fun ContinueHeroCard(
     onPlayItem: (Long) -> Unit,
     onOpenDirectory: () -> Unit = {},
     modifier: Modifier = Modifier,
+    isLandscape: Boolean = false,
 ) {
     val primary = card.primaryItem
     val lastPlayed = card.lastPlayedItem
@@ -94,11 +92,6 @@ internal fun ContinueHeroCard(
     }
     val remainingMs = (lastPlayed.durationMs - lastPlayed.positionMs).coerceAtLeast(0L)
     val shape = MaterialTheme.shapes.large
-    val configuration = LocalConfiguration.current
-    val isLandscape = ScreenLayoutPolicy.isLandscape(
-        configuration.screenWidthDp.toFloat(),
-        configuration.screenHeightDp.toFloat(),
-    )
     val primaryLabel = stringResource(
         if (card.isResume) R.string.home_continue_play else R.string.home_play_next,
     )
@@ -160,14 +153,14 @@ internal fun ContinueHeroCard(
                 Text(
                     text = heroLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color.White,
+                    color = MediaOverlayTokens.OverlayTextPrimary,
                 )
                 Spacer(Modifier.weight(1f))
                 if (card.isResume) {
                     Text(
                         text = watchedPercent,
                         style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = Color.White,
+                        color = MediaOverlayTokens.OverlayTextPrimary,
                     )
                     Spacer(Modifier.width(Spacing.s4))
                 }
@@ -182,7 +175,7 @@ internal fun ContinueHeroCard(
                     Icon(
                         imageVector = AppIcons.FolderOpen,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = MediaOverlayTokens.OverlayTextPrimary,
                         modifier = Modifier.size(AppIconSize.s24),
                     )
                 }
@@ -191,7 +184,7 @@ internal fun ContinueHeroCard(
                 Text(
                     text = primary.title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
+                    color = MediaOverlayTokens.OverlayTextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -201,13 +194,13 @@ internal fun ContinueHeroCard(
                         Text(
                             text = watchedProgress,
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = Color.White,
+                            color = MediaOverlayTokens.OverlayTextPrimary,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = remainingLabel,
                             style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = Color.White,
+                            color = MediaOverlayTokens.OverlayTextPrimary,
                         )
                     }
                     Spacer(Modifier.height(AppSpacing.inlineGap))
@@ -216,7 +209,7 @@ internal fun ContinueHeroCard(
                     Text(
                         text = nextUpDescription,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White,
+                        color = MediaOverlayTokens.OverlayTextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -235,8 +228,8 @@ internal fun ContinueHeroCard(
                         AppClickableSurface(
                             onClick = { onPlayItem(next.id) },
                             shape = MaterialTheme.shapes.small,
-                            color = Color.Black.copy(alpha = 0.45f),
-                            contentColor = Color.White,
+                            color = MediaOverlayTokens.ProgressTrack,
+                            contentColor = MediaOverlayTokens.OverlayTextPrimary,
                             focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
                             modifier = Modifier.height(48.dp),
                         ) {
@@ -393,13 +386,13 @@ internal fun FolderTile(
                             modifier = Modifier
                                 .size(32.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.52f)),
+                                .background(MediaOverlayTokens.BadgeScrim),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = AppIcons.MoreVert,
                                 contentDescription = folderActionsLabel,
-                                tint = Color.White,
+                                tint = MediaOverlayTokens.OverlayTextPrimary,
                                 modifier = Modifier.size(AppIconSize.s18),
                             )
                         }
@@ -634,8 +627,9 @@ internal fun FolderGroupHeader(
             )
             Spacer(Modifier.width(AppSpacing.inlineGap))
             Text(
-                text = stringResource(
-                    R.string.home_folder_group_title_format,
+                text = pluralStringResource(
+                    R.plurals.home_folder_group_title_format,
+                    folderCount,
                     title,
                     folderCount,
                 ),
@@ -677,7 +671,7 @@ internal fun FolderCoverMosaic(items: List<MediaItemEntity>) {
                             .weight(1f)
                             .fillMaxHeight(),
                         shape = RectangleShape,
-                        iconSize = 24.dp,
+                        iconSize = AppIconSize.s24,
                     )
                 }
                 repeat(2 - rowItems.size) {
