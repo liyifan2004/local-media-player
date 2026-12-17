@@ -177,7 +177,7 @@ class HistoryPlaylistExportTest {
             )
         }
         assertEquals(
-            "已导出 %1\$d 个条目到播放列表",
+            "已导出 %1\$d 个条目到 M3U 播放列表",
             chinese.getValue("history_export_playlist_success_format"),
         )
         assertEquals("播放历史", chinese.getValue("history_export_source_name"))

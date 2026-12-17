@@ -345,3 +345,10 @@ private fun localizedMissingMediaRemovalMessage(
         )
     }
 }
+
+/** 权限不足或无法判断比例过高时，需要引导用户前往系统设置授权。 */
+internal fun missingMediaRequiresSettingsAction(abortReason: MissingMediaAbortReason?): Boolean = when (abortReason) {
+    MissingMediaAbortReason.PERMISSION_DENIED,
+    MissingMediaAbortReason.UNKNOWN_RATIO_TOO_HIGH -> true
+    MissingMediaAbortReason.UNSUPPORTED, null -> false
+}
