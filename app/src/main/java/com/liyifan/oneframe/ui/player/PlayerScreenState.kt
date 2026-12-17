@@ -700,13 +700,12 @@ internal fun rememberInitialPlayerScreenState(
                             ?.mapNotNull { it.toIntOrNull() }
                             ?.takeIf { it.size == AudioEqualizerPolicy.BAND_COUNT }
                             ?: AudioEqualizerPolicy.resetCustom(),
-                    ).also { restored ->
-                        restored.restorePlaybackError(
-                            categoryName = values.getOrNull(9) as? String,
-                            detail = values.getOrNull(10) as? String,
-                            playRequestId = values.getOrNull(11) as? Int ?: -1,
-                        )
-                    }
+                    )
+                    restorePlaybackError(
+                        categoryName = values.getOrNull(9) as? String,
+                        detail = values.getOrNull(10) as? String,
+                        playRequestId = values.getOrNull(11) as? Int ?: -1,
+                    )
                 }
             },
         )

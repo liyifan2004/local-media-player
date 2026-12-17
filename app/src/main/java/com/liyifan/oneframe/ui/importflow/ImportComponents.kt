@@ -280,6 +280,64 @@ internal fun folderSelectionStateDescription(
     }
 
 @Composable
+private fun folderSelectionStateDescriptionText(
+    selected: Boolean,
+    coveredByAncestor: Boolean,
+): String = folderSelectionStateDescription(
+    selected = selected,
+    coveredByAncestor = coveredByAncestor,
+    coveredByAncestorDescription = stringResource(R.string.import_state_covered_by_ancestor),
+    selectedDescription = stringResource(R.string.import_state_selected),
+    unselectedDescription = stringResource(R.string.import_state_unselected),
+)
+
+private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
+    when {
+        isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
+        isFirst -> RoundedCornerShape(
+            topStart = GroupedCornerRadius,
+            topEnd = GroupedCornerRadius,
+        )
+        isLast -> RoundedCornerShape(
+            bottomStart = GroupedCornerRadius,
+            bottomEnd = GroupedCornerRadius,
+        )
+        else -> RectangleShape
+    }
+
+@Composable
+internal fun GroupedRowContainer(
+    isFirst: Boolean,
+    isLast: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = Spacing.s8,
+                end = Spacing.s8,
+                top = if (isFirst) AppSpacing.cardGap else Spacing.none,
+            ),
+    ) {
+        Surface(
+            color = appColors.surface,
+            shape = groupedRowShape(isFirst, isLast),
+            border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            content()
+        }
+        if (!isLast) {
+            HorizontalDivider(
+                color = appColors.borderSubtle,
+                modifier = Modifier.padding(start = Spacing.s56),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ImportedFolderMarkerLabel(
     status: ImportedFolderStatus,
     checked: Boolean,

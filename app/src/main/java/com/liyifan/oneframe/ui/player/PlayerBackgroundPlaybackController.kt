@@ -8,7 +8,7 @@
 package com.liyifan.oneframe.ui.player
 
 import androidx.media3.common.Player
-import com.liyifan.oneframe.data.AppSettings
+import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.data.AppSettingsRepository
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.IncognitoPolicy

@@ -597,7 +597,7 @@ private fun ImportContent(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
                         ) {
                             AppStatusMessage(
-                                text = errorMessageText,
+                                text = errorMessageText.orEmpty(),
                                 severity = AppMessageSeverity.ERROR,
                                 modifier = Modifier.weight(1f),
                             )
