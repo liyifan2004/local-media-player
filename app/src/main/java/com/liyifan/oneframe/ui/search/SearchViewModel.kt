@@ -22,6 +22,7 @@ import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaSortKey
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 data class SearchResultItem(
     val item: MediaItemEntity,
     val locationLabel: String,
+    val tags: List<TagSummary> = emptyList(),
 )
 
 /** 搜索失败原因；detail 保留异常原始信息，null 表示未知错误，由页面按当前语言渲染模板。 */
@@ -457,12 +459,17 @@ class SearchViewModel(
             direction = sortDirection,
             toSortKey = { item -> item.toSortKey() },
         )
+        val tagsById = _uiState.value.tags.associateBy { it.id }
+        val tagsByMedia = tagPairs.groupBy { it.mediaId }
         val items = sorted.map { item ->
             SearchResultItem(
                 item = item,
                 locationLabel = MediaSearchPolicy.buildLocationLabel(
                     folderName = folderNames[item.folderId].orEmpty(),
                     parentPath = item.parentPath,
+                ),
+                tags = TagPolicy.sortSummaries(
+                    tagsByMedia[item.id].orEmpty().mapNotNull { pair -> tagsById[pair.tagId] },
                 ),
             )
         }

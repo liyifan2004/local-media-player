@@ -111,6 +111,11 @@
     <string name="folder_search_recursive_on">已开启，搜索当前文件夹及所有子文件夹</string>
     <string name="folder_search_recursive_off">已关闭，仅搜索当前文件夹</string>
     <string name="folder_search_result_count">找到 %1$d 个结果</string>
+    <string name="folder_tag_presets_title">预设标签</string>
+    <string name="folder_tag_preset_1">精选</string>
+    <string name="folder_tag_preset_2">重要</string>
+    <string name="folder_tag_preset_3">稍后看</string>
+    <string name="folder_tag_preset_4">待处理</string>
     <string name="folder_tag_dialog_title">选择标签</string>
     <string name="folder_tag_dialog_subtitle">已选 %1$d 个媒体，点按标签切换关联</string>
     <string name="folder_tag_new_placeholder">新建标签名称</string>

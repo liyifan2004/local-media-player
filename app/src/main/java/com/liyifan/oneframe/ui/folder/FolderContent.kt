@@ -36,7 +36,9 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.EmptyState
+import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.SectionHeader
+import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 
@@ -103,6 +105,7 @@ internal fun FolderGridContent(
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onEditMediaTags: (Long) -> Unit = {},
     onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
@@ -193,6 +196,8 @@ internal fun FolderGridContent(
                         if (!uiState.selectionMode) onToggleSelection(item.id)
                     },
                     onToggleFavorite = { onToggleFavorite(item) },
+                    tags = uiState.tagsByMediaId[item.id].orEmpty(),
+                    onEditTags = { onEditMediaTags(item.id) },
                     highlightQuery = highlightQuery,
                 )
             }
@@ -233,6 +238,7 @@ internal fun FolderListContent(
     onOpenDirectory: (String) -> Unit,
     onItemClick: (Long) -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
+    onEditMediaTags: (Long) -> Unit = {},
     onToggleSelection: (Long) -> Unit,
     onClearFilters: () -> Unit,
     onClearSearch: () -> Unit,
@@ -311,6 +317,8 @@ internal fun FolderListContent(
                         if (!uiState.selectionMode) onToggleSelection(item.id)
                     },
                     onToggleFavorite = { onToggleFavorite(item) },
+                    tags = uiState.tagsByMediaId[item.id].orEmpty(),
+                    onEditTags = { onEditMediaTags(item.id) },
                     highlightQuery = highlightQuery,
                     sortField = uiState.sortField,
                 )

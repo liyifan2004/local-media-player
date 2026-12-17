@@ -22,6 +22,7 @@ import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaTagPair
 import com.liyifan.oneframe.domain.SortDirection
+import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 data class FavoriteEntry(
     val item: MediaItemEntity,
     val locationLabel: String,
+    val tags: List<TagSummary> = emptyList(),
 )
 
 data class FavoriteGroup(
@@ -272,6 +274,8 @@ class FavoritesViewModel(
                 positionMs = item.positionMs,
             )
         }
+        val tagsById = tagContext.tags.associateBy { it.id }
+        val tagsByMedia = tagContext.pairs.groupBy { it.mediaId }
         val entriesById = favorites.associateBy { it.id }
         val groups = HomeLibraryPolicy.groupFavoritesByLocation(
             HomeLibraryPolicy.filterFavorites(
@@ -285,7 +289,13 @@ class FavoritesViewModel(
         ).mapNotNull { group ->
             val entries = group.itemIds.mapNotNull { id ->
                 entriesById[id]?.let { item ->
-                    FavoriteEntry(item = item, locationLabel = group.locationLabel)
+                    FavoriteEntry(
+                        item = item,
+                        locationLabel = group.locationLabel,
+                        tags = TagPolicy.sortSummaries(
+                            tagsByMedia[item.id].orEmpty().mapNotNull { pair -> tagsById[pair.tagId] },
+                        ),
+                    )
                 }
             }
             if (entries.isEmpty()) {

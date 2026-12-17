@@ -42,8 +42,10 @@ import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.ui.components.DurationBadge
 import com.liyifan.oneframe.ui.components.HighlightedText
+import com.liyifan.oneframe.ui.components.MediaTagChips
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
+import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.formatDuration
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
@@ -198,6 +200,14 @@ private fun SearchResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(Spacing.s4))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            ) {
+                WatchStatusBadge(positionMs = item.positionMs, durationMs = durationMs)
+                MediaTagChips(tags = result.tags, onEditTags = null)
+            }
         }
         IconButton(
             onClick = onHide,

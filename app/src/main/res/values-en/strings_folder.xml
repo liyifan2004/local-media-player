@@ -111,6 +111,11 @@
     <string name="folder_search_recursive_on">On. Searches this folder and all subfolders.</string>
     <string name="folder_search_recursive_off">Off. Searches this folder only.</string>
     <string name="folder_search_result_count">%1$d results found</string>
+    <string name="folder_tag_presets_title">Preset tags</string>
+    <string name="folder_tag_preset_1">Featured</string>
+    <string name="folder_tag_preset_2">Important</string>
+    <string name="folder_tag_preset_3">Watch Later</string>
+    <string name="folder_tag_preset_4">To Review</string>
     <string name="folder_tag_dialog_title">Select Tags</string>
     <string name="folder_tag_dialog_subtitle">%1$d media selected. Tap a tag to toggle it.</string>
     <string name="folder_tag_new_placeholder">New tag name</string>

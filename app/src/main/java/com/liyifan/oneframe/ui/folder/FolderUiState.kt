@@ -109,6 +109,8 @@ data class FolderUiState(
     val selectedTagId: Long? = null,
     /** 可供筛选的标签摘要列表，来自 repository.tags.observeSummaries，按名称自然序。 */
     val tags: List<TagSummary> = emptyList(),
+    /** 媒体 id 到已关联标签摘要的映射，供媒体卡片显示标签。 */
+    val tagsByMediaId: Map<Long, List<TagSummary>> = emptyMap(),
     val searchQuery: String = "",
     val searchRecursive: Boolean = false,
     /** 当前目录筛选前的直属媒体数；用于区分「目录没有媒体」与「筛选后无结果」。 */

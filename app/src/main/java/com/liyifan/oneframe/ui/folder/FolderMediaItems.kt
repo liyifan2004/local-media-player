@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,10 @@ import com.liyifan.oneframe.domain.FolderListMetaPolicy
 import com.liyifan.oneframe.domain.ImportSelectionPreviewPolicy
 import com.liyifan.oneframe.domain.MediaSortField
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.DurationBadge
+import com.liyifan.oneframe.ui.components.MediaTagChips
+import com.liyifan.oneframe.ui.components.WatchStatusBadge
 import com.liyifan.oneframe.ui.components.HighlightedText
 import com.liyifan.oneframe.ui.components.MediaThumbnail
 import com.liyifan.oneframe.ui.components.PlaybackProgressBar
@@ -124,6 +128,8 @@ internal fun MediaGridTile(
     onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     highlightQuery: String = "",
+    tags: List<TagSummary> = emptyList(),
+    onEditTags: (() -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -177,6 +183,14 @@ internal fun MediaGridTile(
                         .align(Alignment.TopStart)
                         .padding(Spacing.s4),
                 )
+            } else {
+                WatchStatusBadge(
+                    positionMs = item.positionMs,
+                    durationMs = item.durationMs,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(Spacing.s4),
+                )
             }
             if (item.durationMs > 0L) {
                 DurationBadge(
@@ -217,6 +231,8 @@ internal fun MediaGridTile(
         )
         Spacer(Modifier.height(Spacing.s4))
         MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+        Spacer(Modifier.height(Spacing.s4))
+        MediaTagChips(tags = tags, onEditTags = onEditTags)
     }
 }
 
@@ -294,6 +310,8 @@ internal fun MediaListRow(
     onToggleFavorite: () -> Unit,
     highlightQuery: String = "",
     sortField: MediaSortField = MediaSortField.NAME,
+    tags: List<TagSummary> = emptyList(),
+    onEditTags: (() -> Unit)? = null,
 ) {
     val progress = if (item.durationMs > 0L) {
         (item.positionMs.toFloat() / item.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -389,6 +407,14 @@ internal fun MediaListRow(
             )
             Spacer(Modifier.height(Spacing.s4))
             MediaMetaText(item = item, progressTextColor = appColors.textSecondary)
+            Spacer(Modifier.height(Spacing.s4))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+            ) {
+                WatchStatusBadge(positionMs = item.positionMs, durationMs = item.durationMs)
+                MediaTagChips(tags = tags, onEditTags = onEditTags)
+            }
             if (sortMetaText.isNotBlank() && sortMetaText != baseMetaText) {
                 Spacer(Modifier.height(Spacing.s4))
                 Text(

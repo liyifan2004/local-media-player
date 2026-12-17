@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、LazyColumn）、Material3（BottomSheetDefaults、ModalBottomSheet、CircularProgressIndicator、Icon、MaterialTheme、OutlinedTextField、OutlinedTextFieldDefaults、Text、TextButton、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion）、runtime（remember、rememberSaveable、mutableStateOf）、ui.state.ToggleableState、ui.res.stringResource 与 R.string 的 folder_* 字符串资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppPrimaryButton）、ui.theme
-[OUTPUT]: 导出 internal FolderTagDialog（多选媒体批量打标签底部弹层：快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
+[OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签芯片（不存在时一键创建并关联）、快速新建输入与错误提示、标签三态行列表、媒体计数、关闭按钮）
 [POS]: ui/folder 的批量标签底部弹层。FolderRoute 在 tagState.visible 时挂载并传入控制器回调；只接受状态与回调，通过 Modifier.triStateToggleable 暴露 On/Off/Indeterminate 语义供 TalkBack 读出三态，点击即触发切换并写库；新建与更新错误以 FolderTagError 保存并经 folderTagErrorMessage 按当前语言渲染。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,8 @@ package com.liyifan.oneframe.ui.folder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +59,7 @@ import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.TagSelection
 import com.liyifan.oneframe.domain.TagSummary
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -64,7 +67,7 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.controlBorder
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun FolderTagDialog(
     state: FolderTagUiState,
@@ -114,6 +117,50 @@ internal fun FolderTagDialog(
                 color = appColors.textSecondary,
             )
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            Text(
+                text = stringResource(R.string.folder_tag_presets_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = appColors.textSecondary,
+            )
+            Spacer(Modifier.height(Spacing.s8))
+            val presetNames = listOf(
+                stringResource(R.string.folder_tag_preset_1),
+                stringResource(R.string.folder_tag_preset_2),
+                stringResource(R.string.folder_tag_preset_3),
+                stringResource(R.string.folder_tag_preset_4),
+            )
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+            ) {
+                presetNames.forEach { presetName ->
+                    val normalizedPreset = TagPolicy.normalizeName(presetName)
+                    val existing = state.tags.firstOrNull {
+                        TagPolicy.normalizeName(it.name) == normalizedPreset
+                    }
+                    val selected = existing != null && TagPolicy.tagSelectionState(
+                        selectedMediaIds = state.selectedMediaIds,
+                        tagIdsByMedia = state.tagIdsByMedia,
+                        tagId = existing.id,
+                    ) != TagSelection.NONE
+                    ChoiceChip(
+                        text = presetName,
+                        selected = selected,
+                        onClick = {
+                            if (!interactionEnabled) return@ChoiceChip
+                            if (existing != null) {
+                                onToggleTag(existing.id)
+                            } else {
+                                onCreateTag(presetName) { error ->
+                                    if (error == null) createError = null else createError = error
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.s8))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),

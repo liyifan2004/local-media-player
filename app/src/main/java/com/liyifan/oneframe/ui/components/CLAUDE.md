@@ -20,6 +20,7 @@ PlayerSeekBar 支持焦点与 D-pad 左右键 ±10 秒（遵循 RTL 镜像）。
   AppFocusRing.kt: Modifier.appFocusRing(interactionSource, cornerRadius, drawPressOverlay) 统一焦点环/按压覆盖 modifier，供自定义交互控件复用
   SkeletonPlaceholder.kt: 静态骨架屏占位（SkeletonPlaceholder/HomeSkeletonPlaceholder，无无限 shimmer，天然遵循减弱动态效果），首页加载态使用
   AppHaptics.kt: 触觉反馈语义封装 AppHaptics（light=TextHandleMove、confirm/warning=LongPress，统一 enabled 开关），PlayerHaptics 委托 perform
+  MediaStatusIndicators.kt: 媒体状态标注原子（WatchStatusBadge 显示未看/观看中%/已看完；MediaTagChips 显示最多 2 个标签 +N 与添加标签入口，点击打开直接打标签弹层）
   AppDropdownMenu.kt: 主题化下拉菜单容器（surfaceElevated 容器、medium 圆角、低阴影、无色调抬升），各页面 DropdownMenu 统一复用
   AppSnackbarHost.kt: 主题化 SnackbarHost（surfaceElevated 容器、textPrimary 文本、accent 操作色、small 圆角），各页面统一复用
   AppStatusMessage.kt: 内联状态提示原子（AppMessageSeverity ERROR/WARNING；错误带 ErrorOutline 图标、警告带 WarningAmber 图标，颜色+形状双重编码与 polite liveRegion），供表单校验与提示区复用
