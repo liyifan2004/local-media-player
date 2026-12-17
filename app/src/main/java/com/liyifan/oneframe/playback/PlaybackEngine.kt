@@ -628,7 +628,7 @@ class PlaybackEngine(context: Context) {
         val positionMs = player.currentPosition.coerceAtLeast(0L)
         val keepPlaying = player.playWhenReady
         val wasPrepared = player.playbackState != Player.STATE_IDLE
-        val playbackSpeed = player.playbackSpeed
+        val playbackSpeed = player.playbackParameters.speed
         player.setMediaItem(mediaItem, positionMs)
         if (enableTextTracks) {
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -639,7 +639,7 @@ class PlaybackEngine(context: Context) {
         if (wasPrepared) {
             player.prepare()
         }
-        player.playbackSpeed = playbackSpeed
+        player.setPlaybackSpeed(playbackSpeed)
         player.playWhenReady = keepPlaying
     }
 
