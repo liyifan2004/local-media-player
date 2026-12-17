@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored ArrowBack/ArrowForward、VolumeUp、Lock）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveVideoFrameRate、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
-[OUTPUT]: 导出 PlayerScreenActions（播放页回调集合，含视频逐帧步进 stepFrame(direction)）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage(context, error)（经字符串资源返回错误文案）
-[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎，不依赖界面重组）。PlayerScreen 以稳定键 remember 构造它并传给手势宿主、布局与弹层绑定；onBack 由 PlayerScreen 包装为退出清理入口；关闭全部弹层统一经 finishSheetDismiss 恢复控制层可见并重置自动隐藏计时；构造后不持有 settings/state 快照，倍速作用域、无痕与触觉开关按 settingsRepository.settings.value 实时读取，队列当前下标按 viewModel.uiState.value 实时读取；后台自动连播准备下一条前调用 engine.clearExternalSubtitleForNextItem()、resetTrackSelection(player) 与 applyTrackLanguagePreferences 同步清除轨道覆盖与字幕禁用并恢复语言偏好；集中承载播放/暂停与受 hapticsEnabled 控制的触觉反馈、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态、外挂字幕移除、外挂歌词移除、防误触锁定/解锁（锁定收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏纵向模式并显示「已锁定触控」HUD 提示，解锁清除该 HUD 并恢复控制层与自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）、视频逐帧步进；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions。
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、ScreenLayoutPolicy、ScreenWidthClass、SleepTimerOption、SpeedScopePolicy、VolumeGainPolicy）、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、PlayerEqualizerActions、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerAutoAdvanceController
+[OUTPUT]: 导出 PlayerScreenActions（含 onEqualizerBandPreview 与 onEqualizerBandChange/提交区分）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage(context, error)
+[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎）。PlayerScreen 以稳定键 remember 构造它；构造后不持有 settings/state 快照，倍速作用域/无痕/触觉按 settingsRepository.settings.value 实时读取；全部状态写入经 PlayerScreenState/PlayerItemState 意图方法；弹层统一通过 openSheet/closeSheet 单源 activeSheet（从设置弹层打开子弹层直接切换 activeSheet，由弹层宿主播放收起动画）；toggleFullscreenOrientation 仅紧凑宽度且非多窗口执行；togglePlayPause 触觉只触发一次；音量/亮度/均衡器/seek/A-B 循环动作保持原行为。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,8 @@ import com.liyifan.oneframe.domain.PlaybackEndAction
 import com.liyifan.oneframe.domain.PlaybackQueuePolicy
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
 import com.liyifan.oneframe.domain.RepeatMode
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.VolumeGainPolicy
@@ -69,16 +71,10 @@ internal class PlayerScreenActions(
     val onBack: () -> Unit,
     val onOpenDirectory: (folderId: Long, path: String) -> Unit,
 ) {
-    val touchControls: () -> Unit = { ui.interactionTick++ }
+    val touchControls: () -> Unit = { ui.noteInteraction() }
 
     private fun closeAllSheets() {
-        ui.speedSheetVisible = false
-        ui.volumeSheetVisible = false
-        ui.timerSheetVisible = false
-        ui.tracksSheetVisible = false
-        ui.brightnessSheetVisible = false
-        ui.queueSheetVisible = false
-        ui.settingsSheetVisible = false
+        ui.closeAllSheets()
     }
 
     /**
@@ -86,13 +82,13 @@ internal class PlayerScreenActions(
      * 返回后只剩视频画面（甚至 SurfaceView 失帧时呈全黑）而无任何可操作入口。
      */
     private fun finishSheetDismiss() {
-        if (!ui.isControlsLocked) ui.controlsVisible = true
+        if (!ui.isControlsLocked) ui.showControls()
         touchControls()
     }
 
     private fun restoreLongPressSpeedIfNeeded() {
         if (ui.longPressHolding) {
-            ui.longPressHolding = false
+            ui.setLongPressHolding(false)
             player.setPlaybackSpeed(itemUi.speed)
         }
     }
@@ -100,6 +96,10 @@ internal class PlayerScreenActions(
     /** 横竖屏放大切换：竖屏时锁定横屏，横屏时切回竖屏，不受系统自动旋转设置影响，离开播放页恢复原方向；TV 无操作。 */
     fun toggleFullscreenOrientation(isLandscape: Boolean) {
         if (isTelevisionUi(context)) return
+        val configuration = activity?.resources?.configuration ?: context.resources.configuration
+        val compactWidth = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
+            ScreenWidthClass.COMPACT
+        if (!compactWidth || activity?.isInMultiWindowMode == true) return
         activity?.requestedOrientation = if (isLandscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {
@@ -119,32 +119,30 @@ internal class PlayerScreenActions(
 
     fun lockControls() {
         if (ui.isControlsLocked) return
-        ui.isControlsLocked = true
-        ui.lockOverlayVisible = false
+        ui.lockControls()
         restoreLongPressSpeedIfNeeded()
         closeAllSheets()
-        if (ui.verticalMode == VerticalMode.BRIGHTNESS) {
-            ui.brightnessValue = ui.verticalStartBrightness
-            applyBrightness(ui.verticalStartBrightness)
-        } else if (ui.verticalMode == VerticalMode.VOLUME) {
-            applyVolumeLevel(ui.verticalStartVolumeLevel)
+        when (ui.finishVerticalAdjust()) {
+            VerticalMode.BRIGHTNESS -> {
+                val startBrightness = ui.verticalStartBrightness
+                ui.setBrightnessValue(startBrightness)
+                applyBrightness(startBrightness)
+            }
+
+            VerticalMode.VOLUME -> applyVolumeLevel(ui.verticalStartVolumeLevel)
+            VerticalMode.NONE -> Unit
         }
-        ui.verticalMode = VerticalMode.NONE
-        ui.isDraggingSeek = false
-        ui.controlsVisible = false
-        ui.hud = PlayerHud(AppIcons.Lock, context.getString(R.string.player_hud_locked))
-        ui.hudVisible = true
-        ui.hudRevision++
+        ui.stopSeekDrag()
+        ui.hideControls()
+        ui.showHud(PlayerHud(AppIcons.Lock, context.getString(R.string.player_hud_locked)))
     }
 
     fun unlockControls() {
         if (!ui.isControlsLocked) return
-        ui.isControlsLocked = false
-        ui.lockOverlayVisible = false
-        ui.hud = null
-        ui.hudVisible = false
-        ui.controlsVisible = true
-        ui.interactionTick++
+        ui.unlockControls()
+        ui.clearHud()
+        ui.showControls()
+        ui.noteInteraction()
     }
 
     val toggleControlsLock: () -> Unit = {
@@ -153,20 +151,17 @@ internal class PlayerScreenActions(
 
     val showLockUnlockOverlay: () -> Unit = {
         if (ui.isControlsLocked) {
-            ui.lockOverlayVisible = true
-            ui.lockOverlayRevision++
+            ui.showLockOverlay()
         }
     }
 
     val hideLockUnlockOverlay: () -> Unit = {
-        ui.lockOverlayVisible = false
+        ui.hideLockOverlay()
     }
 
     val showHud: (PlayerHud) -> Unit = showHud@{ newHud ->
         if (ui.isControlsLocked) return@showHud
-        ui.hud = newHud
-        ui.hudVisible = true
-        ui.hudRevision++
+        ui.showHud(newHud)
     }
 
     val applyBrightness: (Float) -> Unit = { value ->
@@ -175,13 +170,13 @@ internal class PlayerScreenActions(
 
     val applyVolumeLevel: (Float) -> Unit = { level ->
         val clamped = VolumeGainPolicy.clampLevel(level)
-        ui.volumeLevel = clamped
+        ui.setVolumeLevel(clamped)
         engine.applyVolumeLevel(clamped)
     }
 
     val applySpeed: (Float, Boolean) -> Unit = { newSpeed, persist ->
         val clamped = PlaybackSpeedPolicy.clamp(newSpeed)
-        itemUi.speed = clamped
+        itemUi.setSpeed(clamped)
         if (!ui.longPressHolding) {
             player.setPlaybackSpeed(clamped)
         }
@@ -221,7 +216,7 @@ internal class PlayerScreenActions(
         if (safeDuration > 0L) {
             val target = targetMs.coerceIn(0L, safeDuration)
             player.seekTo(target)
-            ui.currentPositionMs = target
+            ui.setCurrentPosition(target)
             val label = when {
                 deltaForHud > 0L ->
                     context.getString(R.string.player_forward_seconds, (deltaForHud / 1000).toInt())
@@ -243,11 +238,10 @@ internal class PlayerScreenActions(
         if (!isVideo || direction == 0) return@stepFrame
         if (player.playWhenReady || player.isPlaying) {
             player.pause()
-            ui.playWhenReady = false
-            ui.isPlaying = false
+            ui.pauseOptimistic()
         }
         val durationMs = player.duration.takeIf { it > 0L } ?: ui.durationMs
-        if (durationMs > 0L) ui.durationMs = durationMs
+        ui.setDurationIfKnown(durationMs)
         val target = FrameStepPolicy.stepTargetMs(
             currentPositionMs = player.currentPosition,
             durationMs = durationMs,
@@ -255,7 +249,7 @@ internal class PlayerScreenActions(
             frameRate = resolveVideoFrameRate(player),
         )
         player.seekTo(target)
-        ui.currentPositionMs = target
+        ui.setCurrentPosition(target)
         val isForward = direction > 0
         showHud(
             PlayerHud(
@@ -286,25 +280,19 @@ internal class PlayerScreenActions(
     val retryCurrent: () -> Unit = { viewModel.retryCurrent() }
 
     val togglePlayPause: () -> Unit = {
+        performPlayerHaptic(
+            haptic,
+            settingsRepository.settings.value.hapticsEnabled,
+            HapticFeedbackType.TextHandleMove,
+        )
         if (ui.isEnded) {
-            performPlayerHaptic(
-                haptic,
-                settingsRepository.settings.value.hapticsEnabled,
-                HapticFeedbackType.TextHandleMove,
-            )
             replayCurrent()
-            ui.isEnded = false
-            ui.playWhenReady = true
-            ui.isPlaying = true
+            ui.setEnded(false)
+            ui.playOptimistic()
         } else {
-            performPlayerHaptic(
-                haptic,
-                settingsRepository.settings.value.hapticsEnabled,
-                HapticFeedbackType.TextHandleMove,
-            )
             if (player.playWhenReady) player.pause() else player.play()
             // 乐观更新：ExoPlayer 的 playWhenReady 同步生效，立即反映播放键图标，不等 200ms 轮询。
-            ui.playWhenReady = player.playWhenReady
+            ui.setPlayWhenReady(player.playWhenReady)
         }
         touchControls()
     }
@@ -352,13 +340,11 @@ internal class PlayerScreenActions(
     val clearAbRepeat: () -> Unit = abLoopActions.clearAbRepeat
 
     private fun showEndedState() {
-        ui.isEnded = true
-        if (ui.backgroundPreparedItemId != null) {
-            ui.backgroundPreparedEnded = true
-        }
-        ui.controlsVisible = true
-        ui.hudVisible = false
-        ui.interactionTick++
+        ui.setEnded(true)
+        ui.markBackgroundPreparedEnded()
+        ui.showControls()
+        ui.hideHud()
+        ui.noteInteraction()
     }
 
     private val autoAdvanceController = PlayerAutoAdvanceController(
@@ -400,9 +386,7 @@ internal class PlayerScreenActions(
             displayTitle = item.title,
             mediaId = item.id,
         )
-        ui.backgroundPreparedItemId = item.id
-        ui.backgroundPreparedPlayRequestId = playRequestId
-        ui.backgroundPreparedEnded = false
+        ui.markBackgroundPrepared(item.id, playRequestId)
     }
 
     fun handlePlaybackEnded() {
@@ -411,52 +395,52 @@ internal class PlayerScreenActions(
 
     val openSpeedSheet: () -> Unit = openSpeed@{
         if (ui.isControlsLocked) return@openSpeed
-        ui.speedSheetVisible = true
+        ui.openSheet(PlayerSheet.SPEED)
         touchControls()
     }
 
     val openVolumeSheet: () -> Unit = openVolume@{
         if (ui.isControlsLocked) return@openVolume
-        ui.equalizerSupported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-        ui.equalizerEnabled = engine.isEqualizerEnabled()
-        ui.equalizerPreset = engine.currentEqualizerPreset()
-        ui.equalizerValues = engine.currentEqualizerBandValues()
-        ui.volumeSheetVisible = true
+        ui.setEqualizerSupported(runCatching { engine.ensureEqualizer() }.getOrDefault(false))
+        ui.setEqualizerEnabled(engine.isEqualizerEnabled())
+        ui.setEqualizerPreset(engine.currentEqualizerPreset())
+        ui.setEqualizerValues(engine.currentEqualizerBandValues())
+        ui.openSheet(PlayerSheet.VOLUME)
         touchControls()
     }
 
     val openTimerSheet: () -> Unit = openTimer@{
         if (ui.isControlsLocked) return@openTimer
-        ui.timerSheetVisible = true
+        ui.openSheet(PlayerSheet.TIMER)
         touchControls()
     }
 
     val openTracksSheet: () -> Unit = openTracks@{
         if (ui.isControlsLocked) return@openTracks
-        ui.tracksSheetVisible = true
+        ui.openSheet(PlayerSheet.TRACKS)
         touchControls()
     }
 
     val openBrightnessSheet: () -> Unit = openBrightness@{
         if (ui.isControlsLocked) return@openBrightness
-        ui.brightnessSheetVisible = true
+        ui.openSheet(PlayerSheet.BRIGHTNESS)
         touchControls()
     }
 
     val openQueueSheet: () -> Unit = openQueue@{
         if (ui.isControlsLocked) return@openQueue
-        ui.queueSheetVisible = true
+        ui.openSheet(PlayerSheet.QUEUE)
         touchControls()
     }
 
     val cycleResize: () -> Unit = {
-        ui.resizeIndex = (ui.resizeIndex + 1) % PlayerResizeModes.size
+        val newIndex = ui.advanceResizeIndex(PlayerResizeModes.size)
         showHud(
             PlayerHud(
                 icon = AppIcons.AspectRatio,
                 text = context.getString(
                     R.string.player_hud_resize,
-                    context.getString(PlayerResizeModes[ui.resizeIndex].second),
+                    context.getString(PlayerResizeModes[newIndex].second),
                 ),
             ),
         )
@@ -465,64 +449,60 @@ internal class PlayerScreenActions(
 
     val closeSpeedSheet: () -> Unit = {
         applySpeed(itemUi.speed, true)
-        ui.speedSheetVisible = false
+        ui.closeSheet(PlayerSheet.SPEED)
         finishSheetDismiss()
     }
 
     val closeVolumeSheet: () -> Unit = {
         settingsRepository.setAppVolumeLevel(ui.volumeLevel)
-        ui.volumeSheetVisible = false
+        ui.closeSheet(PlayerSheet.VOLUME)
         finishSheetDismiss()
     }
 
     val closeTracksSheet: () -> Unit = {
-        ui.tracksSheetVisible = false
+        ui.closeSheet(PlayerSheet.TRACKS)
         finishSheetDismiss()
     }
 
     val closeBrightnessSheet: () -> Unit = {
-        ui.brightnessSheetVisible = false
+        ui.closeSheet(PlayerSheet.BRIGHTNESS)
         finishSheetDismiss()
     }
 
     val closeTimerSheet: () -> Unit = {
-        ui.timerSheetVisible = false
+        ui.closeSheet(PlayerSheet.TIMER)
         finishSheetDismiss()
     }
 
     val closeQueueSheet: () -> Unit = {
-        ui.queueSheetVisible = false
+        ui.closeSheet(PlayerSheet.QUEUE)
         finishSheetDismiss()
     }
 
     val openSettingsSheet: () -> Unit = openSettings@{
         if (ui.isControlsLocked) return@openSettings
-        ui.settingsSheetVisible = true
+        ui.openSheet(PlayerSheet.SETTINGS)
         touchControls()
     }
 
     val closeSettingsSheet: () -> Unit = {
-        ui.settingsSheetVisible = false
+        ui.closeSheet(PlayerSheet.SETTINGS)
         finishSheetDismiss()
     }
 
     val openBrightnessSheetFromSettings: () -> Unit = {
-        ui.settingsSheetVisible = false
         openBrightnessSheet()
     }
 
     val openTimerSheetFromSettings: () -> Unit = {
-        ui.settingsSheetVisible = false
         openTimerSheet()
     }
 
     val openTracksSheetFromSettings: () -> Unit = {
-        ui.settingsSheetVisible = false
         openTracksSheet()
     }
 
     val openQueueSheetFromSettings: () -> Unit = {
-        ui.settingsSheetVisible = false
         openQueueSheet()
     }
 
@@ -573,15 +553,17 @@ internal class PlayerScreenActions(
 
     val onEqualizerPresetSelect: (EqualizerPreset) -> Unit = equalizerActions.onEqualizerPresetSelect
 
+    val onEqualizerBandPreview: (Int, Int) -> Unit = equalizerActions.onEqualizerBandPreview
+
     val onEqualizerBandChange: (Int, Int) -> Unit = equalizerActions.onEqualizerBandChange
 
     val onAudioSelect: (String) -> Unit = { id ->
-        itemUi.manualTrackOverride = true
+        itemUi.setManualTrackOverride(true)
         selectAudioChoice(player, id)
     }
 
     val onSubtitleSelect: (String?) -> Unit = { id ->
-        itemUi.manualTrackOverride = true
+        itemUi.setManualTrackOverride(true)
         selectSubtitleChoice(player, id)
     }
 
@@ -598,13 +580,13 @@ internal class PlayerScreenActions(
     val onBrightnessChange: (Float) -> Unit = { value ->
         val stepped = ((value.coerceIn(0.01f, 1f) * 100f).roundToInt() / 100f)
             .coerceIn(0.01f, 1f)
-        ui.brightnessValue = stepped
+        ui.setBrightnessValue(stepped)
         applyBrightness(stepped)
     }
 
     val onFollowSystemBrightness: () -> Unit = {
         applyWindowBrightness(activity, -1f)
-        ui.brightnessValue = resolveSystemBrightness(context)
+        ui.setBrightnessValue(resolveSystemBrightness(context))
     }
 
     val onSelectQueueIndex: (Int) -> Unit = { index ->

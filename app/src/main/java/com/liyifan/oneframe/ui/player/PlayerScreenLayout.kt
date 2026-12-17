@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation（focusable、layout）、Material3（CircularProgressIndicator、Icon、MaterialTheme、SnackbarDuration、SnackbarHostState、SnackbarResult、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input.InputMode、ui.input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、ui.unit.LayoutDirection、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（LrcLine、ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.components（AppSnackbarHost、appTopSafeInsets、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_* 资源与 kotlinx.coroutines.delay；依赖同包 PlayerUiState、QueueUndo、PlayerScreenState（含 displayedPositionMs）、PlayerItemState、PlayerSleepTimerState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls（含 PlayerBottomControlsLive、overlayScrimBrush）、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes、isExternalMediaId
-[OUTPUT]: 导出 PlayerScreenLayout 可组合函数（带默认空实现的 onShowControlsByKey 回调，可选的 queueUndo/onUndoQueueRemove、isRecording/onStopRecording、手势开关、长按倍速与 persistentChrome；进度/缓冲/时长与定时剩余文案经 lambda 下沉到叶子组件读取）
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时状态容器、三个播放手势开关与 hapticsEnabled 触觉开关；组合期不读取 currentPositionMs/dragSeekPositionMs/bufferedPositionMs 或 remainingText。根 Box 可聚焦并经 onPreviewKeyEvent 在控制层隐藏时把左右方向键映射为按 seekStepMs 快进/快退（显示 HUD 并唤出控制层，RTL 下按方向布局镜像），其他方向/确认键唤出控制层；控制层可见时放行事件给焦点按钮；同时消费遥控器媒体键及 Info/Menu，KeyUp 同步消费；TV 下长按倍速提示、常驻标题、底部进度条、录屏标识与手势提示叠加过扫描安全边距。视频时挂载 PlayerView（keepContentOnPlayerReset、按设置与字体倍率写入 CaptionStyleCompat、setApplyEmbeddedStyles(false)、setApplyEmbeddedFontSizes(false)、fractionalTextSize 与随控制层/弹层可见增大的 bottomPaddingFraction，渲染 30% 遮罩），经 onPlayerViewAvailable 暴露与释放引用；叠放手势宿主（RTL 镜像在宿主内处理）、音频布局（目录行可点击打开所在目录）、缓冲指示器（contentDescription 与 polite liveRegion）、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD（锁定提示 HUD 也可见）、播完弹层、错误遮罩（传入错误类别、重试/播放下一个/返回回调与可折叠详情）、首次手势提示条（player_ui_prefs 记录仅显示一次 4 秒，点击可关闭）、REC 录屏标识（显示即可点击停止录制）、队列移除 Snackbar（AppSnackbarHost 显示移除文案与撤销动作）、防误触锁定浮层；全部弹层关闭后经 PlayerSurfaceHost 重建视频表面；定时「播完停止」标签取自字符串资源。
+[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation、foundation（focusable、layout）、Material3、runtime（Composable、DisposableEffect、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input InputMode/Key、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、AndroidView；依赖 Media3（Player、CueGroup、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）、data、domain、ui.components、ui.theme、R.string.player_*、kotlinx.coroutines.delay 与同包播放器组件
+[OUTPUT]: 导出 internal PlayerScreenLayout 可组合函数（含 onShowControlsByKey、onPlayerViewAvailable、queueUndo/onUndoQueueRemove、isRecording/onStopRecording、手势开关、长按倍速与 persistentChrome 参数）
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时容器与手势/触觉开关；组合期不读取进度、缓冲、拖动或剩余文案。PlayerView 配置字幕样式、安全区与控制层/弹层可见时的 bottomPaddingFraction；监听 Player.onCues 把当前字幕文本镜像到 1dp polite liveRegion 语义节点供 TalkBack 朗读；焦点请求统一经 requestFocusWithRetry，弹层关闭后延迟 240ms 等待收起动画再归还主播放/暂停键；顶栏/底栏通过 FocusRequester 与 focusProperties 编码跨区方向边（down 指向中心播放键、bottom up 指向中心播放键）；HUD 传入 hudRevision 重建播报节点；其余顶栏、手势、音频布局、控制层、终态/错误遮罩、首次手势提示、REC 标识、Snackbar、锁定浮层与全部弹层关闭后的表面重建逻辑保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -47,7 +47,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -75,6 +74,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
@@ -102,6 +102,8 @@ import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import kotlinx.coroutines.delay
+
+private const val SHEET_FOCUS_RETURN_DELAY_MS: Long = 240L
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -161,9 +163,22 @@ internal fun PlayerScreenLayout(
         ui.tracksSheetVisible || ui.brightnessSheetVisible || ui.queueSheetVisible ||
         ui.settingsSheetVisible
     val surfaceHost = remember { PlayerSurfaceHost() }
+    var subtitleText by remember { mutableStateOf("") }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                subtitleText = cueGroup.cues
+                    .mapNotNull { cue -> cue.text?.toString()?.trim()?.takeIf { it.isNotEmpty() } }
+                    .joinToString("\n")
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val centerPlayFocusRequester = if (isVideo) videoPlayPauseFocusRequester else audioPlayPauseFocusRequester
     LaunchedEffect(canRevealControlsByKey, ui.controlsVisible) {
         if (canRevealControlsByKey && !ui.controlsVisible) {
-            runCatching { rootFocusRequester.requestFocus() }
+            requestFocusWithRetry(rootFocusRequester, "PlayerScreenLayoutRoot")
         }
     }
     val configuration = LocalConfiguration.current
@@ -181,26 +196,26 @@ internal fun PlayerScreenLayout(
         !isInPip
     val videoControlsVisible = controlsShown && ui.controlsVisible
     val controlsFocusModifier = if (isVideo) {
-        Modifier.onFocusChanged { focusState -> ui.controlsHaveFocus = focusState.hasFocus }
+        Modifier.onFocusChanged { focusState -> ui.setControlsHaveFocus(focusState.hasFocus) }
     } else {
         Modifier
     }
     LaunchedEffect(isVideo, videoControlsVisible) {
         if (!isVideo || !videoControlsVisible) {
-            ui.controlsHaveFocus = false
+            ui.setControlsHaveFocus(false)
         }
     }
-    // 弹层关闭后把焦点确定性归还主播放/暂停键（TV/键盘），避免弹层窗口销毁后焦点悬空。
+    // 弹层关闭后把焦点确定性归还主播放/暂停键（TV/键盘），等待收起动画完成再请求，避免弹层窗口仍持有焦点。
     LaunchedEffect(isVideo, videoControlsVisible, keyboardOrTelevisionInput, anySheetVisible) {
         if (isVideo && videoControlsVisible && keyboardOrTelevisionInput && !anySheetVisible) {
-            withFrameNanos { }
-            runCatching { videoPlayPauseFocusRequester.requestFocus() }
+            delay(SHEET_FOCUS_RETURN_DELAY_MS)
+            requestFocusWithRetry(videoPlayPauseFocusRequester, "PlayerScreenLayoutVideoPlay")
         }
     }
     LaunchedEffect(isVideo, item.id, controlsShown, keyboardOrTelevisionInput, anySheetVisible) {
         if (!isVideo && controlsShown && keyboardOrTelevisionInput && !anySheetVisible) {
-            withFrameNanos { }
-            runCatching { audioPlayPauseFocusRequester.requestFocus() }
+            delay(SHEET_FOCUS_RETURN_DELAY_MS)
+            requestFocusWithRetry(audioPlayPauseFocusRequester, "PlayerScreenLayoutAudioPlay")
         }
     }
     // 所有弹层关闭后重建视频表面：ModalBottomSheet 独立 Dialog 销毁后 SurfaceView 偶发不上屏，
@@ -300,25 +315,23 @@ internal fun PlayerScreenLayout(
             volumeLevel = ui.volumeLevel,
             isScrubbing = ui.isDraggingSeek,
             onScrubStart = { fraction ->
-                ui.isDraggingSeek = true
-                ui.dragSeekPositionMs = (fraction * ui.durationMs.coerceAtLeast(0L)).toLong()
+                ui.beginScrubSeek((fraction * ui.durationMs.coerceAtLeast(0L)).toLong())
                 actions.touchControls()
             },
             onScrub = { fraction ->
-                ui.dragSeekPositionMs = (fraction * ui.durationMs.coerceAtLeast(0L)).toLong()
+                ui.updateDragSeekPosition((fraction * ui.durationMs.coerceAtLeast(0L)).toLong())
             },
             onScrubEnd = {
                 if (ui.durationMs > 0L) {
                     val target = ui.dragSeekPositionMs.coerceIn(0L, ui.durationMs)
                     player.seekTo(target)
-                    ui.currentPositionMs = target
+                    ui.setCurrentPosition(target)
                 }
-                ui.isDraggingSeek = false
+                ui.stopSeekDrag()
                 actions.touchControls()
             },
             onScrubCancel = {
-                ui.isDraggingSeek = false
-                ui.dragSeekPositionMs = ui.currentPositionMs
+                ui.cancelSeekDrag()
                 actions.touchControls()
             },
             onSpeedClick = actions.openSpeedSheet,
@@ -332,11 +345,12 @@ internal fun PlayerScreenLayout(
                 if (ui.durationMs > 0L) {
                     val target = (fraction * ui.durationMs).toLong().coerceIn(0L, ui.durationMs)
                     player.seekTo(target)
-                    ui.currentPositionMs = target
+                    ui.setCurrentPosition(target)
                     actions.touchControls()
                 }
             },
             scrubPreview = seekPreview,
+            upFocusRequester = centerPlayFocusRequester,
         )
     }
 
@@ -560,7 +574,7 @@ internal fun PlayerScreenLayout(
 
         PlayerTopBarOverlay(
             item = item,
-            hasActiveTimer = sleepTimerState.isActive,
+            downFocusRequester = if (controlsShown) centerPlayFocusRequester else null,
             isVideo = isVideo,
             controlsVisible = ui.controlsVisible,
             hasPlaybackError = ui.playbackErrorCategory != null,
@@ -628,9 +642,22 @@ internal fun PlayerScreenLayout(
             PersistentProgressBar(ui = ui)
         }
 
+        if (isVideo && !isInPip && subtitleText.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .size(1.dp)
+                    .semantics {
+                        contentDescription = subtitleText
+                        liveRegion = LiveRegionMode.Polite
+                    },
+            )
+        }
+
         PlayerHudOverlay(
             hud = ui.hud,
             visible = !isInPip && ui.hudVisible && ui.hud != null,
+            revision = ui.hudRevision,
         )
 
         AnimatedVisibility(

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/selectable/selectableGroup/clickable/background/verticalScroll/rememberScrollState、foundation.interaction.MutableInteractionSource、图标 AppIcons.Check/Remove/Add、ui.components（AppFocusIconButton、ChoiceChip、appFocusRing）、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、ui.semantics（contentDescription、heading、semantics、stateDescription）、R.string.player_* 资源、domain（SleepTimerOption、SleepTimerPolicy）、同包 PlayerControls.formatBrightnessPercent 与 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 BrightnessSheetContent、SleepTimerSheetContent 与文件内私有 TimerOptionRow、CustomDurationSection、CustomStepButton、亮度常量与 stepBrightness
-[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.01–1 步进 0.01 滑杆带百分比 stateDescription、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮用 24dp 圆角焦点环与按压覆盖层。
+[POS]: ui/player 弹层集合的亮度与定时层。亮度弹层提供 0.05 步进滑杆（百分比 stateDescription 与本地化范围文案 player_brightness_range_format 引用 BRIGHTNESS_MIN/MAX）、selectableGroup 预设芯片组（25/50/75/100%）与跟随系统/完成；定时弹层渲染 selectableGroup 内的可选中定时行（选中勾选图标仅装饰，不重复 contentDescription）、自定义时长 −5/+5 步进与开始按钮、强调色选中态与关闭定时操作；标题带 heading 语义，全部文案取自字符串资源。亮度滑杆共享 InteractionSource 经 appFocusRing 绘制焦点环，自定义时长步进按钮与自定义步进按钮复用 AppFocusIconButton。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -55,6 +54,7 @@ import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.SleepTimerOption
 import com.liyifan.oneframe.domain.SleepTimerPolicy
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.ChoiceChip
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -111,7 +111,11 @@ fun BrightnessSheetContent(
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = "1%–100%",
+                text = stringResource(
+                    R.string.player_brightness_range_format,
+                    formatBrightnessPercent(BRIGHTNESS_MIN),
+                    formatBrightnessPercent(BRIGHTNESS_MAX),
+                ),
                 style = MaterialTheme.typography.labelMedium.tabular(),
                 color = appColors.textSecondary,
                 modifier = Modifier.padding(bottom = Spacing.s4),
@@ -384,25 +388,14 @@ private fun CustomStepButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
+    AppFocusIconButton(
+        onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh)
-            .appFocusRing(
-                interactionSource = interactionSource,
-                cornerRadius = 24.dp,
-                drawPressOverlay = true,
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+            .background(if (enabled) appColors.surfaceElevated else appColors.surfaceHigh),
+        focusCornerRadius = 24.dp,
     ) {
         Icon(
             imageVector = icon,
@@ -447,7 +440,7 @@ private fun TimerOptionRow(
         if (selected) {
             Icon(
                 imageVector = AppIcons.Check,
-                contentDescription = stringResource(R.string.player_selected),
+                contentDescription = null,
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s20),
             )

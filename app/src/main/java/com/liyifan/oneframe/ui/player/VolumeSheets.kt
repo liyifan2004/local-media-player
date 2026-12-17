@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
-[OUTPUT]: 导出 VolumeSheetContent（音量弹层内容）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、selectableGroup 内的 5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），音量预设与均衡器预设芯片组均经 selectableGroup 分组，标题带 heading 语义，均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。音量滑杆、5 段频段滑杆与均衡器 Switch 各自共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 自带 ripple。
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、runtime（Composable、getValue、mutableIntStateOf、remember、setValue）、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
+[OUTPUT]: 导出 VolumeSheetContent（音量弹层内容，含 onBandChange 预览与 onBandChangeFinished 提交回调）与文件内私有 EqualizerSection
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并带本地化 contentDescription 与百分比 stateDescription；均衡器频段滑杆拖动时仅调用 onBandChange 预览、松手调用 onBandChangeFinished 统一提交持久化（本地 pendingLevel 记录最终值），带频段语义；预设与均衡器芯片组均经 selectableGroup 分组，标题带 heading 语义；音量滑杆、频段滑杆与 Switch 均共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,7 +32,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -70,9 +73,15 @@ fun VolumeSheetContent(
     onPresetSelect: (EqualizerPreset) -> Unit = {},
     bandValues: List<Int>? = null,
     onBandChange: (Int, Int) -> Unit = { _, _ -> },
+    onBandChangeFinished: (Int, Int) -> Unit = onBandChange,
 ) {
     val boosted = level > 1f
     val volumeSliderInteraction = remember { MutableInteractionSource() }
+    val volumeSliderDescription = stringResource(R.string.player_volume_slider_description)
+    val volumeStateDescription = stringResource(
+        R.string.player_hud_volume,
+        VolumeGainPolicy.percentLabel(level),
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -151,7 +160,11 @@ fun VolumeSheetContent(
             interactionSource = volumeSliderInteraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .appFocusRing(interactionSource = volumeSliderInteraction),
+                .appFocusRing(interactionSource = volumeSliderInteraction)
+                .semantics {
+                    contentDescription = volumeSliderDescription
+                    stateDescription = volumeStateDescription
+                },
         )
         Row(
             modifier = Modifier
@@ -198,6 +211,7 @@ fun VolumeSheetContent(
             onPresetSelect = onPresetSelect,
             bandValues = bandValues,
             onBandChange = onBandChange,
+            onBandChangeFinished = onBandChangeFinished,
         )
         Spacer(Modifier.height(AppSpacing.blockGap))
         Row(
@@ -230,6 +244,7 @@ private fun EqualizerSection(
     onPresetSelect: (EqualizerPreset) -> Unit,
     bandValues: List<Int>?,
     onBandChange: (Int, Int) -> Unit,
+    onBandChangeFinished: (Int, Int) -> Unit,
 ) {
     val equalizerSwitchDescription = stringResource(R.string.player_equalizer_switch_description)
     val switchInteractionSource = remember { MutableInteractionSource() }
@@ -311,6 +326,7 @@ private fun EqualizerSection(
                         frequencyLabel,
                     )
                     val bandInteractionSource = remember { MutableInteractionSource() }
+                    var pendingLevel by remember(index) { mutableIntStateOf(level) }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -327,7 +343,12 @@ private fun EqualizerSection(
                         Slider(
                             value = level.toFloat(),
                             onValueChange = { raw ->
-                                onBandChange(index, raw.roundToInt())
+                                val rounded = raw.roundToInt()
+                                pendingLevel = rounded
+                                onBandChange(index, rounded)
+                            },
+                            onValueChangeFinished = {
+                                onBandChangeFinished(index, pendingLevel)
                             },
                             valueRange = AudioEqualizerPolicy.MIN_GAIN_DB.toFloat()..AudioEqualizerPolicy.MAX_GAIN_DB.toFloat(),
                             enabled = enabled,

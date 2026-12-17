@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 手势/布局/背景/interaction.MutableInteractionSource、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、androidx.compose.ui.res.stringResource、androidx.compose.ui.platform.LocalHapticFeedback、androidx.compose.ui.graphics.Brush/Color；依赖同包 PlayerPressRepeat.seekPressRepeat 步长键按下/长按连续跳转交互、PlayerHaptics.gatedPlayerHapticFeedback、ui.components（PlayerSeekBar、DurationBadge、appFocusRing、AppFocusIconButton、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、domain（VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
-[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls（新增可选 modifier 作用于整行、primaryButtonModifier 作用于主播放/暂停键，用于焦点观察与 FocusRequester）、PlayerBottomControls（兼容值参数）与 internal PlayerBottomControlsLive（位置/缓冲/时长/定时文案经 lambda 在叶子组件读取）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 可组合函数与 formatBrightnessPercent
-[POS]: ui/player 的播放控制层组件集合。顶栏遮罩引用 MediaOverlayTokens.TopBarScrimStops，标题优先显示编辑后的 item.title 并在文件名不同时显示文件名副行，下接完整相对路径（纯白）并可点击打开所在目录；只保留返回（TV 隐藏，遥控器与系统返回键承担）、视频横竖屏切换（Fullscreen/ExitFullscreen，仅非 TV）、画中画（仅非 TV 且设备声明 FEATURE_PICTURE_IN_PICTURE）与设置图标，TV 下顶栏与底部控制栏额外叠加 32dp 横向 / 24dp 纵向过扫描安全边距（手机为 0）；中心控制组支持透明背景（视频使用），modifier 挂载焦点观察，primaryButtonModifier 供播放器把 FocusRequester 绑定到主播放/暂停键，所有按钮带长按名称与简要说明；底部工具行只保留音量、倍速、锁定三个核心入口（TV 设备隐藏触屏防误触锁定入口）并收缩时间区避免 320dp 溢出，进度条与时间文本在独立叶子组件内读取位置/缓冲/时长，定时文案在独立叶子内读取 remainingText；进度条使用 PlayerSeekBar 透传缩略图预览，HUD 与长按倍速条启用 polite liveRegion。顶栏与主播放按钮的 Material3 IconButton 经 AppFocusIconButton 共享 InteractionSource 叠加 AppFocusIndication 焦点环并保留 M3 ripple，主播放按钮圆角 36dp、其余图标 24dp；PlayerIconButton 圆形热区与 seekPressRepeat 步长键共享 InteractionSource 绘制圆形焦点环与按压覆盖层。
+[INPUT]: 依赖 Compose foundation（手势/布局/背景/可点击/圆角）、Material3 图标与文本、runtime（CompositionLocalProvider、remember、rememberUpdatedState）、ui.focus（FocusRequester、focusProperties）、androidx.compose.ui.res.stringResource、ui.platform.LocalHapticFeedback、ui.graphics.Brush/Color；依赖 domain（ScreenLayoutPolicy、ScreenWidthClass、VolumeGainPolicy、PlaybackSpeedPolicy、MediaType）、同包 PlayerPressRepeat.seekPressRepeat、PlayerHaptics、ui.components（PlayerSeekBar、DurationBadge、AppFocusIconButton、AppTooltip、rememberTelevisionOverscanHorizontal/Vertical）、ui.formatPlaybackTime/formatPlaybackSpeed、data.MediaItemEntity、ui.theme 与 R.string.player_* 资源文案
+[OUTPUT]: 导出 TopBarOverlay、PlayerCenterControls、PlayerBottomControls（保留兼容值参数签名）、internal PlayerBottomControlsLive（位置/缓冲/时长/定时文案经 lambda 在叶子组件读取，支持 upFocusRequester）、overlayScrimBrush、PlayerHudPill、LongPressSpeedBanner 与 formatBrightnessPercent
+[POS]: ui/player 的播放控制层组件集合。顶栏与主播放/暂停、画中画、设置、返回按钮统一复用 AppFocusIconButton 焦点环与 ripple；顶栏支持 downFocusRequester 把方向下键导向中心播放键，底部工具按钮与锁定入口支持 upFocusRequester 把方向上键导向中心播放键，大屏/非紧凑宽度隐藏横竖屏切换；标题点击打开所在文件夹；TV 隐藏返回与触屏锁定并按过扫描安全边距布局；中心控制组支持透明背景与焦点观察；步长键图标内容描述不重复朗读（onClickLabel 承载动作），底部工具行只保留音量、倍速、锁定，Timer 行可点；进度条与时间文本在独立叶子读取；PlayerIconButton 委托 AppFocusIconButton 圆形焦点环，PlayerUtilityButton 图标仅装饰并由 onClickLabel 提供动作名；HUD 与长按倍速条启用 polite liveRegion；TopBarOverlay 与 PlayerBottomControls 保留少量 @Suppress UNUSED_PARAMETER 兼容参数供外部截图测试使用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +40,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -63,6 +64,8 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.PlaybackSpeedPolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.VolumeGainPolicy
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
@@ -71,7 +74,6 @@ import com.liyifan.oneframe.ui.components.PlayerSeekBar
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
-import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.formatPlaybackSpeed
 import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
@@ -86,8 +88,6 @@ import com.liyifan.oneframe.ui.theme.overlayWarning
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-private val ControlBackground = Color.Black.copy(alpha = 0.56f)
 
 data class PlayerHud(
     val icon: ImageVector,
@@ -111,24 +111,25 @@ internal fun overlayScrimBrush(stops: List<Pair<Float, Float>>): Brush =
 @Composable
 fun TopBarOverlay(
     item: MediaItemEntity,
-    hasActiveTimer: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") hasActiveTimer: Boolean = false,
     withScrim: Boolean = false,
     showTitle: Boolean = true,
     onBack: () -> Unit,
-    onTimerClick: () -> Unit = {},
-    onCycleResize: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onTimerClick: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onCycleResize: () -> Unit = {},
     onOpenDirectory: () -> Unit = {},
-    onTracksClick: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onTracksClick: () -> Unit = {},
     showPipButton: Boolean = false,
     onPipClick: () -> Unit = {},
-    showQueue: Boolean = true,
-    onQueueClick: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") showQueue: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") onQueueClick: () -> Unit = {},
     showDirectory: Boolean = true,
     showFullscreenButton: Boolean = false,
     onFullscreenClick: () -> Unit = {},
     isLandscape: Boolean = false,
     showSettingsButton: Boolean = false,
     onSettingsClick: () -> Unit = {},
+    downFocusRequester: FocusRequester? = null,
 ) {
     val titleText = item.title.ifBlank { item.fileName }
     val showFileName = item.fileName.isNotBlank() && item.fileName != titleText
@@ -151,6 +152,14 @@ fun TopBarOverlay(
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
     val isPortrait = configuration.screenHeightDp >= configuration.screenWidthDp
     val stackTitleBelow = showTitle && isPortrait
+    val compactWidth = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
+        ScreenWidthClass.COMPACT
+    val downRequester = downFocusRequester
+    val downFocusModifier = if (downRequester != null) {
+        Modifier.focusProperties { down = downRequester }
+    } else {
+        Modifier
+    }
     val fullscreenRotation by animateFloatAsState(
         targetValue = if (isLandscape) 90f else 0f,
         animationSpec = tween(MotionDuration.Comfortable, easing = MotionEasing.Emphasized),
@@ -159,14 +168,14 @@ fun TopBarOverlay(
 
     fun actionButtons(): @Composable () -> Unit = {
         if (item.mediaType == MediaType.VIDEO) {
-            if (showFullscreenButton && !televisionUi) {
+            if (showFullscreenButton && !televisionUi && compactWidth) {
                 val fullscreenLabel = stringResource(
                     if (isLandscape) R.string.player_exit_fullscreen else R.string.player_force_landscape,
                 )
                 val fullscreenHint = stringResource(R.string.player_force_landscape_hint)
                 AppFocusIconButton(
                     onClick = onFullscreenClick,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).then(downFocusModifier),
                     tooltip = fullscreenLabel,
                     tooltipDescription = fullscreenHint,
                 ) {
@@ -183,7 +192,7 @@ fun TopBarOverlay(
                 val pipHint = stringResource(R.string.player_pip_hint)
                 AppFocusIconButton(
                     onClick = onPipClick,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).then(downFocusModifier),
                     tooltip = pipLabel,
                     tooltipDescription = pipHint,
                 ) {
@@ -199,7 +208,7 @@ fun TopBarOverlay(
             val settingsLabel = stringResource(R.string.player_player_settings)
             AppFocusIconButton(
                 onClick = onSettingsClick,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).then(downFocusModifier),
                 tooltip = settingsLabel,
             ) {
                 Icon(
@@ -212,10 +221,28 @@ fun TopBarOverlay(
     }
 
     @Composable
+    fun backButton() {
+        if (televisionUi) return
+        val backLabel = stringResource(R.string.player_back)
+        AppFocusIconButton(
+            onClick = onBack,
+            modifier = downFocusModifier,
+            tooltip = backLabel,
+        ) {
+            Icon(
+                imageVector = AppIcons.ArrowBack,
+                contentDescription = backLabel,
+                tint = foreground,
+            )
+        }
+    }
+
+    @Composable
     fun titleBlock(modifier: Modifier) {
         val titleModifier = if (showDirectory) {
             modifier
                 .clip(MaterialTheme.shapes.extraSmall)
+                .then(downFocusModifier)
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.player_open_directory),
@@ -275,19 +302,7 @@ fun TopBarOverlay(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!televisionUi) {
-                    val backLabel = stringResource(R.string.player_back)
-                    AppFocusIconButton(
-                        onClick = onBack,
-                        tooltip = backLabel,
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.ArrowBack,
-                            contentDescription = backLabel,
-                            tint = foreground,
-                        )
-                    }
-                }
+                backButton()
                 Spacer(Modifier.weight(1f))
                 actionButtons()()
             }
@@ -305,19 +320,7 @@ fun TopBarOverlay(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!televisionUi) {
-                val backLabel = stringResource(R.string.player_back)
-                AppFocusIconButton(
-                    onClick = onBack,
-                    tooltip = backLabel,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.ArrowBack,
-                        contentDescription = backLabel,
-                        tint = foreground,
-                    )
-                }
-            }
+            backButton()
             if (showTitle) {
                 titleBlock(Modifier.weight(1f))
             } else {
@@ -338,37 +341,26 @@ private fun PlayerIconButton(
     size: Dp = 48.dp,
     iconSize: Dp = 24.dp,
     tint: Color = Color.White,
-    background: Color = ControlBackground,
+    background: Color,
     tooltipDescription: String? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    AppTooltip(label = contentDescription, description = tooltipDescription) {
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(background)
-                .appFocusRing(
-                    interactionSource = interactionSource,
-                    cornerRadius = size / 2,
-                    drawPressOverlay = true,
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint.copy(alpha = if (enabled) 1f else 0.36f),
-                modifier = Modifier.size(iconSize),
-            )
-        }
+    AppFocusIconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background),
+        enabled = enabled,
+        focusCornerRadius = size / 2,
+        tooltip = contentDescription,
+        tooltipDescription = tooltipDescription,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint.copy(alpha = if (enabled) 1f else 0.36f),
+            modifier = Modifier.size(iconSize),
+        )
     }
 }
 
@@ -388,13 +380,18 @@ private fun SeekStepButton(
                 .size(52.dp)
                 .clip(CircleShape)
                 .background(background)
-                .seekPressRepeat(enabled = true, focusCornerRadius = 26.dp, onClick = onClick),
+                .seekPressRepeat(
+                    enabled = true,
+                    onClickLabel = contentDescription,
+                    focusCornerRadius = 26.dp,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = contentDescription,
+                    contentDescription = null,
                     tint = foreground,
                     modifier = Modifier.size(AppIconSize.s20),
                 )
@@ -513,14 +510,15 @@ fun PlayerBottomControls(
     onSpeedClick: () -> Unit,
     onVolumeClick: () -> Unit,
     onTimerClick: () -> Unit,
-    brightnessValue: Float = 0.5f,
-    onBrightnessClick: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") brightnessValue: Float = 0.5f,
+    @Suppress("UNUSED_PARAMETER") onBrightnessClick: () -> Unit = {},
     onLockClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     darkOverlay: Boolean = true,
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
     hapticsEnabled: Boolean = true,
     scrubPreview: ImageBitmap? = null,
+    upFocusRequester: FocusRequester? = null,
 ) {
     PlayerBottomControlsLive(
         positionMs = { displayedPositionMs },
@@ -543,6 +541,7 @@ fun PlayerBottomControls(
         onAccessibilitySeek = onAccessibilitySeek,
         hapticsEnabled = hapticsEnabled,
         scrubPreview = scrubPreview,
+        upFocusRequester = upFocusRequester,
     )
 }
 
@@ -572,6 +571,7 @@ internal fun PlayerBottomControlsLive(
     onAccessibilitySeek: ((fraction: Float) -> Unit)? = null,
     hapticsEnabled: Boolean = true,
     scrubPreview: ImageBitmap? = null,
+    upFocusRequester: FocusRequester? = null,
 ) {
     val primaryText = if (darkOverlay) Color.White else appColors.textPrimary
     val secondaryText = if (darkOverlay) Color.White.copy(alpha = 0.64f) else appColors.textTertiary
@@ -631,6 +631,7 @@ internal fun PlayerBottomControlsLive(
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
                 tooltipDescription = stringResource(R.string.player_volume_hint),
+                upFocusRequester = upFocusRequester,
                 onClick = onVolumeClick,
             )
             Spacer(Modifier.width(Spacing.s4))
@@ -643,12 +644,14 @@ internal fun PlayerBottomControlsLive(
                 normalTint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
                 normalText = primaryText,
                 tooltipDescription = stringResource(R.string.player_speed_hint),
+                upFocusRequester = upFocusRequester,
                 onClick = onSpeedClick,
             )
             if (!televisionUi) {
                 Spacer(Modifier.width(Spacing.s4))
                 PlayerLockEntryButton(
                     tint = if (darkOverlay) Color.White.copy(alpha = 0.88f) else appColors.textSecondary,
+                    focusUpRequester = upFocusRequester,
                     onClick = onLockClick,
                 )
             }
@@ -761,13 +764,21 @@ private fun PlayerUtilityButton(
     normalTint: Color,
     normalText: Color,
     tooltipDescription: String? = null,
+    upFocusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     val tint = if (active) activeTint else normalTint
+    val upRequester = upFocusRequester
+    val upFocusModifier = if (upRequester != null) {
+        Modifier.focusProperties { up = upRequester }
+    } else {
+        Modifier
+    }
     AppTooltip(label = contentDescription, description = tooltipDescription) {
     Row(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraSmall)
+            .then(upFocusModifier)
             .clickable(
                 role = Role.Button,
                 onClickLabel = contentDescription,
@@ -780,7 +791,7 @@ private fun PlayerUtilityButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = tint,
             modifier = Modifier.size(AppIconSize.s16),
         )

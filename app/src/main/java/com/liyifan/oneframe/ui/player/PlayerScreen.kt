@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState）、ui.res.stringResource、LocalContext/LocalHapticFeedback/LocalView、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标（MicOff、Repeat、Timer、VisibilityOff）；依赖 domain（AbRepeatPolicy、FontScalePolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、data.LyricsAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager；依赖同包 PlayerViewModel、PlayerUiState、PlayerScreenState/rememberPlayerScreenState、PlayerItemState/rememberPlayerItemState、PlayerSheetStates/rememberPlayerSheetStates、PlayerSleepTimerState/rememberPlayerSleepTimerState、PlayerExternalSubtitleController/rememberPlayerExternalSubtitle、PlayerLyricsController/rememberPlayerLyrics、PlayerScreenActions、PlayerScreenEffects（含 shouldStopPlaybackOnDispose、PlayerChromeState）、PlayerScreenLayout、PlayerSheetsBinding、PlayerCapture、PlayerMediaFileActions、PlayerScreenSessionEffects（PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect、PlayerEngineEffects）、PlayerScreenMediaCallbacks（capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally）、PlayerScreenRecording（rememberScreenRecordingController、rememberScreenRecordingResultEffect）、PipModeState、VerticalMode、AB_LOOP_SEEK_THROTTLE_MS、showPlaybackError、clearPlaybackError
-[OUTPUT]: 导出 internal PlayerScreen 可组合函数（PlayerRoute 位于同包 PlayerRoute.kt）
-[POS]: ui/player 的播放页编排入口（识别后台已准备/已结束标记避免恢复时重复准备，重新进入时若引擎已结束则直接恢复结束态；仅真正退出播放时才停止清理：onBack 入口与未锁定的系统返回兜底先落盘并 stopAndClear + PlaybackService.stop，配置重建（isChangingConfigurations）与前往设置/目录等页面内导航仅落盘并保留引擎与会话；返回键锁定只解锁、视频控制层可见时先收起、其余情况退出播放页）。PlayerScreen 持有播放会话状态容器、以稳定键 remember 且不读 settings/state 快照的稳定动作集合、屏幕录制控制器（rememberScreenRecordingController）与非快照 PlayerViewHolder 保存的 PlayerView 引用（离开时清空，供截图读取）；按 settings.subtitleSize/subtitlePosition/subtitleBackground/subtitleTextColor 经 SubtitleStylePolicy.resolve 计算字幕样式并按 FontScalePolicy.clampedThemeScale(settings.fontScale) 放大 fractionalTextSize（夹取 0.5–2.2）随设置变化重组；构建 PlayerChromeState 驱动 AutoHideControlsEffect 与 PlayerSystemBarsEffect；切集按 item.id 调用 subtitleState.resetForItem(item.id)；驱动通知权限（向 NotificationPermissionEffect 传入 isInPip，PiP 中不显示应用内说明弹窗）、亮屏与系统栏、播放页屏幕方向与 PiP 视频状态、PiP 进出、手势与进度副作用、定时停止倒计时（remainingText 不在 PlayerScreen 组合期读取，交由底部控制栏与设置弹层叶子组件读取）、轨道偏好应用、播放结束自动前进与 A-B 循环节流跳转、切集清理与播放准备（含外挂字幕与外挂歌词一次性恢复；准备前经 clearPlaybackError 清除错误遮罩）、经 showPlaybackError 归类错误类别与截断详情、防误触锁定的系统返回拦截、切集与进入 PiP 自动解锁、「保存当前画面」截图回调、屏幕录制控制器（启动录制前先关闭设置弹层；麦克风选择经 AppAlertDialog 完成，录制结果经 rememberScreenRecordingResultEffect 以 HUD 提示）、分享与外部打开回调；把状态与回调交给 PlayerScreenLayout（onShowControlsByKey 唤出控制层、队列撤销记录 queueUndo 与 onUndoQueueRemove、录屏状态 isRecording 与 onStopRecording）与 PlayerSheetsBinding（队列弹层透传 state.shuffleEnabled 与 viewModel::toggleShuffle、移除与撤销移除回调、isRecording 与启动前关闭设置弹层的 onToggleScreenRecording、onOpenTags 对本地媒体开放、onOpenDirectory 透传全部条目）；视觉、手势、动作、外挂字幕、状态容器、会话副作用、媒体回调与弹层绑定拆在同包独立文件。
+[INPUT]: 依赖 android.os.SystemClock、android.view.View；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、getValue、setValue、mutableStateOf、remember、rememberCoroutineScope、rememberUpdatedState、LocalContext/LocalDensity/LocalHapticFeedback/LocalView）、ui.res.stringResource、lifecycle-runtime-compose、activity.compose.BackHandler、Media3（Player、PlayerView、UnstableApi）与图标；依赖 domain（AbRepeatPolicy、IncognitoPolicy、LockBackAction、MediaType、PlaybackSpeedPolicy、PlayerLockPolicy、SpeedScopePolicy、SubtitleStylePolicy）、data.SubtitleAssociationStore、data.LyricsAssociationStore、playback（LocalPlaybackEngine、PlaybackService）、ui.findActivity、ui.settings.LocalAppSettingsRepository、ui.update.LocalUpdateManager 与同包播放器组件
+[OUTPUT]: 导出 PlayerRoute 使用的 PlayerScreen 可组合入口（无额外公开状态）
+[POS]: ui/player 的播放页编排入口。使用 rememberPlayerScreenState（listSaver 保留 UI 状态）、rememberPlayerItemState（保存倍速/轨道覆盖/A-B）、rememberPlayerSleepTimerState(context)（wall-clock 持久化）与单源 activeSheet；字幕 fractionalTextSize 乘以 LocalDensity.fontScale 组合倍率（含系统与应用字体设置）并夹取 0.5–2.2；通知权限说明仅在实际产生播放意图后展示；单一 BackHandler 按锁定→收起控制层→退出优先级分发；切集通过意图方法重置播放/弹层/错误/HUD；退出清理与配置重建保留会话逻辑不变；所有弹层绑定与布局回调保持原契约。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -31,7 +32,6 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.LyricsAssociationStore
 import com.liyifan.oneframe.data.SubtitleAssociationStore
 import com.liyifan.oneframe.domain.AbRepeatPolicy
-import com.liyifan.oneframe.domain.FontScalePolicy
 import com.liyifan.oneframe.domain.IncognitoPolicy
 import com.liyifan.oneframe.domain.LockBackAction
 import com.liyifan.oneframe.domain.MediaType
@@ -71,12 +71,15 @@ internal fun PlayerScreen(
     val haptic = LocalHapticFeedback.current
     val settingsRepository = LocalAppSettingsRepository.current
     val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+    // LocalDensity.fontScale 已叠加系统字体缩放、应用字体倍率与 TV 倍率；
+    // 字幕分数尺寸直接跟随该组合倍率，保证低视力用户同时受益于系统与应用字体设置。
+    val captionFontScale = LocalDensity.current.fontScale
     val subtitleStyle = remember(
         settings.subtitleSize,
         settings.subtitlePosition,
         settings.subtitleBackground,
         settings.subtitleTextColor,
-        settings.fontScale,
+        captionFontScale,
     ) {
         val resolved = SubtitleStylePolicy.resolve(
             settings.subtitleSize,
@@ -84,9 +87,9 @@ internal fun PlayerScreen(
             settings.subtitleTextColor,
             settings.subtitlePosition,
         )
-        val fontScale = FontScalePolicy.clampedThemeScale(settings.fontScale)
         resolved.copy(
-            fractionalTextSize = (resolved.fractionalTextSize * fontScale).coerceIn(0.5f, 2.2f),
+            fractionalTextSize = (resolved.fractionalTextSize * captionFontScale)
+                .coerceIn(0.5f, 2.2f),
         )
     }
     val subtitleStore = remember(context) { SubtitleAssociationStore(context) }
@@ -121,7 +124,13 @@ internal fun PlayerScreen(
         orientation = settings.playerOrientation,
         isInPip = isInPip,
     )
-    PlayerVideoPipEffects(player = player, itemId = item.id, isVideo = isVideo)
+    PlayerVideoPipEffects(
+        player = player,
+        itemId = item.id,
+        isVideo = isVideo,
+        activity = activity,
+        isInPip = isInPip,
+    )
 
     val ui = rememberPlayerScreenState(item, settings, engine)
     val captureScope = rememberCoroutineScope()
@@ -145,15 +154,13 @@ internal fun PlayerScreen(
         initialSpeed = SpeedScopePolicy.speedForNewMedia(settings.speedScope, settings.rememberedSpeed),
     )
     val sheetStates = rememberPlayerSheetStates()
-    val sleepTimer = rememberPlayerSleepTimerState()
+    val sleepTimer = rememberPlayerSleepTimerState(context)
     val sleepTimerState = sleepTimer.state
     val seekStepMs = settings.doubleTapSeekStepMs
     val showHud: (PlayerHud) -> Unit = remember(ui) {
         showHud@{ newHud: PlayerHud ->
             if (ui.isControlsLocked) return@showHud
-            ui.hud = newHud
-            ui.hudVisible = true
-            ui.hudRevision++
+            ui.showHud(newHud)
         }
     }
     val screenRecordingAudioDeniedText = stringResource(R.string.player_record_screen_audio_denied)
@@ -242,18 +249,17 @@ internal fun PlayerScreen(
         !isInPip &&
         !ui.isEnded &&
         ui.playbackErrorCategory == null
-    BackHandler(enabled = ui.isControlsLocked) {
-        val action = PlayerLockPolicy.consumeBackWhenLocked(ui.isControlsLocked)
-        if (action == LockBackAction.UNLOCK) actions.unlockControls()
-    }
-    BackHandler(enabled = hideControlsOnBack) {
-        ui.controlsVisible = false
-        actions.touchControls()
-    }
-    // 兜底返回：控制层已隐藏、结束态、错误态或音频页时系统返回始终经退出入口停止清理并出栈，
-    // 不再依赖 NavHost 默认出栈，避免子面板关闭后状态竞争留下后台播放的黑屏死状态。
-    BackHandler(enabled = !ui.isControlsLocked && !hideControlsOnBack) {
-        actions.onBack()
+    // 返回键单一优先级分发：锁定先解锁 → 视频控制层可见先收起 → 其余经退出入口停止清理并出栈。
+    BackHandler(enabled = true) {
+        when {
+            ui.isControlsLocked -> {
+                val action = PlayerLockPolicy.consumeBackWhenLocked(ui.isControlsLocked)
+                if (action == LockBackAction.UNLOCK) actions.unlockControls()
+            }
+
+            hideControlsOnBack -> ui.hideControls()
+            else -> actions.onBack()
+        }
     }
 
     val onCaptureFrame: () -> Unit = {
@@ -310,7 +316,11 @@ internal fun PlayerScreen(
         ui = ui,
     )
 
-    NotificationPermissionEffect(context = context, isInPip = isInPip)
+    NotificationPermissionEffect(
+        context = context,
+        isInPip = isInPip,
+        playbackStarted = ui.playWhenReady || ui.isPlaying,
+    )
 
     LaunchedEffect(incognitoActive) {
         if (incognitoActive) {
@@ -324,7 +334,7 @@ internal fun PlayerScreen(
         activity = activity,
         shouldKeepScreenOn = shouldKeepScreenOn,
         context = context,
-        onBrightnessResolved = { resolved -> ui.brightnessValue = resolved },
+        onBrightnessResolved = { resolved -> ui.setBrightnessValue(resolved) },
     )
 
     PlayerEngineEffects(engine = engine, settings = settings, ui = ui)
@@ -340,22 +350,11 @@ internal fun PlayerScreen(
             ui.backgroundPreparedPlayRequestId == state.playRequestId
         val preparedAndEnded = preparedExternally && ui.backgroundPreparedEnded
         if (preparedExternally) {
-            ui.backgroundPreparedItemId = null
-            ui.backgroundPreparedPlayRequestId = -1
-            ui.backgroundPreparedEnded = false
+            ui.clearBackgroundPrepared()
         }
         if (preparedAndEnded) {
             lastPlayedItemId = item.id
-            ui.isEnded = true
-            ui.isDraggingSeek = false
-            ui.verticalMode = VerticalMode.NONE
-            ui.hud = null
-            ui.hudVisible = false
-            ui.currentPositionMs = item.durationMs
-            ui.bufferedPositionMs = item.durationMs
-            ui.durationMs = item.durationMs
-            ui.controlsVisible = !ui.isControlsLocked
-            ui.interactionTick++
+            ui.enterPreparedEndedState(item.durationMs)
             return@LaunchedEffect
         }
         val mediaChanged = lastPlayedItemId != item.id
@@ -374,46 +373,30 @@ internal fun PlayerScreen(
             )
         } ?: state.startPositionMs
         if (mediaChanged) {
-            ui.lockOverlayVisible = false
+            ui.hideLockOverlay()
         }
-        ui.isEnded = false
-        ui.endedBySleepTimer = false
-        ui.longPressHolding = false
-        ui.clearPlaybackError()
-        ui.hud = null
-        ui.hudVisible = false
-        ui.hudRevision++
-        ui.isDraggingSeek = false
-        ui.verticalMode = VerticalMode.NONE
+        ui.resetPlaybackForItemChange()
         val engineAlreadyPrepared = !preparedExternally && item.id > 0L &&
             player.currentMediaItem?.mediaId == item.id.toString() &&
             player.mediaItemCount > 0 &&
             player.playbackState != androidx.media3.common.Player.STATE_IDLE
         val treatAsPrepared = preparedExternally || engineAlreadyPrepared
         if (treatAsPrepared) {
-            ui.currentPositionMs = player.currentPosition.coerceAtLeast(0L)
-            ui.bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L)
-            ui.durationMs = player.duration.takeIf { it > 0L } ?: item.durationMs
-            if (engineAlreadyPrepared && player.playbackState == androidx.media3.common.Player.STATE_ENDED) {
-                ui.isEnded = true
-                ui.currentPositionMs = ui.durationMs
-                ui.bufferedPositionMs = ui.durationMs
-            }
+            val resolvedDurationMs = player.duration.takeIf { it > 0L } ?: item.durationMs
+            val engineEnded = engineAlreadyPrepared &&
+                player.playbackState == androidx.media3.common.Player.STATE_ENDED
+            ui.applyPreparedPlayerState(
+                currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L),
+                durationMs = resolvedDurationMs,
+                ended = engineEnded,
+            )
         } else {
-            ui.currentPositionMs = effectiveStartPositionMs
-            ui.bufferedPositionMs = effectiveStartPositionMs
-            ui.durationMs = item.durationMs
+            ui.applyStartingPosition(effectiveStartPositionMs, item.durationMs)
         }
-        ui.speedSheetVisible = false
-        ui.volumeSheetVisible = false
-        ui.timerSheetVisible = false
-        ui.tracksSheetVisible = false
-        ui.brightnessSheetVisible = false
-        ui.queueSheetVisible = false
-        ui.settingsSheetVisible = false
-        itemUi.manualTrackOverride = false
-        itemUi.lastAbLoopSeekAtMs = 0L
-        itemUi.abLoopHintShown = false
+        ui.closeAllSheets()
+        itemUi.setManualTrackOverride(false)
+        itemUi.resetAbLoopTracking()
         if (preparedExternally) {
             applyTrackLanguagePreferences(
                 player = player,
@@ -439,8 +422,8 @@ internal fun PlayerScreen(
         }
         subtitleState.restoreForItem(item.id, item.uri)
         lyricsState.restoreForItem(item.id, item.uri)
-        ui.controlsVisible = !ui.isControlsLocked
-        ui.interactionTick++
+        ui.setControlsVisible(!ui.isControlsLocked)
+        ui.noteInteraction()
     }
 
     LaunchedEffect(
@@ -459,11 +442,11 @@ internal fun PlayerScreen(
 
     SleepTimerCountdownEffect(
         sleepDeadlineMs = sleepTimer.deadlineMs,
-        player = player,
+        pausePlayback = { player.pause() },
         baseVolumeLevel = ui.volumeLevel,
         applyVolumeLevel = { level -> engine.applyVolumeLevel(level) },
         restoreVolumeLevel = { engine.applyVolumeLevel(ui.volumeLevel) },
-        onRemainingText = { sleepTimer.remainingText = it },
+        onRemainingText = { sleepTimer.updateRemainingText(it) },
         onTimerFinished = {
             sleepTimer.clear()
             showHud(PlayerHud(AppIcons.Timer, timerFinishedHudText))
@@ -477,7 +460,7 @@ internal fun PlayerScreen(
         sleepTimerState = sleepTimerState,
         onSleepTimerEndOfCurrent = {
             sleepTimer.clear()
-            ui.endedBySleepTimer = true
+            ui.setEndedBySleepTimer(true)
             showHud(PlayerHud(AppIcons.Timer, timerEndOfCurrentHudText))
         },
         onRecordPosition = { position, duration -> persistProgress(position, duration) },
@@ -510,14 +493,14 @@ internal fun PlayerScreen(
         itemId = item.id,
         playRequestId = state.playRequestId,
         onSnapshot = { snapshot ->
-            ui.isPlaying = snapshot.isPlaying
-            ui.playWhenReady = snapshot.playWhenReady
-            ui.isBuffering = snapshot.isBuffering
-            if (snapshot.durationMs > 0L) ui.durationMs = snapshot.durationMs
-            ui.bufferedPositionMs = snapshot.bufferedPositionMs
-            if (!ui.isDraggingSeek) {
-                ui.currentPositionMs = snapshot.currentPositionMs
-            }
+            ui.applyPlaybackSnapshot(
+                isPlaying = snapshot.isPlaying,
+                playWhenReady = snapshot.playWhenReady,
+                isBuffering = snapshot.isBuffering,
+                durationMs = snapshot.durationMs,
+                bufferedPositionMs = snapshot.bufferedPositionMs,
+                currentPositionMs = snapshot.currentPositionMs,
+            )
             if (settings.abRepeatEnabled &&
                 !ui.isDraggingSeek &&
                 !ui.isEnded &&
@@ -527,11 +510,11 @@ internal fun PlayerScreen(
                 val loopTarget = itemUi.abRepeatState.aMs
                 val now = SystemClock.elapsedRealtime()
                 if (loopTarget != null && now - itemUi.lastAbLoopSeekAtMs >= AB_LOOP_SEEK_THROTTLE_MS) {
-                    itemUi.lastAbLoopSeekAtMs = now
+                    itemUi.recordAbLoopSeek(now)
                     player.seekTo(loopTarget)
-                    ui.currentPositionMs = loopTarget
+                    ui.setCurrentPosition(loopTarget)
                     if (!itemUi.abLoopHintShown) {
-                        itemUi.abLoopHintShown = true
+                        itemUi.markAbLoopHintShown()
                         showHud(PlayerHud(AppIcons.Repeat, abLoopHudText))
                     }
                 }
@@ -563,11 +546,11 @@ internal fun PlayerScreen(
     AutoHideControlsEffect(
         chrome = chromeState,
         interactionTick = ui.interactionTick,
-        onAutoHide = { ui.controlsVisible = false },
+        onAutoHide = { ui.hideControls() },
     )
 
     HudAutoHideEffect(hudVisible = ui.hudVisible, revision = ui.hudRevision) {
-        ui.hudVisible = false
+        ui.hideHud()
     }
 
     PlayerSystemBarsEffect(
@@ -604,7 +587,7 @@ internal fun PlayerScreen(
         onPlayerViewAvailable = { view -> playerViewHolder.playerView = view },
         lyricsLines = lyricsState.lines,
         onShowControlsByKey = {
-            ui.controlsVisible = true
+            ui.showControls()
             actions.touchControls()
         },
         persistentChrome = settings.persistentPlayerChrome,

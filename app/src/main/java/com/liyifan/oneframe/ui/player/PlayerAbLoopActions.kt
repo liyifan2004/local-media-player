@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context；依赖 Compose 图标 AppIcons.Repeat；依赖 domain.AbRepeatPolicy、domain.AbRepeatState（经 PlayerItemState）；依赖 ui.formatPlaybackTime、R.string.player_hud_ab_* 资源；依赖同包 PlayerScreenState、PlayerItemState、PlayerHud、abRepeatErrorMessage
+[INPUT]: 依赖 android.content.Context；依赖 Compose 图标 AppIcons.Repeat；依赖 domain.AbRepeatPolicy、domain.AbRepeatState（经 PlayerItemState）、ui.formatPlaybackTime、R.string.player_hud_ab_* 资源；依赖同包 PlayerScreenState、PlayerItemState、PlayerHud、abRepeatErrorMessage
 [OUTPUT]: 导出 internal PlayerAbLoopActions（setAbPointA、setAbPointB、clearAbRepeat 三个回调）
-[POS]: ui/player 的 A-B 循环动作委托。PlayerScreenActions 构造它并把三个回调原样转发给队列弹层 A-B 区与调用点；校验失败经 abRepeatErrorMessage(context, error) 弹 HUD（文案取自字符串资源），成功写 itemUi 并重置节流标记。
+[POS]: ui/player 的 A-B 循环动作委托。PlayerScreenActions 构造它并转发三个回调；校验失败经 abRepeatErrorMessage(context, error) 弹 HUD；成功经 itemUi.updateAbRepeatState 更新状态并重置节流与提示标记（文案取自字符串资源），触控计数经 touchControls 重置自动隐藏。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,9 +31,7 @@ internal class PlayerAbLoopActions(
         val error = AbRepeatPolicy.validateA(target, knownDuration)
         val updated = AbRepeatPolicy.setA(itemUi.abRepeatState, target, knownDuration)
         if (error == null && updated != null) {
-            itemUi.abRepeatState = updated
-            itemUi.lastAbLoopSeekAtMs = 0L
-            itemUi.abLoopHintShown = false
+            itemUi.updateAbRepeatState(updated)
             showHud(
                 PlayerHud(
                     AppIcons.Repeat,
@@ -57,9 +55,7 @@ internal class PlayerAbLoopActions(
         val error = AbRepeatPolicy.validateB(itemUi.abRepeatState, target, knownDuration)
         val updated = AbRepeatPolicy.setB(itemUi.abRepeatState, target, knownDuration)
         if (error == null && updated != null) {
-            itemUi.abRepeatState = updated
-            itemUi.lastAbLoopSeekAtMs = 0L
-            itemUi.abLoopHintShown = false
+            itemUi.updateAbRepeatState(updated)
             showHud(
                 PlayerHud(
                     AppIcons.Repeat,
@@ -78,9 +74,7 @@ internal class PlayerAbLoopActions(
     }
 
     val clearAbRepeat: () -> Unit = {
-        itemUi.abRepeatState = AbRepeatPolicy.clear()
-        itemUi.lastAbLoopSeekAtMs = 0L
-        itemUi.abLoopHintShown = false
+        itemUi.updateAbRepeatState(AbRepeatPolicy.clear())
         showHud(
             PlayerHud(
                 AppIcons.Repeat,

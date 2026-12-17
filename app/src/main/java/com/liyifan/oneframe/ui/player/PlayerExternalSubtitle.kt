@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 localizedLanguageDisplayName/localizedSubtitleLabel 与 PlayerHud、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、LaunchedEffect、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 ExternalSubtitleValidation（前 64KB 样本编码与格式特征校验）、PlayerHud 与 kotlinx.coroutines
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label 按当前语言资源实时生成）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；resetForItem(itemId) 在引擎当前媒体不是目标条目时只调用 clearExternalSubtitleForNextItem 清空待附加配置而不重建上一条媒体，当前媒体就是目标条目时调用 clearExternalSubtitle 移除其外挂字幕；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与语言、以 locale 无关的文件名经 SubtitleAssociationStore 持久化关联，经 localizedSubtitleLabel 按当前语言资源生成显示标签（中文默认与 SubtitleFilePolicy.displayLabel 一致）供引擎附加、HUD 与弹层展示；恢复时从旧版「语言名 · 文件名」持久化标签剥离语言前缀并重新本地化；takePersistableUriPermission、IO 线程校验可读并附加字幕，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；来源状态持有在控制器内。
+[POS]: ui/player 的外挂字幕控制器。选择文件后按扩展名推断 MIME 与语言，经 IO 读取前 64KB 样本交 ExternalSubtitleValidation 校验（BOM/UTF-8 回退 GB18030；SRT/WebVTT/ASS/TTML 结构特征），不可读或内容无效分别弹 HUD 且不附加不持久化；通过后 takePersistableUriPermission、attachExternalSubtitle 并持久化关联；OpenDocument 使用具体字幕 MIME 列表而非 */*，并在 LaunchedEffect 注入 pickerLauncher；自动恢复时若关联文件不可读或内容失效则保留关联（便于存储恢复后找回）并弹一次不可用提示，附加失败同样保留关联与提示；resetForItem 清理当前/待附加字幕；来源状态持有在控制器内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +42,41 @@ internal data class ExternalSubtitleSource(
     val fileName: String,
     val language: String?,
 )
+
+private val SUBTITLE_PICKER_MIME_TYPES = arrayOf(
+    "application/x-subrip",
+    "text/vtt",
+    "text/x-ssa",
+    "application/ttml+xml",
+    "text/plain",
+    "application/xml",
+    "application/octet-stream",
+)
+
+private enum class SubtitleInspection { VALID, UNREADABLE, INVALID_CONTENT }
+
+private fun inspectSubtitleFile(context: Context, uri: Uri, mimeType: String): SubtitleInspection {
+    val stream = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+        ?: return SubtitleInspection.UNREADABLE
+    return runCatching {
+        stream.use { input ->
+            val buffer = ByteArray(ExternalSubtitleValidation.MAX_SAMPLE_BYTES)
+            var total = 0
+            while (total < buffer.size) {
+                val count = input.read(buffer, total, buffer.size - total)
+                if (count < 0) break
+                total += count
+            }
+            if (total <= 0) {
+                SubtitleInspection.INVALID_CONTENT
+            } else if (ExternalSubtitleValidation.validate(buffer, mimeType, total)) {
+                SubtitleInspection.VALID
+            } else {
+                SubtitleInspection.INVALID_CONTENT
+            }
+        }
+    }.getOrElse { SubtitleInspection.UNREADABLE }
+}
 
 @Stable
 internal class PlayerExternalSubtitleController internal constructor(
@@ -108,17 +144,21 @@ internal class PlayerExternalSubtitleController internal constructor(
         )
         val requestGeneration = ++generation
         coroutineScope.launch {
-            val readable = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { true } ?: false
-                }.getOrDefault(false)
+            val inspection = withContext(Dispatchers.IO) {
+                inspectSubtitleFile(context, uri, mimeType)
             }
             if (requestGeneration != generation) return@launch
-            if (!readable) {
+            if (inspection != SubtitleInspection.VALID) {
                 showHud(
                     PlayerHud(
                         AppIcons.Subtitles,
-                        context.getString(R.string.player_hud_subtitle_unreadable),
+                        context.getString(
+                            if (inspection == SubtitleInspection.UNREADABLE) {
+                                R.string.player_hud_subtitle_unreadable
+                            } else {
+                                R.string.player_hud_subtitle_invalid_format
+                            },
+                        ),
                     ),
                 )
                 return@launch
@@ -201,45 +241,66 @@ internal class PlayerExternalSubtitleController internal constructor(
         if (restoreHandledItemId == itemId) return
         restoreHandledItemId = itemId
         val requestGeneration = generation
-        val restored = withContext(Dispatchers.IO) {
+        val restoreOutcome = withContext(Dispatchers.IO) {
             val association = runCatching { subtitleStore.get(mediaUri) }.getOrNull()
-                ?: return@withContext null
-            val readable = runCatching {
-                context.contentResolver.openInputStream(Uri.parse(association.uri))
-                    ?.use { true } ?: false
-            }.getOrDefault(false)
-            if (!readable) {
-                runCatching { subtitleStore.remove(mediaUri) }
-                null
+                ?: return@withContext SubtitleRestoreOutcome.Missing
+            val parsedUri = runCatching { Uri.parse(association.uri) }.getOrNull()
+                ?: return@withContext SubtitleRestoreOutcome.Unavailable
+            if (inspectSubtitleFile(context, parsedUri, association.mimeType) == SubtitleInspection.VALID) {
+                SubtitleRestoreOutcome.Available(association)
             } else {
-                association
+                SubtitleRestoreOutcome.Unavailable
             }
         }
-        if (restored != null && currentCoroutineContext().isActive && requestGeneration == generation) {
-            val restoredSource = restoredSubtitleSource(context, restored)
-            val restoredLabel = localizedSubtitleLabel(
-                context,
-                restoredSource.fileName,
-                restoredSource.language,
-            )
-            val attached = runCatching {
-                check(requestGeneration == generation) { "字幕恢复请求已过期" }
-                engine.attachExternalSubtitle(
-                    uri = restored.uri,
-                    mimeType = restored.mimeType,
-                    language = restoredSource.language,
-                    label = restoredLabel,
+        if (!currentCoroutineContext().isActive || requestGeneration != generation) return
+        when (restoreOutcome) {
+            SubtitleRestoreOutcome.Missing -> Unit
+            SubtitleRestoreOutcome.Unavailable -> {
+                // 保留关联以便文件恢复可读后自动找回，仅提示一次不可用原因。
+                showHud(
+                    PlayerHud(
+                        AppIcons.Subtitles,
+                        context.getString(R.string.player_hud_subtitle_unavailable),
+                    ),
                 )
             }
-            if (attached.isSuccess) {
-                source = restoredSource
-            } else {
-                withContext(Dispatchers.IO) {
-                    runCatching { subtitleStore.remove(mediaUri) }
+
+            is SubtitleRestoreOutcome.Available -> {
+                val restored = restoreOutcome.association
+                val restoredSource = restoredSubtitleSource(context, restored)
+                val restoredLabel = localizedSubtitleLabel(
+                    context,
+                    restoredSource.fileName,
+                    restoredSource.language,
+                )
+                val attached = runCatching {
+                    check(requestGeneration == generation) { "字幕恢复请求已过期" }
+                    engine.attachExternalSubtitle(
+                        uri = restored.uri,
+                        mimeType = restored.mimeType,
+                        language = restoredSource.language,
+                        label = restoredLabel,
+                    )
+                }
+                if (attached.isSuccess) {
+                    source = restoredSource
+                } else {
+                    showHud(
+                        PlayerHud(
+                            AppIcons.Subtitles,
+                            context.getString(R.string.player_hud_subtitle_unavailable),
+                        ),
+                    )
                 }
             }
         }
     }
+}
+
+private sealed interface SubtitleRestoreOutcome {
+    data object Missing : SubtitleRestoreOutcome
+    data object Unavailable : SubtitleRestoreOutcome
+    data class Available(val association: SubtitleAssociation) : SubtitleRestoreOutcome
 }
 
 @Composable
@@ -269,7 +330,9 @@ internal fun rememberPlayerExternalSubtitle(
     ) { uri ->
         if (uri != null) controller.onDocumentPicked(uri, latestMediaUri)
     }
-    controller.setPickerLauncher { launcher.launch(arrayOf("*/*")) }
+    LaunchedEffect(controller, launcher) {
+        controller.setPickerLauncher { launcher.launch(SUBTITLE_PICKER_MIME_TYPES) }
+    }
     return controller
 }
 

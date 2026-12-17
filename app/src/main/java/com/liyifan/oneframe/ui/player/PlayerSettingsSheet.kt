@@ -1,16 +1,16 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、toggleable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、rememberTelevisionDevice）、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
-[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环；位置/时长与定时文案经叶子组件读取）
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明；工具芯片最小高度引用 AppComponentTokens.ChipMinHeight（48dp）；TV 设备隐藏录制屏幕、分享时间点、分享文件与用其他应用打开入口；外部临时媒体在画面卡片下显示不写入媒体库的说明；媒体信息标题行是唯一可操作节点，使用 toggleable 与 stateDescription 表达展开/收起状态，标题优先显示 item.title。
+[INPUT]: 依赖 Compose foundation（clickable、toggleable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（heading、semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppSecondaryButton、AppTooltip、rememberTelevisionDevice）、ui.settings.SettingsCard、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
+[OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSettingsSheetHost 在点击设置图标时挂载；主画面仅保留音量/倍速/锁定/小窗核心按钮；复用全局 SettingsCard（轻量包装注入紧凑内边距）与 AppSecondaryButton 工具芯片（48dp 高度），删除私有卡片与自建 Surface 芯片分叉；标题与各分区标签带 heading 语义；TV 设备与音频媒体隐藏录制屏幕，TV 还隐藏分享时间点/文件与用其他应用打开；外部临时媒体显示不写入媒体库说明；媒体信息标题行以 toggleable 与 stateDescription 表达展开/收起。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,8 +51,10 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.MediaType
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppTooltip
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
+import com.liyifan.oneframe.ui.settings.SettingsCard
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -117,11 +119,12 @@ fun PlayerSettingsSheetContent(
             text = stringResource(R.string.player_settings_title),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
 
         SettingsSectionLabel(stringResource(R.string.player_settings_section_picture))
-        SettingsCard {
+        PlayerSettingsCard {
             PlayerSettingsRow(
                 icon = AppIcons.AspectRatio,
                 title = stringResource(R.string.player_settings_resize),
@@ -187,7 +190,7 @@ fun PlayerSettingsSheetContent(
 
         val showCapture = isVideo && onCaptureFrame != null
         val showFrameStep = isVideo && onStepFrame != null
-        val showScreenRecording = !televisionUi && onToggleScreenRecording != null
+        val showScreenRecording = isVideo && !televisionUi && onToggleScreenRecording != null
         val showSharePosition = !televisionUi && onSharePlaybackPosition != null
         val showShareFile = !televisionUi && onShareMediaFile != null
         val showOpenExternal = !televisionUi && onOpenMediaExternally != null
@@ -257,7 +260,7 @@ fun PlayerSettingsSheetContent(
 
         Spacer(Modifier.height(AppSpacing.sectionGap))
         SettingsSectionLabel(stringResource(R.string.player_settings_section_info))
-        SettingsCard {
+        PlayerSettingsCard {
             var infoExpanded by remember { mutableStateOf(false) }
             val infoStateDescription = stringResource(
                 if (infoExpanded) {
@@ -307,7 +310,7 @@ fun PlayerSettingsSheetContent(
 
         if (abRepeatEnabled) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
-            SettingsCard {
+            PlayerSettingsCard {
                 SettingsAbRepeatSection(
                     state = abRepeatState,
                     positionMs = livePositionMs,
@@ -321,7 +324,7 @@ fun PlayerSettingsSheetContent(
 
         if (onOpenGlobalSettings != null) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
-            SettingsCard {
+            PlayerSettingsCard {
                 PlayerSettingsRow(
                     icon = AppIcons.Settings,
                     title = stringResource(R.string.player_settings_global),
@@ -339,22 +342,18 @@ private fun SettingsSectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         color = appColors.textSecondary,
-        modifier = Modifier.padding(bottom = Spacing.s8),
+        modifier = Modifier
+            .padding(bottom = Spacing.s8)
+            .semantics { heading() },
     )
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = appColors.surfaceElevated,
-        border = BorderStroke(1.dp, appColors.borderSubtle),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s4)) {
-            content()
-        }
-    }
+private fun PlayerSettingsCard(content: @Composable () -> Unit) {
+    SettingsCard(
+        contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4),
+        content = content,
+    )
 }
 
 @Composable
@@ -425,31 +424,13 @@ private fun PlayerToolChip(
     enabled: Boolean = true,
 ) {
     AppTooltip(label = label) {
-        Surface(
+        AppSecondaryButton(
+            text = label,
             onClick = onClick,
             enabled = enabled,
-            shape = MaterialTheme.shapes.small,
-            color = appColors.surfaceElevated,
-            contentColor = if (enabled) appColors.textPrimary else appColors.textTertiary,
-            border = BorderStroke(1.dp, appColors.controlBorder),
+            leadingIcon = icon,
             modifier = Modifier.heightIn(min = AppComponentTokens.ChipMinHeight),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(AppIconSize.s18),
-                )
-                Spacer(Modifier.width(Spacing.s4))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
+        )
     }
 }
 

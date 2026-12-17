@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.Intent、android.net.Uri、Compose 图标（OpenInNew、PhotoCamera、Share）、Media3 PlayerView/UnstableApi、kotlinx.coroutines CoroutineScope、data.MediaItemEntity、domain（MediaFileSharePolicy、MediaType）、R.string.player_capture_*、player_hud_* 与 player_share_position 资源与同包 PlayerCapture/CaptureResult、PlayerHud、PlayerScreenState、PlayerShareText、MediaFileActionOutcome、launchShareMediaFile、launchOpenMediaExternally
 [OUTPUT]: 导出 internal capturePlayerFrame、sharePlaybackPosition、shareMediaFile、openMediaExternally 动作函数（失败经 showHud 弹对应 HUD）
-[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 在组合内把上下文、当前条目、PlayerView 与 showHud 绑定为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调，函数体从播放页抽出、行为不变；分享正文/主题、失败 HUD 与选择器标题均经 PlayerShareText 与字符串资源按当前语言生成；不持有状态、不触碰播放引擎。
+[POS]: ui/player 的播放页媒体动作回调集合。PlayerScreen 绑定上下文、当前条目、PlayerView 与 showHud 为「保存当前画面」「分享播放时间点」「分享文件」「用其他应用打开」四个回调；截图占用标记经 PlayerScreenState.setCapturing 更新；不持有长期状态、不触碰播放引擎。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -39,14 +39,14 @@ internal fun capturePlayerFrame(
         )
         return
     }
-    ui.isCapturing = true
+    ui.setCapturing(true)
     PlayerCapture.captureFrame(
         context = context,
         playerView = playerView,
         title = title,
         scope = scope,
         onResult = { result ->
-            ui.isCapturing = false
+            ui.setCapturing(false)
             val message = when (result) {
                 is CaptureResult.Success -> result.message
                 is CaptureResult.Failure -> result.message

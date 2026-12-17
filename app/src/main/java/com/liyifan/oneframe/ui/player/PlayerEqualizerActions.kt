@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context；依赖 Compose 图标 AppIcons.VolumeUp；依赖 data.AppSettingsRepository、playback.PlaybackEngine；依赖 domain.AudioEqualizerPolicy、domain.EqualizerPreset、R.string.player_hud_eq_* 与 player_equalizer_unsupported 资源；依赖同包 PlayerScreenState、PlayerHud
-[OUTPUT]: 导出 internal PlayerEqualizerActions（均衡器开关/预设/频段调节三个回调）
-[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把 onEqualizerEnabledChange、onEqualizerPresetSelect、onEqualizerBandChange 原样转发给弹层绑定；引擎应用成功后才写 ui 与设置，失败弹 HUD（文案经 Context 取自字符串资源），并统一点按触控。
+[OUTPUT]: 导出 internal PlayerEqualizerActions（均衡器开关/预设/频段预览与提交回调）
+[POS]: ui/player 的均衡器动作委托。PlayerScreenActions 构造它并把开关、预设、频段预览与提交回调转发给弹层绑定；拖动频段期间 preview 只应用引擎与更新 UI，不写设置仓库，松手时 commit 再保存一次（拖动节流持久化边界），引擎应用失败弹 HUD（文案经 Context 取自字符串资源），并统一点按触控。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -27,12 +27,12 @@ internal class PlayerEqualizerActions(
         if (!enabledValue) {
             val disabled = runCatching { engine.setEqualizerEnabled(false) }.getOrDefault(false)
             if (disabled) {
-                ui.equalizerEnabled = false
+                ui.setEqualizerEnabled(false)
                 settingsRepository.setEqualizerEnabled(false)
             }
         } else {
             val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            ui.equalizerSupported = supported
+            ui.setEqualizerSupported(supported)
             if (supported) {
                 val customBands = if (ui.equalizerPreset == EqualizerPreset.CUSTOM) {
                     clampedBandShorts(ui.equalizerValues)
@@ -42,9 +42,9 @@ internal class PlayerEqualizerActions(
                 val applied = runCatching {
                     engine.applyEqualizerPreset(ui.equalizerPreset, customBands)
                 }.getOrDefault(false)
-                ui.equalizerEnabled = applied
+                ui.setEqualizerEnabled(applied)
                 if (applied) {
-                    ui.equalizerValues = engine.currentEqualizerBandValues()
+                    ui.setEqualizerValues(engine.currentEqualizerBandValues())
                     settingsRepository.saveEqualizerState(
                         enabled = true,
                         preset = ui.equalizerPreset,
@@ -59,7 +59,7 @@ internal class PlayerEqualizerActions(
                     )
                 }
             } else {
-                ui.equalizerEnabled = false
+                ui.setEqualizerEnabled(false)
                 showHud(
                     PlayerHud(
                         AppIcons.VolumeUp,
@@ -80,15 +80,17 @@ internal class PlayerEqualizerActions(
         val applied = runCatching {
             engine.applyEqualizerPreset(preset, customBands)
         }.getOrDefault(false)
-        ui.equalizerSupported = applied || engine.isEqualizerAvailable()
+        ui.setEqualizerSupported(applied || engine.isEqualizerAvailable())
         if (applied) {
-            ui.equalizerPreset = preset
-            ui.equalizerEnabled = true
-            ui.equalizerValues = if (preset == EqualizerPreset.CUSTOM) {
-                engine.currentEqualizerBandValues()
-            } else {
-                AudioEqualizerPolicy.valuesFor(preset).map { it.toInt() }
-            }
+            ui.setEqualizerPreset(preset)
+            ui.setEqualizerEnabled(true)
+            ui.setEqualizerValues(
+                if (preset == EqualizerPreset.CUSTOM) {
+                    engine.currentEqualizerBandValues()
+                } else {
+                    AudioEqualizerPolicy.valuesFor(preset).map { it.toInt() }
+                },
+            )
             settingsRepository.saveEqualizerState(
                 enabled = true,
                 preset = preset,
@@ -105,7 +107,16 @@ internal class PlayerEqualizerActions(
         touchControls()
     }
 
+    /** 拖动频段时应用引擎并更新界面，不持久化设置；松手后由 commit 写盘一次。 */
+    val onEqualizerBandPreview: (Int, Int) -> Unit = { index, level ->
+        updateBand(index = index, level = level, persist = false)
+    }
+
     val onEqualizerBandChange: (Int, Int) -> Unit = { index, level ->
+        updateBand(index = index, level = level, persist = true)
+    }
+
+    private fun updateBand(index: Int, level: Int, persist: Boolean) {
         val updated = AudioEqualizerPolicy.updateBand(ui.equalizerValues, index, level)
         if (updated != ui.equalizerValues) {
             val assigned = AudioEqualizerPolicy.assignedPresetAfterManualEdit(updated)
@@ -116,17 +127,19 @@ internal class PlayerEqualizerActions(
                     engine.applyEqualizerPreset(assigned)
                 }
             }.getOrDefault(false)
-            ui.equalizerSupported = applied || engine.isEqualizerAvailable()
+            ui.setEqualizerSupported(applied || engine.isEqualizerAvailable())
             if (applied) {
-                ui.equalizerPreset = assigned
-                ui.equalizerValues = updated
-                ui.equalizerEnabled = true
-                settingsRepository.saveEqualizerState(
-                    enabled = true,
-                    preset = assigned,
-                    values = updated,
-                )
-            } else {
+                ui.setEqualizerPreset(assigned)
+                ui.setEqualizerValues(updated)
+                ui.setEqualizerEnabled(true)
+                if (persist) {
+                    settingsRepository.saveEqualizerState(
+                        enabled = true,
+                        preset = assigned,
+                        values = updated,
+                    )
+                }
+            } else if (persist) {
                 showHud(
                     PlayerHud(
                         AppIcons.VolumeUp,
@@ -135,7 +148,7 @@ internal class PlayerEqualizerActions(
                 )
             }
         }
-        touchControls()
+        if (persist) touchControls()
     }
 
     private fun clampedBandShorts(values: List<Int>): List<Short> =

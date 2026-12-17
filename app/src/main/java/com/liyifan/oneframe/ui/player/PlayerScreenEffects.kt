@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive；依赖同包 PlayerNotificationPermissionEffect 与 buildPlayerTechInfoState
-[OUTPUT]: 导出 NotificationPermissionEffect（委托 PlayerNotificationPermissionEffect）、KeepScreenOnAndBrightnessEffect、PlayerChromeState（弹层/HUD/手势状态汇总及 shouldHideSystemBars/shouldAutoHideControls 派生属性）、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，shouldStopPlaybackOnDispose 退出清理判定纯函数，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（PlayerSystemBarsEffect 接收 PlayerChromeState，经 SideEffect 读取主题 appColors.isLight 并在主题或状态变化后同步视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（AutoHideControlsEffect 由 PlayerChromeState.shouldAutoHideControls 判定，弹层、拖动、手势调整、错误、锁定、焦点持有或非视频期间不启动 3.5 秒计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘（repeatOnLifecycle 在 Lifecycle.STARTED 内运行，停止时暂停轮询）、定时停止倒计时（到期前 3 秒逐级渐弱、暂停并恢复音量，剩余文案仅按秒变化时写入、协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（单一 Player.Listener 同时收集 tracks、videoSize 与 disabledTrackTypes 快照，经 buildPlayerTechInfoState 同步派生 techInfo 汇入 PlayerTrackUiState）、画面比例模式与标签资源 id 表、播放器监听与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签，localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
+[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（PlaybackResumePolicy、PlaybackTrackPolicy、ScreenLayoutPolicy、ScreenWidthClass、SettingsCodec、SleepTimerPolicy、SleepTimerState、TrackChoice、TrackDescriptor）、R.string 中 player_* 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive、同包 PlayerNotificationPermissionEffect 与 buildPlayerTechInfoState
+[OUTPUT]: 导出 NotificationPermissionEffect（透传 playbackStarted）、KeepScreenOnAndBrightnessEffect、PlayerChromeState、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect（pausePlayback 回调解耦 Player）、PlayerPlaybackLifecycleEffect、shouldStopPlaybackOnDispose、PlayerResizeModes、PlayerTrackUiState、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与本地化标签函数
+[POS]: ui/player 的播放页副作用集合。PlayerSystemBarsEffect 仅在紧凑宽度且非多窗口时隐藏系统栏，大屏/桌面/多窗口保持系统栏可见；RestoreSystemBarsEffect 以 rememberUpdatedState 在离开时按最新主题恢复图标明暗；SleepTimerCountdownEffect 仅调用 pausePlayback 回调并在 finally 统一恢复音量一次；rememberPlayerTrackUiState 以 applicationContext 与 LocalConfiguration.locales 为 key 重建语言标签；其余覆盖通知权限、亮屏亮度、自动隐藏、HUD 隐藏、进度轮询落盘、轨道监听与生命周期清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -43,6 +43,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
 import com.liyifan.oneframe.domain.PlaybackTrackPolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.domain.SettingsCodec
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
@@ -57,8 +59,13 @@ import kotlinx.coroutines.isActive
 fun NotificationPermissionEffect(
     context: Context,
     isInPip: Boolean = false,
+    playbackStarted: Boolean = true,
 ) {
-    PlayerNotificationPermissionEffect(context = context, isInPip = isInPip)
+    PlayerNotificationPermissionEffect(
+        context = context,
+        isInPip = isInPip,
+        playbackStarted = playbackStarted,
+    )
 }
 
 @Composable
@@ -136,6 +143,9 @@ fun PlayerSystemBarsEffect(
     isInPip: Boolean = false,
 ) {
     val paletteIsLight = appColors.isLight
+    val configuration = LocalConfiguration.current
+    val allowImmersive = ScreenLayoutPolicy.widthClass(configuration.screenWidthDp.toFloat()) ==
+        ScreenWidthClass.COMPACT
     SideEffect {
         val window = activity?.window
         if (window != null && !isInPip) {
@@ -144,7 +154,8 @@ fun PlayerSystemBarsEffect(
             val lightIcons = if (chrome.isVideo) false else paletteIsLight
             controller.isAppearanceLightStatusBars = lightIcons
             controller.isAppearanceLightNavigationBars = lightIcons
-            if (chrome.shouldHideSystemBars) {
+            val inMultiWindow = runCatching { activity?.isInMultiWindowMode == true }.getOrDefault(false)
+            if (chrome.shouldHideSystemBars && allowImmersive && !inMultiWindow) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
@@ -159,14 +170,15 @@ fun RestoreSystemBarsEffect(
     view: View,
 ) {
     val paletteIsLight = appColors.isLight
+    val latestPaletteIsLight by rememberUpdatedState(paletteIsLight)
     DisposableEffect(activity, view) {
         val window = activity?.window
         onDispose {
             if (window != null) {
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.show(WindowInsetsCompat.Type.systemBars())
-                controller.isAppearanceLightStatusBars = paletteIsLight
-                controller.isAppearanceLightNavigationBars = paletteIsLight
+                controller.isAppearanceLightStatusBars = latestPaletteIsLight
+                controller.isAppearanceLightNavigationBars = latestPaletteIsLight
             }
         }
     }
@@ -251,7 +263,7 @@ fun PlaybackProgressEffect(
 @Composable
 fun SleepTimerCountdownEffect(
     sleepDeadlineMs: Long?,
-    player: Player,
+    pausePlayback: () -> Unit,
     onRemainingText: (String?) -> Unit,
     onTimerFinished: () -> Unit,
     baseVolumeLevel: Float = 1f,
@@ -286,11 +298,11 @@ fun SleepTimerCountdownEffect(
                         delay(SleepTimerPolicy.FADE_STEP_INTERVAL_MS)
                     }
                     if (isActive) {
-                        player.pause()
-                        currentRestoreVolumeLevel()
+                        pausePlayback()
                         currentOnTimerFinished()
                     }
                 } finally {
+                    // 成功暂停与协程取消统一在同一处恢复音量，避免重复调用。
                     if (fadeStarted) currentRestoreVolumeLevel()
                 }
                 break
@@ -584,16 +596,16 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
         onDispose { player.removeListener(listener) }
     }
     val currentSnapshot = snapshot
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    return remember(currentSnapshot, context, configuration) {
+    val appContext = LocalContext.current.applicationContext
+    val locales = LocalConfiguration.current.locales
+    return remember(currentSnapshot, appContext, locales) {
         PlayerTrackUiState(
             audioChoices = buildLocalizedAudioChoices(
-                context,
+                appContext,
                 currentSnapshot.tracks.audioTrackDescriptors(),
             ),
             subtitleChoices = buildLocalizedSubtitleChoices(
-                context,
+                appContext,
                 currentSnapshot.tracks.textTrackDescriptors(),
                 subtitlesDisabled = currentSnapshot.subtitlesDisabled,
             ),

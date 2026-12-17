@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、getValue、mutableStateOf、remember、LaunchedEffect、ui.res.stringResource）与 Material3（MaterialTheme、Switch、Text）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标（AppIcons.Videocam/VideocamOff）；依赖 R.string.player_record_* / player_recording_* 资源；依赖 recording 包（ScreenRecordingOutcome、ScreenRecordingService、ScreenRecordingState）与同包 PlayerHud
+[INPUT]: 依赖 android.Manifest、android.app.Activity、android.content.Context/Intent、android.content.pm.PackageManager、android.media.projection.MediaProjectionManager、androidx.activity.compose.rememberLauncherForActivityResult、androidx.activity.result.contract.ActivityResultContracts、androidx.core.content.ContextCompat、androidx.lifecycle.compose.collectAsStateWithLifecycle；依赖 Compose（Composable、Stable、State、LaunchedEffect、getValue、mutableStateOf、remember、rememberSaveable、setValue、LocalContext、ui.res.stringResource）与 Material3（Switch、Text、MaterialTheme）、按钮与对话框（AppAlertDialog、AppTextButton、appSwitchColors）与图标；依赖 R.string.player_record_* / player_recording_* 资源、recording 包与同包 PlayerHud
 [OUTPUT]: 导出 internal ScreenRecordingController、rememberScreenRecordingController 可组合控制器与 rememberScreenRecordingResultEffect 结果 HUD 副作用
-[POS]: ui/player 的屏幕录制入口。点击录制先展示经 AppAlertDialog 包装的麦克风选择弹窗（「同时录制麦克风声音」开关，默认值取自 player_recording_prefs 的 record_with_mic 并在确认时写回），确认后开始录制流程：选择仅画面直接走 MediaProjection 授权并传 recordAudio=false；选择麦克风且无权限时请求 RECORD_AUDIO，拒绝则回调 onAudioPermissionDenied 并降级 recordAudio=false，允许则传 recordAudio=true；consentPending 覆盖整条链路防重复且任一启动失败及时复位；授权成功且回调时 Activity 可见再经 ContextCompat.startForegroundService 启动 ScreenRecordingService（携带 recordAudio），录制中点击则向服务发送 ACTION_STOP；暴露收集自 ScreenRecordingState 的 isRecording；结果副作用把服务发布的 STARTED/SAVED/SAVED_APP_STORAGE/FAILED/PERMISSION_DENIED 转为 HUD 文案（多段分段保存按 segmentCount 提示段数）且不重放进入页面前的历史结果。
+[POS]: ui/player 的屏幕录制入口。点击录制先展示麦克风选择弹窗（record_with_mic 持久化），consentPending/pendingRecordAudio/showAudioChoiceDialog/recordWithMic 使用 rememberSaveable 抵抗 Activity 重建；MediaProjection 授权后启动 ScreenRecordingService 或发布失败/拒绝结果；结果副作用从 player_recording_prefs 读取并写回 last_shown_result_id，离开播放页期间产生的保存/失败结果在返回后只提示一次，不再丢弃；保存成功文案说明正在加入媒体库「录屏」（由录制服务异步导入）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -22,6 +22,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +60,7 @@ import java.util.Locale
 
 private const val RECORDING_PREFERENCES_NAME = "player_recording_prefs"
 private const val KEY_RECORD_WITH_MIC = "record_with_mic"
+private const val KEY_LAST_SHOWN_RESULT_ID = "last_shown_result_id"
 
 @Stable
 internal class ScreenRecordingController(
@@ -79,10 +82,10 @@ internal fun rememberScreenRecordingController(
         appContext.getSharedPreferences(RECORDING_PREFERENCES_NAME, 0)
     }
     val isRecording = ScreenRecordingState.isRecording.collectAsStateWithLifecycle()
-    var consentPending by remember { mutableStateOf(false) }
-    var pendingRecordAudio by remember { mutableStateOf(false) }
-    var showAudioChoiceDialog by remember { mutableStateOf(false) }
-    var recordWithMic by remember {
+    var consentPending by rememberSaveable { mutableStateOf(false) }
+    var pendingRecordAudio by rememberSaveable { mutableStateOf(false) }
+    var showAudioChoiceDialog by rememberSaveable { mutableStateOf(false) }
+    var recordWithMic by rememberSaveable {
         mutableStateOf(preferences.getBoolean(KEY_RECORD_WITH_MIC, false))
     }
     val projectionLauncher = rememberLauncherForActivityResult(
@@ -286,13 +289,22 @@ internal fun rememberScreenRecordingResultEffect(showHud: (PlayerHud) -> Unit) {
     )
     val failedText = stringResource(R.string.player_record_screen_failed)
     val permissionDeniedText = stringResource(R.string.player_record_screen_permission_denied)
-    var lastShownResultId by remember {
-        mutableStateOf(ScreenRecordingState.result.value?.id ?: 0L)
+    val context = LocalContext.current
+    val preferences = remember(context.applicationContext) {
+        context.applicationContext.getSharedPreferences(RECORDING_PREFERENCES_NAME, 0)
+    }
+    var lastShownResultId by remember(preferences) {
+        mutableStateOf(
+            runCatching { preferences.getLong(KEY_LAST_SHOWN_RESULT_ID, 0L) }.getOrDefault(0L),
+        )
     }
     LaunchedEffect(result?.id) {
         val current = result ?: return@LaunchedEffect
         if (current.id == lastShownResultId) return@LaunchedEffect
         lastShownResultId = current.id
+        runCatching {
+            preferences.edit().putLong(KEY_LAST_SHOWN_RESULT_ID, current.id).apply()
+        }
         val segmented = current.isSegmented || current.segmentCount > 1
         val segmentCount = current.segmentCount.coerceAtLeast(1)
         val (icon, text) = when (current.outcome) {

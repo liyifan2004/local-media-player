@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation background/clickable/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、IconButton、MaterialTheme、Text）、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
+[INPUT]: 依赖 Compose（Composable、foundation background/clickable/focusGroup/Column/Row/Spacer/fillMaxWidth/height/heightIn/padding/width、layout.size）、Material3（Icon、MaterialTheme、Text）、ui.components.AppFocusIconButton、图标 AppIcons.Close、语义（Role、contentDescription、stateDescription、semantics）、graphics.Color、TextOverflow、ui.res.stringResource、R.string.player_queue_* 资源、ui.formatDuration、ui.theme（Spacing、appColors、tabular）
 [OUTPUT]: 导出 internal 可组合 QueueItemRow（title、durationMs、isCurrent、onClick、canRemove 默认 false、onRemove 默认空操作）
-[POS]: ui/player 队列弹层的单条队列行：52dp 最小高度、当前项强调色容器高亮并标记「正在播放」（无障碍操作「播放此条」与文案取自字符串资源）、显示标题与格式化时长，点击回调 onSelectIndex 对应索引；canRemove 为 true 时行尾显示 48dp 移除按钮（AppIcons.Close，contentDescription「从队列移除」与 stateDescription 仅移除提示均取自字符串资源，独立消费点击不触发整行播放）；由 QueueSheetContent 的 LazyColumn 调用，当前项与单条目队列传入 canRemove=false 隐藏按钮。
+[POS]: ui/player 队列弹层的单条队列行：整行 focusGroup 分组，52dp 最小高度、当前项强调色容器高亮并标记「正在播放」、显示标题与格式化时长；canRemove 为 true 时行尾使用 AppFocusIconButton 48dp 移除按钮（圆形焦点环、tooltip、contentDescription 与 stateDescription），独立消费点击不触发整行播放；由 QueueSheetContent 的单一 LazyColumn 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -9,6 +9,7 @@ package com.liyifan.oneframe.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.R
@@ -57,6 +58,7 @@ internal fun QueueItemRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .focusGroup()
             .clip(MaterialTheme.shapes.extraSmall)
             .background(if (isCurrent) appColors.accentContainer else Color.Transparent)
             .clickable(
@@ -93,7 +95,7 @@ internal fun QueueItemRow(
         )
         if (canRemove) {
             Spacer(Modifier.width(Spacing.s4))
-            IconButton(
+            AppFocusIconButton(
                 onClick = onRemove,
                 modifier = Modifier
                     .size(48.dp)
@@ -101,6 +103,9 @@ internal fun QueueItemRow(
                         contentDescription = removeLabel
                         stateDescription = removeStateLabel
                     },
+                focusCornerRadius = 24.dp,
+                tooltip = removeLabel,
+                tooltipDescription = removeStateLabel,
             ) {
                 Icon(
                     imageVector = AppIcons.Close,

@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（heightIn、Row、Arrangement）、Material3（MaterialTheme、Text）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.text.font.FontWeight、ui.theme.appColors、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、ui.unit.dp；依赖 recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）
-[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect 与内部 PlayerNotificationPermissionDialog
-[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs，键 notification_permission_prompted）安全持久化已提示标记；PlayerNotificationPermissionEffect 在非 PiP 组合中展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记且不阻塞播放；录屏进行中且系统不会展示录屏通知时优先弹出提示弹窗，提供停止录制、打开系统通知设置与继续录制三个选择，避免离开播放器后无法停止录制。两个弹窗均经 AppAlertDialog 包装（权限说明默认聚焦允许、录屏通知缺失默认聚焦取消组）并由 AppTextButton 提供统一焦点环。
+[INPUT]: 依赖 android.Manifest/Build/PackageManager/Context/Intent/Uri/Settings、ContextCompat、Compose foundation.layout（heightIn、Row、Arrangement）、Material3（MaterialTheme、Text）与 runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue）、activity.compose.rememberLauncherForActivityResult 与 ActivityResultContracts.RequestPermission、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.res.stringResource 与 R.string.player_notification_* / player_recording_* 资源、ui.text.font.FontWeight、ui.theme、ui.components（AlertDialogInitialFocus、AppAlertDialog、AppTextButton）、recording（ScreenRecordingState、ScreenRecordingService、areRecordingNotificationsVisible）
+[OUTPUT]: 导出 POST_NOTIFICATIONS_MIN_SDK、shouldShowRationale、shouldAutoRequest、shouldRequestPermissionOnAllow、NotificationPermissionStore、SharedPreferencesNotificationPermissionStore、PlayerNotificationPermissionEffect（含 playbackStarted 触发门槛）与内部对话框
+[POS]: ui/player 的通知权限单次引导与录屏通知缺失兜底边界。纯规则只判断 Android 13+ 未授权且从未说明/询问时展示引导；SharedPreferences（player_permission_prefs）持久化已提示标记；PlayerNotificationPermissionEffect 仅在非 PiP 且用户已产生播放意图（playbackStarted）后展示说明弹窗，点「允许」才启动系统权限请求，暂不/关闭/系统回调均写入 prompted 标记；录屏进行中且系统不会展示录屏通知时优先弹出停止录制/打开通知设置/继续录制弹窗。两个弹窗标题不再叠加 liveRegion，仅正文做 polite 播报避免重复朗读。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -108,6 +108,7 @@ private fun hasNotificationPermission(context: Context): Boolean =
 fun PlayerNotificationPermissionEffect(
     context: Context,
     isInPip: Boolean = false,
+    playbackStarted: Boolean = true,
 ) {
     val store = remember(context) { SharedPreferencesNotificationPermissionStore(context) }
     var hasPermission by remember(context) { mutableStateOf(hasNotificationPermission(context)) }
@@ -137,8 +138,9 @@ fun PlayerNotificationPermissionEffect(
     LaunchedEffect(isRecording) {
         if (!isRecording) recordingNoticeDismissed = false
     }
-    LaunchedEffect(isInPip, hasPermission, prompted) {
-        rationaleVisible = !isInPip && shouldShowRationale(
+    LaunchedEffect(isInPip, hasPermission, prompted, playbackStarted) {
+        // 仅在用户产生真实播放意图后才展示通知权限说明，避免首次打开播放页即打断。
+        rationaleVisible = !isInPip && playbackStarted && shouldShowRationale(
             hasPermission = hasPermission,
             sdkInt = Build.VERSION.SDK_INT,
             alreadyExplained = prompted,
@@ -215,7 +217,6 @@ private fun RecordingNotificationMissingDialog(
             Text(
                 text = stringResource(R.string.player_recording_notification_missing_title),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
@@ -283,7 +284,6 @@ internal fun PlayerNotificationPermissionDialog(
             Text(
                 text = stringResource(R.string.player_notification_rationale_title),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {

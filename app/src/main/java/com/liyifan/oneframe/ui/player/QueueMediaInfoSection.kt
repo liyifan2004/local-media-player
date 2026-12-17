@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 AutoMirrored ArrowBack/ArrowForward/OpenInNew、PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、paneTitle、semantics、stateDescription）、ui.res.stringResource、同包 seekPressRepeat 长按连续触发、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
+[INPUT]: 依赖 Compose（Composable、foundation clickable/Arrangement/Column/ExperimentalLayoutApi/FlowRow/Row/Spacer/fillMaxWidth/height/heightIn/padding/size/width）、Material3（Icon、MaterialTheme、Text）、图标 AutoMirrored ArrowBack/ArrowForward/OpenInNew、PhotoCamera/Share/StopCircle/Videocam、语义（Role、contentDescription、heading、semantics、stateDescription）、ui.res.stringResource、同包 seekPressRepeat 长按连续触发、data.MediaItemEntity、domain（MediaInfoPolicy、MediaType、TrackFormatSelection）、ui.formatPlaybackTime、ui.theme（AppSpacing、Spacing、appColors、tabular）、R.string.player_* 与 player_channel_* 资源
 [OUTPUT]: 导出 internal 可组合 MediaInfoSection（含 onStepFrame 逐帧步进回调，默认 null）与文件内私有 MediaInfoRow、ScreenRecordingAction、CaptureFrameAction、FrameStepAction、SharePositionAction、ShareFileAction、OpenExternallyAction
-[POS]: ui/player 队列弹层的当前媒体信息区：标题行 FlowRow 操作区（始终显示「录制屏幕/停止录制」48dp 按钮，录制中改用错误色与停止图标；视频时「保存当前画面」与「上一帧」「下一帧」48dp 逐帧按钮，支持长按连续步进；始终「分享播放时间点」「分享文件」「用其他应用打开」，均含 contentDescription/stateDescription），以及文件名/类型/时长/大小/相对路径/播放进度与经 MediaInfoPolicy 与本地化声道标签格式化的画面/声音技术信息行；标签、操作按钮、无障碍文案、时长详述与声道名均取自字符串资源，未知占位按资源本地化；由 QueueSheetContent 在存在当前项时调用。
+[POS]: ui/player 当前媒体信息区：标题行「媒体信息」带 heading 语义（不再用 paneTitle 标记子区块），FlowRow 操作区包含录制屏幕（视频时显示）、保存当前画面、逐帧步进（长按连续）、分享时间点/文件与用其他应用打开；显示文件名/类型/时长/大小/相对路径/播放进度与本地化的画面/声音技术信息；可嵌入 PlayerSettingsSheetContent 折叠区（showTitle/showActions=false）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -28,9 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -66,12 +67,9 @@ internal fun MediaInfoSection(
     showTitle: Boolean = true,
     showActions: Boolean = true,
 ) {
-    val paneTitleText = stringResource(R.string.player_media_info_pane_title)
     val unknownLabel = stringResource(R.string.player_media_info_unknown)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { paneTitle = paneTitleText },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         if (showTitle || showActions) {
         Row(
@@ -83,6 +81,7 @@ internal fun MediaInfoSection(
                 text = stringResource(R.string.player_media_info_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = appColors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             }
             Spacer(Modifier.weight(1f))

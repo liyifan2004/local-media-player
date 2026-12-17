@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_back">返回</string>
-    <string name="player_open_directory">打开所在目录</string>
+    <string name="player_open_directory">打开所在文件夹</string>
     <string name="player_timer">定时停止</string>
     <string name="player_timer_active">定时停止（进行中）</string>
     <string name="player_tracks_and_subtitles">音轨与字幕</string>
@@ -54,8 +54,8 @@
     <string name="player_error_hide_detail">收起技术详情</string>
     <string name="player_error_file_unavailable">无法访问媒体文件，可能已被移动或删除</string>
     <string name="player_error_unsupported_format">当前设备无法解码此媒体格式</string>
-    <string name="player_error_read_failed">读取媒体时出现问题，请重试</string>
-    <string name="player_error_unknown">播放遇到问题，请重试</string>
+    <string name="player_error_read_failed">无法读取此媒体，文件可能已损坏或位于不可访问的存储</string>
+    <string name="player_error_unknown">无法播放此媒体，请重试</string>
     <string name="player_retry_playback">重试播放</string>
     <string name="player_media_load_failed">无法加载媒体</string>
     <string name="player_error_media_not_found">媒体不存在，可能已从媒体库移除</string>
@@ -67,10 +67,12 @@
     <string name="player_speed_decrease">降低 0.05x 倍速</string>
     <string name="player_speed_increase">提高 0.05x 倍速</string>
     <string name="player_speed_reset">恢复 1x</string>
+    <string name="player_speed_slider_description">播放速度调节</string>
     <string name="player_volume_software_gain">软件增益</string>
     <string name="player_volume_description" formatted="false">0–200%，超过 100% 时启用软件增益突破系统最大音量</string>
     <string name="player_volume_gain_format">增益 ×%1$s</string>
     <string name="player_volume_standard_range">标准范围</string>
+    <string name="player_volume_slider_description">播放音量调节</string>
     <string name="player_volume_system_note">系统音量由音量键单独控制，应用内音量叠加其上</string>
     <string name="player_equalizer_title">音频均衡器</string>
     <string name="player_equalizer_description">仅影响本机播放，不修改系统音效</string>
@@ -86,6 +88,7 @@
     <string name="player_brightness_title">画面亮度</string>
     <string name="player_brightness_description">仅调整播放页窗口亮度，离开播放页后恢复原亮度</string>
     <string name="player_brightness_slider_description">画面亮度调节</string>
+    <string name="player_brightness_range_format">%1$s–%2$s</string>
     <string name="player_follow_system_brightness">跟随系统</string>
     <string name="player_sleep_timer_title">定时停止播放</string>
     <string name="player_sleep_timer_description">到点自动暂停，息屏后依然生效</string>
@@ -113,7 +116,7 @@
     <string name="player_external_subtitles">外挂字幕</string>
     <string name="player_external_subtitle_remembered">已为当前媒体记住，下次打开自动恢复</string>
     <string name="player_remove_external_subtitle">移除外挂字幕</string>
-    <string name="player_no_external_subtitle">未添加外挂字幕，可从系统文件选择器选择本地字幕文件</string>
+    <string name="player_no_external_subtitle">未添加外挂字幕，可从系统文件选择器选择 .srt/.ass/.vtt 字幕文件</string>
     <string name="player_pick_subtitle_file">选择字幕文件</string>
     <string name="player_lyrics">歌词</string>
     <string name="player_lyrics_remembered">已为当前媒体记住，下次打开自动恢复</string>
@@ -122,8 +125,8 @@
     <string name="player_pick_lyrics_file">选择歌词文件</string>
     <string name="player_change_lyrics_file">更换歌词文件</string>
     <string name="player_subtitles_off">关闭字幕</string>
-    <string name="player_queue_subtitle_format">同目录同类型 · 共 %1$d 个</string>
-    <string name="player_queue_subtitle_shuffle_format">同目录同类型 · 共 %1$d 个 · 随机播放中</string>
+    <string name="player_queue_subtitle_format">同文件夹同类型 · 共 %1$d 个</string>
+    <string name="player_queue_subtitle_shuffle_format">同文件夹同类型 · 共 %1$d 个 · 随机播放中</string>
     <string name="player_repeat_off">关闭循环</string>
     <string name="player_repeat_all">列表循环</string>
     <string name="player_repeat_one">单曲循环</string>
@@ -151,7 +154,7 @@
     <string name="player_ab_error_no_a">请先设置 A 点</string>
     <string name="player_ab_error_invalid_position">当前位置无效</string>
     <string name="player_ab_error_exceeds_duration">B 点超出媒体时长</string>
-    <string name="player_ab_error_too_close_to_a">B 点需距 A 点至少 1 秒</string>
+    <string name="player_ab_error_too_close_to_a">B 点需晚于 A 点至少 1 秒</string>
     <string name="player_ab_error_position_exceeds_duration">位置超出媒体时长</string>
     <string name="player_ab_error_unknown">无法设置 A-B 循环</string>
     <string name="player_hud_ab_set_a">已设置 A 点 %1$s</string>
@@ -189,24 +192,27 @@
     <string name="player_open_externally">用其他应用打开</string>
     <string name="player_open_externally_state">使用其他应用打开当前媒体</string>
     <string name="player_capture_saved">截图已保存至相册 Pictures/OneFrame</string>
-    <string name="player_capture_saved_app_storage">截图已保存至应用专属目录（相册不可见）</string>
+    <string name="player_capture_saved_app_storage">截图已保存至应用专属文件夹（相册不可见）</string>
     <string name="player_capture_unavailable">当前画面无法截图</string>
     <string name="player_capture_failed">截图保存失败</string>
     <string name="player_hud_share_failed_open">无法打开分享</string>
     <string name="player_hud_share_file_failed">无法分享此媒体</string>
     <string name="player_hud_no_app_open">没有可用的应用打开此媒体</string>
     <string name="player_hud_open_failed">无法打开此媒体</string>
-    <string name="player_hud_subtitle_unsupported">不支持的字幕格式</string>
+    <string name="player_hud_subtitle_unsupported">不支持的字幕格式（支持 .srt/.ass/.vtt/.ttml）</string>
     <string name="player_hud_subtitle_unreadable">无法读取所选字幕文件</string>
+    <string name="player_hud_subtitle_invalid_format">字幕内容无法解析，请确认格式为 SRT、ASS、VTT 或 TTML</string>
     <string name="player_hud_subtitle_added">已添加字幕：%1$s</string>
     <string name="player_hud_subtitle_add_failed">添加字幕失败</string>
     <string name="player_hud_subtitle_removed">已移除外挂字幕</string>
     <string name="player_hud_subtitle_remove_failed">移除外挂字幕失败</string>
+    <string name="player_hud_subtitle_unavailable">外挂字幕不可用，请重新选择文件</string>
     <string name="player_hud_lyrics_unreadable">无法读取所选歌词文件</string>
     <string name="player_hud_lyrics_too_large">歌词文件过大（最大 512KB）</string>
-    <string name="player_hud_lyrics_empty">歌词文件为空或格式不支持</string>
+    <string name="player_hud_lyrics_empty">歌词文件为空或格式不支持（支持 .lrc）</string>
     <string name="player_hud_lyrics_added">已添加歌词：%1$s</string>
     <string name="player_hud_lyrics_removed">已移除歌词</string>
+    <string name="player_hud_lyrics_unavailable">外挂歌词不可用，请重新选择文件</string>
     <string name="player_hud_eq_enable_failed">均衡器启用失败</string>
     <string name="player_hud_eq_preset_failed">均衡器预设应用失败</string>
     <string name="player_hud_eq_adjust_failed">均衡器调节失败</string>
@@ -258,10 +264,10 @@
     <string name="player_record_screen_state_idle">未在录制屏幕</string>
     <string name="player_record_screen_state_recording">正在录制屏幕</string>
     <string name="player_record_screen_started">已开始录制屏幕</string>
-    <string name="player_record_screen_saved">录屏已保存至相册 Movies/OneFrame</string>
-    <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属目录（相册不可见）</string>
-    <string name="player_record_screen_saved_segments">已保存 %1$d 段录屏至相册 Movies/OneFrame</string>
-    <string name="player_record_screen_saved_segments_app_storage">已保存 %1$d 段录屏至应用专属目录（相册不可见）</string>
+    <string name="player_record_screen_saved">录屏已保存至相册 Movies/OneFrame，并正在加入媒体库「录屏」</string>
+    <string name="player_record_screen_saved_app_storage">录屏已保存至应用专属文件夹（相册不可见）</string>
+    <string name="player_record_screen_saved_segments">已保存 %1$d 段录屏至相册 Movies/OneFrame，并正在加入媒体库「录屏」</string>
+    <string name="player_record_screen_saved_segments_app_storage">已保存 %1$d 段录屏至应用专属文件夹（相册不可见）</string>
     <string name="player_record_screen_failed">录屏失败</string>
     <string name="player_record_screen_permission_denied">需要屏幕录制权限</string>
     <string name="player_record_screen_audio_denied">未授予麦克风权限，将仅录制画面</string>
@@ -306,13 +312,13 @@
     <string name="player_settings_queue">播放队列</string>
     <string name="player_settings_tags">标签</string>
     <string name="player_settings_tags_value">管理</string>
-    <string name="player_settings_open_directory">打开所在目录</string>
+    <string name="player_settings_open_directory">打开所在文件夹</string>
     <string name="player_settings_global">打开全局设置</string>
     <string name="player_settings_global_hint">前往应用的完整设置页面</string>
     <string name="player_settings_media_info_toggle">显示或隐藏媒体信息</string>
     <string name="player_settings_media_info_expanded">已展开</string>
     <string name="player_settings_media_info_collapsed">已收起</string>
-    <string name="player_settings_temp_media_note">临时媒体不写入媒体库，无法打标签或打开所在目录</string>
+    <string name="player_settings_temp_media_note">临时媒体不写入媒体库，无法打标签或打开所在文件夹</string>
     <string name="player_settings_capture">保存当前画面</string>
     <string name="player_settings_frame_previous">上一帧</string>
     <string name="player_settings_frame_next">下一帧</string>
@@ -335,7 +341,7 @@
     <string name="player_settings_queue_hint">查看队列与播放顺序</string>
     <string name="player_settings_resize_hint">切换适应屏幕、铺满裁剪或拉伸填充</string>
     <string name="player_settings_brightness_hint">调整当前播放画面亮度，也可在画面左侧上下滑动</string>
-    <string name="player_settings_open_directory_hint">打开当前媒体所在目录</string>
+    <string name="player_settings_open_directory_hint">打开当前媒体所在文件夹</string>
     <string name="player_settings_ab_hint">设置 A 点与 B 点循环播放</string>
     <string name="player_volume_hint">调整播放音量与均衡器</string>
     <string name="player_speed_hint">调整播放速度与作用范围</string>

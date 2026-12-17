@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Media3 PlaybackException（errorCodeName 与 message）、androidx.annotation.StringRes、R.string.player_error_* 资源、domain（PlaybackErrorCategory、PlaybackErrorPolicy）与同包 PlayerScreenState
-[OUTPUT]: 导出 internal 扩展 PlayerScreenState.showPlaybackError(error: PlaybackException) 与 PlayerScreenState.clearPlaybackError()，以及错误类别到字符串资源 id 的映射 playbackErrorMessageRes(category)
-[POS]: ui/player 的播放错误状态转换与文案映射。PlayerPlaybackLifecycleEffect 将 ExoPlayer 的 PlaybackException 交给 PlayerScreen，经本扩展归类为错误类别与截断后的原始详情并写入 PlayerScreenState；组合层按当前资源语言把类别映射为友好文案；重试或重新准备前由 clearPlaybackError 同时清空两项并展示控制层。
+[OUTPUT]: 导出 internal 扩展 PlayerScreenState.showPlaybackError(error) 与 clearPlaybackError()，以及 playbackErrorMessageRes(category)
+[POS]: ui/player 的播放错误状态转换与文案映射。PlaybackErrorPolicy 归类错误后经 PlayerScreenState.setPlaybackError（同时展示控制层）写入类别与截断详情；clearPlaybackError 经 clearPlaybackErrorState 清空两项；组合层按当前资源语言把类别映射为友好文案。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,14 +18,15 @@ internal fun PlayerScreenState.showPlaybackError(error: PlaybackException) {
         errorCodeName = error.errorCodeName,
         message = error.message,
     )
-    playbackErrorCategory = classification.category
-    playbackErrorDetail = classification.rawDetail
-    controlsVisible = true
+    setPlaybackError(
+        category = classification.category,
+        detail = classification.rawDetail,
+        showControls = true,
+    )
 }
 
 internal fun PlayerScreenState.clearPlaybackError() {
-    playbackErrorCategory = null
-    playbackErrorDetail = null
+    clearPlaybackErrorState()
 }
 
 @StringRes

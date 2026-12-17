@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（ByteArrayOutputStream、File、IOException）、domain（CaptureImageFormat、MediaCapturePolicy）
+[INPUT]: 依赖 android.content.ContentValues/Context、android.graphics.Bitmap、android.os（Build、Environment、Handler、Looper）、android.provider.MediaStore、android.view（PixelCopy、SurfaceView）、androidx.annotation.RequiresApi、androidx.media3（UnstableApi、PlayerView）、R.string.player_capture_* 资源、kotlinx.coroutines（CancellationException、CoroutineScope、CoroutineStart、Dispatchers、isActive、launch、withContext）、java.io（File、IOException、OutputStream）、domain（CaptureImageFormat、MediaCapturePolicy）与 util.AppLog
 [OUTPUT]: 导出 CaptureResult（Success/Failure）与 PlayerCapture.captureFrame
-[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧，IO 线程压缩为 PNG 并保存到 MediaStore（API 29+）或应用专属目录 Pictures/OneFrame（API 26–28），结果回调主线程，成功/失败提示经 Context 取自字符串资源；不全局持有 PlayerView。
+[POS]: ui/player 的视频截图抓帧与落盘器。PlayerScreen 在用户点击「保存当前画面」时调用；主线程经 PixelCopy 从 PlayerView 的 SurfaceView 抓取当前帧（Bitmap 分配捕获 OutOfMemoryError 并返回友好失败），IO 线程按需等比缩放并立即回收原图、直接把 PNG 压缩流写入 MediaStore（API 29+）或 Pictures/OneFrame（API 26–28），不再经 ByteArrayOutputStream 复制整份编码结果；结果回调主线程，成功/失败提示经 Context 取自字符串资源；不全局持有 PlayerView。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.media3.ui.PlayerView
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.domain.CaptureImageFormat
 import com.liyifan.oneframe.domain.MediaCapturePolicy
+import com.liyifan.oneframe.util.AppLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -30,9 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 internal sealed interface CaptureResult {
     data class Success(val message: String) : CaptureResult
@@ -41,6 +42,7 @@ internal sealed interface CaptureResult {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal object PlayerCapture {
+    private const val TAG = "PlayerCapture"
     private const val PNG_QUALITY: Int = 100
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -70,39 +72,54 @@ internal object PlayerCapture {
             onResult(CaptureResult.Failure(context.getString(R.string.player_capture_unavailable)))
             return
         }
-        val bitmap = runCatching {
-            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        }.getOrNull()
-        if (bitmap == null) {
-            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
-            return
-        }
         val appContext = context.applicationContext ?: context
         val mainHandler = Handler(Looper.getMainLooper())
-        val request = runCatching {
-            PixelCopy.request(
-                surfaceView,
-                bitmap,
-                { copyResult ->
-                    if (copyResult != PixelCopy.SUCCESS) {
-                        if (!bitmap.isRecycled) bitmap.recycle()
-                        onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
-                    } else {
-                        persistCapturedBitmap(
-                            appContext = appContext,
-                            bitmap = bitmap,
-                            title = title,
-                            scope = scope,
-                            onResult = onResult,
-                        )
-                    }
-                },
-                mainHandler,
-            )
-        }
-        if (request.isFailure) {
-            if (!bitmap.isRecycled) bitmap.recycle()
-            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
+        scope.launch {
+            val bitmap = withContext(Dispatchers.Default) {
+                try {
+                    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                } catch (outOfMemory: OutOfMemoryError) {
+                    AppLog.failure(TAG, "分配截图 Bitmap", outOfMemory, "size=${width}x$height")
+                    null
+                } catch (error: Throwable) {
+                    AppLog.failure(TAG, "分配截图 Bitmap", error, "size=${width}x$height")
+                    null
+                }
+            }
+            if (bitmap == null) {
+                onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
+                return@launch
+            }
+            if (!scope.isActive) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                return@launch
+            }
+            // PixelCopy 回调在主线程 Handler 上；Bitmap 分配已下沉到后台线程，压缩经 IO 协程执行。
+            val request = runCatching {
+                PixelCopy.request(
+                    surfaceView,
+                    bitmap,
+                    { copyResult ->
+                        if (copyResult != PixelCopy.SUCCESS) {
+                            if (!bitmap.isRecycled) bitmap.recycle()
+                            onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
+                        } else {
+                            persistCapturedBitmap(
+                                appContext = appContext,
+                                bitmap = bitmap,
+                                title = title,
+                                scope = scope,
+                                onResult = onResult,
+                            )
+                        }
+                    },
+                    mainHandler,
+                )
+            }
+            if (request.isFailure) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                onResult(CaptureResult.Failure(context.getString(R.string.player_capture_failed)))
+            }
         }
     }
 
@@ -126,6 +143,7 @@ internal object PlayerCapture {
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Throwable) {
+                AppLog.failure(TAG, "保存截图", error)
                 onResult(CaptureResult.Failure(appContext.getString(R.string.player_capture_failed)))
             } finally {
                 if (!bitmap.isRecycled) bitmap.recycle()
@@ -145,31 +163,35 @@ internal object PlayerCapture {
         val scaledBitmap = if (fit.width == sourceBitmap.width && fit.height == sourceBitmap.height) {
             sourceBitmap
         } else {
-            Bitmap.createScaledBitmap(sourceBitmap, fit.width, fit.height, true)
+            val scaled = try {
+                Bitmap.createScaledBitmap(sourceBitmap, fit.width, fit.height, true)
+            } catch (outOfMemory: OutOfMemoryError) {
+                AppLog.failure(TAG, "缩放截图", outOfMemory, "target=${fit.width}x${fit.height}")
+                return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
+            }
+            if (scaled !== sourceBitmap && !sourceBitmap.isRecycled) {
+                // 缩放完成后立即释放全尺寸原图，降低压缩阶段峰值内存。
+                sourceBitmap.recycle()
+            }
+            scaled
         }
         return try {
             val format = CaptureImageFormat.PNG
-            val bytes = ByteArrayOutputStream()
-            val compressed = scaledBitmap.compress(
-                Bitmap.CompressFormat.PNG,
-                PNG_QUALITY,
-                bytes,
-            )
-            if (!compressed) {
-                return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
-            }
             val fileName = MediaCapturePolicy.buildFileName(
                 title = title,
                 timestampMs = System.currentTimeMillis(),
                 format = format,
             )
-            val payload = bytes.toByteArray()
+            val writer: (OutputStream) -> Boolean = { stream ->
+                scaledBitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, stream)
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                saveToMediaStore(context, fileName, payload, format)
+                saveToMediaStore(context, fileName, format, writer)
             } else {
-                saveToAppStorage(context, fileName, payload)
+                saveToAppStorage(context, fileName, writer)
             }
         } catch (error: Throwable) {
+            AppLog.failure(TAG, "压缩或写入截图", error)
             CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         } finally {
             if (scaledBitmap !== sourceBitmap && !scaledBitmap.isRecycled) {
@@ -182,8 +204,8 @@ internal object PlayerCapture {
     private fun saveToMediaStore(
         context: Context,
         fileName: String,
-        payload: ByteArray,
         format: CaptureImageFormat,
+        writePng: (OutputStream) -> Boolean,
     ): CaptureResult {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
@@ -197,7 +219,11 @@ internal object PlayerCapture {
         return try {
             val outputStream = resolver.openOutputStream(uri)
                 ?: throw IOException("无法打开截图输出流")
-            outputStream.use { stream -> stream.write(payload) }
+            val compressed = outputStream.use { stream -> writePng(stream) }
+            if (!compressed) {
+                runCatching { resolver.delete(uri, null, null) }
+                return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
+            }
             val completed = ContentValues().apply {
                 put(MediaStore.Images.Media.IS_PENDING, 0)
             }
@@ -212,7 +238,7 @@ internal object PlayerCapture {
     private fun saveToAppStorage(
         context: Context,
         fileName: String,
-        payload: ByteArray,
+        writePng: (OutputStream) -> Boolean,
     ): CaptureResult {
         val picturesDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
             ?: return CaptureResult.Failure(context.getString(R.string.player_capture_failed))
@@ -222,9 +248,15 @@ internal object PlayerCapture {
         }
         val targetFile = File(targetDir, fileName)
         return try {
-            targetFile.outputStream().use { stream -> stream.write(payload) }
-            CaptureResult.Success(context.getString(R.string.player_capture_saved_app_storage))
+            val compressed = targetFile.outputStream().use { stream -> writePng(stream) }
+            if (compressed) {
+                CaptureResult.Success(context.getString(R.string.player_capture_saved_app_storage))
+            } else {
+                runCatching { targetFile.delete() }
+                CaptureResult.Failure(context.getString(R.string.player_capture_failed))
+            }
         } catch (error: Exception) {
+            runCatching { targetFile.delete() }
             CaptureResult.Failure(context.getString(R.string.player_capture_failed))
         }
     }

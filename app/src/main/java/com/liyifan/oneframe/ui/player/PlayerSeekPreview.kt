@@ -1,13 +1,16 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines（CoroutineScope、Dispatchers、Job、SupervisorJob、delay、launch、withContext、MutableStateFlow、first、update、collectLatest、CancellationException、Mutex）与 domain.SeekPreviewPolicy
-[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs) 可组合函数与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限的最旧文件淘汰）
-[POS]: ui/player 的进度条拖动帧预览器。进入视频页即在后台按时间轴预加载最多 20 个采样帧并写入磁盘 JPEG 缓存与内存 LRU（32 帧）；拖动时先同步展示最近缓存帧再以 12ms 防抖精确抽取 400ms 时间桶，保证缩略图快速且连续响应；预加载以 demandCount StateFlow 在拖动需求归零时挂起而非轮询，取消异常向上抛出；release 置位后经 IO 作用域与互斥锁等待在途抽取结束再释放 MediaMetadataRetriever，不阻塞调用线程；磁盘缓存读取时刷新最近访问时间并在每 16 次写入后裁剪最旧文件，设置页清除缓存时经 SeekPreviewDiskCache 一并统计与清理。
+[INPUT]: 依赖 android.app.ActivityManager、android.content（ComponentCallbacks2、Context、res.Configuration）、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines 与 domain.SeekPreviewPolicy
+[OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs) 与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限最旧文件淘汰）
+[POS]: ui/player 的进度条拖动帧预览器。内存缓存改为 8MB 字节预算 LruCache（sizeOf=byteCount），磁盘加载使用 RGB_565；低内存设备（isLowRamDevice 或 memoryClass<128MB）跳过时间轴预加载改为拖动按需抽取单帧；注册 ComponentCallbacks2 在 running-low 及以上或 onLowMemory 时清空内存缓存并在 release 时注销；释放 retriever 仍经 IO 作用域互斥等待在途抽取结束；磁盘缓存读取刷新最近访问时间并在每 16 次写入后裁剪最旧文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -44,6 +47,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val SEEK_PREVIEW_DEBOUNCE_MS = 12L
+private const val PREVIEW_MEMORY_BUDGET_BYTES: Int = 8 * 1024 * 1024
+private const val LOW_RAM_MEMORY_CLASS_MB: Int = 128
 
 /** seek_previews 磁盘缓存边界：目录统计、清理与按最近访问时间裁剪最旧文件。 */
 internal object SeekPreviewDiskCache {
@@ -227,7 +232,25 @@ private class SeekFramePreviewLoader(
 ) {
     private val appContext = context.applicationContext
     private val uriValue = Uri.parse(uri)
-    private val memory = LruCache<Long, Bitmap>(SeekPreviewPolicy.CACHE_ENTRIES)
+    private val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    private val lowRamDevice = activityManager?.isLowRamDevice == true ||
+        (activityManager?.memoryClass ?: 256) in 1 until LOW_RAM_MEMORY_CLASS_MB
+    private val memory = object : LruCache<Long, Bitmap>(PREVIEW_MEMORY_BUDGET_BYTES) {
+        override fun sizeOf(key: Long, value: Bitmap): Int = value.byteCount.coerceAtLeast(1)
+    }
+    private val memoryCallbacks = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+                memory.evictAll()
+            }
+        }
+
+        override fun onLowMemory() {
+            memory.evictAll()
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+    }
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val demandCount = MutableStateFlow(0)
@@ -240,6 +263,10 @@ private class SeekFramePreviewLoader(
     private var preloadedDurationMs: Long = -1L
     @Volatile private var released = false
 
+    init {
+        runCatching { appContext.registerComponentCallbacks(memoryCallbacks) }
+    }
+
     fun nearestCached(positionMs: Long): Bitmap? {
         val snapshot = memory.snapshot()
         if (snapshot.isEmpty()) return null
@@ -248,7 +275,8 @@ private class SeekFramePreviewLoader(
     }
 
     fun requestTimelinePreload(durationMs: Long) {
-        if (released || durationMs <= 0L) return
+        // 低内存设备不做时间轴预加载，改为拖动时按需抽取单帧并受 8MB 字节预算约束。
+        if (released || durationMs <= 0L || lowRamDevice) return
         if (durationMs == preloadedDurationMs && preloadJob?.isActive == true) return
         preloadedDurationMs = durationMs
         preloadJob?.cancel()
@@ -293,7 +321,12 @@ private class SeekFramePreviewLoader(
         memory.get(bucket)?.let { return it }
         val file = File(diskDir, "$bucket.jpg")
         if (file.isFile) {
-            val fromDisk = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            val options = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            val fromDisk = runCatching {
+                BitmapFactory.decodeFile(file.absolutePath, options)
+            }.getOrNull()
             if (fromDisk != null) {
                 runCatching { file.setLastModified(System.currentTimeMillis()) }
                 memory.put(bucket, fromDisk)
@@ -354,6 +387,7 @@ private class SeekFramePreviewLoader(
     fun release() {
         if (released) return
         released = true
+        runCatching { appContext.unregisterComponentCallbacks(memoryCallbacks) }
         preloadJob?.cancel()
         val cleanupJob = scope.launch {
             mutex.withLock {

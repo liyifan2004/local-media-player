@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime LaunchedEffect/remember/mutableStateOf/getValue/setValue、ui.focus.FocusRequester/focusRequester、ui.semantics.paneTitle 与 ui.res.stringResource；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、R.string.player_* 资源与同包 SheetTextAction
-[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 可组合函数
-[POS]: ui/player 的播放终态与错误视图（全部通过 WindowInsets.safeDrawing 避让系统栏与开孔，播完弹层可滚动）。PlayerScreen 在播完、播放报错与媒体加载失败时装配它们；共用私有遮罩骨架 PlayerOverlayScaffold（paneTitle、拦截点击、安全区、圆角 Surface 与可滚动 Column），主按钮焦点在主操作或状态变化时重新请求。错误弹层按错误类别调整恢复路径：不可访问与格式不支持以「播放下一个」（存在下一项时）或「返回媒体库」为主操作、重试降为次操作；其他错误仍以「重试播放」为主操作；原始错误详情默认折叠，经「查看技术详情」展开；媒体加载失败页在 TV/键盘输入下自动聚焦「返回媒体库」。文字均取自字符串资源。
+[INPUT]: 依赖 Compose foundation 点击/背景/布局/rememberScrollState/verticalScroll、Material3 Surface/Text、图标 Replay/SkipNext/Info、runtime（LaunchedEffect、remember、mutableStateOf、getValue、setValue、withFrameNanos）、ui.focus.FocusRequester/focusRequester、ui.semantics（heading、paneTitle）与 ui.res.stringResource、ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、rememberTelevisionOrKeyboardInput）、data.MediaItemEntity、domain.PlaybackErrorCategory、ui.theme、util.AppLog、kotlinx.coroutines.delay、R.string.player_* 资源与同包 SheetTextAction
+[OUTPUT]: 导出 EndedOverlay、ErrorOverlay、PlayerErrorContent 组合函数与 internal suspend requestFocusWithRetry(focusRequester, tag)
+[POS]: ui/player 的播放终态与错误视图（安全区避让系统栏与开孔，播完弹层可滚动）。共用 PlayerOverlayScaffold（paneTitle、点击拦截、圆角 Surface、可滚动 Column）；主按钮焦点在状态变化时经 requestFocusWithRetry 先等待一帧、失败重试一次并记录 AppLog；标题带 heading 语义；错误弹层按 PlaybackErrorCategory 调整主次操作与可折叠技术详情；媒体加载失败页在 TV/键盘输入下自动聚焦「返回媒体库」。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +59,8 @@ import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.delay
 
 @Composable
 private fun PlayerOverlayScaffold(
@@ -70,7 +74,7 @@ private fun PlayerOverlayScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     LaunchedEffect(focusKey) {
-        runCatching { focusRequester.requestFocus() }
+        requestFocusWithRetry(focusRequester, "PlayerStateViews")
     }
     Box(
         modifier = modifier
@@ -98,6 +102,7 @@ private fun PlayerOverlayScaffold(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = appColors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(AppSpacing.inlineGap))
                 content()
@@ -291,7 +296,7 @@ fun PlayerErrorContent(
     val keyboardOrTelevisionInput = rememberTelevisionOrKeyboardInput()
     LaunchedEffect(keyboardOrTelevisionInput, message) {
         if (keyboardOrTelevisionInput) {
-            runCatching { primaryButtonFocus.requestFocus() }
+            requestFocusWithRetry(primaryButtonFocus, "PlayerErrorContent")
         }
     }
     Box(
@@ -316,5 +321,20 @@ fun PlayerErrorContent(
                 )
             },
         )
+    }
+}
+
+internal suspend fun requestFocusWithRetry(
+    focusRequester: FocusRequester,
+    tag: String,
+) {
+    withFrameNanos { }
+    var focused = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
+    if (!focused) {
+        delay(80L)
+        focused = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
+    }
+    if (!focused) {
+        AppLog.w(tag, "焦点请求失败，目标节点尚未可用")
     }
 }

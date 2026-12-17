@@ -1,20 +1,24 @@
 /*
-[INPUT]: 依赖 android.app.Activity、android.content.Context、android.content.pm.ActivityInfo、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、remember）、Media3（Player、VideoSize）、domain（AppSettings、PlayerLockPolicy、PlayerOrientationOption、PipAspectPolicy）、playback.PlaybackEngine；依赖同包 PipModeState、PlayerScreenState、PlayerItemState、VerticalMode
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.ActivityInfo、android.util.Rational、android.view.accessibility.AccessibilityManager；依赖 Compose（Composable、DisposableEffect、LaunchedEffect、SideEffect、remember、rememberUpdatedState）、Media3（Player、VideoSize）、domain（AppSettings、PipAspectPolicy、PlayerLockPolicy、PlayerOrientationOption、ScreenLayoutPolicy、ScreenWidthClass）、playback.PlaybackEngine；依赖同包 PipModeState、PlayerScreenState、PlayerItemState
 [OUTPUT]: 导出 internal 可组合 PlayerOrientationEffects、PlayerVideoPipEffects、AccessibilityTouchExplorationEffect、PlayerPipTransitionEffect 与 PlayerEngineEffects
-[POS]: ui/player 的播放页会话副作用集合。PlayerScreen 在条目就绪后调用它们：按 settings.playerOrientation 应用屏幕方向（离开组合恢复进入前方向，PiP 中跳过）、视频播放时向 PipModeState 上报活跃状态与宽高比并在离开时清理、监听 TalkBack 触摸探索状态写入 PlayerScreenState、PiP 进出时清理/恢复控制层与解锁状态、单次恢复持久化均衡器状态并应用音量。
+[POS]: ui/player 的播放页会话副作用集合。PlayerOrientationEffects 仅在紧凑宽度且非多窗口设备应用与恢复屏幕方向；PlayerVideoPipEffects 在视频分支注册 VideoSize 监听，PiP 中尺寸变化同时更新 PiP 窗口宽高比参数，非视频分支用 SideEffect 清理且无空 DisposableEffect；AccessibilityTouchExplorationEffect 无管理器时直接返回、有管理器时注册/注销监听；PiP 进出通过 PlayerScreenState 意图方法收起弹层/隐藏控制层/解锁；均衡器恢复经 setter 方法写入 UI 状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
 import android.app.Activity
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.util.Rational
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -22,6 +26,8 @@ import com.liyifan.oneframe.domain.AppSettings
 import com.liyifan.oneframe.domain.PipAspectPolicy
 import com.liyifan.oneframe.domain.PlayerLockPolicy
 import com.liyifan.oneframe.domain.PlayerOrientationOption
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
+import com.liyifan.oneframe.domain.ScreenWidthClass
 import com.liyifan.oneframe.playback.PlaybackEngine
 
 @Composable
@@ -46,6 +52,11 @@ internal fun PlayerOrientationEffects(
     LaunchedEffect(activity, orientation, isInPip) {
         val targetActivity = activity ?: return@LaunchedEffect
         if (isInPip) return@LaunchedEffect
+        // 大屏/平板/折叠屏与多窗口交由系统自由排布，仅紧凑宽度设备应用横竖屏偏好。
+        val compactWidth = ScreenLayoutPolicy.widthClass(
+            targetActivity.resources.configuration.screenWidthDp.toFloat(),
+        ) == ScreenWidthClass.COMPACT
+        if (!compactWidth || targetActivity.isInMultiWindowMode) return@LaunchedEffect
         targetActivity.requestedOrientation = orientation.toRequestedOrientation()
     }
 }
@@ -56,30 +67,40 @@ internal fun PlayerVideoPipEffects(
     player: Player,
     itemId: Long,
     isVideo: Boolean,
+    activity: Activity? = null,
+    isInPip: Boolean = false,
 ) {
+    if (!isVideo) {
+        SideEffect { PipModeState.clearVideoPlayback() }
+        return
+    }
+    val currentActivity by rememberUpdatedState(activity)
+    val currentIsInPip by rememberUpdatedState(isInPip)
     DisposableEffect(player, itemId, isVideo) {
-        if (isVideo) {
-            val initialSize = player.videoSize
-            PipModeState.setVideoPlayback(
-                active = true,
-                videoWidth = initialSize.width,
-                videoHeight = initialSize.height,
-            )
-            val listener = object : Player.Listener {
-                override fun onVideoSizeChanged(videoSize: VideoSize) {
-                    PipModeState.setVideoAspectRatio(
-                        PipAspectPolicy.computeAspectRatio(videoSize.width, videoSize.height),
-                    )
+        val initialSize = player.videoSize
+        PipModeState.setVideoPlayback(
+            active = true,
+            videoWidth = initialSize.width,
+            videoHeight = initialSize.height,
+        )
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val ratio = PipAspectPolicy.computeAspectRatio(videoSize.width, videoSize.height)
+                PipModeState.setVideoAspectRatio(ratio)
+                if (currentIsInPip) {
+                    runCatching {
+                        val params = PictureInPictureParams.Builder()
+                            .setAspectRatio(Rational(ratio.width, ratio.height))
+                            .build()
+                        currentActivity?.setPictureInPictureParams(params)
+                    }
                 }
             }
-            player.addListener(listener)
-            onDispose {
-                player.removeListener(listener)
-                PipModeState.clearVideoPlayback()
-            }
-        } else {
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
             PipModeState.clearVideoPlayback()
-            onDispose { }
         }
     }
 }
@@ -89,20 +110,17 @@ internal fun AccessibilityTouchExplorationEffect(
     context: Context,
     ui: PlayerScreenState,
 ) {
-    DisposableEffect(context) {
-        val accessibilityManager =
-            context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        if (accessibilityManager == null) {
-            onDispose { }
-        } else {
-            ui.touchExplorationEnabled = accessibilityManager.isTouchExplorationEnabled
-            val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
-                ui.touchExplorationEnabled = enabled
-            }
-            accessibilityManager.addTouchExplorationStateChangeListener(listener)
-            onDispose {
-                accessibilityManager.removeTouchExplorationStateChangeListener(listener)
-            }
+    val accessibilityManager = remember(context) {
+        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    } ?: return
+    DisposableEffect(accessibilityManager) {
+        ui.setTouchExplorationEnabled(accessibilityManager.isTouchExplorationEnabled)
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
+            ui.setTouchExplorationEnabled(enabled)
+        }
+        accessibilityManager.addTouchExplorationStateChangeListener(listener)
+        onDispose {
+            accessibilityManager.removeTouchExplorationStateChangeListener(listener)
         }
     }
 }
@@ -116,30 +134,23 @@ internal fun PlayerPipTransitionEffect(
 ) {
     LaunchedEffect(isInPip) {
         if (isInPip) {
-            ui.pipWasActive = true
+            ui.setPipWasActive(true)
             if (PlayerLockPolicy.shouldUnlockOnPipEnter(isInPip)) {
-                ui.isControlsLocked = false
-                ui.lockOverlayVisible = false
+                ui.unlockControls()
             }
             if (ui.longPressHolding) {
-                ui.longPressHolding = false
+                ui.setLongPressHolding(false)
                 player.setPlaybackSpeed(itemUi.speed)
             }
-            ui.controlsVisible = false
-            ui.hudVisible = false
-            ui.speedSheetVisible = false
-            ui.volumeSheetVisible = false
-            ui.timerSheetVisible = false
-            ui.tracksSheetVisible = false
-            ui.brightnessSheetVisible = false
-            ui.queueSheetVisible = false
-            ui.settingsSheetVisible = false
-            ui.verticalMode = VerticalMode.NONE
-            ui.isDraggingSeek = false
+            ui.hideControls()
+            ui.hideHud()
+            ui.closeAllSheets()
+            ui.finishVerticalAdjust()
+            ui.stopSeekDrag()
         } else if (ui.pipWasActive) {
-            ui.pipWasActive = false
-            ui.controlsVisible = true
-            ui.interactionTick++
+            ui.setPipWasActive(false)
+            ui.showControls()
+            ui.noteInteraction()
         }
     }
 }
@@ -165,17 +176,17 @@ internal fun PlayerEngineEffects(
                 bandValues = initialEqualizerValues,
             )
         }
-        ui.equalizerSupported = runCatching { engine.isEqualizerAvailable() }.getOrDefault(false)
-        ui.equalizerEnabled = engine.isEqualizerEnabled()
-        ui.equalizerPreset = engine.currentEqualizerPreset()
-        ui.equalizerValues = engine.currentEqualizerBandValues()
+        ui.setEqualizerSupported(runCatching { engine.isEqualizerAvailable() }.getOrDefault(false))
+        ui.setEqualizerEnabled(engine.isEqualizerEnabled())
+        ui.setEqualizerPreset(engine.currentEqualizerPreset())
+        ui.setEqualizerValues(engine.currentEqualizerBandValues())
     }
 
     LaunchedEffect(ui.isPlaying) {
         if (ui.isPlaying) {
             val supported = runCatching { engine.ensureEqualizer() }.getOrDefault(false)
-            if (supported) ui.equalizerSupported = true
-            if (engine.isEqualizerEnabled()) ui.equalizerEnabled = true
+            if (supported) ui.setEqualizerSupported(true)
+            if (engine.isEqualizerEnabled()) ui.setEqualizerEnabled(true)
         }
     }
 }

@@ -1,251 +1,289 @@
 /*
-[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState/rememberModalBottomSheetState/MaterialTheme、ui.theme.appColors、domain（EqualizerPreset、RepeatMode、SleepTimerOption、TrackChoice）、data.MediaItemEntity；同包各弹层内容（SpeedSheetContent、VolumeSheetContent、SleepTimerSheetContent、BrightnessSheetContent、TrackSelectionSheetContent、QueueSheetContent）
-[OUTPUT]: 导出 PlayerSheetsHost，统一弹层外观（surface 底、24dp 圆角、controlBorder 拖拽条）并装配倍速/音量/定时/亮度/音轨与字幕/播放队列六个 ModalBottomSheet（音量弹层透传均衡器 5 段自定义增益与单段调节回调；队列弹层只透传播放顺序与队列列表参数 shuffleEnabled/onShuffleToggle、onRemoveQueueIndex 移除条目回调与 canUndoRemove/undoRemoveTitle/onUndoRemove 撤销移除参数，不再透传已迁往设置弹层的旧 A-B/媒体工具死参数）
-[POS]: ui/player 弹层集合的统一宿主。PlayerScreen 传入各弹层可见性、SheetState 与回调；未传 SheetState 的亮度/轨道/队列弹层在此按需 rememberModalBottomSheetState(skipPartiallyExpanded = true)，队列条目点击先关闭弹层再回调选中下标，条目移除不关闭弹层直接回调 onRemoveQueueIndex，撤销移除按钮透传 canUndoRemove、被移除条目标题 undoRemoveTitle 与 onUndoRemove 回调，音轨与字幕弹层透传外挂字幕与外挂歌词标签/选择/移除回调，队列弹层透传随机播放状态 shuffleEnabled 与切换回调 onShuffleToggle、修复目录/移除/撤销参数，不再透传已迁往设置弹层的旧媒体工具参数，定时弹层透传当前自定义分钟与自定义选择回调，音量弹层透传均衡器 5 段自定义增益值与回调。
+[INPUT]: 依赖 Compose Material3 BottomSheetDefaults/ModalBottomSheet/SheetState、foundation（focusGroup、layout.fillMaxWidth/imePadding）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、setValue、withFrameNanos）、ui.focus（FocusDirection、LocalFocusManager）、ui.theme（appColors 与 outline）、ui.components.appSheetWindowInsets、ui.res.stringResource、domain（EqualizerPreset、RepeatMode、SleepTimerOption、SpeedApplyScope、SpeedScopePolicy、TrackChoice）、data.MediaItemEntity、util.AppLog、R.string.player_speed_scope_*、同包各弹层内容组件与 kotlinx.coroutines.delay
+[OUTPUT]: 导出 internal PlayerBottomSheetHost 与七个按弹层拆分的独立宿主（PlayerSpeedSheetHost、PlayerVolumeSheetHost、PlayerTimerSheetHost、PlayerTracksSheetHost、PlayerBrightnessSheetHost、PlayerQueueSheetHost、PlayerSettingsSheetHost）
+[POS]: ui/player 弹层层级的宿主集合。PlayerBottomSheetHost 统一 surface 底、extraLarge 圆角、outline 拖拽条与 appSheetWindowInsets，内容包裹 focusGroup 与 imePadding，显式关闭时先以 sheetState.hide() 播放收起动画再移出组合，打开后把初始焦点落到首个可操作控件（失败重试一次并记录日志）；七个独立宿主只接收本弹层聚焦的数据 provider 与回调，provider 仅在弹层渲染期间读取，PlayerSheetsBinding 只负责装配。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.EqualizerPreset
 import com.liyifan.oneframe.domain.RepeatMode
-import com.liyifan.oneframe.domain.SpeedApplyScope
 import com.liyifan.oneframe.domain.SleepTimerOption
+import com.liyifan.oneframe.domain.SpeedApplyScope
+import com.liyifan.oneframe.domain.SpeedScopePolicy
 import com.liyifan.oneframe.domain.TrackChoice
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
 import com.liyifan.oneframe.ui.theme.appColors
-import com.liyifan.oneframe.ui.theme.controlBorder
+import com.liyifan.oneframe.util.AppLog
+import kotlinx.coroutines.delay
+
+private const val TAG = "PlayerSheets"
+private const val INITIAL_FOCUS_RETRY_DELAY_MS = 120L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerSheetsHost(
-    speedSheetVisible: Boolean,
-    speedSheetState: SheetState,
-    speedScopeLabel: String,
-    currentSpeed: Float,
-    speedScope: SpeedApplyScope = SpeedApplyScope.REMEMBER_GLOBALLY,
-    onSpeedScopeChange: (SpeedApplyScope) -> Unit = {},
+internal fun PlayerBottomSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var rendered by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            rendered = true
+        } else if (rendered) {
+            runCatching { sheetState.hide() }
+            rendered = false
+        }
+    }
+    if (!rendered) return
+    val sheetShape = MaterialTheme.shapes.extraLarge
+    val dragHandle: @Composable () -> Unit = {
+        BottomSheetDefaults.DragHandle(color = appColors.outline)
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = appColors.surface,
+        shape = sheetShape,
+        dragHandle = dragHandle,
+        contentWindowInsets = { appSheetWindowInsets() },
+    ) {
+        val focusManager = LocalFocusManager.current
+        LaunchedEffect(visible, rendered) {
+            if (!visible) return@LaunchedEffect
+            withFrameNanos { }
+            var focused = runCatching {
+                focusManager.moveFocus(FocusDirection.Next)
+            }.getOrDefault(false)
+            if (!focused) {
+                delay(INITIAL_FOCUS_RETRY_DELAY_MS)
+                focused = runCatching {
+                    focusManager.moveFocus(FocusDirection.Next)
+                }.getOrDefault(false)
+            }
+            if (!focused) {
+                AppLog.w(TAG, "弹层初始焦点定位失败，未找到可聚焦节点")
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusGroup()
+                .imePadding(),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun PlayerSpeedSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    currentSpeed: () -> Float,
+    speedScope: () -> SpeedApplyScope,
+    onSpeedScopeChange: (SpeedApplyScope) -> Unit,
     onSpeedPreview: (Float) -> Unit,
     onSpeedCommit: (Float) -> Unit,
     onSpeedClose: () -> Unit,
-    volumeSheetVisible: Boolean,
-    volumeSheetState: SheetState,
-    volumeLevel: Float,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onSpeedClose) {
+        val scope = speedScope()
+        val scopeLabel = stringResource(
+            if (SpeedScopePolicy.shouldPersistSelectedSpeed(scope)) {
+                R.string.player_speed_scope_global
+            } else {
+                R.string.player_speed_scope_current
+            },
+        )
+        SpeedSheetContent(
+            currentSpeed = currentSpeed(),
+            speedScopeLabel = scopeLabel,
+            speedScope = scope,
+            onSpeedScopeChange = onSpeedScopeChange,
+            onPreview = onSpeedPreview,
+            onCommit = onSpeedCommit,
+            onClose = onSpeedClose,
+        )
+    }
+}
+
+@Composable
+internal fun PlayerVolumeSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    volumeLevel: () -> Float,
+    equalizerSupported: () -> Boolean,
+    equalizerEnabled: () -> Boolean,
+    equalizerPreset: () -> EqualizerPreset,
+    equalizerBandValues: () -> List<Int>?,
     onVolumeLevelChange: (Float) -> Unit,
     onVolumeCommit: (Float) -> Unit,
+    onEqualizerEnabledChange: (Boolean) -> Unit,
+    onEqualizerPresetSelect: (EqualizerPreset) -> Unit,
+    onEqualizerBandPreview: (Int, Int) -> Unit,
+    onEqualizerBandCommit: (Int, Int) -> Unit,
     onVolumeClose: () -> Unit,
-    timerSheetVisible: Boolean,
-    timerSheetState: SheetState,
-    onTimerDismiss: () -> Unit,
-    activeTimerOption: SleepTimerOption?,
-    onTimerSelect: (SleepTimerOption?) -> Unit,
-    activeCustomMinutes: Int? = null,
-    onSelectCustom: (Int) -> Unit = {},
-    tracksSheetVisible: Boolean = false,
-    tracksSheetState: SheetState? = null,
-    audioChoices: List<TrackChoice> = emptyList(),
-    subtitleChoices: List<TrackChoice> = emptyList(),
-    onAudioSelect: (String) -> Unit = {},
-    onSubtitleSelect: (String?) -> Unit = {},
-    onTracksDismiss: () -> Unit = {},
-    externalSubtitleLabel: String? = null,
-    onPickSubtitleFile: () -> Unit = {},
-    onRemoveExternalSubtitle: () -> Unit = {},
-    lyricsLabel: String? = null,
-    onPickLyricsFile: () -> Unit = {},
-    onRemoveLyrics: () -> Unit = {},
-    brightnessSheetVisible: Boolean = false,
-    brightnessSheetState: SheetState? = null,
-    brightnessValue: Float = 0.5f,
-    onBrightnessChange: (Float) -> Unit = {},
-    onFollowSystemBrightness: () -> Unit = {},
-    onBrightnessClose: () -> Unit = {},
-    queueSheetVisible: Boolean = false,
-    queueSheetState: SheetState? = null,
-    onQueueDismiss: () -> Unit = {},
-    queueItems: List<MediaItemEntity> = emptyList(),
-    currentMediaId: Long = -1L,
-    onSelectQueueIndex: (Int) -> Unit = {},
-    onRemoveQueueIndex: (Int) -> Unit = {},
-    canUndoRemove: Boolean = false,
-    undoRemoveTitle: String? = null,
-    onUndoRemove: () -> Unit = {},
-    repeatMode: RepeatMode = RepeatMode.OFF,
-    onRepeatModeChange: (RepeatMode) -> Unit = {},
-    shuffleEnabled: Boolean = false,
-    onShuffleToggle: () -> Unit = {},
-    equalizerSupported: Boolean = false,
-    equalizerEnabled: Boolean = false,
-    onEqualizerEnabledChange: (Boolean) -> Unit = {},
-    equalizerPreset: EqualizerPreset = EqualizerPreset.FLAT,
-    onEqualizerPresetSelect: (EqualizerPreset) -> Unit = {},
-    equalizerBandValues: List<Int>? = null,
-    onEqualizerBandChange: (Int, Int) -> Unit = { _, _ -> },
-    settingsSheetVisible: Boolean = false,
-    settingsSheetState: SheetState? = null,
-    onSettingsDismiss: () -> Unit = {},
-    settingsSheetContent: (@Composable () -> Unit)? = null,
 ) {
-    val sheetShape = MaterialTheme.shapes.extraLarge
-    val dragHandle: @Composable () -> Unit = {
-        BottomSheetDefaults.DragHandle(color = appColors.controlBorder)
+    PlayerBottomSheetHost(visible, sheetState, onVolumeClose) {
+        VolumeSheetContent(
+            level = volumeLevel(),
+            onLevelChange = onVolumeLevelChange,
+            onCommit = onVolumeCommit,
+            onDismiss = onVolumeClose,
+            equalizerSupported = equalizerSupported(),
+            equalizerEnabled = equalizerEnabled(),
+            onEqualizerEnabledChange = onEqualizerEnabledChange,
+            selectedPreset = equalizerPreset(),
+            onPresetSelect = onEqualizerPresetSelect,
+            bandValues = equalizerBandValues(),
+            onBandChange = onEqualizerBandPreview,
+            onBandChangeFinished = onEqualizerBandCommit,
+        )
     }
-    if (speedSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onSpeedClose,
-            sheetState = speedSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            SpeedSheetContent(
-                currentSpeed = currentSpeed,
-                speedScopeLabel = speedScopeLabel,
-                speedScope = speedScope,
-                onSpeedScopeChange = onSpeedScopeChange,
-                onPreview = onSpeedPreview,
-                onCommit = onSpeedCommit,
-                onClose = onSpeedClose,
-            )
-        }
-    }
-    if (volumeSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onVolumeClose,
-            sheetState = volumeSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            VolumeSheetContent(
-                level = volumeLevel,
-                onLevelChange = onVolumeLevelChange,
-                onCommit = onVolumeCommit,
-                onDismiss = onVolumeClose,
-                equalizerSupported = equalizerSupported,
-                equalizerEnabled = equalizerEnabled,
-                onEqualizerEnabledChange = onEqualizerEnabledChange,
-                selectedPreset = equalizerPreset,
-                onPresetSelect = onEqualizerPresetSelect,
-                bandValues = equalizerBandValues,
-                onBandChange = onEqualizerBandChange,
-            )
-        }
-    }
-    if (timerSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onTimerDismiss,
-            sheetState = timerSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            SleepTimerSheetContent(
-                activeOption = activeTimerOption,
-                onSelect = onTimerSelect,
-                activeCustomMinutes = activeCustomMinutes,
-                onSelectCustom = onSelectCustom,
-            )
-        }
-    }
-    if (brightnessSheetVisible) {
-        val resolvedBrightnessSheetState = brightnessSheetState
-            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onBrightnessClose,
-            sheetState = resolvedBrightnessSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            BrightnessSheetContent(
-                brightness = brightnessValue,
-                onBrightnessChange = onBrightnessChange,
-                onFollowSystem = onFollowSystemBrightness,
-                onClose = onBrightnessClose,
-            )
-        }
-    }
-    if (tracksSheetVisible) {
-        val resolvedTracksSheetState = tracksSheetState
-            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onTracksDismiss,
-            sheetState = resolvedTracksSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            TrackSelectionSheetContent(
-                audioChoices = audioChoices,
-                subtitleChoices = subtitleChoices,
-                onAudioSelect = onAudioSelect,
-                onSubtitleSelect = onSubtitleSelect,
-                onClose = onTracksDismiss,
-                externalSubtitleLabel = externalSubtitleLabel,
-                onPickSubtitleFile = onPickSubtitleFile,
-                onRemoveExternalSubtitle = onRemoveExternalSubtitle,
-                lyricsLabel = lyricsLabel,
-                onPickLyricsFile = onPickLyricsFile,
-                onRemoveLyrics = onRemoveLyrics,
-            )
-        }
-    }
-    if (queueSheetVisible) {
-        val resolvedQueueSheetState = queueSheetState
-            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onQueueDismiss,
-            sheetState = resolvedQueueSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            QueueSheetContent(
-                items = queueItems,
-                currentMediaId = currentMediaId,
-                repeatMode = repeatMode,
-                onRepeatModeChange = onRepeatModeChange,
-                shuffleEnabled = shuffleEnabled,
-                onShuffleToggle = onShuffleToggle,
-                onSelectIndex = { index ->
-                    onQueueDismiss()
-                    onSelectQueueIndex(index)
-                },
-                onRemoveIndex = onRemoveQueueIndex,
-                canUndoRemove = canUndoRemove,
-                undoRemoveTitle = undoRemoveTitle,
-                onUndoRemove = onUndoRemove,
-            )
-        }
-    }
-    if (settingsSheetVisible && settingsSheetContent != null) {
-        val resolvedSettingsSheetState = settingsSheetState
-            ?: rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onSettingsDismiss,
-            sheetState = resolvedSettingsSheetState,
-            containerColor = appColors.surface,
-            shape = sheetShape,
-            dragHandle = dragHandle,
-            contentWindowInsets = { appSheetWindowInsets() },
-        ) {
-            settingsSheetContent()
-        }
-    }
+}
 
+@Composable
+internal fun PlayerTimerSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    activeTimerOption: () -> SleepTimerOption?,
+    activeCustomMinutes: () -> Int?,
+    onTimerSelect: (SleepTimerOption?) -> Unit,
+    onSelectCustom: (Int) -> Unit,
+    onTimerDismiss: () -> Unit,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onTimerDismiss) {
+        SleepTimerSheetContent(
+            activeOption = activeTimerOption(),
+            onSelect = onTimerSelect,
+            activeCustomMinutes = activeCustomMinutes(),
+            onSelectCustom = onSelectCustom,
+        )
+    }
+}
+
+@Composable
+internal fun PlayerTracksSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    audioChoices: () -> List<TrackChoice>,
+    subtitleChoices: () -> List<TrackChoice>,
+    externalSubtitleLabel: () -> String?,
+    lyricsLabel: () -> String?,
+    onAudioSelect: (String) -> Unit,
+    onSubtitleSelect: (String?) -> Unit,
+    onPickSubtitleFile: () -> Unit,
+    onRemoveExternalSubtitle: () -> Unit,
+    onPickLyricsFile: () -> Unit,
+    onRemoveLyrics: () -> Unit,
+    onTracksDismiss: () -> Unit,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onTracksDismiss) {
+        TrackSelectionSheetContent(
+            audioChoices = audioChoices(),
+            subtitleChoices = subtitleChoices(),
+            onAudioSelect = onAudioSelect,
+            onSubtitleSelect = onSubtitleSelect,
+            onClose = onTracksDismiss,
+            externalSubtitleLabel = externalSubtitleLabel(),
+            onPickSubtitleFile = onPickSubtitleFile,
+            onRemoveExternalSubtitle = onRemoveExternalSubtitle,
+            lyricsLabel = lyricsLabel(),
+            onPickLyricsFile = onPickLyricsFile,
+            onRemoveLyrics = onRemoveLyrics,
+        )
+    }
+}
+
+@Composable
+internal fun PlayerBrightnessSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    brightnessValue: () -> Float,
+    onBrightnessChange: (Float) -> Unit,
+    onFollowSystemBrightness: () -> Unit,
+    onBrightnessClose: () -> Unit,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onBrightnessClose) {
+        BrightnessSheetContent(
+            brightness = brightnessValue(),
+            onBrightnessChange = onBrightnessChange,
+            onFollowSystem = onFollowSystemBrightness,
+            onClose = onBrightnessClose,
+        )
+    }
+}
+
+@Composable
+internal fun PlayerQueueSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    queueItems: () -> List<MediaItemEntity>,
+    currentMediaId: Long,
+    repeatMode: () -> RepeatMode,
+    shuffleEnabled: () -> Boolean,
+    canUndoRemove: () -> Boolean,
+    undoRemoveTitle: () -> String?,
+    onRepeatModeChange: (RepeatMode) -> Unit,
+    onShuffleToggle: () -> Unit,
+    onQueueDismiss: () -> Unit,
+    onSelectQueueIndex: (Int) -> Unit,
+    onRemoveQueueIndex: (Int) -> Unit,
+    onUndoRemove: () -> Unit,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onQueueDismiss) {
+        QueueSheetContent(
+            items = queueItems(),
+            currentMediaId = currentMediaId,
+            repeatMode = repeatMode(),
+            onRepeatModeChange = onRepeatModeChange,
+            shuffleEnabled = shuffleEnabled(),
+            onShuffleToggle = onShuffleToggle,
+            onSelectIndex = { index ->
+                onQueueDismiss()
+                onSelectQueueIndex(index)
+            },
+            onRemoveIndex = onRemoveQueueIndex,
+            canUndoRemove = canUndoRemove(),
+            undoRemoveTitle = undoRemoveTitle(),
+            onUndoRemove = onUndoRemove,
+            onClose = onQueueDismiss,
+        )
+    }
+}
+
+@Composable
+internal fun PlayerSettingsSheetHost(
+    visible: Boolean,
+    sheetState: SheetState,
+    onSettingsDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    PlayerBottomSheetHost(visible, sheetState, onSettingsDismiss, content)
 }

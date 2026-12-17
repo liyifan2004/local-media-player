@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme 颜色/间距、R.string.player_open_directory
-[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；TV 下标题/封面/歌词额外叠加 32dp 横向与 24dp 顶部过扫描边距）
-[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全内边距）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行作为一组在可用区域内整体居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度收缩封面；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在目录），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView（无歌词时布局与节点完全不变）；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
+[INPUT]: 依赖 Compose foundation（clickable、layout）、material3 Text/MaterialTheme、ui.platform.LocalDensity、ui.components（MediaThumbnail、rememberTelevisionOverscanHorizontal/Vertical）、ui.res.stringResource、ui.semantics.Role、data.MediaItemEntity、domain.LrcLine、同包 AudioLyricsView 与 ui.theme 颜色/间距、R.string.player_open_directory
+[OUTPUT]: 导出 AudioPlayerLayout 可组合函数（音频页竖屏居中封面布局与横屏左封面布局，通过插槽接收中心控制组与底部控制栏，可选参数接收外挂歌词行、延迟读取的当前播放位置 lambda 与 onOpenDirectory 回调；大字体时按组合字体倍率收缩封面与扩大歌词预留高度）
+[POS]: ui/player 的音频页布局（顶部使用 appTopSafeInsets，TV 叠加过扫描安全边距）。PlayerScreen 在非视频媒体时调用它；竖屏把封面、标题、控制组与进度/工具行在可用区域内居中；横屏左侧展示封面与标题信息、右侧居中控制组、底部进度栏横跨全宽，并按可用高度与字体倍率收缩封面，避免大字体下歌词与控件被挤压；目录行在提供 onOpenDirectory 时是可点击的 48dp 按钮（role=Button，onClickLabel 为打开所在文件夹），外部媒体传 null；仅有歌词行时在竖屏标题下方、横屏左侧封面信息下方渲染 AudioLyricsView；播放位置经 lambda 透传给歌词视图，不在本布局组合期读取进度状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +59,8 @@ fun AudioPlayerLayout(
 ) {
     val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val scaledArtworkSizeDp = (artworkSizeDp / fontScale).toInt().coerceAtLeast(72)
     if (isLandscape) {
         Column(
             modifier = Modifier
@@ -70,7 +73,7 @@ fun AudioPlayerLayout(
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
-                val lyricsReserveDp = if (lyricsLines.isNotEmpty()) 72f else 0f
+                val lyricsReserveDp = if (lyricsLines.isNotEmpty()) 72f * fontScale else 0f
                 val safeArtworkSize = minOf(
                     artworkSizeDp,
                     (maxHeight.value - 64f - lyricsReserveDp).toInt().coerceAtLeast(72),
@@ -141,7 +144,7 @@ fun AudioPlayerLayout(
                 ) {
                     AudioArtwork(
                         item = item,
-                        artworkSizeDp = artworkSizeDp,
+                        artworkSizeDp = scaledArtworkSizeDp,
                         isLandscape = false,
                         onOpenDirectory = onOpenDirectory,
                         modifier = Modifier.padding(
