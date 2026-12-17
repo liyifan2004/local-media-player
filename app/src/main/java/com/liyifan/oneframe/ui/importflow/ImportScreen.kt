@@ -1,11 +1,13 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（lazy、layout、verticalScroll）、activity-result、ui.focus、semantics、lifecycle-runtime-compose；依赖 pluralStringResource/stringResource 与 R.string/R.plurals 导入页资源；依赖同包 ImportViewModel/ImportUiState/ImportNotice/MediaPermissions/ImportComponents/ImportSearchBar/ImportSearchResults/importedFolderStatus/normalizeImportedFolderPaths；依赖 ui.findActivity、ui.theme、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppTextButton、AppFocusIconButton、AppAlertDialog、AlertDialogInitialFocus、BreadcrumbBar、SectionHeader、EmptyState、DelayedLoadingIndicator、AppSnackbarHost、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖 domain.MediaFolderTree、FolderTreeSearchPolicy、ImportSummary
 [OUTPUT]: 导出 ImportRoute；文件内私有 PermissionContent、ImportContent 与 importErrorMessageText；导入结果格式化委托同包 ImportMessages
-[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请、pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar；ImportContent 顶栏返回仅层级返回、paneTitle、关闭搜索焦点归还、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，切换目录保留搜索词与展开状态并暂时隐藏结果，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
+[POS]: ui/importflow 的导入页面主体。ImportRoute 处理媒体权限、限制访问横幅的「选择更多视频」重新申请、pendingNotice 先消费再展示，并在导入时快照来源路径随汇总回传给首页用于「打开」动作；PermissionContent/ImportContent 经 snackbarHost 槽位注入 Snackbar 且首次就绪焦点只请求一次；ImportContent 顶栏返回仅层级返回、paneTitle、顶栏刷新强制重扫、首次取消扫描展示中性取消态与重新扫描主按钮、已有目录树扫描失败在内容区常驻错误与重试、面包屑与搜索根名本地化、关闭搜索焦点归还仅 TV/键盘触发、扫描中禁用刷新并播报，扫描态提供取消扫描按钮，首次扫描取消后展示中性取消态与重新扫描主按钮，已有目录树扫描失败时在内容区常驻错误与重试入口，顶栏刷新强制重新扫描，切换目录保留搜索词与展开状态并暂时隐藏结果，面包屑与搜索结果显示本地化根名，首次就绪才请求初始焦点且搜索关闭后的焦点归还仅 TV/键盘触发，键盘搜索提交后重新显示结果；已导入标记按预归一化路径集合 O(路径段数) 判定；底栏显示已选摘要与可移除清单并接入导入按钮焦点；列表项区分 contentType；导入结果与通知文案经 ImportMessages 按复数资源格式化。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.importflow
+
+import androidx.compose.runtime.withFrameNanos
 
 import android.content.Context
 import android.content.Intent
@@ -14,6 +16,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,7 +61,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.app.ActivityCompat
@@ -86,10 +88,12 @@ import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.findActivity
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppLayout
 import kotlinx.coroutines.launch
 
@@ -216,7 +220,7 @@ fun ImportRoute(
             snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
             onBack = onBack,
             onNavigateUp = { if (!viewModel.navigateUp()) onBack() },
-            onRefresh = { viewModel.loadCandidates() },
+            onRefresh = { viewModel.loadCandidates(force = true) },
             onCancelScan = viewModel::cancelScan,
             onOpenSettings = { context.openAppSettings() },
             onRequestMoreAccess = requestMediaPermissions,
@@ -257,7 +261,7 @@ private fun PermissionContent(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val initialFocusRequester = rememberInitialScreenFocusRequester(isReady = true)
+    val initialFocusRequester = rememberFirstEntryFocusRequester(isReady = true)
     val pageTitle = stringResource(R.string.import_title)
     Scaffold(
         modifier = Modifier.semantics { paneTitle = pageTitle },
@@ -365,14 +369,17 @@ private fun ImportContent(
     val importedStatusForPath: (String) -> ImportedFolderStatus = { path ->
         importedFolderStatus(path, normalizedImportedPaths)
     }
+    val rootName = stringResource(R.string.home_internal_storage)
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     val initialFocusKey: String? = when {
         uiState.isLoading -> null
         root == null && uiState.errorMessage != null -> "error"
+        root == null && uiState.scanCancelled -> "cancelled"
         root == null || !hasMedia -> "empty"
         searchExpanded || searchActive -> null
         else -> "content:${uiState.currentPath}"
     }
-    val initialFocusRequester = rememberInitialScreenFocusRequester(
+    val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = initialFocusKey != null,
         key = initialFocusKey,
     )
@@ -394,7 +401,7 @@ private fun ImportContent(
     val importButtonFocusRequester = remember { FocusRequester() }
     var wasSearchExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(searchExpanded) {
-        if (wasSearchExpanded && !searchExpanded && hasMedia) {
+        if (televisionOrKeyboardInput && wasSearchExpanded && !searchExpanded && hasMedia) {
             runCatching { searchButtonFocusRequester.requestFocus() }
         }
         wasSearchExpanded = searchExpanded
@@ -438,9 +445,6 @@ private fun ImportContent(
                     AppFocusIconButton(
                         onClick = onRefresh,
                         enabled = !uiState.isImporting && !uiState.isLoading,
-                        modifier = Modifier.semantics {
-                            if (uiState.isLoading) stateDescription = scanningLabel
-                        },
                     ) {
                         Icon(
                             imageVector = AppIcons.Refresh,
@@ -459,7 +463,7 @@ private fun ImportContent(
                         mediaCount = uiState.selectedMediaCount,
                         totalSizeBytes = uiState.selectedTotalSizeBytes,
                         isImporting = uiState.isImporting,
-                        errorMessage = errorMessageText,
+                        errorMessage = if (errorMessage is ImportError.ImportFailed) errorMessageText else null,
                         onImportClick = onImportClick,
                         selectedFolderNames = selectedFolderEntries.map { it.second },
                         onShowSelections = { showSelectedFoldersDialog = true },
@@ -527,6 +531,28 @@ private fun ImportContent(
                 }
             }
 
+            root == null && uiState.scanCancelled -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EmptyState(
+                        icon = AppIcons.SearchOff,
+                        title = stringResource(R.string.import_scan_cancelled_title),
+                        description = stringResource(R.string.import_scan_cancelled_description),
+                        action = {
+                            AppPrimaryButton(
+                                text = stringResource(R.string.import_rescan),
+                                onClick = onRefresh,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
+                            )
+                        },
+                    )
+                }
+            }
+
             root == null || !hasMedia -> {
                 Box(
                     modifier = Modifier
@@ -557,6 +583,36 @@ private fun ImportContent(
                         .padding(top = padding.calculateTopPadding())
                         .consumeWindowInsets(padding),
                 ) {
+                    if (errorMessage is ImportError.ScanFailed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    start = AppLayout.rowContentInset,
+                                    end = AppSpacing.screenHorizontal,
+                                    top = Spacing.s8,
+                                    bottom = Spacing.s8,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                        ) {
+                            AppStatusMessage(
+                                text = errorMessageText,
+                                severity = AppMessageSeverity.ERROR,
+                                modifier = Modifier.weight(1f),
+                            )
+                            AppTextButton(
+                                onClick = onRefresh,
+                                modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.import_retry),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = appColors.accent,
+                                )
+                            }
+                        }
+                    }
                     if (searchExpanded || searchActive) {
                         ImportSearchInput(
                             query = uiState.searchQuery,
@@ -572,6 +628,7 @@ private fun ImportContent(
                         }
                         FolderSearchResults(
                             rows = searchRows,
+                            rootLabel = rootName,
                             selectedPaths = selectedPaths,
                             importedSourcePaths = uiState.importedSourcePaths,
                             limitedAccess = limitedAccess,
@@ -623,7 +680,10 @@ private fun ImportContent(
                                 val topSpacing = sectionTopSpacing()
                                 item(key = "breadcrumb") {
                                     BreadcrumbBar(
-                                        crumbs = MediaFolderTree.breadcrumbs(uiState.currentPath),
+                                        crumbs = MediaFolderTree.breadcrumbs(
+                                            path = uiState.currentPath,
+                                            rootLabel = rootName,
+                                        ),
                                         onNavigate = onEnterDirectory,
                                         modifier = topSpacing,
                                     )
@@ -786,6 +846,28 @@ private fun ImportContent(
             },
         )
     }
+}
+
+
+/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+@Composable
+private fun rememberFirstEntryFocusRequester(
+    isReady: Boolean,
+    key: Any? = Unit,
+): FocusRequester {
+    val enabled = rememberTelevisionOrKeyboardInput()
+    val requester = remember { FocusRequester() }
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled, isReady, key) {
+        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isFailure) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+        consumed = true
+    }
+    return requester
 }
 
 @Composable

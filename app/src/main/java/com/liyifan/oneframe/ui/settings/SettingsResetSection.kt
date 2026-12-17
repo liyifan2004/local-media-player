@@ -171,7 +171,6 @@ internal fun SettingsResetConfirmDialog(
             Text(
                 text = stringResource(R.string.settings_reset_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {

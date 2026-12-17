@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 androidx.annotation.StringRes 与 R.string 的 folder_* 字符串资源；依赖 data（ImportedFolderEntity、MediaItemEntity、MediaRemovalResult）；依赖 domain（FolderDirectoryNode、FolderSearchPolicy、MediaSelectionTarget、MediaSortField、MediaTypeFilter、PlaybackFilter、SortDirection、TagSummary）
 [OUTPUT]: 导出 toSelectionTarget、MediaUndo、FolderMessage（Info / Undoable / LocalizedInfo / LocalizedUndoable）、FolderUiState（含显式 selectionMode 标志与 loadFailed 加载失败标志）与内部常量及纯函数 REMOVAL_FAILED_MESSAGE、RESTORE_FAILED_MESSAGE、mediaUndoFor、removalMessage、removalFolderMessage、restoredMessage
-[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源与参数供FolderMessages按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
+[POS]: ui/folder 的页面状态与提示消息模型。FolderViewModel 计算并暴露 FolderUiState 与 FolderMessage，Localized 消息携带字符串资源、参数与可选复数 quantity 供 FolderMessages 按当前语言渲染；移除/恢复提示文案含「项媒体」对象说明；FolderScreen 据 FolderUiState 渲染（loadFailed 展示错误重试态），FolderMessages 展示 Snackbar，FolderTagController 与 FolderTitleController 回传提示消息。FolderUiState.allItems 保存当前导入文件夹全部媒体供播放列表导入匹配，items 仅保存筛选后可见媒体。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,9 +44,17 @@ sealed interface FolderMessage {
 
     data class Undoable(override val text: String) : FolderMessage
 
-    data class LocalizedInfo(@StringRes val resId: Int, val args: List<Any> = emptyList()) : FolderMessage
+    data class LocalizedInfo(
+        @StringRes val resId: Int,
+        val args: List<Any> = emptyList(),
+        val quantity: Int? = null,
+    ) : FolderMessage
 
-    data class LocalizedUndoable(@StringRes val resId: Int, val args: List<Any> = emptyList()) : FolderMessage
+    data class LocalizedUndoable(
+        @StringRes val resId: Int,
+        val args: List<Any> = emptyList(),
+        val quantity: Int? = null,
+    ) : FolderMessage
 }
 
 internal const val REMOVAL_FAILED_MESSAGE = "移除失败，请重试"
@@ -70,16 +78,18 @@ internal fun removalFolderMessage(result: MediaRemovalResult, undoable: Boolean)
     val localized = when {
         result.removedCount == 0 -> FolderMessage.LocalizedInfo(R.string.folder_removal_none_found)
         result.missingCount > 0 -> FolderMessage.LocalizedInfo(
-            R.string.folder_removal_partial_format,
+            R.plurals.folder_removal_partial_format,
             listOf(result.removedCount, result.missingCount),
+            quantity = result.removedCount,
         )
         else -> FolderMessage.LocalizedInfo(
-            R.string.folder_removal_success_format,
+            R.plurals.folder_removal_success_format,
             listOf(result.removedCount),
+            quantity = result.removedCount,
         )
     }
     return if (undoable) {
-        FolderMessage.LocalizedUndoable(localized.resId, localized.args)
+        FolderMessage.LocalizedUndoable(localized.resId, localized.args, localized.quantity)
     } else {
         localized
     }

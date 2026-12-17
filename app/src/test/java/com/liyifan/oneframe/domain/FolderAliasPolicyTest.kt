@@ -98,4 +98,16 @@ class FolderAliasPolicyTest {
             FolderAliasPolicy.renameSuccessMessage("  我的   电影  "),
         )
     }
+
+    @Test
+    fun displayName_uses_localized_fallback_name_when_path_is_blank() {
+        assertEquals(
+            "Untitled folder",
+            FolderAliasPolicy.displayName("", "", fallbackName = "Untitled folder"),
+        )
+        assertEquals(
+            FolderAliasPolicy.FALLBACK_NAME,
+            FolderAliasPolicy.displayName("", ""),
+        )
+    }
 }

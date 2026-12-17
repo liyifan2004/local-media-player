@@ -1,11 +1,21 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppCardContainer、AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
 [OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle 与 AppSnackbarHost，品牌卡与信息卡经 AppCardContainer 统一表面/描边/圆角，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer；TV/键盘输入下聚焦顶栏返回按钮，触屏手机不主动请求。
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle 与 AppSnackbarHost，品牌卡与信息卡经 AppCardContainer 统一表面/描边/圆角，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer；TV/键盘输入下首次进入聚焦内容主操作（有软件更新卡时聚焦更新操作，否则聚焦打开仓库链接按钮），触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.about
+
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+
+import androidx.compose.ui.focus.focusRequester
+
+import androidx.compose.ui.focus.FocusRequester
+
+import androidx.compose.runtime.withFrameNanos
+
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -154,7 +164,7 @@ private fun AboutScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     val updateManager = LocalUpdateManager.current
-    val initialFocusRequester = rememberInitialScreenFocusRequester(isReady = true)
+    val initialFocusRequester = rememberFirstEntryFocusRequester(isReady = true)
     val screenTitle = stringResource(R.string.about_title)
     Scaffold(
         modifier = Modifier.semantics { paneTitle = screenTitle },
@@ -163,7 +173,6 @@ private fun AboutScreen(
             AppTopBar(
                 title = screenTitle,
                 onBack = onBack,
-                modifier = Modifier.initialFocusGroup(initialFocusRequester),
             )
         },
         snackbarHost = { AppSnackbarHost(hostState = snackbarHostState) },
@@ -198,7 +207,9 @@ private fun AboutScreen(
             }
             if (updateManager != null) {
                 item(key = "update-card") {
-                    UpdateSettingsCard(updateManager)
+                    Box(modifier = Modifier.initialFocusGroup(initialFocusRequester)) {
+                        UpdateSettingsCard(updateManager)
+                    }
                 }
             }
             item(key = "privacy-header") {
@@ -273,12 +284,39 @@ private fun AboutScreen(
                     AppSecondaryButton(
                         text = stringResource(R.string.about_open_github_repo),
                         onClick = { uriHandler.openUri(REPOSITORY_URL) },
+                        modifier = if (updateManager == null) {
+                            Modifier.focusRequester(initialFocusRequester)
+                        } else {
+                            Modifier
+                        },
                     )
                 }
             }
         }
         }
     }
+}
+
+
+/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+@Composable
+private fun rememberFirstEntryFocusRequester(
+    isReady: Boolean,
+    key: Any? = Unit,
+): FocusRequester {
+    val enabled = rememberTelevisionOrKeyboardInput()
+    val requester = remember { FocusRequester() }
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled, isReady, key) {
+        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isFailure) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+        consumed = true
+    }
+    return requester
 }
 
 @Composable

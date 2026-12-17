@@ -3,10 +3,16 @@
     <string name="history_title">Playback history</string>
     <string name="history_clear_action">Clear</string>
     <string name="history_export_playlist">Export M3U playlist</string>
-    <string name="history_export_playlist_state_description">Export the %1$d visible records to an M3U playlist file</string>
+    <plurals name="history_export_playlist_state_description">
+        <item quantity="one">Export the %1$d visible record to an M3U playlist file</item>
+        <item quantity="other">Export the %1$d visible records to an M3U playlist file</item>
+    </plurals>
     <string name="history_export_playlist_state_exporting">Exporting playlist</string>
     <string name="history_export_source_name">Playback History</string>
-    <string name="history_export_playlist_success_format">Exported %1$d items to M3U playlist</string>
+    <plurals name="history_export_playlist_success_format">
+        <item quantity="one">Exported %1$d item to M3U playlist</item>
+        <item quantity="other">Exported %1$d items to M3U playlist</item>
+    </plurals>
     <string name="history_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="history_clear_dialog_title">Clear playback history?</string>
     <string name="history_clear_dialog_message">Playback records will be cleared. Playback progress will be kept.</string>
@@ -30,9 +36,12 @@
     <string name="history_tag_filter_label">Tag</string>
     <string name="history_tag_filter_selected_format">Tag: %1$s</string>
     <string name="history_tag_all">All Tags</string>
-    <string name="history_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
-    <string name="history_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
-    <string name="history_tag_media_count_format">%1$d items</string>
+    <string name="history_tag_state_selected">Current tag: %1$s. Tap to open the tag menu.</string>
+    <string name="history_tag_state_unselected">All tags shown. Tap to open the tag menu.</string>
+    <plurals name="history_tag_media_count_format">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="history_tag_selected">Selected</string>
     <string name="history_progress_watched_with_duration">Played %1$s / %2$s</string>
     <string name="history_progress_watched">Played %1$s</string>
@@ -58,8 +67,10 @@
     <string name="history_date_unknown">Unknown date</string>
     <string name="history_date_month_day_format">%1$d/%2$d</string>
     <string name="history_date_full_date_format">%2$d/%3$d/%1$d</string>
-    <string name="history_date_header_count">%1$d items</string>
-    <string name="history_date_header_pane_title">%1$s, %2$d items</string>
+    <plurals name="history_date_header_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="history_location_root">Root folder</string>
     <string name="history_undo">Undo</string>
     <string name="history_message_mark_watched">Marked as finished</string>
@@ -73,4 +84,7 @@
     <string name="history_message_removed_format">Removed “%1$s”</string>
     <string name="history_message_clear_failed">Failed to clear history. Try again.</string>
     <string name="history_summary_all_scope">Stats cover all history records and ignore the current filter</string>
+    <string name="history_favorite_add_format">Add %1$s to favorites</string>
+    <string name="history_favorite_remove_format">Remove %1$s from favorites</string>
+    <string name="history_more_actions_format">More actions for %1$s</string>
 </resources>

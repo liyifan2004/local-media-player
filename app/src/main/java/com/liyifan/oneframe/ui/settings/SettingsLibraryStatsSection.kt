@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf、map）；依赖 data（MediaRepository）、domain（FolderStats、LibraryStats）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态，统计项直接以文本列排版而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 直接观察 MediaRepository.observeLibraryStats() 的 SQL 聚合流（COUNT/SUM/GROUP BY），不加载全量媒体条目到内存；LibraryStatsSection 经复数资源渲染四项总览、最多前 3 个文件夹排行与加载/空态（占位文案带单一 polite liveRegion），统计项直接以文本列排版而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,7 +79,11 @@ private fun LibraryStatsContent(stats: LibraryStats) {
         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap)) {
             StatTile(
                 label = stringResource(R.string.settings_stats_total_label),
-                value = stringResource(R.string.settings_stats_count_format, stats.totalCount),
+                value = pluralStringResource(
+                    R.plurals.settings_stats_count_format,
+                    stats.totalCount,
+                    stats.totalCount,
+                ),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
@@ -94,7 +101,11 @@ private fun LibraryStatsContent(stats: LibraryStats) {
             )
             StatTile(
                 label = stringResource(R.string.settings_stats_imported_folders_label),
-                value = stringResource(R.string.settings_stats_count_format, stats.folderCount),
+                value = pluralStringResource(
+                    R.plurals.settings_stats_count_format,
+                    stats.folderCount,
+                    stats.folderCount,
+                ),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -136,7 +147,11 @@ private fun FolderRanking(stats: LibraryStats) {
     if (hiddenCount > 0) {
         Spacer(Modifier.height(AppSpacing.controlGap))
         Text(
-            text = stringResource(R.string.settings_stats_other_folders_format, hiddenCount),
+            text = pluralStringResource(
+                R.plurals.settings_stats_other_folders_format,
+                hiddenCount,
+                hiddenCount,
+            ),
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
         )
@@ -164,8 +179,9 @@ private fun FolderStatsRow(folder: FolderStats) {
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
-            text = stringResource(
-                R.string.settings_stats_folder_meta_format,
+            text = pluralStringResource(
+                R.plurals.settings_stats_folder_meta_format,
+                folder.itemCount,
                 folder.itemCount,
                 formatCacheSize(folder.totalSizeBytes),
             ),
@@ -208,5 +224,6 @@ private fun StatsPlaceholder(text: String) {
         text = text,
         style = MaterialTheme.typography.bodyMedium,
         color = appColors.textSecondary,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

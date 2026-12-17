@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（background、layout、clip）、Material3（MaterialTheme、Text）、ui.graphics（Color、Shadow）、ui.text（style、TextAlign）、semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleStylePolicy、SubtitleTextColor）与 ui.theme（AppSpacing、Spacing、appColors）
 [OUTPUT]: 导出 SubtitlePreviewSection 字幕样式实时预览卡
-[POS]: ui/settings 的字幕页预览区。SettingsScreen 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，深色画面上实时更新字号、底部距离与背景/描边，语义带 heading 与 polite liveRegion，不持有状态。
+[POS]: ui/settings 的字幕页预览区。SettingsScreen 在字幕选项上方调用；按当前字幕大小、位置、背景、文字颜色经 SubtitleStylePolicy 解析成样张预览，深色画面按 heightIn 最小高度自适应并同步字号与 lineHeight，实时更新底部距离与背景/描边，语义带 heading 与 polite liveRegion，不持有状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,6 +72,7 @@ internal fun SubtitlePreviewSection(
         null
     }
     val fontSize = (PREVIEW_BASE_FONT_SIZE_SP * resolved.fractionalTextSize).sp
+    val lineHeight = fontSize * 1.3f
     val bottomPadding = (PREVIEW_HEIGHT_DP * SubtitleStylePolicy.bottomPaddingFraction(position)).dp
     val previewDescription = stringResource(R.string.settings_subtitle_preview_description)
     Column(modifier = modifier) {
@@ -84,7 +86,7 @@ internal fun SubtitlePreviewSection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PREVIEW_HEIGHT_DP.dp)
+                .heightIn(min = PREVIEW_HEIGHT_DP.dp)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MediaOverlayTokens.SubtitlePreviewBackground)
                 .semantics {
@@ -96,6 +98,7 @@ internal fun SubtitlePreviewSection(
                 text = stringResource(R.string.settings_subtitle_preview_sample),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = fontSize,
+                    lineHeight = lineHeight,
                     color = foreground,
                     shadow = outlineShadow,
                 ),

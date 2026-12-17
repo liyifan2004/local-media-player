@@ -67,8 +67,9 @@ internal fun rememberHistoryPlaylistExport(
     val controller = rememberM3uPlaylistExport { result ->
         onMessage(
             when (result) {
-                is M3uPlaylistExportResult.Success -> context.getString(
-                    R.string.history_export_playlist_success_format,
+                is M3uPlaylistExportResult.Success -> context.resources.getQuantityString(
+                    R.plurals.history_export_playlist_success_format,
+                    result.entryCount,
                     result.entryCount,
                 )
                 M3uPlaylistExportResult.Failure ->

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.app.Application、androidx.lifecycle（ViewModel、SavedStateHandle）、kotlinx.coroutines（含 Dispatchers.IO/withContext/CompletableDeferred/Channel/Job 等）；依赖 data.MediaRepository、MediaStoreScanner、ImportTaskState；依赖 domain.MediaFolderTree、ImportSelectionPreviewPolicy、FolderTreeSearchPolicy、ImportFolderTreeNode、ImportSummary；依赖 util.AppLog；依赖同包 ImportBrowseState、ImportBrowseRestorePolicy、ImportBrowseStateStore、SharedPreferencesImportBrowseStateStore
-[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths 与 pendingNotice）、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
-[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates 可经 cancelScan 取消并提示已取消，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
+[OUTPUT]: 导出 ImportViewModel、ImportUiState（含 searchQuery、isSearchActive、isSearchResultsShown、selectedTotalSizeBytes、importedSourcePaths、pendingNotice 与 scanCancelled）、ImportNotice（Succeeded / Failed / DroppedSelections / ScanCancelled）、removeImportedSelection 纯函数与 ImportFolderTreeNode 视图派生值
+[POS]: ui/importflow 的状态持有者。扫描本机媒体构建文件夹树并维护当前路径、搜索词、互不嵌套选择与已导入路径集合；搜索词写入 SavedStateHandle 以支持进程重建；进入/返回目录保留搜索词与展开状态；首次扫描以本地化根目录名构树并经 restoreWithReport 恢复浏览状态，失效选择数量写入 pendingNotice 供 Snackbar 提示；loadCandidates(force) 在已有目录树时跳过重复扫描、force 为 true 才强制刷新，可经 cancelScan 取消并提示已取消且标记 scanCancelled，显式重抛 CancellationException，扫描或导入中忽略目录进入、选择与搜索变更；导入由应用级作用域执行，终态消费后仅移除已导入路径并按本页/离开场景回调或写入 pendingNotice。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.ImportTaskState
 import com.liyifan.oneframe.data.MediaRepository
 import com.liyifan.oneframe.data.MediaStoreScanner
@@ -80,6 +81,8 @@ data class ImportUiState(
     val isImporting: Boolean = false,
     val errorMessage: ImportError? = null,
     val pendingNotice: ImportNotice? = null,
+    /** 首次扫描被用户取消且尚未生成目录树时为 true，用于区分「已取消」与「没有媒体文件」。 */
+    val scanCancelled: Boolean = false,
 ) {
     val currentNode: ImportFolderTreeNode?
         get() = root?.let { MediaFolderTree.findNode(it, currentPath) }
@@ -149,16 +152,20 @@ class ImportViewModel(
         }
     }
 
-    fun loadCandidates() {
+    fun loadCandidates(force: Boolean = false) {
         if (_uiState.value.isImporting || _uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        if (!force && _uiState.value.root != null) return
+        _uiState.update { it.copy(isLoading = true, errorMessage = null, scanCancelled = false) }
         loadJob = viewModelScope.launch {
             try {
                 val loadedBrowseState = restoredBrowseState.await()
                 val candidates = withContext(ioDispatcher) {
                     MediaStoreScanner.scan(application.contentResolver)
                 }
-                val root = MediaFolderTree.build(candidates)
+                val root = MediaFolderTree.build(
+                    candidates = candidates,
+                    rootName = application.getString(R.string.home_internal_storage),
+                )
                 val restoredOnFirstScan = if (hasRestoredBrowseState) {
                     null
                 } else {
@@ -185,6 +192,7 @@ class ImportViewModel(
                         currentPath = restored.currentPath,
                         selectedPaths = restored.selectedPaths,
                         pendingNotice = state.pendingNotice ?: droppedNotice,
+                        scanCancelled = false,
                     )
                 }
                 pendingRestoredState = ImportBrowseState()
@@ -196,6 +204,7 @@ class ImportViewModel(
                     state.copy(
                         isLoading = false,
                         errorMessage = ImportError.ScanFailed(detail = error.message),
+                        scanCancelled = false,
                     )
                 }
             }
@@ -211,6 +220,7 @@ class ImportViewModel(
             it.copy(
                 isLoading = false,
                 pendingNotice = ImportNotice.ScanCancelled,
+                scanCancelled = true,
             )
         }
     }

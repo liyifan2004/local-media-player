@@ -407,7 +407,7 @@ class FolderViewModelTest {
                 it.items.none { item -> item.isFavorite }
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_unfavorite_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_unfavorite_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
 
@@ -419,7 +419,7 @@ class FolderViewModelTest {
             it.selectedIds.isEmpty() && it.items.first { item -> item.id == 1L }.isFavorite
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_favorite_success_format, listOf(1))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_favorite_success_format, listOf(1), quantity = 1)),
             fixture.messages,
         )
 
@@ -445,7 +445,7 @@ class FolderViewModelTest {
                 it.items.ids() == listOf(3L)
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_hide_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_hide_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
         val itemsById = fixture.mediaDao.currentItems().associateBy { it.id }
@@ -470,7 +470,7 @@ class FolderViewModelTest {
                 it.items.first { item -> item.id == 2L }.positionMs == 120_000L
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_mark_watched_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_mark_watched_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
 
@@ -485,7 +485,7 @@ class FolderViewModelTest {
                 it.items.first { item -> item.id == 1L }.lastPlayedAt == null
         }
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_mark_unwatched_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_mark_unwatched_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
 
@@ -525,7 +525,7 @@ class FolderViewModelTest {
         assertNotNull(undo)
         assertEquals(listOf(1L, 2L), undo?.items?.map { item -> item.id })
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedUndoable(R.string.folder_removal_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedUndoable(R.plurals.folder_removal_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
         assertTrue(fixture.mediaDao.currentItems().none { item -> item.id == 1L || item.id == 2L })
@@ -538,7 +538,7 @@ class FolderViewModelTest {
         }
         assertNull(viewModel.pendingUndo.value)
         assertEquals(
-            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.string.folder_restore_success_format, listOf(2))),
+            listOf<FolderMessage>(FolderMessage.LocalizedInfo(R.plurals.folder_restore_success_format, listOf(2), quantity = 2)),
             fixture.messages,
         )
         assertTrue(fixture.mediaDao.currentItems().map { item -> item.id }.containsAll(listOf(1L, 2L, 3L, 4L, 5L)))

@@ -3,10 +3,16 @@
     <string name="history_title">播放历史</string>
     <string name="history_clear_action">清空</string>
     <string name="history_export_playlist">导出 M3U 播放列表</string>
-    <string name="history_export_playlist_state_description">将当前可见 %1$d 个记录导出为 M3U 播放列表</string>
+    <plurals name="history_export_playlist_state_description">
+        <item quantity="one">将当前可见 %1$d 个记录导出为 M3U 播放列表</item>
+        <item quantity="other">将当前可见 %1$d 个记录导出为 M3U 播放列表</item>
+    </plurals>
     <string name="history_export_playlist_state_exporting">正在导出播放列表</string>
     <string name="history_export_source_name">播放历史</string>
-    <string name="history_export_playlist_success_format">已导出 %1$d 个条目到 M3U 播放列表</string>
+    <plurals name="history_export_playlist_success_format">
+        <item quantity="one">已导出 %1$d 个条目到 M3U 播放列表</item>
+        <item quantity="other">已导出 %1$d 个条目到 M3U 播放列表</item>
+    </plurals>
     <string name="history_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="history_clear_dialog_title">清空播放历史？</string>
     <string name="history_clear_dialog_message">播放记录将被清空，播放进度仍会保留。</string>
@@ -30,9 +36,12 @@
     <string name="history_tag_filter_label">标签</string>
     <string name="history_tag_filter_selected_format">标签：%1$s</string>
     <string name="history_tag_all">全部标签</string>
-    <string name="history_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>
-    <string name="history_tag_state_unselected">未选择标签筛选，点按选择标签</string>
-    <string name="history_tag_media_count_format">%1$d 个</string>
+    <string name="history_tag_state_selected">当前标签：%1$s，点按打开标签菜单</string>
+    <string name="history_tag_state_unselected">当前为全部标签，点按打开标签菜单</string>
+    <plurals name="history_tag_media_count_format">
+        <item quantity="one">%1$d 个</item>
+        <item quantity="other">%1$d 个</item>
+    </plurals>
     <string name="history_tag_selected">已选中</string>
     <string name="history_progress_watched_with_duration">已播放 %1$s / %2$s</string>
     <string name="history_progress_watched">已播放 %1$s</string>
@@ -58,8 +67,10 @@
     <string name="history_date_unknown">未知时间</string>
     <string name="history_date_month_day_format">%1$d月%2$d日</string>
     <string name="history_date_full_date_format">%1$d年%2$d月%3$d日</string>
-    <string name="history_date_header_count">%1$d 条</string>
-    <string name="history_date_header_pane_title">%1$s，%2$d 条</string>
+    <plurals name="history_date_header_count">
+        <item quantity="one">%1$d 条</item>
+        <item quantity="other">%1$d 条</item>
+    </plurals>
     <string name="history_location_root">根文件夹</string>
     <string name="history_undo">撤销</string>
     <string name="history_message_mark_watched">已标记为已播完</string>
@@ -73,4 +84,7 @@
     <string name="history_message_removed_format">已移除「%1$s」</string>
     <string name="history_message_clear_failed">清空历史失败，请重试</string>
     <string name="history_summary_all_scope">统计基于全部历史记录，不受当前筛选影响</string>
+    <string name="history_favorite_add_format">收藏「%1$s」</string>
+    <string name="history_favorite_remove_format">取消收藏「%1$s」</string>
+    <string name="history_more_actions_format">「%1$s」的更多操作</string>
 </resources>

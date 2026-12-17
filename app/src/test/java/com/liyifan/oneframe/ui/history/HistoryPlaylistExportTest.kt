@@ -204,9 +204,22 @@ class HistoryPlaylistExportTest {
             val node = nodes.item(index)
             if (node.nodeType != Node.ELEMENT_NODE) continue
             val element = node as Element
-            if (element.tagName != "string") continue
             val name = element.getAttribute("name")
-            if (name.isNotBlank()) strings[name] = element.textContent ?: ""
+            if (name.isBlank()) continue
+            when (element.tagName) {
+                "string" -> strings[name] = element.textContent ?: ""
+                "plurals" -> {
+                    val children = element.childNodes
+                    for (childIndex in 0 until children.length) {
+                        val child = children.item(childIndex)
+                        if (child.nodeType != Node.ELEMENT_NODE) continue
+                        val item = child as Element
+                        if (item.tagName == "item" && item.getAttribute("quantity") == "other") {
+                            strings[name] = item.textContent ?: ""
+                        }
+                    }
+                }
+            }
         }
         return strings
     }

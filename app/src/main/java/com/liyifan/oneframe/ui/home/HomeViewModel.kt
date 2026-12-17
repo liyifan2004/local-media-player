@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content（Context、ContentResolver）、androidx.annotation.StringRes、androidx.lifecycle.ViewModel/ViewModelProvider、kotlinx.coroutines（Dispatchers、flow 操作符与 catch/flatMapLatest/first）、R.string 的 home_* 与 folder_alias_error_* 字符串资源；依赖 data.MediaRepository、FolderRenameResult、RemovedHistoryEntry、ImportedFolderEntity、MediaItemEntity、MediaStoreScanner；依赖 domain 的媒体类型、继续观看、目录树、排序、首页库、重扫、别名策略与导入汇总类型；依赖 ui.importflow.MediaPermissions 判断扫描前媒体权限；依赖 util.AppLog 记录写操作失败
-[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID、参数与可撤销标记）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText
-[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 与 clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
+[OUTPUT]: 导出 HomeViewModel、HomeUiState（Loading/Ready/Error）、FolderSummary（含封面条目）、ContinueCardState、HomeMessage（资源 ID、参数、可撤销标记与可空复数 quantity）、RescanUiState（scanningFolderId 与 HomeMessage 结果 message）、renamingFolderId 及 consumeRescanMessage/cancelRescan/retryLoad/undoClearRecentlyPlayed；文件内 internal 导出 folderRenameResultMessage、rescanResultMessage 与 HomeMessage.resolveText；构造支持注入本地化根目录名与未命名文件夹回退名
+[POS]: ui/home 的状态持有者。合并观察导入文件夹、全部媒体条目与收藏条目并在后台计算汇总、分组、最近播放、收藏与继续观看卡片，流异常映射为 Error 状态并可经 retryLoad 重订阅；deleteFolder 成功后写入含显示名的成功 Snackbar 消息、失败写失败消息并去重；clearRecentlyPlayed 对重复请求去重、捕获异常记录 AppLog 并写入失败 Snackbar 消息；clearRecentlyPlayed 先快照播放历史以便 Undo 恢复 lastPlayedAt 并给出可撤销成功消息；renameFolder 失败仅经回调在弹窗内展示，成功才写入消息；rescanFolder 校验权限后在 IO 线程扫描、同一时间只运行一个可取消的扫描任务并在安全检查点响应取消；merge/expand 结果经资源化 HomeMessage 反馈。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -31,6 +31,7 @@ import com.liyifan.oneframe.domain.FolderRescanPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomePlayedKey
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.MediaType
 import com.liyifan.oneframe.domain.NaturalOrder
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
@@ -98,15 +99,23 @@ data class HomeMessage(
     val args: List<Any> = emptyList(),
     /** 为 true 时 Snackbar 提供「撤销」操作，回调 HomeViewModel.undoClearRecentlyPlayed。 */
     val undoable: Boolean = false,
+    /** 非空时按复数资源解析，数值用于选择单复数形式。 */
+    val quantity: Int? = null,
 )
 
 /** 按当前 Context 语言解析 HomeMessage 文案。 */
-internal fun HomeMessage.resolveText(context: Context): String =
-    if (args.isEmpty()) {
-        context.getString(resId)
-    } else {
-        context.getString(resId, *args.toTypedArray())
+internal fun HomeMessage.resolveText(context: Context): String {
+    val quantity = quantity
+    return when {
+        quantity != null -> context.resources.getQuantityString(
+            resId,
+            quantity,
+            *args.toTypedArray(),
+        )
+        args.isEmpty() -> context.getString(resId)
+        else -> context.getString(resId, *args.toTypedArray())
     }
+}
 
 /** 重新扫描状态：scanningFolderId 非空时表示正在扫描该文件夹；message 为待展示一次的结果消息。 */
 data class RescanUiState(
@@ -119,6 +128,8 @@ class HomeViewModel(
     private val repository: MediaRepository,
     private val contentResolver: ContentResolver? = null,
     private val hasMediaPermission: () -> Boolean = { true },
+    private val rootFolderName: String = MediaFolderTree.STORAGE_ROOT_NAME,
+    private val unnamedFolderName: String = FolderAliasPolicy.FALLBACK_NAME,
 ) : ViewModel() {
     private val reloadTrigger = MutableStateFlow(0)
 
@@ -157,12 +168,35 @@ class HomeViewModel(
     private var clearRecentInFlight = false
     private var clearRecentUndoEntries: List<RemovedHistoryEntry> = emptyList()
 
-    /** 移除导入文件夹；同一文件夹移除进行中时忽略重复请求，失败写入提示消息。 */
+    /** 移除导入文件夹；同一文件夹移除进行中时忽略重复请求，成功与失败均写入提示消息。 */
     fun deleteFolder(folderId: Long) {
         if (!deletingFolderIds.add(folderId)) return
         viewModelScope.launch {
+            val folder = try {
+                repository.getFolderById(folderId)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                AppLog.failure("Home", "deleteFolder.lookup", error, "folderId=$folderId")
+                null
+            }
+            val displayName = folder?.let {
+                FolderAliasPolicy.displayName(it.name, it.sourcePath, unnamedFolderName)
+            }
             try {
                 repository.deleteFolder(folderId)
+                _rescanState.update {
+                    it.copy(
+                        message = if (displayName != null) {
+                            HomeMessage(
+                                R.string.home_delete_folder_success_format,
+                                listOf(displayName),
+                            )
+                        } else {
+                            HomeMessage(R.string.home_delete_folder_success_generic)
+                        },
+                    )
+                }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
@@ -221,12 +255,21 @@ class HomeViewModel(
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
                 else -> HomeMessage(
-                    R.string.home_merge_success_format,
+                    R.plurals.home_merge_success_format,
                     listOf(
                         result.foldersChanged,
                         result.itemsMoved,
-                        result.targetName ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentSourcePath),
+                        if (MediaFolderTree.normalizePath(parentSourcePath).isEmpty()) {
+                            rootFolderName
+                        } else {
+                            result.targetName
+                                ?: ImportedFolderOrganizationPolicy.mergeTargetName(
+                                    parentSourcePath,
+                                    rootFolderName,
+                                )
+                        },
                     ),
+                    quantity = result.foldersChanged,
                 )
             }
             _rescanState.update { it.copy(message = message) }
@@ -239,7 +282,7 @@ class HomeViewModel(
         folderOperationJob = viewModelScope.launch {
             val folderName = try {
                 repository.getFolderById(folderId)?.let { folder ->
-                    FolderAliasPolicy.displayName(folder.name, folder.sourcePath)
+                    FolderAliasPolicy.displayName(folder.name, folder.sourcePath, unnamedFolderName)
                 }.orEmpty()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -257,12 +300,14 @@ class HomeViewModel(
                 !result.success -> HomeMessage(R.string.home_folder_operation_failed)
                 result.foldersChanged == 0 -> HomeMessage(R.string.home_folder_operation_empty)
                 folderName.isNotEmpty() -> HomeMessage(
-                    R.string.home_expand_success_format,
+                    R.plurals.home_expand_success_format,
                     listOf(folderName, result.foldersChanged),
+                    quantity = result.foldersChanged,
                 )
                 else -> HomeMessage(
-                    R.string.home_expand_success_named_fallback_format,
+                    R.plurals.home_expand_success_named_fallback_format,
                     listOf(result.foldersChanged),
+                    quantity = result.foldersChanged,
                 )
             }
             _rescanState.update { it.copy(message = message) }
@@ -292,9 +337,10 @@ class HomeViewModel(
                 _rescanState.update {
                     it.copy(
                         message = HomeMessage(
-                            resId = R.string.home_clear_recent_success_format,
+                            resId = R.plurals.home_clear_recent_success_format,
                             args = listOf(snapshot.size),
                             undoable = snapshot.isNotEmpty(),
+                            quantity = snapshot.size,
                         ),
                     )
                 }
@@ -320,8 +366,9 @@ class HomeViewModel(
                 _rescanState.update {
                     it.copy(
                         message = HomeMessage(
-                            resId = R.string.home_clear_recent_restored_format,
+                            resId = R.plurals.home_clear_recent_restored_format,
                             args = listOf(entries.size),
+                            quantity = entries.size,
                         ),
                     )
                 }
@@ -453,7 +500,7 @@ class HomeViewModel(
             .map { group ->
                 FolderGroupSummary(
                     parentPath = group.parentPath,
-                    title = ImportedFolderOrganizationPolicy.mergeTargetName(group.parentPath),
+                    title = ImportedFolderOrganizationPolicy.mergeTargetName(group.parentPath, rootFolderName),
                     folders = group.indices.map { summaries[it] },
                 )
             }
@@ -477,6 +524,10 @@ class HomeViewModel(
                     hasMediaPermission = {
                         application?.let { MediaPermissions.hasPermission(it) } ?: true
                     },
+                    rootFolderName = application?.getString(R.string.home_internal_storage)
+                        ?: MediaFolderTree.STORAGE_ROOT_NAME,
+                    unnamedFolderName = application?.getString(R.string.settings_stats_unnamed_folder)
+                        ?: FolderAliasPolicy.FALLBACK_NAME,
                 )
             }
         }
@@ -506,8 +557,9 @@ internal fun folderRenameResultMessage(result: FolderRenameResult): HomeMessage?
 internal fun rescanResultMessage(summary: ImportSummary): HomeMessage =
     if (summary.filesImported > 0) {
         HomeMessage(
-            R.string.home_rescan_result_format,
+            R.plurals.home_rescan_result_format,
             listOf(summary.filesImported),
+            quantity = summary.filesImported,
         )
     } else {
         HomeMessage(R.string.home_rescan_up_to_date)

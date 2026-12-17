@@ -17,7 +17,10 @@
     <string name="search_message_hide_failed">Failed to hide. Try again.</string>
     <string name="search_message_undo_failed">Failed to restore. Try again.</string>
     <string name="search_message_history_removed_format">Removed search history “%1$s”</string>
-    <string name="search_result_count_format">%1$d results found</string>
+    <plurals name="search_result_count_format">
+        <item quantity="one">%1$d result found</item>
+        <item quantity="other">%1$d results found</item>
+    </plurals>
     <string name="search_undo">Undo</string>
     <string name="search_retry">Retry</string>
     <string name="search_clear_history_dialog_title">Clear search history?</string>
@@ -37,10 +40,13 @@
     <string name="search_favorites_state_off">Favorites filter off, tap to turn on</string>
     <string name="search_tag_chip_format">Tag: %1$s</string>
     <string name="search_tag_chip_empty">Tag</string>
-    <string name="search_tag_state_selected_format">Current tag filter: %1$s, tap to change or clear</string>
-    <string name="search_tag_state_unselected">No tag filter selected, tap to choose a tag</string>
+    <string name="search_tag_state_selected_format">Current tag: %1$s. Tap to open the tag menu.</string>
+    <string name="search_tag_state_unselected">All tags shown. Tap to open the tag menu.</string>
     <string name="search_all_tags">All Tags</string>
-    <string name="search_tag_media_count_format">%1$d items</string>
+    <plurals name="search_tag_media_count_format">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="search_selected">Selected</string>
     <string name="search_sort_state_description">Sorted by %1$s, %2$s</string>
     <string name="search_sort_field_name">Name</string>
@@ -60,7 +66,10 @@
     <string name="search_active_filter_wrapped">“%1$s”</string>
     <string name="search_active_filter_tag_format">Tag “%1$s”</string>
     <string name="search_no_results_filtered_title">No results with current filters</string>
-    <string name="search_no_results_filtered_description">“%1$s” has %2$d matches, but none match %3$s.</string>
+    <plurals name="search_no_results_filtered_description">
+        <item quantity="one">“%1$s” has %2$d match, but none match %3$s.</item>
+        <item quantity="other">“%1$s” has %2$d matches, but none match %3$s.</item>
+    </plurals>
     <string name="search_clear_filters">Clear filters</string>
     <string name="search_no_results_title">No matching media found</string>
     <string name="search_no_results_description">No title or file name contains “%1$s”. Check the keywords, or make sure the folders are imported into your media library.</string>
@@ -69,4 +78,7 @@
     <string name="search_empty_library_title">Media library is empty</string>
     <string name="search_empty_library_description">Import a system folder first, then search its videos and audio here.</string>
     <string name="search_empty_library_action">Back to library to import</string>
+    <string name="search_favorite_add_format">Add %1$s to favorites</string>
+    <string name="search_favorite_remove_format">Remove %1$s from favorites</string>
+    <string name="search_hide_media_format">Hide %1$s</string>
 </resources>

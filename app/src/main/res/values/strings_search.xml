@@ -17,7 +17,10 @@
     <string name="search_message_hide_failed">隐藏失败，请重试</string>
     <string name="search_message_undo_failed">恢复失败，请重试</string>
     <string name="search_message_history_removed_format">已删除搜索历史「%1$s」</string>
-    <string name="search_result_count_format">找到 %1$d 个结果</string>
+    <plurals name="search_result_count_format">
+        <item quantity="one">找到 %1$d 个结果</item>
+        <item quantity="other">找到 %1$d 个结果</item>
+    </plurals>
     <string name="search_undo">撤销</string>
     <string name="search_retry">重试</string>
     <string name="search_clear_history_dialog_title">清空搜索历史？</string>
@@ -37,10 +40,13 @@
     <string name="search_favorites_state_off">收藏筛选未开启，点按开启</string>
     <string name="search_tag_chip_format">标签：%1$s</string>
     <string name="search_tag_chip_empty">标签</string>
-    <string name="search_tag_state_selected_format">当前标签筛选：%1$s，点按切换或清除</string>
-    <string name="search_tag_state_unselected">未选择标签筛选，点按选择标签</string>
+    <string name="search_tag_state_selected_format">当前标签：%1$s，点按打开标签菜单</string>
+    <string name="search_tag_state_unselected">当前为全部标签，点按打开标签菜单</string>
     <string name="search_all_tags">全部标签</string>
-    <string name="search_tag_media_count_format">%1$d 个</string>
+    <plurals name="search_tag_media_count_format">
+        <item quantity="one">%1$d 个</item>
+        <item quantity="other">%1$d 个</item>
+    </plurals>
     <string name="search_selected">已选中</string>
     <string name="search_sort_state_description">按%1$s%2$s</string>
     <string name="search_sort_field_name">名称</string>
@@ -60,7 +66,10 @@
     <string name="search_active_filter_wrapped">「%1$s」</string>
     <string name="search_active_filter_tag_format">标签「%1$s」</string>
     <string name="search_no_results_filtered_title">当前筛选下没有结果</string>
-    <string name="search_no_results_filtered_description">「%1$s」共 %2$d 个匹配项，但没有符合%3$s的媒体。</string>
+    <plurals name="search_no_results_filtered_description">
+        <item quantity="one">「%1$s」共 %2$d 个匹配项，但没有符合%3$s的媒体。</item>
+        <item quantity="other">「%1$s」共 %2$d 个匹配项，但没有符合%3$s的媒体。</item>
+    </plurals>
     <string name="search_clear_filters">清除筛选</string>
     <string name="search_no_results_title">没有找到匹配的媒体</string>
     <string name="search_no_results_description">没有标题或文件名包含「%1$s」的结果。请检查关键词，或确认相关文件夹已导入媒体库。</string>
@@ -69,4 +78,7 @@
     <string name="search_empty_library_title">媒体库为空</string>
     <string name="search_empty_library_description">先导入一个系统文件夹，再来搜索其中的视频与音频。</string>
     <string name="search_empty_library_action">返回首页导入文件夹</string>
+    <string name="search_favorite_add_format">收藏「%1$s」</string>
+    <string name="search_favorite_remove_format">取消收藏「%1$s」</string>
+    <string name="search_hide_media_format">隐藏「%1$s」</string>
 </resources>

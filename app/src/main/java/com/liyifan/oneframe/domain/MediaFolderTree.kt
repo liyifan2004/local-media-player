@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包的 MediaCandidate、MediaType、NaturalOrder
-[OUTPUT]: 导出 ImportFolderTreeNode、Breadcrumb、PlannedImportItem、PlannedImportFolder 与 MediaFolderTree（构树、查找、面包屑、勾选归一化、导入计划）
+[OUTPUT]: 导出 ImportFolderTreeNode、Breadcrumb、PlannedImportItem、PlannedImportFolder 与 MediaFolderTree（构树、查找、面包屑、勾选归一化、导入计划；build 与 planImport 支持传入本地化根目录名）
 [POS]: domain 层的导入核心规则。ImportViewModel 用它展示系统文件夹层级并生成导入计划；MediaRepository 按计划落库。所有路径为相对存储根的 POSIX 形式（不含首尾斜杠，根为空字符串）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -36,7 +36,10 @@ data class PlannedImportFolder(
 object MediaFolderTree {
     const val STORAGE_ROOT_NAME: String = "内部存储"
 
-    fun build(candidates: List<MediaCandidate>): ImportFolderTreeNode {
+    fun build(
+        candidates: List<MediaCandidate>,
+        rootName: String = STORAGE_ROOT_NAME,
+    ): ImportFolderTreeNode {
         val allDirectories = mutableSetOf("")
         val directMediaByDirectory = mutableMapOf<String, MutableList<MediaCandidate>>()
         for (candidate in candidates) {
@@ -51,7 +54,7 @@ object MediaFolderTree {
         }
         return buildNode(
             path = "",
-            name = STORAGE_ROOT_NAME,
+            name = rootName,
             allDirectories = allDirectories,
             directMediaByDirectory = directMediaByDirectory,
         )
@@ -128,6 +131,7 @@ object MediaFolderTree {
     fun planImport(
         root: ImportFolderTreeNode,
         selectedPaths: Set<String>,
+        rootName: String = root.name,
     ): List<PlannedImportFolder> {
         return normalizeSelection(selectedPaths)
             .sortedWith { first, second -> NaturalOrder.compare(first, second) }
@@ -159,7 +163,7 @@ object MediaFolderTree {
                 } else {
                     PlannedImportFolder(
                         sourcePath = path,
-                        name = if (path.isEmpty()) STORAGE_ROOT_NAME else leafName(path),
+                        name = if (path.isEmpty()) rootName else leafName(path),
                         items = plannedItems,
                     )
                 }

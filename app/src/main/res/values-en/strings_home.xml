@@ -51,7 +51,10 @@
     <string name="home_rename_success_format">Renamed to “%1$s”</string>
     <string name="home_rename_folder_missing">This folder is no longer in the library</string>
     <string name="home_rename_failed">Failed to rename. Try again.</string>
-    <string name="home_rescan_result_format">Scan complete: %1$d new media files</string>
+    <plurals name="home_rescan_result_format">
+        <item quantity="one">Scan complete: %1$d new media file added</item>
+        <item quantity="other">Scan complete: %1$d new media files added</item>
+    </plurals>
     <string name="home_rescan_up_to_date">Already up to date. No new media files.</string>
     <string name="home_rescan_no_media">No media files found in this folder</string>
     <string name="home_rescan_folder_missing">This folder is no longer in the library</string>
@@ -82,9 +85,18 @@
 
     <string name="home_merge_to_parent_format">Merge into “%1$s” (library grouping only)</string>
     <string name="home_folder_action_expand_subfolders">Split into subfolders</string>
-        <string name="home_merge_success_format">Merged %1$d folders and %2$d items into “%3$s”</string>
-    <string name="home_expand_success_format">Split “%1$s” into %2$d folders</string>
-    <string name="home_expand_success_named_fallback_format">Split into %1$d folders</string>
+        <plurals name="home_merge_success_format">
+            <item quantity="one">Merged %1$d folder and %2$d media into “%3$s”</item>
+            <item quantity="other">Merged %1$d folders and %2$d media into “%3$s”</item>
+        </plurals>
+    <plurals name="home_expand_success_format">
+        <item quantity="one">Split “%1$s” into %2$d folder</item>
+        <item quantity="other">Split “%1$s” into %2$d folders</item>
+    </plurals>
+    <plurals name="home_expand_success_named_fallback_format">
+        <item quantity="one">Split into %1$d folder</item>
+        <item quantity="other">Split into %1$d folders</item>
+    </plurals>
     <string name="home_folder_operation_empty">Nothing to organize</string>
     <string name="home_folder_operation_failed">Could not organize folders. Try again.</string>
     <string name="home_delete_folder_failed">Could not remove the folder. Try again.</string>
@@ -113,8 +125,14 @@
     <string name="home_network_not_saved_limit">Recent and favorites limit of 20 reached. This link was not saved.</string>
     <string name="home_cancel_rescan">Cancel scan</string>
     <string name="home_rescan_cancelled">Scan cancelled</string>
-    <string name="home_clear_recent_success_format">Cleared %1$d recently played entries</string>
-    <string name="home_clear_recent_restored_format">Restored %1$d recently played entries</string>
+    <plurals name="home_clear_recent_success_format">
+        <item quantity="one">Cleared %1$d recently played entry</item>
+        <item quantity="other">Cleared %1$d recently played entries</item>
+    </plurals>
+    <plurals name="home_clear_recent_restored_format">
+        <item quantity="one">Restored %1$d recently played entry</item>
+        <item quantity="other">Restored %1$d recently played entries</item>
+    </plurals>
     <string name="home_undo">Undo</string>
     <string name="home_load_failed_title">Could not read the media library</string>
     <string name="home_load_failed_description">Something went wrong while reading your library. Try again, or restart the app if the problem persists.</string>
@@ -170,4 +188,8 @@
         <item quantity="one">%1$d subfolder and its %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy; original files on this device are not changed.</item>
         <item quantity="other">%1$d subfolders and their %2$d media items will be merged into “%3$s” and grouped by the original folder hierarchy; original files on this device are not changed.</item>
     </plurals>
+    <string name="home_folder_actions_format">Folder actions for %1$s</string>
+    <string name="home_delete_folder_success_format">Removed “%1$s” from the library</string>
+    <string name="home_delete_folder_success_generic">Folder removed from the library</string>
+    <string name="home_open_containing_folder_format">Open folder containing %1$s</string>
 </resources>

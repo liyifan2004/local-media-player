@@ -64,4 +64,13 @@ class ImportedFolderOrganizationPolicyTest {
         assertNull(ImportedFolderOrganizationPolicy.splitItemPaths("A", "root.mp4", ""))
         assertNull(ImportedFolderOrganizationPolicy.splitItemPaths("A", "A", "A"))
     }
+
+    @Test
+    fun mergeTargetName_uses_localized_root_name_for_empty_parent() {
+        assertEquals(
+            "Internal storage",
+            ImportedFolderOrganizationPolicy.mergeTargetName("", rootName = "Internal storage"),
+        )
+        assertEquals("Movies", ImportedFolderOrganizationPolicy.mergeTargetName("/Movies/", rootName = "Internal storage"))
+    }
 }

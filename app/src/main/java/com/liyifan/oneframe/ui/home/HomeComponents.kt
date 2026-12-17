@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation（Brush）、ui.res.stringResource/pluralStringResource 与 R.string/R.plurals 首页字符串资源；依赖同包 ContinueCardState、FolderSummary；依赖 ui.components（AppPrimaryButton、AppSecondaryButton、EmptyState、MediaThumbnail、PlaybackProgressBar、AppSpinner、AppSpinnerDefaults）、ui.formatDuration、ui.theme（appColors、overlayAccent、Spacing、AppSpacing、AppComponentTokens、MediaOverlayTokens、AppIconSize、tabular）、data.MediaItemEntity、domain（FolderAliasPolicy、ImportedFolderOrganizationPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton、AppClickableSurface
-[OUTPUT]: 导出 internal 可组合 ContinueHeroCard、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
-[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
+[OUTPUT]: 导出 internal 可组合 ContinueHeroCard（主操作支持外部焦点 modifier）、FolderTile（含重新扫描/取消扫描、重命名与移除菜单及扫描中/其他扫描中状态，显示名支持本地化根名与未命名回退）、FolderCoverMosaic、FolderGroupHeader 与 EmptyHome（接收外部焦点 modifier 与可选播放网络媒体入口）
+[POS]: ui/home 的独立展示卡片层。ContinueHeroCard 标题行移除装饰圆点、缩略图不叠双层描边，主按钮接收 primaryActionModifier 供初始焦点直达，横竖屏高度由调用方传入 isLandscape；FolderTile 扫描中菜单项变为「取消扫描」并回调 onCancelRescan，其他文件夹扫描中显示占用原因；内联图标改为无底色瓦片；卡片元信息去「·」拼接并使用复数资源；文件夹操作描述带文件夹名，根目录空路径展示本地化根名，标题与分组标题允许两行；扫描指示使用 AppSpinner；EmptyHome 提供导入与播放网络媒体两个动作；FolderTile 更多菜单关闭后焦点归还触发按钮；FolderGroupHeader 标题带 heading 语义；叠加文字/轨道色复用 MediaOverlayTokens。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -61,6 +61,7 @@ import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSpinner
 import com.liyifan.oneframe.ui.components.AppSpinnerDefaults
@@ -85,6 +86,7 @@ internal fun ContinueHeroCard(
     onOpenDirectory: () -> Unit = {},
     modifier: Modifier = Modifier,
     isLandscape: Boolean = false,
+    primaryActionModifier: Modifier = Modifier,
 ) {
     val primary = card.primaryItem
     val lastPlayed = card.lastPlayedItem
@@ -119,7 +121,10 @@ internal fun ContinueHeroCard(
         lastPlayed.title,
     )
     val nextLabel = stringResource(R.string.home_action_next)
-    val openFolderLabel = stringResource(R.string.home_open_containing_folder)
+    val openFolderLabel = stringResource(
+        R.string.home_open_containing_folder_format,
+        primary.title,
+    )
 
     Box(
         modifier = modifier
@@ -226,6 +231,7 @@ internal fun ContinueHeroCard(
                         text = primaryLabel,
                         onClick = { onPlayItem(primary.id) },
                         leadingIcon = AppIcons.PlayArrow,
+                        modifier = primaryActionModifier,
                     )
                     card.nextItem?.let { next ->
                         AppClickableSurface(
@@ -310,10 +316,17 @@ internal fun FolderTile(
     onMergeToParentRequest: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val displayName = FolderAliasPolicy.displayName(
-        summary.folder.name,
-        summary.folder.sourcePath,
-    )
+    val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
+    val rootFolderName = stringResource(R.string.home_internal_storage)
+    val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
+        rootFolderName
+    } else {
+        FolderAliasPolicy.displayName(
+            summary.folder.name,
+            summary.folder.sourcePath,
+            unnamedFolderFallback,
+        )
+    }
     val videoLabel = pluralStringResource(
         R.plurals.home_footer_video_count_format,
         summary.videoCount,
@@ -335,7 +348,7 @@ internal fun FolderTile(
         if (summary.audioCount > 0) add(audioLabel)
         if (summary.subfolderCount > 0) add(folderLabel)
     }.joinToString(metaSeparator)
-    val folderActionsLabel = stringResource(R.string.home_folder_actions)
+    val folderActionsLabel = stringResource(R.string.home_folder_actions_format, displayName)
     val scanningLabel = stringResource(R.string.home_scanning)
     val rescanLabel = stringResource(R.string.home_rescan_update)
     val rescanBusyLabel = stringResource(R.string.home_rescan_busy)
@@ -478,6 +491,7 @@ internal fun FolderTile(
                                 ImportedFolderOrganizationPolicy.parentGroupKey(
                                     summary.folder.sourcePath,
                                 ),
+                                rootFolderName,
                             )
                             DropdownMenuItem(
                                 text = {
@@ -563,7 +577,7 @@ internal fun FolderTile(
                     text = displayName,
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(Spacing.s4))
@@ -645,7 +659,7 @@ internal fun FolderGroupHeader(
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             AppTextButton(

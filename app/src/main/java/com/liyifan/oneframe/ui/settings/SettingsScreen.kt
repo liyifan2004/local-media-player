@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）；依赖同包 SettingsHelpSection、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；offlineMode 仅由 LaunchedEffect 单点同步 UpdateManager，应用图标仅在样式值变化后应用，切换失败时回滚上次样式并 Snackbar 提示；主界面为分类入口概览，每行显示当前值摘要；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签摘要数量与 observeHiddenCount 隐藏计数、observeLibraryStats SQL 聚合统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；lastOpenedPage 使用 rememberSaveable 保留返回焦点目标；offlineMode 仅由 LaunchedEffect 单点同步 UpdateManager，应用图标仅在样式值变化后应用，切换失败时回滚上次样式并 Snackbar 提示；主界面为分类入口概览，每行显示当前值摘要（摘要允许两行不裁切，复数汇总使用 plurals）；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据/帮助与功能说明页的选项组均带 selectableGroup 与区块描述语义；内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后；内容区以 widthIn(max = 840dp) 居中替代根级 BoxWithConstraints；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -338,7 +339,7 @@ private fun SettingsScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.OVERVIEW) }
-    var lastOpenedPage by remember { mutableStateOf<SettingsPage?>(null) }
+    var lastOpenedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val overviewFocusTarget = lastOpenedPage ?: SettingsPage.APPEARANCE
     val overviewFocusRequester = rememberInitialScreenFocusRequester(
         isReady = page == SettingsPage.OVERVIEW,
@@ -415,7 +416,12 @@ private fun SettingsScreen(
         if (settings.autoPipEnabled) onText else offText,
     )
     val librarySummary = if (tagCount != null && hiddenCount != null) {
-        stringResource(R.string.settings_library_summary_format, tagCount, hiddenCount)
+        pluralStringResource(
+            R.plurals.settings_library_summary_format,
+            tagCount,
+            tagCount,
+            hiddenCount,
+        )
     } else {
         stringResource(R.string.settings_library_summary_unavailable)
     }
@@ -717,7 +723,8 @@ private fun SettingsScreen(
                                     FlowRow(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .selectableGroup(),
+                                            .selectableGroup()
+                                            .semantics { contentDescription = speedScopeTitle },
                                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                     ) {
@@ -770,15 +777,17 @@ private fun SettingsScreen(
                                 ) {
                                 SettingsCard(contentPadding = PaddingValues(horizontal = Spacing.s12, vertical = Spacing.s4)) {
                                     Column {
+                                        val doubleTapTitle = stringResource(R.string.settings_double_tap_title)
                                         SettingLabel(
-                                            title = stringResource(R.string.settings_double_tap_title),
+                                            title = doubleTapTitle,
                                             subtitle = stringResource(R.string.settings_double_tap_subtitle),
                                         )
                                         Spacer(Modifier.height(Spacing.s8))
                                         FlowRow(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .selectableGroup(),
+                                                .selectableGroup()
+                                                .semantics { contentDescription = doubleTapTitle },
                                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         ) {
@@ -832,7 +841,8 @@ private fun SettingsScreen(
                                     FlowRow(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .selectableGroup(),
+                                            .selectableGroup()
+                                            .semantics { contentDescription = subtitleSizeTitle },
                                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                     ) {
@@ -864,7 +874,8 @@ private fun SettingsScreen(
                                     FlowRow(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .selectableGroup(),
+                                            .selectableGroup()
+                                            .semantics { contentDescription = subtitleBackgroundTitle },
                                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                     ) {
@@ -1034,15 +1045,17 @@ private fun SettingsScreen(
                             }
                             item(key = "advanced-playback-card") {
                                 SettingsCard {
+                                    val resumeRewindTitle = stringResource(R.string.settings_resume_rewind_title)
                                     SettingLabel(
-                                        title = stringResource(R.string.settings_resume_rewind_title),
+                                        title = resumeRewindTitle,
                                         subtitle = stringResource(R.string.settings_resume_rewind_subtitle),
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
                                     FlowRow(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .selectableGroup(),
+                                                .selectableGroup()
+                                                .semantics { contentDescription = resumeRewindTitle },
                                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         ) {
@@ -1257,7 +1270,7 @@ private fun SettingsCategoryRow(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }

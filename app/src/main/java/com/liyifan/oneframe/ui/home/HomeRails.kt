@@ -245,7 +245,7 @@ internal fun FavoriteCard(
             text = item.title,
             style = MaterialTheme.typography.titleSmall.tabular(),
             color = appColors.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
@@ -253,7 +253,7 @@ internal fun FavoriteCard(
             text = metaLabel,
             style = MaterialTheme.typography.bodySmall.tabular(),
             color = appColors.textTertiary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (progress > 0f && item.durationMs > 0L) {
@@ -343,7 +343,7 @@ internal fun RecentCard(
             text = item.title,
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(AppSpacing.tightGap))

@@ -50,29 +50,65 @@
     <string name="folder_unfavorite_selected">取消收藏所选</string>
     <string name="folder_rename_selected_state_description">重命名所选媒体的显示标题</string>
     <string name="folder_rename_title_content_description">重命名标题</string>
-    <string name="folder_tags_selected_state_description">为所选 %1$d 项管理标签</string>
+    <plurals name="folder_tags_selected_state_description">
+        <item quantity="one">为所选 %1$d 项管理标签</item>
+        <item quantity="other">为所选 %1$d 项管理标签</item>
+    </plurals>
     <string name="folder_tags_content_description">标签</string>
-    <string name="folder_mark_unwatched_selected_state_description">将所选 %1$d 项标记为未播放</string>
+    <plurals name="folder_mark_unwatched_selected_state_description">
+        <item quantity="one">将所选 %1$d 项标记为未播放</item>
+        <item quantity="other">将所选 %1$d 项标记为未播放</item>
+    </plurals>
     <string name="folder_mark_unwatched_content_description">标记为未播放</string>
-    <string name="folder_mark_unwatched_success_format">已将 %1$d 项标记为未播放</string>
+    <plurals name="folder_mark_unwatched_success_format">
+        <item quantity="one">已将 %1$d 项标记为未播放</item>
+        <item quantity="other">已将 %1$d 项标记为未播放</item>
+    </plurals>
     <string name="folder_mark_unwatched_failed">重置播放状态失败，请重试</string>
     <string name="folder_mark_unwatched_dialog_title">标记为未播放？</string>
-    <string name="folder_mark_unwatched_dialog_message">将清零所选 %1$d 项的播放进度，并将这些条目移出播放历史。此操作不可撤销。</string>
-    <string name="folder_mark_unwatched_dialog_confirm_state_description">清零所选 %1$d 项进度并移出播放历史，不可撤销</string>
+    <plurals name="folder_mark_unwatched_dialog_message">
+        <item quantity="one">将清零所选 %1$d 项的播放进度，并将这些条目移出播放历史。此操作不可撤销。</item>
+        <item quantity="other">将清零所选 %1$d 项的播放进度，并将这些条目移出播放历史。此操作不可撤销。</item>
+    </plurals>
+    <plurals name="folder_mark_unwatched_dialog_confirm_state_description">
+        <item quantity="one">清零所选 %1$d 项进度并移出播放历史，不可撤销</item>
+        <item quantity="other">清零所选 %1$d 项进度并移出播放历史，不可撤销</item>
+    </plurals>
     <string name="folder_mark_unwatched_confirm">标记为未播放</string>
-    <string name="folder_mark_watched_selected_state_description">将所选 %1$d 项标记为已播完</string>
+    <plurals name="folder_mark_watched_selected_state_description">
+        <item quantity="one">将所选 %1$d 项标记为已播完</item>
+        <item quantity="other">将所选 %1$d 项标记为已播完</item>
+    </plurals>
     <string name="folder_mark_watched_content_description">标记为已播完</string>
-    <string name="folder_mark_watched_success_format">已将 %1$d 项标记为已播完</string>
+    <plurals name="folder_mark_watched_success_format">
+        <item quantity="one">已将 %1$d 项标记为已播完</item>
+        <item quantity="other">已将 %1$d 项标记为已播完</item>
+    </plurals>
     <string name="folder_mark_watched_failed">标记播放状态失败，请重试</string>
-    <string name="folder_hide_selected_state_description">隐藏所选 %1$d 项</string>
+    <plurals name="folder_hide_selected_state_description">
+        <item quantity="one">隐藏所选 %1$d 项</item>
+        <item quantity="other">隐藏所选 %1$d 项</item>
+    </plurals>
     <string name="folder_hide_content_description">隐藏</string>
-    <string name="folder_hide_success_format">已隐藏 %1$d 项，可在 设置 &gt; 媒体库 &gt; 隐藏的媒体 中恢复</string>
+    <plurals name="folder_hide_success_format">
+        <item quantity="one">已隐藏 %1$d 项，可在 设置 &gt; 媒体库 &gt; 隐藏的媒体 中恢复</item>
+        <item quantity="other">已隐藏 %1$d 项，可在 设置 &gt; 媒体库 &gt; 隐藏的媒体 中恢复</item>
+    </plurals>
     <string name="folder_hide_failed">隐藏操作失败，请重试</string>
-    <string name="folder_remove_selected_state_description">从媒体库移除所选 %1$d 项</string>
+    <plurals name="folder_remove_selected_state_description">
+        <item quantity="one">从媒体库移除所选 %1$d 项</item>
+        <item quantity="other">从媒体库移除所选 %1$d 项</item>
+    </plurals>
     <string name="folder_remove_content_description">移除</string>
     <string name="folder_remove_dialog_title">移除所选媒体？</string>
-    <string name="folder_remove_dialog_message">仅从应用媒体库移除所选 %1$d 项，不会删除设备上的原始文件。</string>
-    <string name="folder_remove_dialog_confirm_state_description">从媒体库移除所选 %1$d 项，保留设备原始文件</string>
+    <plurals name="folder_remove_dialog_message">
+        <item quantity="one">仅从应用媒体库移除所选 %1$d 项，不会删除设备上的原始文件。</item>
+        <item quantity="other">仅从应用媒体库移除所选 %1$d 项，不会删除设备上的原始文件。</item>
+    </plurals>
+    <plurals name="folder_remove_dialog_confirm_state_description">
+        <item quantity="one">从媒体库移除所选 %1$d 项，保留设备原始文件</item>
+        <item quantity="other">从媒体库移除所选 %1$d 项，保留设备原始文件</item>
+    </plurals>
     <string name="folder_remove_confirm">移除</string>
     <string name="folder_cancel">取消</string>
     <string name="folder_filter_empty_tag_description">当前标签「%1$s」筛选下没有匹配项，清除筛选可查看全部媒体。</string>
@@ -133,7 +169,10 @@
     <string name="folder_playlist_import_title">导入播放列表</string>
     <string name="folder_playlist_import_confirm_pane_title">播放列表导入确认</string>
     <string name="folder_playlist_import_confirm_note">确认后将按播放列表顺序播放已匹配条目</string>
-    <string name="folder_playlist_import_start_state_description">按播放列表顺序播放已匹配的 %1$d 个条目</string>
+    <plurals name="folder_playlist_import_start_state_description">
+        <item quantity="one">按播放列表顺序播放已匹配的 %1$d 个条目</item>
+        <item quantity="other">按播放列表顺序播放已匹配的 %1$d 个条目</item>
+    </plurals>
     <string name="folder_playlist_import_start">开始播放</string>
     <string name="folder_playlist_import_dismiss_state_description">关闭弹窗，不播放播放列表</string>
     <string name="folder_undo">撤销</string>
@@ -152,24 +191,45 @@
     <string name="folder_rename_title_error_failed">标题更新失败，请重试</string>
     <string name="folder_title_renamed">标题已更新</string>
     <string name="folder_removal_none_found">所选媒体已不在媒体库中</string>
-    <string name="folder_removal_partial_format">已移除 %1$d 项媒体，另有 %2$d 项未找到</string>
-    <string name="folder_removal_success_format">已从媒体库移除 %1$d 项媒体</string>
+    <plurals name="folder_removal_partial_format">
+        <item quantity="one">已移除 %1$d 项媒体，另有 %2$d 项未找到</item>
+        <item quantity="other">已移除 %1$d 项媒体，另有 %2$d 项未找到</item>
+    </plurals>
+    <plurals name="folder_removal_success_format">
+        <item quantity="one">已从媒体库移除 %1$d 项媒体</item>
+        <item quantity="other">已从媒体库移除 %1$d 项媒体</item>
+    </plurals>
     <string name="folder_removal_failed">移除失败，请重试</string>
-    <string name="folder_restore_success_format">已恢复 %1$d 项媒体</string>
+    <plurals name="folder_restore_success_format">
+        <item quantity="one">已恢复 %1$d 项媒体</item>
+        <item quantity="other">已恢复 %1$d 项媒体</item>
+    </plurals>
     <string name="folder_restore_failed">恢复失败，请重试</string>
-    <string name="folder_favorite_success_format">已收藏 %1$d 项</string>
-    <string name="folder_unfavorite_success_format">已取消收藏 %1$d 项</string>
+    <plurals name="folder_favorite_success_format">
+        <item quantity="one">已收藏 %1$d 项</item>
+        <item quantity="other">已收藏 %1$d 项</item>
+    </plurals>
+    <plurals name="folder_unfavorite_success_format">
+        <item quantity="one">已取消收藏 %1$d 项</item>
+        <item quantity="other">已取消收藏 %1$d 项</item>
+    </plurals>
     <string name="folder_favorite_failed">收藏操作失败，请重试</string>
     <string name="folder_tag_load_failed">标签加载失败，请重试</string>
     <string name="folder_tag_update_failed">标签更新失败，请重试</string>
     <string name="folder_playlist_export_failed">导出播放列表失败，请重试</string>
-    <string name="folder_playlist_export_success_format">已导出 %1$d 个条目到播放列表</string>
+    <plurals name="folder_playlist_export_success_format">
+        <item quantity="one">已导出 %1$d 个条目到播放列表</item>
+        <item quantity="other">已导出 %1$d 个条目到播放列表</item>
+    </plurals>
     <string name="folder_playlist_import_failed">读取播放列表失败，请重试</string>
     <string name="folder_playlist_import_too_large">播放列表文件过大</string>
     <string name="folder_playlist_import_no_match">播放列表中没有匹配当前文件夹的媒体。外部设备导出的列表仅支持按文件名匹配，本应用导出的列表可通过 URI 精确匹配。</string>
     <string name="folder_tag_filter_removed">该标签已被删除，已清除筛选</string>
     <string name="folder_filter_empty_no_direct_description">当前筛选下没有直属媒体，可进入子文件夹查看，或清除筛选。</string>
-    <string name="folder_mark_watched_partial_format">已将 %1$d 项标记为已播完，%2$d 项因时长未知未处理</string>
+    <plurals name="folder_mark_watched_partial_format">
+        <item quantity="one">已将 %1$d 项标记为已播完，%2$d 项因时长未知未处理</item>
+        <item quantity="other">已将 %1$d 项标记为已播完，%2$d 项因时长未知未处理</item>
+    </plurals>
     <string name="folder_mark_watched_unknown_duration">所选媒体时长未知，无法标记为已播完</string>
     <string name="folder_tag_preset_create_format">＋ %1$s（新建）</string>
     <string name="folder_more_actions">更多操作</string>
@@ -184,9 +244,15 @@
     <string name="folder_filter_summary_format">当前筛选：%1$s</string>
     <string name="folder_filter_summary_tag_format">标签 %1$s</string>
     <string name="folder_filter_summary_separator">、</string>
-    <string name="folder_playlist_import_fallback_note_format">其中 %1$d 项按文件名匹配</string>
+    <plurals name="folder_playlist_import_fallback_note_format">
+        <item quantity="one">其中 %1$d 项按文件名匹配</item>
+        <item quantity="other">其中 %1$d 项按文件名匹配</item>
+    </plurals>
     <string name="folder_playlist_import_unmatched_list_title">未匹配条目：</string>
-    <string name="folder_playlist_import_unmatched_more_format">另有 %1$d 项未显示</string>
+    <plurals name="folder_playlist_import_unmatched_more_format">
+        <item quantity="one">另有 %1$d 项未显示</item>
+        <item quantity="other">另有 %1$d 项未显示</item>
+    </plurals>
 
     <plurals name="folder_count_format">
         <item quantity="one">%1$d 个</item>
@@ -272,4 +338,6 @@
         <item quantity="one">已选 %1$d 个媒体。点击标签切换：全部未选中时全部添加，部分选中时点击也会全部添加，全部选中时点击全部移除。</item>
         <item quantity="other">已选 %1$d 个媒体。点击标签切换：全部未选中时全部添加，部分选中时点击也会全部添加，全部选中时点击全部移除。</item>
     </plurals>
+    <string name="folder_favorite_add_title_format">收藏「%1$s」</string>
+    <string name="folder_favorite_remove_title_format">取消收藏「%1$s」</string>
 </resources>

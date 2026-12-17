@@ -55,7 +55,10 @@
     <string name="import_permission_skip">Not now, back to library</string>
     <string name="import_clear_search_text">Clear search text</string>
     <string name="import_selected_names_preview_format">Selected: %1$s</string>
-    <string name="import_selected_names_more_format">%1$s and %2$d more folders</string>
+    <plurals name="import_selected_names_more_format">
+        <item quantity="one">%1$s and %2$d more folder</item>
+        <item quantity="other">%1$s and %2$d more folders</item>
+    </plurals>
     <string name="import_names_separator">, </string>
     <string name="import_selected_folder_remove">Remove</string>
     <string name="import_selected_folder_remove_description">Deselect %1$s</string>
@@ -138,4 +141,6 @@
         <item quantity="one">Selected folder (%1$d)</item>
         <item quantity="other">Selected folders (%1$d)</item>
     </plurals>
+    <string name="import_scan_cancelled_title">Scan cancelled</string>
+    <string name="import_scan_cancelled_description">Local media has not been scanned yet. Rescan to choose folders to import.</string>
 </resources>

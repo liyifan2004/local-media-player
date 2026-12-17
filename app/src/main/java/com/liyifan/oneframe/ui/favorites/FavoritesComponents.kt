@@ -14,6 +14,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -159,8 +163,9 @@ internal fun FavoritesGroupList(
             ) {
                 SectionHeader(
                     title = favoriteLocationText(group.locationLabel, group.isLibraryRoot),
-                    meta = stringResource(
-                        R.string.favorites_group_item_count,
+                    meta = pluralStringResource(
+                        R.plurals.favorites_group_item_count,
+                        group.entries.size,
                         group.entries.size,
                     ),
                     modifier = Modifier.padding(top = Spacing.s8),
@@ -182,6 +187,7 @@ internal fun FavoritesGroupList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FavoriteRow(
     entry: FavoriteEntry,
@@ -214,6 +220,7 @@ private fun FavoriteRow(
                 .clip(MaterialTheme.shapes.small)
                 .clickable(
                     onClickLabel = stringResource(R.string.favorites_play_action),
+                    role = Role.Button,
                     onClick = onClick,
                 )
                 .semantics(mergeDescendants = true) {}
@@ -258,7 +265,7 @@ private fun FavoriteRow(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(Spacing.s4))
@@ -266,7 +273,7 @@ private fun FavoriteRow(
                     text = favoriteLocationText(entry.locationLabel, entry.isLibraryRoot),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (progressLabel != null) {
@@ -280,9 +287,10 @@ private fun FavoriteRow(
                     )
                 }
                 Spacer(Modifier.height(Spacing.s4))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s4),
                 ) {
                     WatchStatusBadge(
                         positionMs = item.positionMs,
@@ -299,7 +307,7 @@ private fun FavoriteRow(
         ) {
             Icon(
                 imageVector = AppIcons.VisibilityOff,
-                contentDescription = stringResource(R.string.favorites_hide_media),
+                contentDescription = stringResource(R.string.favorites_hide_media_format, item.title),
                 tint = appColors.textTertiary,
                 modifier = Modifier.size(AppIconSize.s24),
             )
@@ -310,7 +318,7 @@ private fun FavoriteRow(
         ) {
             Icon(
                 imageVector = AppIcons.Star,
-                contentDescription = stringResource(R.string.favorites_remove_favorite),
+                contentDescription = stringResource(R.string.favorites_remove_favorite_format, item.title),
                 tint = appColors.accent,
                 modifier = Modifier.size(AppIconSize.s24),
             )

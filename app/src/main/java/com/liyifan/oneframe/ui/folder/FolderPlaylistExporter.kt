@@ -32,8 +32,9 @@ internal fun rememberFolderPlaylistExport(
     val controller = rememberM3uPlaylistExport { result ->
         onMessage(
             when (result) {
-                is M3uPlaylistExportResult.Success -> context.getString(
-                    R.string.folder_playlist_export_success_format,
+                is M3uPlaylistExportResult.Success -> context.resources.getQuantityString(
+                    R.plurals.folder_playlist_export_success_format,
+                    result.entryCount,
                     result.entryCount,
                 )
                 M3uPlaylistExportResult.Failure ->

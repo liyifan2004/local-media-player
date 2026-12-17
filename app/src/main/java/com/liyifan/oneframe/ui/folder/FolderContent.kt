@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BoxWithConstraints、LazyVerticalGrid/LazyColumn/布局/PaddingValues/LaunchedEffect/DisposableEffect）、ui.focus.focusRestorer、Material3 组件（EmptyState）、图标（FilterList/SearchOff）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderUiState、FolderMediaItems（SubfolderGridTile、MediaGridTile、SubfolderListRow、MediaListRow）；依赖 data.MediaItemEntity、domain（ScreenLayoutPolicy、FolderSearchPolicy）、ui.theme、ui.components（SectionHeader、EmptyState、AppPrimaryButton、AppSecondaryButton、rememberTelevisionDevice）
 [OUTPUT]: 导出内部 FolderGridContent、FolderListContent（均接收 Scaffold innerPadding 作为 contentPadding 基准）；文件内私有 FilterEmptyState、SearchEmptyState
-[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态。不持有业务状态。
+[POS]: ui/folder 的目录内容渲染层。按网格或列表双视图排列文件夹段与媒体段，列表保留组合不重建并挂 focusRestorer，按 scrollKey 保存/恢复滚动位置；以 BoxWithConstraints 可用宽度计算网格列数（TV 使用更宽最小瓦片宽度），contentPadding 叠加 Scaffold innerPadding 使内容可滚到系统栏后；所有列表项与标题项区分 contentType；多选态下禁用子文件夹点击与聚焦；搜索无结果展示清除搜索/筛选空态；筛选激活且无直属结果时展示清除筛选空态，两类空态均带 polite liveRegion。不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -32,6 +32,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
@@ -65,7 +68,7 @@ private fun FilterEmptyState(
         icon = AppIcons.FilterList,
         title = stringResource(R.string.folder_filter_empty_title),
         description = description,
-        modifier = modifier,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         action = {
             AppSecondaryButton(text = stringResource(R.string.folder_clear_filters), onClick = onClearFilters)
         },
@@ -91,7 +94,7 @@ private fun SearchEmptyState(
         icon = AppIcons.SearchOff,
         title = stringResource(R.string.folder_search_empty_title),
         description = description,
-        modifier = modifier,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         action = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AppPrimaryButton(text = stringResource(R.string.folder_clear_search), onClick = onClearSearch)

@@ -1,11 +1,19 @@
 /*
 [INPUT]: 依赖 Compose Material3（Scaffold、MaterialTheme、Text）、foundation LazyColumn/布局、ui.focus.focusRestorer、lifecycle-runtime-compose（collectAsStateWithLifecycle、viewModel）、ui.platform.LocalContext、ui.res.stringResource、R.string.hidden_* 与 home_cancel 资源；依赖同包 HiddenMediaViewModel/HiddenMediaUiState/HiddenMediaMessage；依赖 ui.settings.LocalMediaRepository、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTopBar、AppTextButton、DelayedLoadingIndicator、EmptyState、MediaThumbnail、rememberInitialScreenFocusRequester、initialFocusGroup、AppPrimaryButton、AppSnackbarHost）、ui.theme、ui.formatDuration、domain.MediaType
 [OUTPUT]: 导出 HiddenMediaRoute 与 HiddenMediaScreen 可组合函数
-[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；TV/键盘输入下空态聚焦顶栏返回按钮、列表聚焦首个取消隐藏按钮。
+[POS]: ui/hidden 的唯一页面。HiddenMediaRoute 用 HiddenMediaViewModel 持有加载/取消隐藏/全部恢复与错误处理，消息先消费再展示；HiddenMediaScreen 按加载/错误/空态/列表渲染，错误态提供重试，取消隐藏按钮在操作中禁用；页面以 paneTitle 标注、列表挂 focusRestorer 与 contentType，并通过 contentPadding 消费 Scaffold 内边距使内容可滚到系统栏后；由 AppNavHost 的 hidden 路由挂载，从设置页「隐藏的媒体」入口进入；空态提供返回媒体库操作；TV/键盘输入下首次进入空态聚焦返回操作、列表聚焦首个取消隐藏按钮，返回页面不覆盖焦点记忆；数量文案使用复数资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.hidden
+
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
+
+import androidx.compose.ui.focus.FocusRequester
+
+import androidx.compose.runtime.withFrameNanos
+
+import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
@@ -55,6 +64,7 @@ import com.liyifan.oneframe.ui.theme.OneFrameTheme
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
+import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -86,10 +96,15 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            val text = if (message.args.isEmpty()) {
-                context.getString(message.resId)
-            } else {
-                context.getString(message.resId, *message.args.toTypedArray())
+            val quantity = message.quantity
+            val text = when {
+                quantity != null -> context.resources.getQuantityString(
+                    message.resId,
+                    quantity,
+                    *message.args.toTypedArray(),
+                )
+                message.args.isEmpty() -> context.getString(message.resId)
+                else -> context.getString(message.resId, *message.args.toTypedArray())
             }
             snackbarHostState.showSnackbar(text)
         }
@@ -131,8 +146,9 @@ fun HiddenMediaRoute(onBack: () -> Unit) {
             },
             text = {
                 Text(
-                    text = stringResource(
-                        R.string.hidden_unhide_all_confirm_message,
+                    text = pluralStringResource(
+                        R.plurals.hidden_unhide_all_confirm_message,
+                        ids.size,
                         ids.size,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -188,7 +204,7 @@ internal fun HiddenMediaScreen(
         items.isEmpty() -> "empty"
         else -> "list"
     }
-    val initialFocusRequester = rememberInitialScreenFocusRequester(
+    val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = !isLoading,
         key = initialFocusKey,
     )
@@ -200,11 +216,7 @@ internal fun HiddenMediaScreen(
             AppTopBar(
                 title = pageTitle,
                 onBack = onBack,
-                modifier = if (initialFocusKey == "empty") {
-                    Modifier.initialFocusGroup(initialFocusRequester)
-                } else {
-                    Modifier
-                },
+
                 actions = {
                     if (items.isNotEmpty()) {
                         AppTextButton(
@@ -273,6 +285,13 @@ internal fun HiddenMediaScreen(
                         icon = AppIcons.VisibilityOff,
                         title = stringResource(R.string.hidden_empty_title),
                         description = stringResource(R.string.hidden_empty_description),
+                        action = {
+                            AppSecondaryButton(
+                                text = stringResource(R.string.hidden_back_to_library),
+                                onClick = onBack,
+                                modifier = Modifier.focusRequester(initialFocusRequester),
+                            )
+                        },
                     )
                 }
             }
@@ -314,6 +333,28 @@ internal fun HiddenMediaScreen(
     }
 }
 
+
+/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+@Composable
+private fun rememberFirstEntryFocusRequester(
+    isReady: Boolean,
+    key: Any? = Unit,
+): FocusRequester {
+    val enabled = rememberTelevisionOrKeyboardInput()
+    val requester = remember { FocusRequester() }
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled, isReady, key) {
+        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isFailure) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+        consumed = true
+    }
+    return requester
+}
+
 @Composable
 private fun HiddenMediaRow(
     item: MediaItemEntity,
@@ -344,7 +385,7 @@ private fun HiddenMediaRow(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))

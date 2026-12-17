@@ -14,7 +14,10 @@
     <string name="favorites_filter_video">Video</string>
     <string name="favorites_filter_audio">Audio</string>
     <string name="favorites_filter_chip_label_with_count">%1$s %2$d</string>
-    <string name="favorites_group_item_count">%1$d items</string>
+    <plurals name="favorites_group_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="favorites_location_library">Media library</string>
     <string name="favorites_progress_watched_with_duration">Played %1$s / %2$s</string>
     <string name="favorites_progress_watched">Played %1$s</string>
@@ -22,10 +25,13 @@
     <string name="favorites_remove_favorite">Remove from favorites</string>
     <string name="favorites_tag_chip_label">Tag</string>
     <string name="favorites_tag_chip_label_with_name">Tag: %1$s</string>
-    <string name="favorites_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
-    <string name="favorites_tag_state_unselected">No tag filter selected. Tap to choose a tag.</string>
+    <string name="favorites_tag_state_selected">Current tag: %1$s. Tap to open the tag menu.</string>
+    <string name="favorites_tag_state_unselected">All tags shown. Tap to open the tag menu.</string>
     <string name="favorites_all_tags">All Tags</string>
-    <string name="favorites_tag_item_count">%1$d items</string>
+    <plurals name="favorites_tag_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="favorites_selected">Selected</string>
     <string name="favorites_sort_field_name">Name</string>
     <string name="favorites_sort_field_added_at">Date added</string>
@@ -36,17 +42,32 @@
     <string name="favorites_sort_direction_desc">Descending</string>
     <string name="favorites_sort_state_description">Sorted by %1$s, %2$s</string>
     <string name="favorites_sort_content_description">Sort by</string>
-    <string name="favorites_play_queue_state_description">%1$d visible favorites. You can play all, shuffle, or export a playlist.</string>
+    <plurals name="favorites_play_queue_state_description">
+        <item quantity="one">%1$d visible favorite. You can play all, shuffle, or export a playlist.</item>
+        <item quantity="other">%1$d visible favorites. You can play all, shuffle, or export a playlist.</item>
+    </plurals>
     <string name="favorites_play_queue_content_description">Play or export playlist</string>
     <string name="favorites_play_all">Play all</string>
-    <string name="favorites_play_all_state_description">Play all %1$d favorites in the current sort order</string>
+    <plurals name="favorites_play_all_state_description">
+        <item quantity="one">Play all %1$d favorite in the current sort order</item>
+        <item quantity="other">Play all %1$d favorites in the current sort order</item>
+    </plurals>
     <string name="favorites_shuffle_all">Shuffle</string>
-    <string name="favorites_shuffle_all_state_description">Shuffle and play all %1$d favorites</string>
+    <plurals name="favorites_shuffle_all_state_description">
+        <item quantity="one">Shuffle and play all %1$d favorite</item>
+        <item quantity="other">Shuffle and play all %1$d favorites</item>
+    </plurals>
     <string name="favorites_export_playlist">Export M3U playlist</string>
-    <string name="favorites_export_playlist_state_description">Export the %1$d visible favorites to an M3U playlist file</string>
+    <plurals name="favorites_export_playlist_state_description">
+        <item quantity="one">Export the %1$d visible favorite to an M3U playlist file</item>
+        <item quantity="other">Export the %1$d visible favorites to an M3U playlist file</item>
+    </plurals>
     <string name="favorites_export_playlist_state_exporting">Exporting playlist</string>
     <string name="favorites_export_source_name">Favorites</string>
-    <string name="favorites_export_playlist_success_format">Exported %1$d items to playlist</string>
+    <plurals name="favorites_export_playlist_success_format">
+        <item quantity="one">Exported %1$d item to playlist</item>
+        <item quantity="other">Exported %1$d items to playlist</item>
+    </plurals>
     <string name="favorites_export_playlist_failed">Failed to export playlist. Try again.</string>
     <string name="favorites_message_removed">Removed from favorites</string>
     <string name="favorites_message_restored_format">Restored “%1$s” to favorites</string>
@@ -59,9 +80,17 @@
     <string name="favorites_message_remove_failed">Failed to remove favorite. Try again.</string>
     <string name="favorites_clear_all_action">Clear all favorites</string>
     <string name="favorites_clear_all_dialog_title">Clear all favorites?</string>
-    <string name="favorites_clear_all_dialog_message">This removes all %1$d favorites. Media files and playback progress are not deleted.</string>
+    <plurals name="favorites_clear_all_dialog_message">
+        <item quantity="one">This removes all %1$d favorite. Media files and playback progress are not deleted.</item>
+        <item quantity="other">This removes all %1$d favorites. Media files and playback progress are not deleted.</item>
+    </plurals>
     <string name="favorites_clear_all_confirm">Clear all</string>
     <string name="favorites_cancel">Cancel</string>
-    <string name="favorites_message_cleared_all_format">Cleared all %1$d favorites</string>
+    <plurals name="favorites_message_cleared_all_format">
+        <item quantity="one">Cleared all %1$d favorite</item>
+        <item quantity="other">Cleared all %1$d favorites</item>
+    </plurals>
     <string name="favorites_message_clear_all_failed">Failed to clear favorites. Try again.</string>
+    <string name="favorites_hide_media_format">Hide %1$s</string>
+    <string name="favorites_remove_favorite_format">Remove %1$s from favorites</string>
 </resources>

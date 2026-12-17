@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（DropdownMenu、DropdownMenuItem、Icon、IconButton、MaterialTheme、Text）、foundation（Box、size、heightIn）、图标 AppIcons.MoreVert/Check/Replay/DeleteOutline/VisibilityOff、semantics（contentDescription、stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖 ui.theme（appColors、tabular）；依赖同包 canMarkWatched、canResetProgress、rowProgressKind、HistoryRowProgressKind；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出 internal 可组合函数 HistoryRowMenu（48dp 更多操作按钮 + 展开的 48dp 项菜单）
-[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载「标记为已播完」（已播完禁用）、「重置进度并移出历史」（无进度且未播完禁用）、「隐藏此媒体」（VisibilityOff）与错误色「从历史中移除」；按钮带「更多操作」描述与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后把焦点归还触发按钮并回调对应动作，不持有业务状态。
+[POS]: ui/history 的行尾操作菜单层。HistoryRow 挂载它承载「标记为已播完」（已播完禁用）、「重置进度并移出历史」（无进度且未播完禁用）、「隐藏此媒体」（VisibilityOff）与错误色「从历史中移除」；按钮可访问名称带媒体标题与行进度 stateDescription（全部取自字符串资源 history_*），菜单关闭后经 returnFocusRequester 归还触发按钮并回调对应动作，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +37,7 @@ import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
 @Composable
 internal fun HistoryRowMenu(
+    title: String,
     positionMs: Long,
     durationMs: Long,
     expanded: Boolean,
@@ -49,7 +49,7 @@ internal fun HistoryRowMenu(
 ) {
     val markWatchedEnabled = canMarkWatched(positionMs, durationMs)
     val resetEnabled = canResetProgress(positionMs, durationMs)
-    val moreActionsLabel = stringResource(R.string.history_more_actions)
+    val moreActionsLabel = stringResource(R.string.history_more_actions_format, title)
     val progressStateLabel = stringResource(
         when (rowProgressKind(positionMs, durationMs)) {
             HistoryRowProgressKind.FINISHED -> R.string.history_state_finished
@@ -57,15 +57,7 @@ internal fun HistoryRowMenu(
             HistoryRowProgressKind.PLAYED -> R.string.history_state_played
         },
     )
-    var openedOnce by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(expanded) {
-        if (expanded) {
-            openedOnce = true
-        } else if (openedOnce) {
-            runCatching { triggerFocusRequester.requestFocus() }
-        }
-    }
     Box {
         AppFocusIconButton(
             onClick = { onExpandedChange(true) },
@@ -87,6 +79,7 @@ internal fun HistoryRowMenu(
         AppDropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
+            returnFocusRequester = triggerFocusRequester,
         ) {
             DropdownMenuItem(
                 text = {

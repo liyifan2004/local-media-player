@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（FlowRow/布局/selectableGroup）、Material3（DropdownMenuItem/Icon/Text/MaterialTheme）、图标 AppIcons.Check、semantics（Role/stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components（ChoiceChip、AppDropdownMenu）、ui.theme、domain（MediaSearchFilter、TagSummary）
 [OUTPUT]: 导出内部 FilterChips 横向筛选行、mediaSearchFilterLabel 可组合标签映射与文件内私有 TagFilterChip、TagFilterMenuOption
-[POS]: ui/search 的筛选控件层。FilterChips 以 FlowRow 换行渲染标签下拉入口（固定行首）＋类型单选芯片（内层 selectableGroup 单选组）＋收藏开关芯片（Role.Switch），避免窄屏裁切；全部芯片 48dp 最小触达，标签芯片显示「标签：名称」并含语义描述，无标签时隐藏标签入口，标签菜单关闭后把焦点归还触发芯片；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的筛选控件层。FilterChips 以 FlowRow 换行渲染标签下拉入口（固定行首）＋类型单选芯片（内层 selectableGroup 单选组）＋收藏开关芯片（Role.Switch），避免窄屏裁切；全部芯片 48dp 最小触达，标签芯片为 Role.Button，显示「标签：名称」并以「打开标签菜单」描述当前筛选，无标签时隐藏标签入口，经 AppDropdownMenu returnFocusRequester 在菜单关闭后归还触发芯片焦点；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -143,20 +143,13 @@ private fun TagFilterChip(
         stringResource(R.string.search_tag_state_unselected)
     }
     var menuExpanded by remember { mutableStateOf(false) }
-    var openedOnce by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(menuExpanded) {
-        if (menuExpanded) {
-            openedOnce = true
-        } else if (openedOnce) {
-            runCatching { triggerFocusRequester.requestFocus() }
-        }
-    }
     Box {
         ChoiceChip(
             text = chipText,
             selected = selectedTag != null,
             onClick = { menuExpanded = true },
+            role = Role.Button,
             modifier = Modifier
                 .heightIn(min = AppComponentTokens.TouchTarget)
                 .focusRequester(triggerFocusRequester)
@@ -168,6 +161,7 @@ private fun TagFilterChip(
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = triggerFocusRequester,
         ) {
             TagFilterMenuOption(
                 text = stringResource(R.string.search_all_tags),
@@ -181,7 +175,11 @@ private fun TagFilterChip(
             tags.forEach { tag ->
                 TagFilterMenuOption(
                     text = tag.name,
-                    trailingText = stringResource(R.string.search_tag_media_count_format, tag.mediaCount),
+                    trailingText = pluralStringResource(
+                        R.plurals.search_tag_media_count_format,
+                        tag.mediaCount,
+                        tag.mediaCount,
+                    ),
                     selected = tag.id == selectedTagId,
                     onClick = {
                         menuExpanded = false

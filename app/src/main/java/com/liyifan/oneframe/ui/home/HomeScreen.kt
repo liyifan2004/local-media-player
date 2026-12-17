@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarDuration/SnackbarResult）、图标、foundation、lifecycle-runtime-compose、ui.platform.LocalContext、pluralStringResource/stringResource 与 R.string/R.plurals 首页资源；依赖同包 HomeViewModel、HomeUiState、HomeMessage、HomeComponents、HomeRails、HomeDialogs、NetworkMediaDialog；依赖 ui.player（ExternalMediaHandoff、ExternalMediaRequest）、ui.focus、ui.components（AppTopBar、AppTextButton、AppSnackbarHost、HomeSkeletonPlaceholder、rememberInitialScreenFocusRequester、initialFocusGroup、rememberTelevisionDevice）、ui.theme、domain
 [OUTPUT]: 导出 HomeRoute 与 internal HomeScreen（snackbarHost 槽位参数）；HomeRoute 接收 onFavoritesClick 跳转收藏聚合页、onOpenNetworkMedia 导航到播放页与 importResultSourcePaths 用于「打开」导入结果
-[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与加载骨架 liveRegion，空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
+[POS]: ui/home 的首页入口与骨架。HomeRoute 收集状态并连接清空/移除/重命名/整理弹窗、网络媒体底部弹层（关闭归还触发按钮焦点）与 Snackbar；导入结果先消费再展示，并能按回传 sourcePaths 在结果文件夹存在时提供「打开」动作直达目录；扫描与清空最近消息先消费再展示，可撤销消息提供「撤销」动作；HomeScreen 以 BoxWithConstraints 读取窗口宽度计算列数与导航形态（≥600dp 使用 NavigationRail 与底部栏隐藏），更多操作菜单关闭后焦点归还触发按钮，内容列表通过 contentPadding 消费 Scaffold 内边距可滚到系统栏后，支持 Loading/Error/Ready 三态、错误重试、grid contentType、paneTitle 与单一加载骨架 liveRegion（外层不重复播报），首页首次就绪才请求初始焦点（Hero 聚焦主播放按钮、返回不覆盖焦点记忆），空态提供导入与播放网络媒体入口，TV/键盘下按空态/继续观看/首个文件夹/首条轨道请求初始焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,7 +44,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -68,6 +70,7 @@ import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.HomeLibraryPolicy
 import com.liyifan.oneframe.domain.HomeSection
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.NetworkMediaPolicy
 import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppDropdownMenu
@@ -78,7 +81,8 @@ import com.liyifan.oneframe.ui.components.AppTopBar
 import com.liyifan.oneframe.ui.components.HomeSkeletonPlaceholder
 import com.liyifan.oneframe.ui.components.SectionHeader
 import com.liyifan.oneframe.ui.components.initialFocusGroup
-import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
+import com.liyifan.oneframe.ui.components.rememberFocusReturnOnDismiss
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.player.ExternalMediaHandoff
 import com.liyifan.oneframe.ui.player.ExternalMediaRequest
@@ -117,6 +121,13 @@ fun HomeRoute(
     val context = LocalContext.current
     val snackbarScope = rememberCoroutineScope()
     val latestUiState by rememberUpdatedState(uiState)
+    val rootFolderLabel = stringResource(R.string.home_internal_storage)
+    val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
+    val networkMediaTriggerRequester = remember { FocusRequester() }
+    rememberFocusReturnOnDismiss(
+        visible = showNetworkMediaDialog,
+        restoreRequester = networkMediaTriggerRequester,
+    )
 
     val importOpenLabel = stringResource(R.string.home_import_result_open_action)
     LaunchedEffect(importResultMessage) {
@@ -185,6 +196,7 @@ fun HomeRoute(
         onClearRecentRequest = { showClearRecentDialog = true },
         onNetworkMediaClick = { showNetworkMediaDialog = true },
         onRetryLoad = viewModel::retryLoad,
+        networkMediaTriggerModifier = Modifier.focusRequester(networkMediaTriggerRequester),
     )
 
     if (showNetworkMediaDialog) {
@@ -239,10 +251,15 @@ fun HomeRoute(
     }
 
     pendingExpand?.let { summary ->
-        val displayName = FolderAliasPolicy.displayName(
-            summary.folder.name,
-            summary.folder.sourcePath,
-        )
+        val displayName = if (MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()) {
+            rootFolderLabel
+        } else {
+            FolderAliasPolicy.displayName(
+                summary.folder.name,
+                summary.folder.sourcePath,
+                unnamedFolderFallback,
+            )
+        }
         FolderOrganizeConfirmDialog(
             title = stringResource(R.string.home_expand_confirm_title),
             message = stringResource(R.string.home_expand_confirm_message, displayName),
@@ -263,7 +280,7 @@ fun HomeRoute(
             .orEmpty()
         if (folders.isNotEmpty()) {
             val targetName = group?.title
-                ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentPath)
+                ?: ImportedFolderOrganizationPolicy.mergeTargetName(parentPath, rootFolderLabel)
             val mediaCount = folders.sumOf { it.videoCount + it.audioCount }
             FolderOrganizeConfirmDialog(
                 title = stringResource(R.string.home_merge_confirm_title, targetName),
@@ -307,6 +324,7 @@ internal fun HomeScreen(
     onClearRecentRequest: () -> Unit,
     onNetworkMediaClick: () -> Unit,
     onRetryLoad: () -> Unit = {},
+    networkMediaTriggerModifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val widthDp = maxWidth.value
@@ -332,7 +350,7 @@ internal fun HomeScreen(
         readyState.recentlyPlayed.isNotEmpty() -> "recent"
         else -> "favorites"
     }
-    val initialFocusRequester = rememberInitialScreenFocusRequester(
+    val initialFocusRequester = rememberFirstEntryFocusRequester(
         isReady = readyState != null || uiState is HomeUiState.Error,
         key = initialFocusKey,
     )
@@ -362,7 +380,9 @@ internal fun HomeScreen(
                     if (expandedLayout) {
                         AppTextButton(
                             onClick = onNetworkMediaClick,
-                            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                            modifier = Modifier
+                                .heightIn(min = AppComponentTokens.TouchTarget)
+                                .then(networkMediaTriggerModifier),
                         ) {
                             Icon(
                                 imageVector = AppIcons.Link,
@@ -405,6 +425,7 @@ internal fun HomeScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_network_media)) },
+                                    modifier = Modifier.then(networkMediaTriggerModifier),
                                     onClick = {
                                         moreExpanded = false
                                         onNetworkMediaClick()
@@ -468,15 +489,10 @@ internal fun HomeScreen(
     ) { padding ->
         when (val state = uiState) {
             HomeUiState.Loading -> {
-                val loadingDescription = stringResource(R.string.components_loading)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .semantics {
-                            contentDescription = loadingDescription
-                            liveRegion = LiveRegionMode.Polite
-                        },
+                        .padding(padding),
                 ) {
                     HomeSkeletonPlaceholder(modifier = Modifier.fillMaxSize())
                 }
@@ -546,12 +562,21 @@ internal fun HomeScreen(
                         if (televisionDevice) 280f else 180f,
                     )
                     val expanded = expandedLayout
-                    val folderNames = remember(state.folders) {
+                    val unnamedFolderFallback = stringResource(R.string.settings_stats_unnamed_folder)
+                    val rootFolderName = stringResource(R.string.home_internal_storage)
+                    val folderNames = remember(state.folders, unnamedFolderFallback, rootFolderName) {
                         state.folders.associate { summary ->
-                            summary.folder.id to FolderAliasPolicy.displayName(
-                                summary.folder.name,
-                                summary.folder.sourcePath,
-                            )
+                            summary.folder.id to if (
+                                MediaFolderTree.normalizePath(summary.folder.sourcePath).isEmpty()
+                            ) {
+                                rootFolderName
+                            } else {
+                                FolderAliasPolicy.displayName(
+                                    summary.folder.name,
+                                    summary.folder.sourcePath,
+                                    unnamedFolderFallback,
+                                )
+                            }
                         }
                     }
                     val firstFolderId = (state.folderGroups.firstOrNull()?.folders ?: state.folders)
@@ -608,7 +633,7 @@ internal fun HomeScreen(
                                                         card.primaryItem.parentPath,
                                                     )
                                                 },
-                                                modifier = if (initialFocusKey == "hero") {
+                                                primaryActionModifier = if (initialFocusKey == "hero") {
                                                     Modifier.focusRequester(initialFocusRequester)
                                                 } else {
                                                     Modifier
@@ -770,6 +795,28 @@ internal fun HomeScreen(
         }
     }
     }
+}
+
+
+/** 仅在页面首次就绪时请求一次初始焦点；返回页面时保留焦点记忆，不覆盖焦点恢复。 */
+@Composable
+private fun rememberFirstEntryFocusRequester(
+    isReady: Boolean,
+    key: Any? = Unit,
+): FocusRequester {
+    val enabled = rememberTelevisionOrKeyboardInput()
+    val requester = remember { FocusRequester() }
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled, isReady, key) {
+        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isFailure) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+        consumed = true
+    }
+    return requester
 }
 
 @Preview(showBackground = true, widthDp = 360, heightDp = 720)

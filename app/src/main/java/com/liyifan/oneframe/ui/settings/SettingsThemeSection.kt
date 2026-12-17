@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 foundation（background、border、布局、selectable/selectableGroup、CircleShape）、同包 selectableCardBorder 共用选中描边动画、Material3（Icon、MaterialTheme、Surface、Text）、runtime（Composable、getValue、mutableStateOf、remember、setValue）、ui.layout.onSizeChanged、platform.LocalDensity、semantics（Role、heading、semantics）、ui.res.stringResource 与 R.string 的 settings_theme_* 资源；依赖 domain（AppThemeId、ScreenLayoutPolicy）、ui.theme（AppComponentTokens、AppIconSize、AppSpacing、AppThemePreviewTokens、Spacing、AppColors、appColors、toPalette）、同包 themeTitleRes/themeDescriptionRes
 [OUTPUT]: 导出 ThemeGrid 可组合函数；文件内私有 ThemeCard 与 ThemeMiniPreview
-[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，使用 onSizeChanged 记录实际宽度并交给 ScreenLayoutPolicy.themeGridColumns 计算列数（避免根级 BoxWithConstraints 子组合开销）；ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
+[POS]: ui/settings 的主题网格控件。ThemeGrid 按九套主题的浅色/深色分组渲染 ThemeCard 网格，在 BoxWithConstraints 内按约束宽度交给 ScreenLayoutPolicy.themeGridColumns 首帧即计算列数（无 onSizeChanged 状态回写）；ThemeCard 使用 shapes.medium 与同包 selectableCardBorder 选中描边、RadioButton 语义与装饰 Check 图标（contentDescription=null，选中态由父级 selectable 播报）；ThemeMiniPreview 用 shapes.extraSmall 圆角绘制迷你主题样张，不持有页面状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,6 +10,7 @@ package com.liyifan.oneframe.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,15 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -64,18 +59,12 @@ internal fun ThemeGrid(
         R.string.settings_theme_group_light to themes.filter { it.toPalette().isLight },
         R.string.settings_theme_group_dark to themes.filterNot { it.toPalette().isLight },
     ).filter { it.second.isNotEmpty() }
-    val density = LocalDensity.current
-    var widthDp by remember { mutableStateOf(0) }
-    val columns = if (widthDp <= 0) 2 else ScreenLayoutPolicy.themeGridColumns(widthDp.toFloat())
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .onSizeChanged { size ->
-                val nextWidthDp = (size.width / density.density).toInt()
-                if (nextWidthDp != widthDp) widthDp = nextWidthDp
-            },
-        verticalArrangement = Arrangement.spacedBy(Spacing.s8),
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val columns = ScreenLayoutPolicy.themeGridColumns(maxWidth.value)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s8),
+        ) {
             groups.forEach { (labelRes, groupThemes) ->
                 Text(
                     text = stringResource(labelRes),
@@ -108,6 +97,7 @@ internal fun ThemeGrid(
                     }
                 }
             }
+    }
     }
 }
 

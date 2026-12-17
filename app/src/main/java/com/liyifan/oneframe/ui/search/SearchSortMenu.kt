@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（layout）、Material3（Box/DropdownMenu/DropdownMenuItem/Icon/IconButton/HorizontalDivider/MaterialTheme/Text）、图标（Sort/Check）、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索排序资源、domain（MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 sortFieldLabel、sortDirectionLabel、sortStateDescription 可组合标签映射与 SearchSortMenu 排序菜单入口；文件内私有 SearchSortMenuOption
-[POS]: ui/search 的排序控件层。SearchSortMenu 是 48dp 排序图标按钮，DropdownMenu 列出五个排序字段（每项 48dp 触达与 Check 高亮）及分隔后的升序/降序选项，图标承载当前排序状态语义（如「按名称升序」）；菜单关闭后把焦点归还排序按钮；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。与目录页 ui/folder/FolderControls 的交互保持一致，但独立实现以隔离包边界；只接受状态与回调，不持有业务状态。
+[POS]: ui/search 的排序控件层。SearchSortMenu 是 48dp 排序图标按钮，DropdownMenu 列出五个排序字段（每项 48dp 触达与 Check 高亮）及分隔后的升序/降序选项，图标承载当前排序状态语义（如「按名称升序」）；菜单关闭后经 AppDropdownMenu returnFocusRequester 把焦点归还排序按钮；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。与目录页 ui/folder/FolderControls 的交互保持一致，但独立实现以隔离包边界；只接受状态与回调，不持有业务状态。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,15 +74,7 @@ internal fun SearchSortMenu(
     onSortDirectionChange: (SortDirection) -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    var openedOnce by remember { mutableStateOf(false) }
     val triggerFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(menuExpanded) {
-        if (menuExpanded) {
-            openedOnce = true
-        } else if (openedOnce) {
-            runCatching { triggerFocusRequester.requestFocus() }
-        }
-    }
     val description = sortStateDescription(sortField, sortDirection)
     Box {
         AppFocusIconButton(
@@ -102,6 +93,7 @@ internal fun SearchSortMenu(
         AppDropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
+            returnFocusRequester = triggerFocusRequester,
         ) {
             MediaSortField.entries.forEach { field ->
                 SearchSortMenuOption(

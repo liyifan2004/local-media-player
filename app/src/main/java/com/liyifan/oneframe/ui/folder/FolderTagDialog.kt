@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（selection.triStateToggleable、布局、verticalScroll/imePadding、LazyColumn、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、Icon、MaterialTheme、Text、rememberModalBottomSheetState）、图标（CheckBox、IndeterminateCheckBox、CheckBoxOutlineBlank）、语义（Role、liveRegion、contentDescription、error）、focus、runtime、ui.state.ToggleableState、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖同包 FolderTagUiState、FolderTagError、folderTagErrorMessage；依赖 domain（TagPolicy、TagSelection、TagSummary）、ui.components（AppOutlinedTextField、AppPrimaryButton、AppTextButton、AppSpinner、AppSpinnerDefaults、initialFocusGroup、rememberInitialScreenFocusRequester）、ui.theme
 [OUTPUT]: 导出 internal FolderTagDialog（多选/单媒体打标签底部弹层：预设标签多选芯片（Role.Checkbox；不存在时一键创建并关联）、快速新建输入（持久 label 与 label 配色）与错误提示、标签三态行列表、媒体计数、关闭按钮）
-[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设并标明点击即创建；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态使用 AppSpinner 并带 liveRegion；标签 LazyColumn 显式提供 contentType，标签行三态切换、初始焦点与 focusRestorer 保持不变。
+[POS]: ui/folder 的批量/单媒体标签底部弹层。仅在尚无任何标签时显示快捷预设芯片（clickable Role.Button、文案允许两行）并标明点击即创建；拖拽条取 appColors.outline，标题与预设标题带 heading 语义；新建输入框统一走 AppOutlinedTextField，支持 IME 完成提交并关联 error 语义，失败时聚焦输入框并保留输入；弹层使用 imePadding 避让键盘；加载状态外层单一 liveRegion 播报且 AppSpinner 不重复描述；标签 LazyColumn 显式提供 contentType，标签行三态切换、初始焦点与 focusRestorer 保持不变。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -11,6 +11,7 @@ import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.triStateToggleable
@@ -60,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -136,7 +137,7 @@ internal fun FolderTagDialog(
         sheetState = sheetState,
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
         Column(
@@ -152,6 +153,7 @@ internal fun FolderTagDialog(
                 text = stringResource(R.string.folder_tag_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             Text(
@@ -169,6 +171,7 @@ internal fun FolderTagDialog(
                     text = stringResource(R.string.folder_tag_presets_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = appColors.textSecondary,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(Spacing.s8))
                 val presetNames = listOf(
@@ -269,7 +272,6 @@ internal fun FolderTagDialog(
                             size = AppSpinnerDefaults.MediumSize,
                             strokeWidth = AppSpinnerDefaults.MediumStroke,
                             color = appColors.accent,
-                            modifier = Modifier.semantics { contentDescription = loadingLabel },
                         )
                     }
                 }
@@ -407,11 +409,10 @@ private fun TagPresetChip(
             .clip(shape)
             .background(if (selected) appColors.accent else appColors.surfaceElevated)
             .then(if (selected) Modifier else Modifier.border(AppComponentTokens.CardBorderWidth, appColors.controlBorder, shape))
-            .toggleable(
-                value = selected,
+            .clickable(
                 enabled = enabled,
-                role = Role.Checkbox,
-                onValueChange = { onClick() },
+                role = Role.Button,
+                onClick = onClick,
             )
             .heightIn(min = AppComponentTokens.ChipMinHeight)
             .padding(horizontal = Spacing.s16, vertical = Spacing.s8),
@@ -423,7 +424,7 @@ private fun TagPresetChip(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

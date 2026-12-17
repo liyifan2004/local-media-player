@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -138,8 +139,9 @@ internal fun rememberThumbnailCacheControls(
                         R.string.settings_cache_cleared_size_format,
                         formatCacheSize(outcome.clearedBytes),
                     )
-                    outcome.clearedFiles > 0 -> context.getString(
-                        R.string.settings_cache_cleared_files_format,
+                    outcome.clearedFiles > 0 -> context.resources.getQuantityString(
+                        R.plurals.settings_cache_cleared_files_format,
+                        outcome.clearedFiles,
                         outcome.clearedFiles,
                     )
                     else -> context.getString(R.string.settings_cache_cleared)
@@ -227,8 +229,9 @@ private fun cacheUsageSummary(state: ThumbnailCacheUiState): String {
         state.readFailed -> stringResource(R.string.settings_cache_read_failed)
         usage == null -> stringResource(R.string.settings_cache_empty)
         usage.fileCount == 0 && usage.bytes == 0L -> stringResource(R.string.settings_cache_empty)
-        else -> stringResource(
-            R.string.settings_cache_usage_format,
+        else -> pluralStringResource(
+            R.plurals.settings_cache_usage_format,
+            usage.fileCount,
             formatCacheSize(usage.bytes),
             usage.fileCount,
         )

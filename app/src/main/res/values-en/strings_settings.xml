@@ -133,25 +133,40 @@
 
     <string name="settings_hidden_entry_title">Hidden media</string>
     <string name="settings_hidden_entry_subtitle">Manage hidden items and restore them anytime</string>
-    <string name="settings_hidden_count_format">%1$d hidden</string>
+    <plurals name="settings_hidden_count_format">
+        <item quantity="one">%1$d hidden item</item>
+        <item quantity="other">%1$d hidden items</item>
+    </plurals>
     <string name="settings_tags_entry_title">Tag management</string>
     <string name="settings_tags_entry_subtitle">Create, rename, or delete media tags</string>
-    <string name="settings_tags_count_format">%1$d tags</string>
+    <plurals name="settings_tags_count_format">
+        <item quantity="one">%1$d tag</item>
+        <item quantity="other">%1$d tags</item>
+    </plurals>
     <string name="settings_stats_title">Library stats</string>
     <string name="settings_stats_subtitle">Read-only overview: item count, file size, and imported folders in the current library (excluding hidden media)</string>
     <string name="settings_stats_loading">Calculating…</string>
     <string name="settings_stats_unavailable">Unable to calculate library stats right now</string>
     <string name="settings_stats_total_label">Total media (excluding hidden)</string>
-    <string name="settings_stats_count_format">%1$d items</string>
+    <plurals name="settings_stats_count_format">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="settings_stats_used_label">Total size</string>
     <string name="settings_stats_video_audio_label">Video / audio</string>
     <string name="settings_stats_imported_folders_label">Imported folders</string>
     <string name="settings_stats_empty_no_folders">Your library is empty; no folders have been imported</string>
     <string name="settings_stats_empty_no_media">Your library is empty; imported folders have no media</string>
     <string name="settings_stats_top_folders_label">Largest folders</string>
-    <string name="settings_stats_other_folders_format">%1$d more folders</string>
+    <plurals name="settings_stats_other_folders_format">
+        <item quantity="one">%1$d more folder</item>
+        <item quantity="other">%1$d more folders</item>
+    </plurals>
     <string name="settings_stats_unnamed_folder">Untitled folder</string>
-    <string name="settings_stats_folder_meta_format">%1$d media, %2$s</string>
+    <plurals name="settings_stats_folder_meta_format">
+        <item quantity="one">%1$d media item, %2$s</item>
+        <item quantity="other">%1$d media items, %2$s</item>
+    </plurals>
 
     <string name="settings_missing_media_title">Clean up missing media</string>
     <string name="settings_missing_media_subtitle">Find media entries whose original files were deleted or moved; removes only in-app records and deletes no files from this device</string>
@@ -168,14 +183,29 @@
     <string name="settings_missing_media_all_accessible">All media files are accessible</string>
     <string name="settings_missing_media_unknown_ratio">Cannot check: too many items could not be determined. Make sure media permission is granted.</string>
     <string name="settings_missing_media_open_settings">Open system settings</string>
-    <string name="settings_missing_media_found_format">%1$d missing media items found</string>
-    <string name="settings_missing_media_unknown_none_format">No missing media found; %1$d items could not be determined</string>
+    <plurals name="settings_missing_media_found_format">
+        <item quantity="one">%1$d missing media item found</item>
+        <item quantity="other">%1$d missing media items found</item>
+    </plurals>
+    <plurals name="settings_missing_media_unknown_none_format">
+        <item quantity="one">No missing media found; %1$d item could not be determined</item>
+        <item quantity="other">No missing media found; %1$d items could not be determined</item>
+    </plurals>
     <string name="settings_missing_media_dialog_message">The original files for these items can no longer be accessed. This removes only records from the media library in this app and deletes no files from this device.</string>
-    <string name="settings_missing_media_dialog_message_with_unknown_format">%1$s %2$d more items could not be determined and will stay in the media library.</string>
-    <string name="settings_missing_media_removed_format">Removed %1$d missing items</string>
+    <plurals name="settings_missing_media_dialog_message_with_unknown_format">
+        <item quantity="one">%1$s %2$d more item could not be determined and will stay in the media library.</item>
+        <item quantity="other">%1$s %2$d more items could not be determined and will stay in the media library.</item>
+    </plurals>
+    <plurals name="settings_missing_media_removed_format">
+        <item quantity="one">Removed %1$d missing item</item>
+        <item quantity="other">Removed %1$d missing items</item>
+    </plurals>
     <string name="settings_missing_media_removed_none">No items removed</string>
     <string name="settings_missing_media_removed_missing_suffix_format">, %1$d more not found</string>
-    <string name="settings_missing_media_removed_unknown_suffix_format">, %1$d could not be determined and were not removed</string>
+    <plurals name="settings_missing_media_removed_unknown_suffix_format">
+        <item quantity="one">, %1$d could not be determined and was not removed</item>
+        <item quantity="other">, %1$d could not be determined and were not removed</item>
+    </plurals>
 
     <string name="settings_cache_title">Thumbnail cache</string>
     <string name="settings_cache_subtitle">Thumbnails are cached locally for faster loading; clearing deletes only cache, not media files or playback progress</string>
@@ -183,13 +213,19 @@
     <string name="settings_cache_read_failed">Unable to read cache info</string>
     <string name="settings_cache_retry">Retry</string>
     <string name="settings_cache_empty">No cache</string>
-    <string name="settings_cache_usage_format">Used %1$s, %2$d files</string>
+    <plurals name="settings_cache_usage_format">
+        <item quantity="one">Used %1$s, %2$d file</item>
+        <item quantity="other">Used %1$s, %2$d files</item>
+    </plurals>
     <string name="settings_cache_clear">Clear cache</string>
     <string name="settings_cache_clearing">Clearing…</string>
     <string name="settings_cache_clearing_description">Clearing thumbnail cache</string>
     <string name="settings_cache_clear_failed">Failed to clear cache. Try again.</string>
     <string name="settings_cache_cleared_size_format">Cleared %1$s of cache</string>
-    <string name="settings_cache_cleared_files_format">Cleared %1$d cache files</string>
+    <plurals name="settings_cache_cleared_files_format">
+        <item quantity="one">Cleared %1$d cache file</item>
+        <item quantity="other">Cleared %1$d cache files</item>
+    </plurals>
     <string name="settings_cache_cleared">Cache cleared</string>
 
     <string name="settings_about_entry_title">About OneFrame</string>
@@ -222,9 +258,18 @@
     <string name="settings_backup_error_entry_missing_uri_format">Backup entry is missing uri: item %1$d</string>
     <string name="settings_backup_error_entry_empty_uri_format">Backup entry has an empty uri: item %1$d</string>
     <string name="settings_backup_error_entry_structure">Invalid backup entry format</string>
-    <string name="settings_library_backup_export_success_format">Exported %1$d media records (progress, favorites, hidden state, and tags)</string>
-    <string name="settings_library_backup_tags_added_format">, restored %1$d tag links</string>
-    <string name="settings_library_backup_tags_failed_format">, %1$d tags failed to restore</string>
+    <plurals name="settings_library_backup_export_success_format">
+        <item quantity="one">Exported %1$d media record (progress, favorites, hidden state, and tags)</item>
+        <item quantity="other">Exported %1$d media records (progress, favorites, hidden state, and tags)</item>
+    </plurals>
+    <plurals name="settings_library_backup_tags_added_format">
+        <item quantity="one">, restored %1$d tag link</item>
+        <item quantity="other">, restored %1$d tag links</item>
+    </plurals>
+    <plurals name="settings_library_backup_tags_failed_format">
+        <item quantity="one">, %1$d tag failed to restore</item>
+        <item quantity="other">, %1$d tags failed to restore</item>
+    </plurals>
     <string name="settings_library_backup_import_success_format">Restored %1$d, skipped %2$d%3$s</string>
     <string name="settings_library_backup_skipped_hint">; unmatched items need their folders imported first, then import the backup again</string>
     <string name="settings_backup_error_invalid_content">The backup file is invalid or damaged</string>
@@ -234,11 +279,20 @@
     <string name="settings_backup_confirm_action">Import &amp; overwrite</string>
     <string name="settings_backup_confirm_action_state_description">Overwrite all current settings; cannot be undone</string>
     <string name="settings_library_backup_confirm_title">Import library backup?</string>
-    <string name="settings_library_backup_confirm_summary_format">Backup contains %1$d records: %2$d existing records will be overwritten and %3$d unmatched records will be skipped.</string>
-    <string name="settings_library_backup_confirm_tags_format">Of these, %1$d records include tags, which will be merged into matching media without removing existing tags.</string>
+    <plurals name="settings_library_backup_confirm_summary_format">
+        <item quantity="one">Backup has %1$d record: overwrite %2$d existing, skip %3$d unmatched.</item>
+        <item quantity="other">Backup has %1$d records: overwrite %2$d existing, skip %3$d unmatched.</item>
+    </plurals>
+    <plurals name="settings_library_backup_confirm_tags_format">
+        <item quantity="one">Of these, %1$d record includes tags, which will be merged into matching media without removing existing tags.</item>
+        <item quantity="other">Of these, %1$d records include tags, which will be merged into matching media without removing existing tags.</item>
+    </plurals>
     <string name="settings_library_backup_confirm_warning">Confirming overwrites playback progress, last played time, favorites, and hidden status for matching records. This action cannot be undone.</string>
     <string name="settings_library_backup_confirm_action">Import &amp; overwrite</string>
-    <string name="settings_library_backup_confirm_action_state_description">Overwrite %1$d existing media records; cannot be undone</string>
+    <plurals name="settings_library_backup_confirm_action_state_description">
+        <item quantity="one">Overwrite %1$d existing media record; cannot be undone</item>
+        <item quantity="other">Overwrite %1$d existing media records; cannot be undone</item>
+    </plurals>
     <string name="settings_backup_import_in_progress_action">Importing…</string>
     <string name="settings_backup_import_in_progress_description">Importing backup</string>
 
@@ -269,7 +323,10 @@
     <string name="settings_summary_follow_system_format">Follow system, %1$s</string>
     <string name="settings_summary_gestures_format">%1$d/3 gestures, Haptics %2$s</string>
     <string name="settings_summary_screen_format">Background %1$s, PiP %2$s</string>
-    <string name="settings_library_summary_format">%1$d tags, %2$d hidden</string>
+    <plurals name="settings_library_summary_format">
+        <item quantity="one">%1$d tag, %2$d hidden</item>
+        <item quantity="other">%1$d tags, %2$d hidden</item>
+    </plurals>
     <string name="settings_library_summary_unavailable">Tags, hidden media, stats &amp; cache</string>
     <string name="settings_summary_advanced_format">Incognito %1$s, Offline %2$s</string>
     <string name="settings_summary_updates_online">Auto and manual updates</string>

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3、图标、foundation、foundation.selection.toggleable、动画、LocalLayoutDirection 与 LayoutDirection 判断 RTL、ui.res.stringResource 与 R.string 导入页资源；依赖 ui.formatDuration、ui.theme；依赖 domain.MediaFolderTree、ImportFolderTreeNode、MediaCandidate、MediaType、ImportedFolderStatus、ImportSelectionPreviewPolicy
 [OUTPUT]: 提供内部可组合函数 ImportBottomBar（展示已选文件夹数、媒体数、预计占用大小、已选文件夹名预览与查看/移除入口，可接收导入按钮修饰符用于焦点接线）、LimitedAccessBanner、GroupedRowContainer、CurrentFolderCard、FolderNodeRow、DirectMediaRow；提供内部纯函数 folderSelectionStateDescription 与 importedFolderStatus（O(路径段数) 预归一化已导入判定）供单元测试
-[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；文件夹/媒体行使用内联图标（无着色方块瓦片）；LimitedAccessBanner 同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 支持 enabled，复选框统一走 appCheckboxColors，选中描边取 SelectionBorderWidth；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals，文件夹行 ChevronRight 在 RTL 下镜像。
+[POS]: ui/importflow 的导入页行组件与底部汇总栏。ImportScreen 的 LazyColumn 与底栏调用这些组件；底部栏展示已选文件夹名预览并可打开清单，导入按钮可接收焦点修饰符；文件夹/媒体行使用内联图标（无着色方块瓦片），复选框仅以 toggleable 选中态与可访问名称表达（不重复 stateDescription）；LimitedAccessBanner 同时提供「选择更多视频」与「去设置」动作；CurrentFolderCard 与 FolderNodeRow 支持 enabled，复选框统一走 appCheckboxColors，选中描边取 SelectionBorderWidth；importedFolderStatus 以预归一化集合按路径段 O(段数) 判定；计数与复数资源取自 plurals（含已选文件夹名预览复数后缀），文件夹行 ChevronRight 在 RTL 下镜像。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -131,8 +130,9 @@ internal fun ImportBottomBar(
                         Spacer(Modifier.height(Spacing.s4))
                         val separator = stringResource(R.string.import_names_separator)
                         val preview = if (selectedFolderNames.size > 2) {
-                            stringResource(
-                                R.string.import_selected_names_more_format,
+                            pluralStringResource(
+                                R.plurals.import_selected_names_more_format,
+                                selectedFolderNames.size,
                                 selectedFolderNames.take(2).joinToString(separator),
                                 selectedFolderNames.size,
                             )
@@ -280,64 +280,6 @@ internal fun folderSelectionStateDescription(
     }
 
 @Composable
-private fun folderSelectionStateDescriptionText(
-    selected: Boolean,
-    coveredByAncestor: Boolean,
-): String = folderSelectionStateDescription(
-    selected = selected,
-    coveredByAncestor = coveredByAncestor,
-    coveredByAncestorDescription = stringResource(R.string.import_state_covered_by_ancestor),
-    selectedDescription = stringResource(R.string.import_state_selected),
-    unselectedDescription = stringResource(R.string.import_state_unselected),
-)
-
-private fun groupedRowShape(isFirst: Boolean, isLast: Boolean): Shape =
-    when {
-        isFirst && isLast -> RoundedCornerShape(GroupedCornerRadius)
-        isFirst -> RoundedCornerShape(
-            topStart = GroupedCornerRadius,
-            topEnd = GroupedCornerRadius,
-        )
-        isLast -> RoundedCornerShape(
-            bottomStart = GroupedCornerRadius,
-            bottomEnd = GroupedCornerRadius,
-        )
-        else -> RectangleShape
-    }
-
-@Composable
-internal fun GroupedRowContainer(
-    isFirst: Boolean,
-    isLast: Boolean,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = Spacing.s8,
-                end = Spacing.s8,
-                top = if (isFirst) AppSpacing.cardGap else Spacing.none,
-            ),
-    ) {
-        Surface(
-            color = appColors.surface,
-            shape = groupedRowShape(isFirst, isLast),
-            border = BorderStroke(AppComponentTokens.CardBorderWidth, appColors.borderSubtle),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            content()
-        }
-        if (!isLast) {
-            HorizontalDivider(
-                color = appColors.borderSubtle,
-                modifier = Modifier.padding(start = Spacing.s56),
-            )
-        }
-    }
-}
-
-@Composable
 private fun ImportedFolderMarkerLabel(
     status: ImportedFolderStatus,
     checked: Boolean,
@@ -377,7 +319,6 @@ internal fun CurrentFolderCard(
     val coveredByAncestor = MediaFolderTree.isCoveredBySelectedAncestor(normalizedPath, selectedPaths)
     val checked = directlySelected || coveredByAncestor
     val selectionEnabled = enabled && !coveredByAncestor
-    val selectionStateDescription = folderSelectionStateDescriptionText(directlySelected, coveredByAncestor)
     val folderStatusText = when {
         coveredByAncestor -> stringResource(R.string.import_current_folder_covered)
         directlySelected -> stringResource(R.string.import_current_folder_selected)
@@ -407,9 +348,6 @@ internal fun CurrentFolderCard(
                     role = Role.Checkbox,
                     onValueChange = { onToggleSelection() },
                 )
-                .semantics {
-                    stateDescription = selectionStateDescription
-                }
                 .padding(start = Spacing.s4, end = Spacing.s16, top = Spacing.s8, bottom = Spacing.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -470,7 +408,6 @@ internal fun FolderNodeRow(
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val checked = selected || coveredByAncestor
     val checkboxEnabled = enabled && !coveredByAncestor
-    val selectionStateDescription = folderSelectionStateDescriptionText(selected, coveredByAncestor)
     val selectDescription = stringResource(R.string.import_folder_select_content_description, node.name)
     val mediaText = pluralStringResource(
         R.plurals.import_folder_meta_media_format,
@@ -514,7 +451,6 @@ internal fun FolderNodeRow(
                 )
                 .semantics {
                     contentDescription = selectDescription
-                    stateDescription = selectionStateDescription
                 },
             contentAlignment = Alignment.Center,
         ) {

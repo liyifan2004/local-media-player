@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation.layout（Row、Spacer、fillMaxWidth、padding、width）、material3（MaterialTheme、Text）、ui.Modifier、semantics（heading、paneTitle、semantics）、text.style.TextOverflow、ui.res.stringResource 与 R.string 的 history_date_header_* 字符串资源；依赖 domain.HistoryDateLabel（结构化日期标题）与 java.util.Locale；依赖 ui.theme（appColors、AppSpacing、tabular）
-[OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 条数说明，heading 与 paneTitle 语义）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）
-[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签单行省略、条数等宽数字，超出长日期不撑破布局。
+[OUTPUT]: 导出 HistoryDateHeader 可组合函数（日期分组标题：标签文本 + 复数条数说明，保留 heading 语义）与 formatHistoryDateLabel 纯格式化函数（把 HistoryDateLabel 按调用方传入的中英文案与格式串渲染）
+[POS]: ui/history 的播放历史日期分组标题行。HistoryScreen 的 HistoryList 在每个日期组条目之前插入该组件，并用资源文案经 formatHistoryDateLabel 生成日期标签；标签单行省略、复数条数等宽数字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -18,8 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.R
@@ -62,10 +61,9 @@ internal fun HistoryDateHeader(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val countText = stringResource(R.string.history_date_header_count, count)
-    val paneTitleText = stringResource(
-        R.string.history_date_header_pane_title,
-        label,
+    val countText = pluralStringResource(
+        R.plurals.history_date_header_count,
+        count,
         count,
     )
     Row(
@@ -73,7 +71,6 @@ internal fun HistoryDateHeader(
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 heading()
-                paneTitle = paneTitleText
             }
             .padding(vertical = AppSpacing.tightGap),
         verticalAlignment = Alignment.CenterVertically,

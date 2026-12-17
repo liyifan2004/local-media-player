@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（BorderStroke、布局、键盘选项/动作）、Material3（Icon、MaterialTheme、Surface、Text、TextFieldColors）、图标（Close、Search、SearchOff、Edit、DeleteOutline）、focus、platform（LocalFocusManager、LocalSoftwareKeyboardController）、semantics、ui.res.stringResource 与 R.string 的 tags_* 字符串资源、ui.components（AppOutlinedTextField、AppPrimaryButton、EmptyState）、ui.theme（AppSpacing、Spacing、appColors、appOutlinedTextFieldColors）、domain（TagPolicy、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 TagRow（标签行）、TagsSearchField（带持久可见标签与可访问名称的标签搜索输入框）、TagsSearchEmptyState（无匹配空态）与 tagFieldColors（委托主题 appOutlinedTextFieldColors 的统一输入框配色）
-[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框、无匹配搜索空态与标签卡片行，仅接收状态与回调；搜索框统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称；全部可见文案经 tags_* 中英资源渲染；tagFieldColors 同时供新建输入框与编辑弹窗复用。
+[POS]: ui/tags 的展示组件层。TagsScreen 渲染标签搜索框（清除/提交后焦点保留输入框）、带 liveRegion 的无匹配搜索空态与两行标题标签卡片行（复数媒体数），仅接收状态与回调；搜索框统一走 AppOutlinedTextField，用持久 label「搜索标签」与占位提示「输入标签名称」提供可访问名称；tagFieldColors 同时供新建输入框与编辑弹窗复用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.remember
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,9 +29,14 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -55,19 +61,26 @@ internal fun TagsSearchField(
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusRequester = remember { FocusRequester() }
     AppOutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester),
         label = stringResource(R.string.tags_search_placeholder),
         placeholder = stringResource(R.string.tags_search_placeholder_hint),
         leadingIcon = AppIcons.Search,
         leadingIconContentDescription = null,
         trailingIcon = {
             if (query.isNotEmpty()) {
-                AppFocusIconButton(onClick = onClearQuery) {
+                AppFocusIconButton(
+                    onClick = {
+                        onClearQuery()
+                        runCatching { focusRequester.requestFocus() }
+                    },
+                ) {
                     Icon(
                         imageVector = AppIcons.Close,
                         contentDescription = stringResource(R.string.tags_clear_search),
@@ -83,8 +96,8 @@ internal fun TagsSearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(
             onSearch = {
-                focusManager.clearFocus()
                 keyboardController?.hide()
+                runCatching { focusRequester.requestFocus() }
             },
         ),
     )
@@ -97,7 +110,9 @@ internal fun TagsSearchEmptyState(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
@@ -144,12 +159,16 @@ internal fun TagRow(
                     text = tag.name,
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
-                    text = stringResource(R.string.tags_media_count_format, tag.mediaCount),
+                    text = pluralStringResource(
+                        R.plurals.tags_media_count_format,
+                        tag.mediaCount,
+                        tag.mediaCount,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textTertiary,
                 )

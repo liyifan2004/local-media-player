@@ -682,13 +682,15 @@ class FolderViewModel(
             clearSelection()
             val message = if (favorite) {
                 FolderMessage.LocalizedInfo(
-                    R.string.folder_favorite_success_format,
+                    R.plurals.folder_favorite_success_format,
                     listOf(count),
+                    quantity = count,
                 )
             } else {
                 FolderMessage.LocalizedInfo(
-                    R.string.folder_unfavorite_success_format,
+                    R.plurals.folder_unfavorite_success_format,
                     listOf(count),
+                    quantity = count,
                 )
             }
             postMessage(message)
@@ -707,8 +709,9 @@ class FolderViewModel(
                 clearSelection()
                 postMessage(
                     FolderMessage.LocalizedInfo(
-                        R.string.folder_mark_unwatched_success_format,
+                        R.plurals.folder_mark_unwatched_success_format,
                         listOf(affected),
+                        quantity = affected,
                     ),
                 )
             } else {
@@ -732,8 +735,9 @@ class FolderViewModel(
                     clearSelection()
                     postMessage(
                         FolderMessage.LocalizedInfo(
-                            R.string.folder_mark_watched_partial_format,
+                            R.plurals.folder_mark_watched_partial_format,
                             listOf(affected, skipped),
+                            quantity = affected,
                         ),
                     )
                 }
@@ -741,8 +745,9 @@ class FolderViewModel(
                     clearSelection()
                     postMessage(
                         FolderMessage.LocalizedInfo(
-                            R.string.folder_mark_watched_success_format,
+                            R.plurals.folder_mark_watched_success_format,
                             listOf(affected),
+                            quantity = affected,
                         ),
                     )
                 }
@@ -770,8 +775,9 @@ class FolderViewModel(
                 clearSelection()
                 postMessage(
                     FolderMessage.LocalizedInfo(
-                        R.string.folder_hide_success_format,
+                        R.plurals.folder_hide_success_format,
                         listOf(affected),
+                        quantity = affected,
                     ),
                 )
             } else {
@@ -810,8 +816,9 @@ class FolderViewModel(
             _pendingUndo.value = null
             postMessage(
                 FolderMessage.LocalizedInfo(
-                    R.string.folder_restore_success_format,
+                    R.plurals.folder_restore_success_format,
                     listOf(undo.items.size),
+                    quantity = undo.items.size,
                 ),
             )
         }

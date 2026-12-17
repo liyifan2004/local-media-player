@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖同包 MediaFolderTree（normalizePath、parentDirectory、leafName）
-[OUTPUT]: 导出 FolderGroup（parentPath 与组内下标列表）、ImportedFolderOrganizationPolicy（pathKey、parentGroupKey、groupIndices、mergeTargetName、mergedItemPaths、directChildSubfolderNames、splitItemPaths）
+[OUTPUT]: 导出 FolderGroup（parentPath 与组内下标列表）、ImportedFolderOrganizationPolicy（pathKey、parentGroupKey、groupIndices、mergeTargetName 支持传入本地化根名、mergedItemPaths、directChildSubfolderNames、splitItemPaths）
 [POS]: domain 层的已导入文件夹分组、合并到父级与拆分子文件夹纯路径规则。ui/home 与 MediaRepository 共用，不依赖 Android。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,9 +27,12 @@ object ImportedFolderOrganizationPolicy {
     fun parentGroupKey(sourcePath: String): String =
         MediaFolderTree.parentDirectory(sourcePath)
 
-    fun mergeTargetName(parentPath: String): String {
+    fun mergeTargetName(
+        parentPath: String,
+        rootName: String = MediaFolderTree.STORAGE_ROOT_NAME,
+    ): String {
         val normalized = MediaFolderTree.normalizePath(parentPath)
-        return if (normalized.isEmpty()) MediaFolderTree.STORAGE_ROOT_NAME else MediaFolderTree.leafName(normalized)
+        return if (normalized.isEmpty()) rootName else MediaFolderTree.leafName(normalized)
     }
 
     /** 按父级路径分组，组和组内下标保持首次出现顺序。 */

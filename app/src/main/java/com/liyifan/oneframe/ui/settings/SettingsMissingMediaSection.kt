@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppSecondaryButton、AppTextButton）、foundation/layout、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、android.content.Intent、android.net.Uri、android.provider.Settings；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data（MediaRepository、MissingMediaAbortReason、MissingMediaScanResult）；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、missingMediaRequiresSettingsAction；焦点控件复用 ui.components 的 AppTextButton
 [OUTPUT]: 导出 MissingMediaUiState、MissingMediaControls、rememberMissingMediaControls、MissingMediaSection 与 MissingMediaConfirmDialog 可组合函数
-[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不再重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并弹 Snackbar；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的失效媒体清理交互层。rememberMissingMediaControls 在 IO 协程调用 MediaRepository.findMissingMediaIds，扫描无失效或全部可访问只写入卡片 liveRegion 状态文案（不重复弹 Snackbar），发现失效时本地持有 pendingMissing 弹出确认弹窗（防重复弹出，复数标题/说明），确认后在 IO 协程调用 removeMediaByIds 并仅经 Snackbar 提示清理结果（不重复写卡片状态行）；权限类中止（PERMISSION_DENIED / UNKNOWN_RATIO_TOO_HIGH）标记 permissionRequired、显示「打开系统设置」入口并由卡片 liveRegion 文案单一播报；状态与弹窗文案均经字符串资源生成本地化结果；未注入 MediaRepository 时返回 null 由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -95,7 +96,7 @@ internal fun rememberMissingMediaControls(
                     val failureMessage = context.getString(R.string.settings_missing_media_scan_failed)
                     state = state.copy(
                         scanning = false,
-                        statusMessage = failureMessage,
+                        statusMessage = null,
                         permissionRequired = false,
                     )
                     snackbarHostState.currentSnackbarData?.dismiss()
@@ -116,10 +117,6 @@ internal fun rememberMissingMediaControls(
                         statusMessage = message,
                         permissionRequired = permissionRequired,
                     )
-                    if (permissionRequired) {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(message)
-                    }
                 }
             }
         }
@@ -243,11 +240,16 @@ internal fun MissingMediaConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val title = stringResource(R.string.settings_missing_media_found_format, missingCount)
+    val title = pluralStringResource(
+        R.plurals.settings_missing_media_found_format,
+        missingCount,
+        missingCount,
+    )
     val baseMessage = stringResource(R.string.settings_missing_media_dialog_message)
     val message = if (unknownCount > 0) {
-        stringResource(
-            R.string.settings_missing_media_dialog_message_with_unknown_format,
+        pluralStringResource(
+            R.plurals.settings_missing_media_dialog_message_with_unknown_format,
+            unknownCount,
             baseMessage,
             unknownCount,
         )
@@ -310,9 +312,17 @@ private fun localizedMissingMediaScanMessage(context: Context, result: MissingMe
             context.getString(R.string.settings_missing_media_unknown_ratio)
         null -> when {
             result.missingIds.isNotEmpty() ->
-                context.getString(R.string.settings_missing_media_found_format, result.missingIds.size)
+                context.resources.getQuantityString(
+                    R.plurals.settings_missing_media_found_format,
+                    result.missingIds.size,
+                    result.missingIds.size,
+                )
             result.unknownCount > 0 ->
-                context.getString(R.string.settings_missing_media_unknown_none_format, result.unknownCount)
+                context.resources.getQuantityString(
+                    R.plurals.settings_missing_media_unknown_none_format,
+                    result.unknownCount,
+                    result.unknownCount,
+                )
             else -> context.getString(R.string.settings_missing_media_all_accessible)
         }
     }
@@ -324,7 +334,13 @@ private fun localizedMissingMediaRemovalMessage(
     unknownCount: Int,
 ): String = buildString {
     if (removedCount > 0) {
-        append(context.getString(R.string.settings_missing_media_removed_format, removedCount))
+        append(
+            context.resources.getQuantityString(
+                R.plurals.settings_missing_media_removed_format,
+                removedCount,
+                removedCount,
+            ),
+        )
     } else {
         append(context.getString(R.string.settings_missing_media_removed_none))
     }
@@ -338,8 +354,9 @@ private fun localizedMissingMediaRemovalMessage(
     }
     if (unknownCount > 0) {
         append(
-            context.getString(
-                R.string.settings_missing_media_removed_unknown_suffix_format,
+            context.resources.getQuantityString(
+                R.plurals.settings_missing_media_removed_unknown_suffix_format,
+                unknownCount,
                 unknownCount,
             ),
         )

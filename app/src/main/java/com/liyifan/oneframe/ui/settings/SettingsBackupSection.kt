@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -210,7 +211,11 @@ internal fun rememberSettingsBackupControls(
                     reportLibraryBackupResult(
                         result.fold(
                             onSuccess = { count ->
-                                context.getString(R.string.settings_library_backup_export_success_format, count)
+                                context.resources.getQuantityString(
+                                    R.plurals.settings_library_backup_export_success_format,
+                                    count,
+                                    count,
+                                )
                             },
                             onFailure = {
                                 context.getString(
@@ -361,16 +366,18 @@ internal fun rememberSettingsBackupControls(
                                     val tagSummary = buildString {
                                         if (stats.tagsAdded > 0) {
                                             append(
-                                                context.getString(
-                                                    R.string.settings_library_backup_tags_added_format,
+                                                context.resources.getQuantityString(
+                                                    R.plurals.settings_library_backup_tags_added_format,
+                                                    stats.tagsAdded,
                                                     stats.tagsAdded,
                                                 ),
                                             )
                                         }
                                         if (stats.tagFailures > 0) {
                                             append(
-                                                context.getString(
-                                                    R.string.settings_library_backup_tags_failed_format,
+                                                context.resources.getQuantityString(
+                                                    R.plurals.settings_library_backup_tags_failed_format,
+                                                    stats.tagFailures,
                                                     stats.tagFailures,
                                                 ),
                                             )
@@ -473,15 +480,17 @@ internal fun BackupImportConfirmDialog(
         }
         is PendingBackupImport.LibraryImport -> {
             title = stringResource(R.string.settings_library_backup_confirm_title)
-            val summaryLine = stringResource(
-                R.string.settings_library_backup_confirm_summary_format,
+            val summaryLine = pluralStringResource(
+                R.plurals.settings_library_backup_confirm_summary_format,
+                pending.totalCount,
                 pending.totalCount,
                 pending.matchedCount,
                 pending.skippedCount,
             )
             val tagsLine = if (pending.taggedCount > 0) {
-                stringResource(
-                    R.string.settings_library_backup_confirm_tags_format,
+                pluralStringResource(
+                    R.plurals.settings_library_backup_confirm_tags_format,
+                    pending.taggedCount,
                     pending.taggedCount,
                 )
             } else {
@@ -490,8 +499,9 @@ internal fun BackupImportConfirmDialog(
             val warningLine = stringResource(R.string.settings_library_backup_confirm_warning)
             message = listOfNotNull(summaryLine, tagsLine, warningLine).joinToString("\n\n")
             confirmAction = stringResource(R.string.settings_library_backup_confirm_action)
-            confirmStateDescription = stringResource(
-                R.string.settings_library_backup_confirm_action_state_description,
+            confirmStateDescription = pluralStringResource(
+                R.plurals.settings_library_backup_confirm_action_state_description,
+                pending.matchedCount,
                 pending.matchedCount,
             )
         }
@@ -513,7 +523,6 @@ internal fun BackupImportConfirmDialog(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {

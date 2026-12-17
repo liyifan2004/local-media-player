@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（IconButton、Icon、SnackbarHostState、TextButton、Text、MaterialTheme）、图标 AppIcons.FileDownload、foundation 布局（size、heightIn）、semantics.stateDescription、runtime（Composable、LaunchedEffect、remember、rememberUpdatedState）、ui.res.stringResource、ui.focus（FocusRequester、focusRequester）与 R.string 的 history_* 字符串资源；依赖同包 HistoryEntry、HistoryPlaylistExport、rememberHistoryPlaylistExport、historyPlaylistEntries；依赖 ui.theme（appColors）；依赖 kotlinx.coroutines.channels.Channel 与 flow.receiveAsFlow；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 HistoryPlaylistExportAction、rememberHistoryPlaylistExportAction 与 HistoryTopBarActions
-[POS]: ui/history 的导出入口与消息协调层。rememberHistoryPlaylistExportAction 用独立 Channel 串行展示导出结果 Snackbar，不调用 dismiss 以免打断当前撤销或失败消息；HistoryRoute 把当前可见历史条目快照交给导出协调器；HistoryTopBarActions 渲染顶栏 48dp 导出图标按钮与清空文本按钮（可选 clearFocusRequester 供弹窗关闭归还焦点），导出中或可见条目为空时禁用导出并更新 stateDescription。
+[POS]: ui/history 的导出入口与消息协调层。rememberHistoryPlaylistExportAction 用独立 Channel 串行展示导出结果 Snackbar，不调用 dismiss 以免打断当前撤销或失败消息；HistoryRoute 把当前可见历史条目快照交给导出协调器；HistoryTopBarActions 渲染顶栏 48dp 导出图标按钮与清空文本按钮（可选 clearFocusRequester 供弹窗关闭归还焦点），导出中或可见条目为空时禁用导出并更新复数 stateDescription。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -95,7 +96,11 @@ internal fun HistoryTopBarActions(
     val exportStateDescription = if (isExportingPlaylist) {
         stringResource(R.string.history_export_playlist_state_exporting)
     } else {
-        stringResource(R.string.history_export_playlist_state_description, visibleEntryCount)
+        pluralStringResource(
+            R.plurals.history_export_playlist_state_description,
+            visibleEntryCount,
+            visibleEntryCount,
+        )
     }
     AppFocusIconButton(
         onClick = onExportPlaylist,

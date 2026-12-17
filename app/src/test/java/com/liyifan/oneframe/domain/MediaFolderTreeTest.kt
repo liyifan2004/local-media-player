@@ -139,4 +139,13 @@ class MediaFolderTreeTest {
         val count = MediaFolderTree.countMediaInSubtree(root, setOf("Movies/Anime", "Movies/Anime/Season1"))
         assertEquals(3, count)
     }
+
+    @Test
+    fun build_and_planImport_use_localized_root_name() {
+        val root = MediaFolderTree.build(samples, rootName = "Internal storage")
+        assertEquals("Internal storage", root.name)
+        assertEquals("Internal storage", MediaFolderTree.breadcrumbs("", rootLabel = root.name).single().label)
+        val plan = MediaFolderTree.planImport(root, setOf("")).single()
+        assertEquals("Internal storage", plan.name)
+    }
 }

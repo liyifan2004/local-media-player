@@ -1,20 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tags_title">标签管理</string>
-    <string name="tags_count_subtitle_format">共 %1$d 个标签</string>
+    <plurals name="tags_count_subtitle_format">
+        <item quantity="one">共 %1$d 个标签</item>
+        <item quantity="other">共 %1$d 个标签</item>
+    </plurals>
     <string name="tags_new_placeholder">输入新标签名称</string>
     <string name="tags_new_label">新建标签</string>
     <string name="tags_name_counter_format">%1$d/%2$d</string>
     <string name="tags_create">新建</string>
     <string name="tags_empty_title">还没有标签</string>
     <string name="tags_empty_description">创建标签后，可在文件夹多选里为媒体归类。</string>
-    <string name="tags_search_result_count_format">找到 %1$d 个标签</string>
+    <plurals name="tags_search_result_count_format">
+        <item quantity="one">找到 %1$d 个标签</item>
+        <item quantity="other">找到 %1$d 个标签</item>
+    </plurals>
     <string name="tags_search_placeholder">搜索标签</string>
     <string name="tags_search_placeholder_hint">输入标签名称</string>
     <string name="tags_clear_search">清除搜索</string>
     <string name="tags_search_empty_title">未找到匹配的标签</string>
     <string name="tags_search_empty_description_format">没有名称包含「%1$s」的标签，试试其他关键词。</string>
-    <string name="tags_media_count_format">%1$d 个媒体</string>
+    <plurals name="tags_media_count_format">
+        <item quantity="one">%1$d 个媒体</item>
+        <item quantity="other">%1$d 个媒体</item>
+    </plurals>
     <string name="tags_edit_content_description_format">重命名标签 %1$s</string>
     <string name="tags_delete_content_description_format">删除标签 %1$s</string>
     <string name="tags_edit_dialog_title">重命名标签</string>

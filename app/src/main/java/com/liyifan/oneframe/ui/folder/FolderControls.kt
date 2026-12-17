@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/background/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppFocusIconButton、AppTextButton、ChoiceChip、AppPrimaryButton）、图标（Check/DeleteOutline/Edit/FileDownload/FileUpload/PlayArrow/PlaylistPlay/Sell/Shuffle/Star/StarBorder）、semantics（paneTitle/liveRegion/stateDescription）、TextOverflow、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 字符串资源；依赖 ui.theme、domain（MediaSortField、SortDirection、PlaybackFilter、MediaTypeFilter、MediaSelectionSummary、TagSummary）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton；危险确认弹窗经 AppAlertDialog 默认聚焦取消
 [OUTPUT]: 导出可组合 sortFieldLabelText、sortDirectionLabelText、SortMenuOption、PlayQueueMenu、FilterChipsRow、ActiveFiltersSummaryRow、SelectionActionBar、RemoveSelectedMediaDialog、MarkUnwatchedConfirmDialog；文件内私有可组合 playbackFilterLabel、mediaTypeFilterLabel、TagFilterChip、TagFilterMenuOption
-[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮，移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单；确认弹窗经 AppAlertDialog 并显式设置 containerColor，保留 liveRegion 与 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
+[POS]: ui/folder 的页头与批量操作控件层。PlayQueueMenu 始终渲染入口，使用 PlaylistPlay 图标，可见媒体为空时禁用播放全部/随机播放/导出并保留「导入 M3U 播放列表」，导出项与队列状态文案按可见条数使用复数资源；筛选芯片行以 playable/type 分组添加 selectableGroup，独立开关芯片使用 Checkbox 角色，标签筛选触发芯片使用 Button 角色并排在筛选行首位，另提供 ActiveFiltersSummaryRow 在标题栏下方常驻展示当前筛选摘要与一键清除；多选操作栏保留收藏、编辑标题、标签与错误色移除按钮（支持外部焦点 requester），移除按钮固定在横向滚动区外始终可见，将标记已播完/未播放与隐藏收进「更多操作」下拉菜单，操作栏以 liveRegion 播报而非 paneTitle；确认弹窗经 AppAlertDialog 并显式设置 containerColor，仅正文保留单一 liveRegion，数量与状态描述使用复数资源，移除/未播放确认按钮保留 stateDescription；PlayQueueMenu、标签筛选芯片与多选更多菜单关闭后经 returnFocusRequester 归还触发控件焦点。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -44,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -589,32 +588,38 @@ internal fun SelectionActionBar(
     onRequestMarkUnwatched: () -> Unit,
     onRequestHide: () -> Unit,
     onRequestRemove: () -> Unit,
+    selectAllFocusRequester: FocusRequester? = null,
+    tagsFocusRequester: FocusRequester? = null,
 ) {
-    val paneTitleText = stringResource(R.string.folder_batch_actions_pane_title)
     val renameStateDescription = stringResource(R.string.folder_rename_selected_state_description)
     val renameContentDescription = stringResource(R.string.folder_rename_title_content_description)
-    val tagsStateDescription = stringResource(
-        R.string.folder_tags_selected_state_description,
+    val tagsStateDescription = pluralStringResource(
+        R.plurals.folder_tags_selected_state_description,
+        summary.selectedCount,
         summary.selectedCount,
     )
     val tagsContentDescription = stringResource(R.string.folder_tags_content_description)
-    val watchedStateDescription = stringResource(
-        R.string.folder_mark_watched_selected_state_description,
+    val watchedStateDescription = pluralStringResource(
+        R.plurals.folder_mark_watched_selected_state_description,
+        summary.selectedCount,
         summary.selectedCount,
     )
     val watchedContentDescription = stringResource(R.string.folder_mark_watched_content_description)
-    val unwatchedStateDescription = stringResource(
-        R.string.folder_mark_unwatched_selected_state_description,
+    val unwatchedStateDescription = pluralStringResource(
+        R.plurals.folder_mark_unwatched_selected_state_description,
+        summary.selectedCount,
         summary.selectedCount,
     )
     val unwatchedContentDescription = stringResource(R.string.folder_mark_unwatched_content_description)
-    val hideStateDescription = stringResource(
-        R.string.folder_hide_selected_state_description,
+    val hideStateDescription = pluralStringResource(
+        R.plurals.folder_hide_selected_state_description,
+        summary.selectedCount,
         summary.selectedCount,
     )
     val hideContentDescription = stringResource(R.string.folder_hide_content_description)
-    val removeStateDescription = stringResource(
-        R.string.folder_remove_selected_state_description,
+    val removeStateDescription = pluralStringResource(
+        R.plurals.folder_remove_selected_state_description,
+        summary.selectedCount,
         summary.selectedCount,
     )
     val removeContentDescription = stringResource(R.string.folder_remove_content_description)
@@ -629,12 +634,20 @@ internal fun SelectionActionBar(
                 end = AppSpacing.screenHorizontal,
                 bottom = Spacing.s8,
             )
-            .semantics { paneTitle = paneTitleText },
+            .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppTextButton(
             onClick = onToggleSelectAll,
-            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+            modifier = Modifier
+                .heightIn(min = AppComponentTokens.TouchTarget)
+                .then(
+                    if (selectAllFocusRequester != null) {
+                        Modifier.focusRequester(selectAllFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Text(
                 text = if (summary.allSelected) {
@@ -684,9 +697,17 @@ internal fun SelectionActionBar(
             AppFocusIconButton(
                 onClick = onRequestTags,
                 enabled = summary.selectedCount > 0,
-                modifier = Modifier.semantics {
-                    stateDescription = tagsStateDescription
-                },
+                modifier = Modifier
+                    .then(
+                        if (tagsFocusRequester != null) {
+                            Modifier.focusRequester(tagsFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .semantics {
+                        stateDescription = tagsStateDescription
+                    },
             ) {
                 Icon(
                     imageVector = AppIcons.Sell,
@@ -813,9 +834,14 @@ internal fun RemoveSelectedMediaDialog(
     onDismiss: () -> Unit,
 ) {
     val dialogTitle = stringResource(R.string.folder_remove_dialog_title)
-    val dialogMessage = stringResource(R.string.folder_remove_dialog_message, selectedCount)
-    val confirmStateDescription = stringResource(
-        R.string.folder_remove_dialog_confirm_state_description,
+    val dialogMessage = pluralStringResource(
+        R.plurals.folder_remove_dialog_message,
+        selectedCount,
+        selectedCount,
+    )
+    val confirmStateDescription = pluralStringResource(
+        R.plurals.folder_remove_dialog_confirm_state_description,
+        selectedCount,
         selectedCount,
     )
     val confirmText = stringResource(R.string.folder_remove_confirm)
@@ -831,7 +857,6 @@ internal fun RemoveSelectedMediaDialog(
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
@@ -866,12 +891,14 @@ internal fun MarkUnwatchedConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val dialogTitle = stringResource(R.string.folder_mark_unwatched_dialog_title)
-    val dialogMessage = stringResource(
-        R.string.folder_mark_unwatched_dialog_message,
+    val dialogMessage = pluralStringResource(
+        R.plurals.folder_mark_unwatched_dialog_message,
+        selectedCount,
         selectedCount,
     )
-    val confirmStateDescription = stringResource(
-        R.string.folder_mark_unwatched_dialog_confirm_state_description,
+    val confirmStateDescription = pluralStringResource(
+        R.plurals.folder_mark_unwatched_dialog_confirm_state_description,
+        selectedCount,
         selectedCount,
     )
     val confirmText = stringResource(R.string.folder_mark_unwatched_confirm)
@@ -887,7 +914,6 @@ internal fun MarkUnwatchedConfirmDialog(
             Text(
                 text = dialogTitle,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {

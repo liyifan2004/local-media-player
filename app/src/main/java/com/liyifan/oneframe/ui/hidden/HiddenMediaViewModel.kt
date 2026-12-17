@@ -38,6 +38,7 @@ enum class HiddenMediaError {
 data class HiddenMediaMessage(
     @StringRes val resId: Int,
     val args: List<Any> = emptyList(),
+    val quantity: Int? = null,
 )
 
 data class HiddenMediaUiState(
@@ -112,12 +113,14 @@ class HiddenMediaViewModel(
                 val notRestored = (ids.size - affected).coerceAtLeast(0)
                 val message = when {
                     affected > 0 && notRestored > 0 -> HiddenMediaMessage(
-                        R.string.hidden_unhide_all_partial_format,
+                        R.plurals.hidden_unhide_all_partial_format,
                         listOf(affected, notRestored),
+                        quantity = affected,
                     )
                     affected > 0 -> HiddenMediaMessage(
-                        R.string.hidden_unhide_all_success,
+                        R.plurals.hidden_unhide_all_success,
                         listOf(affected),
+                        quantity = affected,
                     )
                     else -> HiddenMediaMessage(R.string.hidden_unhide_all_failed)
                 }

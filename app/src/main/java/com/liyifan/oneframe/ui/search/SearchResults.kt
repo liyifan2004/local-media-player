@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（clickable/layout）、Material3（Icon/IconButton/MaterialTheme/Text）、图标（Star/StarBorder）、ui.res.stringResource 与 R.string 搜索结果资源、同包 SearchResultItem、data.MediaItemEntity、domain（MediaType、MediaSearchPolicy）、ui.components（DurationBadge/HighlightedText/MediaThumbnail/PlaybackProgressBar）、ui.formatDuration、ui.theme（MediaOverlayTokens.ProgressTrack、appColors/AppSpacing/Spacing/tabular）；焦点控件复用 ui.components 的 AppFocusIconButton
 [OUTPUT]: 导出内部 SearchResultList 搜索结果列表；文件内私有 SearchResultRow
-[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息与 48dp 收藏星标，不持有业务状态；无障碍标签与元信息文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索结果列表渲染层。SearchResultList 接收当前查询词、bottomInset 进入 contentPadding 使列表可滚到系统栏后并传给 SearchResultRow，标题与位置标签经 HighlightedText 高亮命中片段；根目录按结构化 isRootLocation 映射字符串资源而非比较本地化文案；仅文件名命中且与标题不同时在标题下高亮展示文件名；行内保留缩略图、时长角标、续播进度条、类型/时长元信息、48dp 标题含当前媒体的隐藏与收藏星标，行点击声明 Role.Button，标题与位置允许两行，观看状态与标签芯片使用 FlowRow 换行，不持有业务状态；无障碍标签与元信息文案取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -95,6 +98,7 @@ internal fun SearchResultList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchResultRow(
     result: SearchResultItem,
@@ -131,9 +135,14 @@ private fun SearchResultRow(
         )
     }
     val favoriteContentDescription = stringResource(
-        if (item.isFavorite) R.string.search_favorite_remove else R.string.search_favorite_add,
+        if (item.isFavorite) {
+            R.string.search_favorite_remove_format
+        } else {
+            R.string.search_favorite_add_format
+        },
+        item.title,
     )
-    val hideContentDescription = stringResource(R.string.search_hide_media)
+    val hideContentDescription = stringResource(R.string.search_hide_media_format, item.title)
     val locationText = if (result.isRootLocation) {
         stringResource(R.string.search_location_root)
     } else {
@@ -149,7 +158,11 @@ private fun SearchResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = stringResource(R.string.search_play_action), onClick = onClick)
+            .clickable(
+                onClickLabel = stringResource(R.string.search_play_action),
+                role = Role.Button,
+                onClick = onClick,
+            )
             .padding(
                 horizontal = AppList.rowPaddingHorizontal,
                 vertical = AppList.rowPaddingVertical,
@@ -193,7 +206,7 @@ private fun SearchResultRow(
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
                 highlightColor = appColors.accent,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (showFileNameHint) {
@@ -224,7 +237,7 @@ private fun SearchResultRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
                 highlightColor = appColors.accent,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(Spacing.s4))
@@ -236,9 +249,10 @@ private fun SearchResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(Spacing.s4))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
                 WatchStatusBadge(
                     positionMs = item.positionMs,

@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；点击结果时把当前可见筛选排序结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量以 polite liveRegion 播报，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派恢复动作；空查询、空媒体库引导（返回首页导入）、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息容器带 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；BackHandler 统一走返回入口先记录当前查询；点击结果时把当前可见筛选排序结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下首次进入聚焦搜索输入框且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点）；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量与筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button 与 48dp 触控高度，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派恢复动作；空查询、空媒体库引导（返回首页导入）、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息容器带 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,6 +17,7 @@ import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppTextButton
 import com.liyifan.oneframe.ui.components.AppFocusIconButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -56,8 +58,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -72,10 +76,12 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -102,12 +108,12 @@ import com.liyifan.oneframe.ui.components.DelayedLoadingIndicator
 import com.liyifan.oneframe.ui.components.EmptyState
 import com.liyifan.oneframe.ui.components.initialFocusGroup
 import com.liyifan.oneframe.ui.components.releaseFocusOnBack
-import com.liyifan.oneframe.ui.components.rememberInitialScreenFocusRequester
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
+import kotlinx.coroutines.launch
 
 @Composable
 fun SearchRoute(
@@ -177,14 +183,13 @@ private fun SearchScreen(
     onUndoRemoveHistory: () -> Unit,
     onMessageShown: () -> Unit,
 ) {
-    val focusRequester = remember { FocusRequester() }
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
-    val topBarFocusRequester = rememberInitialScreenFocusRequester(
+    val focusRequester = rememberFirstEntryFocusRequester(
         isReady = true,
-        key = "search-topbar",
-        enabled = televisionOrKeyboardInput,
+        key = "search-input",
     )
     val focusManager = LocalFocusManager.current
+    BackHandler { onBack() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showClearHistoryDialog by remember { mutableStateOf(false) }
@@ -218,27 +223,30 @@ private fun SearchScreen(
             stringResource(R.string.search_message_history_removed_format, message.query)
     }
     val undoLabel = stringResource(R.string.search_undo)
+    val snackbarScope = rememberCoroutineScope()
     LaunchedEffect(uiState.message) {
         val message = uiState.message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
-        val undoable = message is SearchMessage.Hidden || message is SearchMessage.HistoryRemoved
-        val undoRequested = if (undoable) {
-            val result = snackbarHostState.showSnackbar(
-                message = text,
-                actionLabel = undoLabel,
-                duration = SnackbarDuration.Long,
-            )
-            result == SnackbarResult.ActionPerformed
-        } else {
-            snackbarHostState.showSnackbar(text)
-            false
-        }
         onMessageShown()
-        if (undoRequested) {
-            when (message) {
-                is SearchMessage.Hidden -> onUndoHide()
-                is SearchMessage.HistoryRemoved -> onUndoRemoveHistory()
-                else -> Unit
+        snackbarScope.launch {
+            val undoable = message is SearchMessage.Hidden || message is SearchMessage.HistoryRemoved
+            val undoRequested = if (undoable) {
+                val result = snackbarHostState.showSnackbar(
+                    message = text,
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+                result == SnackbarResult.ActionPerformed
+            } else {
+                snackbarHostState.showSnackbar(text)
+                false
+            }
+            if (undoRequested) {
+                when (message) {
+                    is SearchMessage.Hidden -> onUndoHide()
+                    is SearchMessage.HistoryRemoved -> onUndoRemoveHistory()
+                    else -> Unit
+                }
             }
         }
     }
@@ -255,11 +263,6 @@ private fun SearchScreen(
                 AppTopBar(
                     title = screenTitle,
                     onBack = onBack,
-                    modifier = if (televisionOrKeyboardInput) {
-                        Modifier.initialFocusGroup(topBarFocusRequester)
-                    } else {
-                        Modifier
-                    },
                     actions = {
                         if (normalizedQuery.isNotEmpty()) {
                             SearchSortMenu(
@@ -279,11 +282,7 @@ private fun SearchScreen(
                     onClearQuery = onClearQuery,
                     autoShowKeyboard = !televisionOrKeyboardInput,
                     televisionOrKeyboardInput = televisionOrKeyboardInput,
-                    onBackReleased = if (televisionOrKeyboardInput) {
-                        { runCatching { topBarFocusRequester.requestFocus() } }
-                    } else {
-                        null
-                    },
+                    onBackReleased = null,
                 )
             }
         },
@@ -401,19 +400,16 @@ private fun SearchScreen(
                             onClearFilters = onClearFilters,
                             onClearQuery = {
                                 onClearQuery()
-                                if (televisionOrKeyboardInput) {
-                                    runCatching { topBarFocusRequester.requestFocus() }
-                                } else {
-                                    runCatching { focusRequester.requestFocus() }
-                                    keyboardController?.show()
-                                }
+                                runCatching { focusRequester.requestFocus() }
+                                if (!televisionOrKeyboardInput) keyboardController?.show()
                             },
                         )
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
                             Text(
-                                text = stringResource(
-                                    R.string.search_result_count_format,
+                                text = pluralStringResource(
+                                    R.plurals.search_result_count_format,
+                                    phase.items.size,
                                     phase.items.size,
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
@@ -542,9 +538,11 @@ private fun RecentSearches(
                 Row(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = AppComponentTokens.TouchTarget)
                         .clip(MaterialTheme.shapes.small)
                         .clickable(
                             onClickLabel = stringResource(R.string.search_history_click_label),
+                            role = Role.Button,
                         ) { onSelect(query) }
                         .padding(start = Spacing.s8, top = Spacing.s8, bottom = Spacing.s8),
                     verticalAlignment = Alignment.CenterVertically,
@@ -732,8 +730,9 @@ private fun EmptySearchResults(
         StateMessage(
             icon = AppIcons.SearchOff,
             title = stringResource(R.string.search_no_results_filtered_title),
-            description = stringResource(
-                R.string.search_no_results_filtered_description,
+            description = pluralStringResource(
+                R.plurals.search_no_results_filtered_description,
+                unfilteredCount,
                 query,
                 unfilteredCount,
                 activeFilterLabels.joinToString(stringResource(R.string.search_filter_list_separator)),
@@ -766,6 +765,28 @@ private fun EmptySearchResults(
             },
         )
     }
+}
+
+
+/** 仅在页面首次进入时请求一次初始焦点；返回页面时保留焦点记忆。 */
+@Composable
+private fun rememberFirstEntryFocusRequester(
+    isReady: Boolean,
+    key: Any? = Unit,
+): FocusRequester {
+    val enabled = rememberTelevisionOrKeyboardInput()
+    val requester = remember { FocusRequester() }
+    var consumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(enabled, isReady, key) {
+        if (!enabled || !isReady || consumed) return@LaunchedEffect
+        withFrameNanos { }
+        if (runCatching { requester.requestFocus() }.isFailure) {
+            withFrameNanos { }
+            runCatching { requester.requestFocus() }
+        }
+        consumed = true
+    }
+    return requester
 }
 
 @Composable

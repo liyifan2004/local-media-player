@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout）、ui.platform.LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/UpdateScheduler/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，带 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，等待 Wi-Fi 时显示状态文案、经确认的移动网络下载次操作与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载通过 UpdateScheduler.cancelDownload 取消 WorkManager 任务并 skipCurrentVersion 清除等待状态；
+[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）与 UpdateSettingsCard（状态文案 liveRegion、AppLinearProgress 进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮）；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态并保持横幅与设置卡一致；
 [POS]: ui/update 的更新提示与设置展示组件。MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -20,7 +20,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +53,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -73,7 +75,6 @@ import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.update.UpdateManager
 import com.liyifan.oneframe.update.UpdateUiState
 import com.liyifan.oneframe.update.UpdateGlobalBannerKind
-import com.liyifan.oneframe.update.UpdateScheduler
 import com.liyifan.oneframe.update.resolveGlobalUpdateBanner
 import com.liyifan.oneframe.update.shouldShowPrompt
 import kotlin.math.roundToInt
@@ -125,7 +126,6 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
             Text(
                 text = stringResource(R.string.update_new_version_ready, readyVersion),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
         text = {
@@ -249,13 +249,9 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
 @Composable
 fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     if (updateManager == null) return
-    val context = LocalContext.current
     val state by updateManager.state.collectAsStateWithLifecycle()
     val kind = resolveGlobalUpdateBanner(state)
-    val cancelWaitingForWifi: () -> Unit = {
-        UpdateScheduler.cancelDownload(context)
-        updateManager.skipCurrentVersion()
-    }
+    val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
     val currentKey = kind?.let { bannerKey(it, state) }
     var dismissedKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(currentKey) {
@@ -314,6 +310,7 @@ private fun bannerKey(kind: UpdateGlobalBannerKind, state: UpdateUiState): Strin
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UpdateStatusBanner(
     kind: UpdateGlobalBannerKind,
@@ -371,7 +368,7 @@ private fun UpdateStatusBanner(
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Column(modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -386,35 +383,8 @@ private fun UpdateStatusBanner(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textPrimary,
-                    maxLines = 3,
                     modifier = Modifier.weight(1f),
                 )
-                if (actionLabel != null && action != null) {
-                    AppTextButton(
-                        onClick = action,
-                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    ) {
-                        Text(
-                            text = actionLabel,
-                            color = if (kind == UpdateGlobalBannerKind.WAITING_WIFI) {
-                                appColors.textSecondary
-                            } else {
-                                appColors.accent
-                            },
-                        )
-                    }
-                }
-                if (kind == UpdateGlobalBannerKind.WAITING_WIFI) {
-                    AppTextButton(
-                        onClick = onCancelWaitingForWifi,
-                        modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.update_cancel_download),
-                            color = appColors.textSecondary,
-                        )
-                    }
-                }
                 AppFocusIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(AppComponentTokens.IconButtonSize),
@@ -425,6 +395,45 @@ private fun UpdateStatusBanner(
                         tint = appColors.textSecondary,
                         modifier = Modifier.size(AppIconSize.s20),
                     )
+                }
+            }
+            val hasAction = actionLabel != null && action != null
+            val hasCancel = kind == UpdateGlobalBannerKind.WAITING_WIFI
+            if (hasAction || hasCancel) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        Spacing.s8,
+                        Alignment.End,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                ) {
+                    if (hasAction && actionLabel != null && action != null) {
+                        AppTextButton(
+                            onClick = action,
+                            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                color = if (kind == UpdateGlobalBannerKind.WAITING_WIFI) {
+                                    appColors.textSecondary
+                                } else {
+                                    appColors.accent
+                                },
+                            )
+                        }
+                    }
+                    if (hasCancel) {
+                        AppTextButton(
+                            onClick = onCancelWaitingForWifi,
+                            modifier = Modifier.heightIn(min = AppComponentTokens.TouchTarget),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.update_cancel_download),
+                                color = appColors.textSecondary,
+                            )
+                        }
+                    }
                 }
             }
             if (kind == UpdateGlobalBannerKind.DOWNLOADING) {
@@ -444,13 +453,9 @@ private fun UpdateStatusBanner(
 @Composable
 fun UpdateSettingsCard(updateManager: UpdateManager?) {
     if (updateManager == null) return
-    val context = LocalContext.current
     val state by updateManager.state.collectAsStateWithLifecycle()
     var confirmMobileDownload by remember { mutableStateOf(false) }
-    val cancelWaitingForWifi: () -> Unit = {
-        UpdateScheduler.cancelDownload(context)
-        updateManager.skipCurrentVersion()
-    }
+    val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
     if (confirmMobileDownload) {
         MobileDownloadConfirmDialog(
             versionName = state.availableVersionName.orEmpty(),
@@ -516,29 +521,22 @@ fun UpdateSettingsCard(updateManager: UpdateManager?) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else if (state.hasError && state.availableVersionName != null && !state.offlineMode) {
-                val retryStateDescription = stringResource(R.string.update_retry_download)
                 AppPrimaryButton(
                     text = stringResource(R.string.update_retry_download),
                     onClick = updateManager::retryDownload,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { stateDescription = retryStateDescription },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             } else if (state.waitingForWifi && !state.offlineMode) {
-                val mobileStateDescription = stringResource(R.string.update_download_on_mobile)
                 Text(
                     text = stringResource(R.string.update_waiting_for_wifi_status),
                     style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSecondary,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 AppSecondaryButton(
                     text = stringResource(R.string.update_download_on_mobile),
                     onClick = { confirmMobileDownload = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { stateDescription = mobileStateDescription },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 AppSecondaryButton(

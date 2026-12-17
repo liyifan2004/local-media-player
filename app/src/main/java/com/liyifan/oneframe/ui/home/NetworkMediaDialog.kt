@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose foundation（布局、clickable、verticalScroll、imePadding、键盘选项/动作）、Material3（BottomSheetDefaults、ModalBottomSheet、rememberModalBottomSheetState、Icon、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppOutlinedTextField、AppFocusIconButton、AppTextButton、AppPrimaryButton、appSheetWindowInsets、AppStatusMessage）、图标（AppIcons.Edit/Star/StarBorder/DeleteOutline）、runtime（含 withFrameNanos）、focus、semantics、ui.platform.LocalContext、ui.res.stringResource 与 R.string.home_network_* 资源；依赖 domain（NetworkMediaPolicy、NetworkUrlError、MediaType）、ui.theme（appColors、AppSpacing、Spacing）、同包 NetworkMediaHistoryPolicy/SharedPreferencesNetworkMediaHistoryStore
 [OUTPUT]: 导出 internal 可组合 NetworkMediaDialog、internal networkUrlErrorMessage、internal networkUrlErrorMessageRes
-[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验错误以 error 语义关联字段，仅无历史时自动聚焦；编辑弹窗内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
+[POS]: ui/home 的网络媒体入口底部弹层。主表单与历史列表使用 ModalBottomSheet（IME 避让 + 正文整体滚动，历史列表用外层 Column 滚动而不嵌套限高），拖拽条取 appColors.outline，主标题/历史标题/编辑与清空确认标题带 heading 语义；标题回退经字符串资源本地化；主输入框与编辑弹窗输入框统一走 AppOutlinedTextField，校验错误以 error 语义关联字段，触屏仅在无历史时自动聚焦、TV/键盘输入始终聚焦主输入框；编辑弹窗打开聚焦首个输入框、保存失败回焦链接输入框，内容可滚动并 imePadding 避让键盘；历史播放行带 Role.Button 与播放 onClickLabel，编辑/收藏/删除按钮可访问名称带当前条目标题，支持编辑链接/标题、收藏/删除与清空最近确认；列表显示 10/20 条上限说明，收藏或保存达到上限时内联/Toast 提示；清空确认与编辑弹窗经 AppAlertDialog。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +72,7 @@ import com.liyifan.oneframe.ui.components.AppMessageSeverity
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
 import com.liyifan.oneframe.ui.components.appSheetWindowInsets
+import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
@@ -163,8 +165,9 @@ internal fun NetworkMediaDialog(
     }
     val hasRecent = entries.any { !it.isFavorite }
 
-    LaunchedEffect(Unit) {
-        if (entries.isEmpty()) {
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    LaunchedEffect(televisionOrKeyboardInput, entries.isEmpty()) {
+        if (televisionOrKeyboardInput || entries.isEmpty()) {
             withFrameNanos { }
             if (runCatching { focusRequester.requestFocus() }.isFailure) {
                 withFrameNanos { }
@@ -178,7 +181,7 @@ internal fun NetworkMediaDialog(
         sheetState = sheetState,
         containerColor = appColors.surface,
         shape = MaterialTheme.shapes.extraLarge,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.controlBorder) },
+        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.outline) },
         contentWindowInsets = { appSheetWindowInsets() },
     ) {
         Column(
@@ -193,6 +196,7 @@ internal fun NetworkMediaDialog(
                 text = stringResource(R.string.home_network_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
+                modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.height(AppSpacing.sheetTitleGap))
             AppOutlinedTextField(
@@ -274,7 +278,9 @@ internal fun NetworkMediaDialog(
                         text = stringResource(R.string.home_network_history_title),
                         style = MaterialTheme.typography.titleSmall,
                         color = appColors.textPrimary,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() },
                     )
                     if (hasRecent) {
                         AppTextButton(
@@ -352,6 +358,7 @@ internal fun NetworkMediaDialog(
                 Text(
                     text = stringResource(R.string.home_network_clear_recent_confirm_title),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {
@@ -396,6 +403,15 @@ internal fun NetworkMediaDialog(
         var editUrl by rememberSaveable(original.url) { mutableStateOf(original.url) }
         var editTitle by rememberSaveable(original.url) { mutableStateOf(original.title) }
         var editError by remember(original.url) { mutableStateOf<String?>(null) }
+        val editTitleFocusRequester = remember(original.url) { FocusRequester() }
+        val editUrlFocusRequester = remember(original.url) { FocusRequester() }
+        LaunchedEffect(original.url) {
+            withFrameNanos { }
+            if (runCatching { editTitleFocusRequester.requestFocus() }.isFailure) {
+                withFrameNanos { }
+                runCatching { editTitleFocusRequester.requestFocus() }
+            }
+        }
         val editUrlValidation = NetworkMediaPolicy.validateNetworkUrl(editUrl)
         val editUrlError = editUrlValidation?.let { networkUrlErrorMessage(it) }
         val canSaveEdit = editUrl.isNotBlank() && editUrlValidation == null
@@ -410,6 +426,7 @@ internal fun NetworkMediaDialog(
                 Text(
                     text = stringResource(R.string.home_network_edit_title),
                     style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
             },
             text = {
@@ -424,7 +441,9 @@ internal fun NetworkMediaDialog(
                             editTitle = it
                             editError = null
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(editTitleFocusRequester),
                         singleLine = true,
                         label = stringResource(R.string.home_network_edit_title_label),
                         textStyle = MaterialTheme.typography.bodyMedium,
@@ -438,6 +457,7 @@ internal fun NetworkMediaDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(editUrlFocusRequester)
                             .semantics {
                                 val message = editError ?: editUrlError
                                 if (message != null) error(message)
@@ -473,6 +493,7 @@ internal fun NetworkMediaDialog(
                         )
                         if (updated == null) {
                             editError = context.getString(R.string.home_network_edit_invalid)
+                            runCatching { editUrlFocusRequester.requestFocus() }
                         } else {
                             persistHistory(updated)
                             limitNotice = null
@@ -551,7 +572,7 @@ private fun NetworkMediaHistoryRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = appColors.textPrimary,
                     fontWeight = if (entry.isFavorite) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )

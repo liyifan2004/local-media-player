@@ -14,7 +14,10 @@
     <string name="favorites_filter_video">视频</string>
     <string name="favorites_filter_audio">音频</string>
     <string name="favorites_filter_chip_label_with_count">%1$s %2$d</string>
-    <string name="favorites_group_item_count">%1$d 个</string>
+    <plurals name="favorites_group_item_count">
+        <item quantity="one">%1$d 个</item>
+        <item quantity="other">%1$d 个</item>
+    </plurals>
     <string name="favorites_location_library">媒体库</string>
     <string name="favorites_progress_watched_with_duration">已播放 %1$s / %2$s</string>
     <string name="favorites_progress_watched">已播放 %1$s</string>
@@ -22,10 +25,13 @@
     <string name="favorites_remove_favorite">取消收藏</string>
     <string name="favorites_tag_chip_label">标签</string>
     <string name="favorites_tag_chip_label_with_name">标签：%1$s</string>
-    <string name="favorites_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>
-    <string name="favorites_tag_state_unselected">未选择标签筛选，点按选择标签</string>
+    <string name="favorites_tag_state_selected">当前标签：%1$s，点按打开标签菜单</string>
+    <string name="favorites_tag_state_unselected">当前为全部标签，点按打开标签菜单</string>
     <string name="favorites_all_tags">全部标签</string>
-    <string name="favorites_tag_item_count">%1$d 个</string>
+    <plurals name="favorites_tag_item_count">
+        <item quantity="one">%1$d 个</item>
+        <item quantity="other">%1$d 个</item>
+    </plurals>
     <string name="favorites_selected">已选中</string>
     <string name="favorites_sort_field_name">名称</string>
     <string name="favorites_sort_field_added_at">添加时间</string>
@@ -36,17 +42,32 @@
     <string name="favorites_sort_direction_desc">降序</string>
     <string name="favorites_sort_state_description">按%1$s%2$s</string>
     <string name="favorites_sort_content_description">排序方式</string>
-    <string name="favorites_play_queue_state_description">当前可见 %1$d 个收藏，可全部播放、随机播放或导出播放列表</string>
+    <plurals name="favorites_play_queue_state_description">
+        <item quantity="one">当前可见 %1$d 个收藏，可全部播放、随机播放或导出播放列表</item>
+        <item quantity="other">当前可见 %1$d 个收藏，可全部播放、随机播放或导出播放列表</item>
+    </plurals>
     <string name="favorites_play_queue_content_description">播放或导出播放列表</string>
     <string name="favorites_play_all">播放全部</string>
-    <string name="favorites_play_all_state_description">按当前排序顺序播放全部 %1$d 个收藏</string>
+    <plurals name="favorites_play_all_state_description">
+        <item quantity="one">按当前排序顺序播放全部 %1$d 个收藏</item>
+        <item quantity="other">按当前排序顺序播放全部 %1$d 个收藏</item>
+    </plurals>
     <string name="favorites_shuffle_all">随机播放</string>
-    <string name="favorites_shuffle_all_state_description">打乱后播放全部 %1$d 个收藏</string>
+    <plurals name="favorites_shuffle_all_state_description">
+        <item quantity="one">打乱后播放全部 %1$d 个收藏</item>
+        <item quantity="other">打乱后播放全部 %1$d 个收藏</item>
+    </plurals>
     <string name="favorites_export_playlist">导出 M3U 播放列表</string>
-    <string name="favorites_export_playlist_state_description">将当前可见 %1$d 个收藏导出为 M3U 播放列表文件</string>
+    <plurals name="favorites_export_playlist_state_description">
+        <item quantity="one">将当前可见 %1$d 个收藏导出为 M3U 播放列表文件</item>
+        <item quantity="other">将当前可见 %1$d 个收藏导出为 M3U 播放列表文件</item>
+    </plurals>
     <string name="favorites_export_playlist_state_exporting">正在导出播放列表</string>
     <string name="favorites_export_source_name">我的收藏</string>
-    <string name="favorites_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
+    <plurals name="favorites_export_playlist_success_format">
+        <item quantity="one">已导出 %1$d 个条目到播放列表</item>
+        <item quantity="other">已导出 %1$d 个条目到播放列表</item>
+    </plurals>
     <string name="favorites_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="favorites_message_removed">已取消收藏</string>
     <string name="favorites_message_restored_format">已恢复收藏「%1$s」</string>
@@ -59,9 +80,17 @@
     <string name="favorites_message_remove_failed">取消收藏失败，请重试</string>
     <string name="favorites_clear_all_action">清除全部收藏</string>
     <string name="favorites_clear_all_dialog_title">清除全部收藏？</string>
-    <string name="favorites_clear_all_dialog_message">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</string>
+    <plurals name="favorites_clear_all_dialog_message">
+        <item quantity="one">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</item>
+        <item quantity="other">将取消收藏全部 %1$d 个媒体，不会删除媒体文件或播放进度。</item>
+    </plurals>
     <string name="favorites_clear_all_confirm">全部清除</string>
     <string name="favorites_cancel">取消</string>
-    <string name="favorites_message_cleared_all_format">已清除全部 %1$d 个收藏</string>
+    <plurals name="favorites_message_cleared_all_format">
+        <item quantity="one">已清除全部 %1$d 个收藏</item>
+        <item quantity="other">已清除全部 %1$d 个收藏</item>
+    </plurals>
     <string name="favorites_message_clear_all_failed">清除收藏失败，请重试</string>
+    <string name="favorites_hide_media_format">隐藏「%1$s」</string>
+    <string name="favorites_remove_favorite_format">取消收藏「%1$s」</string>
 </resources>
