@@ -1,18 +1,12 @@
 /*
-[INPUT]: 依赖 Compose runtime（Composable、DisposableEffect、remember、mutableStateOf、getValue、setValue）、Media3（C、Player、Tracks、VideoSize、UnstableApi）、domain.MediaInfoPolicy（MediaTrackKind、TrackFormatCandidate、TrackFormatSelection、selectTrackFormat）
-[OUTPUT]: 导出 PlayerTechInfoState 与 Tracks.toTrackFormatCandidates；导出 internal rememberPlayerTechInfoState（监听当前媒体轨道与视频尺寸并输出可观察状态）、buildPlayerTechInfoState 与 resolveVideoFrameRate（从当前视频轨 Format.frameRate 读取帧率，未知返回 null）
-[POS]: ui/player 的当前媒体技术信息状态层。rememberPlayerTrackUiState 调用它把轨道格式与画面尺寸汇入 PlayerTrackUiState.techInfo，供队列弹层 MediaInfoSection 渲染画面/声音技术行；resolveVideoFrameRate 供 PlayerScreenActions 逐帧步进读取当前视频轨帧率；独立添加并清理 Player.Listener，不触碰轨道选项监听与 PiP 状态。
+[INPUT]: 依赖 Media3（C、Player、Tracks、VideoSize、UnstableApi）、domain.MediaInfoPolicy（MediaTrackKind、TrackFormatCandidate、TrackFormatSelection、selectTrackFormat）
+[OUTPUT]: 导出 PlayerTechInfoState 与 Tracks.toTrackFormatCandidates；导出 internal buildPlayerTechInfoState（由轨道与视频尺寸快照构建技术信息）与 resolveVideoFrameRate（从当前视频轨 Format.frameRate 读取帧率，未知返回 null）
+[POS]: ui/player 的当前媒体技术信息纯映射层。rememberPlayerTrackUiState 的单一 Player.Listener 同时收集轨道与视频尺寸快照，调用 buildPlayerTechInfoState 把轨道格式与画面尺寸汇入 PlayerTrackUiState.techInfo，供设置弹层 MediaInfoSection 渲染画面/声音技术行；resolveVideoFrameRate 供 PlayerScreenActions 逐帧步进读取当前视频轨帧率；本文件不注册 Player.Listener。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.player
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -92,28 +86,4 @@ internal fun buildPlayerTechInfoState(
         audio = MediaInfoPolicy.selectTrackFormat(candidates, MediaTrackKind.AUDIO),
         tracksLoaded = tracks?.groups?.isNotEmpty() == true,
     )
-}
-
-/** 监听当前媒体的轨道与视频尺寸变化；切集或离开组合时移除监听并复位状态。 */
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-internal fun rememberPlayerTechInfoState(player: Player, itemId: Long): PlayerTechInfoState {
-    var state by remember(itemId) { mutableStateOf(PlayerTechInfoState()) }
-    DisposableEffect(player, itemId) {
-        val listener = object : Player.Listener {
-            override fun onTracksChanged(tracks: Tracks) {
-                state = buildPlayerTechInfoState(tracks, player.videoSize)
-            }
-
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                state = buildPlayerTechInfoState(player.currentTracks, videoSize)
-            }
-        }
-        player.addListener(listener)
-        state = buildPlayerTechInfoState(player.currentTracks, player.videoSize)
-        onDispose {
-            player.removeListener(listener)
-        }
-    }
-    return state
 }

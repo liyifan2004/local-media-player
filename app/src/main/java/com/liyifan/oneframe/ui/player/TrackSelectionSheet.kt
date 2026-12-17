@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable、字段布局与 semantics Role、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 MaterialTheme、图标 AppIcons.Check、foundation verticalScroll/selectable/selectableGroup、字段布局与 semantics（Role、contentDescription、heading、semantics）、ui.res.stringResource、R.string.player_* 资源、domain.TrackChoice 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 TrackSelectionSheetContent（音轨与字幕弹层内容）与文件内私有 TrackOptionRow
-[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染单选行并本地乐观更新选中态；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；外挂歌词节展示当前歌词标签、记住提示、移除歌词与选择/更换 .lrc 歌词文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
+[POS]: ui/player 弹层集合的音轨与字幕层。按音轨/字幕两节渲染 selectableGroup 单选行（外带「音轨选项」「字幕选项」组级描述）并本地乐观更新选中态，各节标题带 heading 语义；外挂字幕节展示当前标签、「已为当前媒体记住，下次打开自动恢复」提示、移除外挂字幕与选择字幕文件操作；外挂歌词节展示当前歌词标签、记住提示、移除歌词与选择/更换 .lrc 歌词文件操作；全部文案取自字符串资源，关闭字幕选项按 id 映射本地化标签。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -85,6 +89,7 @@ fun TrackSelectionSheetContent(
             text = stringResource(R.string.player_tracks_and_subtitles),
             style = MaterialTheme.typography.titleLarge,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(AppSpacing.tightGap))
         Text(
@@ -97,6 +102,7 @@ fun TrackSelectionSheetContent(
             text = stringResource(R.string.player_audio_track),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(Spacing.s8))
         if (audioChoices.isEmpty()) {
@@ -106,7 +112,13 @@ fun TrackSelectionSheetContent(
                 color = appColors.textTertiary,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            val audioGroupLabel = stringResource(R.string.player_audio_tracks_group)
+            Column(
+                modifier = Modifier
+                    .selectableGroup()
+                    .semantics { contentDescription = audioGroupLabel },
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
                 audioChoices.forEach { choice ->
                     TrackOptionRow(
                         label = choice.label,
@@ -126,6 +138,7 @@ fun TrackSelectionSheetContent(
             text = stringResource(R.string.player_subtitles),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(Spacing.s8))
         if (!hasSubtitleTracks) {
@@ -135,7 +148,13 @@ fun TrackSelectionSheetContent(
                 color = appColors.textTertiary,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+            val subtitleGroupLabel = stringResource(R.string.player_subtitles_group)
+            Column(
+                modifier = Modifier
+                    .selectableGroup()
+                    .semantics { contentDescription = subtitleGroupLabel },
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
                 subtitleChoices.forEach { choice ->
                     TrackOptionRow(
                         label = if (choice.id == null) subtitlesOffLabel else choice.label,
@@ -154,6 +173,7 @@ fun TrackSelectionSheetContent(
             text = stringResource(R.string.player_external_subtitles),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(Spacing.s8))
         if (externalSubtitleLabel != null) {
@@ -202,6 +222,7 @@ fun TrackSelectionSheetContent(
             text = stringResource(R.string.player_lyrics),
             style = MaterialTheme.typography.titleSmall,
             color = appColors.textPrimary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(Spacing.s8))
         if (lyricsLabel != null) {

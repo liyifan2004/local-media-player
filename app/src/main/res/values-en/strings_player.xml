@@ -41,6 +41,7 @@
     <string name="player_unlock_controls">Unlock Controls</string>
     <string name="player_lock_state_locked_tap_unlock">Locked, tap to unlock</string>
     <string name="player_locked_tap_to_unlock">Locked · Tap to Unlock</string>
+    <string name="player_hud_locked">Touch locked · Tap screen to unlock</string>
     <string name="player_show_unlock_button">Show Unlock Button</string>
     <string name="player_lock_state_locked_tap_show_unlock">Locked, tap to show unlock button</string>
     <string name="player_playback_ended">Playback Finished</string>
@@ -49,6 +50,8 @@
     <string name="player_replay">Replay</string>
     <string name="player_playback_problem">Playback Problem</string>
     <string name="player_error_detail_format">Details: %1$s</string>
+    <string name="player_error_show_detail">Show technical details</string>
+    <string name="player_error_hide_detail">Hide technical details</string>
     <string name="player_error_file_unavailable">Unable to access the media file. It may have been moved or deleted.</string>
     <string name="player_error_unsupported_format">This device cannot decode this media format.</string>
     <string name="player_error_read_failed">There was a problem reading the media. Please try again.</string>
@@ -60,7 +63,7 @@
     <string name="player_action_done">Done</string>
     <string name="player_speed_scope_global">Remember Speed Globally</string>
     <string name="player_speed_scope_current">Current Media Only</string>
-    <string name="player_speed_description">0.25x–4x in 0.05x steps; hold screen for temporary 2x speed</string>
+    <string name="player_speed_description">0.25x–4x in 0.05x steps; hold screen for temporary speed-up (adjustable in settings)</string>
     <string name="player_speed_decrease">Decrease speed by 0.05x</string>
     <string name="player_speed_increase">Increase speed by 0.05x</string>
     <string name="player_speed_reset">Reset to 1x</string>
@@ -101,8 +104,11 @@
     <string name="player_hud_timer_set">Sleep Timer · %1$d min</string>
     <string name="player_tracks_source">Embedded tracks from the current media file</string>
     <string name="player_audio_track">Audio Track</string>
+    <string name="player_audio_tracks_group">Audio track options</string>
     <string name="player_no_audio_tracks">No switchable audio tracks for this media</string>
     <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_group">Subtitle options</string>
+    <string name="player_buffering">Buffering</string>
     <string name="player_no_embedded_subtitles">No embedded subtitles for this media</string>
     <string name="player_external_subtitles">External Subtitles</string>
     <string name="player_external_subtitle_remembered">Remembered for this media and restored automatically next time</string>
@@ -130,6 +136,8 @@
     <string name="player_queue_remove">Remove from queue</string>
     <string name="player_queue_remove_state">Removes from this playback queue only; media library files are kept</string>
     <string name="player_queue_undo_remove">Undo remove</string>
+    <string name="player_queue_removed_format">Removed “%1$s” from the queue</string>
+    <string name="player_queue_undo_action">Undo</string>
     <string name="player_queue_undo_remove_format">Undo remove “%1$s”</string>
     <string name="player_queue_undo_remove_state">Restores the most recently removed item to its original queue position</string>
     <string name="player_ab_repeat_title">A-B Loop</string>
@@ -180,8 +188,8 @@
     <string name="player_share_file_state">Share current media file with another app</string>
     <string name="player_open_externally">Open with Another App</string>
     <string name="player_open_externally_state">Open current media with another app</string>
-    <string name="player_capture_saved">Screenshot saved</string>
-    <string name="player_capture_saved_app_storage">Screenshot saved to Pictures/OneFrame</string>
+    <string name="player_capture_saved">Screenshot saved to Pictures/OneFrame</string>
+    <string name="player_capture_saved_app_storage">Screenshot saved to app storage (not visible in gallery)</string>
     <string name="player_capture_unavailable">Unable to capture current frame</string>
     <string name="player_capture_failed">Failed to save screenshot</string>
     <string name="player_hud_share_failed_open">Unable to open share sheet</string>
@@ -250,13 +258,22 @@
     <string name="player_record_screen_state_idle">Not recording screen</string>
     <string name="player_record_screen_state_recording">Recording screen</string>
     <string name="player_record_screen_started">Screen recording started</string>
-    <string name="player_record_screen_saved">Screen recording saved</string>
-    <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage</string>
-    <string name="player_record_screen_saved_segments">Saved %1$d screen recording segments</string>
-    <string name="player_record_screen_saved_segments_app_storage">Saved %1$d screen recording segments to app storage</string>
+    <string name="player_record_screen_saved">Screen recording saved to Movies/OneFrame</string>
+    <string name="player_record_screen_saved_app_storage">Screen recording saved to app storage (not visible in gallery)</string>
+    <string name="player_record_screen_saved_segments">Saved %1$d screen recording segments to Movies/OneFrame</string>
+    <string name="player_record_screen_saved_segments_app_storage">Saved %1$d screen recording segments to app storage (not visible in gallery)</string>
     <string name="player_record_screen_failed">Screen recording failed</string>
     <string name="player_record_screen_permission_denied">Screen recording permission is required</string>
     <string name="player_record_screen_audio_denied">Microphone permission not granted. Recording screen only.</string>
+    <string name="player_record_audio_dialog_title">Record screen</string>
+    <string name="player_record_audio_dialog_message">Choose whether to record microphone audio too. Your choice will be remembered.</string>
+    <string name="player_record_audio_switch">Record microphone audio</string>
+    <string name="player_record_audio_switch_on">On</string>
+    <string name="player_record_audio_switch_off">Off</string>
+    <string name="player_record_audio_dialog_start">Start recording</string>
+    <string name="player_record_audio_dialog_cancel">Cancel</string>
+    <string name="player_recording_indicator">REC · Recording</string>
+    <string name="player_recording_indicator_stop">Stop recording</string>
     <string name="player_recording_channel_name">Screen Recording</string>
     <string name="player_recording_notification_title">Recording screen</string>
     <string name="player_recording_notification_text">Tap the notification to return, or tap Stop Recording to finish</string>
@@ -293,6 +310,9 @@
     <string name="player_settings_global">Open app settings</string>
     <string name="player_settings_global_hint">Go to the full app settings screen</string>
     <string name="player_settings_media_info_toggle">Show or hide media information</string>
+    <string name="player_settings_media_info_expanded">Expanded</string>
+    <string name="player_settings_media_info_collapsed">Collapsed</string>
+    <string name="player_settings_temp_media_note">Temporary media is not saved to the library, so tags and folder access are unavailable</string>
     <string name="player_settings_capture">Save current frame</string>
     <string name="player_settings_frame_previous">Previous frame</string>
     <string name="player_settings_frame_next">Next frame</string>
@@ -314,14 +334,14 @@
     <string name="player_settings_tracks_hint">Choose audio tracks, subtitles and lyrics</string>
     <string name="player_settings_queue_hint">View the queue and play order</string>
     <string name="player_settings_resize_hint">Switch fit, crop or stretch</string>
-    <string name="player_settings_brightness_hint">Adjust picture brightness</string>
+    <string name="player_settings_brightness_hint">Adjust brightness; you can also swipe up or down on the left side of the video</string>
     <string name="player_settings_open_directory_hint">Open the folder that contains this media</string>
     <string name="player_settings_ab_hint">Set points A and B for loop playback</string>
     <string name="player_volume_hint">Adjust volume and equalizer</string>
     <string name="player_speed_hint">Adjust playback speed and scope</string>
     <string name="player_lock_hint">Hide controls to prevent accidental touches</string>
     <string name="player_pip_hint">Continue in a floating window</string>
-    <string name="player_force_landscape_hint">Switch between landscape and portrait</string>
+    <string name="player_force_landscape_hint">Switch between landscape and portrait for this session only</string>
     <string name="player_play_pause_hint">Play or pause the current media</string>
     <string name="player_previous_hint">Switch to the previous item</string>
     <string name="player_next_hint">Switch to the next item</string>
@@ -331,6 +351,8 @@
     <string name="player_hud_playing">Playing</string>
     <string name="player_hud_paused">Paused</string>
 
-    <string name="player_hud_landscape">Landscape</string>
-    <string name="player_hud_portrait">Portrait</string>
+    <string name="player_hud_landscape">Landscape (this session)</string>
+    <string name="player_hud_portrait">Portrait (this session)</string>
+    <string name="player_gesture_hint_video">Double-tap to seek · Swipe to scrub · Left side adjusts brightness · Right side adjusts volume · Hold for speed-up</string>
+    <string name="player_gesture_hint_audio">Double-tap to seek · Swipe to scrub · Swipe sides for brightness or volume · Hold for speed-up</string>
 </resources>

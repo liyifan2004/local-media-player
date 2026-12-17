@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/verticalScroll、foundation.interaction.MutableInteractionSource、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/Switch/SwitchDefaults/HorizontalDivider/MaterialTheme、foundation FlowRow/selectableGroup/verticalScroll、foundation.interaction.MutableInteractionSource、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、semantics（contentDescription、heading、stateDescription、semantics）、domain（VolumeGainPolicy、AudioEqualizerPolicy、EqualizerPreset）、R.string.player_* 资源与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 VolumeSheetContent（音量弹层内容）与文件内私有 EqualizerSection
-[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。音量滑杆、5 段频段滑杆与均衡器 Switch 各自共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 自带 ripple。
+[POS]: ui/player 弹层集合的音量调节层。音量滑杆经 VolumeGainPolicy.snapToKeyLevel 磁吸并显示软件增益倍数；底部「音频均衡器」区块含开关、设备不支持提示、selectableGroup 内的 5 个预设 + 自定义 ChoiceChip 与 5 段纵向增益 Slider（-15..+15 dB，带频段标签、等宽增益读数与 TalkBack stateDescription），音量预设与均衡器预设芯片组均经 selectableGroup 分组，标题带 heading 语义，均衡器参数带默认值保持旧调用兼容；全部标题、说明、预设与无障碍文案取自字符串资源（预设名由 UI 层映射资源）。音量滑杆、5 段频段滑杆与均衡器 Switch 各自共享 InteractionSource 经 appFocusRing 绘制焦点环并保留 M3 自带 ripple。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -87,7 +89,9 @@ fun VolumeSheetContent(
                 text = stringResource(R.string.player_playback_volume),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
             )
             if (boosted) {
                 Surface(
@@ -168,6 +172,7 @@ fun VolumeSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.blockGap))
         FlowRow(
+            modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         ) {
@@ -238,6 +243,7 @@ private fun EqualizerSection(
                     text = stringResource(R.string.player_equalizer_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Spacer(Modifier.height(AppSpacing.tightGap))
                 Text(
@@ -273,6 +279,7 @@ private fun EqualizerSection(
         } else if (enabled) {
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             FlowRow(
+                modifier = Modifier.selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             ) {

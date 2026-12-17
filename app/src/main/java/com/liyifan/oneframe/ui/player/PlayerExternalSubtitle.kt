@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）与 LocalContext、Material3 图标 Subtitles、Media3 Player；依赖 domain（SubtitleFilePolicy、SubtitleAssociation、PlaybackTrackPolicy 语言中文名）、data.SubtitleAssociationStore、playback.PlaybackEngine、R.string.player_hud_subtitle_* 与 player_external_subtitle_fallback 资源、同包 localizedLanguageDisplayName/localizedSubtitleLabel 与 PlayerHud、kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
 [OUTPUT]: 导出 ExternalSubtitleSource、PlayerExternalSubtitleController（label 按当前语言资源实时生成）与 rememberPlayerExternalSubtitle 可组合函数
-[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与语言、以 locale 无关的文件名经 SubtitleAssociationStore 持久化关联，经 localizedSubtitleLabel 按当前语言资源生成显示标签（中文默认与 SubtitleFilePolicy.displayLabel 一致）供引擎附加、HUD 与弹层展示；恢复时从旧版「语言名 · 文件名」持久化标签剥离语言前缀并重新本地化；takePersistableUriPermission、IO 线程校验可读并附加字幕，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；来源状态持有在控制器内。
+[POS]: ui/player 的外挂字幕控制器。PlayerScreen 创建它并把选择文件、移除、切集清理与按条目仅一次的自动恢复委托给它；resetForItem(itemId) 在引擎当前媒体不是目标条目时只调用 clearExternalSubtitleForNextItem 清空待附加配置而不重建上一条媒体，当前媒体就是目标条目时调用 clearExternalSubtitle 移除其外挂字幕；控制器经 OpenDocument 选择字幕、按 SubtitleFilePolicy 推断类型与语言、以 locale 无关的文件名经 SubtitleAssociationStore 持久化关联，经 localizedSubtitleLabel 按当前语言资源生成显示标签（中文默认与 SubtitleFilePolicy.displayLabel 一致）供引擎附加、HUD 与弹层展示；恢复时从旧版「语言名 · 文件名」持久化标签剥离语言前缀并重新本地化；takePersistableUriPermission、IO 线程校验可读并附加字幕，失败经 HUD 回调提示（文案经 Context 取自字符串资源）；来源状态持有在控制器内。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -67,9 +67,16 @@ internal class PlayerExternalSubtitleController internal constructor(
         pickerLauncher = launcher
     }
 
-    suspend fun resetForItem() {
+    suspend fun resetForItem(itemId: Long) {
         generation++
-        runCatching { engine.clearExternalSubtitle() }
+        val currentMediaId = player.currentMediaItem?.mediaId
+        runCatching {
+            if (currentMediaId == itemId.toString()) {
+                engine.clearExternalSubtitle()
+            } else {
+                engine.clearExternalSubtitleForNextItem()
+            }
+        }
         source = null
         restoreHandledItemId = null
     }

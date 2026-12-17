@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver、Media3 Player/PlaybackException/C/Tracks/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive；依赖同包 PlayerNotificationPermissionEffect
-[OUTPUT]: 导出 NotificationPermissionEffect（委托 PlayerNotificationPermissionEffect）、KeepScreenOnAndBrightnessEffect、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，shouldStopPlaybackOnDispose 退出清理判定纯函数，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
-[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限（经 NotificationPermissionEffect 委托 PlayerNotificationPermissionEffect 的说明弹窗与系统请求）、视频亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（倍速/音量/定时/音轨字幕/亮度/队列弹层打开、hasPlaybackError、防误触锁定或控制层内持有焦点 hasControlFocus 期间暂停，焦点离开后重新开始 3.5 秒计时，解锁后按 interactionTick 重置计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘、定时停止倒计时（定时到点前 3 秒逐级渐弱、暂停并恢复音量，协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（含首选语言参数写入并保留既有 overrides，并经 rememberPlayerTechInfoState 汇入当前媒体技术信息）、画面比例模式与标签资源 id 表，以及播放器监听（onPlayerError 透传 PlaybackException 供上层归类文案）与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签（排序、去重、重名后缀、关闭字幕与字幕禁用语义与 PlaybackTrackPolicy 一致），localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
+[INPUT]: 依赖 android.provider.Settings/SystemClock、android.view.View、android.content.Context、WindowCompat/WindowInsetsCompat/WindowInsetsControllerCompat、Compose DisposableEffect/SideEffect/LaunchedEffect/remember/rememberUpdatedState/mutableStateOf、LocalContext/LocalConfiguration、Lifecycle/LifecycleOwner/LifecycleEventObserver/LocalLifecycleOwner/repeatOnLifecycle、Media3 Player/PlaybackException/C/Tracks/VideoSize/TrackSelectionParameters/TrackSelectionOverride、domain（SleepTimerPolicy/SleepTimerState/PlaybackTrackPolicy/TrackChoice/TrackDescriptor）、R.string 中 player_resize、player_language、player_track、player_channel、player_subtitles_off 与 player_external_subtitle_fallback 资源、java.util.Locale 与 kotlinx.coroutines delay/isActive；依赖同包 PlayerNotificationPermissionEffect 与 buildPlayerTechInfoState
+[OUTPUT]: 导出 NotificationPermissionEffect（委托 PlayerNotificationPermissionEffect）、KeepScreenOnAndBrightnessEffect、PlayerChromeState（弹层/HUD/手势状态汇总及 shouldHideSystemBars/shouldAutoHideControls 派生属性）、PlayerSystemBarsEffect、RestoreSystemBarsEffect、AutoHideControlsEffect、HudAutoHideEffect、PlaybackProgressEffect、PlaybackSnapshot、SleepTimerCountdownEffect、PlayerPlaybackLifecycleEffect 可组合副作用，shouldStopPlaybackOnDispose 退出清理判定纯函数，以及 PlayerResizeModes（画面比例模式与标签资源 id 对）、PlayerTrackUiState（含 techInfo 技术信息）、rememberPlayerTrackUiState、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveSystemBrightness、applyWindowBrightness 与内部标签本地化函数 localizedLanguageDisplayName、localizedTrackLabel、localizedSubtitleLabel
+[POS]: ui/player 的播放页副作用集合。PlayerScreen 调用它们处理通知权限、亮屏与亮度恢复（含系统亮度解析与窗口亮度 -1f 恢复）、系统栏显隐与图标明暗（PlayerSystemBarsEffect 接收 PlayerChromeState，经 SideEffect 读取主题 appColors.isLight 并在主题或状态变化后同步视频强制浅色图标、音频跟随主题，PiP 中不触碰系统栏）、控制层自动隐藏（AutoHideControlsEffect 由 PlayerChromeState.shouldAutoHideControls 判定，弹层、拖动、手势调整、错误、锁定、焦点持有或非视频期间不启动 3.5 秒计时）、HUD 定时隐藏（revision 变化重置计时）、进度轮询与 5 秒节流落盘（repeatOnLifecycle 在 Lifecycle.STARTED 内运行，停止时暂停轮询）、定时停止倒计时（到期前 3 秒逐级渐弱、暂停并恢复音量，剩余文案仅按秒变化时写入、协程取消时在 finally 恢复）、内嵌音轨/字幕轨道监听与选择覆盖（单一 Player.Listener 同时收集 tracks、videoSize 与 disabledTrackTypes 快照，经 buildPlayerTechInfoState 同步派生 techInfo 汇入 PlayerTrackUiState）、画面比例模式与标签资源 id 表、播放器监听与 ON_STOP/离开清理；rememberPlayerTrackUiState 按 TrackDescriptor 字段与当前语言资源重建音轨/字幕选项标签，localizedTrackLabel 与 localizedSubtitleLabel 复用同一语言资源映射。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +29,15 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.liyifan.oneframe.R
@@ -90,68 +94,62 @@ fun KeepScreenOnAndBrightnessEffect(
     }
 }
 
+data class PlayerChromeState(
+    val isVideo: Boolean,
+    val isPlaying: Boolean,
+    val controlsVisible: Boolean,
+    val isEnded: Boolean,
+    val hasPlaybackError: Boolean,
+    val speedSheetVisible: Boolean = false,
+    val volumeSheetVisible: Boolean = false,
+    val timerSheetVisible: Boolean = false,
+    val longPressHolding: Boolean = false,
+    val tracksSheetVisible: Boolean = false,
+    val brightnessSheetVisible: Boolean = false,
+    val queueSheetVisible: Boolean = false,
+    val settingsSheetVisible: Boolean = false,
+    val isDraggingSeek: Boolean = false,
+    val isVerticalAdjusting: Boolean = false,
+    val isLocked: Boolean = false,
+    val hasControlFocus: Boolean = false,
+) {
+    val anySheetVisible: Boolean
+        get() = speedSheetVisible || volumeSheetVisible || timerSheetVisible ||
+            tracksSheetVisible || brightnessSheetVisible || queueSheetVisible ||
+            settingsSheetVisible
+
+    val shouldHideSystemBars: Boolean
+        get() = isVideo && !controlsVisible && !isEnded && !hasPlaybackError &&
+            !longPressHolding && !anySheetVisible
+
+    val shouldAutoHideControls: Boolean
+        get() = controlsVisible && !isLocked && !hasControlFocus && isPlaying &&
+            !isEnded && !longPressHolding && !anySheetVisible &&
+            !isDraggingSeek && !isVerticalAdjusting && !hasPlaybackError && isVideo
+}
+
 @Composable
 fun PlayerSystemBarsEffect(
     activity: Activity?,
     view: View,
-    isVideo: Boolean,
-    controlsVisible: Boolean,
-    isEnded: Boolean,
-    hasPlaybackError: Boolean,
-    speedSheetVisible: Boolean,
-    volumeSheetVisible: Boolean,
-    timerSheetVisible: Boolean,
-    longPressHolding: Boolean,
-    tracksSheetVisible: Boolean = false,
-    brightnessSheetVisible: Boolean = false,
-    queueSheetVisible: Boolean = false,
-    settingsSheetVisible: Boolean = false,
+    chrome: PlayerChromeState,
     isInPip: Boolean = false,
 ) {
     val paletteIsLight = appColors.isLight
-    DisposableEffect(
-        controlsVisible,
-        isEnded,
-        hasPlaybackError,
-        speedSheetVisible,
-        volumeSheetVisible,
-        timerSheetVisible,
-        longPressHolding,
-        tracksSheetVisible,
-        brightnessSheetVisible,
-        queueSheetVisible,
-        settingsSheetVisible,
-        isInPip,
-        isVideo,
-        activity,
-        view,
-    ) {
+    SideEffect {
         val window = activity?.window
         if (window != null && !isInPip) {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            val lightIcons = if (isVideo) false else paletteIsLight
+            val lightIcons = if (chrome.isVideo) false else paletteIsLight
             controller.isAppearanceLightStatusBars = lightIcons
             controller.isAppearanceLightNavigationBars = lightIcons
-            val shouldHideSystemBars = isVideo &&
-                !controlsVisible &&
-                !isEnded &&
-                !hasPlaybackError &&
-                !speedSheetVisible &&
-                !volumeSheetVisible &&
-                !timerSheetVisible &&
-                !longPressHolding &&
-                !tracksSheetVisible &&
-                !brightnessSheetVisible &&
-                !queueSheetVisible &&
-                !settingsSheetVisible
-            if (shouldHideSystemBars) {
+            if (chrome.shouldHideSystemBars) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
             }
         }
-        onDispose { }
     }
 }
 
@@ -176,65 +174,13 @@ fun RestoreSystemBarsEffect(
 
 @Composable
 fun AutoHideControlsEffect(
-    controlsVisible: Boolean,
-    isPlaying: Boolean,
+    chrome: PlayerChromeState,
     interactionTick: Int,
-    speedSheetVisible: Boolean,
-    volumeSheetVisible: Boolean,
-    timerSheetVisible: Boolean,
-    longPressHolding: Boolean,
-    isEnded: Boolean,
-    hasPlaybackError: Boolean,
-    isDraggingSeek: Boolean,
-    isVerticalAdjusting: Boolean,
-    isVideo: Boolean,
     onAutoHide: () -> Unit,
-    tracksSheetVisible: Boolean = false,
-    brightnessSheetVisible: Boolean = false,
-    queueSheetVisible: Boolean = false,
-    settingsSheetVisible: Boolean = false,
-    isLocked: Boolean = false,
-    hasControlFocus: Boolean = false,
 ) {
     val currentOnAutoHide by rememberUpdatedState(onAutoHide)
-    LaunchedEffect(
-        controlsVisible,
-        isPlaying,
-        interactionTick,
-        speedSheetVisible,
-        volumeSheetVisible,
-        timerSheetVisible,
-        longPressHolding,
-        tracksSheetVisible,
-        brightnessSheetVisible,
-        queueSheetVisible,
-        settingsSheetVisible,
-        isEnded,
-        hasPlaybackError,
-        isDraggingSeek,
-        isVerticalAdjusting,
-        isLocked,
-        isVideo,
-        hasControlFocus,
-    ) {
-        if (controlsVisible &&
-            !isLocked &&
-            !hasControlFocus &&
-            isPlaying &&
-            !isEnded &&
-            !speedSheetVisible &&
-            !volumeSheetVisible &&
-            !timerSheetVisible &&
-            !longPressHolding &&
-            !tracksSheetVisible &&
-            !brightnessSheetVisible &&
-            !queueSheetVisible &&
-            !settingsSheetVisible &&
-            !isDraggingSeek &&
-            !isVerticalAdjusting &&
-            !hasPlaybackError &&
-            isVideo
-        ) {
+    LaunchedEffect(chrome, interactionTick) {
+        if (chrome.shouldAutoHideControls) {
             delay(3_500L)
             currentOnAutoHide()
         }
@@ -275,26 +221,29 @@ fun PlaybackProgressEffect(
 ) {
     val currentOnSnapshot by rememberUpdatedState(onSnapshot)
     val currentOnPersistProgress by rememberUpdatedState(onPersistProgress)
-    LaunchedEffect(player, itemId, playRequestId) {
-        var lastSavedAt = 0L
-        while (isActive) {
-            val playerDuration = player.duration
-            currentOnSnapshot(
-                PlaybackSnapshot(
-                    isPlaying = player.isPlaying,
-                    playWhenReady = player.playWhenReady,
-                    isBuffering = player.playbackState == Player.STATE_BUFFERING,
-                    durationMs = playerDuration,
-                    bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L),
-                    currentPositionMs = player.currentPosition.coerceAtLeast(0L),
-                ),
-            )
-            val now = SystemClock.elapsedRealtime()
-            if (PlaybackResumePolicy.shouldPersist(now, lastSavedAt, player.isPlaying)) {
-                currentOnPersistProgress(player.currentPosition, playerDuration)
-                lastSavedAt = now
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(player, itemId, playRequestId, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastSavedAt = 0L
+            while (isActive) {
+                val playerDuration = player.duration
+                currentOnSnapshot(
+                    PlaybackSnapshot(
+                        isPlaying = player.isPlaying,
+                        playWhenReady = player.playWhenReady,
+                        isBuffering = player.playbackState == Player.STATE_BUFFERING,
+                        durationMs = playerDuration,
+                        bufferedPositionMs = player.bufferedPosition.coerceAtLeast(0L),
+                        currentPositionMs = player.currentPosition.coerceAtLeast(0L),
+                    ),
+                )
+                val now = SystemClock.elapsedRealtime()
+                if (PlaybackResumePolicy.shouldPersist(now, lastSavedAt, player.isPlaying)) {
+                    currentOnPersistProgress(player.currentPosition, playerDuration)
+                    lastSavedAt = now
+                }
+                delay(200L)
             }
-            delay(200L)
         }
     }
 }
@@ -320,6 +269,7 @@ fun SleepTimerCountdownEffect(
             currentOnRemainingText(null)
             return@LaunchedEffect
         }
+        var lastText: String? = null
         while (isActive) {
             val remaining = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
             if (remaining <= 0L) {
@@ -345,8 +295,12 @@ fun SleepTimerCountdownEffect(
                 }
                 break
             }
-            currentOnRemainingText(SleepTimerPolicy.formatRemaining(remaining))
-            delay(500L)
+            val text = SleepTimerPolicy.formatRemaining(remaining)
+            if (text != lastText) {
+                lastText = text
+                currentOnRemainingText(text)
+            }
+            delay(((remaining - 1L) % 1_000L + 1L).coerceAtLeast(1L))
         }
     }
 }
@@ -417,6 +371,7 @@ data class PlayerTrackUiState(
 
 private data class PlayerTrackSnapshot(
     val tracks: Tracks = Tracks.EMPTY,
+    val videoSize: VideoSize? = null,
     val subtitlesDisabled: Boolean = false,
 )
 
@@ -594,21 +549,30 @@ internal fun localizedSubtitleLabel(context: Context, fileName: String, language
     return languageName + TRACK_LABEL_SEPARATOR + baseName
 }
 
-/** 监听当前媒体的 Track 列表与字幕禁用状态，转换为可读的音轨/字幕选项。 */
+/** 监听当前媒体的轨道列表、视频尺寸与字幕禁用状态，转换为可读的音轨/字幕选项与技术信息。 */
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState {
     var snapshot by remember(itemId) { mutableStateOf(PlayerTrackSnapshot()) }
     DisposableEffect(player, itemId) {
-        fun emit(tracks: Tracks? = null, disabled: Boolean? = null) {
+        fun emit(
+            tracks: Tracks? = null,
+            videoSize: VideoSize? = null,
+            disabled: Boolean? = null,
+        ) {
             val resolvedTracks = tracks ?: player.currentTracks
+            val resolvedVideoSize = videoSize ?: player.videoSize
             val resolvedDisabled = disabled
                 ?: player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
-            snapshot = PlayerTrackSnapshot(resolvedTracks, resolvedDisabled)
+            snapshot = PlayerTrackSnapshot(resolvedTracks, resolvedVideoSize, resolvedDisabled)
         }
         val listener = object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 emit(tracks = tracks)
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                emit(videoSize = videoSize)
             }
 
             override fun onTrackSelectionParametersChanged(parameters: TrackSelectionParameters) {
@@ -620,10 +584,9 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
         onDispose { player.removeListener(listener) }
     }
     val currentSnapshot = snapshot
-    val techInfo = rememberPlayerTechInfoState(player, itemId)
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    return remember(currentSnapshot, techInfo, context, configuration) {
+    return remember(currentSnapshot, context, configuration) {
         PlayerTrackUiState(
             audioChoices = buildLocalizedAudioChoices(
                 context,
@@ -634,7 +597,7 @@ fun rememberPlayerTrackUiState(player: Player, itemId: Long): PlayerTrackUiState
                 currentSnapshot.tracks.textTrackDescriptors(),
                 subtitlesDisabled = currentSnapshot.subtitlesDisabled,
             ),
-            techInfo = techInfo,
+            techInfo = buildPlayerTechInfoState(currentSnapshot.tracks, currentSnapshot.videoSize),
         )
     }
 }

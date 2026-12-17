@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines（CoroutineScope、Dispatchers、Job、SupervisorJob、delay、launch、withContext）、domain.SeekPreviewPolicy
+[INPUT]: 依赖 android.content.Context、android.net.Uri、android.graphics.Bitmap/BitmapFactory、android.media.MediaMetadataRetriever、android.util.LruCache、java.io.File；依赖 Compose runtime（Composable、DisposableEffect、LaunchedEffect、getValue/setValue、mutableStateOf、remember）、ui.graphics.ImageBitmap/asImageBitmap、kotlinx.coroutines（CoroutineScope、Dispatchers、Job、SupervisorJob、delay、launch、withContext、MutableStateFlow、first、update、collectLatest、CancellationException、Mutex）与 domain.SeekPreviewPolicy
 [OUTPUT]: 导出 rememberSeekFramePreview(context, uri, positionMs: () -> Long, active, durationMs) 可组合函数与内部 SeekPreviewDiskCache（seek_previews 目录统计/清理、64MB 与 2048 文件上限的最旧文件淘汰）
-[POS]: ui/player 的进度条拖动帧预览器。进入视频页即在后台按时间轴预加载最多 20 个采样帧并写入磁盘 JPEG 缓存与内存 LRU（32 帧）；拖动时先同步展示最近缓存帧再以 12ms 防抖精确抽取 400ms 时间桶，保证缩略图快速且连续响应；磁盘缓存读取时刷新最近访问时间并在每 16 次写入后裁剪最旧文件，设置页清除缓存时经 SeekPreviewDiskCache 一并统计与清理。
+[POS]: ui/player 的进度条拖动帧预览器。进入视频页即在后台按时间轴预加载最多 20 个采样帧并写入磁盘 JPEG 缓存与内存 LRU（32 帧）；拖动时先同步展示最近缓存帧再以 12ms 防抖精确抽取 400ms 时间桶，保证缩略图快速且连续响应；预加载以 demandCount StateFlow 在拖动需求归零时挂起而非轮询，取消异常向上抛出；release 置位后经 IO 作用域与互斥锁等待在途抽取结束再释放 MediaMetadataRetriever，不阻塞调用线程；磁盘缓存读取时刷新最近访问时间并在每 16 次写入后裁剪最旧文件，设置页清除缓存时经 SeekPreviewDiskCache 一并统计与清理。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -34,7 +34,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -227,7 +230,7 @@ private class SeekFramePreviewLoader(
     private val memory = LruCache<Long, Bitmap>(SeekPreviewPolicy.CACHE_ENTRIES)
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val demandCount = AtomicInteger(0)
+    private val demandCount = MutableStateFlow(0)
     private val diskDir = File(
         SeekPreviewDiskCache.rootDirectory(appContext.cacheDir),
         uri.hashCode().toUInt().toString(16),
@@ -253,16 +256,17 @@ private class SeekFramePreviewLoader(
         preloadJob = scope.launch {
             for (bucket in buckets) {
                 if (released) return@launch
-                while (!released && demandCount.get() > 0) {
-                    delay(8)
-                }
-                runCatching {
+                demandCount.first { it <= 0 }
+                if (released) return@launch
+                try {
                     mutex.withLock {
-                        if (released) return@withLock
+                        if (released || demandCount.value > 0) return@withLock
                         if (memory.get(bucket) == null) {
                             loadBucketLocked(bucket)
                         }
                     }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 }
             }
         }
@@ -270,7 +274,7 @@ private class SeekFramePreviewLoader(
 
     suspend fun load(positionMs: Long): Bitmap? {
         if (released) return null
-        demandCount.incrementAndGet()
+        demandCount.update { it + 1 }
         return try {
             withContext(Dispatchers.IO) {
                 mutex.withLock {
@@ -281,7 +285,7 @@ private class SeekFramePreviewLoader(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
-            demandCount.decrementAndGet()
+            demandCount.update { (it - 1).coerceAtLeast(0) }
         }
     }
 
@@ -343,12 +347,21 @@ private class SeekFramePreviewLoader(
         }
     }
 
+    /**
+     * 异步释放：先置 released 阻止新任务取用 retriever，再在 IO 作用域内等待互斥锁，
+     * 保证在途抽取结束后才释放 MediaMetadataRetriever，不阻塞调用线程。
+     */
     fun release() {
+        if (released) return
         released = true
         preloadJob?.cancel()
-        scope.cancel()
-        runCatching { retriever?.release() }
-        retriever = null
-        memory.evictAll()
+        val cleanupJob = scope.launch {
+            mutex.withLock {
+                runCatching { retriever?.release() }
+                retriever = null
+            }
+            memory.evictAll()
+        }
+        cleanupJob.invokeOnCompletion { scope.cancel() }
     }
 }

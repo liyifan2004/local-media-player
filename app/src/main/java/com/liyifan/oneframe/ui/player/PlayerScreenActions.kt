@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored ArrowBack/ArrowForward、VolumeUp）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、resolveVideoFrameRate、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
+[INPUT]: 依赖 android.app.Activity/PictureInPictureParams、android.content.Context、android.content.pm.PackageManager、android.util.Rational；依赖 Compose HapticFeedback/HapticFeedbackType 与图标（AspectRatio、FastForward、FastRewind、PictureInPictureAlt、Speed、AutoMirrored ArrowBack/ArrowForward、VolumeUp、Lock）；依赖 Media3 Player；依赖 data.AppSettingsRepository、domain.AppSettings、playback.PlaybackEngine、ui.formatPlaybackTime、ui.components.isTelevisionUi、R.string.player_* 资源、domain（AbRepeatError、FrameStepPolicy、IncognitoPolicy、PipAspectPolicy、PlaybackEndAction、PlaybackQueuePolicy、PlaybackSpeedPolicy、RepeatMode、SpeedScopePolicy、VolumeGainPolicy）；依赖同包 PlayerViewModel、PlayerScreenState、PlayerItemState、PlayerSleepTimerState、PlayerExternalSubtitleController、PlayerLyricsController、PlayerHud、PlayerResizeModes、performPlayerHaptic、applyWindowBrightness、resolveSystemBrightness、selectAudioChoice、selectSubtitleChoice、applyTrackLanguagePreferences、resetTrackSelection、resolveVideoFrameRate、PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions
 [OUTPUT]: 导出 PlayerScreenActions（播放页回调集合，含视频逐帧步进 stepFrame(direction)）、AB_LOOP_SEEK_THROTTLE_MS 与 abRepeatErrorMessage(context, error)（经字符串资源返回错误文案）
-[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎，不依赖界面重组）。PlayerScreen 以稳定键 remember 构造它并传给手势宿主、布局与弹层绑定；onBack 由 PlayerScreen 包装为退出清理入口；关闭全部弹层统一经 finishSheetDismiss 恢复控制层可见并重置自动隐藏计时；构造后不持有 settings/state 快照，倍速作用域、无痕与触觉开关按 settingsRepository.settings.value 实时读取，队列当前下标按 viewModel.uiState.value 实时读取；集中承载播放/暂停与受 settings.hapticsEnabled 控制的轻触觉反馈（经 performPlayerHaptic）、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态（定时停止结束优先显示结束态）、外挂字幕移除、外挂歌词移除、防误触锁定/解锁（锁定时收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏 HUD 与纵向模式，解锁时恢复控制层并重置自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）、视频逐帧步进（播放中先暂停并同步暂停态，读取视频轨帧率经 FrameStepPolicy 换算目标位置并 seek，更新进度与 HUD）；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions，保持原成员名与回调时机，HUD 与错误文案经 Context 取自字符串资源。
+[POS]: ui/player 的播放页动作集合（播放结束自动连播委托 PlayerAutoAdvanceController 读取实时状态并同步准备引擎，不依赖界面重组）。PlayerScreen 以稳定键 remember 构造它并传给手势宿主、布局与弹层绑定；onBack 由 PlayerScreen 包装为退出清理入口；关闭全部弹层统一经 finishSheetDismiss 恢复控制层可见并重置自动隐藏计时；构造后不持有 settings/state 快照，倍速作用域、无痕与触觉开关按 settingsRepository.settings.value 实时读取，队列当前下标按 viewModel.uiState.value 实时读取；后台自动连播准备下一条前调用 engine.clearExternalSubtitleForNextItem()、resetTrackSelection(player) 与 applyTrackLanguagePreferences 同步清除轨道覆盖与字幕禁用并恢复语言偏好；集中承载播放/暂停与受 hapticsEnabled 控制的触觉反馈、错误原位重试（retryCurrent 委托 PlayerViewModel.retryCurrent 且不写进度）、seek、上下集、画中画进入、倍速与音量应用、亮度调整、弹层开关与各弹层回调、播放结束按 PlaybackQueuePolicy.resolveEndAction 与 settings.autoPlayNext 决定自动前进、重播当前项或显示结束态、外挂字幕移除、外挂歌词移除、防误触锁定/解锁（锁定收起全部弹层、恢复长按倍速与纵向拖动初值、隐藏纵向模式并显示「已锁定触控」HUD 提示，解锁清除该 HUD 并恢复控制层与自动隐藏计时，另提供解锁浮层显示/隐藏与锁定态 HUD 拦截）、视频逐帧步进；A-B 循环回调、定时停止选择回调与均衡器回调分别委托同包 PlayerAbLoopActions、PlayerSleepTimerActions、PlayerEqualizerActions。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -123,8 +123,6 @@ internal class PlayerScreenActions(
         ui.lockOverlayVisible = false
         restoreLongPressSpeedIfNeeded()
         closeAllSheets()
-        ui.hud = null
-        ui.hudVisible = false
         if (ui.verticalMode == VerticalMode.BRIGHTNESS) {
             ui.brightnessValue = ui.verticalStartBrightness
             applyBrightness(ui.verticalStartBrightness)
@@ -134,12 +132,17 @@ internal class PlayerScreenActions(
         ui.verticalMode = VerticalMode.NONE
         ui.isDraggingSeek = false
         ui.controlsVisible = false
+        ui.hud = PlayerHud(AppIcons.Lock, context.getString(R.string.player_hud_locked))
+        ui.hudVisible = true
+        ui.hudRevision++
     }
 
     fun unlockControls() {
         if (!ui.isControlsLocked) return
         ui.isControlsLocked = false
         ui.lockOverlayVisible = false
+        ui.hud = null
+        ui.hudVisible = false
         ui.controlsVisible = true
         ui.interactionTick++
     }
@@ -383,6 +386,12 @@ internal class PlayerScreenActions(
             liveSettings.rememberedSpeed,
         )
         engine.clearExternalSubtitleForNextItem()
+        resetTrackSelection(player)
+        applyTrackLanguagePreferences(
+            player = player,
+            preferredAudioLanguage = liveSettings.preferredAudioLanguage,
+            preferredSubtitleLanguage = liveSettings.preferredSubtitleLanguage,
+        )
         engine.prepareAndPlay(
             uri = item.uri,
             startPositionMs = startPositionMs.coerceAtLeast(0L),

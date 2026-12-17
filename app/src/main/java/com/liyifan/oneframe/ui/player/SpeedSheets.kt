@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
+[INPUT]: 依赖 Compose Material3 Slider/SliderDefaults/MaterialTheme、foundation FlowRow/Surface/selectableGroup/interaction.MutableInteractionSource 与 CircleShape、图标 AppIcons.Remove/Add、ui.components.ChoiceChip、ui.components.appFocusRing、ui.theme（AppSpacing、Spacing、appColors、tabular）、ui.res.stringResource、ui.semantics（heading、semantics）、R.string.player_* 资源、domain.PlaybackSpeedPolicy 与同包 PlayerSheetCommon.SheetTextAction
 [OUTPUT]: 导出 SpeedSheetContent（倍速弹层内容）与文件内私有 RoundStepButton
-[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、预设 ChoiceChip 与恢复 1x/完成操作；标题、说明与无障碍文案取自字符串资源。滑杆与步进按钮各自共享 InteractionSource 经 appFocusRing 绘制焦点环，步进按钮用 24dp 圆角与按压覆盖层。
+[POS]: ui/player 弹层集合的倍速调节层。展示当前倍速作用域标签、±0.05x 步进按钮、经 PlaybackSpeedPolicy.snapToPreset 磁吸的滑杆、selectableGroup 预设 ChoiceChip 与恢复 1x/完成操作；标题与作用域标题带 heading 语义，作用域选项组与预设芯片组均经 selectableGroup 分组；无障碍文案取自字符串资源。滑杆与步进按钮各自共享 InteractionSource 经 appFocusRing 绘制焦点环，步进按钮用 24dp 圆角与按压覆盖层。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
@@ -91,7 +94,9 @@ fun SpeedSheetContent(
                 text = stringResource(R.string.player_playback_speed),
                 style = MaterialTheme.typography.titleLarge,
                 color = appColors.textPrimary,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
             )
             Surface(
                 shape = CircleShape,
@@ -116,10 +121,13 @@ fun SpeedSheetContent(
             text = stringResource(R.string.settings_speed_scope_title),
             style = MaterialTheme.typography.labelLarge,
             color = appColors.textSecondary,
+            modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(Spacing.s8))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s8),
         ) {
             ChoiceChip(
@@ -202,6 +210,7 @@ fun SpeedSheetContent(
         }
         Spacer(Modifier.height(AppSpacing.blockGap))
         FlowRow(
+            modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
         ) {

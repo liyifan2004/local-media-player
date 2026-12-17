@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（clickable、布局、FlowRow）、Material3（Icon、IconButton、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、AppFocusIconButton）、ui.theme（AppIcons、AppIconSize、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState
+[INPUT]: 依赖 Compose foundation（clickable、toggleable、布局、FlowRow、clip）、Material3（Icon、MaterialTheme、Surface、Text、HorizontalDivider）、runtime（Composable、remember、mutableStateOf）、ui.res.stringResource、ui.semantics（semantics、stateDescription）、R.string.player_settings_* 与 player_* 资源；依赖 data.MediaItemEntity、domain（AbRepeatState、MediaType）、ui.components（AppTooltip、rememberTelevisionDevice）、ui.theme（AppIcons、AppIconSize、AppComponentTokens、AppSpacing、Spacing、appColors）与同包 AbRepeatSection、MediaInfoSection、PlayerResizeModes、PlayerTechInfoState、isExternalMediaId
 [OUTPUT]: 导出 PlayerSettingsSheetContent（可选 positionMsProvider/durationMsProvider/timerLabelProvider 延迟读取）与 PlayerSettingsRow（播放器内“设置”弹层内容：画面比例/亮度/定时/音轨字幕/队列/标签/打开目录/全局设置、媒体工具与可折叠媒体信息，仅在设置开启时显示 A-B 循环；位置/时长与定时文案经叶子组件读取）
-[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明；工具芯片最小高度引用 AppComponentTokens.ChipMinHeight（48dp）。
+[POS]: ui/player 的播放器进阶设置弹层。PlayerSheetsHost 在点击播放页右上角设置图标时挂载；屏幕主界面只保留音量/倍速/锁定/小窗核心按钮，其余进阶功能与低频操作统一收纳到此弹层；全部带名称与长按说明；工具芯片最小高度引用 AppComponentTokens.ChipMinHeight（48dp）；TV 设备隐藏录制屏幕、分享时间点、分享文件与用其他应用打开入口；外部临时媒体在画面卡片下显示不写入媒体库的说明；媒体信息标题行是唯一可操作节点，使用 toggleable 与 stateDescription 表达展开/收起状态，标题优先显示 item.title。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -42,14 +43,16 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.AbRepeatState
 import com.liyifan.oneframe.domain.MediaType
-import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import com.liyifan.oneframe.ui.components.AppTooltip
+import com.liyifan.oneframe.ui.components.rememberTelevisionDevice
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
@@ -98,6 +101,7 @@ fun PlayerSettingsSheetContent(
     val livePositionMs: () -> Long = positionMsProvider ?: { positionMs }
     val liveDurationMs: () -> Long = durationMsProvider ?: { durationMs }
     val liveTimerLabel: () -> String? = timerLabelProvider ?: { timerLabel }
+    val televisionUi = rememberTelevisionDevice()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -172,12 +176,23 @@ fun PlayerSettingsSheetContent(
                 )
             }
         }
+        if (isExternalMediaId(item.id)) {
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = stringResource(R.string.player_settings_temp_media_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
 
-        val hasTools = isVideo && (onCaptureFrame != null || onStepFrame != null) ||
-            onToggleScreenRecording != null ||
-            onSharePlaybackPosition != null ||
-            onShareMediaFile != null ||
-            onOpenMediaExternally != null
+        val showCapture = isVideo && onCaptureFrame != null
+        val showFrameStep = isVideo && onStepFrame != null
+        val showScreenRecording = !televisionUi && onToggleScreenRecording != null
+        val showSharePosition = !televisionUi && onSharePlaybackPosition != null
+        val showShareFile = !televisionUi && onShareMediaFile != null
+        val showOpenExternal = !televisionUi && onOpenMediaExternally != null
+        val hasTools = showCapture || showFrameStep || showScreenRecording ||
+            showSharePosition || showShareFile || showOpenExternal
         if (hasTools) {
             Spacer(Modifier.height(AppSpacing.sectionGap))
             SettingsSectionLabel(stringResource(R.string.player_settings_section_tools))
@@ -185,56 +200,56 @@ fun PlayerSettingsSheetContent(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
             ) {
-                if (isVideo && onCaptureFrame != null) {
+                if (showCapture) {
                     PlayerToolChip(
                         icon = AppIcons.PhotoCamera,
                         label = stringResource(
                             if (isCapturing) R.string.player_capture_saving else R.string.player_settings_capture,
                         ),
                         enabled = !isCapturing,
-                        onClick = onCaptureFrame,
+                        onClick = { onCaptureFrame?.invoke() },
                     )
                 }
-                if (isVideo && onStepFrame != null) {
+                if (showFrameStep) {
                     PlayerToolChip(
                         icon = AppIcons.ArrowBack,
                         label = stringResource(R.string.player_settings_frame_previous),
-                        onClick = { onStepFrame(-1) },
+                        onClick = { onStepFrame?.invoke(-1) },
                     )
                     PlayerToolChip(
                         icon = AppIcons.ArrowForward,
                         label = stringResource(R.string.player_settings_frame_next),
-                        onClick = { onStepFrame(1) },
+                        onClick = { onStepFrame?.invoke(1) },
                     )
                 }
-                if (onToggleScreenRecording != null) {
+                if (showScreenRecording) {
                     PlayerToolChip(
                         icon = if (isRecording) AppIcons.StopCircle else AppIcons.Videocam,
                         label = stringResource(
                             if (isRecording) R.string.player_settings_stop_record else R.string.player_settings_record,
                         ),
-                        onClick = onToggleScreenRecording,
+                        onClick = { onToggleScreenRecording?.invoke() },
                     )
                 }
-                if (onSharePlaybackPosition != null) {
+                if (showSharePosition) {
                     PlayerToolChip(
                         icon = AppIcons.Share,
                         label = stringResource(R.string.player_settings_share_position),
-                        onClick = onSharePlaybackPosition,
+                        onClick = { onSharePlaybackPosition?.invoke() },
                     )
                 }
-                if (onShareMediaFile != null) {
+                if (showShareFile) {
                     PlayerToolChip(
                         icon = AppIcons.Share,
                         label = stringResource(R.string.player_settings_share_file),
-                        onClick = onShareMediaFile,
+                        onClick = { onShareMediaFile?.invoke() },
                     )
                 }
-                if (onOpenMediaExternally != null) {
+                if (showOpenExternal) {
                     PlayerToolChip(
                         icon = AppIcons.OpenInNew,
                         label = stringResource(R.string.player_settings_open_external),
-                        onClick = onOpenMediaExternally,
+                        onClick = { onOpenMediaExternally?.invoke() },
                     )
                 }
             }
@@ -244,32 +259,39 @@ fun PlayerSettingsSheetContent(
         SettingsSectionLabel(stringResource(R.string.player_settings_section_info))
         SettingsCard {
             var infoExpanded by remember { mutableStateOf(false) }
+            val infoStateDescription = stringResource(
+                if (infoExpanded) {
+                    R.string.player_settings_media_info_expanded
+                } else {
+                    R.string.player_settings_media_info_collapsed
+                },
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { infoExpanded = !infoExpanded }
+                    .clip(MaterialTheme.shapes.small)
+                    .toggleable(
+                        value = infoExpanded,
+                        role = Role.Button,
+                        onValueChange = { infoExpanded = it },
+                    )
+                    .semantics { stateDescription = infoStateDescription }
                     .padding(vertical = Spacing.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = item.fileName.ifBlank { item.title },
+                    text = item.title.ifBlank { item.fileName },
                     style = MaterialTheme.typography.titleSmall,
                     color = appColors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                val toggleLabel = stringResource(R.string.player_settings_media_info_toggle)
-                AppFocusIconButton(
-                    onClick = { infoExpanded = !infoExpanded },
-                    modifier = Modifier.size(AppComponentTokens.IconButtonSize),
-                    tooltip = toggleLabel,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Info,
-                        contentDescription = toggleLabel,
-                        tint = appColors.textSecondary,
-                    )
-                }
+                Icon(
+                    imageVector = AppIcons.Info,
+                    contentDescription = null,
+                    tint = appColors.textSecondary,
+                    modifier = Modifier.size(AppIconSize.s20),
+                )
             }
             if (infoExpanded) {
                 HorizontalDivider(color = appColors.borderSubtle)

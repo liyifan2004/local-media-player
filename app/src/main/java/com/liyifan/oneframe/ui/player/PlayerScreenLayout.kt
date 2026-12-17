@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation（focusable、layout）、Material3 CircularProgressIndicator、runtime（Composable、LaunchedEffect、remember、rememberUpdatedState、withFrameNanos）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalInputModeManager、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input.InputMode、ui.input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（LrcLine、ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.components（appTopSafeInsets、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（Spacing、appColors、MediaOverlayTokens）、R.string.player_timer_end_of_current_short 与 R.string.player_error_* 资源；依赖同包 PlayerUiState、PlayerScreenState（含 displayedPositionMs）、PlayerItemState、PlayerSleepTimerState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls（含 PlayerBottomControlsLive、overlayScrimBrush）、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes
-[OUTPUT]: 导出 PlayerScreenLayout 可组合函数（带默认空实现的 onShowControlsByKey 回调；进度/缓冲/时长与定时剩余文案经 lambda 下沉到叶子组件读取）
-[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时状态容器、三个播放手势开关与 hapticsEnabled 触觉开关；组合期不读取 currentPositionMs/dragSeekPositionMs/bufferedPositionMs 或 remainingText，底部控制栏经 PlayerBottomControlsLive、进度预览经位置 lambda、音频歌词经位置 lambda、常驻标题与 2dp 进度条拆为独立叶子组件；根 Box 可聚焦并经 onPreviewKeyEvent 在控制层隐藏时捕获方向键/确认键（KeyDown）调用 onShowControlsByKey 并消费事件，控制层可见时放行事件给焦点按钮；同时消费遥控器媒体键（播放/暂停/上下集/快进快退映射到 PlayerScreenActions 并唤出控制层）及 Info/Menu（隐藏时唤出控制层、可见时打开设置弹层），KeyUp 同步消费避免系统重复触发；TV 下长按倍速提示、常驻标题与底部进度条叠加 32dp 横向 / 24dp 纵向过扫描安全边距；视频时顶栏/中心/底部控制层容器汇总 onFocusChanged 写入 ui.controlsHaveFocus（控制层隐藏或音频时清零），电视/非触控/键盘输入下控制层显示、音频页进入/恢复或弹层关闭时经 FocusRequester 在下一帧把焦点落到主播放/暂停键（runCatching 保护），触屏手机不主动请求焦点避免焦点环；全部弹层从可见转为全部关闭时经 PlayerSurfaceHost 解绑并重绑同一 Player 重建视频表面，防止 ModalBottomSheet 窗口销毁后 SurfaceView 失帧黑屏；在视频时挂载 PlayerView（开启 keepContentOnPlayerReset 防黑屏）并经 onPlayerViewAvailable 暴露与释放引用、按设置（字号、位置、背景与字幕文字颜色经 SubtitleStylePolicy.resolve 得到的前景/背景/边线参数与底部安全比例）向 subtitleView 写入 CaptionStyleCompat 样式、字号与 setBottomPaddingFraction（为空跳过）、渲染 30% 遮罩，叠放手势宿主（透传手势开关与触觉开关）、音频布局（透传外挂歌词行与延迟读取位置 lambda）、缓冲指示器、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层（含锁定触控入口并透传触觉开关给进度条）、HUD、播完弹层与错误遮罩（错误遮罩按错误类别映射字符串资源主文案，并传入重试、存在下一项时的播放下一个、返回媒体库与原始错误详情），防误触锁定期间隐藏顶栏/控制层/播完与错误弹层并仅在最上层渲染解锁浮层，视频控制层按可见条件淡入缩放，底部控制层含拖动 seek 与无障碍 seek 回调；定时「播完停止」标签取自字符串资源。
+[INPUT]: 依赖 android.content.pm.PackageManager、android.content.res.Configuration、Compose animation（AnimatedVisibility、tween、fadeIn、fadeOut、scaleIn、scaleOut）、foundation（focusable、layout）、Material3（CircularProgressIndicator、Icon、MaterialTheme、SnackbarDuration、SnackbarHostState、SnackbarResult、Surface、Text）、runtime（Composable、LaunchedEffect、getValue、mutableStateOf、remember、rememberUpdatedState、setValue、withFrameNanos）、ui.res.stringResource、ui（Alignment、Modifier、Color、LocalConfiguration、LocalContext、LocalInputModeManager、LocalLayoutDirection、HapticFeedback、dp）、ui.focus（FocusRequester、focusRequester、onFocusChanged）、ui.input.InputMode、ui.input.key（Key、KeyEventType、key、onPreviewKeyEvent、type）、ui.semantics（LiveRegionMode、contentDescription、liveRegion、semantics）、ui.unit.LayoutDirection、AndroidView；依赖 Media3（Player、UnstableApi、AspectRatioFrameLayout、CaptionStyleCompat、PlayerView）；依赖 data（MediaItemEntity、AppSettingsRepository）、domain（LrcLine、ResolvedSubtitleStyle、ScreenLayoutPolicy、SleepTimerPolicy、SleepTimerState、SubtitleEdgeType）、ui.components（AppSnackbarHost、appTopSafeInsets、rememberTelevisionOverscanHorizontal/Vertical）、ui.theme（AppIcons、AppPlayerLayout、AppSpacing、MediaOverlayTokens、MotionDuration、Spacing、appColors）、R.string.player_* 资源与 kotlinx.coroutines.delay；依赖同包 PlayerUiState、QueueUndo、PlayerScreenState（含 displayedPositionMs）、PlayerItemState、PlayerSleepTimerState、PlayerScreenActions、PlayerGestureHost、AudioPlayerLayout、PlayerControls（含 PlayerBottomControlsLive、overlayScrimBrush）、PlayerTopBarOverlay、PlayerHudOverlay、PlayerLockOverlay、PlayerStateViews、PlayerResizeModes、playbackErrorMessageRes、isExternalMediaId
+[OUTPUT]: 导出 PlayerScreenLayout 可组合函数（带默认空实现的 onShowControlsByKey 回调，可选的 queueUndo/onUndoQueueRemove、isRecording/onStopRecording、手势开关、长按倍速与 persistentChrome；进度/缓冲/时长与定时剩余文案经 lambda 下沉到叶子组件读取）
+[POS]: ui/player 的播放页视觉主体。PlayerScreen 传入状态、动作、定时状态容器、三个播放手势开关与 hapticsEnabled 触觉开关；组合期不读取 currentPositionMs/dragSeekPositionMs/bufferedPositionMs 或 remainingText。根 Box 可聚焦并经 onPreviewKeyEvent 在控制层隐藏时把左右方向键映射为按 seekStepMs 快进/快退（显示 HUD 并唤出控制层，RTL 下按方向布局镜像），其他方向/确认键唤出控制层；控制层可见时放行事件给焦点按钮；同时消费遥控器媒体键及 Info/Menu，KeyUp 同步消费；TV 下长按倍速提示、常驻标题、底部进度条、录屏标识与手势提示叠加过扫描安全边距。视频时挂载 PlayerView（keepContentOnPlayerReset、按设置与字体倍率写入 CaptionStyleCompat、setApplyEmbeddedStyles(false)、setApplyEmbeddedFontSizes(false)、fractionalTextSize 与随控制层/弹层可见增大的 bottomPaddingFraction，渲染 30% 遮罩），经 onPlayerViewAvailable 暴露与释放引用；叠放手势宿主（RTL 镜像在宿主内处理）、音频布局（目录行可点击打开所在目录）、缓冲指示器（contentDescription 与 polite liveRegion）、长按倍速提示条、顶栏与无痕标识、视频中心/底部控制层、HUD（锁定提示 HUD 也可见）、播完弹层、错误遮罩（传入错误类别、重试/播放下一个/返回回调与可折叠详情）、首次手势提示条（player_ui_prefs 记录仅显示一次 4 秒，点击可关闭）、REC 录屏标识（显示即可点击停止录制）、队列移除 Snackbar（AppSnackbarHost 显示移除文案与撤销动作）、防误触锁定浮层；全部弹层关闭后经 PlayerSurfaceHost 重建视频表面；定时「播完停止」标签取自字符串资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,14 +31,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,8 +64,14 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
@@ -73,15 +88,19 @@ import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SleepTimerPolicy
 import com.liyifan.oneframe.domain.SleepTimerState
 import com.liyifan.oneframe.domain.SubtitleEdgeType
+import com.liyifan.oneframe.ui.components.AppClickableSurface
+import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanHorizontal
 import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.AppPlayerLayout
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.MediaOverlayTokens
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.delay
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -112,13 +131,24 @@ internal fun PlayerScreenLayout(
     onShowControlsByKey: () -> Unit = {},
     lyricsLines: List<LrcLine> = emptyList(),
     persistentChrome: Boolean = false,
+    queueUndo: QueueUndo? = null,
+    onUndoQueueRemove: (() -> Unit)? = null,
+    isRecording: Boolean = false,
+    onStopRecording: (() -> Unit)? = null,
 ) {
     val currentOnPlayerViewAvailable by rememberUpdatedState(onPlayerViewAvailable)
     val rootFocusRequester = remember { FocusRequester() }
     val videoPlayPauseFocusRequester = remember { FocusRequester() }
     val audioPlayPauseFocusRequester = remember { FocusRequester() }
     val keyboardOrTelevisionInput = rememberKeyboardOrTelevisionInput()
+    val tvOverscanHorizontal = rememberTelevisionOverscanHorizontal()
     val tvOverscanVertical = rememberTelevisionOverscanVertical()
+    val layoutDirection = LocalLayoutDirection.current
+    val appContext = LocalContext.current
+    val gestureHintPrefs = remember(appContext) {
+        appContext.getSharedPreferences(GESTURE_HINT_PREFERENCES_NAME, 0)
+    }
+    var gestureHintVisible by remember { mutableStateOf(false) }
     val canRevealControlsByKey = !ui.isControlsLocked &&
         !ui.isEnded &&
         ui.playbackErrorCategory == null &&
@@ -199,6 +229,42 @@ internal fun PlayerScreenLayout(
     )
     val timerEndOfCurrentLabel = stringResource(R.string.player_timer_end_of_current_short)
     val videoControlBackground = Color.Transparent
+    LaunchedEffect(isVideo, item.id) {
+        if (ui.playbackErrorCategory == null &&
+            !gestureHintPrefs.getBoolean(GESTURE_HINT_PREF_KEY, false)
+        ) {
+            gestureHintVisible = true
+            gestureHintPrefs.edit().putBoolean(GESTURE_HINT_PREF_KEY, true).apply()
+        }
+    }
+    LaunchedEffect(gestureHintVisible) {
+        if (gestureHintVisible) {
+            delay(GESTURE_HINT_DURATION_MS)
+            gestureHintVisible = false
+        }
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val queueRemovedMessage = if (queueUndo != null) {
+        stringResource(R.string.player_queue_removed_format, queueUndo.item.title)
+    } else {
+        null
+    }
+    val undoActionLabel = stringResource(R.string.player_queue_undo_action)
+    val currentOnUndoQueueRemove by rememberUpdatedState(onUndoQueueRemove)
+    LaunchedEffect(queueUndo) {
+        val undo = queueUndo
+        val onUndo = currentOnUndoQueueRemove
+        if (undo != null && onUndo != null) {
+            val result = snackbarHostState.showSnackbar(
+                message = queueRemovedMessage ?: return@LaunchedEffect,
+                actionLabel = undoActionLabel,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onUndo()
+            }
+        }
+    }
 
     val centerControlsContent: @Composable (Color, Color) -> Unit = { controlBackground, foreground ->
         PlayerCenterControls(
@@ -328,6 +394,17 @@ internal fun PlayerScreenLayout(
                     event.type == KeyEventType.KeyDown &&
                         canRevealControlsByKey &&
                         !ui.controlsVisible &&
+                        (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) -> {
+                        val isRtl = layoutDirection == LayoutDirection.Rtl
+                        val forward = if (event.key == Key.DirectionLeft) isRtl else !isRtl
+                        val delta = if (forward) seekStepMs else -seekStepMs
+                        actions.seekTo(player.currentPosition + delta, delta)
+                        onShowControlsByKey()
+                        true
+                    }
+                    event.type == KeyEventType.KeyDown &&
+                        canRevealControlsByKey &&
+                        !ui.controlsVisible &&
                         event.key.isControlRevealKey() -> {
                         onShowControlsByKey()
                         true
@@ -373,12 +450,20 @@ internal fun PlayerScreenLayout(
                                 null,
                             ),
                         )
+                        subtitleView.setApplyEmbeddedStyles(false)
+                        subtitleView.setApplyEmbeddedFontSizes(false)
                         subtitleView.setFractionalTextSize(
                             subtitleStyle.fractionalTextSize,
                             false,
                         )
+                        val controlsClearance = if (videoControlsVisible || anySheetVisible) {
+                            SUBTITLE_CONTROLS_CLEARANCE_FRACTION
+                        } else {
+                            0f
+                        }
                         subtitleView.setBottomPaddingFraction(
-                            subtitleStyle.position.bottomPaddingFraction,
+                            (subtitleStyle.position.bottomPaddingFraction + controlsClearance)
+                                .coerceAtMost(SUBTITLE_MAX_BOTTOM_PADDING_FRACTION),
                         )
                     }
                 },
@@ -435,6 +520,11 @@ internal fun PlayerScreenLayout(
                 bottomControls = { bottomControlsContent(Modifier, false) },
                 lyricsLines = lyricsLines,
                 lyricsPositionProvider = { ui.displayedPositionMs() },
+                onOpenDirectory = if (isExternalMediaId(item.id)) {
+                    null
+                } else {
+                    { actions.onOpenDirectory(item.folderId, item.parentPath) }
+                },
             )
         }
 
@@ -442,11 +532,16 @@ internal fun PlayerScreenLayout(
             !ui.isEnded &&
             ui.playbackErrorCategory == null
         ) {
+            val bufferingLabel = stringResource(R.string.player_buffering)
             CircularProgressIndicator(
                 color = if (isVideo) Color.White else appColors.textPrimary,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(44.dp),
+                    .size(44.dp)
+                    .semantics {
+                        contentDescription = bufferingLabel
+                        liveRegion = LiveRegionMode.Polite
+                    },
             )
         }
 
@@ -534,7 +629,7 @@ internal fun PlayerScreenLayout(
 
         PlayerHudOverlay(
             hud = ui.hud,
-            visible = !isInPip && !ui.isControlsLocked && ui.hudVisible && ui.hud != null,
+            visible = !isInPip && ui.hudVisible && ui.hud != null,
         )
 
         AnimatedVisibility(
@@ -559,9 +654,50 @@ internal fun PlayerScreenLayout(
                     onRetry = actions.retryCurrent,
                     onNext = if (state.hasNext) actions.goNext else null,
                     detail = ui.playbackErrorDetail,
+                    category = category,
                 )
             }
         }
+
+        if (gestureHintVisible && !isInPip && !ui.isControlsLocked &&
+            !ui.isEnded && ui.playbackErrorCategory == null
+        ) {
+            GestureHintBanner(
+                text = stringResource(
+                    if (isVideo) R.string.player_gesture_hint_video else R.string.player_gesture_hint_audio,
+                ),
+                onDismiss = { gestureHintVisible = false },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        start = AppSpacing.screenHorizontal + tvOverscanHorizontal,
+                        end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
+                        bottom = 148.dp + tvOverscanVertical,
+                    ),
+            )
+        }
+
+        if (isRecording && !isInPip) {
+            RecordingIndicator(
+                onStopRecording = onStopRecording,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(appTopSafeInsets())
+                    .padding(
+                        top = 72.dp + tvOverscanVertical,
+                        end = AppSpacing.screenHorizontal + tvOverscanHorizontal,
+                    ),
+            )
+        }
+
+        AppSnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 120.dp + tvOverscanVertical),
+        )
 
         PlayerLockOverlay(
             locked = ui.isControlsLocked,
@@ -595,13 +731,23 @@ private fun BoxScope.PersistentTitleOverlay(
             ),
     ) {
         Column {
+            val title = item.title.ifBlank { item.fileName }
             Text(
-                text = item.fileName.ifBlank { item.title },
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (item.fileName.isNotBlank() && item.fileName != title) {
+                Text(
+                    text = item.fileName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val path = item.relativePath.ifBlank { item.displayDirectory() }
             if (path.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.s4))
@@ -647,6 +793,76 @@ private fun BoxScope.PersistentProgressBar(ui: PlayerScreenState) {
 }
 
 @Composable
+private fun GestureHintBanner(
+    text: String,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AppClickableSurface(
+        onClick = onDismiss,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Black.copy(alpha = 0.78f),
+        contentColor = Color.White,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier.padding(horizontal = Spacing.s16, vertical = Spacing.s12),
+        )
+    }
+}
+
+@Composable
+private fun RecordingIndicator(
+    onStopRecording: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.player_recording_indicator)
+    val stopLabel = stringResource(R.string.player_recording_indicator_stop)
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.s12, vertical = Spacing.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppIcons.StopCircle,
+                contentDescription = null,
+                tint = appColors.error,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(Spacing.s4))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+            )
+        }
+    }
+    if (onStopRecording != null) {
+        AppClickableSurface(
+            onClick = onStopRecording,
+            modifier = modifier.semantics {
+                contentDescription = "$label, $stopLabel"
+            },
+            shape = MaterialTheme.shapes.extraSmall,
+            color = Color.Black.copy(alpha = 0.72f),
+            contentColor = Color.White,
+            content = content,
+        )
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = MaterialTheme.shapes.extraSmall,
+            color = Color.Black.copy(alpha = 0.72f),
+            contentColor = Color.White,
+            content = content,
+        )
+    }
+}
+
+@Composable
 private fun rememberKeyboardOrTelevisionInput(): Boolean {
     val inputMode = LocalInputModeManager.current.inputMode
     val configuration = LocalConfiguration.current
@@ -659,6 +875,12 @@ private fun rememberKeyboardOrTelevisionInput(): Boolean {
         configuration.touchscreen == Configuration.TOUCHSCREEN_NOTOUCH ||
         inputMode == InputMode.Keyboard
 }
+
+private const val GESTURE_HINT_PREFERENCES_NAME = "player_ui_prefs"
+private const val GESTURE_HINT_PREF_KEY = "gesture_hint_shown"
+private const val GESTURE_HINT_DURATION_MS = 4_000L
+private const val SUBTITLE_CONTROLS_CLEARANCE_FRACTION = 0.16f
+private const val SUBTITLE_MAX_BOTTOM_PADDING_FRACTION = 0.6f
 
 private fun Key.isRemoteMediaKey(): Boolean = when (this) {
     Key.MediaPlayPause,

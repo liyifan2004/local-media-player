@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、Stable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext 与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_* 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）
+[INPUT]: 依赖 android.content.Context/Intent、android.net.Uri、android.provider.OpenableColumns、activity-result（OpenDocument）、Compose runtime（Composable、Stable、remember、rememberCoroutineScope、rememberUpdatedState、mutableStateOf）、LocalContext、ui.res.stringResource、ui.semantics（LiveRegionMode、contentDescription、heading、liveRegion、semantics）与 Material3 Text/图标 MusicNote；依赖 domain（LrcLine、LyricsPolicy）、data.LyricsAssociationStore、R.string.player_lyrics_*、player_lyrics 与 player_hud_lyrics_* 资源、同包 PlayerHud 与 PlayerAudioLayout；kotlinx.coroutines（CoroutineScope、Dispatchers、currentCoroutineContext、isActive、launch、withContext）与 java.nio.charset（ByteBuffer、Charset、CodingErrorAction）
 [OUTPUT]: 导出 PlayerLyricsController、rememberPlayerLyrics 可组合函数与 AudioLyricsView 歌词展示可组合函数
-[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择 / 移除 .lrc 文件（OpenDocument、takePersistableUriPermission、IO 读取上限 512KB、按 LyricsPolicy.parseLrc 解析、空/超大/不可读弹 HUD）；控制器以 LyricsAssociationStore 按媒体 URI 持久化 LRC URI，按 itemId 切集清理并仅自动恢复一次（恢复失败静默删关联）；AudioLyricsView 在音频页以延迟读取的当前播放位置经 LyricsPolicy 二分查找显示当前行与下一行，位置状态只在歌词叶子组件内读取。
+[POS]: ui/player 的外挂 LRC 歌词控制器与展示组件。PlayerScreen 创建控制器并由弹层选择 / 移除 .lrc 文件（OpenDocument、takePersistableUriPermission、IO 读取上限 512KB、按 BOM 与严格 UTF-8 解码并在非法 UTF-8 时回退 GB18030 兼容 GBK 歌词、按 LyricsPolicy.parseLrc 解析、空/超大/不可读弹 HUD）；控制器以 LyricsAssociationStore 按媒体 URI 持久化 LRC URI，按 itemId 切集清理并仅自动恢复一次（恢复失败静默删关联）；AudioLyricsView 在音频页以延迟读取的当前播放位置经 LyricsPolicy 二分查找显示当前行与下一行，容器带 heading 与「歌词」语义名称，当前行设置 polite liveRegion 供读屏播报歌词更新，位置状态只在歌词叶子组件内读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -30,6 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +53,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 
 private const val MAX_LYRICS_FILE_BYTES = 512 * 1024
 private const val READ_BUFFER_BYTES = 8 * 1024
@@ -235,6 +244,7 @@ internal fun AudioLyricsView(
     val currentIndex = remember(lines, currentPositionMs) {
         LyricsPolicy.currentLineIndex(lines, currentPositionMs)
     }
+    val lyricsLabel = stringResource(R.string.player_lyrics)
     val currentLine = if (currentIndex >= 0) lines[currentIndex] else null
     val upcomingLine = remember(lines, currentIndex) {
         if (currentIndex < 0) {
@@ -244,7 +254,10 @@ internal fun AudioLyricsView(
         }
     }
     Column(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            heading()
+            contentDescription = lyricsLabel
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (currentLine != null) {
@@ -256,7 +269,9 @@ internal fun AudioLyricsView(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
             if (upcomingLine != null) {
                 Spacer(Modifier.height(Spacing.s4))
@@ -303,7 +318,7 @@ private fun readLyricsFile(context: Context, uri: Uri): LyricsReadResult {
         BoundedReadResult.TooLarge -> return LyricsReadResult.TooLarge
         BoundedReadResult.Unreadable -> return LyricsReadResult.Unreadable
     }
-    val text = String(bytes, Charsets.UTF_8)
+    val text = decodeLyricsText(bytes)
     val lines = LyricsPolicy.parseLrc(text)
     return if (lines.isEmpty()) LyricsReadResult.EmptyOrUnsupported else LyricsReadResult.Success(lines)
 }
@@ -326,6 +341,28 @@ private fun readBytesBounded(context: Context, uri: Uri): BoundedReadResult {
             BoundedReadResult.Bytes(output.toByteArray())
         }
     }.getOrElse { BoundedReadResult.Unreadable }
+}
+
+/** 解码歌词字节：优先识别 BOM 与严格 UTF-8，非法 UTF-8 回退 GB18030（兼容 GBK 歌词）。 */
+private fun decodeLyricsText(bytes: ByteArray): String {
+    if (bytes.size >= 3 &&
+        bytes[0] == 0xEF.toByte() &&
+        bytes[1] == 0xBB.toByte() &&
+        bytes[2] == 0xBF.toByte()
+    ) {
+        return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+    }
+    if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+    }
+    if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+        return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+    }
+    val strictUtf8 = Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+    return runCatching { strictUtf8.decode(ByteBuffer.wrap(bytes)).toString() }
+        .getOrElse { runCatching { String(bytes, Charset.forName("GB18030")) }.getOrDefault(String(bytes, Charsets.UTF_8)) }
 }
 
 private fun resolveLyricsDocumentName(context: Context, uri: Uri): String {

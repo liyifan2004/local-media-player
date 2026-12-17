@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 Compose runtime（Composable、remember、rememberSaveable、mutableStateOf、mutableFloatStateOf、mutableIntStateOf、mutableLongStateOf）；依赖 Material3（ExperimentalMaterial3Api、SheetState、rememberModalBottomSheetState）；依赖 data.MediaItemEntity、domain（AbRepeatPolicy、AppSettings、AudioEqualizerPolicy、EqualizerPreset、SleepTimerOption、SleepTimerState、VolumeGainPolicy）与 playback.PlaybackEngine；依赖同包 PlayerHud
 [OUTPUT]: 导出 VerticalMode 枚举、PlayerScreenState、PlayerItemState、PlayerSheetStates、PlayerSleepTimerState 状态类、PlayerScreenState.displayedPositionMs 扩展与 rememberPlayerScreenState、rememberPlayerItemState、rememberPlayerSheetStates、rememberPlayerSleepTimerState 可组合工厂
-[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；非条目级状态 remember 一次（含播放错误类别 playbackErrorCategory 与原始详情 playbackErrorDetail、控制层焦点汇总 controlsHaveFocus、截图保存中标记 isCapturing、均衡器当前 5 段自定义增益 equalizerValues 与防误触锁定态 isControlsLocked/lockOverlayVisible/lockOverlayRevision），初始均衡器启用状态、预设与 5 段增益优先取自持久化 AppSettings（非 CUSTOM 预设取预设表值，CUSTOM 取归一化后的保存值），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，六个弹层 SheetState 集中持有。
+[POS]: ui/player 的播放页状态容器。PlayerScreen 创建并传给动作集合、布局、手势宿主与弹层绑定；进度、缓冲、时长、拖动位置与横向拖动起点等 Long 状态以 mutableLongStateOf 持有，整型与浮点状态分别以 mutableIntStateOf 与 mutableFloatStateOf 持有；非条目级状态 remember 一次（含播放错误类别 playbackErrorCategory 与原始详情 playbackErrorDetail、控制层焦点汇总 controlsHaveFocus、截图保存中标记 isCapturing、均衡器当前 5 段自定义增益 equalizerValues 与防误触锁定态 isControlsLocked/lockOverlayVisible/lockOverlayRevision），初始均衡器启用状态、预设与 5 段增益优先取自持久化 AppSettings（非 CUSTOM 预设取预设表值，CUSTOM 取归一化后的保存值），条目级状态（倍速、手动轨道覆盖、A-B 循环）按 itemId 重建，定时停止（选项、截止时间与自定义分钟数）以 rememberSaveable 持久化并派生携带 customMinutes 的 SleepTimerState，七个弹层 SheetState 集中持有。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -46,9 +46,9 @@ internal class PlayerScreenState(
     var isPlaying by mutableStateOf(false)
     var playWhenReady by mutableStateOf(false)
     var isBuffering by mutableStateOf(false)
-    var currentPositionMs by mutableStateOf(0L)
-    var bufferedPositionMs by mutableStateOf(0L)
-    var durationMs by mutableStateOf(initialDurationMs)
+    var currentPositionMs by mutableLongStateOf(0L)
+    var bufferedPositionMs by mutableLongStateOf(0L)
+    var durationMs by mutableLongStateOf(initialDurationMs)
     var isEnded by mutableStateOf(false)
     var endedBySleepTimer by mutableStateOf(false)
     var playbackErrorCategory by mutableStateOf<PlaybackErrorCategory?>(null)
@@ -73,13 +73,13 @@ internal class PlayerScreenState(
     var backgroundPreparedItemId by mutableStateOf<Long?>(null)
     var backgroundPreparedPlayRequestId by mutableIntStateOf(-1)
     var backgroundPreparedEnded by mutableStateOf(false)
-    var dragSeekPositionMs by mutableStateOf(0L)
+    var dragSeekPositionMs by mutableLongStateOf(0L)
     var resizeIndex by mutableIntStateOf(0)
     var hud by mutableStateOf<PlayerHud?>(null)
     var hudVisible by mutableStateOf(false)
     var hudRevision by mutableIntStateOf(0)
     var brightnessValue by mutableFloatStateOf(0.5f)
-    var horizontalDragStartPositionMs by mutableStateOf(0L)
+    var horizontalDragStartPositionMs by mutableLongStateOf(0L)
     var verticalMode by mutableStateOf(VerticalMode.NONE)
     var verticalStartBrightness by mutableFloatStateOf(0.5f)
     var verticalStartVolumeLevel by mutableFloatStateOf(VolumeGainPolicy.DEFAULT_LEVEL)
