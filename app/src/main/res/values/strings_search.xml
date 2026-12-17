@@ -16,6 +16,8 @@
     <string name="search_message_restored_format">已恢复显示「%1$s」</string>
     <string name="search_message_hide_failed">隐藏失败，请重试</string>
     <string name="search_message_undo_failed">恢复失败，请重试</string>
+    <string name="search_message_history_removed_format">已删除搜索历史「%1$s」</string>
+    <string name="search_result_count_format">找到 %1$d 个结果</string>
     <string name="search_undo">撤销</string>
     <string name="search_retry">重试</string>
     <string name="search_clear_history_dialog_title">清空搜索历史？</string>
@@ -30,9 +32,9 @@
     <string name="search_filter_video">视频</string>
     <string name="search_filter_audio">音频</string>
     <string name="search_filter_unfinished">未看完</string>
-    <string name="search_filter_favorites">仅收藏</string>
-    <string name="search_favorites_state_on">仅收藏已开启，点按关闭</string>
-    <string name="search_favorites_state_off">仅收藏未开启，点按开启</string>
+    <string name="search_filter_favorites">收藏</string>
+    <string name="search_favorites_state_on">收藏筛选已开启，点按关闭</string>
+    <string name="search_favorites_state_off">收藏筛选未开启，点按开启</string>
     <string name="search_tag_chip_format">标签：%1$s</string>
     <string name="search_tag_chip_empty">标签</string>
     <string name="search_tag_state_selected_format">当前标签筛选：%1$s，点按切换或清除</string>
@@ -45,7 +47,7 @@
     <string name="search_sort_field_added_at">添加时间</string>
     <string name="search_sort_field_duration">时长</string>
     <string name="search_sort_field_size">文件大小</string>
-    <string name="search_sort_field_progress">观看进度</string>
+    <string name="search_sort_field_progress">播放进度</string>
     <string name="search_sort_direction_asc">升序</string>
     <string name="search_sort_direction_desc">降序</string>
     <string name="search_sort_content_description">排序方式</string>

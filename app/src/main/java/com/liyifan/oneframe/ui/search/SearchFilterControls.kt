@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、图标 Check、semantics（stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components.ChoiceChip、ui.theme、domain（MediaSearchFilter、TagSummary）
+[INPUT]: 依赖 Compose foundation（horizontalScroll/rememberScrollState/布局/selectableGroup）、Material3（DropdownMenu/DropdownMenuItem/Icon/Text）、图标 Check、semantics（Role/stateDescription）、ui.focus（FocusRequester/focusRequester）、runtime（LaunchedEffect）、ui.res.stringResource 与 R.string 搜索筛选资源、ui.components.ChoiceChip、ui.theme、domain（MediaSearchFilter、TagSummary）
 [OUTPUT]: 导出内部 FilterChips 横向筛选行、mediaSearchFilterLabel 可组合标签映射与文件内私有 TagFilterChip、TagFilterMenuOption
-[POS]: ui/search 的筛选控件层。FilterChips 渲染类型单选芯片、仅收藏开关芯片与标签下拉入口，标签芯片显示「标签：名称」并含 48dp 触达与语义描述，无标签时隐藏标签入口，标签菜单关闭后把焦点归还触发芯片；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的筛选控件层。FilterChips 渲染类型单选芯片（内层 selectableGroup 单选组）、收藏开关芯片（Role.Switch）与标签下拉入口，全部芯片 48dp 最小触达，标签芯片显示「标签：名称」并含语义描述，无标签时隐藏标签入口，标签菜单关闭后把焦点归还触发芯片；只接受状态与回调，不持有业务状态；全部用户可见文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.search
 
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,21 +86,28 @@ internal fun FilterChips(
                 R.string.search_favorites_state_off
             },
         )
-        MediaSearchFilter.entries
-            .filter { filter -> filter != MediaSearchFilter.FAVORITES }
-            .forEach { filter ->
-                ChoiceChip(
-                    text = mediaSearchFilterLabel(filter),
-                    selected = filter == selected,
-                    onClick = { onSelect(filter) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.small,
-                )
-            }
+        Row(
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MediaSearchFilter.entries
+                .filter { filter -> filter != MediaSearchFilter.FAVORITES }
+                .forEach { filter ->
+                    ChoiceChip(
+                        text = mediaSearchFilterLabel(filter),
+                        selected = filter == selected,
+                        onClick = { onSelect(filter) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.small,
+                    )
+                }
+        }
         ChoiceChip(
             text = stringResource(R.string.search_filter_favorites),
             selected = favoritesOnly,
             onClick = onToggleFavoritesOnly,
+            role = Role.Switch,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .semantics {

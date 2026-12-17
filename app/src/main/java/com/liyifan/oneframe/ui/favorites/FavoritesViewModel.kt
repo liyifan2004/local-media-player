@@ -1,9 +1,10 @@
 /*
 [INPUT]: 依赖 androidx.lifecycle.ViewModel、ViewModelProvider、viewModelScope、viewmodel.initializer、viewModelFactory、kotlinx.coroutines.flow（SharingStarted、StateFlow、MutableStateFlow、combine、stateIn、collect、update）；依赖 data.MediaRepository、MediaItemEntity、ImportedFolderEntity；依赖 domain.HomeLibraryPolicy、FavoritesKey、FavoritesFilter、FavoritesStats、MediaSortField、SortDirection、TagSummary、MediaTagPair
 [OUTPUT]: 导出 FavoritesViewModel、FavoritesUiState（Loading / Ready，含 filter、selectedTagId、tags、sortField、sortDirection 与 message）、FavoritesMessage（Removed / Restored / RemoveFailed / Hidden / Unhidden / HideFailed / UndoFailed 资源化消息模型）、FavoriteEntry 与 FavoriteGroup
-[POS]: ui/favorites 的状态持有者。合并观察收藏 Flow、导入文件夹、repository.tags 标签摘要与媒体标签关联对、浏览选项（类型筛选/标签/排序字段/方向）与 FavoritesMessage 消息；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成类型与标签叠加筛选并按五种字段稳定排序的收藏项、favoritesStats 汇总全部收藏总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite（同媒体防重复提交，写库成功保存可撤销快照并写入 FavoritesMessage.Removed，失败写入 RemoveFailed）、hideFavorite（同媒体防重复提交，写 isHidden 成功保存可撤销快照并写入 FavoritesMessage.Hidden(title)，失败写入 HideFailed）、undoLastAction（撤销最近一次取消收藏恢复收藏或撤销隐藏恢复显示，失败保留快照并提示 UndoFailed）与 consumeMessage。
+[POS]: ui/favorites 的状态持有者。将收藏筛选排序分组与统计的派生（contentState，仅依赖收藏、文件夹、浏览选项与标签上下文）和一次性消息展示解耦，消息变化只复制 Ready.message 而不触发收藏全量重算；标签删除时自动回落未选标签；用 HomeLibraryPolicy.filterFavorites 生成筛选并排序的收藏项、favoritesStats 汇总总数与类型计数、groupFavoritesByLocation 生成位置分组；排序变更仅在内存重算不查库；提供 setFilter、setTagFilter、clearFilters、setSortField、setSortDirection、toggleSortDirection、removeFavorite 与 hideFavorite（同媒体防重复提交，成功保存可撤销快照并提示结果/失败）、undoLastAction（恢复收藏或恢复显示，失败保留快照并提示）与 consumeMessage；收藏页顶栏 FavoritesPlayQueueMenu 支持播放全部/随机播放/导出 M3U 并写入 PlaybackQueueHandoff
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.favorites
 
@@ -144,24 +145,29 @@ class FavoritesViewModel(
         }
     }
 
+    private val contentState = combine(
+        source,
+        browseOptions,
+        tagContext,
+    ) { sourceValue, options, tagContextValue ->
+        val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
+            tagContextValue.tags.any { tag -> tag.id == tagId }
+        }
+        buildReadyState(
+            favorites = sourceValue.favorites,
+            folders = sourceValue.folders,
+            options = options,
+            effectiveTagId = effectiveTagId,
+            tagContext = tagContextValue,
+        )
+    }
+
     val uiState: StateFlow<FavoritesUiState> =
         combine(
-            source,
-            browseOptions,
-            tagContext,
+            contentState,
             message,
-        ) { sourceValue, options, tagContextValue, currentMessage ->
-            val effectiveTagId = options.selectedTagId?.takeIf { tagId ->
-                tagContextValue.tags.any { tag -> tag.id == tagId }
-            }
-            buildReadyState(
-                favorites = sourceValue.favorites,
-                folders = sourceValue.folders,
-                options = options,
-                effectiveTagId = effectiveTagId,
-                tagContext = tagContextValue,
-                currentMessage = currentMessage,
-            )
+        ) { ready, currentMessage ->
+            ready.copy(message = currentMessage)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000L),
@@ -328,7 +334,6 @@ class FavoritesViewModel(
         options: FavoritesBrowseOptions,
         effectiveTagId: Long?,
         tagContext: FavoritesTagContext,
-        currentMessage: FavoritesMessage?,
     ): FavoritesUiState.Ready {
         val folderNames = folders.associate { it.id to it.name }
         val keys = favorites.map { item ->
@@ -388,7 +393,6 @@ class FavoritesViewModel(
             tags = tagContext.tags,
             sortField = options.sortField,
             sortDirection = options.sortDirection,
-            message = currentMessage,
         )
     }
 

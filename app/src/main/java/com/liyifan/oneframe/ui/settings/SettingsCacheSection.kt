@@ -1,9 +1,10 @@
 /*
 [INPUT]: 依赖 Compose Material3（SnackbarHostState、MaterialTheme、Text）、foundation/layout、runtime（mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect）；依赖 data.ThumbnailStore、ThumbnailCacheUsage、ui.player.SeekPreviewDiskCache、java.io.File 与 kotlinx.coroutines.Dispatchers/withContext；依赖 ui.components.AppSecondaryButton、ui.theme（AppSpacing、appColors）与同包 SettingLabel、formatCacheSize
-[OUTPUT]: 导出 ThumbnailCacheUiState、ThumbnailCacheControls、rememberThumbnailCacheControls 与 ThumbnailCacheSection 可组合函数
-[POS]: ui/settings 的缩略图与进度预览缓存管理区块。rememberThumbnailCacheControls 在进入页面与屏幕恢复时合计读取 ThumbnailStore 与 seek_previews 磁盘占用，点击清除同时清理两处缓存并刷新统计，再经 Snackbar 提示资源化结果文案；ThumbnailCacheSection 经 stringResource 渲染合并后的缓存占用与文件数及 48dp 清除按钮，清除中禁用按钮防止重复提交。
+[OUTPUT]: 导出 ThumbnailCacheUiState、ThumbnailCacheControls（含 onClear 与 onRetry）、rememberThumbnailCacheControls 与 ThumbnailCacheSection 可组合函数
+[POS]: ui/settings 的缩略图与进度预览缓存管理区块。rememberThumbnailCacheControls 在进入页面与屏幕恢复时合计读取 ThumbnailStore 与 seek_previews 磁盘占用，点击清除同时清理两处缓存并刷新统计，再经 Snackbar 提示资源化结果文案，读取失败时通过 onRetry 重新读取；ThumbnailCacheSection 经 stringResource 渲染合并后的缓存占用与文件数、读取失败重试按钮及 48dp 清除按钮，清除中禁用按钮防止重复提交。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.settings
 
@@ -51,6 +52,7 @@ internal data class ThumbnailCacheUiState(
 internal class ThumbnailCacheControls(
     val state: ThumbnailCacheUiState,
     val onClear: () -> Unit,
+    val onRetry: () -> Unit = {},
 )
 
 private data class CombinedCacheClearOutcome(
@@ -161,13 +163,21 @@ internal fun rememberThumbnailCacheControls(
         }
     }
 
-    return ThumbnailCacheControls(state = state, onClear = clear)
+    val retry: () -> Unit = {
+        if (!state.loading && !state.clearing) {
+            state = state.copy(loading = true, readFailed = false)
+            refresh()
+        }
+    }
+
+    return ThumbnailCacheControls(state = state, onClear = clear, onRetry = retry)
 }
 
 @Composable
 internal fun ThumbnailCacheSection(
     state: ThumbnailCacheUiState,
     onClear: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     Column {
         SettingLabel(
@@ -181,6 +191,15 @@ internal fun ThumbnailCacheSection(
             color = if (state.readFailed) appColors.textTertiary else appColors.textSecondary,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (state.readFailed) {
+            Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
+            AppSecondaryButton(
+                text = stringResource(R.string.settings_cache_retry),
+                onClick = onRetry,
+                enabled = !state.clearing,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val clearingDescription = stringResource(R.string.settings_cache_clearing_description)
         AppSecondaryButton(

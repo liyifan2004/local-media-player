@@ -9,7 +9,7 @@
     <string name="history_export_playlist_success_format">已导出 %1$d 个条目到播放列表</string>
     <string name="history_export_playlist_failed">导出播放列表失败，请重试</string>
     <string name="history_clear_dialog_title">清空播放历史？</string>
-    <string name="history_clear_dialog_message">播放记录将被清空，观看进度仍会保留。</string>
+    <string name="history_clear_dialog_message">播放记录将被清空，播放进度仍会保留。</string>
     <string name="history_cancel">取消</string>
     <string name="history_empty_title">还没有播放记录</string>
     <string name="history_empty_description">播放过的视频和音频会按最近播放时间显示在这里。</string>
@@ -30,7 +30,6 @@
     <string name="history_tag_filter_label">标签</string>
     <string name="history_tag_filter_selected_format">标签：%1$s</string>
     <string name="history_tag_all">全部标签</string>
-    <string name="history_tag_empty">还没有标签</string>
     <string name="history_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>
     <string name="history_tag_state_unselected">未选择标签筛选，点按选择标签</string>
     <string name="history_tag_media_count_format">%1$d 个</string>
@@ -72,4 +71,6 @@
     <string name="history_message_restore_failed">恢复失败，请重试</string>
     <string name="history_message_restored">已恢复播放记录</string>
     <string name="history_message_removed_format">已移除「%1$s」</string>
+    <string name="history_message_clear_failed">清空历史失败，请重试</string>
+    <string name="history_summary_all_scope">统计基于全部历史记录，不受当前筛选影响</string>
 </resources>

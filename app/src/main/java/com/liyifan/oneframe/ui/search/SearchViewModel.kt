@@ -1,9 +1,10 @@
 /*
 [INPUT]: 依赖 android.content.Context 与 SharedPreferences、androidx.lifecycle.ViewModel/viewModelScope/kotlinx.coroutines.flow；依赖 data.MediaRepository、MediaItemEntity；依赖 domain.MediaSearchPolicy、MediaSearchFilter、MediaBrowsePolicy、MediaSortField、SortDirection、MediaSortKey、TagSummary、MediaTagPair
-[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
-[POS]: ui/search 的状态持有者。接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选），按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并在写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
+[OUTPUT]: 导出 SearchViewModel、SearchUiState、SearchPhase、SearchError（Failed 保留原始 detail）、SearchMessage（FavoriteUpdateFailed / Hidden / Restored / HideFailed / UndoFailed / HistoryRemoved）、SearchResultItem、SearchHistoryStore、SharedPreferencesSearchHistoryStore、SearchSession、SearchSessionStore、SharedPreferencesSearchSessionStore（SearchUiState 含 filter、favoritesOnly、selectedTagId、tags、sortField 与 sortDirection）
+[POS]: ui/search 的状态持有者。接收输入后立即进入 Loading 并按 200ms 防抖调用 repository.searchItems，空查询不查库；观察文件夹名称生成结果位置标签，经 repository.tags 观察标签摘要与媒体标签关联对（标签删除时自动回落未选）并缓存 tagsById/tagsByMedia 索引，按 MediaSearchFilter、favoritesOnly 与标签允许集合在内存中先筛选，再经 MediaSearchPolicy.sortSearchResults 与 MediaBrowsePolicy.compareMedia 按当前排序字段与方向排序（默认名称自然升序，条件变更时仅在内存重排、不重新查库），构建结果阶段只读取显式传入的快照参数，不在状态更新回调内重入读取自身状态；隔离取消异常与过期查询回写；搜索失败时把异常原始 detail（可为 null 表示未知错误）写入 SearchPhase.Error 由页面按当前语言模板渲染；仅在显式提交、选择历史、打开结果或离开搜索时经 SearchHistoryStore 持久化最近搜索（至少 2 个码点，置顶、去重、最多 10 条）并支持删除单条（保留快照供 undoRemoveHistory 恢复）与清空；经 SearchSessionStore 保存并恢复查询、筛选、标签与排序，空查询清空会话；乐观切换结果收藏并对同媒体防重复提交，写库失败时回滚与写入 SearchMessage.FavoriteUpdateFailed；hideResult 写 isHidden 成功即从当前结果移除并保留快照供 undoHide 恢复显示，同媒体防重复提交；失败提示隐藏失败。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.search
 
@@ -59,6 +60,8 @@ sealed interface SearchMessage {
     data object HideFailed : SearchMessage
 
     data object UndoFailed : SearchMessage
+
+    data class HistoryRemoved(val query: String) : SearchMessage
 }
 
 sealed interface SearchPhase {
@@ -213,11 +216,16 @@ class SearchViewModel(
     private var rawResults: List<MediaItemEntity> = emptyList()
     private var folderNames: Map<Long, String> = emptyMap()
     private var tagPairs: List<MediaTagPair> = emptyList()
+    private var tagsById: Map<Long, TagSummary> = emptyMap()
+    private var tagsByMedia: Map<Long, List<TagSummary>> = emptyMap()
     private var history: List<String> = emptyList()
+    private var lastRemovedHistory: HistorySnapshot? = null
     private data class HiddenSnapshot(val item: MediaItemEntity, val index: Int)
+    private data class HistorySnapshot(val query: String, val previous: List<String>)
     private var lastHidden: HiddenSnapshot? = null
     private var undoHideJob: Job? = null
     private val inFlightHides = mutableSetOf<Long>()
+    private val inFlightFavorites = mutableSetOf<Long>()
 
     init {
         history = historyStore.load()
@@ -253,18 +261,21 @@ class SearchViewModel(
         }
         viewModelScope.launch {
             repository.tags.observeSummaries().collect { summaries ->
+                tagsById = summaries.associateBy { it.id }
                 _uiState.update { state ->
                     val selectedTagId = state.selectedTagId?.takeIf { selectedId ->
                         summaries.any { summary -> summary.id == selectedId }
                     }
                     state.copy(tags = summaries, selectedTagId = selectedTagId)
                 }
+                rebuildTagIndex()
                 rebuildResultsIfNeeded()
             }
         }
         viewModelScope.launch {
             repository.tags.observeMediaTagPairs().collect { pairs ->
                 tagPairs = pairs
+                rebuildTagIndex()
                 rebuildResultsIfNeeded()
             }
         }
@@ -339,7 +350,16 @@ class SearchViewModel(
     fun removeHistoryItem(query: String) {
         val updated = MediaSearchPolicy.removeHistory(history, query)
         if (updated == history) return
+        lastRemovedHistory = HistorySnapshot(query = query, previous = history)
         persistHistory(updated)
+        _uiState.update { it.copy(message = SearchMessage.HistoryRemoved(query)) }
+    }
+
+    /** 撤销最近一次单条搜索历史删除，按删除前顺序恢复列表。 */
+    fun undoRemoveHistory() {
+        val snapshot = lastRemovedHistory ?: return
+        lastRemovedHistory = null
+        persistHistory(snapshot.previous)
     }
 
     fun clearHistory() {
@@ -350,6 +370,7 @@ class SearchViewModel(
     /** 乐观切换收藏并写库；写库失败时回滚结果并给出提示。 */
     fun toggleFavorite(item: MediaItemEntity) {
         val current = rawResults.firstOrNull { it.id == item.id } ?: return
+        if (!inFlightFavorites.add(current.id)) return
         val target = !current.isFavorite
         applyFavorite(current.id, target)
         viewModelScope.launch {
@@ -360,6 +381,8 @@ class SearchViewModel(
             } catch (_: Exception) {
                 applyFavorite(current.id, !target)
                 _uiState.update { it.copy(message = SearchMessage.FavoriteUpdateFailed) }
+            } finally {
+                inFlightFavorites.remove(current.id)
             }
         }
     }
@@ -531,17 +554,20 @@ class SearchViewModel(
             currentCoroutineContext().ensureActive()
             if (!isCurrentQuery(normalizedQuery)) return
             rawResults = results
+            val tagsSnapshot = tagsByMedia
+            val folderSnapshot = folderNames
             _uiState.update { state ->
-                state.copy(
-                    phase = buildResultsPhase(
-                        results = results,
-                        filter = state.filter,
-                        favoritesOnly = state.favoritesOnly,
-                        allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
-                        sortField = state.sortField,
-                        sortDirection = state.sortDirection,
-                    ),
+                val phase = buildResultsPhase(
+                    results = results,
+                    filter = state.filter,
+                    favoritesOnly = state.favoritesOnly,
+                    allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
+                    sortField = state.sortField,
+                    sortDirection = state.sortDirection,
+                    tagsByMedia = tagsSnapshot,
+                    folderNames = folderSnapshot,
                 )
+                state.copy(phase = phase)
             }
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -623,6 +649,8 @@ class SearchViewModel(
             allowedMediaIds = allowedMediaIdsFor(state.selectedTagId),
             sortField = sortField,
             sortDirection = sortDirection,
+            tagsByMedia = tagsByMedia,
+            folderNames = folderNames,
         )
     }
 
@@ -638,6 +666,13 @@ class SearchViewModel(
         positionMs = positionMs,
     )
 
+    private fun rebuildTagIndex() {
+        val groupedPairs = tagPairs.groupBy { pair -> pair.mediaId }
+        tagsByMedia = groupedPairs.mapValues { (_, pairs) ->
+            TagPolicy.sortSummaries(pairs.mapNotNull { pair -> tagsById[pair.tagId] })
+        }
+    }
+
     private fun buildResultsPhase(
         results: List<MediaItemEntity>,
         filter: MediaSearchFilter,
@@ -645,6 +680,8 @@ class SearchViewModel(
         allowedMediaIds: Set<Long>?,
         sortField: MediaSortField,
         sortDirection: SortDirection,
+        tagsByMedia: Map<Long, List<TagSummary>>,
+        folderNames: Map<Long, String>,
     ): SearchPhase.Results {
         val filtered = results.filter { item ->
             MediaSearchPolicy.matchesFilter(
@@ -664,8 +701,6 @@ class SearchViewModel(
             direction = sortDirection,
             toSortKey = { item -> item.toSortKey() },
         )
-        val tagsById = _uiState.value.tags.associateBy { it.id }
-        val tagsByMedia = tagPairs.groupBy { it.mediaId }
         val items = sorted.map { item ->
             SearchResultItem(
                 item = item,
@@ -673,9 +708,7 @@ class SearchViewModel(
                     folderName = folderNames[item.folderId].orEmpty(),
                     parentPath = item.parentPath,
                 ),
-                tags = TagPolicy.sortSummaries(
-                    tagsByMedia[item.id].orEmpty().mapNotNull { pair -> tagsById[pair.tagId] },
-                ),
+                tags = tagsByMedia[item.id].orEmpty(),
             )
         }
         return SearchPhase.Results(

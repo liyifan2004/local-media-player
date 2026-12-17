@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、IconButton、Icon、Text、MaterialTheme）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（clickable、border、background、LazyColumn、itemsIndexed、item）、图标 AppIcons.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar、rememberInitialScreenFocusRequester）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、IconButton、Icon、Text、MaterialTheme）、ui.focus.focusRestorer、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（clickable、border、background、BoxWithConstraints、LazyColumn、itemsIndexed、item）、图标 AppIcons.History/Star/StarBorder、lifecycle-runtime-compose、kotlinx.coroutines.flow.collect 与 delay、runtime.produceState、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 history_* 字符串资源；依赖同包 HistoryViewModel、HistoryUiState、HistoryEntry、HistoryMessage、showHistoryMessage、HistoryRowMenu、HistoryRowProgressKind、rowProgressKind、HistoryDateHeader、formatHistoryDateLabel、HistoryFilterChips、historyFilterLabel、rememberHistoryPlaylistExportAction、HistoryPlaylistExportAction、HistoryTopBarActions；依赖 ui.components（AppTopBar、AppPrimaryButton、DelayedLoadingIndicator、DurationBadge、EmptyState、MediaThumbnail、PlaybackProgressBar、rememberInitialScreenFocusRequester）、ui.formatDuration、formatPlaybackTime、ui.theme（appColors、AppSpacing、Spacing、tabular）、domain（HistoryFilter、HistoryGroupKey、HistoryGroupingPolicy、HistoryDateLabel、HistoryPolicy、HistoryStats、MediaSearchPolicy、ScreenLayoutPolicy）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 HistoryRoute 可组合函数（内部含 HistoryScreen、HistorySummaryCard、HistoryList、HistoryRow 与经 AppAlertDialog 包装的清空确认弹窗（默认聚焦取消并归还清空按钮焦点、列表挂 focusRestorer）；筛选芯片与标签下拉控件在 HistoryFilterControls.kt，导出入口与消息协调在 HistoryExportAction.kt，M3U 导出在 HistoryPlaylistExporter.kt）
-[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销，资源化消息按当前语言解析），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息（不打断撤销与失败提示）；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions：48dp 清空文本按钮与 48dp 导出图标按钮，导出中或可见条目为空时禁用导出）下方为统计摘要卡片（三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签）与 HistoryFilterChips 筛选分段（全部/视频/音频/收藏/未看完 ChoiceChip 加标签下拉入口），列表按最近播放倒序并用 HistoryGroupingPolicy 按本地播放日期分组，日期标题经 dateLabel 生成结构化标签再由 formatHistoryDateLabel 与 history_date_* 资源渲染（中文今天/昨天/M月d日/yyyy年M月d日，英文 Today/Yesterday/M/d、M/d/yyyy，未知时间/Unknown date），每组前插入 HistoryDateHeader 标题行（含条数）；行内为缩略图、时长角标、续播进度条、标题、所在目录、观看进度等宽数字、48dp 收藏星标与行尾 HistoryRowMenu（48dp「更多操作」按钮及展开菜单）；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，与空目录回退标签完全相等时取 history_location_root 资源，路径本身原样保留；筛选无结果按选中标签与 HistoryFilter 组合展示中英描述并展示「查看全部」空态（同时清除类型与标签筛选），可撤销移除与隐藏、标记/重置结果与收藏失败经 Snackbar 提示；加载态用 DelayedLoadingIndicator，空态用 EmptyState 引导返回媒体库，清空经 AppAlertDialog 确认（默认聚焦取消、关闭归还清空按钮焦点）且保留观看进度，历史列表挂 focusRestorer；TV/键盘输入下就绪后聚焦空态主按钮或首条历史行，触屏手机不主动请求。
+[POS]: ui/history 的播放历史页。HistoryRoute 经单一收集循环传入 LocalContext 与当前语言「撤销」文案调用 showHistoryMessage 展示一次性消息（Undoable 点击「撤销」回调 viewModel.undoLastAction，按快照分派隐藏或移除撤销），并调用 rememberHistoryPlaylistExportAction 以可见历史条目快照与独立 Snackbar 通道接入导出结果消息；全部可见文案取自字符串资源 res/values/strings_history.xml（values-en 提供英文翻译）；Scaffold 设置页面 paneTitle，内容按 ScreenLayoutPolicy 宽屏限宽居中；AppTopBar（返回 + 标题「播放历史」+ 有记录时的 HistoryTopBarActions）、统计摘要卡片（三块指标：记录总数、已播完数、累计播放时长，大号等宽数字配小标签，启用筛选时补充「统计基于全部历史」说明）、HistoryFilterChips 筛选分段与标签下拉、按本地日期分组与 HistoryDateHeader（时间基准每分钟刷新以跨午夜更新今天/昨天）、挂 focusRestorer 的 LazyColumn 历史行、点击播放、筛选无结果空态、加载态、空态与清空确认弹窗；所在目录经 MediaSearchPolicy.buildLocationLabel 生成，空目录回退根目录资源；TV/键盘输入下就绪后聚焦空态主按钮或首条历史行，触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.history
 
@@ -16,16 +17,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -38,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +72,7 @@ import com.liyifan.oneframe.domain.HistoryGroupingPolicy
 import com.liyifan.oneframe.domain.HistoryPolicy
 import com.liyifan.oneframe.domain.HistoryStats
 import com.liyifan.oneframe.domain.MediaSearchPolicy
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppTopBar
@@ -81,6 +87,7 @@ import com.liyifan.oneframe.ui.formatPlaybackTime
 import com.liyifan.oneframe.ui.theme.AppSpacing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
+import kotlinx.coroutines.delay
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.collect
 import com.liyifan.oneframe.ui.theme.AppList
@@ -241,6 +248,22 @@ private fun HistoryScreen(
             )
         },
     ) { padding ->
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .then(
+                        if (maxContentWidth != null) {
+                            Modifier.widthIn(max = maxContentWidth.dp)
+                        } else {
+                            Modifier.fillMaxSize()
+                        },
+                    ),
+            ) {
         when (val state = uiState) {
             HistoryUiState.Loading -> Box(
                 modifier = Modifier
@@ -279,6 +302,8 @@ private fun HistoryScreen(
                 ) {
                     HistorySummaryCard(
                         stats = state.stats,
+                        isFiltered = state.filter != HistoryFilter.ALL ||
+                            state.selectedTagId != null,
                         modifier = Modifier.padding(
                             start = AppSpacing.screenHorizontal,
                             end = AppSpacing.screenHorizontal,
@@ -360,15 +385,18 @@ private fun HistoryScreen(
                 }
             }
         }
+            }
+        }
     }
 }
 
 @Composable
 private fun HistorySummaryCard(
     stats: HistoryStats,
+    isFiltered: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
@@ -378,24 +406,36 @@ private fun HistorySummaryCard(
                 horizontal = AppSpacing.cardPadding,
                 vertical = AppSpacing.cardPaddingCompact,
             ),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        HistorySummaryMetric(
-            value = stats.totalCount.toString(),
-            label = stringResource(R.string.history_stat_total_label),
-            modifier = Modifier.weight(1f),
-        )
-        HistorySummaryMetric(
-            value = stats.finishedCount.toString(),
-            label = stringResource(R.string.history_stat_finished_label),
-            modifier = Modifier.weight(1f),
-        )
-        HistorySummaryMetric(
-            value = formatPlaybackTime(stats.watchedDurationMs),
-            label = stringResource(R.string.history_stat_watched_label),
-            modifier = Modifier.weight(1f),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HistorySummaryMetric(
+                value = stats.totalCount.toString(),
+                label = stringResource(R.string.history_stat_total_label),
+                modifier = Modifier.weight(1f),
+            )
+            HistorySummaryMetric(
+                value = stats.finishedCount.toString(),
+                label = stringResource(R.string.history_stat_finished_label),
+                modifier = Modifier.weight(1f),
+            )
+            HistorySummaryMetric(
+                value = formatPlaybackTime(stats.watchedDurationMs),
+                label = stringResource(R.string.history_stat_watched_label),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (isFiltered) {
+            Spacer(Modifier.height(Spacing.s8))
+            Text(
+                text = stringResource(R.string.history_summary_all_scope),
+                style = MaterialTheme.typography.bodySmall,
+                color = appColors.textTertiary,
+            )
+        }
     }
 }
 
@@ -438,7 +478,14 @@ private fun HistoryList(
     modifier: Modifier = Modifier,
 ) {
     val entriesById = remember(entries) { entries.associateBy { it.item.id } }
-    val nowMs = remember(entries) { System.currentTimeMillis() }
+    val nowMs by produceState(initialValue = System.currentTimeMillis(), entries) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val waitUntilNextMinute = 60_000L - (now % 60_000L)
+            delay(waitUntilNextMinute.coerceAtLeast(1_000L))
+            value = System.currentTimeMillis()
+        }
+    }
     val groups = remember(entries, nowMs) {
         HistoryGroupingPolicy.groupHistoryPages(
             entries = entries.map { entry ->

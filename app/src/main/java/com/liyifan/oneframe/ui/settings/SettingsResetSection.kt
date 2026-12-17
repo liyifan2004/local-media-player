@@ -1,21 +1,19 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Surface、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppClickableSurface）、foundation（BorderStroke、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppComponentTokens、AppSpacing、Spacing、appColors）与同包 SettingLabel；焦点控件复用 ui.components 的 AppTextButton、AppClickableSurface
+[INPUT]: 依赖 Compose Material3（MaterialTheme、SnackbarHostState、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（BorderStroke、PaddingValues、布局）、runtime（Composable、mutableStateOf、remember、rememberCoroutineScope、getValue/setValue）、ui.platform.LocalContext、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（LiveRegionMode、liveRegion、semantics、stateDescription）、ui.text.font.FontWeight；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）；依赖 data.AppSettingsRepository、ui.theme（AppSpacing、Spacing、appColors）与同包 SettingLabel
 [OUTPUT]: 导出 SettingsResetUiState、SettingsResetControls、rememberSettingsResetControls、SettingsResetSection 与 SettingsResetConfirmDialog 可组合函数
-[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 渲染常显说明与错误色描边按钮（heightIn 最小 48dp 随大字号撑高），SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
+[POS]: ui/settings 的恢复默认设置交互层。rememberSettingsResetControls 持有确认弹窗与进行中状态，确认后在 IO 协程调用 AppSettingsRepository.resetToDefaults，成功或失败经资源化 Snackbar 提示；SettingsResetSection 复用 AppTextButton 渲染错误色描边危险按钮（heightIn 最小 48dp 随大字号撑高，无嵌套卡片 Surface），SettingsResetConfirmDialog 提供不可撤销警告与错误色确认按钮，进行中禁用防重复。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
+
 package com.liyifan.oneframe.ui.settings
 
-import com.liyifan.oneframe.ui.theme.AppComponentTokens
-import com.liyifan.oneframe.ui.components.AppClickableSurface
 import com.liyifan.oneframe.ui.components.AlertDialogInitialFocus
 import com.liyifan.oneframe.ui.components.AppAlertDialog
 import com.liyifan.oneframe.ui.components.AppTextButton
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -124,17 +122,18 @@ internal fun SettingsResetSection(
         )
         Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
         val resettingDescription = stringResource(R.string.settings_reset_in_progress_description)
-        AppClickableSurface(
+        AppTextButton(
             onClick = onRequestReset,
             enabled = !state.resetting && !state.confirming,
             shape = MaterialTheme.shapes.small,
-            color = appColors.surfaceElevated,
-            contentColor = if (state.resetting) appColors.textTertiary else appColors.error,
             border = BorderStroke(
                 1.dp,
                 if (state.resetting) appColors.outline else appColors.error,
             ),
-            focusCornerRadius = AppComponentTokens.ButtonCornerRadius,
+            contentPadding = PaddingValues(
+                horizontal = Spacing.s20,
+                vertical = Spacing.s8,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -142,20 +141,15 @@ internal fun SettingsResetSection(
                     if (state.resetting) stateDescription = resettingDescription
                 },
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = Spacing.s20, vertical = Spacing.s8),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (state.resetting) {
-                        stringResource(R.string.settings_reset_in_progress)
-                    } else {
-                        stringResource(R.string.settings_reset_button)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            Text(
+                text = if (state.resetting) {
+                    stringResource(R.string.settings_reset_in_progress)
+                } else {
+                    stringResource(R.string.settings_reset_button)
+                },
+                style = MaterialTheme.typography.labelLarge,
+                color = if (state.resetting) appColors.textTertiary else appColors.error,
+            )
         }
     }
 }

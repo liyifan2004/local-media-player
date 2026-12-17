@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数 subtitleSizeLabelRes/subtitlePositionLabelRes/subtitleBackgroundLabelRes；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHost、SnackbarHostState、MaterialTheme、HorizontalDivider、Text/Switch 经同包控件）、foundation LazyColumn/布局/selectableGroup、remember、lifecycle-runtime-compose（collectAsStateWithLifecycle、LifecycleResumeEffect）、ui.focus.focusRequester、ui.focus.focusRestorer、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（contentDescription、paneTitle、semantics）、android.content.Intent、android.provider.Settings、androidx.core.app.NotificationManagerCompat、BuildConfig；依赖 data.MediaItemEntity；依赖同包 LocalAppSettingsRepository、LocalMediaRepository、SubtitlePreviewSection、SubtitleColorSection、SubtitlePositionSection、rememberSettingsBackupControls、PendingBackupImport、BackupImportConfirmDialog、rememberThumbnailCacheControls、rememberMissingMediaControls、MissingMediaControls、MissingMediaUiState、MissingMediaSection、MissingMediaConfirmDialog、rememberSettingsResetControls、SettingsResetControls、SettingsResetSection、SettingsResetConfirmDialog、rememberLibraryStatsState、LibraryStatsUiState、LibraryStatsSection、ThumbnailCacheUiState、ThumbnailCacheSection、SettingsCard、SettingLabel、SwitchRow、ThemeGrid、FontScaleSection、PlayerOrientationSection、PlayerGestureSettingsSection、LongPressInfoRow、LanguagePreferenceSection、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 与标签资源映射函数；依赖 ui.components（AppTopBar、ChoiceChip、SectionHeader、LocalThumbnailStore、rememberInitialScreenFocusRequester、initialFocusGroup）、ui.update（LocalUpdateManager、UpdateSettingsCard）与 ui.theme；依赖 domain.TagSummary、PlayerOrientationOption、SubtitlePosition、SubtitleTextColor；焦点控件复用 ui.components 的 AppClickableSurface
 [OUTPUT]: 导出 SettingsRoute（含 onAboutClick、onTagsClick 与 onHiddenClick 回调）可组合函数
-[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、经 mediaRepository.tags.observeSummaries 观察标签数量、媒体库统计观察、失效媒体清理状态、恢复默认设置状态、备份待确认导入状态与备份/缓存回调，主界面为分类入口概览（外观/播放/手势与触控/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据），每行右侧显示当前值摘要（主题与字号/方向与自动下一集/手势数量与触觉/字幕大小与位置/后台与画中画/标签与隐藏数量/无痕与离线/更新/版本），点击进入二级页面并由系统返回键或顶栏返回概览，Scaffold 设置页面 paneTitle；外观页含主题网格（跟随系统时按当前系统明暗归一化选中与点选）、跟随系统与字体四档；播放页含倍速生效范围（仅当前音视频/全局记住，ChoiceChip 带分组描述）、方向/自动下一集/常驻标题进度条；手势页含双击步长与手势触觉开关；字幕页含实时样式预览卡（按 SubtitleStylePolicy 解析字号/位置/背景/描边）与大小/位置/背景/颜色选项（选项语义带区块名前缀）；屏幕与后台含亮屏/后台/自动画中画与播放通知权限状态/跳转入口；媒体库页含标签/隐藏/统计/失效媒体/缓存；高级设置页收拢首选音轨字幕语言、续播回退、长按倍速、无痕播放、仅离线模式与恢复默认设置；关于与数据页含关于、设置/媒体库备份，页面外按待确认导入状态挂载 BackupImportConfirmDialog 并转发确认/取消回调；全部 Compose 文案经 stringResource 读取；恢复默认设置后 offlineMode 变化仍经既有 LaunchedEffect 同步 UpdateManager；控件实现位于 SettingsComponents.kt，播放器屏幕方向选择位于 PlayerOrientationSection.kt，字幕位置选择位于 SubtitlePositionSection.kt，字幕颜色选择位于 SubtitleColorSection.kt，字幕实时预览位于 SubtitlePreviewSection.kt，播放手势与触觉反馈开关位于 PlayerGestureSettingsSection.kt，备份文件读写位于 SettingsBackupSection.kt，缩略图缓存管理位于 SettingsCacheSection.kt，媒体库统计位于 SettingsLibraryStatsSection.kt，失效媒体清理位于 SettingsMissingMediaSection.kt 与 SettingsMissingMediaFormat.kt，恢复默认设置位于 SettingsResetSection.kt；LazyColumn 挂 focusRestorer 记忆列表焦点；TV/键盘输入下概览聚焦首个分类行、二级页聚焦首项交互控件、返回概览恢复上次进入的分类行，触屏手机不主动请求。
+[POS]: ui/settings 的设置页面入口与分组编排。SettingsRoute 汇聚设置仓库、缩略图仓库、更新管理器、标签与隐藏数量、媒体库统计、失效媒体清理、恢复默认设置、备份待确认导入、设置/媒体库备份忙碌态与缓存重试回调；主界面为分类入口概览，每行显示当前值摘要；AnimatedContent 内容内入口点击经 currentPage 守卫的 navigateTo 导航，旧页面转场期间不会覆盖当前页；Scaffold 设置页面 paneTitle；外观/播放/手势/字幕/屏幕与后台/媒体库/高级设置/软件更新/关于与数据页的选项组均带 selectableGroup；全部 Compose 文案经 stringResource 读取。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.settings
 
@@ -246,8 +247,11 @@ fun SettingsRoute(
         backupImportInProgress = backupControls.importInProgress,
         onConfirmPendingBackupImport = backupControls.onConfirmPendingImport,
         onDismissPendingBackupImport = backupControls.onDismissPendingImport,
+        settingsBackupBusy = backupControls.settingsBusy,
+        libraryBackupBusy = backupControls.libraryBusy,
         thumbnailCacheState = thumbnailCacheControls.state,
         onClearThumbnailCache = thumbnailCacheControls.onClear,
+        onRetryThumbnailCache = thumbnailCacheControls.onRetry,
         libraryStatsState = libraryStatsState,
         missingMediaControls = missingMediaControls,
         resetControls = resetControls,
@@ -307,8 +311,11 @@ private fun SettingsScreen(
     backupImportInProgress: Boolean,
     onConfirmPendingBackupImport: () -> Unit,
     onDismissPendingBackupImport: () -> Unit,
+    settingsBackupBusy: Boolean,
+    libraryBackupBusy: Boolean,
     thumbnailCacheState: ThumbnailCacheUiState,
     onClearThumbnailCache: () -> Unit,
+    onRetryThumbnailCache: () -> Unit,
     libraryStatsState: LibraryStatsUiState?,
     missingMediaControls: MissingMediaControls?,
     resetControls: SettingsResetControls,
@@ -327,9 +334,11 @@ private fun SettingsScreen(
         isReady = page != SettingsPage.OVERVIEW,
         key = page,
     )
-    val openPage: (SettingsPage) -> Unit = { target ->
-        lastOpenedPage = target
-        page = target
+    val navigateTo: (from: SettingsPage, target: SettingsPage) -> Unit = { from, target ->
+        if (page == from) {
+            lastOpenedPage = target
+            page = target
+        }
     }
     val overviewListState = rememberLazyListState()
     val rtlSign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
@@ -485,7 +494,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.APPEARANCE) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.APPEARANCE) },
                                 )
                             }
                             item(key = "cat-playback") {
@@ -498,7 +507,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.PLAYBACK) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.PLAYBACK) },
                                 )
                             }
                             item(key = "cat-gestures") {
@@ -511,7 +520,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.GESTURES) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.GESTURES) },
                                 )
                             }
                             item(key = "cat-subtitles") {
@@ -524,7 +533,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.SUBTITLES) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.SUBTITLES) },
                                 )
                             }
                             item(key = "cat-screen") {
@@ -537,7 +546,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.SCREEN) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.SCREEN) },
                                 )
                             }
                             item(key = "cat-library") {
@@ -550,7 +559,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.LIBRARY) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.LIBRARY) },
                                 )
                             }
                             item(key = "cat-advanced") {
@@ -563,7 +572,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.ADVANCED) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.ADVANCED) },
                                 )
                             }
                             if (updateManager != null) {
@@ -577,7 +586,7 @@ private fun SettingsScreen(
                                         } else {
                                             Modifier
                                         },
-                                        onClick = { openPage(SettingsPage.UPDATES) },
+                                        onClick = { navigateTo(currentPage, SettingsPage.UPDATES) },
                                     )
                                 }
                             }
@@ -591,7 +600,7 @@ private fun SettingsScreen(
                                     } else {
                                         Modifier
                                     },
-                                    onClick = { openPage(SettingsPage.ABOUT) },
+                                    onClick = { navigateTo(currentPage, SettingsPage.ABOUT) },
                                 )
                             }
                         }
@@ -739,6 +748,9 @@ private fun SettingsScreen(
                                         )
                                         Spacer(Modifier.height(Spacing.s8))
                                         FlowRow(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .selectableGroup(),
                                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         ) {
@@ -962,6 +974,7 @@ private fun SettingsScreen(
                                     ThumbnailCacheSection(
                                         state = thumbnailCacheState,
                                         onClear = onClearThumbnailCache,
+                                        onRetry = onRetryThumbnailCache,
                                     )
                                 }
                             }
@@ -999,6 +1012,9 @@ private fun SettingsScreen(
                                     )
                                     Spacer(Modifier.height(Spacing.s8))
                                     FlowRow(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .selectableGroup(),
                                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                             verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
                                         ) {
@@ -1082,7 +1098,7 @@ private fun SettingsScreen(
                                         exportLabel = stringResource(R.string.settings_backup_export_settings),
                                         importLabel = stringResource(R.string.settings_backup_import_settings),
                                         message = backupMessage,
-                                        enabled = true,
+                                        enabled = !settingsBackupBusy && !backupImportInProgress,
                                         stackButtons = false,
                                         onExport = onExportSettings,
                                         onImport = onImportSettings,
@@ -1094,7 +1110,9 @@ private fun SettingsScreen(
                                         exportLabel = stringResource(R.string.settings_backup_export_library),
                                         importLabel = stringResource(R.string.settings_backup_import_library),
                                         message = libraryBackupMessage,
-                                        enabled = libraryBackupEnabled,
+                                        enabled = libraryBackupEnabled &&
+                                            !libraryBackupBusy &&
+                                            !backupImportInProgress,
                                         stackButtons = true,
                                         onExport = onExportLibrary,
                                         onImport = onImportLibrary,

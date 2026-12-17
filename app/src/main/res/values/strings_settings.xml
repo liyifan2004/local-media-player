@@ -11,7 +11,6 @@
     <string name="settings_section_advanced">高级设置</string>
     <string name="settings_section_playback">播放</string>
     <string name="settings_section_gestures">手势与触控</string>
-    <string name="settings_section_playback_gestures">播放与手势</string>
     <string name="settings_section_subtitles">字幕</string>
     <string name="settings_section_screen_background">屏幕与后台</string>
     <string name="settings_section_updates">软件更新</string>
@@ -67,7 +66,7 @@
     <string name="settings_double_tap_subtitle">播放器画面左右两侧双击跳转的时长</string>
 
     <string name="settings_resume_rewind_title">续播回退</string>
-    <string name="settings_resume_rewind_subtitle">继续观看时向前回退几秒，避免错过片头衔接</string>
+    <string name="settings_resume_rewind_subtitle">继续播放时向前回退几秒，默认关闭（0 秒），避免错过上次停下的位置</string>
 
     <string name="settings_long_press_speed_title">长按画面临时倍速</string>
     <string name="settings_long_press_speed_subtitle_format">长按画面以 %1$s 倍速播放，松手恢复原速</string>
@@ -89,7 +88,7 @@
     <string name="settings_auto_play_next_subtitle">开启后自动播放队列下一项；关闭后播完当前条目将停在结束页</string>
 
     <string name="settings_gestures_title">播放手势</string>
-    <string name="settings_gestures_subtitle">关闭后对应手势在播放页不再触发，避免误触并满足无障碍偏好</string>
+    <string name="settings_gestures_subtitle">关闭后对应手势不再触发；双击画面中间播放/暂停始终可用，避免误触并满足无障碍偏好</string>
     <string name="settings_gesture_horizontal_title">横向滑动调进度</string>
     <string name="settings_gesture_horizontal_subtitle">在播放画面左右滑动跳转播放进度</string>
     <string name="settings_gesture_double_tap_title">双击快进 / 快退</string>
@@ -124,7 +123,7 @@
     <string name="settings_subtitle_color_green">绿色</string>
 
     <string name="settings_keep_screen_on_title">视频播放时保持亮屏</string>
-    <string name="settings_keep_screen_on_subtitle">关闭后长时间观看时按系统息屏时间自动锁屏</string>
+    <string name="settings_keep_screen_on_subtitle">关闭后长时间播放时按系统息屏时间自动锁屏</string>
     <string name="settings_background_playback_title">息屏 / 切后台继续播放</string>
     <string name="settings_background_playback_subtitle">锁屏或离开应用后继续播放，通知栏可暂停与停止</string>
     <string name="settings_auto_pip_title">离开视频时自动画中画</string>
@@ -139,10 +138,10 @@
     <string name="settings_tags_entry_subtitle">新建、重命名或删除媒体标签</string>
     <string name="settings_tags_count_format">%1$d 个标签</string>
     <string name="settings_stats_title">媒体库统计</string>
-    <string name="settings_stats_subtitle">只读总览：当前媒体库的条目数量、文件占用与已导入文件夹</string>
+    <string name="settings_stats_subtitle">只读总览：当前媒体库（不含隐藏媒体）的条目数量、文件占用与已导入文件夹</string>
     <string name="settings_stats_loading">正在统计…</string>
     <string name="settings_stats_unavailable">暂时无法统计媒体库</string>
-    <string name="settings_stats_total_label">媒体总数</string>
+    <string name="settings_stats_total_label">媒体总数（不含隐藏）</string>
     <string name="settings_stats_count_format">%1$d 个</string>
     <string name="settings_stats_used_label">总占用</string>
     <string name="settings_stats_video_audio_label">视频 / 音频</string>
@@ -182,6 +181,7 @@
     <string name="settings_cache_subtitle">缩略图缓存在本机以加快加载；清除只删除缓存，不删除媒体文件与播放进度</string>
     <string name="settings_cache_loading">正在读取缓存信息…</string>
     <string name="settings_cache_read_failed">无法读取缓存信息</string>
+    <string name="settings_cache_retry">重试读取</string>
     <string name="settings_cache_empty">暂无缓存</string>
     <string name="settings_cache_usage_format">已用 %1$s · %2$d 个文件</string>
     <string name="settings_cache_clear">清除缓存</string>
@@ -200,8 +200,8 @@
     <string name="settings_backup_import_settings">导入设置</string>
     <string name="settings_backup_library_title">进度、收藏、标签与隐藏状态备份</string>
     <string name="settings_backup_library_subtitle">导出各媒体的播放进度、最近播放时间、收藏、隐藏状态与标签到 JSON 文件，或从备份恢复；按媒体 URI 匹配当前媒体库，不包含文件名与路径</string>
-    <string name="settings_backup_export_library">导出进度、收藏与标签</string>
-    <string name="settings_backup_import_library">导入进度、收藏与标签</string>
+    <string name="settings_backup_export_library">导出进度、收藏、标签与隐藏状态</string>
+    <string name="settings_backup_import_library">导入进度、收藏、标签与隐藏状态</string>
     <string name="settings_backup_export_success">设置已导出</string>
     <string name="settings_backup_export_failed_format">导出失败：%1$s</string>
     <string name="settings_backup_import_success">设置已导入并生效</string>
@@ -213,8 +213,8 @@
     <string name="settings_backup_error_empty">备份文件为空</string>
     <string name="settings_backup_error_invalid_json">备份文件不是有效的 JSON</string>
     <string name="settings_backup_error_invalid_json_root">备份文件不是有效的 JSON：根节点必须是对象</string>
-    <string name="settings_backup_error_field_type_format">备份文件中的字段类型不正确</string>
-    <string name="settings_backup_error_field_value_format">备份文件中的字段值无效</string>
+    <string name="settings_backup_error_field_type_format">备份文件中的字段类型不正确，请使用本应用导出的备份文件重试</string>
+    <string name="settings_backup_error_field_value_format">备份文件中的字段值无效，请使用本应用导出的备份文件重试</string>
     <string name="settings_backup_error_settings_version_format">不支持的备份版本，请使用 v1–v%1$d 导出的设置文件</string>
     <string name="settings_backup_error_library_version_format">不支持的备份版本，仅支持 v1 与 v%1$d</string>
     <string name="settings_backup_error_missing_items">备份文件缺少条目列表</string>
@@ -248,7 +248,7 @@
     <string name="settings_reset_in_progress">正在恢复…</string>
     <string name="settings_reset_in_progress_description">正在恢复默认设置</string>
     <string name="settings_reset_dialog_title">恢复默认设置？</string>
-    <string name="settings_reset_dialog_message">将重置所有设置项为默认值，包括主题、字体、播放、字幕、均衡器、手势与屏幕方向等。\n\n以下内容不会受影响：媒体库、播放进度、收藏、标签、缩略图缓存，以及搜索历史、网络媒体记录、导入浏览记录与目录排序偏好。此操作不可撤销。</string>
+    <string name="settings_reset_dialog_message">将重置全部设置：外观与图标、播放、手势与触控、字幕、屏幕与后台、高级开关与仅离线模式。\n\n以下内容不受影响：媒体库、播放进度、收藏、标签、缩略图缓存、搜索历史、网络媒体记录、导入浏览记录与目录排序偏好。此操作不可撤销。</string>
     <string name="settings_reset_confirm">恢复默认</string>
     <string name="settings_reset_success">已恢复默认设置</string>
     <string name="settings_reset_failure">恢复默认设置失败，请重试</string>

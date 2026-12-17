@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、foundation（含 layout WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
-[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询到最近搜索（短于 2 个码点不记）；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（持久可见 label「搜索媒体」、清除按钮与 IME 搜索动作），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除、底部清空确认）；结果上方 FilterChips 横向筛选行，结果列表交由 SearchResultList 高亮；隐藏结果经带「撤销」长时 Snackbar 提供恢复显示；空查询、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
+[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets 与 verticalScroll/rememberScrollState）、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
+[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，宽屏内容限宽居中；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（持久可见 label「搜索媒体」、清除按钮与 IME 搜索动作），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下初始焦点落到顶栏返回按钮且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点并回到顶栏）；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 横向筛选行，结果数量以 polite liveRegion 播报，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派恢复动作；空查询、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息容器带 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.search
 
@@ -14,12 +15,14 @@ import com.liyifan.oneframe.ui.components.AppFocusIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,7 +65,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,8 +82,10 @@ import com.liyifan.oneframe.data.MediaItemEntity
 import com.liyifan.oneframe.domain.MediaSearchFilter
 import com.liyifan.oneframe.domain.MediaSearchPolicy
 import com.liyifan.oneframe.domain.MediaSortField
+import com.liyifan.oneframe.domain.ScreenLayoutPolicy
 import com.liyifan.oneframe.domain.SortDirection
 import com.liyifan.oneframe.domain.TagSummary
+import java.util.Locale
 import com.liyifan.oneframe.ui.components.AppSnackbarHost
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
@@ -126,6 +134,7 @@ fun SearchRoute(
         onToggleFavorite = viewModel::toggleFavorite,
         onHideItem = viewModel::hideResult,
         onUndoHide = viewModel::undoHide,
+        onUndoRemoveHistory = viewModel::undoRemoveHistory,
         onMessageShown = viewModel::consumeMessage,
     )
 }
@@ -151,6 +160,7 @@ private fun SearchScreen(
     onToggleFavorite: (MediaItemEntity) -> Unit,
     onHideItem: (MediaItemEntity) -> Unit,
     onUndoHide: () -> Unit,
+    onUndoRemoveHistory: () -> Unit,
     onMessageShown: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -190,12 +200,15 @@ private fun SearchScreen(
             stringResource(R.string.search_message_hide_failed)
         SearchMessage.UndoFailed ->
             stringResource(R.string.search_message_undo_failed)
+        is SearchMessage.HistoryRemoved ->
+            stringResource(R.string.search_message_history_removed_format, message.query)
     }
     val undoLabel = stringResource(R.string.search_undo)
     LaunchedEffect(uiState.message) {
         val message = uiState.message ?: return@LaunchedEffect
         val text = messageText ?: return@LaunchedEffect
-        val undoRequested = if (message is SearchMessage.Hidden) {
+        val undoable = message is SearchMessage.Hidden || message is SearchMessage.HistoryRemoved
+        val undoRequested = if (undoable) {
             val result = snackbarHostState.showSnackbar(
                 message = text,
                 actionLabel = undoLabel,
@@ -207,7 +220,13 @@ private fun SearchScreen(
             false
         }
         onMessageShown()
-        if (undoRequested) onUndoHide()
+        if (undoRequested) {
+            when (message) {
+                is SearchMessage.Hidden -> onUndoHide()
+                is SearchMessage.HistoryRemoved -> onUndoRemoveHistory()
+                else -> Unit
+            }
+        }
     }
     val normalizedQuery = MediaSearchPolicy.normalizeQuery(uiState.query)
     val screenTitle = stringResource(R.string.search_title)
@@ -255,12 +274,25 @@ private fun SearchScreen(
             }
         },
     ) { padding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .consumeWindowInsets(padding),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            val maxContentWidth = ScreenLayoutPolicy.contentMaxWidthDp(maxWidth.value)
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .then(
+                        if (maxContentWidth != null) {
+                            Modifier.widthIn(max = maxContentWidth.dp)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
+                    ),
+            ) {
             if (normalizedQuery.isNotEmpty()) {
                 FilterChips(
                     selected = uiState.filter,
@@ -344,16 +376,41 @@ private fun SearchScreen(
                             },
                         )
                     } else {
-                        SearchResultList(
-                            items = phase.items,
-                            query = normalizedQuery,
-                            onPlayItem = onPlayItem,
-                            onToggleFavorite = onToggleFavorite,
-                            onHideItem = onHideItem,
-                        )
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Text(
+                                text = stringResource(
+                                    R.string.search_result_count_format,
+                                    phase.items.size,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = appColors.textTertiary,
+                                modifier = Modifier
+                                    .padding(
+                                        start = AppSpacing.screenHorizontal,
+                                        end = AppSpacing.screenHorizontal,
+                                        top = Spacing.s4,
+                                        bottom = Spacing.s4,
+                                    )
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                            ) {
+                                SearchResultList(
+                                    items = phase.items,
+                                    query = normalizedQuery,
+                                    onPlayItem = onPlayItem,
+                                    onToggleFavorite = onToggleFavorite,
+                                    onHideItem = onHideItem,
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
         }
     }
 
@@ -440,31 +497,38 @@ private fun RecentSearches(
         }
         items(
             items = history,
-            key = { it.lowercase() },
+            key = { it.lowercase(Locale.ROOT) },
         ) { query ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = stringResource(R.string.search_history_click_label)) { onSelect(query) }
-                    .padding(start = Spacing.s8),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = AppIcons.Search,
-                    contentDescription = null,
-                    tint = appColors.textTertiary,
-                    modifier = Modifier.size(AppIconSize.s18),
-                )
-                Spacer(Modifier.width(AppSpacing.controlGap))
-                Text(
-                    text = query,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = appColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(
+                            onClickLabel = stringResource(R.string.search_history_click_label),
+                        ) { onSelect(query) }
+                        .padding(start = Spacing.s8, top = Spacing.s8, bottom = Spacing.s8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Search,
+                        contentDescription = null,
+                        tint = appColors.textTertiary,
+                        modifier = Modifier.size(AppIconSize.s18),
+                    )
+                    Spacer(Modifier.width(AppSpacing.controlGap))
+                    Text(
+                        text = query,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 AppFocusIconButton(
                     onClick = { onRemove(query) },
                     modifier = Modifier.size(48.dp),
@@ -694,7 +758,8 @@ private fun StateMessage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s8),
+            .padding(horizontal = Spacing.s8)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(

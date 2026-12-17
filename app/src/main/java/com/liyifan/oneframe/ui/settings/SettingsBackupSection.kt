@@ -1,9 +1,10 @@
 /*
 [INPUT]: 依赖 Android Context/Uri、ActivityResultContracts（CreateDocument/OpenDocument）、Compose rememberLauncherForActivityResult、rememberCoroutineScope、SnackbarHostState、LocalContext、Material3（MaterialTheme、Text）、ui.components（AppAlertDialog、AlertDialogInitialFocus、AppTextButton）、foundation（heightIn）、ui.res.stringResource 与 semantics（liveRegion、paneTitle、stateDescription）；依赖 data.AppSettingsRepository 与 data.MediaRepository（含 observeAllItems/observeHiddenItems 预览现有 URI）；依赖 domain.AppSettings、AppSettingsBackup、LibraryBackup、LibraryBackupEntry 与 BackupDecodeError；依赖 R.string 的 settings_* 字符串资源；依赖 ui.theme（Spacing、appColors）、Dispatchers.IO、combine、first、launch 与 withContext；焦点控件复用 ui.components 的 AppTextButton
-[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
-[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen，SettingsScreen 在页面外挂载 BackupImportConfirmDialog；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，结果与异常文案经 LocalContext 读取 settings_* 资源，读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源，未知类型回退通用损坏提示；媒体库备份恢复存在跳过条数时附带「先导入对应文件夹再恢复」说明；设置与媒体库导入解码成功后均只保存待确认数据（媒体库同时基于现有可见与隐藏媒体 URI 经 LibraryBackup.mergeIntoExisting 计算覆盖与跳过预览），确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库：设置经 AppSettingsRepository.applyBackup，媒体库经 MediaRepository.backup.importLibraryBackup 并回传新增标签关联数与标签失败数；取消或返回键仅清空待确认数据不写库；导出经 MediaRepository.backup.exportLibraryBackupEntries。
+[OUTPUT]: 导出 PendingBackupImport（SettingsImport/LibraryImport 待确认摘要）、SettingsBackupControls（含备份结果文案、媒体库备份可用性开关、settingsBusy/libraryBusy 进行中状态、导出/导入回调与待确认导入状态/确认/取消回调）、rememberSettingsBackupControls、BackupImportConfirmDialog 可组合函数，以及错误资源映射函数 settingsBackupErrorMessage(context, failure) 与 libraryBackupErrorMessage(context, failure)
+[POS]: ui/settings 的设置备份与媒体库备份文件读写与确认层。SettingsRoute 调用 rememberSettingsBackupControls 获取回调与状态后传给 SettingsScreen；本文件独占 JSON 文件选择器、64KB/512KB 读取上限校验与结果 Snackbar 上报，设置与媒体库导入统一使用 */* 过滤后再由解码层校验，导出与导入选文件及读写期间以 settingsBusy/libraryBusy 禁用按钮防重复触发；读写失败映射为可读原因而不拼接原始异常 message；解码失败按 BackupDecodeError 映射中英资源，未知类型回退通用损坏提示；导入确认弹窗展示后果与不可撤销说明，确认后经导入中禁用防重复再写库；取消或返回键仅清空待确认数据不写库。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.settings
 
@@ -72,6 +73,8 @@ internal class SettingsBackupControls(
     val backupMessage: String?,
     val libraryBackupMessage: String?,
     val libraryBackupEnabled: Boolean,
+    val settingsBusy: Boolean = false,
+    val libraryBusy: Boolean = false,
     val onExportSettings: () -> Unit,
     val onImportSettings: () -> Unit,
     val onExportLibrary: () -> Unit,
@@ -94,6 +97,8 @@ internal fun rememberSettingsBackupControls(
     var libraryBackupMessage by remember { mutableStateOf<String?>(null) }
     var pendingImport by remember { mutableStateOf<PendingBackupImport?>(null) }
     var importInProgress by remember { mutableStateOf(false) }
+    var settingsBusy by remember { mutableStateOf(false) }
+    var libraryBusy by remember { mutableStateOf(false) }
 
     val reportMessage: (String, (String) -> Unit) -> Unit = { message, applyMessage ->
         applyMessage(message)
@@ -110,25 +115,31 @@ internal fun rememberSettingsBackupControls(
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
-        if (uri != null) {
+        if (uri == null) {
+            settingsBusy = false
+        } else {
             scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val payload = AppSettingsBackup.encode(repository.snapshot())
-                        writeBackupText(context, uri, payload)
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val payload = AppSettingsBackup.encode(repository.snapshot())
+                            writeBackupText(context, uri, payload)
+                        }
                     }
+                    reportBackupResult(
+                        result.fold(
+                            onSuccess = { context.getString(R.string.settings_backup_export_success) },
+                            onFailure = {
+                                context.getString(
+                                    R.string.settings_backup_export_failed_format,
+                                    context.getString(R.string.settings_backup_error_write_file),
+                                )
+                            },
+                        ),
+                    )
+                } finally {
+                    settingsBusy = false
                 }
-                reportBackupResult(
-                    result.fold(
-                        onSuccess = { context.getString(R.string.settings_backup_export_success) },
-                        onFailure = { error ->
-                            context.getString(
-                                R.string.settings_backup_export_failed_format,
-                                context.getString(R.string.settings_backup_error_write_file),
-                            )
-                        },
-                    ),
-                )
             }
         }
     }
@@ -136,41 +147,47 @@ internal fun rememberSettingsBackupControls(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
+        if (uri == null) {
+            settingsBusy = false
+        } else {
             scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val raw = readBackupText(
-                            context,
-                            uri,
-                            AppSettingsBackup.MAX_BYTES,
-                            SETTINGS_BACKUP_LIMIT_LABEL,
-                        )
-                        AppSettingsBackup.decode(raw)
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val raw = readBackupText(
+                                context,
+                                uri,
+                                AppSettingsBackup.MAX_BYTES,
+                                SETTINGS_BACKUP_LIMIT_LABEL,
+                            )
+                            AppSettingsBackup.decode(raw)
+                        }
                     }
-                }
-                result.fold(
-                    onSuccess = { decoded ->
-                        when (decoded) {
-                            is AppSettingsBackup.DecodeResult.Success -> {
-                                if (pendingImport == null && !importInProgress) {
-                                    pendingImport = PendingBackupImport.SettingsImport(decoded.settings)
+                    result.fold(
+                        onSuccess = { decoded ->
+                            when (decoded) {
+                                is AppSettingsBackup.DecodeResult.Success -> {
+                                    if (pendingImport == null && !importInProgress) {
+                                        pendingImport = PendingBackupImport.SettingsImport(decoded.settings)
+                                    }
+                                }
+                                is AppSettingsBackup.DecodeResult.Failure -> {
+                                    reportBackupResult(settingsBackupErrorMessage(context, decoded))
                                 }
                             }
-                            is AppSettingsBackup.DecodeResult.Failure -> {
-                                reportBackupResult(settingsBackupErrorMessage(context, decoded))
-                            }
-                        }
-                    },
-                    onFailure = {
-                        reportBackupResult(
-                            context.getString(
-                                R.string.settings_backup_import_failed_format,
-                                context.getString(R.string.settings_backup_error_read_file),
-                            ),
-                        )
-                    },
-                )
+                        },
+                        onFailure = {
+                            reportBackupResult(
+                                context.getString(
+                                    R.string.settings_backup_import_failed_format,
+                                    context.getString(R.string.settings_backup_error_read_file),
+                                ),
+                            )
+                        },
+                    )
+                } finally {
+                    settingsBusy = false
+                }
             }
         }
     }
@@ -179,28 +196,34 @@ internal fun rememberSettingsBackupControls(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         val target = mediaRepository
-        if (uri != null && target != null) {
+        if (uri == null || target == null) {
+            libraryBusy = false
+        } else {
             scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val entries = target.backup.exportLibraryBackupEntries()
-                        writeBackupText(context, uri, LibraryBackup.encode(entries))
-                        entries.size
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val entries = target.backup.exportLibraryBackupEntries()
+                            writeBackupText(context, uri, LibraryBackup.encode(entries))
+                            entries.size
+                        }
                     }
+                    reportLibraryBackupResult(
+                        result.fold(
+                            onSuccess = { count ->
+                                context.getString(R.string.settings_library_backup_export_success_format, count)
+                            },
+                            onFailure = {
+                                context.getString(
+                                    R.string.settings_backup_export_failed_format,
+                                    context.getString(R.string.settings_backup_error_write_file),
+                                )
+                            },
+                        ),
+                    )
+                } finally {
+                    libraryBusy = false
                 }
-                reportLibraryBackupResult(
-                    result.fold(
-                        onSuccess = { count ->
-                            context.getString(R.string.settings_library_backup_export_success_format, count)
-                        },
-                        onFailure = { error ->
-                            context.getString(
-                                R.string.settings_backup_export_failed_format,
-                                context.getString(R.string.settings_backup_error_write_file),
-                            )
-                        },
-                    ),
-                )
             }
         }
     }
@@ -209,79 +232,85 @@ internal fun rememberSettingsBackupControls(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         val target = mediaRepository
-        if (uri != null && target != null) {
+        if (uri == null || target == null) {
+            libraryBusy = false
+        } else {
             scope.launch {
-                val decoded = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val raw = readBackupText(
-                            context,
-                            uri,
-                            LibraryBackup.MAX_BYTES,
-                            LIBRARY_BACKUP_LIMIT_LABEL,
-                        )
-                        LibraryBackup.decode(raw)
+                try {
+                    val decoded = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val raw = readBackupText(
+                                context,
+                                uri,
+                                LibraryBackup.MAX_BYTES,
+                                LIBRARY_BACKUP_LIMIT_LABEL,
+                            )
+                            LibraryBackup.decode(raw)
+                        }
                     }
-                }
-                decoded.fold(
-                    onSuccess = { result ->
-                        when (result) {
-                            is LibraryBackup.DecodeResult.Success -> {
-                                if (pendingImport == null && !importInProgress) {
-                                    val preview = try {
-                                        withContext(Dispatchers.IO) {
-                                            val existingUris = combine(
-                                                target.observeAllItems(),
-                                                target.observeHiddenItems(),
-                                            ) { visible, hidden ->
-                                                HashSet<String>(visible.size + hidden.size).apply {
-                                                    visible.forEach { item -> add(item.uri) }
-                                                    hidden.forEach { item -> add(item.uri) }
-                                                }
-                                            }.first()
-                                            val plan = LibraryBackup.mergeIntoExisting(
-                                                result.entries,
-                                                existingUris,
+                    decoded.fold(
+                        onSuccess = { result ->
+                            when (result) {
+                                is LibraryBackup.DecodeResult.Success -> {
+                                    if (pendingImport == null && !importInProgress) {
+                                        val preview = try {
+                                            withContext(Dispatchers.IO) {
+                                                val existingUris = combine(
+                                                    target.observeAllItems(),
+                                                    target.observeHiddenItems(),
+                                                ) { visible, hidden ->
+                                                    HashSet<String>(visible.size + hidden.size).apply {
+                                                        visible.forEach { item -> add(item.uri) }
+                                                        hidden.forEach { item -> add(item.uri) }
+                                                    }
+                                                }.first()
+                                                val plan = LibraryBackup.mergeIntoExisting(
+                                                    result.entries,
+                                                    existingUris,
+                                                )
+                                                PendingBackupImport.LibraryImport(
+                                                    entries = result.entries,
+                                                    totalCount = result.entries.size,
+                                                    matchedCount = plan.stats.updated,
+                                                    skippedCount = plan.stats.skipped,
+                                                    taggedCount = result.entries.count { entry ->
+                                                        entry.tags.isNotEmpty()
+                                                    },
+                                                )
+                                            }
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            reportLibraryBackupResult(
+                                                context.getString(
+                                                    R.string.settings_backup_import_failed_format,
+                                                    context.getString(R.string.settings_backup_error_read_file),
+                                                ),
                                             )
-                                            PendingBackupImport.LibraryImport(
-                                                entries = result.entries,
-                                                totalCount = result.entries.size,
-                                                matchedCount = plan.stats.updated,
-                                                skippedCount = plan.stats.skipped,
-                                                taggedCount = result.entries.count { entry ->
-                                                    entry.tags.isNotEmpty()
-                                                },
-                                            )
+                                            null
                                         }
-                                    } catch (error: CancellationException) {
-                                        throw error
-                                    } catch (error: Exception) {
-                                        reportLibraryBackupResult(
-                                            context.getString(
-                                                R.string.settings_backup_import_failed_format,
-                                                context.getString(R.string.settings_backup_error_read_file),
-                                            ),
-                                        )
-                                        null
-                                    }
-                                    if (preview != null) {
-                                        pendingImport = preview
+                                        if (preview != null) {
+                                            pendingImport = preview
+                                        }
                                     }
                                 }
+                                is LibraryBackup.DecodeResult.Failure -> {
+                                    reportLibraryBackupResult(libraryBackupErrorMessage(context, result))
+                                }
                             }
-                            is LibraryBackup.DecodeResult.Failure -> {
-                                reportLibraryBackupResult(libraryBackupErrorMessage(context, result))
-                            }
-                        }
-                    },
-                    onFailure = {
-                        reportLibraryBackupResult(
-                            context.getString(
-                                R.string.settings_backup_import_failed_format,
-                                context.getString(R.string.settings_backup_error_read_file),
-                            ),
-                        )
-                    },
-                )
+                        },
+                        onFailure = {
+                            reportLibraryBackupResult(
+                                context.getString(
+                                    R.string.settings_backup_import_failed_format,
+                                    context.getString(R.string.settings_backup_error_read_file),
+                                ),
+                            )
+                        },
+                    )
+                } finally {
+                    libraryBusy = false
+                }
             }
         }
     }
@@ -386,16 +415,34 @@ internal fun rememberSettingsBackupControls(
         backupMessage = backupMessage,
         libraryBackupMessage = libraryBackupMessage,
         libraryBackupEnabled = mediaRepository != null,
-        onExportSettings = { exportLauncher.launch(BACKUP_FILE_NAME) },
-        onImportSettings = {
-            if (!importInProgress && pendingImport == null) {
-                importLauncher.launch(arrayOf("application/json", "text/plain"))
+        settingsBusy = settingsBusy,
+        libraryBusy = libraryBusy,
+        onExportSettings = {
+            if (!settingsBusy && !importInProgress && pendingImport == null) {
+                settingsBusy = true
+                runCatching { exportLauncher.launch(BACKUP_FILE_NAME) }
+                    .onFailure { settingsBusy = false }
             }
         },
-        onExportLibrary = { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) },
+        onImportSettings = {
+            if (!settingsBusy && !importInProgress && pendingImport == null) {
+                settingsBusy = true
+                runCatching { importLauncher.launch(arrayOf("*/*")) }
+                    .onFailure { settingsBusy = false }
+            }
+        },
+        onExportLibrary = {
+            if (!libraryBusy && !importInProgress && pendingImport == null) {
+                libraryBusy = true
+                runCatching { libraryExportLauncher.launch(LIBRARY_BACKUP_FILE_NAME) }
+                    .onFailure { libraryBusy = false }
+            }
+        },
         onImportLibrary = {
-            if (!importInProgress && pendingImport == null) {
-                libraryImportLauncher.launch(arrayOf("*/*"))
+            if (!libraryBusy && !importInProgress && pendingImport == null) {
+                libraryBusy = true
+                runCatching { libraryImportLauncher.launch(arrayOf("*/*")) }
+                    .onFailure { libraryBusy = false }
             }
         },
         pendingImport = pendingImport,

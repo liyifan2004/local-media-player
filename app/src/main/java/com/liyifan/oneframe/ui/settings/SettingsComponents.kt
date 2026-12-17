@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
-[OUTPUT]: 导出 SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow（常显说明、无嵌套信息按钮）、LongPressInfoRow、LanguagePreferenceSection（选项带分组前缀描述）、FontScaleSection（FlowRow 四档字体 ChoiceChip）、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
-[POS]: ui/settings 的设置页控件层。SettingLabel 与 SwitchRow 的说明常显在标题下方，标题带 heading 语义，开关行整行 toggleable(role=Switch) 不内嵌可聚焦信息按钮；SettingsScreen 通过本文件组合主题网格、字体大小选择、开关行、分段芯片行与备份区块；文案经 stringResource 读取 settings_* 资源，主题标题与描述由 ThemeGrid 解析资源后经参数传入 ThemeCard；字体四档经 FlowRow 换行避免大字体截断，ChoiceChip 保持 selectable RadioButton 语义与 48dp 最小触达；TagsEntryRow 与 AboutEntryRow 的 ChevronRight 在 RTL 下用 scaleX 水平镜像；本文件不持有设置页状态，所有状态经参数与回调传入。
+[INPUT]: 依赖 Compose foundation（BorderStroke、background、border、clickable、布局、FlowRow、selectable/toggleable/selectableGroup）、Material3（HorizontalDivider、Icon、MaterialTheme、Surface、Switch、Text）、图标（Check、ChevronRight、FastForward、Sell）、ImageVector 与 Dp、LocalLayoutDirection 与 LayoutDirection 判断 RTL、语义（LiveRegionMode、Role、contentDescription、heading、liveRegion、semantics）、ui.res.stringResource 与 R.string 的 settings_* 字符串资源；依赖 domain（AppThemeId、FontScaleOption、FontScalePolicy、PlaybackSpeedPolicy、PlayerOrientationOption、SettingsCodec、SubtitleBackground、SubtitlePosition、SubtitleSize、SubtitleTextColor）、ui.components（AppSecondaryButton、ChoiceChip）与 ui.theme（AppColors、AppSpacing、Spacing、appColors、tabular、toPalette）；焦点控件复用 ui.components 的 AppFocusIconButton
+[OUTPUT]: 导出 SettingsEntryRow（入口行唯一实现）、SettingsCard、SettingLabel（标题 heading 语义 + 常显说明）、SwitchRow、LongPressInfoRow、LanguagePreferenceSection、FontScaleSection、ThemeGrid、ThemeCard、ThemeMiniPreview、AboutEntryRow、TagsEntryRow、HiddenMediaEntryRow、BackupSection 可复用控件，以及主题/字体/字号/位置/背景/颜色/方向标签资源映射函数
+[POS]: ui/settings 的设置页控件层。SettingsEntryRow 统一图标/标题/说明/可选计数（tabular 等宽数字）/RTL Chevron 渲染，供 TagsEntryRow、HiddenMediaEntryRow 与 AboutEntryRow 组合；ThemeGrid、FontScaleSection、AppIconStyleSection 与 LongPressInfoRow 的选项带 selectableGroup 单选组语义；应用图标样式卡名称允许两行并省略号收尾；SettingLabel 与 SwitchRow 的说明常显，标题带 heading 语义；本文件不持有设置页状态，所有状态经参数与回调传入。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.settings
 
@@ -57,16 +58,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.ui.theme.AppIcons
@@ -99,12 +103,18 @@ import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.appSwitchColors
+import com.liyifan.oneframe.ui.theme.tabular
 import com.liyifan.oneframe.ui.theme.toPalette
 
+/** 设置页通用入口行：可选前置图标、标题/说明、右侧计数与 RTL 镜像箭头。 */
 @Composable
-internal fun TagsEntryRow(
-    tagCount: Int?,
+internal fun SettingsEntryRow(
+    icon: ImageVector?,
+    title: String,
+    subtitle: String,
+    trailingCount: String?,
     onClick: () -> Unit,
+    verticalPadding: Dp = Spacing.s12,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
@@ -113,34 +123,36 @@ internal fun TagsEntryRow(
             .heightIn(min = AppSettingsLayout.entryRowMinHeight)
             .clip(MaterialTheme.shapes.small)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.s12),
+            .padding(vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = AppIcons.Sell,
-            contentDescription = null,
-            tint = appColors.textSecondary,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(AppSpacing.inlineGap))
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = appColors.textSecondary,
+                modifier = Modifier.size(AppIconSize.s20),
+            )
+            Spacer(Modifier.width(AppSpacing.inlineGap))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.settings_tags_entry_title),
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = appColors.textPrimary,
             )
             Spacer(Modifier.height(AppSpacing.tightGap))
             Text(
-                text = stringResource(R.string.settings_tags_entry_subtitle),
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = appColors.textTertiary,
             )
         }
-        if (tagCount != null) {
+        if (trailingCount != null) {
             Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
             Text(
-                text = stringResource(R.string.settings_tags_count_format, tagCount),
-                style = MaterialTheme.typography.labelMedium,
+                text = trailingCount,
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 color = appColors.textTertiary,
             )
         }
@@ -152,6 +164,20 @@ internal fun TagsEntryRow(
             modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
         )
     }
+}
+
+@Composable
+internal fun TagsEntryRow(
+    tagCount: Int?,
+    onClick: () -> Unit,
+) {
+    SettingsEntryRow(
+        icon = AppIcons.Sell,
+        title = stringResource(R.string.settings_tags_entry_title),
+        subtitle = stringResource(R.string.settings_tags_entry_subtitle),
+        trailingCount = tagCount?.let { stringResource(R.string.settings_tags_count_format, it) },
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -159,87 +185,25 @@ internal fun HiddenMediaEntryRow(
     hiddenCount: Int?,
     onClick: () -> Unit,
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = AppIcons.VisibilityOff,
-            contentDescription = null,
-            tint = appColors.textSecondary,
-            modifier = Modifier.size(AppIconSize.s20),
-        )
-        Spacer(Modifier.width(AppSpacing.inlineGap))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.settings_hidden_entry_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = stringResource(R.string.settings_hidden_entry_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-        }
-        if (hiddenCount != null) {
-            Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-            Text(
-                text = stringResource(R.string.settings_hidden_count_format, hiddenCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.width(Spacing.s4))
-        Icon(
-            imageVector = AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = appColors.textTertiary,
-            modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
-        )
-    }
+    SettingsEntryRow(
+        icon = AppIcons.VisibilityOff,
+        title = stringResource(R.string.settings_hidden_entry_title),
+        subtitle = stringResource(R.string.settings_hidden_entry_subtitle),
+        trailingCount = hiddenCount?.let { stringResource(R.string.settings_hidden_count_format, it) },
+        onClick = onClick,
+    )
 }
 
 @Composable
 internal fun AboutEntryRow(onClick: () -> Unit) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = AppSettingsLayout.entryRowMinHeight)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = AppSettingsLayout.entryRowPaddingVertical),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.settings_about_entry_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = appColors.textPrimary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = stringResource(R.string.settings_about_entry_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = appColors.textTertiary,
-            )
-        }
-        Spacer(Modifier.width(AppSpacing.sectionHeaderGap))
-        Icon(
-            imageVector = AppIcons.ChevronRight,
-            contentDescription = null,
-            tint = appColors.textTertiary,
-            modifier = Modifier.scale(scaleX = if (isRtl) -1f else 1f, scaleY = 1f),
-        )
-    }
+    SettingsEntryRow(
+        icon = null,
+        title = stringResource(R.string.settings_about_entry_title),
+        subtitle = stringResource(R.string.settings_about_entry_subtitle),
+        trailingCount = null,
+        onClick = onClick,
+        verticalPadding = AppSettingsLayout.entryRowPaddingVertical,
+    )
 }
 
 @Composable
@@ -322,7 +286,10 @@ internal fun ThemeGrid(
                         .padding(top = Spacing.s4)
                         .semantics { heading() },
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.cardGap),
+                ) {
                     groupThemes.chunked(columns).forEach { rowThemes ->
                         Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.cardGap)) {
                             rowThemes.forEach { theme ->
@@ -575,9 +542,12 @@ internal fun LongPressInfoRow(
             }
             Spacer(Modifier.height(AppSpacing.sectionHeaderGap))
             FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
-        ) {
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.controlGap),
+            ) {
                 SettingsCodec.LONG_PRESS_SPEED_OPTIONS.forEach { speed ->
                     ChoiceChip(
                         text = PlaybackSpeedPolicy.format(speed),
@@ -686,7 +656,8 @@ private fun AppIconStyleCard(
                 text = stringResource(labelRes),
                 style = MaterialTheme.typography.labelMedium,
                 color = appColors.textPrimary,
-                maxLines = 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

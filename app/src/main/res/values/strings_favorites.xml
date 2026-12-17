@@ -31,7 +31,7 @@
     <string name="favorites_sort_field_added_at">添加时间</string>
     <string name="favorites_sort_field_duration">时长</string>
     <string name="favorites_sort_field_size">文件大小</string>
-    <string name="favorites_sort_field_progress">观看进度</string>
+    <string name="favorites_sort_field_progress">播放进度</string>
     <string name="favorites_sort_direction_asc">升序</string>
     <string name="favorites_sort_direction_desc">降序</string>
     <string name="favorites_sort_state_description">按%1$s%2$s</string>

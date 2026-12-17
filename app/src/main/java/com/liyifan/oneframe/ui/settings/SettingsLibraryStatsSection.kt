@@ -1,9 +1,10 @@
 /*
-[INPUT]: 依赖 Compose Material3（MaterialTheme、Surface、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
+[INPUT]: 依赖 Compose Material3（MaterialTheme、Text）、foundation（布局）、runtime（Composable、getValue、remember）、ui.text.style.TextOverflow、ui.res.stringResource 与 R.string 的 settings_* 字符串资源、semantics（mergeDescendants、semantics）、lifecycle-runtime-compose（collectAsStateWithLifecycle）；依赖 kotlinx.coroutines.flow（Flow、flowOf）；依赖 data（MediaRepository、ImportedFolderEntity、MediaItemEntity）、domain（FolderInput、FolderStats、LibraryStats、LibraryStatsPolicy、MediaInput）、ui.theme（AppSpacing、appColors、tabular）与同包 SettingLabel、formatCacheSize
 [OUTPUT]: 导出 LibraryStatsUiState、rememberLibraryStatsState 与 LibraryStatsSection 可组合函数
-[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
+[POS]: ui/settings 的只读媒体库统计区块。rememberLibraryStatsState 观察文件夹与全部媒体条目并映射为 domain 统计；LibraryStatsSection 经 stringResource 渲染四项总览、最多前 3 个文件夹排行与加载/空态，统计项直接以文本列排版而不在 SettingsCard 内嵌套第二层 Surface；LocalMediaRepository 为 null 时返回 null，由 SettingsScreen 隐藏卡片。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+
 
 package com.liyifan.oneframe.ui.settings
 
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +36,7 @@ import com.liyifan.oneframe.domain.LibraryStats
 import com.liyifan.oneframe.domain.LibraryStatsPolicy
 import com.liyifan.oneframe.domain.MediaInput
 import com.liyifan.oneframe.ui.theme.AppSpacing
+import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 import kotlinx.coroutines.flow.Flow
@@ -203,31 +204,24 @@ private fun StatTile(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = appColors.surfaceElevated,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.semantics(mergeDescendants = true) {},
+    Column(
+        modifier = modifier
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = Spacing.s4),
     ) {
-        Column(
-            modifier = Modifier.padding(
-                horizontal = AppSpacing.cardPaddingCompact,
-                vertical = AppSpacing.cardPaddingCompact,
-            ),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = appColors.textTertiary,
-            )
-            Spacer(Modifier.height(AppSpacing.tightGap))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.tabular(),
-                color = appColors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = appColors.textTertiary,
+        )
+        Spacer(Modifier.height(AppSpacing.tightGap))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabular(),
+            color = appColors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

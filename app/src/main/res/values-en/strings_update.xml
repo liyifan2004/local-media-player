@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_new_version_ready">New version v%1$s is ready</string>
-    <string name="update_prompt_needs_permission">The new version has been downloaded. The first update requires allowing this app to install apps; tap “Update Now” to enable it and installation will continue automatically.</string>
-    <string name="update_prompt_ready">The new version has been downloaded. Tap “Update Now” to install.</string>
+    <string name="update_prompt_needs_permission">The new version has been downloaded. The first update requires allowing this app to install apps; tap “Update now” to enable it, and installation will continue automatically.</string>
+    <string name="update_prompt_ready">The new version has been downloaded. Tap “Update now” to install.</string>
     <string name="update_install_permission_state">Open install permission settings; installation continues automatically</string>
     <string name="update_install_version_state">Install new version v%1$s</string>
     <string name="update_now">Update now</string>
-    <string name="update_skip_version_state">Skip this version; no more automatic prompts, update manually in Settings</string>
+    <string name="update_open_install_permission">Open install permission</string>
+    <string name="update_prompt_permission_still_missing">Install permission is still not enabled. Enable it and return to continue installing.</string>
+    <string name="update_skip_version_state">Skip this version; no more automatic prompts. Update manually in Settings</string>
     <string name="update_skip_version">Skip this version</string>
     <string name="update_later_state">Update later in Settings</string>
     <string name="update_later">Later</string>
@@ -14,11 +16,16 @@
     <string name="update_downloaded_percent">Downloaded %1$d%%</string>
     <string name="update_now_to_version">Update now to v%1$s</string>
     <string name="update_offline_mode_on">Offline mode only</string>
-    <string name="update_checking">Checking for Updates…</string>
-    <string name="update_downloading">Downloading Update…</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_downloading">Downloading update…</string>
     <string name="update_retry_download">Retry download</string>
     <string name="update_download_on_mobile">Download over mobile data</string>
-    <string name="update_waiting_for_wifi">Waiting for Wi-Fi to Download…</string>
+    <string name="update_waiting_for_wifi">Waiting for Wi-Fi to download…</string>
+    <string name="update_waiting_for_wifi_status">Downloads automatically when connected to Wi-Fi</string>
+    <string name="update_mobile_confirm_title">Download update over mobile data?</string>
+    <string name="update_mobile_confirm_message">New version v%1$s will be downloaded using mobile data and may incur data charges.</string>
+    <string name="update_mobile_confirm_message_generic">The new version will be downloaded using mobile data and may incur data charges.</string>
+    <string name="update_mobile_confirm_action">Download over mobile data</string>
     <string name="update_check_for_updates">Check for updates</string>
     <string name="update_offline_state_description">Offline mode is on; update checks and downloads are stopped</string>
     <string name="update_busy_state_description">%1$s, please wait</string>
@@ -64,7 +71,7 @@
     <string name="update_banner_ready">New version %1$s downloaded</string>
 
     <string name="update_skip_confirm_title">Skip this version?</string>
-    <string name="update_skip_confirm_message">Version v%1$s will no longer prompt automatically. You can unskip it in Settings → Software Update.</string>
+    <string name="update_skip_confirm_message">Version v%1$s will no longer prompt automatically. You can unskip it in Settings → Software update.</string>
     <string name="update_skip_confirm_action">Skip</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_unskip_version">Unskip and check again</string>
