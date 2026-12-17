@@ -22,7 +22,7 @@
     <string name="folder_filter_audio">音频</string>
     <string name="folder_filter_group_playback">播放</string>
     <string name="folder_filter_group_type">类型</string>
-    <string name="folder_filter_favorites">仅收藏</string>
+    <string name="folder_filter_favorites">收藏</string>
     <string name="folder_tag_chip_with_name">标签：%1$s</string>
     <string name="folder_tag_chip_empty">标签</string>
     <string name="folder_tag_state_selected">当前标签筛选：%1$s，点按切换或清除</string>

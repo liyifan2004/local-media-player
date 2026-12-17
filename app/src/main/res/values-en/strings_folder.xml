@@ -22,7 +22,7 @@
     <string name="folder_filter_audio">Audio</string>
     <string name="folder_filter_group_playback">Playback</string>
     <string name="folder_filter_group_type">Type</string>
-    <string name="folder_filter_favorites">Favorites only</string>
+    <string name="folder_filter_favorites">Favorites</string>
     <string name="folder_tag_chip_with_name">Tag: %1$s</string>
     <string name="folder_tag_chip_empty">Tag</string>
     <string name="folder_tag_state_selected">Current tag filter: %1$s. Tap to switch or clear.</string>
