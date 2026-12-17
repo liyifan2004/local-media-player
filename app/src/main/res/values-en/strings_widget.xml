@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_progress_format">Watched %1$d%% · %2$s left</string>
+    <string name="widget_progress_format">Played %1$d%% · %2$s left</string>
     <string name="widget_unknown_duration">Unknown duration</string>
     <string name="widget_unknown_title">Untitled media</string>
     <string name="widget_updated_just_now">Just played</string>
@@ -11,4 +11,6 @@
     <string name="widget_toggle_pause">Pause</string>
     <string name="widget_toggle_play_named">Play %1$s</string>
     <string name="widget_toggle_pause_named">Pause %1$s</string>
+    <string name="widget_playback_unavailable">Media file unavailable</string>
+    <string name="widget_playback_failed">Playback failed. Open OneFrame to try again.</string>
 </resources>

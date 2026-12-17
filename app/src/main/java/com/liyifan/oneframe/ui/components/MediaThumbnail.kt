@@ -1,17 +1,19 @@
 /*
-[INPUT]: 依赖 Compose Foundation/Animation/Material 图标、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/MotionDuration/MotionEasing/appColors
+[INPUT]: 依赖 Compose Foundation/Animation/Material 图标、android.graphics.Bitmap；依赖 data.ThumbnailStore、domain.MediaType、ui.theme 的 AppIconSize/AppComponentTokens/MotionDuration/MotionEasing/appColors（thumbnailPlaceholderIcon）
 [OUTPUT]: 导出 LocalThumbnailStore（CompositionLocal）与 MediaThumbnail 可组合函数（shape 为 null 时取 MaterialTheme.shapes.medium，iconSize 默认 AppIconSize.s28，showBorder 控制 1dp borderSubtle 描边）
-[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中显示 surfaceElevated 纯色占位与类型图标，加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 1dp borderSubtle 发丝描边并可按需关闭。
+[POS]: ui/components 的缩略图展示组件。首页封面拼图、最近播放卡片、目录媒体卡片与播放器音频封面共用它；加载中显示 surfaceElevated 纯色占位与类型图标，加载完成按 Emphasized 曲线淡入真实画面，外圈默认带 AppComponentTokens.CardBorderWidth 发丝描边并可按需关闭，占位图标取 appColors.thumbnailPlaceholderIcon。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 package com.liyifan.oneframe.ui.components
 
+import com.liyifan.oneframe.ui.theme.AppComponentTokens
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.MotionDuration
 import com.liyifan.oneframe.ui.theme.MotionEasing
 import com.liyifan.oneframe.ui.theme.appColors
+import com.liyifan.oneframe.ui.theme.thumbnailPlaceholderIcon
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,7 +40,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.data.ThumbnailStore
 import com.liyifan.oneframe.domain.MediaType
 
@@ -73,7 +74,7 @@ fun MediaThumbnail(
             .background(appColors.surfaceElevated)
             .then(
                 if (showBorder) {
-                    Modifier.border(1.dp, appColors.borderSubtle, resolvedShape)
+                    Modifier.border(AppComponentTokens.CardBorderWidth, appColors.borderSubtle, resolvedShape)
                 } else {
                     Modifier
                 },
@@ -87,7 +88,7 @@ fun MediaThumbnail(
                 AppIcons.MusicNote
             },
             contentDescription = null,
-            tint = appColors.textTertiary.copy(alpha = 0.55f),
+            tint = appColors.thumbnailPlaceholderIcon,
             modifier = Modifier.size(iconSize),
         )
         val imageBitmap = bitmap?.asImageBitmap()

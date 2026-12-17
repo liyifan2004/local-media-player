@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 object AppFocusDefaults {
-    val CornerRadius: Dp = 12.dp
+    val CornerRadius: Dp = 10.dp
     val StrokeWidth: Dp = 2.dp
 
     /** 焦点环内圈 onAccent 描边宽度；与 StrokeWidth 同为 2dp，保证 accent 实底上焦点环不退化。 */

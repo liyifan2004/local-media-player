@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
+[INPUT]: 依赖 kotlinx.coroutines.flow（MutableStateFlow、Flow、map、combine）、data.ImportedFolderDao/MediaItemDao/TagDao 与实体及聚合投影（MediaLibraryTotals/FolderMediaSummary）、domain 的 MediaType/ImportSummary/TagSummary/MediaTagPair/TagMergeStats
 [OUTPUT]: 导出 FakeImportedFolderDao、FakeMediaItemDao、FakeTagDao（内存实现的 Room DAO 测试替身，支持失败注入与 Flow 推送，FakeImportedFolderDao.runImportTransaction 失败时回滚内存快照）及辅助构造函数 makeMediaItem
 [POS]: test/testing 的 JVM 数据层测试替身，让 MediaRepository 无需 Room/Android Context 即可用于 ViewModel 状态机单测。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,10 +7,12 @@
 
 package com.liyifan.oneframe.testing
 
+import com.liyifan.oneframe.data.FolderMediaSummary
 import com.liyifan.oneframe.data.ImportedFolderDao
 import com.liyifan.oneframe.data.ImportedFolderEntity
 import com.liyifan.oneframe.data.MediaItemDao
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.data.MediaLibraryTotals
 import com.liyifan.oneframe.data.MediaTagCrossRef
 import com.liyifan.oneframe.data.MediaTagName
 import com.liyifan.oneframe.data.TagDao
@@ -180,14 +182,17 @@ class FakeMediaItemDao(
         items.value = items.value.filterNot { it.folderId == folderId }
     }
 
-    override fun observeAll(): Flow<List<MediaItemEntity>> = items
+    override fun observeAll(): Flow<List<MediaItemEntity>> =
+        items.map { list -> list.filter { !it.isHidden } }
 
     override fun observeByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
-        items.map { list -> list.filter { it.folderId == folderId }.sortedBy { it.relativePath } }
+        items.map { list ->
+            list.filter { it.folderId == folderId && !it.isHidden }.sortedBy { it.relativePath }
+        }
 
     override fun observeHistory(): Flow<List<MediaItemEntity>> =
         items.map { list ->
-            list.filter { (it.lastPlayedAt ?: 0L) > 0L }
+            list.filter { (it.lastPlayedAt ?: 0L) > 0L && !it.isHidden }
                 .sortedWith(compareByDescending<MediaItemEntity> { it.lastPlayedAt }.thenByDescending { it.id })
         }
 
@@ -201,6 +206,33 @@ class FakeMediaItemDao(
         items.map { list ->
             list.filter { it.isHidden }
                 .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
+        }
+
+    override fun observeHiddenCount(): Flow<Int> =
+        items.map { list -> list.count { it.isHidden } }
+
+    override fun observeVisibleTotals(): Flow<MediaLibraryTotals> =
+        items.map { list ->
+            val visible = list.filter { !it.isHidden }
+            MediaLibraryTotals(
+                totalCount = visible.size,
+                videoCount = visible.count { it.mediaType == MediaType.VIDEO },
+                audioCount = visible.count { it.mediaType == MediaType.AUDIO },
+                totalSizeBytes = visible.sumOf { it.sizeBytes.coerceAtLeast(0L) },
+            )
+        }
+
+    override fun observeVisibleFolderSummaries(): Flow<List<FolderMediaSummary>> =
+        items.map { list ->
+            list.filter { !it.isHidden }
+                .groupBy { it.folderId }
+                .map { (folderId, folderItems) ->
+                    FolderMediaSummary(
+                        folderId = folderId,
+                        itemCount = folderItems.size,
+                        totalSizeBytes = folderItems.sumOf { it.sizeBytes.coerceAtLeast(0L) },
+                    )
+                }
         }
 
     override suspend fun getById(id: Long): MediaItemEntity? = items.value.firstOrNull { it.id == id }
@@ -253,6 +285,9 @@ class FakeMediaItemDao(
             .filter { !it.isHidden && (it.title.contains(needle, ignoreCase = true) || it.fileName.contains(needle, ignoreCase = true)) }
             .sortedWith(compareByDescending<MediaItemEntity> { it.addedAt }.thenByDescending { it.id })
     }
+
+    override suspend fun searchIdsByPattern(pattern: String): List<Long> =
+        searchByPattern(pattern).map { it.id }
 
     override suspend fun getSiblings(folderId: Long, parentPath: String, mediaType: MediaType): List<MediaItemEntity> =
         items.value.filter {

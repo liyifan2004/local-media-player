@@ -79,15 +79,15 @@ class WidgetPolicyTest {
     @Test
     fun progressLabel_formats_percent_and_remaining_and_handles_unknown_duration() {
         assertEquals(
-            "已看 1% · 剩余 12:34",
+            "已播放 1% · 剩余 12:34",
             WidgetPolicy.progressLabel(positionMs = 10_000L, durationMs = 764_000L),
         )
         assertEquals(
-            "已看 100% · 剩余 0:00",
+            "已播放 100% · 剩余 0:00",
             WidgetPolicy.progressLabel(positionMs = 90_000L, durationMs = 60_000L),
         )
         assertEquals(
-            "已看 0% · 剩余 1:00",
+            "已播放 0% · 剩余 1:00",
             WidgetPolicy.progressLabel(positionMs = -1_000L, durationMs = 60_000L),
         )
         assertEquals(WidgetPolicy.UNKNOWN_DURATION_LABEL, WidgetPolicy.progressLabel(1_000L, 0L))
@@ -98,8 +98,8 @@ class WidgetPolicyTest {
     fun empty_copy_is_non_blank() {
         assertTrue(WidgetPolicy.emptyTitle().isNotBlank())
         assertTrue(WidgetPolicy.emptySubtitle().isNotBlank())
-        assertEquals("还没有观看记录", WidgetPolicy.emptyTitle())
-        assertEquals("点此打开一格导入媒体", WidgetPolicy.emptySubtitle())
+        assertEquals("还没有播放记录", WidgetPolicy.emptyTitle())
+        assertEquals("点此打开一格", WidgetPolicy.emptySubtitle())
     }
 
     @Test

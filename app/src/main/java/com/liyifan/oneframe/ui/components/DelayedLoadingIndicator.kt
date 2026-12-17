@@ -33,7 +33,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun DelayedLoadingIndicator(
     modifier: Modifier = Modifier,
-    delayMillis: Long = 180L,
+    delayMillis: Long = MotionDuration.LoadingDelay.toLong(),
     size: Dp = AppSpinnerDefaults.LargeSize,
 ) {
     var visible by remember { mutableStateOf(false) }

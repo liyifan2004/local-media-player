@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.net.Uri、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService 及 kotlinx.coroutines（含 withTimeoutOrNull）
+[INPUT]: 依赖 android.appwidget.AppWidgetProvider/AppWidgetManager、android.content.Context/Intent/ComponentName、android.app.PendingIntent、android.content.res.ColorStateList、android.net.Uri、android.os.Build/Handler/Looper、util.AppLog、android.view.View、android.widget.RemoteViews、Media3 Player、MainActivity、OneFrameApplication、R（widget_*、widget_toggle_* 字符串与 ic_widget_play/ic_widget_pause 图标）、data.MediaItemEntity/ContentResolverMediaAccessChecker/MediaAccessState、domain.DynamicShortcutPolicy、domain.ExternalFilePolicy、domain.WidgetPolicy、domain.WidgetPlaybackPolicy/WidgetPlaybackAction/WidgetPlaybackIcon、domain.PlaybackResumePolicy、domain.SpeedScopePolicy、playback.PlaybackEngine 与 playback.PlaybackService、同包 resolveWidgetThemeStyle 及 kotlinx.coroutines（含 withTimeoutOrNull）
 [OUTPUT]: 导出 ContinueWatchingWidgetProvider（桌面继续观看小组件，含 ACTION_TOGGLE_PLAYBACK 播放/暂停按钮广播）及其 companion 方法 updateAll(context)
-[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合主线程直读的播放器 isPlaying/mediaItemCount 解析（不再使用 CountDownLatch），有可播放媒体时显示播放/暂停 ImageButton（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色引用与 Zinc 调色板对齐的 values/widget_colors.xml 与 values-night/widget_colors.xml 并随系统深色模式切换，根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
+[POS]: widget 子包的唯一桌面挂件入口。AndroidManifest 注册 receiver 后由系统周期（30 分钟）或用户重加挂件触发 onUpdate；goAsync 工作负载收敛到共享 SupervisorJob 作用域并以 8 秒 withTimeoutOrNull 保护，在 IO 协程读取 MediaRepository.observeHistory()，筛选最新未看完条目，经 WidgetPolicy 计算标题截断/百分比/时钟并用 context 字符串资源生成中英文文案填充 RemoteViews；有可续播条目时整卡点按经 DynamicShortcutPolicy.deepLinkFor 生成 oneframe://player/{id} 以 ACTION_VIEW 深链直达播放页，空态或失败回退打开 MainActivity 首页；按钮状态经 WidgetPlaybackPolicy 结合主线程直读的播放器 isPlaying/mediaItemCount 解析（不再使用 CountDownLatch），有可播放媒体时显示播放/暂停 ImageButton（内容描述带媒体标题）并通过显式广播 Action 控制应用级 PlaybackEngine：播放中暂停，已加载媒体未播放先经 PlaybackService.ensureRunning 拉起服务再继续当前队列，无媒体时在 IO 协程读取同一可续播历史目标经 PlaybackResumePolicy 续播起点与 SpeedScopePolicy 倍速调用 prepareAndPlay 并写入 mediaId=item.id 供 PlaybackService 后台进度落盘定位媒体；后台拉起服务被系统拒绝时不播放，改为携带媒体 URI 以 ACTION_VIEW 打开 MainActivity 交前台播放器播放（失败记录 AppLog 原因），无历史/无媒体隐藏按钮只显示空态，失败回退打开 MainActivity；任何查询、渲染或广播异常记录 AppLog 后回退空态文案，不崩溃。挂件配色经 resolveWidgetThemeStyle 按设置主题（含跟随系统）动态映射到九套调色板背景 drawable 与文字/进度色，API 31+ 同时设置进度 tint，values/widget_colors.xml 与 values-night/widget_colors.xml 作为默认回退；更新入口 updateAll 做 600ms 防抖合并，onUpdate 按实例紧凑高度隐藏更新时间并跳过内容未变化的实例；自定义 ACTION_TOGGLE_PLAYBACK 广播必须携带私有 SharedPreferences 中的随机令牌，第三方显式广播被忽略；续播前检查目标媒体可访问性，失败时在挂件字幕区域短暂显示错误文案（4 秒后自动刷新）。根节点 contentDescription 由 widget_content_description_format 动态生成标题与进度摘要。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -13,14 +13,21 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.Player
 import com.liyifan.oneframe.MainActivity
 import com.liyifan.oneframe.OneFrameApplication
 import com.liyifan.oneframe.R
+import com.liyifan.oneframe.data.ContentResolverMediaAccessChecker
+import com.liyifan.oneframe.data.MediaAccessState
 import com.liyifan.oneframe.data.MediaItemEntity
+import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.domain.DynamicShortcutPolicy
 import com.liyifan.oneframe.domain.ExternalFilePolicy
 import com.liyifan.oneframe.domain.PlaybackResumePolicy
@@ -40,6 +47,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
@@ -62,19 +71,35 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                         AppLog.w(TAG, "读取挂件快照失败", error)
                         emptySnapshot(appContext, playback)
                     }
-                    val views = try {
-                        buildViews(appContext, snapshot)
+                    val errorMessage = activeWidgetError()
+                    val style = try {
+                        resolveWidgetThemeStyle(appContext)
                     } catch (error: Exception) {
-                        AppLog.w(TAG, "构建挂件视图失败", error)
-                        null
+                        AppLog.w(TAG, "解析挂件主题失败", error)
+                        widgetThemeStyle(AppThemeId.ZINC_LIGHT)
                     }
-                    if (views != null) {
-                        try {
-                            for (appWidgetId in appWidgetIds) {
-                                appWidgetManager.updateAppWidget(appWidgetId, views)
-                            }
+                    for (appWidgetId in appWidgetIds) {
+                        val compact = isCompactWidget(appWidgetManager, appWidgetId)
+                        val signature = snapshotSignature(snapshot, compact, style, errorMessage)
+                        if (lastRenderedSignatures[appWidgetId] == signature) continue
+                        val views = try {
+                            buildViews(
+                                context = appContext,
+                                snapshot = snapshot,
+                                style = style,
+                                compact = compact,
+                                errorMessage = errorMessage,
+                            )
                         } catch (error: Exception) {
-                            AppLog.w(TAG, "更新挂件实例失败 count=${appWidgetIds.size}", error)
+                            AppLog.w(TAG, "构建挂件视图失败 id=$appWidgetId", error)
+                            null
+                        }
+                        if (views == null) continue
+                        try {
+                            appWidgetManager.updateAppWidget(appWidgetId, views)
+                            lastRenderedSignatures[appWidgetId] = signature
+                        } catch (error: Exception) {
+                            AppLog.w(TAG, "更新挂件实例失败 id=$appWidgetId", error)
                         }
                     }
                 }
@@ -84,9 +109,21 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        for (appWidgetId in appWidgetIds) {
+            lastRenderedSignatures.remove(appWidgetId)
+        }
+        super.onDeleted(context, appWidgetIds)
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_TOGGLE_PLAYBACK) {
-            handleToggle(context.applicationContext)
+            val appContext = context.applicationContext
+            if (intent.getStringExtra(EXTRA_TOGGLE_TOKEN) == toggleToken(appContext)) {
+                handleToggle(appContext)
+            } else {
+                AppLog.w(TAG, "忽略未携带有效令牌的挂件播放广播")
+            }
             return
         }
         super.onReceive(context, intent)
@@ -104,7 +141,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 throw cancellation
             } catch (error: Exception) {
                 AppLog.e(TAG, "处理挂件播放切换失败", error)
-                openApp(appContext)
+                showWidgetError(appContext, appContext.getString(R.string.widget_playback_failed))
             } finally {
                 try {
                     updateAll(appContext)
@@ -162,8 +199,33 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             openApp(context)
             return
         }
-        performPlayerAction(context, engine, action, target)
+        if (action == WidgetPlaybackAction.PLAY_TARGET && !isTargetAccessible(context, target)) {
+            AppLog.w(TAG, "挂件续播目标不可访问 mediaId=${target.id}")
+            showWidgetError(context, context.getString(R.string.widget_playback_unavailable))
+            return
+        }
+        try {
+            performPlayerAction(context, engine, action, target)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "执行挂件播放操作失败", error)
+            showWidgetError(context, context.getString(R.string.widget_playback_failed))
+        }
     }
+
+    private suspend fun isTargetAccessible(context: Context, target: MediaItemEntity): Boolean =
+        try {
+            val state = withContext(Dispatchers.IO) {
+                ContentResolverMediaAccessChecker(context).check(target)
+            }
+            state != MediaAccessState.MISSING
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            AppLog.w(TAG, "检查挂件目标可访问性失败 mediaId=${target.id}", error)
+            true
+        }
 
     private fun performPlayerAction(
         context: Context,
@@ -324,25 +386,44 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         }
     }
 
-    private fun buildViews(context: Context, snapshot: WidgetSnapshot): RemoteViews {
+    private fun buildViews(
+        context: Context,
+        snapshot: WidgetSnapshot,
+        style: WidgetThemeStyle,
+        compact: Boolean,
+        errorMessage: String?,
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_continue_watching)
+        views.setInt(R.id.widget_root, "setBackgroundResource", style.backgroundDrawableRes)
+        views.setTextColor(R.id.widget_title, style.titleColor)
+        views.setTextColor(R.id.widget_subtitle, style.subtitleColor)
+        views.setTextColor(R.id.widget_updated, style.updatedColor)
+        applyProgressTint(views, style)
         views.setTextViewText(R.id.widget_title, snapshot.title)
-        views.setTextViewText(R.id.widget_subtitle, snapshot.subtitle)
+        val subtitle = errorMessage ?: snapshot.subtitle
+        views.setTextViewText(R.id.widget_subtitle, subtitle)
+        views.setContentDescription(
+            R.id.widget_root,
+            context.getString(R.string.widget_content_description_format, snapshot.title, subtitle),
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, launchPendingIntent(context, snapshot.mediaId))
+        if (errorMessage != null) {
+            views.setViewVisibility(R.id.widget_progress, View.INVISIBLE)
+            views.setViewVisibility(R.id.widget_updated, View.INVISIBLE)
+            views.setViewVisibility(R.id.widget_toggle, View.GONE)
+            return views
+        }
         views.setProgressBar(R.id.widget_progress, WidgetPolicy.PROGRESS_MAX, snapshot.percent, false)
         views.setViewVisibility(
             R.id.widget_progress,
             if (snapshot.hasItem) View.VISIBLE else View.INVISIBLE,
         )
         views.setTextViewText(R.id.widget_updated, snapshot.updated)
+        val showUpdated = snapshot.updated.isNotEmpty() && !compact
         views.setViewVisibility(
             R.id.widget_updated,
-            if (snapshot.updated.isEmpty()) View.INVISIBLE else View.VISIBLE,
+            if (showUpdated) View.VISIBLE else View.INVISIBLE,
         )
-        views.setContentDescription(
-            R.id.widget_root,
-            context.getString(R.string.widget_content_description_format, snapshot.title, snapshot.subtitle),
-        )
-        views.setOnClickPendingIntent(R.id.widget_root, launchPendingIntent(context, snapshot.mediaId))
         applyToggle(
             views = views,
             context = context,
@@ -351,6 +432,54 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         )
         return views
     }
+
+    private fun applyProgressTint(views: RemoteViews, style: WidgetThemeStyle) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                views.setColorStateList(
+                    R.id.widget_progress,
+                    "setProgressTintList",
+                    ColorStateList.valueOf(style.progressColor),
+                )
+                views.setColorStateList(
+                    R.id.widget_progress,
+                    "setProgressBackgroundTintList",
+                    ColorStateList.valueOf(style.progressTrackColor),
+                )
+            } catch (error: Exception) {
+                AppLog.w(TAG, "设置挂件进度配色失败", error)
+            }
+        }
+    }
+
+    private fun isCompactWidget(manager: AppWidgetManager, appWidgetId: Int): Boolean {
+        val options = try {
+            manager.getAppWidgetOptions(appWidgetId)
+        } catch (error: Exception) {
+            AppLog.w(TAG, "读取挂件尺寸选项失败 id=$appWidgetId", error)
+            return false
+        }
+        val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        return minHeight in 1 until COMPACT_WIDGET_MIN_HEIGHT_DP
+    }
+
+    private fun snapshotSignature(
+        snapshot: WidgetSnapshot,
+        compact: Boolean,
+        style: WidgetThemeStyle,
+        errorMessage: String?,
+    ): String = listOf(
+        snapshot.title,
+        snapshot.subtitle,
+        snapshot.percent,
+        snapshot.updated,
+        snapshot.hasItem,
+        snapshot.toggleAction.name,
+        snapshot.mediaId,
+        compact,
+        style.themeId.storageKey,
+        errorMessage.orEmpty(),
+    ).joinToString(SEPARATOR)
 
     private fun applyToggle(
         views: RemoteViews,
@@ -416,6 +545,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     private fun togglePendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, ContinueWatchingWidgetProvider::class.java).apply {
             action = ACTION_TOGGLE_PLAYBACK
+            putExtra(EXTRA_TOGGLE_TOKEN, toggleToken(context))
         }
         return PendingIntent.getBroadcast(
             context,
@@ -474,9 +604,36 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         val mediaId: Long?,
     )
 
+    private fun showWidgetError(context: Context, message: String) {
+        val appContext = context.applicationContext
+        widgetErrorMessage = message
+        widgetErrorExpiresAtMs = System.currentTimeMillis() + ERROR_DISPLAY_MS
+        updateAll(appContext)
+        mainHandler.postDelayed({
+            if (widgetErrorMessage == message &&
+                System.currentTimeMillis() >= widgetErrorExpiresAtMs
+            ) {
+                widgetErrorMessage = null
+                widgetErrorExpiresAtMs = 0L
+                dispatchUpdateAll(appContext)
+            }
+        }, ERROR_DISPLAY_MS + ERROR_CLEAR_GRACE_MS)
+    }
+
+    private fun activeWidgetError(): String? {
+        val message = widgetErrorMessage ?: return null
+        if (System.currentTimeMillis() > widgetErrorExpiresAtMs) {
+            widgetErrorMessage = null
+            widgetErrorExpiresAtMs = 0L
+            return null
+        }
+        return message
+    }
+
     companion object {
         const val ACTION_TOGGLE_PLAYBACK =
             "com.liyifan.oneframe.widget.action.TOGGLE_PLAYBACK"
+        const val EXTRA_TOGGLE_TOKEN = "com.liyifan.oneframe.widget.extra.TOGGLE_TOKEN"
 
         private const val TAG = "ContinueWatchingWidget"
         private const val REQUEST_CODE_OPEN_APP = 0
@@ -484,15 +641,60 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         private const val MILLIS_PER_SECOND = 1_000L
         private const val DEFAULT_PLAYBACK_SPEED = 1f
         private const val WORK_TIMEOUT_MS = 8_000L
+        private const val REFRESH_DEBOUNCE_MS = 600L
+        private const val ERROR_DISPLAY_MS = 4_000L
+        private const val ERROR_CLEAR_GRACE_MS = 250L
+        private const val COMPACT_WIDGET_MIN_HEIGHT_DP = 120
+        private const val SEPARATOR = "\u0000"
+        private const val SECURITY_PREFERENCES = "widget_security"
+        private const val KEY_TOGGLE_TOKEN = "toggle_token"
         private const val MILLIS_PER_MINUTE = 60_000L
         private const val MILLIS_PER_HOUR = 3_600_000L
         private const val MILLIS_PER_DAY = 86_400_000L
         private val WHITESPACE_REGEX = Regex("\\s+")
         private val workScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val refreshLock = Any()
+        private val lastRenderedSignatures = ConcurrentHashMap<Int, String>()
 
-        /** 向所有已添加的挂件实例发送刷新广播，供应用内数据变化后调用。 */
+        @Volatile
+        private var refreshScheduled = false
+
+        @Volatile
+        private var pendingRefreshContext: Context? = null
+
+        @Volatile
+        private var widgetErrorMessage: String? = null
+
+        @Volatile
+        private var widgetErrorExpiresAtMs: Long = 0L
+
+        /** 向所有已添加的挂件实例发送刷新广播，入口做 600ms 防抖合并避免高频播放事件引发广播风暴。 */
         fun updateAll(context: Context) {
+            val appContext = context.applicationContext
+            val shouldSchedule = synchronized(refreshLock) {
+                pendingRefreshContext = appContext
+                if (refreshScheduled) {
+                    false
+                } else {
+                    refreshScheduled = true
+                    true
+                }
+            }
+            if (!shouldSchedule) return
+            mainHandler.postDelayed({
+                val scheduledContext = synchronized(refreshLock) {
+                    refreshScheduled = false
+                    pendingRefreshContext.also { pendingRefreshContext = null }
+                }
+                if (scheduledContext != null) {
+                    dispatchUpdateAll(scheduledContext)
+                }
+            }, REFRESH_DEBOUNCE_MS)
+        }
+
+        private fun dispatchUpdateAll(context: Context) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val component = ComponentName(context, ContinueWatchingWidgetProvider::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(component)
@@ -502,6 +704,18 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
             }
             context.sendBroadcast(intent)
+        }
+
+        private fun toggleToken(context: Context): String = synchronized(refreshLock) {
+            val prefs = context.getSharedPreferences(SECURITY_PREFERENCES, Context.MODE_PRIVATE)
+            val existing = prefs.getString(KEY_TOGGLE_TOKEN, null)
+            if (!existing.isNullOrBlank()) {
+                existing
+            } else {
+                val token = UUID.randomUUID().toString()
+                prefs.edit().putString(KEY_TOGGLE_TOKEN, token).apply()
+                token
+            }
         }
     }
 }

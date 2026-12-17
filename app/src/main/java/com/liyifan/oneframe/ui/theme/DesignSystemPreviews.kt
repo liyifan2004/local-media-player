@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、Surface、background、padding、size、height、fillMaxWidth、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、SkeletonPlaceholder）
+[INPUT]: 依赖 Compose 预览注解与布局（Preview、Column、Row、Box、Surface、background、padding、size、height、fillMaxWidth、Arrangement），依赖同包 OneFrameTheme、appColors、AppLayout、AppSpacing、Spacing、AppIconSize、AppIcons 与 domain.AppThemeId；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppOutlinedTextField、ChoiceChip、SectionHeader、AppStatusMessage、AppMessageSeverity、EmptyState、DurationBadge、WatchStatusBadge、PlaybackProgressBar、SkeletonPlaceholder）
 [OUTPUT]: 导出九套主题与 1.4 倍大字号下的设计系统组件画廊预览（DesignSystemPreviewZincLight 等 10 个 @Preview），供 Android Studio 与 android preview render 无设备出图
 [POS]: ui/theme 的 Compose 视觉预览样本。只组合已有组件与令牌，不含业务状态，不改动真实页面。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.liyifan.oneframe.domain.AppThemeId
 import com.liyifan.oneframe.ui.components.AppMessageSeverity
+import com.liyifan.oneframe.ui.components.AppOutlinedTextField
 import com.liyifan.oneframe.ui.components.AppPrimaryButton
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.AppStatusMessage
@@ -73,6 +74,23 @@ private fun DesignSystemPreviewContent(
                     AppPrimaryButton(text = "导入文件夹", onClick = {})
                     AppSecondaryButton(text = "取消", onClick = {})
                 }
+                AppOutlinedTextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "标签名称",
+                    placeholder = "输入标签名称",
+                    leadingIcon = AppIcons.Sell,
+                    leadingIconContentDescription = null,
+                )
+                AppOutlinedTextField(
+                    value = "超长标签名称示例",
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    isError = true,
+                    label = "标签名称",
+                    supportingText = "标签名称不能超过 24 个字符",
+                )
                 AppStatusMessage(
                     text = "无法读取该文件夹，请检查存储权限后重试。",
                     severity = AppMessageSeverity.ERROR,

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError
-[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
+[INPUT]: 依赖 kotlinx.coroutines；依赖 util.AppLog；依赖同包的 ImportedFolderDao、MediaItemDao、TagDao、MediaTagRepository、MediaBackupRepository、ImportedFolderEntity、MediaItemEntity、ThumbnailStore、SubtitleAssociationStore、MediaAccessChecker、MissingMediaScanResult、MissingMediaAbortReason、scanMissingMediaItems、ImportTaskState、ImportTaskTracker、ImportTaskRunner；依赖 domain 的 PlannedImportFolder、ImportSummary、MediaType、MediaSearchPolicy、FolderAliasPolicy、MediaTitlePolicy、MediaTitleError、FolderInput、FolderTotalsInput、LibraryTotalsInput、LibraryStats、LibraryStatsPolicy
+[OUTPUT]: 导出 MediaRemovalResult（含被移除实体快照 removedItems）、RemovedHistoryEntry（单条移除的播放历史快照：mediaId、title、previousLastPlayedAt）、PlaybackProgressResult（Success / DurationUnknown / NotFound / Failure）、MediaTitleRenameResult（Success / Invalid(error) / NotFound / Failure）、FolderOrganizationFailure（NOT_FOUND / TARGET_UNAVAILABLE / DATABASE_ERROR）与 MediaRepository（持有 tags: MediaTagRepository 提供标签读写与合并、backup: MediaBackupRepository 提供媒体库备份导出与导入；负责文件夹与条目的观察、播放历史观察、收藏条目观察、按导入计划落库（importFolders 整批单事务原子落库，startImportFolders 在应用级 externalScope 后台执行并暴露 importTaskState / consumeImportTaskState 终态供页面跨生命周期读取）、兄弟条目查询、关键词搜索条目、进度保存、标记已看完与重置观看进度（仅写 positionMs）、单条与批量收藏标记更新、单条与批量隐藏标记更新、清空最近播放记录、单条移除播放历史记录与按快照恢复最近播放时间戳、删除文件夹、重命名文件夹显示名、重命名媒体显示标题（仅写 title）、按 id 批量移除媒体条目并清理缓存与字幕关联、按实体快照恢复媒体条目、findMissingMediaIds 失效媒体扫描；导入恢复、标签快照、后台进度、批量写库与文件夹整理异常记录 AppLog 后安全降级）
 [POS]: data 层的媒体库主入口。Room DAO、ThumbnailStore、SubtitleAssociationStore、LyricsAssociationStore、MediaAccessChecker 与导入任务协作，对 UI 暴露 Flow 观察与挂起写操作；不直接触碰系统媒体文件。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -9,7 +9,12 @@ package com.liyifan.oneframe.data
 
 import com.liyifan.oneframe.domain.FolderAliasPolicy
 import com.liyifan.oneframe.domain.ImportSummary
+import com.liyifan.oneframe.domain.FolderInput
+import com.liyifan.oneframe.domain.FolderTotalsInput
 import com.liyifan.oneframe.domain.ImportedFolderOrganizationPolicy
+import com.liyifan.oneframe.domain.LibraryStats
+import com.liyifan.oneframe.domain.LibraryStatsPolicy
+import com.liyifan.oneframe.domain.LibraryTotalsInput
 import com.liyifan.oneframe.domain.MediaFolderTree
 import com.liyifan.oneframe.domain.TagPolicy
 import com.liyifan.oneframe.domain.MediaSearchPolicy
@@ -23,7 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,12 +71,25 @@ sealed interface MediaTitleRenameResult {
     data object Failure : MediaTitleRenameResult
 }
 
-/** 文件夹合并/拆分结果：变更的文件夹数、移动的媒体数与目标显示名。 */
+/** 文件夹整理失败的稳定原因，供调用方映射提示与日志而不只看到布尔失败。 */
+enum class FolderOrganizationFailure {
+    /** 目标文件夹不存在（例如拆分时文件夹已被移除）。 */
+    NOT_FOUND,
+
+    /** 创建/复用父级或子级文件夹记录失败。 */
+    TARGET_UNAVAILABLE,
+
+    /** 数据库事务或迁移过程抛出异常（原始异常已记录 AppLog）。 */
+    DATABASE_ERROR,
+}
+
+/** 文件夹合并/拆分结果：变更的文件夹数、移动的媒体数、目标显示名与可选失败原因。 */
 data class FolderOrganizationResult(
     val foldersChanged: Int = 0,
     val itemsMoved: Int = 0,
     val targetName: String? = null,
     val success: Boolean = true,
+    val failureReason: FolderOrganizationFailure? = null,
 )
 
 class MediaRepository(
@@ -114,7 +132,7 @@ class MediaRepository(
         importTaskRunner.consume(expected)
 
     /**
-     * 扫描媒体库中无法访问的条目，只读不写库。
+     * 扫描媒体库中无法访问的条目（含隐藏媒体），只读不写库。
      * 未注入检查器返回 UNSUPPORTED；权限预检失败返回 PERMISSION_DENIED 且不检查任何条目；
      * 逐条检查时 MISSING 进入 missingIds、UNKNOWN 只计数，无法判断比例过半时清空候选并返回 UNKNOWN_RATIO_TOO_HIGH。
      */
@@ -123,7 +141,7 @@ class MediaRepository(
             ?: return@withContext MissingMediaScanResult(
                 abortReason = MissingMediaAbortReason.UNSUPPORTED,
             )
-        val items = mediaItemDao.getAll().filterNot { it.isHidden }
+        val items = mediaItemDao.getAll()
         if (items.isEmpty()) {
             return@withContext MissingMediaScanResult()
         }
@@ -138,22 +156,49 @@ class MediaRepository(
 
     fun observeFolders(): Flow<List<ImportedFolderEntity>> = folderDao.observeAll()
 
-    fun observeAllItems(): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeAll().map { items -> items.filterNot { it.isHidden } }
+    fun observeAllItems(): Flow<List<MediaItemEntity>> = mediaItemDao.observeAll()
 
-    fun observeHistory(): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeHistory().map { items -> items.filterNot { it.isHidden } }
+    fun observeHistory(): Flow<List<MediaItemEntity>> = mediaItemDao.observeHistory()
 
     fun observeFolderById(folderId: Long): Flow<ImportedFolderEntity?> = folderDao.observeById(folderId)
 
     fun observeItemsByFolder(folderId: Long): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeByFolder(folderId).map { items -> items.filterNot { it.isHidden } }
+        mediaItemDao.observeByFolder(folderId)
 
-    fun observeFavorites(): Flow<List<MediaItemEntity>> =
-        mediaItemDao.observeFavorites().map { items -> items.filterNot { it.isHidden } }
+    fun observeFavorites(): Flow<List<MediaItemEntity>> = mediaItemDao.observeFavorites()
 
     /** 观察全部已隐藏条目，供隐藏管理页恢复显示。 */
     fun observeHiddenItems(): Flow<List<MediaItemEntity>> = mediaItemDao.observeHidden()
+
+    /** 隐藏媒体数量，仅 SELECT COUNT(*)，供设置页入口计数。 */
+    fun observeHiddenCount(): Flow<Int> = mediaItemDao.observeHiddenCount()
+
+    /**
+     * 轻量媒体库统计：SQL 只返回 COUNT/SUM 聚合与按文件夹分组计数，避免把整表实体读入 UI 内存；
+     * 组装与排序复用 LibraryStatsPolicy.computeAggregated。
+     */
+    fun observeLibraryStats(): Flow<LibraryStats> = combine(
+        folderDao.observeAll(),
+        mediaItemDao.observeVisibleTotals(),
+        mediaItemDao.observeVisibleFolderSummaries(),
+    ) { folders, totals, summaries ->
+        LibraryStatsPolicy.computeAggregated(
+            folders = folders.map { FolderInput(id = it.id, name = it.name) },
+            totals = LibraryTotalsInput(
+                totalCount = totals.totalCount,
+                videoCount = totals.videoCount,
+                audioCount = totals.audioCount,
+                totalSizeBytes = totals.totalSizeBytes,
+            ),
+            folderSummaries = summaries.map {
+                FolderTotalsInput(
+                    folderId = it.folderId,
+                    itemCount = it.itemCount,
+                    totalSizeBytes = it.totalSizeBytes,
+                )
+            },
+        )
+    }
 
     suspend fun getFolderById(folderId: Long): ImportedFolderEntity? = folderDao.getById(folderId)
 
@@ -162,8 +207,8 @@ class MediaRepository(
     /**
      * 多词 AND 搜索：标题或文件名需同时包含全部词元（顺序与位置不限，不区分大小写）。
      * 空白查询直接返回空列表，不访问数据库；单词查询走单次 searchByPattern。
-     * 多词查询会发起 N 次轻量本地查询（N ≤ MediaSearchPolicy.MAX_QUERY_TOKENS = 8），
-     * 按媒体 id 对所有词元结果取交集，保持首个词元结果的原始顺序（DAO 按 addedAt 倒序）。
+     * 多词查询首个词元读取实体，后续词元只投影 id（searchIdsByPattern）取交集，
+     * 保持首个词元结果的原始顺序（DAO 按 addedAt 倒序），最多 N ≤ 8 次串行查询。
      */
     suspend fun searchItems(query: String): List<MediaItemEntity> {
         val tokens = MediaSearchPolicy.tokenizeQuery(query)
@@ -174,7 +219,7 @@ class MediaRepository(
         val matchedIds = firstResults.mapTo(HashSet()) { it.id }
         for (token in tokens.drop(1)) {
             val pattern = MediaSearchPolicy.buildLikePattern(token) ?: continue
-            val tokenIds = mediaItemDao.searchByPattern(pattern).mapTo(HashSet()) { it.id }
+            val tokenIds = mediaItemDao.searchIdsByPattern(pattern).toHashSet()
             matchedIds.retainAll(tokenIds)
             if (matchedIds.isEmpty()) return emptyList()
         }
@@ -531,7 +576,10 @@ class MediaRepository(
                 } else {
                     folderDao.getBySourcePath(parentPath)
                 }
-            } ?: return FolderOrganizationResult(success = false)
+            } ?: return FolderOrganizationResult(
+                success = false,
+                failureReason = FolderOrganizationFailure.TARGET_UNAVAILABLE,
+            )
             var moved = 0
             children.forEach { child ->
                 val childItems = mediaItemDao.getByFolder(child.id)
@@ -562,7 +610,10 @@ class MediaRepository(
             throw cancelled
         } catch (error: Exception) {
             AppLog.e(TAG, "合并文件夹失败 parentSourcePath=$parentSourcePath", error)
-            FolderOrganizationResult(success = false)
+            FolderOrganizationResult(
+                success = false,
+                failureReason = FolderOrganizationFailure.DATABASE_ERROR,
+            )
         }
     }
 
@@ -576,7 +627,10 @@ class MediaRepository(
     ): FolderOrganizationResult {
         return try {
             val folder = folderDao.getById(folderId)
-                ?: return FolderOrganizationResult(success = false)
+                ?: return FolderOrganizationResult(
+                    success = false,
+                    failureReason = FolderOrganizationFailure.NOT_FOUND,
+                )
             val items = mediaItemDao.getByFolder(folderId)
             val childNames = ImportedFolderOrganizationPolicy.directChildSubfolderNames(
                 items.map { it.relativePath },
@@ -628,7 +682,10 @@ class MediaRepository(
             throw cancelled
         } catch (error: Exception) {
             AppLog.e(TAG, "拆分文件夹失败 folderId=$folderId", error)
-            FolderOrganizationResult(success = false)
+            FolderOrganizationResult(
+                success = false,
+                failureReason = FolderOrganizationFailure.DATABASE_ERROR,
+            )
         }
     }
 

@@ -12,9 +12,9 @@
     <string name="components_seek_state_format">%1$s / %2$s</string>
     <string name="components_edit_tags_named">Edit tags: %1$s</string>
     <string name="components_tags_add">Add tag</string>
-    <string name="media_status_watched">Watched</string>
-    <string name="media_status_unwatched">Unwatched</string>
-    <string name="media_status_in_progress_format">%1$d%% watched</string>
+    <string name="media_status_watched">Played</string>
+    <string name="media_status_unwatched">Not played</string>
+    <string name="media_status_in_progress_format">%1$d%% played</string>
     <string name="media_tags_add">Add tag</string>
     <string name="media_tags_more_format">+%1$d</string>
 

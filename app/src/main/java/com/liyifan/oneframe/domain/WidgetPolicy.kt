@@ -15,8 +15,8 @@ object WidgetPolicy {
     const val COMPLETION_THRESHOLD_MS = 3_000L
     const val UNKNOWN_TITLE = "未命名媒体"
     const val UNKNOWN_DURATION_LABEL = "时长未知"
-    const val EMPTY_TITLE = "还没有观看记录"
-    const val EMPTY_SUBTITLE = "点此打开一格导入媒体"
+    const val EMPTY_TITLE = "还没有播放记录"
+    const val EMPTY_SUBTITLE = "点此打开一格"
     const val ELLIPSIS = "…"
 
     private const val MILLIS_PER_MINUTE = 60_000L
@@ -62,12 +62,12 @@ object WidgetPolicy {
         }
     }
 
-    /** 进度副文案，例如「已看 42% · 剩余 12:34」；时长未知时返回固定提示。 */
+    /** 进度副文案，例如「已播放 42% · 剩余 12:34」；时长未知时返回固定提示。 */
     fun progressLabel(positionMs: Long, durationMs: Long): String {
         if (durationMs <= 0L) return UNKNOWN_DURATION_LABEL
         val percent = progressPercent(positionMs, durationMs)
         val remainingMs = (durationMs - positionMs.coerceAtLeast(0L)).coerceAtLeast(0L)
-        return "已看 $percent% · 剩余 ${formatClock(remainingMs)}"
+        return "已播放 $percent% · 剩余 ${formatClock(remainingMs)}"
     }
 
     fun emptyTitle(): String = EMPTY_TITLE

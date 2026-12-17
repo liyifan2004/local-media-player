@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖 androidx.compose.animation.core（CubicBezierEasing、Easing、SpringSpec、spring）
-[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Snappy/Smooth 弹簧 token）
+[OUTPUT]: 导出 MotionDuration（Micro/Fast/Standard/Comfortable/Entrance/Slow/LoadingDelay/BreadcrumbScroll 毫秒 token）、MotionEasing（Standard、Emphasized 强减速、EmphasizedDecelerate 进入减速、EmphasizedAccelerate 退出加速曲线）与 MotionSpring（Snappy/Smooth 弹簧 token）
 [POS]: ui/theme 的动效唯一真相源。页面转场、浮层显隐、缩略图淡入与选中变色统一引用这里的时长与缓动 token，界面代码不写动画魔法数字。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -31,6 +31,12 @@ object MotionDuration {
 
     /** 320ms：缩略图大图淡入。 */
     const val Slow: Int = 320
+
+    /** 180ms：延迟加载指示器出现前的等待阈值。 */
+    const val LoadingDelay: Int = 180
+
+    /** 60ms：面包屑路径切换后等待布局完成再滚动到末尾。 */
+    const val BreadcrumbScroll: Int = 60
 }
 
 /** 全局动效缓动 token。 */

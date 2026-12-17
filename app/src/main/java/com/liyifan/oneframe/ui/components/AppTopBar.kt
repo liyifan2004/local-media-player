@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、runtime.Composable、semantics（heading、paneTitle）、ui.res.stringResource 与 R.string.components_back；依赖同包 AppFocusIconButton 与 rememberTelevisionDevice；依赖 ui.theme（appColors、MotionDuration、MotionEasing）
-[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；标题带 heading 语义、根容器带 paneTitle；TV/非触屏设备隐藏屏幕返回按钮；返回按钮默认内容描述取字符串资源）
-[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；标题切换进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate 曲线；TV/非触屏设备不渲染虚拟返回按钮、把首焦点留给页面主操作；返回按钮统一复用 AppFocusIconButton（圆角 24dp 焦点环），与其他图标操作保持同一焦点视觉。
+[INPUT]: 依赖 Compose Material3 TopAppBar、TopAppBarDefaults、HorizontalDivider、Icon、MaterialTheme、AppIcons.ArrowBack、runtime.Composable、ui.platform.LocalDensity、semantics（heading、paneTitle）、ui.res.stringResource 与 R.string.components_back、ui.unit.dp/sp；依赖同包 AppFocusIconButton 与 rememberTelevisionDevice；依赖 ui.theme（appColors、MotionDuration、MotionEasing）
+[OUTPUT]: 导出 AppTopBar 统一顶栏可组合函数（可选返回按钮、标题与副标题、右侧操作区，底部 1dp 发丝分隔线；标题带 heading 语义、根容器带 paneTitle；TV/非触屏设备隐藏屏幕返回按钮；返回按钮默认内容描述取字符串资源；字体倍率 >1.3 时标题与副标题允许两行并按行高动态扩展 expandedHeight 避免截断）
+[POS]: ui/components 的顶部导航统一组件。首页、设置、导入、目录页共用它，经 appTopSafeInsets 始终避让状态栏、横向系统栏与屏幕开孔（即使系统栏显隐切换或转场期间），过扫描安全边距由 AppNavHost 统一提供；标题切换进入用 EmphasizedDecelerate、退出用 EmphasizedAccelerate 曲线；大字体会按标题/副标题行高计算 expandedHeight 并允许 maxLines=2 换行（常规字号保持单行 64dp 高度）；TV/非触屏设备不渲染虚拟返回按钮、把首焦点留给页面主操作；返回按钮统一复用 AppFocusIconButton（圆角 24dp 焦点环），与其他图标操作保持同一焦点视觉。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,12 +23,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.R
 import com.liyifan.oneframe.ui.theme.MotionDuration
@@ -47,10 +49,34 @@ fun AppTopBar(
 ) {
     val backDescription = backContentDescription ?: stringResource(R.string.components_back)
     val televisionDevice = rememberTelevisionDevice()
+    val density = LocalDensity.current
+    val wrapText = density.fontScale > LARGE_FONT_SCALE_THRESHOLD
+    val titleLines = if (wrapText) MAX_TITLE_LINES else 1
+    val subtitleLines = when {
+        subtitle == null -> 0
+        wrapText -> MAX_SUBTITLE_LINES
+        else -> 1
+    }
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val subtitleStyle = MaterialTheme.typography.bodySmall
+    val expandedHeight = if (!wrapText) {
+        TopAppBarDefaults.TopAppBarExpandedHeight
+    } else {
+        val textHeightDp = with(density) {
+            (
+                titleStyle.lineHeight.value * titleLines +
+                    subtitleStyle.lineHeight.value * subtitleLines
+                ).sp.toDp()
+        }
+        (textHeightDp + VERTICAL_TEXT_PADDING).coerceAtLeast(
+            TopAppBarDefaults.TopAppBarExpandedHeight,
+        )
+    }
     Column(
         modifier = modifier.semantics { paneTitle = title },
     ) {
         TopAppBar(
+            expandedHeight = expandedHeight,
             windowInsets = appTopSafeInsets(),
             title = {
                 Column {
@@ -66,9 +92,9 @@ fun AppTopBar(
                     ) { animatedTitle ->
                         Text(
                             text = animatedTitle,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = titleStyle,
                             color = appColors.textPrimary,
-                            maxLines = 1,
+                            maxLines = titleLines,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() },
                         )
@@ -76,9 +102,9 @@ fun AppTopBar(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = subtitleStyle,
                             color = appColors.textTertiary,
-                            maxLines = 1,
+                            maxLines = if (subtitleLines > 0) subtitleLines else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -109,3 +135,8 @@ fun AppTopBar(
         HorizontalDivider(color = appColors.borderSubtle)
     }
 }
+
+private const val LARGE_FONT_SCALE_THRESHOLD = 1.3f
+private const val MAX_TITLE_LINES = 2
+private const val MAX_SUBTITLE_LINES = 2
+private val VERTICAL_TEXT_PADDING = 16.dp

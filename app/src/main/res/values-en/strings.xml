@@ -20,8 +20,8 @@
     <string name="deep_link_invalid">Unable to open link</string>
     <string name="widget_continue_watching_label">Continue watching</string>
     <string name="widget_continue_watching_description">Shows recently unfinished media and playback progress. Tap to open OneFrame.</string>
-    <string name="widget_continue_watching_empty_title">No watch history yet</string>
-    <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame and import media</string>
+    <string name="widget_continue_watching_empty_title">No playback history yet</string>
+    <string name="widget_continue_watching_empty_subtitle">Tap to open OneFrame</string>
     <string name="widget_content_description_format">Continue watching: %1$s, %2$s</string>
     <string name="tile_playback_label">Playback control</string>
     <string name="tile_state_play">Play</string>
