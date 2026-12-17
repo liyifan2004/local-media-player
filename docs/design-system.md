@@ -131,7 +131,7 @@ omitted: []
 - 媒体图上的黑遮罩、白色文字与播放器控件属于覆盖层：Hero 主按钮使用 `OverlayPrimaryBackground/Content`（白底深字，边界对遮罩 ≥3:1、文字对比 ≥4.5:1），Hero 圆点使用 `overlayAccent(darkBackground = true)`，进度条使用 `ProgressFill` 白色填充；视频覆盖层主播放键为 82% 白圆 + `PlayIconInk`，音频页主播放键使用 `accent` 底 + `onAccent` 图标。
 - 焦点环触屏手机固定双色双 2dp 内描边：外圈 `accent` 2dp + 内圈 `onAccent` 2dp；TV/键盘输入启用 `enhancedForTv`：3dp `accent` 外圈 + 2dp `onAccent` 内圈 + 16% `accent` 焦点底色，全部绘制在组件边界内侧避免父级裁剪；焦点环颜色对表面与 accent 实底均 ≥3:1。
 - 首页 `NavigationRail`/`NavigationBar` 导航项、所有下拉菜单项（`AppDropdownMenuItem`）、帮助页说明条目与弹窗首个输入控件必须具备统一可见焦点环；`AppDropdownMenuItem` 与帮助页说明条目以共享 `InteractionSource` + `AppFocusIndication` 绘制，禁止裸用 Material3 `DropdownMenuItem`。
-- 焦点成功判定禁止使用 `runCatching { requestFocus() }.isSuccess`（`requestFocus` 返回 Unit 恒真）；页面改用 `onFocusChanged`/`FocusState` 实际焦点状态判定，并在失败时 `moveFocus(FocusDirection.Next)` 回退。软件更新卡在离线/检查/下载禁用态保留可聚焦状态行（关于页传 `statusFocusableWhenDisabled = false`，更新卡不可聚焦时初始焦点回落 GitHub 按钮），更新卡恢复可聚焦后重新请求焦点。
+- 焦点成功判定禁止使用 `runCatching { requestFocus() }.isSuccess`（`requestFocus` 返回 Unit 恒真）；页面改用 `onFocusChanged`/`FocusState` 实际焦点状态判定，并在失败时重试一次再 `moveFocus(FocusDirection.Next)` 回退；搜索页以 `lastRequestedKey` 记忆首焦点、`LifecycleResume` 无焦点补焦且清空查询与进入/返回共用同一聚焦入口。软件更新卡在离线/检查/下载禁用态保留可聚焦状态行，关于页首屏初始焦点与无焦点补焦目标恒为始终可见的更新卡（不再回退未组合的 GitHub 按钮），更新卡恢复可聚焦后重新请求焦点。
 - TV/键盘输入下展开 `AppDropdownMenu` 必须等待一帧聚焦首个可聚焦项（失败重试并 `moveFocus(Next)` 兜底）并保留关闭归还；搜索提交、选择最近搜索与新建标签成功后仅触屏清焦点，TV/键盘保持输入框或聚焦目标项；进入/退出多选时关闭搜索并按 `searchFocused` 归还搜索按钮或内容首项。
 - 禁用态图标与文本按钮使用 `textTertiary`（禁止保留 `accent` / `error` 启用色）；按钮保持 48dp 热区与可读标签。
 - 系统栏图标在浅色主题为深色、深色主题为浅色；视频播放器内强制白色系统栏图标，离开恢复为当前主题。
@@ -269,7 +269,7 @@ omitted: []
 - 倍速生效范围与双击步长使用 `ChoiceChip(shape = shapes.small, expand = true)` 等宽分段。
 - 长按倍速为 `surfaceElevated` + `borderSubtle` 信息行。
 - 开关卡片整行 `heightIn(min = 52dp).toggleable(role = Role.Switch).padding(vertical = 4dp)`，保证 ≥48dp 热区且焦点环包整行；分隔线用 `borderSubtle`。
-- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）；全局更新提示条定位在 `AppTopBar` 下方（`appTopSafeInsets()` 状态栏安全区 + `appTopBarHeight()` 顶栏内容高度偏移），不遮挡返回/搜索/导入，关闭与操作按钮保持可达。
+- 更新就绪弹窗使用 `AlertDialog`（`surfaceElevated`，24dp 圆角）；全局更新提示条读取 `CurrentAppRoute.route` 按当前路由顶栏实际结构定位（`appTopSafeInsets()` 状态栏安全区 + `appTopBarHeight()` 顶栏内容高度偏移：搜索页另加搜索输入框高度、目录页按副标题顶栏加第二操作行、标签等带副标题页传 `hasSubtitle = true`、普通页 `hasSubtitle = false`，再叠加 TV 纵向过扫描），不遮挡返回/搜索输入框/目录操作行，关闭与操作按钮保持可达。
 
 ### 6.5 播放器（视频）
 ```

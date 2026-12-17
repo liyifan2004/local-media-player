@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、FocusDirection、LocalFocusManager、onFocusChanged 与 android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppCardContainer、AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard、rememberUpdateUiState、updateSettingsCardHasFocusableAction）
-[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮）
-[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle 与 AppSnackbarHost，品牌卡与信息卡经 AppCardContainer 统一表面/描边/圆角，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer。软件更新卡经 statusFocusableWhenDisabled = false 不保留禁用态焦点节点；TV/键盘输入下按 updateSettingsCardHasFocusableAction 选择初始焦点目标：更新卡有可聚焦操作时聚焦更新卡，否则回落 GitHub 打开按钮，状态恢复可聚焦后按 key 变化重新请求，成功与否以 onFocusChanged 的实际焦点状态判定并失败 moveFocus(Next) 兜底；触屏手机不主动请求。
+[INPUT]: 依赖 Compose Material3（Scaffold、SnackbarHostState/SnackbarDuration/SnackbarResult）、foundation、selection、ui.text（SelectionContainer/AnnotatedString）、LocalContext、LocalClipboardManager、UriHandler、FocusDirection、FocusManager、LocalFocusManager、onFocusChanged、rememberUpdatedState、withFrameNanos 与 lifecycle-runtime-compose（LifecycleResumeEffect）、android.content.Intent/ACTION_VIEW；依赖 ui.res.stringResource 与 R.string 字符串资源；依赖 BuildConfig；依赖 ui.components（AppCardContainer、AppTopBar、AppSnackbarHost、AppSecondaryButton、SectionHeader、initialFocusGroup、rememberTelevisionOrKeyboardInput）、ui.theme、ui.update（LocalUpdateManager、UpdateSettingsCard）
+[OUTPUT]: 导出 AboutRoute 与 AboutScreen 可组合函数（品牌区、隐私说明卡、开源许可列表与可选中复制的 GitHub 仓库 URL 文本与单一打开按钮；更新卡保持可聚焦状态行，首屏初始焦点与页面无焦点补焦目标恒为更新卡）
+[POS]: ui/about 的唯一页面。由 AppNavHost 的 about 路由挂载，设置页「关于与数据」入口进入；只读本地版本号，全部文案取自字符串资源（values 默认中文、values-en 英文），不发起任何网络请求。隐私说明涵盖本地存储、无统计上报、网络用途、系统云备份关闭、主动导出设置以及媒体库备份仅含 URI/进度/收藏且由用户主动导出；仓库区只保留可选中复制的 URL 文本与单一打开按钮，打开失败时 Snackbar 提示并可一键复制仓库地址；隐私条目使用 typographic bullet 文本而非装饰圆点；Scaffold 设置页面 paneTitle、onFocusChanged 记录页面实际焦点状态与 AppSnackbarHost，品牌卡与信息卡经 AppCardContainer 统一表面/描边/圆角，内容以 widthIn(max = 840dp) 居中替代 BoxWithConstraints，Scaffold 内边距保留顶部与横向、底部经 LazyColumn contentPadding 叠加使列表可滚到系统栏后，LazyColumn 挂 focusRestorer。软件更新卡保留默认 statusFocusableWhenDisabled = true 状态行焦点入口，TV/键盘输入下首屏初始焦点与回退目标恒为更新卡（挂 initialFocusGroup），以 onFocusChanged 实际焦点状态判定成功并失败 moveFocus(Next) 兜底；LifecycleResume 页面无焦点时补焦更新卡；触屏手机不主动请求。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -10,12 +10,14 @@ package com.liyifan.oneframe.ui.about
 import com.liyifan.oneframe.ui.components.rememberTelevisionOrKeyboardInput
 
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -94,8 +96,6 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.update.LocalUpdateManager
 import com.liyifan.oneframe.ui.update.UpdateSettingsCard
-import com.liyifan.oneframe.ui.update.rememberUpdateUiState
-import com.liyifan.oneframe.ui.update.updateSettingsCardHasFocusableAction
 import kotlinx.coroutines.launch
 import com.liyifan.oneframe.ui.theme.AppComponentTokens
 
@@ -174,28 +174,37 @@ private fun AboutScreen(
     snackbarHostState: SnackbarHostState,
 ) {
     val updateManager = LocalUpdateManager.current
-    val updateState = rememberUpdateUiState(updateManager)
-    val updateCardFocusable = updateState != null &&
-        updateSettingsCardHasFocusableAction(updateState)
+    val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
+    var rootHasFocus by remember { mutableStateOf(false) }
     var updateCardHasFocus by remember { mutableStateOf(false) }
-    var githubButtonHasFocus by remember { mutableStateOf(false) }
-    val updateCardFocusKey = if (updateManager == null) {
-        "github"
-    } else if (updateCardFocusable) {
-        "update-card"
-    } else {
-        "github"
-    }
     val initialFocusRequester = rememberFirstEntryFocusRequester(
-        isReady = true,
-        key = updateCardFocusKey,
-        hasFocus = {
-            if (updateCardFocusKey == "update-card") updateCardHasFocus else githubButtonHasFocus
-        },
+        isReady = updateManager != null,
+        key = "update-card",
+        hasFocus = { updateCardHasFocus },
     )
+    val currentRootHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentUpdateCardHasFocus by rememberUpdatedState(updateCardHasFocus)
+    val currentFocusRequester by rememberUpdatedState(initialFocusRequester)
+    val resumeScope = rememberCoroutineScope()
+    LifecycleResumeEffect(televisionOrKeyboardInput, updateManager) {
+        if (televisionOrKeyboardInput && updateManager != null && !currentRootHasFocus) {
+            resumeScope.launch {
+                withFrameNanos { }
+                if (!currentRootHasFocus) {
+                    currentFocusRequester.requestFocusVerified(focusManager) {
+                        currentUpdateCardHasFocus
+                    }
+                }
+            }
+        }
+        onPauseOrDispose { }
+    }
     val screenTitle = stringResource(R.string.about_title)
     Scaffold(
-        modifier = Modifier.semantics { paneTitle = screenTitle },
+        modifier = Modifier
+            .semantics { paneTitle = screenTitle }
+            .onFocusChanged { rootHasFocus = it.hasFocus },
         containerColor = appColors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -239,17 +248,11 @@ private fun AboutScreen(
                     Box(
                         modifier = Modifier
                             .onFocusChanged { updateCardHasFocus = it.hasFocus }
-                            .then(
-                                if (updateCardFocusable) {
-                                    Modifier.initialFocusGroup(initialFocusRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .initialFocusGroup(initialFocusRequester),
                     ) {
                         UpdateSettingsCard(
                             updateManager = updateManager,
-                            statusFocusableWhenDisabled = false,
+                            statusFocusableWhenDisabled = true,
                         )
                     }
                 }
@@ -326,15 +329,6 @@ private fun AboutScreen(
                     AppSecondaryButton(
                         text = stringResource(R.string.about_open_github_repo),
                         onClick = { uriHandler.openUri(REPOSITORY_URL) },
-                        modifier = Modifier
-                            .onFocusChanged { githubButtonHasFocus = it.hasFocus }
-                            .then(
-                                if (updateCardFocusable) {
-                                    Modifier
-                                } else {
-                                    Modifier.focusRequester(initialFocusRequester)
-                                },
-                            ),
                     )
                 }
             }
@@ -344,7 +338,23 @@ private fun AboutScreen(
 }
 
 
-/** 仅在页面首次就绪或焦点目标可行状态变化时请求初始焦点；以实际焦点状态判定成功并失败回退。 */
+/** 请求焦点后以 onFocusChanged 实际状态判定成功；失败重试一次，再失败 moveFocus(Next) 兜底。 */
+private suspend fun FocusRequester.requestFocusVerified(
+    focusManager: FocusManager,
+    hasFocus: () -> Boolean,
+): Boolean {
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    return runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+}
+
+/** 仅在页面首次就绪或焦点目标 key 变化时请求初始焦点；以实际焦点状态判定成功并失败回退。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
@@ -358,18 +368,7 @@ private fun rememberFirstEntryFocusRequester(
     LaunchedEffect(enabled, isReady, key) {
         val targetKey = key?.toString() ?: return@LaunchedEffect
         if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (!focused) {
-            focused = runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
-        }
+        val focused = requester.requestFocusVerified(focusManager, hasFocus)
         if (focused) lastRequestedKey = targetKey
     }
     return requester

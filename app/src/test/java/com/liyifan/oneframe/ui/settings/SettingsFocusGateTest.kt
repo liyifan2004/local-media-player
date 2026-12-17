@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；读取 ui/settings/SettingsScreen.kt、SettingsComponents.kt、ui/about/AboutScreen.kt 及页面源码
-[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页更新卡不可聚焦回退 GitHub 按钮、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断的源码门禁，4 个用例）
-[POS]: test/ui/settings 的第九轮焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页按更新卡可聚焦性选择首焦目标，应用图标切换不在主线程做 PackageManager IPC。
+[OUTPUT]: 导出 SettingsFocusGateTest（设置二级页实际焦点状态判定、更新卡恢复重聚焦、关于页恒以首屏更新卡为初始焦点/无焦点补焦并保持可聚焦状态行、应用图标 IO 切换与加载态、页面禁止 requestFocus isSuccess 判断的源码门禁，4 个用例）
+[POS]: test/ui/settings 的焦点与平台线程门禁。锁定焦点成功判定改用 onFocusChanged/FocusState，设置页更新禁用态有聚焦入口，关于页初始焦点与 LifecycleResume 补焦恒指向首屏可见的更新卡，应用图标切换不在主线程做 PackageManager IPC。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,6 +23,9 @@ class SettingsFocusGateTest {
             .readText(Charsets.UTF_8)
 
     private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
+
+    private fun strippedCodeOf(path: String): String =
+        KotlinSourceScanner.stripComments(rawCodeOf(path))
 
     @Test
     fun settings_subpages_use_real_focus_state_and_retry_update_card_recovery() {
@@ -51,31 +54,46 @@ class SettingsFocusGateTest {
     }
 
     @Test
-    fun about_falls_back_to_github_button_when_update_card_is_not_focusable() {
+    fun about_focuses_always_visible_update_card_and_refocuses_on_resume() {
         val about = codeOf("ui/about/AboutScreen.kt")
+        val aboutWithStrings = strippedCodeOf("ui/about/AboutScreen.kt")
         assertTrue(
-            "关于页必须按更新状态判定更新卡可聚焦性",
-            about.contains("rememberUpdateUiState(updateManager)") &&
-                about.contains("updateSettingsCardHasFocusableAction(updateState)"),
+            "关于页首屏更新卡显式保持可聚焦状态行，不再传 statusFocusableWhenDisabled = false",
+            !about.contains("statusFocusableWhenDisabled = false") &&
+                about.contains("statusFocusableWhenDisabled = true") &&
+                about.contains("UpdateSettingsCard("),
         )
         assertTrue(
-            "关于页更新卡禁用态不保留焦点节点并仅在可聚焦时挂初始焦点组",
-            about.contains("statusFocusableWhenDisabled = false") &&
-                about.contains("if (updateCardFocusable)") &&
-                about.contains("Modifier.initialFocusGroup(initialFocusRequester)"),
+            "关于页初始焦点与回退目标恒为首屏始终可见的更新卡",
+            aboutWithStrings.contains("key = \"update-card\"") &&
+                about.contains("isReady = updateManager != null") &&
+                about.contains("if (updateManager != null)") &&
+                about.contains(".initialFocusGroup(initialFocusRequester)"),
         )
         assertTrue(
-            "更新卡不可聚焦时 GitHub 按钮承接初始焦点",
-            about.contains("githubButtonHasFocus") &&
-                about.contains("Modifier.focusRequester(initialFocusRequester)") &&
-                about.contains("updateCardFocusKey"),
+            "关于页不得再把初始焦点回退到未组合的 GitHub 按钮",
+            !about.contains("githubButtonHasFocus") &&
+                !about.contains("updateCardFocusKey") &&
+                !about.contains("Modifier.focusRequester(initialFocusRequester)"),
         )
         assertTrue(
-            "关于页首焦点以 onFocusChanged 实际焦点状态判定，失败 moveFocus 兜底",
-            about.contains("onFocusChanged { updateCardHasFocus = it.hasFocus }") &&
-                about.contains("onFocusChanged { githubButtonHasFocus = it.hasFocus }") &&
-                about.contains("var focused = hasFocus()") &&
+            "关于页以 onFocusChanged 实际页面与更新卡焦点状态判定，失败重试一次并 moveFocus 兜底",
+            about.contains("var rootHasFocus by remember { mutableStateOf(false) }") &&
+                about.contains("var updateCardHasFocus by remember { mutableStateOf(false) }") &&
+                about.contains("onFocusChanged { rootHasFocus = it.hasFocus }") &&
+                about.contains("onFocusChanged { updateCardHasFocus = it.hasFocus }") &&
+                about.contains("if (hasFocus()) return true") &&
                 about.contains("focusManager.moveFocus(FocusDirection.Next)"),
+        )
+        assertTrue(
+            "关于页在 LifecycleResume 页面无焦点时补焦更新卡",
+            about.contains("LifecycleResumeEffect(televisionOrKeyboardInput, updateManager)") &&
+                about.contains("currentFocusRequester.requestFocusVerified(focusManager)"),
+        )
+        assertTrue(
+            "关于页以 lastRequestedKey 记忆初始焦点请求",
+            about.contains("var lastRequestedKey by rememberSaveable") &&
+                about.contains("if (focused) lastRequestedKey = targetKey"),
         )
         assertFalse("关于页不得继续用 requestFocus().isSuccess 判断成功", about.contains("requestFocus() }.isSuccess"))
         assertFalse("关于页不得继续使用一次性 consumed 标志", about.contains("var consumed"))

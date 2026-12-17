@@ -22,4 +22,6 @@ members:
   FolderSortStateDescriptionTest.kt: 目录排序按钮当前排序字段与方向 stateDescription 的中英资源与源码门禁（2 个用例）
   FolderPlaylistImportDialogStructureTest.kt: 超大字号折叠未匹配标题纯规则与确认弹窗限高可滚动源码门禁（2 个用例）
   FullScreenImePaddingGateTest.kt: 六页全屏空态/错误态不重复叠加 safeDrawing padding 与 imePadding 的源码门禁（1 个用例）
+  FolderSearchAutoFocusTest.kt: 目录搜索自动聚焦纯规则与 FolderSearchInput/FolderRoute 源码门禁（仅点击展开、未处理、空搜索词且触屏时聚焦弹键盘，旋转恢复与返回不弹键盘，3 个用例）
+  FolderPendingPlaylistImportResetTest.kt: 待确认 M3U 导入 resetKey 变化纯规则与 rememberSaveable lastResetKey 首帧/配置重建不清空源码门禁（2 个用例）
 protocol: 变更时更新此头部，然后检查 CLAUDE.md

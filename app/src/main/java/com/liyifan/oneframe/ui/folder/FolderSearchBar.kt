@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（MaterialTheme/Icon/Text）、图标（Search/Close）、focus、platform、semantics（Role/liveRegion/stateDescription）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）与共享 FilterToggleChip、ui.theme（AppSpacing/Spacing/AppIconSize/appColors/tabular）
-[OUTPUT]: 导出内部 FolderSearchInput（触屏自动聚焦并弹软键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
-[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行；搜索输入框统一走 AppOutlinedTextField；触屏自动聚焦经下一帧重试避免静默失败，IME 搜索提交仅触屏清焦点并隐藏键盘、TV/键盘保持输入框焦点；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源与 liveRegion。
+[INPUT]: 依赖 Compose foundation（布局/键盘选项/键盘动作）、Material3（MaterialTheme/Icon/Text）、图标（Search/Close）、focus、platform、saveable（rememberSaveable）、semantics（Role/liveRegion/stateDescription）、pluralStringResource/stringResource 与 R.string/R.plurals 的 folder_* 资源；依赖 ui.components（AppFocusIconButton、AppOutlinedTextField、ChoiceChip、rememberTelevisionOrKeyboardInput、Modifier.releaseFocusOnBack）与共享 FilterToggleChip、ui.theme（AppSpacing/Spacing/AppIconSize/appColors/tabular）
+[OUTPUT]: 导出内部 FolderSearchInput（仅在 autoFocus 由用户点击搜索图标展开且未处理、搜索词为空、触屏输入时下一帧重试聚焦并弹软键盘，处理状态经 rememberSaveable 保留使旋转恢复/已有搜索词不自动弹键盘；TV/键盘输入不自动弹 IME 且 Back/Escape 先释放输入焦点；持久 label「搜索当前文件夹中的媒体」、前置搜索图标、48dp 清除按钮、IME 搜索动作）、纯规则 shouldAutoFocusFolderSearch 与 FolderSearchOptionsRow（「包含子文件夹」ChoiceChip 与结果计数）
+[POS]: ui/folder 的目录内搜索控件层。FolderScreen 在展开搜索时挂载搜索输入框与搜索选项行，仅点击展开传 autoFocus = true 并在处理后回调清除；搜索输入框统一走 AppOutlinedTextField；触屏自动聚焦经下一帧重试避免静默失败，IME 搜索提交仅触屏清焦点并隐藏键盘、TV/键盘保持输入框焦点；「包含子文件夹」开关芯片复用共享 FilterToggleChip（toggleable Role.Switch，不重复 stateDescription），结果计数使用复数资源与 liveRegion。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -23,7 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,19 +54,39 @@ import com.liyifan.oneframe.ui.theme.Spacing
 import com.liyifan.oneframe.ui.theme.appColors
 import com.liyifan.oneframe.ui.theme.tabular
 
+/** 仅用户点击展开、尚未处理、搜索词为空且为触屏输入时自动聚焦搜索框并弹出软键盘。 */
+internal fun shouldAutoFocusFolderSearch(
+    autoFocus: Boolean,
+    autoFocusHandled: Boolean,
+    query: String,
+    televisionOrKeyboardInput: Boolean,
+): Boolean = autoFocus && !autoFocusHandled && query.isEmpty() && !televisionOrKeyboardInput
+
 @Composable
 internal fun FolderSearchInput(
     query: String,
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
+    autoFocus: Boolean = false,
+    onAutoFocusHandled: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
-    LaunchedEffect(televisionOrKeyboardInput) {
-        if (!televisionOrKeyboardInput) {
+    var autoFocusHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(televisionOrKeyboardInput, autoFocus) {
+        if (!autoFocus || autoFocusHandled) return@LaunchedEffect
+        val shouldFocus = shouldAutoFocusFolderSearch(
+            autoFocus = autoFocus,
+            autoFocusHandled = autoFocusHandled,
+            query = query,
+            televisionOrKeyboardInput = televisionOrKeyboardInput,
+        )
+        autoFocusHandled = true
+        onAutoFocusHandled()
+        if (shouldFocus) {
             withFrameNanos { }
             if (runCatching { focusRequester.requestFocus() }.isFailure) {
                 withFrameNanos { }

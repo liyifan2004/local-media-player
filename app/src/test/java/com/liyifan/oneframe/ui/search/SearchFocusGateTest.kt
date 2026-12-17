@@ -1,0 +1,85 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui/search/SearchScreen.kt 源码
+[OUTPUT]: 导出 SearchFocusGateTest（搜索页 lastRequestedKey + 实际焦点状态判定 + 重试一次 + moveFocus 兜底 + LifecycleResume 补焦 + 清空查询统一入口的源码门禁，2 个用例）
+[POS]: test/ui/search 的搜索页焦点门禁。锁定首次进入、返回补焦与清空查询统一走 requestFocusVerified 与 onFocusChanged 实际输入焦点状态，禁止旧 consumed 单次请求。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.search
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SearchFocusGateTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawCode(): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/search/SearchScreen.kt" }
+            .readText(Charsets.UTF_8)
+
+    @Test
+    fun search_uses_last_requested_key_actual_focus_state_retry_and_move_focus_fallback() {
+        val source = rawCode()
+        val code = KotlinSourceScanner.maskNonCode(source)
+        val stripped = KotlinSourceScanner.stripComments(source)
+        assertTrue(
+            "初始焦点记忆必须使用 lastRequestedKey 而非一次性 consumed",
+            code.contains("var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }") &&
+                code.contains("if (focused) lastRequestedKey = targetKey") &&
+                stripped.contains("key = \"search-input\""),
+        )
+        assertFalse("搜索页不得继续使用一次性 consumed 标志", code.contains("var consumed"))
+        assertTrue(
+            "输入框必须经 onFocusChanged 记录实际焦点状态",
+            code.contains("var inputHasFocus by remember { mutableStateOf(false) }") &&
+                code.contains("onFocusChanged { onInputFocusChanged(it.hasFocus) }") &&
+                code.contains("onInputFocusChanged = { inputHasFocus = it }") &&
+                code.contains("hasFocus = { inputHasFocus }"),
+        )
+        assertTrue(
+            "统一 requestFocusVerified 必须等待帧、实际焦点判定、失败重试一次并 moveFocus(Next) 兜底",
+            code.contains("private suspend fun FocusRequester.requestFocusVerified(") &&
+                Regex("if \\(hasFocus\\(\\)\\) return true").findAll(code).count() >= 2 &&
+                code.contains("focusManager.moveFocus(FocusDirection.Next)"),
+        )
+        assertEquals(
+            "只允许在 requestFocusVerified 内经 runCatching 调用 requestFocus",
+            2,
+            Regex("runCatching \\{ requestFocus\\(\\) \\}").findAll(code).count(),
+        )
+    }
+
+    @Test
+    fun search_restores_focus_consistently_and_unifies_clear_query_focus() {
+        val source = rawCode()
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "返回页面无焦点时必须经 LifecycleResume 补焦输入框并走实际焦点验证",
+            code.contains("LifecycleResumeEffect(televisionOrKeyboardInput)") &&
+                code.contains("currentFocusRequester.requestFocusVerified(focusManager)") &&
+                code.contains("if (!currentPageHasFocus)"),
+        )
+        assertTrue(
+            "清空查询（输入框清除按钮与空结果空态）必须共用同一 clearQueryAndFocusInput 入口",
+            code.contains("val clearQueryAndFocusInput: () -> Unit = {") &&
+                Regex("onClearQuery = clearQueryAndFocusInput").findAll(code).count() >= 2,
+        )
+        assertTrue(
+            "触屏清空查询与首次进入自动聚焦在真实聚焦后才显示键盘",
+            code.contains("val focused = focusRequester.requestFocusVerified(focusManager) { inputHasFocus }") &&
+                code.contains("if (focused && showKeyboard) keyboardController?.show()") &&
+                code.contains("requestInputFocus(!televisionOrKeyboardInput)"),
+        )
+        assertFalse(
+            "不得再以裸 requestFocus 作为聚焦恢复或清空查询的实现",
+            code.contains("runCatching { focusRequester.requestFocus() }") ||
+                code.contains("currentFocusRequester.requestFocus()"),
+        )
+    }
+}

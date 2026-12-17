@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 JUnit 4、java.io.File 与 test/testing.KotlinSourceScanner；依赖主源码 ui.importflow.folderSelectionStateDescription 与 ImportScreen.kt
-[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding 与扫描失败错误条对称 16dp 栅格源码门禁 4 个用例）
-[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格，全屏空态/错误态不再叠加重复 imePadding。
+[OUTPUT]: 导出 ImportScreenSemanticsTest（导入行无障碍状态描述映射 3 个用例与权限脚手架 safeDrawing、受限空态补授权入口、全屏空态可滚动且不重复叠加 IME padding、扫描失败错误条对称 16dp 栅格、首次扫描取消按钮承接 TV/键盘初始焦点并交接内容首项源码门禁 5 个用例）
+[POS]: ui/importflow 的单元测试。锁定未选中、已选中、已包含在上级文件夹中三种状态描述互不混淆，并锁定 PermissionContent 消费 safeDrawing 与可滚动、受限访问空态提供选择更多视频/去设置入口、扫描失败错误条左右对称 16dp 栅格、全屏空态/错误态不再叠加重复 imePadding，以及扫描中 TV/键盘焦点落在取消扫描按钮并在扫描结束交接内容首项。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -113,6 +113,37 @@ class ImportScreenSemanticsTest {
         assertTrue(
             "扫描失败错误条结束边距必须为 safeEnd + groupedInset + rowContentInset",
             block.contains("end = safeEnd + AppLayout.groupedInset + AppLayout.rowContentInset"),
+        )
+    }
+
+    @Test
+    fun scanning_state_focuses_cancel_button_and_hands_off_to_content() {
+        val source = KotlinSourceScanner.kotlinSources(mainJavaDir).first {
+            KotlinSourceScanner.relativePath(it, mainJavaDir) == "ui/importflow/ImportScreen.kt"
+        }.readText(Charsets.UTF_8)
+        val stripped = KotlinSourceScanner.stripComments(source)
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "首次扫描期间必须生成 loading-cancel 初始焦点 key",
+            stripped.contains("uiState.isLoading -> \"loading-cancel\""),
+        )
+        assertTrue(
+            "纯导入无目录树态不得抢占初始焦点",
+            code.contains("importingWithoutTree -> null"),
+        )
+        val loadingStart = code.indexOf("uiState.isLoading || importingWithoutTree -> {")
+        assertTrue("应找到扫描/导入加载分支", loadingStart >= 0)
+        val errorStart = code.indexOf("root == null && uiState.errorMessage != null -> {", loadingStart)
+        assertTrue("应找到扫描错误空态分支", errorStart > loadingStart)
+        val loadingBranch = code.substring(loadingStart, errorStart)
+        assertTrue(
+            "取消扫描按钮必须挂 focusRequester 承接 TV/键盘初始焦点",
+            loadingBranch.contains("R.string.import_cancel_scan") &&
+                loadingBranch.contains("Modifier.focusRequester(initialFocusRequester)"),
+        )
+        assertTrue(
+            "扫描结束内容首项经 initialFocusGroup 承接焦点",
+            code.contains("Modifier.initialFocusGroup(initialFocusRequester)"),
         )
     }
 

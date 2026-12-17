@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus.focusRestorer、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.focus、ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、rememberInitialScreenFocusRequester、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
+[INPUT]: 依赖 Compose Material3（SnackbarHost、SnackbarDuration/SnackbarResult）、ui.focus（FocusDirection、FocusManager、FocusRequester、focusRestorer、focusRequester、onFocusChanged）、ui.input.key（Key/KeyEventType/onPreviewKeyEvent 消费硬件 Enter）、foundation（含 layout BoxWithConstraints/WindowInsets/safeDrawing/consumeWindowInsets、PaddingValues 起止内边距扩展与 verticalScroll/rememberScrollState）、LocalLayoutDirection、图标（含 Close/Search/Refresh/SearchOff）、lifecycle-runtime-compose；ui.components 的 AppOutlinedTextField 统一输入框；ui.player.PlaybackQueueHandoff 写入可见结果队列；依赖 ui.res.stringResource 与 R.string 搜索页资源；依赖同包 SearchViewModel、SearchUiState、SearchPhase、SearchMessage、SearchError、SearchResultItem、SearchResultList、FilterChips、SearchSortMenu、mediaSearchFilterLabel；依赖 ui.components（AppTopBar、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、DelayedLoadingIndicator、EmptyState、rememberTelevisionOrKeyboardInput、initialFocusGroup、releaseFocusOnBack）、ui.theme、data.MediaItemEntity、domain（MediaSearchFilter、MediaSearchPolicy、MediaSortField、ScreenLayoutPolicy、SortDirection）；焦点控件复用 ui.components 的 AppFocusIconButton、AppTextButton
 [OUTPUT]: 导出 SearchRoute 可组合函数（内部含 SearchScreen、SearchInput、RecentSearches（LazyColumn 挂 focusRestorer、标题 heading 语义、主区域与删除按钮为兄弟节点）、清空历史确认 AppAlertDialog（rememberSaveable 保留可见性、默认聚焦取消并归还清空按钮焦点）、EmptySearchResults、StateMessage 与 searchErrorMessage）
-[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；BackHandler 统一走返回入口先记录当前查询；点击结果时把当前可见筛选排序结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；顶栏 Column 消费横向 safeDrawing 安全区避免输入框被横屏刘海/侧边导航遮挡且不与 AppTopBar 重复留白；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下首次进入以 rootHasFocus 实际焦点状态判定聚焦搜索输入框且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点）；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量使用等宽数字、筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button 与 48dp 触控高度，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派对应目标媒体 id 或查询恢复动作；空查询、空媒体库引导（返回首页导入）、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息与空结果容器接收 bottomInset 并垂直滚动避免键盘遮挡按钮，标题说明由 EmptyState 统一播报 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
+[POS]: ui/search 的搜索页。SearchRoute 在返回与打开结果前记录当前查询，并传递删除搜索历史的撤销回调；BackHandler 统一走返回入口先记录当前查询；点击结果时把当前可见筛选结果经 PlaybackQueueHandoff 作为播放队列；Scaffold 以 WindowInsets.safeDrawing 消费系统栏与 IME 内边距并设置页面 paneTitle，内边距保留顶部与横向、底部经 RecentSearches/SearchResultList bottomInset 进入 contentPadding，宽屏内容限宽居中；顶栏 Column 消费横向 safeDrawing 安全区避免输入框被横屏刘海/侧边导航遮挡且不与 AppTopBar 重复留白；AppTopBar（标题「搜索」、返回与查询非空时的排序菜单 SearchSortMenu）下方为搜索输入框（AppOutlinedTextField 持久可见 label「搜索媒体」、清除按钮、IME 搜索动作与消费硬件 Enter 按键避免退出搜索），仅在首次进入且查询为空/空闲时由非 TV 输入自动聚焦并弹出键盘，从播放器返回或已有恢复会话时不抢占焦点与键盘（TV/键盘输入下首次进入以 onFocusChanged 实际输入焦点状态判定聚焦搜索输入框且不主动弹 IME，输入框获焦时 Back/Escape 先释放焦点）；所有聚焦请求经统一 requestFocusVerified（实际焦点状态判定、失败重试一次、moveFocus(Next) 兜底）与 lastRequestedKey 记忆，LifecycleResume 页面无焦点时补焦输入框，进入/返回/清空查询（输入框清除按钮与无结果空态共用 clearQueryAndFocusInput）保持一致；一次性消息先复制并消费再展示 Snackbar 防止旋转重播；200ms 防抖期间即进入加载态，不展示旧结果；空查询且历史非空时显示「最近搜索」列表（点击立即搜索、单条删除后带「撤销」恢复、底部清空确认，Lazy key 使用 Locale.ROOT 小写）；结果上方 FilterChips 换行筛选行（标签筛选固定行首），结果数量使用等宽数字、筛选空态说明使用复数资源并以 polite liveRegion 播报，最近搜索行带 Role.Button 与 48dp 触控高度，结果列表交由 SearchResultList 高亮；隐藏结果与删除搜索历史经带「撤销」长时 Snackbar 分派对应目标媒体 id 或查询恢复动作；空查询、空媒体库引导（返回首页导入）、加载、无结果、筛选无结果与错误（统一友好提示，不直接拼接异常原文）均给出明确状态与救援动作，状态消息与空结果容器接收 bottomInset 并垂直滚动避免键盘遮挡按钮，标题说明由 EmptyState 统一播报 polite liveRegion；收藏失败/隐藏恢复等一次性消息经资源化 Snackbar 展示；全部文案取自字符串资源（values 默认中文、values-en 英文）。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -71,6 +71,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
@@ -192,28 +194,40 @@ private fun SearchScreen(
 ) {
     val televisionOrKeyboardInput = rememberTelevisionOrKeyboardInput()
     var rootHasFocus by remember { mutableStateOf(false) }
+    var inputHasFocus by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusScope = rememberCoroutineScope()
+    val resumeScope = rememberCoroutineScope()
     val focusRequester = rememberFirstEntryFocusRequester(
         isReady = true,
         key = "search-input",
-        hasFocus = { rootHasFocus },
+        hasFocus = { inputHasFocus },
     )
-    val currentHasFocus by rememberUpdatedState(rootHasFocus)
+    val currentPageHasFocus by rememberUpdatedState(rootHasFocus)
     val currentFocusRequester by rememberUpdatedState(focusRequester)
-    val resumeScope = rememberCoroutineScope()
+    val requestInputFocus: (Boolean) -> Unit = { showKeyboard ->
+        focusScope.launch {
+            val focused = focusRequester.requestFocusVerified(focusManager) { inputHasFocus }
+            if (focused && showKeyboard) keyboardController?.show()
+        }
+    }
+    val clearQueryAndFocusInput: () -> Unit = {
+        onClearQuery()
+        requestInputFocus(!televisionOrKeyboardInput)
+    }
     LifecycleResumeEffect(televisionOrKeyboardInput) {
-        if (televisionOrKeyboardInput && !currentHasFocus) {
+        if (televisionOrKeyboardInput && !currentPageHasFocus) {
             resumeScope.launch {
                 withFrameNanos { }
-                if (!currentHasFocus) {
-                    runCatching { currentFocusRequester.requestFocus() }
+                if (!currentPageHasFocus) {
+                    currentFocusRequester.requestFocusVerified(focusManager) { inputHasFocus }
                 }
             }
         }
         onPauseOrDispose { }
     }
-    val focusManager = LocalFocusManager.current
     BackHandler { onBack() }
-    val keyboardController = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showClearHistoryDialog by rememberSaveable { mutableStateOf(false) }
     val clearHistoryTriggerRequester = remember { FocusRequester() }
@@ -226,8 +240,7 @@ private fun SearchScreen(
         }
         if (!televisionOrKeyboardInput) {
             autoFocusHandled = true
-            runCatching { focusRequester.requestFocus() }
-            keyboardController?.show()
+            requestInputFocus(true)
         }
     }
     val messageText = when (val message = uiState.message) {
@@ -308,10 +321,11 @@ private fun SearchScreen(
                     focusRequester = focusRequester,
                     onQueryChange = onQueryChange,
                     onSearchAction = onSearchAction,
-                    onClearQuery = onClearQuery,
-                    autoShowKeyboard = !televisionOrKeyboardInput,
+                    onClearQuery = clearQueryAndFocusInput,
                     televisionOrKeyboardInput = televisionOrKeyboardInput,
                     onBackReleased = null,
+                    onInputFocusChanged = { inputHasFocus = it },
+                    onRequestFocus = { requestInputFocus(false) },
                 )
             }
         },
@@ -369,7 +383,7 @@ private fun SearchScreen(
                             onSelect = { query ->
                                 onHistorySelect(query)
                                 if (televisionOrKeyboardInput) {
-                                    runCatching { focusRequester.requestFocus() }
+                                    requestInputFocus(false)
                                 } else {
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
@@ -434,11 +448,7 @@ private fun SearchScreen(
                             libraryEmpty = uiState.libraryEmpty,
                             onBack = onBack,
                             onClearFilters = onClearFilters,
-                            onClearQuery = {
-                                onClearQuery()
-                                runCatching { focusRequester.requestFocus() }
-                                if (!televisionOrKeyboardInput) keyboardController?.show()
-                            },
+                            onClearQuery = clearQueryAndFocusInput,
                             bottomInset = padding.calculateBottomPadding(),
                         )
                     } else {
@@ -647,9 +657,10 @@ private fun SearchInput(
     onSearchAction: () -> Unit,
     onClearQuery: () -> Unit,
     modifier: Modifier = Modifier,
-    autoShowKeyboard: Boolean = true,
     televisionOrKeyboardInput: Boolean = false,
     onBackReleased: (() -> Unit)? = null,
+    onInputFocusChanged: (Boolean) -> Unit = {},
+    onRequestFocus: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -681,6 +692,7 @@ private fun SearchInput(
                 keyboardController = keyboardController,
                 onFocusReleased = onBackReleased,
             )
+            .onFocusChanged { onInputFocusChanged(it.hasFocus) }
             .focusRequester(focusRequester),
         label = stringResource(R.string.search_input_accessibility),
         placeholder = stringResource(R.string.search_input_placeholder),
@@ -689,11 +701,7 @@ private fun SearchInput(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 AppFocusIconButton(
-                    onClick = {
-                        onClearQuery()
-                        runCatching { focusRequester.requestFocus() }
-                        if (autoShowKeyboard) keyboardController?.show()
-                    },
+                    onClick = onClearQuery,
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
@@ -715,7 +723,7 @@ private fun SearchInput(
                 if (!televisionOrKeyboardInput) {
                     focusManager.clearFocus()
                 } else {
-                    runCatching { focusRequester.requestFocus() }
+                    onRequestFocus()
                 }
             },
         ),
@@ -813,7 +821,23 @@ private fun EmptySearchResults(
 }
 
 
-/** 仅在页面首次进入时请求一次初始焦点；返回页面时保留焦点记忆。 */
+/** 请求焦点后以 onFocusChanged 实际状态判定成功；失败重试一次，再失败 moveFocus(Next) 兜底。 */
+private suspend fun FocusRequester.requestFocusVerified(
+    focusManager: FocusManager,
+    hasFocus: () -> Boolean,
+): Boolean {
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    withFrameNanos { }
+    runCatching { requestFocus() }
+    withFrameNanos { }
+    if (hasFocus()) return true
+    return runCatching { focusManager.moveFocus(FocusDirection.Next) }.getOrDefault(false)
+}
+
+/** 仅首次进入或 key 变化时请求初始焦点；以 lastRequestedKey 记忆避免返回时重复抢占。 */
 @Composable
 private fun rememberFirstEntryFocusRequester(
     isReady: Boolean,
@@ -821,21 +845,14 @@ private fun rememberFirstEntryFocusRequester(
     hasFocus: () -> Boolean,
 ): FocusRequester {
     val enabled = rememberTelevisionOrKeyboardInput()
+    val focusManager = LocalFocusManager.current
     val requester = remember { FocusRequester() }
-    var consumed by rememberSaveable { mutableStateOf(false) }
+    var lastRequestedKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(enabled, isReady, key) {
-        if (!enabled || !isReady || consumed) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { requester.requestFocus() }
-        withFrameNanos { }
-        var focused = hasFocus()
-        if (!focused) {
-            withFrameNanos { }
-            runCatching { requester.requestFocus() }
-            withFrameNanos { }
-            focused = hasFocus()
-        }
-        if (focused) consumed = true
+        val targetKey = key?.toString() ?: return@LaunchedEffect
+        if (!enabled || !isReady || targetKey == lastRequestedKey) return@LaunchedEffect
+        val focused = requester.requestFocusVerified(focusManager, hasFocus)
+        if (focused) lastRequestedKey = targetKey
     }
     return requester
 }

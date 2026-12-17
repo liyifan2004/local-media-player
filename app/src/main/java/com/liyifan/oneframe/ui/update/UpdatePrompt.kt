@@ -1,7 +1,7 @@
 /*
-[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme）、foundation（BorderStroke、layout、FlowRow、focusable、interaction.MutableInteractionSource）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing）、ui.focus（FocusRequester、onFocusChanged）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
-[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（定位在 AppTopBar 下方：appTopSafeInsets 状态栏安全区 + appTopBarHeight 顶栏高度偏移，无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区；About 页传 statusFocusableWhenDisabled = false 维持不可聚焦判定）、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
-[POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在顶栏之下避免遮挡返回/搜索/导入；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
+[INPUT]: 依赖 Compose Material3（Surface、Text、MaterialTheme、TextFieldDefaults.MinHeight）、foundation（BorderStroke、layout、FlowRow、focusable、interaction.MutableInteractionSource）、ui.res.stringResource、ui.semantics（LiveRegionMode、liveRegion、stateDescription）、lifecycle-runtime-compose（LifecycleResumeEffect、collectAsStateWithLifecycle）、ui.components（AppLinearProgress、AppPrimaryButton、AppSecondaryButton、AppAlertDialog、AlertDialogInitialFocus、AppTextButton、AppFocusIconButton、initialFocusGroup、appFocusRing、appTopBarHeight、appTopSafeInsets、rememberTelevisionOverscanVertical）、ui.focus（FocusRequester、onFocusChanged）、ui.navigation（CurrentAppRoute、Routes）、update.UpdateManager/UpdateUiState/shouldShowPrompt、ui.theme（含 tabular）、同包 localizedUpdateError 与 R.string.update_* 资源；焦点控件复用 ui.components 的 AppTextButton、AppFocusIconButton
+[OUTPUT]: 导出 LocalUpdateManager、UpdateLifecycleEffect、UpdatePromptHost（就绪+错误优先展示错误文案）（按 shouldShowPrompt 决定可见性，提供立即更新/去开启安装权限、稍后、忽略此版本与忽略确认，权限未开启返回后提示仍未授权，正文保留单一 liveRegion 语义）、UpdateStatusBannerHost（读取 CurrentAppRoute.route 按路由精确计算顶栏偏移：Search 含顶栏与搜索输入框高度、Folder 含副标题顶栏与该页第二操作行高度、Tags 等带副标题页按 appTopBarHeight(hasSubtitle = true)、普通页按 hasSubtitle = false，再叠加 appTopSafeInsets 状态栏安全区与 rememberTelevisionOverscanVertical() 纵向过扫描，无定时自动收起、可手动关闭、状态变化重新显示，消息与操作区上下/FlowRow 排版适配窄屏与 2.0× 字体，等待 Wi-Fi 提供经确认的移动网络下载与「取消自动下载」）、UpdateSettingsCard（状态文案仅在全局横幅不可见时启用 liveRegion 避免双节点重复播报、AppLinearProgress 默认高对比轨道/分隔带下载进度条与百分比等宽数字、检查更新按钮保持动作名并以 stateDescription 说明忙碌状态、等待 Wi-Fi 采用被动状态行加移动数据下载/取消自动下载按钮并弹移动数据确认、已忽略版本取消忽略按钮；无可用操作时保留可聚焦状态行供 Updates 页与 About 页首屏初始焦点落在卡内，操作恢复可聚焦且卡内保持焦点时重新请求焦点到操作区）、updateBannerRouteChrome/updateBannerSearchInputHeight/updateBannerFolderActionRowHeight/updateBannerTopOffset 路由偏移纯规则、isCancelledDownloadOffer 与 updateSettingsCardHasFocusableAction 纯规则、rememberUpdateUiState 组合观察助手；取消自动下载统一调用 UpdateManager.cancelWaitingDownload 清除等待/下载状态；isCancelledDownloadOffer 识别已取消待重新下载状态，横幅与设置卡统一显示已取消文案并提供「重新下载」调用 retryDownload；
+[POS]: ui/update 的更新提示与设置展示组件。全局横幅固定在当前路由顶栏实际结构（含搜索输入框、目录副标题顶栏与第二操作行、带副标题页、TV 纵向过扫描）之下避免遮挡返回/搜索/导入；更新状态同一时刻只由横幅或设置卡之一播报。状态横幅 liveRegion 仅挂在阶段消息 Text（下载百分比单独文本不播报）；错误重试在计费网络先经移动网络确认弹窗，经确认才 requireUnmetered=false 立即下载；就绪与错误并存时弹窗正文与全局横幅、设置卡状态优先展示错误文案，横幅错误操作转为安装；MainActivity 注入 LocalUpdateManager、驱动前台检查并在应用内弹出一键更新提示（经 AppAlertDialog 包装）；忽略此版本先弹 AppAlertDialog 确认并在设置中可取消忽略；等待 Wi-Fi 时默认继续等待，使用移动网络下载前弹确认说明可能产生流量费用；设置页与关于页通过 UpdateSettingsCard 显示当前版本、检查/下载进度与手动检查/安装入口，关于页显式保持 statusFocusableWhenDisabled = true 可聚焦状态行；状态错误文案经 localizedUpdateError 优先按结构化 errorKind 映射当前语言资源；全部文案取自 strings_update 资源。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -36,10 +36,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +64,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liyifan.oneframe.R
@@ -72,6 +75,9 @@ import com.liyifan.oneframe.ui.components.appTopSafeInsets
 import com.liyifan.oneframe.ui.components.AppSecondaryButton
 import com.liyifan.oneframe.ui.components.appFocusRing
 import com.liyifan.oneframe.ui.components.initialFocusGroup
+import com.liyifan.oneframe.ui.components.rememberTelevisionOverscanVertical
+import com.liyifan.oneframe.ui.navigation.CurrentAppRoute
+import com.liyifan.oneframe.ui.navigation.Routes
 import com.liyifan.oneframe.ui.theme.AppIcons
 import com.liyifan.oneframe.ui.theme.AppIconSize
 import com.liyifan.oneframe.ui.theme.AppLayout
@@ -261,11 +267,29 @@ fun UpdatePromptHost(updateManager: UpdateManager) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     if (updateManager == null) return
     val state by updateManager.state.collectAsStateWithLifecycle()
     val kind = resolveGlobalUpdateBanner(state)
+    val currentRoute = CurrentAppRoute.route
+    val televisionOverscanVertical = rememberTelevisionOverscanVertical()
+    val normalTopBarHeight = appTopBarHeight(hasSubtitle = false)
+    val subtitledTopBarHeight = appTopBarHeight(hasSubtitle = true)
+    val searchInputHeight = updateBannerSearchInputHeight(TextFieldDefaults.MinHeight)
+    val folderActionRowHeight = updateBannerFolderActionRowHeight(
+        iconButtonSize = AppComponentTokens.IconButtonSize,
+        bottomGap = Spacing.s4,
+    )
+    val bannerTopOffset = updateBannerTopOffset(
+        route = currentRoute,
+        normalTopBarHeight = normalTopBarHeight,
+        subtitledTopBarHeight = subtitledTopBarHeight,
+        searchInputHeight = searchInputHeight,
+        folderActionRowHeight = folderActionRowHeight,
+        overscanVertical = televisionOverscanVertical,
+    )
     val cancelWaitingForWifi: () -> Unit = updateManager::cancelWaitingDownload
     val currentKey = kind?.let { bannerKey(it, state) }
     var dismissedKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -307,7 +331,7 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(appTopSafeInsets())
-            .padding(top = appTopBarHeight(hasSubtitle = false))
+            .padding(top = bannerTopOffset)
             .padding(horizontal = AppLayout.screenHorizontal, vertical = Spacing.s8),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -335,6 +359,47 @@ fun UpdateStatusBannerHost(updateManager: UpdateManager?) {
     }
 }
 
+/** 全局横幅需避让的当前路由顶栏结构：搜索含输入框、目录含副标题顶栏与第二操作行、标签含副标题顶栏。 */
+internal enum class UpdateBannerRouteChrome {
+    SEARCH,
+    FOLDER,
+    SUBTITLED,
+    DEFAULT,
+}
+
+internal fun updateBannerRouteChrome(route: String?): UpdateBannerRouteChrome = when {
+    route == Routes.SEARCH -> UpdateBannerRouteChrome.SEARCH
+    route == Routes.FOLDER || route?.startsWith("folder/") == true -> UpdateBannerRouteChrome.FOLDER
+    route == Routes.TAGS -> UpdateBannerRouteChrome.SUBTITLED
+    else -> UpdateBannerRouteChrome.DEFAULT
+}
+
+/** 搜索页输入框总高度：上下各一个 s8 内边距加 Material 输入框最小高度。 */
+internal fun updateBannerSearchInputHeight(fieldMinHeight: Dp): Dp =
+    Spacing.s8 + fieldMinHeight + Spacing.s8
+
+/** 目录页第二操作行高度：图标按钮触达尺寸加底部 s4 内边距。 */
+internal fun updateBannerFolderActionRowHeight(iconButtonSize: Dp, bottomGap: Dp): Dp =
+    iconButtonSize + bottomGap
+
+/** 横幅相对状态栏安全区顶部的偏移：按当前路由顶栏实际结构叠加，再叠加 TV 纵向过扫描。 */
+internal fun updateBannerTopOffset(
+    route: String?,
+    normalTopBarHeight: Dp,
+    subtitledTopBarHeight: Dp,
+    searchInputHeight: Dp,
+    folderActionRowHeight: Dp,
+    overscanVertical: Dp,
+): Dp {
+    val chromeHeight = when (updateBannerRouteChrome(route)) {
+        UpdateBannerRouteChrome.SEARCH -> normalTopBarHeight + searchInputHeight
+        UpdateBannerRouteChrome.FOLDER -> subtitledTopBarHeight + folderActionRowHeight
+        UpdateBannerRouteChrome.SUBTITLED -> subtitledTopBarHeight
+        UpdateBannerRouteChrome.DEFAULT -> normalTopBarHeight
+    }
+    return chromeHeight + overscanVertical
+}
+
 /**
  * 判断当前是否处于「已取消自动下载」的待重新下载状态：
  * 已有可用新版本但未在检查/下载/等待 Wi-Fi、无错误且未忽略。
@@ -352,7 +417,7 @@ internal fun isCancelledDownloadOffer(state: UpdateUiState): Boolean {
 
 /**
  * 设置卡是否存在可聚焦操作按钮：与 UpdateSettingsCard 分支一一对应，
- * 离线、检查中与下载中且无就绪/重试/忽略入口时返回 false，供关于页选择初始焦点目标。
+ * 离线、检查中与下载中且无就绪/重试/忽略入口时返回 false，供设置页 Updates 子页判定恢复重聚焦。
  */
 internal fun updateSettingsCardHasFocusableAction(state: UpdateUiState): Boolean {
     val skippedAvailable = state.skippedVersion != null &&
@@ -368,7 +433,7 @@ internal fun updateSettingsCardHasFocusableAction(state: UpdateUiState): Boolean
     return !busy && !state.offlineMode
 }
 
-/** 观察更新管理器状态；null 管理器返回 null，供关于页与设置页判定更新卡可聚焦性。 */
+/** 观察更新管理器状态；null 管理器返回 null，供设置页判定更新卡可聚焦性。 */
 @Composable
 internal fun rememberUpdateUiState(updateManager: UpdateManager?): UpdateUiState? {
     val stateFlow: Flow<UpdateUiState?> = remember(updateManager) {

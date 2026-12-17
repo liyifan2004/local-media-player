@@ -1,7 +1,7 @@
 /*
 [INPUT]: 依赖 android.content.Context/Uri、ActivityResultContracts.OpenDocument、Compose LaunchedEffect/rememberLauncherForActivityResult/rememberCoroutineScope/rememberUpdatedState/LocalContext；依赖 R.string 的 folder_* 字符串资源；依赖 data.MediaItemEntity；依赖 domain（M3uEntry、M3uPlaylistPolicy）；依赖 java.io.ByteArrayOutputStream；依赖 kotlinx.coroutines（CancellationException、Dispatchers、launch、withContext）
-[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、encodePendingPlaylistImport/decodePendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
-[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态（经 rememberSaveable 编码保存恢复，损坏视为缺失）与最新库/播放回调；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录或重新触发导入时清空待确认状态；取消选择不提示。
+[OUTPUT]: 导出 FolderPlaylistImport、rememberFolderPlaylistImport、PlaylistImportQueue、PendingPlaylistImport、encodePendingPlaylistImport/decodePendingPlaylistImport、matchPlaylistToLibrary、shouldConfirmPlaylistImport、pendingPlaylistImportFor、shouldClearPendingPlaylistImport、playlistImportSummaryMessage、PLAYLIST_IMPORT_MIME_TYPES、PLAYLIST_IMPORT_MAX_BYTES、PLAYLIST_IMPORT_FAILED_MESSAGE、PLAYLIST_IMPORT_INVALID_MESSAGE、PLAYLIST_IMPORT_TOO_LARGE_MESSAGE、PLAYLIST_IMPORT_NO_MATCH_MESSAGE、PLAYLIST_IMPORT_CONFIRM_NOTE、isValidM3uDocument
+[POS]: ui/folder 的 M3U 播放列表文件导入层。rememberFolderPlaylistImport 持有 OpenDocument 文件选择器、导入中标记、待确认导入状态（经 rememberSaveable 编码保存恢复，损坏视为缺失）与最新库/播放回调；lastResetKey 经 rememberSaveable 保存并在 resetKey 实际变化时才清空待确认状态，配置重建首帧不误清弹窗；回调 Uri 后快照当前导入文件夹全部媒体，在 IO 线程按 1MB 上限读取 UTF-8 文本、解析 M3U，先按媒体 URI 精确匹配，未命中时按文件名/相对路径末段与标题进行二级兜底匹配并统计文件名命中数；全部匹配直接按播放列表顺序回传媒体 id 播放，存在未匹配或重复条目时置入待确认状态（含未匹配条目标题摘要）由 FolderPlaylistImportDialog 确认后才回传；无匹配、文件过大、内容不以 #EXTM3U 开头判为无效播放列表，读取或解析失败经 onMessage 回传按当前语言资源化的提示；离开目录（resetKey 变化）或重新触发导入时清空待确认状态；取消选择不提示。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -225,6 +225,10 @@ internal fun isValidM3uDocument(text: String): Boolean {
     return firstLine.equals(M3uPlaylistPolicy.HEADER, ignoreCase = true)
 }
 
+/** 仅当 resetKey 相对上次记住的 key 实际变化时清空待确认导入；首帧与配置重建不误清。 */
+internal fun shouldClearPendingPlaylistImport(lastResetKey: String?, currentResetKey: String?): Boolean =
+    lastResetKey != currentResetKey
+
 /** 无匹配条目时不弹窗；存在未匹配或重复跳过条目时需用户确认后才播放。 */
 internal fun shouldConfirmPlaylistImport(result: PlaylistImportQueue): Boolean =
     result.mediaIds.isNotEmpty() && (result.unmatchedCount > 0 || result.duplicateCount > 0)
@@ -281,8 +285,13 @@ internal fun rememberFolderPlaylistImport(
         pendingImportPayload = encodePendingPlaylistImport(pending)
     }
 
-    LaunchedEffect(resetKey) {
-        setPendingImport(null)
+    val normalizedResetKey = resetKey?.toString()
+    var lastResetKey by rememberSaveable { mutableStateOf(normalizedResetKey) }
+    LaunchedEffect(normalizedResetKey) {
+        if (shouldClearPendingPlaylistImport(lastResetKey, normalizedResetKey)) {
+            setPendingImport(null)
+        }
+        lastResetKey = normalizedResetKey
     }
 
     val launcher = rememberLauncherForActivityResult(

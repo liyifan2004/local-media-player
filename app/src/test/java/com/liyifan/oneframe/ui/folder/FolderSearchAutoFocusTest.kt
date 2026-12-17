@@ -1,0 +1,94 @@
+/*
+[INPUT]: 依赖 JUnit 4、java.io.File、test/testing.KotlinSourceScanner 与主源码 ui.folder.shouldAutoFocusFolderSearch、FolderSearchBar.kt、FolderScreen.kt 源码
+[OUTPUT]: 导出 FolderSearchAutoFocusTest（自动聚焦纯规则 1 个用例、FolderSearchInput 仅在用户点击展开且无搜索词时触屏聚焦的源码门禁 1 个用例、FolderRoute 仅在 onOpenSearch 置位 searchAutoFocus 并清除的源码门禁 1 个用例）
+[POS]: test/ui/folder 的目录搜索键盘门禁。锁定旋转恢复、返回或已有搜索词时不自动聚焦弹出软键盘，仅触屏点击搜索图标首次展开触发。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+package com.liyifan.oneframe.ui.folder
+
+import com.liyifan.oneframe.testing.KotlinSourceScanner
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderSearchAutoFocusTest {
+    private val workingDir: File = File(System.getProperty("user.dir") ?: ".").absoluteFile
+    private val mainJavaDir: File by lazy { KotlinSourceScanner.resolveMainJavaDir(workingDir) }
+
+    private fun rawCodeOf(path: String): String =
+        KotlinSourceScanner.kotlinSources(mainJavaDir)
+            .first { KotlinSourceScanner.relativePath(it, mainJavaDir) == path }
+            .readText(Charsets.UTF_8)
+
+    private fun codeOf(path: String): String = KotlinSourceScanner.maskNonCode(rawCodeOf(path))
+
+    @Test
+    fun auto_focus_only_when_expansion_requested_handled_false_query_empty_and_touch() {
+        assertTrue(shouldAutoFocusFolderSearch(true, false, "", false))
+        assertFalse(shouldAutoFocusFolderSearch(false, false, "", false))
+        assertFalse(shouldAutoFocusFolderSearch(true, true, "", false))
+        assertFalse(shouldAutoFocusFolderSearch(true, false, "movie", false))
+        assertFalse(shouldAutoFocusFolderSearch(true, false, "", true))
+    }
+
+    @Test
+    fun search_input_gates_autofocus_with_saveable_handled_flag_and_empty_query() {
+        val code = codeOf("ui/folder/FolderSearchBar.kt")
+        val stripped = KotlinSourceScanner.stripComments(rawCodeOf("ui/folder/FolderSearchBar.kt"))
+        assertTrue(
+            "FolderSearchInput 必须接收显式 autoFocus 与处理后回调",
+            stripped.contains("autoFocus: Boolean = false") &&
+                stripped.contains("onAutoFocusHandled: () -> Unit = {}"),
+        )
+        assertTrue(
+            "自动聚焦处理状态必须经 rememberSaveable 保留以扛旋转恢复",
+            code.contains("var autoFocusHandled by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertTrue(
+            "仅在 autoFocus 请求且未处理时进入聚焦分支，并经纯规则判定是否聚焦",
+            code.contains("LaunchedEffect(televisionOrKeyboardInput, autoFocus)") &&
+                code.contains("if (!autoFocus || autoFocusHandled) return@LaunchedEffect") &&
+                code.contains("shouldAutoFocusFolderSearch(") &&
+                code.contains("if (shouldFocus)"),
+        )
+        assertTrue(
+            "不得再在仅依赖输入设备的 LaunchedEffect 中无条件聚焦弹键盘",
+            !code.contains("LaunchedEffect(televisionOrKeyboardInput) {"),
+        )
+    }
+
+    @Test
+    fun folder_route_sets_autofocus_only_from_open_search_and_clears_on_close_collapse_or_selection() {
+        val source = rawCodeOf("ui/folder/FolderScreen.kt")
+        val code = KotlinSourceScanner.maskNonCode(source)
+        assertTrue(
+            "展开标记必须经 rememberSaveable 保留",
+            code.contains("var searchAutoFocus by rememberSaveable { mutableStateOf(false) }"),
+        )
+        assertEquals(
+            "仅 onOpenSearch 可将 searchAutoFocus 置为 true",
+            1,
+            Regex("searchAutoFocus = true").findAll(code).count(),
+        )
+        val openStart = code.indexOf("onOpenSearch = {")
+        val openEnd = code.indexOf("onCloseSearch = {", openStart)
+        assertTrue("应找到 onOpenSearch 与 onCloseSearch 块", openStart >= 0 && openEnd > openStart)
+        val openBlock = code.substring(openStart, openEnd)
+        assertTrue(
+            "onOpenSearch 必须先置位 searchAutoFocus 再展开搜索",
+            openBlock.indexOf("searchAutoFocus = true") in 0 until openBlock.indexOf("searchExpanded = true"),
+        )
+        assertTrue(
+            "关闭搜索、路径变化收起、返回键收起、进入多选与处理后都必须清除 searchAutoFocus",
+            Regex("searchAutoFocus = false").findAll(code).count() >= 4,
+        )
+        assertTrue(
+            "FolderSearchInput 必须接入 autoFocus 与处理回调",
+            code.contains("autoFocus = searchAutoFocus") &&
+                code.contains("onAutoFocusHandled = onSearchAutoFocusHandled"),
+        )
+    }
+}
